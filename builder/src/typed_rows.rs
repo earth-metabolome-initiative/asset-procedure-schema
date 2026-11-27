@@ -120,7 +120,6 @@ fn procedure_setters(table_name: &str) -> TokenStream {
         .set_column::<crate::resources::id>(columns.id)
         .set_column::<crate::resources::organization_id>(columns.organization_id)
         .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-        .set_column::<crate::resources::parent_kind>(Some(::aps_authz_resource_kind::ResourceKind::Project))
         .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id))
         .set_column::<crate::procedures::organization_id>(columns.organization_id)
         .set_column::<crate::procedures::project_id>(columns.project_id)
@@ -175,7 +174,7 @@ fn asset_table<'db>(
         let level_module = module(level);
         let level_name = level.table_name();
         for column in level.columns(database)? {
-            if column.generation_expression().is_some() {
+            if column.is_filled_on_insert(database)? {
                 continue;
             }
             let ident = column.column_snake_ident();
@@ -188,9 +187,6 @@ fn asset_table<'db>(
                 "project_id" => quote! { .set_column::<#path>(columns.project_id) },
                 "parent_id" if level_name == RESOURCES_TABLE_NAME => {
                     quote! { .set_column::<#path>(Some(columns.project_id)) }
-                }
-                "parent_kind" if level_name == RESOURCES_TABLE_NAME => {
-                    quote! { .set_column::<#path>(Some(::aps_authz_resource_kind::ResourceKind::Project)) }
                 }
                 "created_by_id" if level_name == RESOURCES_TABLE_NAME => {
                     quote! { .set_column::<#path>(Some(columns.created_by_id)) }
@@ -641,12 +637,12 @@ mod tests {
         let setters = procedure_setters("weighing_procedures").to_string();
         for setter in [
             quote! { .set_column::<crate::resources::parent_id>(Some(columns.project_id)) },
-            quote! { .set_column::<crate::resources::parent_kind>(Some(::aps_authz_resource_kind::ResourceKind::Project)) },
             quote! { .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id)) },
             quote! { .set_column::<crate::procedures::status_id>(columns.status_id.clone()) },
         ] {
             assert!(setters.contains(&setter.to_string()), "missing {setter}");
         }
+        assert!(!setters.contains("parent_kind"));
         assert!(!setters.contains("ownables"));
     }
 
@@ -681,10 +677,10 @@ mod tests {
         let setters = quote! { #(#setters)* }.to_string();
         for setter in [
             quote! { .set_column::<crate::resources::parent_id>(Some(columns.project_id)) },
-            quote! { .set_column::<crate::resources::parent_kind>(Some(::aps_authz_resource_kind::ResourceKind::Project)) },
             quote! { .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id)) },
         ] {
             assert!(setters.contains(&setter.to_string()), "missing {setter}");
         }
+        assert!(!setters.contains("parent_kind"));
     }
 }

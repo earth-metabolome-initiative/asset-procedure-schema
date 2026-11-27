@@ -623,9 +623,6 @@ where
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
                     .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
-                    .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
                     .set_column::<
@@ -677,9 +674,6 @@ where
                         crate::resources::organization_id,
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-                    .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
                     .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
@@ -733,9 +727,6 @@ where
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
                     .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
-                    .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
                     .set_column::<
@@ -787,9 +778,6 @@ where
                         crate::resources::organization_id,
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-                    .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
                     .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
@@ -843,9 +831,6 @@ where
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
                     .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
-                    .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
                     .set_column::<
@@ -897,9 +882,6 @@ where
                         crate::resources::organization_id,
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-                    .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
                     .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
@@ -953,9 +935,6 @@ where
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
                     .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
-                    .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
                     .set_column::<
@@ -1007,9 +986,6 @@ where
                         crate::resources::organization_id,
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-                    .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
                     .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
@@ -1063,9 +1039,6 @@ where
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
                     .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
-                    .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
                     .set_column::<
@@ -1117,9 +1090,6 @@ where
                         crate::resources::organization_id,
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-                    .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
                     .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
@@ -1173,9 +1143,6 @@ where
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
                     .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
-                    .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
                     .set_column::<
@@ -1227,9 +1194,6 @@ where
                         crate::resources::organization_id,
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-                    .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
                     .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
@@ -1283,9 +1247,6 @@ where
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
                     .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
-                    .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
                     .set_column::<
@@ -1337,9 +1298,6 @@ where
                         crate::resources::organization_id,
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-                    .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
                     .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
@@ -1393,9 +1351,6 @@ where
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
                     .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
-                    .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
                     .set_column::<
@@ -1448,9 +1403,6 @@ where
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
                     .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
-                    .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
                     .set_column::<
@@ -1502,9 +1454,6 @@ where
                         crate::resources::organization_id,
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-                    .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
                     .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
@@ -2538,9 +2487,6 @@ where
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
                     .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
-                    .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
                     .set_column::<
@@ -2577,9 +2523,6 @@ where
                         crate::resources::organization_id,
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-                    .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
                     .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
@@ -2622,9 +2565,6 @@ where
                         .set_column::<crate::resources::id>(columns.id)
                         .set_column::<crate::resources::organization_id>(columns.organization_id)
                         .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-                        .set_column::<crate::resources::parent_kind>(Some(
-                            ::aps_authz_resource_kind::ResourceKind::Project,
-                        ))
                         .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id))
                         .set_column::<crate::assets::organization_id>(columns.organization_id)
                         .set_column::<crate::assets::project_id>(columns.project_id)
@@ -2656,9 +2596,6 @@ where
                     .set_column::<crate::resources::id>(columns.id)
                     .set_column::<crate::resources::organization_id>(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-                    .set_column::<crate::resources::parent_kind>(Some(
-                        ::aps_authz_resource_kind::ResourceKind::Project,
-                    ))
                     .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id))
                     .set_column::<crate::assets::organization_id>(columns.organization_id)
                     .set_column::<crate::assets::project_id>(columns.project_id)
@@ -2688,9 +2625,6 @@ where
                         crate::resources::organization_id,
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-                    .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
                     .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
@@ -2733,9 +2667,6 @@ where
                         .set_column::<crate::resources::id>(columns.id)
                         .set_column::<crate::resources::organization_id>(columns.organization_id)
                         .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-                        .set_column::<crate::resources::parent_kind>(Some(
-                            ::aps_authz_resource_kind::ResourceKind::Project,
-                        ))
                         .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id))
                         .set_column::<crate::assets::organization_id>(columns.organization_id)
                         .set_column::<crate::assets::project_id>(columns.project_id)
@@ -2767,9 +2698,6 @@ where
                         crate::resources::organization_id,
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-                    .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
                     .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
@@ -2812,9 +2740,6 @@ where
                         .set_column::<crate::resources::id>(columns.id)
                         .set_column::<crate::resources::organization_id>(columns.organization_id)
                         .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-                        .set_column::<crate::resources::parent_kind>(Some(
-                            ::aps_authz_resource_kind::ResourceKind::Project,
-                        ))
                         .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id))
                         .set_column::<crate::assets::organization_id>(columns.organization_id)
                         .set_column::<crate::assets::project_id>(columns.project_id)
@@ -2846,9 +2771,6 @@ where
                         crate::resources::organization_id,
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-                    .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
                     .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
@@ -2893,9 +2815,6 @@ where
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
                     .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
-                    .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
                     .set_column::<
@@ -2938,9 +2857,6 @@ where
                         crate::resources::organization_id,
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-                    .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
                     .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
@@ -2996,9 +2912,6 @@ where
                     .set_column::<crate::resources::id>(columns.id)
                     .set_column::<crate::resources::organization_id>(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-                    .set_column::<crate::resources::parent_kind>(Some(
-                        ::aps_authz_resource_kind::ResourceKind::Project,
-                    ))
                     .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id))
                     .set_column::<crate::assets::organization_id>(columns.organization_id)
                     .set_column::<crate::assets::project_id>(columns.project_id)
@@ -3026,9 +2939,6 @@ where
                         crate::resources::organization_id,
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-                    .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
                     .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
@@ -3073,9 +2983,6 @@ where
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
                     .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
-                    .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
                     .set_column::<
@@ -3117,9 +3024,6 @@ where
                         .set_column::<crate::resources::id>(columns.id)
                         .set_column::<crate::resources::organization_id>(columns.organization_id)
                         .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-                        .set_column::<crate::resources::parent_kind>(Some(
-                            ::aps_authz_resource_kind::ResourceKind::Project,
-                        ))
                         .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id))
                         .set_column::<crate::assets::organization_id>(columns.organization_id)
                         .set_column::<crate::assets::project_id>(columns.project_id)
@@ -3151,9 +3055,6 @@ where
                         crate::resources::organization_id,
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-                    .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
                     .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
@@ -3190,9 +3091,6 @@ where
                         .set_column::<crate::resources::id>(columns.id)
                         .set_column::<crate::resources::organization_id>(columns.organization_id)
                         .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-                        .set_column::<crate::resources::parent_kind>(Some(
-                            ::aps_authz_resource_kind::ResourceKind::Project,
-                        ))
                         .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id))
                         .set_column::<crate::assets::organization_id>(columns.organization_id)
                         .set_column::<crate::assets::project_id>(columns.project_id)
@@ -3224,9 +3122,6 @@ where
                     .set_column::<crate::resources::id>(columns.id)
                     .set_column::<crate::resources::organization_id>(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-                    .set_column::<crate::resources::parent_kind>(Some(
-                        ::aps_authz_resource_kind::ResourceKind::Project,
-                    ))
                     .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id))
                     .set_column::<crate::assets::organization_id>(columns.organization_id)
                     .set_column::<crate::assets::project_id>(columns.project_id)
@@ -3266,9 +3161,6 @@ where
                         .set_column::<crate::resources::id>(columns.id)
                         .set_column::<crate::resources::organization_id>(columns.organization_id)
                         .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-                        .set_column::<crate::resources::parent_kind>(Some(
-                            ::aps_authz_resource_kind::ResourceKind::Project,
-                        ))
                         .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id))
                         .set_column::<crate::assets::organization_id>(columns.organization_id)
                         .set_column::<crate::assets::project_id>(columns.project_id)
@@ -3308,9 +3200,6 @@ where
                         crate::resources::organization_id,
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-                    .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
                     .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))
@@ -3354,9 +3243,6 @@ where
                         crate::resources::organization_id,
                     >(columns.organization_id)
                     .set_column::<crate::resources::parent_id>(Some(columns.project_id))
-                    .set_column::<
-                        crate::resources::parent_kind,
-                    >(Some(::aps_authz_resource_kind::ResourceKind::Project))
                     .set_column::<
                         crate::resources::created_by_id,
                     >(Some(columns.created_by_id))

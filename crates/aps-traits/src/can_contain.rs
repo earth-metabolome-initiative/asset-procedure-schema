@@ -1,6 +1,5 @@
 //! The containment rules of container models.
 
-use aps_authz_resource_kind::ResourceKind;
 use aps_physical_asset_models::*;
 use aps_resources::*;
 use diesel_builders::{BuildableTable, BuilderResult, GetColumn, Insert, TableBuilder};
@@ -63,7 +62,6 @@ pub trait CanContain:
             builder,
             GetColumn::<asset_models::project_id>::get_column(self),
         );
-        let builder = SetResourceParentKind::parent_kind(builder, ResourceKind::Project);
         let builder = SetContainerCompatibilityRuleProjectId::project_id(
             builder,
             GetColumn::<asset_models::project_id>::get_column(self),

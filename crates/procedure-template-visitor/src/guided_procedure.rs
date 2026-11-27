@@ -5,7 +5,6 @@ mod error;
 mod slots;
 
 use aps_assets::{ProcedureAsset, procedure_assets};
-use aps_authz_resource_kind::ResourceKind;
 use aps_procedures::procedures;
 use aps_resources::{
     ProcedureTemplateSlot, procedure_template_slot_bindings, procedure_template_slots,
@@ -54,7 +53,6 @@ pub trait ProcedureBuilder<C>:
     + SetColumn<procedures::organization_id>
     + SetColumn<procedures::project_id>
     + SetColumn<resources::parent_id>
-    + SetColumn<resources::parent_kind>
     + SetColumn<resources::created_by_id>
     + SetColumn<procedures::table_name_id>
     + SetColumn<procedures::procedure_template_id>
@@ -79,7 +77,6 @@ impl<C, B> ProcedureBuilder<C> for B where
         + SetColumn<procedures::organization_id>
         + SetColumn<procedures::project_id>
         + SetColumn<resources::parent_id>
-        + SetColumn<resources::parent_kind>
         + SetColumn<resources::created_by_id>
         + SetColumn<procedures::table_name_id>
         + SetColumn<procedures::procedure_template_id>
@@ -380,7 +377,6 @@ where
             .set_column::<procedures::organization_id>(self.organization)
             .set_column::<procedures::project_id>(self.project)
             .set_column::<resources::parent_id>(Some(self.project))
-            .set_column::<resources::parent_kind>(Some(ResourceKind::Project))
             .set_column::<resources::created_by_id>(Some(self.author))
             .set_column::<procedures::table_name_id>(<T as TableExt>::TABLE_NAME.to_owned())
             .set_column::<procedures::procedure_template_id>(

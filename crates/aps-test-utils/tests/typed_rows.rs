@@ -2,7 +2,6 @@
 //! `table_name_id`, on the SQLite replica.
 
 use aps::{TypedRows, asset_models, containers, procedures, resources, storage_procedures};
-use aps_authz_resource_kind::ResourceKind;
 use aps_test_utils::{Replica, Tenant};
 use aps_traits::CanContain;
 use diesel::{
@@ -196,7 +195,6 @@ fn insert_root(columns: &ProcedureColumns, conn: &mut SqliteConnection) -> Query
         .set_column::<resources::id>(columns.id)
         .set_column::<resources::organization_id>(columns.organization_id)
         .set_column::<resources::parent_id>(Some(columns.project_id))
-        .set_column::<resources::parent_kind>(Some(ResourceKind::Project))
         .set_column::<resources::created_by_id>(Some(columns.created_by_id))
         .set_column::<procedures::organization_id>(columns.organization_id)
         .set_column::<procedures::project_id>(columns.project_id)

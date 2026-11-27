@@ -498,8 +498,7 @@ pub mod grants_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         expires_at: Option<::rosetta_utc::TimestampUTC>,
-        #[table_model(default = false)]
-        #[infallible]
+        #[table_model(generated)]
         resource_archived: bool,
     }
     impl ::diesel_builders::ValidateRecord<grants::table>
@@ -1937,7 +1936,7 @@ pub mod resources_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_id: Option<::rosetta_uuid::Uuid>,
-        #[infallible]
+        #[table_model(generated)]
         #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
         parent_kind: Option<::aps_authz_resource_kind::ResourceKind>,
         #[infallible]
@@ -1946,11 +1945,9 @@ pub mod resources_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         archived_at: Option<::rosetta_utc::TimestampUTC>,
-        #[table_model(default = false)]
-        #[infallible]
+        #[table_model(generated)]
         parent_archived: bool,
-        #[table_model(default = false)]
-        #[infallible]
+        #[table_model(generated)]
         inherits_archive: bool,
         #[table_model(generated)]
         archived: bool,
@@ -2029,77 +2026,6 @@ pub mod resources_model {
                     "(kind = 'organization') = (parent_id IS NULL)",
                 ));
             }
-            if let (Some(kind), Some(parent_kind)) = (
-                <Self as diesel_builders::MayGetColumn<resources::kind>>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<resources::parent_kind>>::may_get_column_ref(
-                    self,
-                ),
-            ) && (*kind == ::aps_authz_resource_kind::ResourceKind::Organization)
-                != (*parent_kind).is_none()
-            {
-                return Err(::validation_errors::ValidationError::check_violated(
-                    <crate::resources::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                    &[crate::resources::kind::NAME, crate::resources::parent_kind::NAME],
-                    "(kind = 'organization') = (parent_kind IS NULL)",
-                ));
-            }
-            if let (Some(kind), Some(parent_kind)) = (
-                <Self as diesel_builders::MayGetColumn<resources::kind>>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<resources::parent_kind>>::may_get_column_ref(
-                    self,
-                ),
-            ) && (match (
-                match (
-                    Some(*kind == ::aps_authz_resource_kind::ResourceKind::Organization),
-                    match (
-                        Some(
-                            (*kind == ::aps_authz_resource_kind::ResourceKind::Folder)
-                                || (*kind == ::aps_authz_resource_kind::ResourceKind::Project),
-                        ),
-                        match (
-                            (*parent_kind)
-                                .zip(Some(::aps_authz_resource_kind::ResourceKind::Organization))
-                                .map(|(left, right)| left == right),
-                            (*parent_kind)
-                                .zip(Some(::aps_authz_resource_kind::ResourceKind::Folder))
-                                .map(|(left, right)| left == right),
-                        ) {
-                            (Some(true), _) | (_, Some(true)) => Some(true),
-                            (Some(_), Some(_)) => Some(!true),
-                            _ => None,
-                        },
-                    ) {
-                        (Some(false), _) | (_, Some(false)) => Some(false),
-                        (Some(_), Some(_)) => Some(!false),
-                        _ => None,
-                    },
-                ) {
-                    (Some(true), _) | (_, Some(true)) => Some(true),
-                    (Some(_), Some(_)) => Some(!true),
-                    _ => None,
-                },
-                match (
-                    Some(*kind == ::aps_authz_resource_kind::ResourceKind::Ownable),
-                    (*parent_kind)
-                        .zip(Some(::aps_authz_resource_kind::ResourceKind::Project))
-                        .map(|(left, right)| left == right),
-                ) {
-                    (Some(false), _) | (_, Some(false)) => Some(false),
-                    (Some(_), Some(_)) => Some(!false),
-                    _ => None,
-                },
-            ) {
-                (Some(true), _) | (_, Some(true)) => Some(true),
-                (Some(_), Some(_)) => Some(!true),
-                _ => None,
-            }) == Some(false)
-            {
-                return Err(::validation_errors::ValidationError::check_violated(
-                    <crate::resources::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                    &[crate::resources::kind::NAME, crate::resources::parent_kind::NAME],
-                    "kind = 'organization' OR (kind IN ('folder', 'project') AND parent_kind IN ('organization', 'folder')) OR (kind = 'ownable' AND parent_kind = 'project')",
-                ));
-            }
             if let (Some(kind), Some(created_by_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     resources::kind,
@@ -2119,48 +2045,6 @@ pub mod resources_model {
                             crate::resources::created_by_id::NAME,
                         ],
                         "(kind = 'ownable') = (created_by_id IS NOT NULL)",
-                    ),
-                );
-            }
-            if let (Some(inherits_archive), Some(parent_archived)) = (
-                <Self as diesel_builders::MayGetColumn<
-                    resources::inherits_archive,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    resources::parent_archived,
-                >>::may_get_column_ref(self),
-            ) && *inherits_archive != *parent_archived
-            {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::resources::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[
-                            crate::resources::inherits_archive::NAME,
-                            crate::resources::parent_archived::NAME,
-                        ],
-                        "inherits_archive = parent_archived",
-                    ),
-                );
-            }
-            if let (Some(kind), Some(parent_archived)) = (
-                <Self as diesel_builders::MayGetColumn<
-                    resources::kind,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    resources::parent_archived,
-                >>::may_get_column_ref(self),
-            )
-                && !((*kind != ::aps_authz_resource_kind::ResourceKind::Organization)
-                    || !*parent_archived)
-            {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::resources::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[
-                            crate::resources::kind::NAME,
-                            crate::resources::parent_archived::NAME,
-                        ],
-                        "kind <> 'organization' OR NOT parent_archived",
                     ),
                 );
             }

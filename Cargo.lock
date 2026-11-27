@@ -437,7 +437,6 @@ dependencies = [
 name = "aps-traits"
 version = "0.1.0"
 dependencies = [
- "aps-authz-resource_kind",
  "aps-physical_asset_models",
  "aps-resources",
  "aps-test-utils",
@@ -1612,7 +1611,6 @@ name = "procedure-template-visitor"
 version = "0.1.0"
 dependencies = [
  "aps-assets",
- "aps-authz-resource_kind",
  "aps-procedures",
  "aps-resources",
  "aps-test-utils",
@@ -2067,7 +2065,7 @@ dependencies = [
 [[package]]
 name = "sql-traits"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/sql-traits?branch=main#023c4f40512825d93c0645959ece25e5ee3cfb28"
+source = "git+https://github.com/connetto-rs/sql-traits?branch=main#e5e9944f3df3ebe08ed8a98ffbfd88c2afea2ccb"
 dependencies = [
  "geometric-traits",
  "once_cell",
@@ -2089,7 +2087,7 @@ dependencies = [
 [[package]]
 name = "sql-values"
 version = "0.7.0"
-source = "git+https://github.com/connetto-rs/sql-values?branch=main#04922306756c67f531fba5963aeb68c5a028569e"
+source = "git+https://github.com/connetto-rs/sql-values?branch=main#c53f58d4df0b90c48dcb92e9dccdde0b13b95d75"
 dependencies = [
  "jiff 0.2.46",
  "thiserror 2.0.21",
@@ -2098,7 +2096,7 @@ dependencies = [
 [[package]]
 name = "sql_relations"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/synql?branch=main#27f477e31faca20651ad8ebe0938bc4802994c63"
+source = "git+https://github.com/connetto-rs/synql?branch=main#c2229effbeb7acf75d83dd44d78b259e2e84b5d7"
 dependencies = [
  "sql-traits",
  "sqlparser",
@@ -2173,7 +2171,7 @@ dependencies = [
 [[package]]
 name = "sqlparser-expr-eval"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/sqlparser-expr-eval?branch=main#0747feeca17d09d257e708d14a667213350a5f88"
+source = "git+https://github.com/connetto-rs/sqlparser-expr-eval?branch=main#c57b4779c4632fcb6f42611a5106dd87dc12d5be"
 dependencies = [
  "quine-mc_cluskey",
  "rpds",
@@ -2295,7 +2293,7 @@ dependencies = [
 [[package]]
 name = "synql"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/synql?branch=main#27f477e31faca20651ad8ebe0938bc4802994c63"
+source = "git+https://github.com/connetto-rs/synql?branch=main#c2229effbeb7acf75d83dd44d78b259e2e84b5d7"
 dependencies = [
  "enumflags2",
  "geometric-traits",
