@@ -25,7 +25,7 @@ CREATE TABLE asset_models (
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Resource kind fixed to `'ownable'`.
-    kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'),
+    kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'::authz.resource_kind),
     -- Archive state of the row named by `parent_model_id`.
     parent_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (id, archived),
@@ -259,7 +259,7 @@ CREATE TABLE assets (
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Resource kind fixed to `'ownable'`.
-    kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'),
+    kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'::authz.resource_kind),
     -- Archive state of the row named by `model_id`.
     model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (id, archived),
@@ -423,15 +423,15 @@ GRANT SELECT, INSERT, UPDATE (name, description), DELETE ON asset_models TO app;
 ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE asset_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY asset_models_insert ON asset_models FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND project_id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND (parent_model_id IS NULL OR parent_model_id = ANY (ARRAY(SELECT authz.resources_with('reader')))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND project_id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (parent_model_id IS NULL OR parent_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role))));
 CREATE POLICY asset_models_update ON asset_models FOR UPDATE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('writer'))))
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND project_id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND project_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY asset_models_delete ON asset_models FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY asset_models_archived_insert ON asset_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT parent_model_archived);
 CREATE POLICY asset_models_archived_update ON asset_models AS RESTRICTIVE FOR UPDATE TO app
@@ -439,50 +439,50 @@ CREATE POLICY asset_models_archived_update ON asset_models AS RESTRICTIVE FOR UP
 CREATE POLICY asset_models_archived_delete ON asset_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT ON asset_model_ancestors TO app;
 ALTER TABLE asset_model_ancestors ENABLE ROW LEVEL SECURITY;
 ALTER TABLE asset_model_ancestors FORCE ROW LEVEL SECURITY;
 CREATE POLICY asset_model_ancestors_insert ON asset_model_ancestors FOR INSERT TO app
-    WITH CHECK (descendant_model_id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND (parent_model_id IS NULL OR parent_model_id = ANY (ARRAY(SELECT authz.resources_with('reader')))));
+    WITH CHECK (descendant_model_id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (parent_model_id IS NULL OR parent_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role))));
 CREATE POLICY asset_model_ancestors_archived_insert ON asset_model_ancestors AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY asset_model_ancestors_blocked ON asset_model_ancestors AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON physical_asset_models TO app;
 ALTER TABLE physical_asset_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE physical_asset_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY physical_asset_models_select ON physical_asset_models FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY physical_asset_models_insert ON physical_asset_models FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY physical_asset_models_delete ON physical_asset_models FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY physical_asset_models_archived_insert ON physical_asset_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY physical_asset_models_archived_delete ON physical_asset_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY physical_asset_models_blocked ON physical_asset_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, UPDATE (mime_type), DELETE ON digital_asset_models TO app;
 ALTER TABLE digital_asset_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE digital_asset_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY digital_asset_models_select ON digital_asset_models FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY digital_asset_models_insert ON digital_asset_models FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY digital_asset_models_update ON digital_asset_models FOR UPDATE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('writer'))))
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY digital_asset_models_delete ON digital_asset_models FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY digital_asset_models_archived_insert ON digital_asset_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY digital_asset_models_archived_update ON digital_asset_models AS RESTRICTIVE FOR UPDATE TO app
@@ -490,25 +490,25 @@ CREATE POLICY digital_asset_models_archived_update ON digital_asset_models AS RE
 CREATE POLICY digital_asset_models_archived_delete ON digital_asset_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY digital_asset_models_blocked ON digital_asset_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, UPDATE (name, description), DELETE ON assets TO app;
 ALTER TABLE assets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE assets FORCE ROW LEVEL SECURITY;
 CREATE POLICY assets_select ON assets FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader')))
-        OR project_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+        OR project_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY assets_insert ON assets FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND project_id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND project_id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY assets_update ON assets FOR UPDATE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('writer'))))
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND project_id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND project_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY assets_delete ON assets FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY assets_archived_insert ON assets AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT model_archived);
 CREATE POLICY assets_archived_update ON assets AS RESTRICTIVE FOR UPDATE TO app
@@ -516,44 +516,44 @@ CREATE POLICY assets_archived_update ON assets AS RESTRICTIVE FOR UPDATE TO app
 CREATE POLICY assets_archived_delete ON assets AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY assets_blocked ON assets AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON physical_assets TO app;
 ALTER TABLE physical_assets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE physical_assets FORCE ROW LEVEL SECURITY;
 CREATE POLICY physical_assets_select ON physical_assets FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY physical_assets_insert ON physical_assets FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND physical_asset_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND physical_asset_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY physical_assets_delete ON physical_assets FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY physical_assets_archived_insert ON physical_assets AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY physical_assets_archived_delete ON physical_assets AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY physical_assets_blocked ON physical_assets AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON digital_assets TO app;
 ALTER TABLE digital_assets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE digital_assets FORCE ROW LEVEL SECURITY;
 CREATE POLICY digital_assets_select ON digital_assets FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY digital_assets_insert ON digital_assets FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND digital_asset_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND digital_asset_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY digital_assets_delete ON digital_assets FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY digital_assets_archived_insert ON digital_assets AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY digital_assets_archived_delete ON digital_assets AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY digital_assets_blocked ON digital_assets AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER asset_models_audit AFTER INSERT OR DELETE ON asset_models

@@ -107,29 +107,29 @@ pub mod container_compatibility_rules_model {
         contained_asset_model_id: ::rosetta_uuid::Uuid,
         /// Maximum allowed count of `contained_asset_model_id` in the
         /// container.
-        #[table_model(default = 1i16)]
+        #[table_model(database_default)]
         quantity: i16,
         /// Whether a template slot or a placement relies on the rule, which
         /// then keeps its quantity and stays.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         in_use: bool,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::resources::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Resource kind fixed to `'ownable'`.
         #[same_as(aps_resources::resources::kind)]
-        #[table_model(default = ::aps_authz_resource_kind::ResourceKind::Ownable)]
+        #[table_model(database_default)]
         #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
         kind: ::aps_authz_resource_kind::ResourceKind,
         /// Archive state of the row named by `container_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         container_model_archived: bool,
         /// Archive state of the row named by `contained_asset_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         contained_asset_model_archived: bool,
     }
@@ -190,7 +190,7 @@ pub mod container_compatibility_rules_model {
                     ::validation_errors::ValidationError::check_violated(
                         <crate::container_compatibility_rules::table as ::diesel_builders::TableExt>::TABLE_NAME,
                         &[crate::container_compatibility_rules::kind::NAME],
-                        "kind = 'ownable'",
+                        "kind = 'ownable'::authz.resource_kind",
                     ),
                 );
             }
@@ -301,7 +301,7 @@ pub mod container_models_model {
         organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -402,7 +402,7 @@ pub mod physical_asset_models_model {
         organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::asset_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -615,15 +615,15 @@ pub mod retrieval_procedure_templates_model {
         retrieved_asset_slot_role_id: String,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::procedure_templates::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `retrieved_from_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         retrieved_from_model_archived: bool,
         /// Archive state of the row named by `retrieved_asset_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         retrieved_asset_model_archived: bool,
     }
@@ -873,22 +873,22 @@ pub mod storage_procedure_templates_model {
         #[table_model(generated)]
         stored_asset_slot_role_id: String,
         /// Target temperature in kelvin.
-        #[table_model(default = 293.15f64)]
+        #[table_model(database_default)]
         temperature_k: f64,
         /// Allowed temperature deviation as a percentage of the target.
-        #[table_model(default = 1f64)]
+        #[table_model(database_default)]
         temperature_tolerance_percentage: f64,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::procedure_templates::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `stored_into_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         stored_into_model_archived: bool,
         /// Archive state of the row named by `stored_asset_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         stored_asset_model_archived: bool,
     }
@@ -1081,12 +1081,12 @@ pub mod volumetric_container_models_model {
         volume_l: f64,
         /// Whether a transfer template or a run relies on the volume, which
         /// then stays as it is.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         in_use: bool,
         /// Archive state inherited from this resource.
         #[same_as(aps_physical_asset_models::container_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -1249,7 +1249,7 @@ pub mod weighed_container_models_model {
         mass_kg: f64,
         /// Archive state inherited from this resource.
         #[same_as(aps_physical_asset_models::container_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -1413,7 +1413,7 @@ pub mod weighed_volumetric_container_models_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_physical_asset_models::volumetric_container_models::archived)]
         #[same_as(aps_physical_asset_models::weighed_container_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }

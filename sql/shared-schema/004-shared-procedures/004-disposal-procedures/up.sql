@@ -73,18 +73,18 @@ GRANT SELECT, INSERT, DELETE ON disposal_procedure_templates TO app;
 ALTER TABLE disposal_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE disposal_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY disposal_procedure_templates_select ON disposal_procedure_templates FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY disposal_procedure_templates_insert ON disposal_procedure_templates FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))) AND disposed_asset_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND disposed_asset_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY disposal_procedure_templates_delete ON disposal_procedure_templates FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY disposal_procedure_templates_archived_insert ON disposal_procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT disposed_asset_model_archived);
 CREATE POLICY disposal_procedure_templates_archived_delete ON disposal_procedure_templates AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY disposal_procedure_templates_blocked ON disposal_procedure_templates AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Recorded execution of a disposal template.
 CREATE TABLE disposal_procedures (
@@ -187,18 +187,18 @@ GRANT SELECT, INSERT (id, organization_id, disposal_procedure_template_id, archi
 ALTER TABLE disposal_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE disposal_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY disposal_procedures_select ON disposal_procedures FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY disposal_procedures_insert ON disposal_procedures FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))) AND disposal_procedure_template_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND disposal_procedure_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY disposal_procedures_delete ON disposal_procedures FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY disposal_procedures_archived_insert ON disposal_procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT disposal_procedure_template_archived);
 CREATE POLICY disposal_procedures_archived_delete ON disposal_procedures AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY disposal_procedures_blocked ON disposal_procedures AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER disposal_procedure_templates_audit AFTER INSERT OR DELETE ON disposal_procedure_templates

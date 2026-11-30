@@ -49,12 +49,12 @@ pub mod brands_model {
         name: String,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::resources::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Resource kind fixed to `'ownable'`.
         #[same_as(aps_resources::resources::kind)]
-        #[table_model(default = ::aps_authz_resource_kind::ResourceKind::Ownable)]
+        #[table_model(database_default)]
         #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
         kind: ::aps_authz_resource_kind::ResourceKind,
     }
@@ -113,7 +113,7 @@ pub mod brands_model {
                 return Err(::validation_errors::ValidationError::check_violated(
                     <crate::brands::table as ::diesel_builders::TableExt>::TABLE_NAME,
                     &[crate::brands::kind::NAME],
-                    "kind = 'ownable'",
+                    "kind = 'ownable'::authz.resource_kind",
                 ));
             }
             Ok(())
@@ -176,7 +176,7 @@ pub mod camera_models_model {
         organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -329,11 +329,11 @@ pub mod commercial_camera_lots_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::camera_models::archived)]
         #[same_as(aps_commercial_products::commercial_product_lots::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `commercial_camera_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         commercial_camera_model_archived: bool,
     }
@@ -507,11 +507,11 @@ pub mod commercial_camera_models_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::camera_models::archived)]
         #[same_as(aps_commercial_products::commercial_products::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `camera_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         camera_model_archived: bool,
     }
@@ -694,12 +694,12 @@ pub mod commercial_geopositioning_device_lots_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::commercial_product_lots::archived)]
         #[same_as(aps_commercial_products::geopositioning_device_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by
         /// `commercial_geopositioning_device_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         commercial_geopositioning_device_model_archived: bool,
     }
@@ -876,11 +876,11 @@ pub mod commercial_geopositioning_device_models_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::commercial_products::archived)]
         #[same_as(aps_commercial_products::geopositioning_device_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `geopositioning_device_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         geopositioning_device_model_archived: bool,
     }
@@ -1053,11 +1053,11 @@ pub mod commercial_marker_lots_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::commercial_product_lots::archived)]
         #[same_as(aps_commercial_products::marker_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `commercial_marker_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         commercial_marker_model_archived: bool,
     }
@@ -1219,11 +1219,11 @@ pub mod commercial_marker_models_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::commercial_products::archived)]
         #[same_as(aps_commercial_products::marker_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `marker_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         marker_model_archived: bool,
     }
@@ -1398,12 +1398,12 @@ pub mod commercial_mass_spectrometer_lots_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::commercial_product_lots::archived)]
         #[same_as(aps_commercial_products::mass_spectrometer_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by
         /// `commercial_mass_spectrometer_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         commercial_mass_spectrometer_model_archived: bool,
     }
@@ -1582,11 +1582,11 @@ pub mod commercial_mass_spectrometer_models_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::commercial_products::archived)]
         #[same_as(aps_commercial_products::mass_spectrometer_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `mass_spectrometer_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         mass_spectrometer_model_archived: bool,
     }
@@ -1779,12 +1779,12 @@ pub mod commercial_personal_protective_equipment_lots_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::commercial_product_lots::archived)]
         #[same_as(aps_commercial_products::personal_protective_equipment_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by
         /// `commercial_personal_protective_equipment_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         commercial_personal_protective_equipment_model_archived: bool,
     }
@@ -1964,12 +1964,12 @@ pub mod commercial_personal_protective_equipment_models_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::commercial_products::archived)]
         #[same_as(aps_commercial_products::personal_protective_equipment_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by
         /// `personal_protective_equipment_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         personal_protective_equipment_model_archived: bool,
     }
@@ -2137,7 +2137,7 @@ pub mod commercial_phone_device_lots_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::commercial_camera_lots::archived)]
         #[same_as(aps_commercial_products::commercial_geopositioning_device_lots::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -2352,7 +2352,7 @@ pub mod commercial_phone_device_models_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::commercial_camera_models::archived)]
         #[same_as(aps_commercial_products::commercial_geopositioning_device_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -2567,11 +2567,11 @@ pub mod commercial_pipette_tip_lots_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::commercial_product_lots::archived)]
         #[same_as(aps_commercial_products::pipette_tip_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `commercial_pipette_tip_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         commercial_pipette_tip_model_archived: bool,
     }
@@ -2743,11 +2743,11 @@ pub mod commercial_pipette_tip_models_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::commercial_products::archived)]
         #[same_as(aps_commercial_products::pipette_tip_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `pipette_tip_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         pipette_tip_model_archived: bool,
     }
@@ -2920,16 +2920,16 @@ pub mod commercial_product_lots_model {
         product_model_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Resource kind fixed to `'ownable'`.
         #[same_as(aps_resources::asset_models::kind)]
-        #[table_model(default = ::aps_authz_resource_kind::ResourceKind::Ownable)]
+        #[table_model(database_default)]
         #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
         kind: ::aps_authz_resource_kind::ResourceKind,
         /// Archive state of the row named by `product_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         product_model_archived: bool,
     }
@@ -2979,7 +2979,7 @@ pub mod commercial_product_lots_model {
                     ::validation_errors::ValidationError::check_violated(
                         <crate::commercial_product_lots::table as ::diesel_builders::TableExt>::TABLE_NAME,
                         &[crate::commercial_product_lots::kind::NAME],
-                        "kind = 'ownable'",
+                        "kind = 'ownable'::authz.resource_kind",
                     ),
                 );
             }
@@ -3141,11 +3141,11 @@ pub mod commercial_products_model {
         brand_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::asset_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `brand_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         brand_archived: bool,
     }
@@ -3302,12 +3302,12 @@ pub mod commercial_volume_measuring_device_lots_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::commercial_product_lots::archived)]
         #[same_as(aps_sample_models::volume_measuring_device_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by
         /// `commercial_volume_measuring_device_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         commercial_volume_measuring_device_model_archived: bool,
     }
@@ -3479,12 +3479,12 @@ pub mod commercial_volume_measuring_device_models_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::commercial_products::archived)]
         #[same_as(aps_sample_models::volume_measuring_device_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by
         /// `volume_measuring_device_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         volume_measuring_device_model_archived: bool,
     }
@@ -3664,12 +3664,12 @@ pub mod commercial_weighing_device_lots_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::commercial_product_lots::archived)]
         #[same_as(aps_weighing_device_models::weighing_device_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by
         /// `commercial_weighing_device_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         commercial_weighing_device_model_archived: bool,
     }
@@ -3841,11 +3841,11 @@ pub mod commercial_weighing_device_models_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::commercial_products::archived)]
         #[same_as(aps_weighing_device_models::weighing_device_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `weighing_device_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         weighing_device_model_archived: bool,
     }
@@ -3995,7 +3995,7 @@ pub mod geopositioning_device_models_model {
         organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -4211,15 +4211,15 @@ pub mod geopositioning_procedure_templates_model {
         geopositioned_asset_slot_role_id: String,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::procedure_templates::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `geopositioned_with_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         geopositioned_with_model_archived: bool,
         /// Archive state of the row named by `geopositioned_asset_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         geopositioned_asset_model_archived: bool,
     }
@@ -4353,7 +4353,7 @@ pub mod geopositioning_procedures_model {
         geopositioning_procedure_template_id: ::rosetta_uuid::Uuid,
         /// Execution status copied from the parent procedure.
         #[same_as(aps_procedures::procedures::status_id)]
-        #[table_model(default = "planned")]
+        #[table_model(database_default)]
         #[infallible]
         status_id: String,
         /// Measured geographic position in the WGS 84 reference system.
@@ -4362,12 +4362,12 @@ pub mod geopositioning_procedures_model {
         location: Option<::sqlitegis::diesel::GeographyValue>,
         /// Archive state inherited from this resource.
         #[same_as(aps_procedures::procedures::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by
         /// `geopositioning_procedure_template_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         geopositioning_procedure_template_archived: bool,
     }
@@ -4495,7 +4495,7 @@ pub mod marker_models_model {
         organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -4615,11 +4615,11 @@ pub mod markers_model {
         marker_model_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_assets::physical_assets::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `marker_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         marker_model_archived: bool,
     }
@@ -4695,7 +4695,7 @@ pub mod mass_spectrometer_models_model {
         organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -4830,12 +4830,12 @@ pub mod mass_spectrometers_model {
         commercial_mass_spectrometer_lot_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_assets::physical_assets::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by
         /// `commercial_mass_spectrometer_lot_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         commercial_mass_spectrometer_lot_archived: bool,
     }
@@ -4920,7 +4920,7 @@ pub mod personal_protective_equipment_models_model {
         organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -5063,12 +5063,12 @@ pub mod personal_protective_equipments_model {
         personal_protective_equipment_model_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_assets::physical_assets::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by
         /// `personal_protective_equipment_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         personal_protective_equipment_model_archived: bool,
     }
@@ -5171,7 +5171,7 @@ pub mod phone_device_models_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::camera_models::archived)]
         #[same_as(aps_commercial_products::geopositioning_device_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -5307,7 +5307,7 @@ pub mod pipette_tip_models_model {
         organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -5433,11 +5433,11 @@ pub mod pipette_tips_model {
         pipette_tip_model_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_assets::physical_assets::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `pipette_tip_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         pipette_tip_model_archived: bool,
     }

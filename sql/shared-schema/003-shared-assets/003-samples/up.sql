@@ -250,73 +250,73 @@ GRANT SELECT, INSERT, DELETE ON sample_source_models TO app;
 ALTER TABLE sample_source_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sample_source_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY sample_source_models_select ON sample_source_models FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY sample_source_models_insert ON sample_source_models FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY sample_source_models_delete ON sample_source_models FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY sample_source_models_archived_insert ON sample_source_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY sample_source_models_archived_delete ON sample_source_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY sample_source_models_blocked ON sample_source_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON sample_sources TO app;
 ALTER TABLE sample_sources ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sample_sources FORCE ROW LEVEL SECURITY;
 CREATE POLICY sample_sources_select ON sample_sources FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY sample_sources_insert ON sample_sources FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND sample_source_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND sample_source_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY sample_sources_delete ON sample_sources FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY sample_sources_archived_insert ON sample_sources AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT sample_source_model_archived);
 CREATE POLICY sample_sources_archived_delete ON sample_sources AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY sample_sources_blocked ON sample_sources AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON sample_models TO app;
 ALTER TABLE sample_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sample_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY sample_models_select ON sample_models FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY sample_models_insert ON sample_models FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND sample_source_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND sample_source_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY sample_models_delete ON sample_models FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY sample_models_archived_insert ON sample_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT sample_source_model_archived);
 CREATE POLICY sample_models_archived_delete ON sample_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY sample_models_blocked ON sample_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON samples TO app;
 ALTER TABLE samples ENABLE ROW LEVEL SECURITY;
 ALTER TABLE samples FORCE ROW LEVEL SECURITY;
 CREATE POLICY samples_select ON samples FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY samples_insert ON samples FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND sample_model_id = ANY (ARRAY(SELECT authz.resources_with('reader')))
-        AND sample_source_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND sample_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+        AND sample_source_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY samples_delete ON samples FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY samples_archived_insert ON samples AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT sample_model_archived AND NOT sample_source_model_archived);
 CREATE POLICY samples_archived_delete ON samples AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY samples_blocked ON samples AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER sample_source_models_audit AFTER INSERT OR DELETE ON sample_source_models

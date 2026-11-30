@@ -64,11 +64,11 @@ pub mod cameras_model {
         commercial_camera_lot_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_assets::physical_assets::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `commercial_camera_lot_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         commercial_camera_lot_archived: bool,
     }
@@ -167,12 +167,12 @@ pub mod geopositioning_devices_model {
         commercial_geopositioning_device_lot_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_assets::physical_assets::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by
         /// `commercial_geopositioning_device_lot_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         commercial_geopositioning_device_lot_archived: bool,
     }
@@ -292,11 +292,11 @@ pub mod phone_devices_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_geopositioning_devices::cameras::archived)]
         #[same_as(aps_geopositioning_devices::geopositioning_devices::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `commercial_phone_device_lot_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         commercial_phone_device_lot_archived: bool,
     }

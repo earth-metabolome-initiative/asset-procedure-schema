@@ -146,14 +146,14 @@ GRANT SELECT, INSERT, UPDATE (volume_l, volume_l_tolerance_percentage), DELETE O
 ALTER TABLE supernatant_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE supernatant_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY supernatant_procedure_templates_select ON supernatant_procedure_templates FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY supernatant_procedure_templates_insert ON supernatant_procedure_templates FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))) AND stratified_source_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))) AND supernatant_destination_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))) AND supernatant_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))) AND transferred_with_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))) AND source_sample_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND stratified_source_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND supernatant_destination_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND supernatant_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND transferred_with_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND source_sample_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY supernatant_procedure_templates_update ON supernatant_procedure_templates FOR UPDATE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('writer'))) AND supernatant_destination_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))))
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND supernatant_destination_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)))
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY supernatant_procedure_templates_delete ON supernatant_procedure_templates FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY supernatant_procedure_templates_archived_insert ON supernatant_procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT stratified_source_model_archived AND NOT supernatant_destination_model_archived AND NOT supernatant_model_archived AND NOT transferred_with_model_archived AND NOT source_sample_model_archived);
 CREATE POLICY supernatant_procedure_templates_archived_update ON supernatant_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
@@ -161,8 +161,8 @@ CREATE POLICY supernatant_procedure_templates_archived_update ON supernatant_pro
 CREATE POLICY supernatant_procedure_templates_archived_delete ON supernatant_procedure_templates AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY supernatant_procedure_templates_blocked ON supernatant_procedure_templates AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Recorded execution of a supernatant template.
 CREATE TABLE supernatant_procedures (
@@ -269,18 +269,18 @@ GRANT SELECT, INSERT (id, organization_id, supernatant_procedure_template_id, vo
 ALTER TABLE supernatant_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE supernatant_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY supernatant_procedures_select ON supernatant_procedures FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY supernatant_procedures_insert ON supernatant_procedures FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))) AND supernatant_procedure_template_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND supernatant_procedure_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY supernatant_procedures_delete ON supernatant_procedures FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY supernatant_procedures_archived_insert ON supernatant_procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT supernatant_procedure_template_archived);
 CREATE POLICY supernatant_procedures_archived_delete ON supernatant_procedures AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY supernatant_procedures_blocked ON supernatant_procedures AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER supernatant_procedure_templates_audit AFTER INSERT OR DELETE ON supernatant_procedure_templates
@@ -292,8 +292,8 @@ CREATE TRIGGER supernatant_procedures_audit AFTER INSERT OR DELETE ON supernatan
 CREATE TRIGGER supernatant_procedures_update_audit AFTER UPDATE ON supernatant_procedures
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 CREATE POLICY supernatant_procedures_update ON supernatant_procedures FOR UPDATE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('writer'))))
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY supernatant_procedures_archived_update ON supernatant_procedures AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT archived) WITH CHECK (NOT archived);
 

@@ -25,7 +25,7 @@ CREATE TABLE brands (
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Resource kind fixed to `'ownable'`.
-    kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'),
+    kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'::authz.resource_kind),
     UNIQUE (id, archived),
     FOREIGN KEY (organization_id, id, kind, archived) REFERENCES resources (organization_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
@@ -37,17 +37,17 @@ GRANT SELECT, INSERT, UPDATE (name), DELETE ON brands TO app;
 ALTER TABLE brands ENABLE ROW LEVEL SECURITY;
 ALTER TABLE brands FORCE ROW LEVEL SECURITY;
 CREATE POLICY brands_select ON brands FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader')))
-        OR project_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+        OR project_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY brands_insert ON brands FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND project_id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND project_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY brands_update ON brands FOR UPDATE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('writer'))))
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND project_id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND project_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY brands_delete ON brands FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY brands_archived_insert ON brands AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY brands_archived_update ON brands AS RESTRICTIVE FOR UPDATE TO app
@@ -55,8 +55,8 @@ CREATE POLICY brands_archived_update ON brands AS RESTRICTIVE FOR UPDATE TO app
 CREATE POLICY brands_archived_delete ON brands AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY brands_blocked ON brands AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER brands_audit AFTER INSERT OR DELETE ON brands
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();

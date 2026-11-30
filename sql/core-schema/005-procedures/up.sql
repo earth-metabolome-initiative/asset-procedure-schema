@@ -70,7 +70,7 @@ CREATE TABLE procedures (
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Resource kind fixed to `'ownable'`.
-    kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'),
+    kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'::authz.resource_kind),
     -- Archive state of the row named by `procedure_template_id`.
     procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `parent_procedure_id`.
@@ -446,7 +446,7 @@ BEGIN
         IF EXISTS (
             SELECT 1 FROM public.procedure_template_slots slot
             WHERE slot.procedure_template_id = NEW.procedure_template_id
-              AND slot.minimum_count > (
+              AND slot.minimum_count::bigint > (
                   SELECT count(*) FROM public.procedure_assets binding
                   WHERE binding.procedure_id = NEW.id AND binding.slot_id = slot.id
               )
@@ -643,7 +643,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedure_template_slots slot
         WHERE slot.id = NEW.slot_id
-          AND slot.maximum_count <= (
+          AND slot.maximum_count::bigint <= (
               SELECT count(*) FROM public.procedure_assets binding
               WHERE binding.procedure_id = NEW.procedure_id AND binding.slot_id = NEW.slot_id AND binding.id <> NEW.id
           )
@@ -738,11 +738,11 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON asset_uses TO aps_writer;
 -- organizations blocking the caller.
 CREATE FUNCTION ledger_assets() RETURNS SETOF UUID
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-    SELECT readable.id FROM authz.resources_with('reader') readable (id)
+    SELECT readable.id FROM authz.resources_with('reader'::authz.role) readable (id)
     UNION
     SELECT binding.asset_id FROM public.procedure_assets binding
-    WHERE binding.asset_id IS NOT NULL AND binding.procedure_id IN (SELECT authz.resources_with('reader'))
-      AND NOT (binding.organization_id = ANY (ARRAY(SELECT authz.blocking_organizations())))
+    WHERE binding.asset_id IS NOT NULL AND binding.procedure_id IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+      AND NOT (binding.organization_id IN (SELECT * FROM authz.blocking_organizations()))
 $$;
 ALTER FUNCTION ledger_assets() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION ledger_assets() FROM PUBLIC;
@@ -830,7 +830,7 @@ BEGIN
                     AND (edge.ended_at IS NULL OR other.started_at < edge.ended_at))
                OR (edge.consumes AND edge.started_at IS NOT NULL AND other.started_at IS NOT NULL
                     AND (other.ended_at IS NULL OR other.ended_at > edge.started_at)))
-          AND other.lineage NOT LIKE edge.lineage || '%' AND edge.lineage NOT LIKE other.lineage || '%'
+          AND other.lineage NOT LIKE (edge.lineage || '%') AND edge.lineage NOT LIKE (other.lineage || '%')
     ) THEN
         RAISE EXCEPTION 'asset % is used outside the time between its production and its consumption', checked_asset_id
             USING ERRCODE = 'check_violation';
@@ -953,23 +953,23 @@ GRANT SELECT, INSERT, UPDATE (status_id, planned_for, started_at, ended_at, perf
 ALTER TABLE procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedures_select ON procedures FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader')))
-        OR project_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+        OR project_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY procedures_insert ON procedures FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND project_id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND procedure_template_id = ANY (ARRAY(SELECT authz.resources_with('reader')))
-        AND (parent_procedure_id IS NULL OR parent_procedure_id = ANY (ARRAY(SELECT authz.resources_with('writer'))))
-        AND (parent_template_id IS NULL OR parent_template_id = ANY (ARRAY(SELECT authz.resources_with('reader'))))
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND project_id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND procedure_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+        AND (parent_procedure_id IS NULL OR parent_procedure_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+        AND (parent_template_id IS NULL OR parent_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)))
         AND (performed_by_id IS NULL OR performed_by_id = (SELECT authz.caller_id())));
 CREATE POLICY procedures_update ON procedures FOR UPDATE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND procedure_template_id = ANY (ARRAY(SELECT authz.resources_with('reader'))))
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND project_id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND procedure_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)))
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND project_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY procedures_delete ON procedures FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin')))
-        AND (parent_procedure_id IS NULL OR parent_procedure_id = ANY (ARRAY(SELECT authz.resources_with('reader')))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role))
+        AND (parent_procedure_id IS NULL OR parent_procedure_id IN (SELECT * FROM authz.resources_with('reader'::authz.role))));
 CREATE POLICY procedures_archived_insert ON procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT procedure_template_archived
         AND NOT parent_procedure_archived);
@@ -978,8 +978,8 @@ CREATE POLICY procedures_archived_update ON procedures AS RESTRICTIVE FOR UPDATE
 CREATE POLICY procedures_archived_delete ON procedures AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY procedures_blocked ON procedures AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 CREATE FUNCTION initialize_procedure_assets_status() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -1006,23 +1006,23 @@ GRANT SELECT, INSERT (id, organization_id, procedure_id, procedure_template_id, 
 ALTER TABLE procedure_assets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_assets FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedure_assets_select ON procedure_assets FOR SELECT TO app
-    USING (procedure_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (procedure_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY procedure_assets_insert ON procedure_assets FOR INSERT TO app
-    WITH CHECK (procedure_id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND asset_model_id = ANY (ARRAY(SELECT authz.resources_with('reader')))
-        AND (asset_id IS NULL OR asset_id = ANY (ARRAY(SELECT authz.resources_with('writer'))))
-        AND procedure_template_id = ANY (ARRAY(SELECT authz.resources_with('reader')))
-        AND (parent_procedure_id IS NULL OR parent_procedure_id = ANY (ARRAY(SELECT authz.resources_with('writer')))));
+    WITH CHECK (procedure_id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND asset_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+        AND (asset_id IS NULL OR asset_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+        AND procedure_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+        AND (parent_procedure_id IS NULL OR parent_procedure_id IN (SELECT * FROM authz.resources_with('writer'::authz.role))));
 CREATE POLICY procedure_assets_update ON procedure_assets FOR UPDATE TO app
-    USING (procedure_id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND procedure_template_id = ANY (ARRAY(SELECT authz.resources_with('reader')))
-        AND (asset_id IS NULL OR asset_id = ANY (ARRAY(SELECT authz.resources_with('reader')))))
-    WITH CHECK (procedure_id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND asset_model_id = ANY (ARRAY(SELECT authz.resources_with('reader')))
-        AND (asset_id IS NULL OR asset_id = ANY (ARRAY(SELECT authz.resources_with('writer')))));
+    USING (procedure_id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND procedure_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+        AND (asset_id IS NULL OR asset_id IN (SELECT * FROM authz.resources_with('reader'::authz.role))))
+    WITH CHECK (procedure_id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND asset_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+        AND (asset_id IS NULL OR asset_id IN (SELECT * FROM authz.resources_with('writer'::authz.role))));
 CREATE POLICY procedure_assets_delete ON procedure_assets FOR DELETE TO app
-    USING (procedure_id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND (asset_id IS NULL OR asset_id = ANY (ARRAY(SELECT authz.resources_with('reader')))));
+    USING (procedure_id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (asset_id IS NULL OR asset_id IN (SELECT * FROM authz.resources_with('reader'::authz.role))));
 CREATE POLICY procedure_assets_archived_insert ON procedure_assets AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT asset_model_archived AND NOT asset_archived);
 CREATE POLICY procedure_assets_archived_update ON procedure_assets AS RESTRICTIVE FOR UPDATE TO app
@@ -1031,8 +1031,8 @@ CREATE POLICY procedure_assets_archived_update ON procedure_assets AS RESTRICTIV
 CREATE POLICY procedure_assets_archived_delete ON procedure_assets AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY procedure_assets_blocked ON procedure_assets AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 CREATE FUNCTION initialize_procedure_parameter_values_status() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -1059,16 +1059,16 @@ GRANT SELECT, INSERT (procedure_id, parameter_id, procedure_template_id, value_k
 ALTER TABLE procedure_parameter_values ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_parameter_values FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedure_parameter_values_select ON procedure_parameter_values FOR SELECT TO app
-    USING (procedure_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (procedure_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY procedure_parameter_values_insert ON procedure_parameter_values FOR INSERT TO app
-    WITH CHECK (procedure_id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND procedure_template_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (procedure_id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND procedure_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY procedure_parameter_values_update ON procedure_parameter_values FOR UPDATE TO app
-    USING (procedure_id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND procedure_template_id = ANY (ARRAY(SELECT authz.resources_with('reader'))))
-    WITH CHECK (procedure_id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (procedure_id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND procedure_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)))
+    WITH CHECK (procedure_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY procedure_parameter_values_delete ON procedure_parameter_values FOR DELETE TO app
-    USING (procedure_id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (procedure_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY procedure_parameter_values_archived_insert ON procedure_parameter_values AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY procedure_parameter_values_archived_update ON procedure_parameter_values AS RESTRICTIVE FOR UPDATE TO app
@@ -1076,32 +1076,32 @@ CREATE POLICY procedure_parameter_values_archived_update ON procedure_parameter_
 CREATE POLICY procedure_parameter_values_archived_delete ON procedure_parameter_values AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY procedure_parameter_values_blocked ON procedure_parameter_values AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT ON asset_uses TO app;
 ALTER TABLE asset_uses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE asset_uses FORCE ROW LEVEL SECURITY;
 CREATE POLICY asset_uses_select ON asset_uses FOR SELECT TO app
-    USING (asset_id = ANY (ARRAY(SELECT public.ledger_assets())));
+    USING (asset_id IN (SELECT * FROM public.ledger_assets()));
 CREATE POLICY asset_uses_blocked ON asset_uses AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Lists the models the caller reads through connetto grants, procedures the
 -- caller reads that bind them, and slots of templates the caller reads,
 -- outside the organizations blocking the caller.
 CREATE FUNCTION named_models() RETURNS SETOF UUID
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-    SELECT readable.id FROM authz.resources_with('reader') readable (id)
+    SELECT readable.id FROM authz.resources_with('reader'::authz.role) readable (id)
     UNION
     SELECT binding.asset_model_id FROM public.procedure_assets binding
-    WHERE binding.procedure_id IN (SELECT authz.resources_with('reader'))
-      AND NOT (binding.organization_id = ANY (ARRAY(SELECT authz.blocking_organizations())))
+    WHERE binding.procedure_id IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+      AND NOT (binding.organization_id IN (SELECT * FROM authz.blocking_organizations()))
     UNION
     SELECT slot.asset_model_id FROM public.procedure_template_slots slot
-    WHERE slot.procedure_template_id IN (SELECT public.readable_templates())
-      AND NOT (slot.organization_id = ANY (ARRAY(SELECT authz.blocking_organizations())))
+    WHERE slot.procedure_template_id IN (SELECT * FROM public.readable_templates())
+      AND NOT (slot.organization_id IN (SELECT * FROM authz.blocking_organizations()))
 $$;
 ALTER FUNCTION named_models() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION named_models() FROM PUBLIC;
@@ -1111,18 +1111,18 @@ REVOKE EXECUTE ON FUNCTION named_models() FROM PUBLIC;
 CREATE FUNCTION readable_models() RETURNS SETOF UUID
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT ancestry.ancestor_model_id FROM public.asset_model_ancestors ancestry
-    WHERE ancestry.descendant_model_id IN (SELECT public.named_models())
-      AND NOT (ancestry.organization_id = ANY (ARRAY(SELECT authz.blocking_organizations())))
+    WHERE ancestry.descendant_model_id IN (SELECT * FROM public.named_models())
+      AND NOT (ancestry.organization_id IN (SELECT * FROM authz.blocking_organizations()))
 $$;
 ALTER FUNCTION readable_models() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION readable_models() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION readable_models() TO app;
 
 CREATE POLICY asset_models_select ON asset_models FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT public.readable_models()))
-        OR project_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM public.readable_models())
+        OR project_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY asset_model_ancestors_select ON asset_model_ancestors FOR SELECT TO app
-    USING (descendant_model_id = ANY (ARRAY(SELECT public.readable_models())));
+    USING (descendant_model_id IN (SELECT * FROM public.readable_models()));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER procedures_audit AFTER INSERT OR DELETE ON procedures

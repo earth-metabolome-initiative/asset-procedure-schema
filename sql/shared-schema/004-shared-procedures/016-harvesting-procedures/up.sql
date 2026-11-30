@@ -99,18 +99,18 @@ GRANT SELECT, INSERT, DELETE ON harvesting_procedure_templates TO app;
 ALTER TABLE harvesting_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE harvesting_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY harvesting_procedure_templates_select ON harvesting_procedure_templates FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY harvesting_procedure_templates_insert ON harvesting_procedure_templates FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))) AND sample_source_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))) AND sample_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))) AND source_family_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND sample_source_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND sample_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND source_family_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY harvesting_procedure_templates_delete ON harvesting_procedure_templates FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY harvesting_procedure_templates_archived_insert ON harvesting_procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT sample_source_model_archived AND NOT sample_model_archived AND NOT source_family_model_archived);
 CREATE POLICY harvesting_procedure_templates_archived_delete ON harvesting_procedure_templates AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY harvesting_procedure_templates_blocked ON harvesting_procedure_templates AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Recorded execution of a harvesting template.
 CREATE TABLE harvesting_procedures (
@@ -213,18 +213,18 @@ GRANT SELECT, INSERT (id, organization_id, harvesting_procedure_template_id, arc
 ALTER TABLE harvesting_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE harvesting_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY harvesting_procedures_select ON harvesting_procedures FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY harvesting_procedures_insert ON harvesting_procedures FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))) AND harvesting_procedure_template_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND harvesting_procedure_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY harvesting_procedures_delete ON harvesting_procedures FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY harvesting_procedures_archived_insert ON harvesting_procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT harvesting_procedure_template_archived);
 CREATE POLICY harvesting_procedures_archived_delete ON harvesting_procedures AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY harvesting_procedures_blocked ON harvesting_procedures AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER harvesting_procedure_templates_audit AFTER INSERT OR DELETE ON harvesting_procedure_templates

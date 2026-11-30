@@ -219,72 +219,72 @@ GRANT SELECT, INSERT, DELETE ON mass_spectrometer_models TO app;
 ALTER TABLE mass_spectrometer_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mass_spectrometer_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY mass_spectrometer_models_select ON mass_spectrometer_models FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY mass_spectrometer_models_insert ON mass_spectrometer_models FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY mass_spectrometer_models_delete ON mass_spectrometer_models FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY mass_spectrometer_models_archived_insert ON mass_spectrometer_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY mass_spectrometer_models_archived_delete ON mass_spectrometer_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY mass_spectrometer_models_blocked ON mass_spectrometer_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON commercial_mass_spectrometer_models TO app;
 ALTER TABLE commercial_mass_spectrometer_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_mass_spectrometer_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_mass_spectrometer_models_select ON commercial_mass_spectrometer_models FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_mass_spectrometer_models_insert ON commercial_mass_spectrometer_models FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND mass_spectrometer_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND mass_spectrometer_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_mass_spectrometer_models_delete ON commercial_mass_spectrometer_models FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_mass_spectrometer_models_archived_insert ON commercial_mass_spectrometer_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT mass_spectrometer_model_archived);
 CREATE POLICY commercial_mass_spectrometer_models_archived_delete ON commercial_mass_spectrometer_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY commercial_mass_spectrometer_models_blocked ON commercial_mass_spectrometer_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON commercial_mass_spectrometer_lots TO app;
 ALTER TABLE commercial_mass_spectrometer_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_mass_spectrometer_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_mass_spectrometer_lots_select ON commercial_mass_spectrometer_lots FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_mass_spectrometer_lots_insert ON commercial_mass_spectrometer_lots FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND commercial_mass_spectrometer_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND commercial_mass_spectrometer_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_mass_spectrometer_lots_delete ON commercial_mass_spectrometer_lots FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_mass_spectrometer_lots_archived_insert ON commercial_mass_spectrometer_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_mass_spectrometer_model_archived);
 CREATE POLICY commercial_mass_spectrometer_lots_archived_delete ON commercial_mass_spectrometer_lots AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY commercial_mass_spectrometer_lots_blocked ON commercial_mass_spectrometer_lots AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON mass_spectrometers TO app;
 ALTER TABLE mass_spectrometers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mass_spectrometers FORCE ROW LEVEL SECURITY;
 CREATE POLICY mass_spectrometers_select ON mass_spectrometers FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY mass_spectrometers_insert ON mass_spectrometers FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND commercial_mass_spectrometer_lot_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND commercial_mass_spectrometer_lot_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY mass_spectrometers_delete ON mass_spectrometers FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY mass_spectrometers_archived_insert ON mass_spectrometers AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_mass_spectrometer_lot_archived);
 CREATE POLICY mass_spectrometers_archived_delete ON mass_spectrometers AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY mass_spectrometers_blocked ON mass_spectrometers AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER mass_spectrometer_models_audit AFTER INSERT OR DELETE ON mass_spectrometer_models

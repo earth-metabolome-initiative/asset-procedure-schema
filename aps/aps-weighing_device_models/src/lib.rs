@@ -303,27 +303,27 @@ pub mod fractioning_procedure_templates_model {
         tolerance_percentage: f64,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::procedure_templates::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `weighed_with_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         weighed_with_model_archived: bool,
         /// Archive state of the row named by `fragment_container_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         fragment_container_model_archived: bool,
         /// Archive state of the row named by `fragment_placed_into_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         fragment_placed_into_model_archived: bool,
         /// Archive state of the row named by `fraction_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         fraction_model_archived: bool,
         /// Archive state of the row named by `source_sample_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         source_sample_model_archived: bool,
     }
@@ -580,19 +580,19 @@ pub mod fractioning_procedures_model {
         fractioning_procedure_template_id: ::rosetta_uuid::Uuid,
         /// Execution status copied from the parent procedure.
         #[same_as(aps_procedures::procedures::status_id)]
-        #[table_model(default = "planned")]
+        #[table_model(database_default)]
         #[infallible]
         status_id: String,
         /// Mass in kilograms.
         mass_kg: Option<f64>,
         /// Archive state inherited from this resource.
         #[same_as(aps_procedures::procedures::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by
         /// `fractioning_procedure_template_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         fractioning_procedure_template_archived: bool,
     }
@@ -746,7 +746,7 @@ pub mod weighing_device_models_model {
         organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -878,11 +878,11 @@ pub mod weighing_devices_model {
         weighing_device_model_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_assets::physical_assets::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `weighing_device_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         weighing_device_model_archived: bool,
     }
@@ -1058,15 +1058,15 @@ pub mod weighing_procedure_templates_model {
         weighed_with_slot_role_id: String,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::procedure_templates::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `weighed_asset_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         weighed_asset_model_archived: bool,
         /// Archive state of the row named by `weighed_with_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         weighed_with_model_archived: bool,
     }
@@ -1195,18 +1195,18 @@ pub mod weighing_procedures_model {
         weighing_procedure_template_id: ::rosetta_uuid::Uuid,
         /// Execution status copied from the parent procedure.
         #[same_as(aps_procedures::procedures::status_id)]
-        #[table_model(default = "planned")]
+        #[table_model(database_default)]
         #[infallible]
         status_id: String,
         /// Mass in kilograms.
         mass_kg: Option<f64>,
         /// Archive state inherited from this resource.
         #[same_as(aps_procedures::procedures::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `weighing_procedure_template_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         weighing_procedure_template_archived: bool,
     }

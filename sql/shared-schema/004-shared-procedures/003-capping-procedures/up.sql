@@ -89,18 +89,18 @@ GRANT SELECT, INSERT, DELETE ON container_sealing_procedure_templates TO app;
 ALTER TABLE container_sealing_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE container_sealing_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY container_sealing_procedure_templates_select ON container_sealing_procedure_templates FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY container_sealing_procedure_templates_insert ON container_sealing_procedure_templates FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))) AND sealable_container_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))) AND sealed_with_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND sealable_container_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND sealed_with_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY container_sealing_procedure_templates_delete ON container_sealing_procedure_templates FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY container_sealing_procedure_templates_archived_insert ON container_sealing_procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT sealable_container_model_archived AND NOT sealed_with_model_archived);
 CREATE POLICY container_sealing_procedure_templates_archived_delete ON container_sealing_procedure_templates AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY container_sealing_procedure_templates_blocked ON container_sealing_procedure_templates AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Recorded execution of a container sealing template.
 CREATE TABLE container_sealing_procedures (
@@ -203,18 +203,18 @@ GRANT SELECT, INSERT (id, organization_id, container_sealing_procedure_template_
 ALTER TABLE container_sealing_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE container_sealing_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY container_sealing_procedures_select ON container_sealing_procedures FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY container_sealing_procedures_insert ON container_sealing_procedures FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))) AND container_sealing_procedure_template_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND container_sealing_procedure_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY container_sealing_procedures_delete ON container_sealing_procedures FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY container_sealing_procedures_archived_insert ON container_sealing_procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT container_sealing_procedure_template_archived);
 CREATE POLICY container_sealing_procedures_archived_delete ON container_sealing_procedures AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY container_sealing_procedures_blocked ON container_sealing_procedures AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER container_sealing_procedure_templates_audit AFTER INSERT OR DELETE ON container_sealing_procedure_templates

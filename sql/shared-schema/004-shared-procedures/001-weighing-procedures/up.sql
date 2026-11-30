@@ -89,18 +89,18 @@ GRANT SELECT, INSERT, DELETE ON weighing_procedure_templates TO app;
 ALTER TABLE weighing_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE weighing_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY weighing_procedure_templates_select ON weighing_procedure_templates FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY weighing_procedure_templates_insert ON weighing_procedure_templates FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))) AND weighed_asset_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))) AND weighed_with_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND weighed_asset_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND weighed_with_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY weighing_procedure_templates_delete ON weighing_procedure_templates FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY weighing_procedure_templates_archived_insert ON weighing_procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT weighed_asset_model_archived AND NOT weighed_with_model_archived);
 CREATE POLICY weighing_procedure_templates_archived_delete ON weighing_procedure_templates AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY weighing_procedure_templates_blocked ON weighing_procedure_templates AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Recorded execution of a weighing template.
 CREATE TABLE weighing_procedures (
@@ -207,14 +207,14 @@ GRANT SELECT, INSERT (id, organization_id, weighing_procedure_template_id, mass_
 ALTER TABLE weighing_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE weighing_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY weighing_procedures_select ON weighing_procedures FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY weighing_procedures_insert ON weighing_procedures FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))) AND weighing_procedure_template_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND weighing_procedure_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY weighing_procedures_update ON weighing_procedures FOR UPDATE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('writer'))))
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY weighing_procedures_delete ON weighing_procedures FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY weighing_procedures_archived_insert ON weighing_procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT weighing_procedure_template_archived);
 CREATE POLICY weighing_procedures_archived_update ON weighing_procedures AS RESTRICTIVE FOR UPDATE TO app
@@ -222,8 +222,8 @@ CREATE POLICY weighing_procedures_archived_update ON weighing_procedures AS REST
 CREATE POLICY weighing_procedures_archived_delete ON weighing_procedures AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY weighing_procedures_blocked ON weighing_procedures AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER weighing_procedure_templates_audit AFTER INSERT OR DELETE ON weighing_procedure_templates

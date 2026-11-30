@@ -216,7 +216,7 @@ fn model_archive_companions() {
 
 #[test]
 fn tenancy() {
-    let schema = "CREATE TABLE asset_models (id UUID PRIMARY KEY, organization_id UUID); ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO app USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations())))) WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));";
+    let schema = "CREATE TABLE asset_models (id UUID PRIMARY KEY, organization_id UUID); ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO app USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations()))) WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));";
     check(OrganizationTenancy::default(), schema, None);
     for (before, after, violation) in [
         ("ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY;", "", "requires row-level security"),
@@ -226,7 +226,7 @@ fn tenancy() {
         ("TO app", "TO unrelated", "restrictive _blocked policy"),
         ("asset_models_blocked", "different_policy", "restrictive _blocked policy"),
         (
-            "NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations())))",
+            "NOT (organization_id IN (SELECT * FROM authz.blocking_organizations()))",
             "true",
             "restrictive _blocked policy",
         ),
@@ -324,7 +324,7 @@ fn status_key_target_columns_are_ordered() {
 
 #[test]
 fn policy_requires_both_clauses() {
-    let schema = "CREATE TABLE assets (id UUID PRIMARY KEY, organization_id UUID); ALTER TABLE assets ENABLE ROW LEVEL SECURITY; ALTER TABLE assets FORCE ROW LEVEL SECURITY; CREATE POLICY assets_blocked ON assets AS RESTRICTIVE FOR ALL TO app USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));";
+    let schema = "CREATE TABLE assets (id UUID PRIMARY KEY, organization_id UUID); ALTER TABLE assets ENABLE ROW LEVEL SECURITY; ALTER TABLE assets FORCE ROW LEVEL SECURITY; CREATE POLICY assets_blocked ON assets AS RESTRICTIVE FOR ALL TO app USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));";
     check(OrganizationTenancy::default(), schema, Some("restrictive _blocked policy"));
     check(
         OrganizationTenancy::default(),

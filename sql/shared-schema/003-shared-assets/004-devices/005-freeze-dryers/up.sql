@@ -219,72 +219,72 @@ GRANT SELECT, INSERT, DELETE ON freeze_dryer_models TO app;
 ALTER TABLE freeze_dryer_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE freeze_dryer_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY freeze_dryer_models_select ON freeze_dryer_models FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY freeze_dryer_models_insert ON freeze_dryer_models FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY freeze_dryer_models_delete ON freeze_dryer_models FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY freeze_dryer_models_archived_insert ON freeze_dryer_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY freeze_dryer_models_archived_delete ON freeze_dryer_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY freeze_dryer_models_blocked ON freeze_dryer_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON commercial_freeze_dryer_models TO app;
 ALTER TABLE commercial_freeze_dryer_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_freeze_dryer_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_freeze_dryer_models_select ON commercial_freeze_dryer_models FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_freeze_dryer_models_insert ON commercial_freeze_dryer_models FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND freeze_dryer_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND freeze_dryer_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_freeze_dryer_models_delete ON commercial_freeze_dryer_models FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_freeze_dryer_models_archived_insert ON commercial_freeze_dryer_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT freeze_dryer_model_archived);
 CREATE POLICY commercial_freeze_dryer_models_archived_delete ON commercial_freeze_dryer_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY commercial_freeze_dryer_models_blocked ON commercial_freeze_dryer_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON commercial_freeze_dryer_lots TO app;
 ALTER TABLE commercial_freeze_dryer_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_freeze_dryer_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_freeze_dryer_lots_select ON commercial_freeze_dryer_lots FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_freeze_dryer_lots_insert ON commercial_freeze_dryer_lots FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND commercial_freeze_dryer_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND commercial_freeze_dryer_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_freeze_dryer_lots_delete ON commercial_freeze_dryer_lots FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_freeze_dryer_lots_archived_insert ON commercial_freeze_dryer_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_freeze_dryer_model_archived);
 CREATE POLICY commercial_freeze_dryer_lots_archived_delete ON commercial_freeze_dryer_lots AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY commercial_freeze_dryer_lots_blocked ON commercial_freeze_dryer_lots AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON freeze_dryers TO app;
 ALTER TABLE freeze_dryers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE freeze_dryers FORCE ROW LEVEL SECURITY;
 CREATE POLICY freeze_dryers_select ON freeze_dryers FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY freeze_dryers_insert ON freeze_dryers FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND commercial_freeze_dryer_lot_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND commercial_freeze_dryer_lot_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY freeze_dryers_delete ON freeze_dryers FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY freeze_dryers_archived_insert ON freeze_dryers AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_freeze_dryer_lot_archived);
 CREATE POLICY freeze_dryers_archived_delete ON freeze_dryers AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY freeze_dryers_blocked ON freeze_dryers AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER freeze_dryer_models_audit AFTER INSERT OR DELETE ON freeze_dryer_models

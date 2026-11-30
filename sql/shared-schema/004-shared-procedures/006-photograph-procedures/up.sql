@@ -105,18 +105,18 @@ GRANT SELECT, INSERT, DELETE ON photograph_procedure_templates TO app;
 ALTER TABLE photograph_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE photograph_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY photograph_procedure_templates_select ON photograph_procedure_templates FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY photograph_procedure_templates_insert ON photograph_procedure_templates FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))) AND photographed_with_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))) AND photographed_asset_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))) AND photograph_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND photographed_with_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND photographed_asset_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND photograph_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY photograph_procedure_templates_delete ON photograph_procedure_templates FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY photograph_procedure_templates_archived_insert ON photograph_procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT photographed_with_model_archived AND NOT photographed_asset_model_archived AND NOT photograph_model_archived);
 CREATE POLICY photograph_procedure_templates_archived_delete ON photograph_procedure_templates AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY photograph_procedure_templates_blocked ON photograph_procedure_templates AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Recorded execution of a photograph template.
 CREATE TABLE photograph_procedures (
@@ -219,18 +219,18 @@ GRANT SELECT, INSERT (id, organization_id, photograph_procedure_template_id, arc
 ALTER TABLE photograph_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE photograph_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY photograph_procedures_select ON photograph_procedures FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY photograph_procedures_insert ON photograph_procedures FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))) AND photograph_procedure_template_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND photograph_procedure_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY photograph_procedures_delete ON photograph_procedures FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY photograph_procedures_archived_insert ON photograph_procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT photograph_procedure_template_archived);
 CREATE POLICY photograph_procedures_archived_delete ON photograph_procedures AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY photograph_procedures_blocked ON photograph_procedures AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER photograph_procedure_templates_audit AFTER INSERT OR DELETE ON photograph_procedure_templates

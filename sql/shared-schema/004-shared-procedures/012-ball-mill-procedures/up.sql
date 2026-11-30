@@ -126,14 +126,14 @@ GRANT SELECT, INSERT, UPDATE (temperature_k, temperature_tolerance_percentage, d
 ALTER TABLE ball_mill_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ball_mill_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY ball_mill_procedure_templates_select ON ball_mill_procedure_templates FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY ball_mill_procedure_templates_insert ON ball_mill_procedure_templates FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))) AND bead_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))) AND milled_with_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))) AND milled_container_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND bead_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND milled_with_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND milled_container_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY ball_mill_procedure_templates_update ON ball_mill_procedure_templates FOR UPDATE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('writer'))))
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY ball_mill_procedure_templates_delete ON ball_mill_procedure_templates FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY ball_mill_procedure_templates_archived_insert ON ball_mill_procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT bead_model_archived AND NOT milled_with_model_archived AND NOT milled_container_model_archived);
 CREATE POLICY ball_mill_procedure_templates_archived_update ON ball_mill_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
@@ -141,8 +141,8 @@ CREATE POLICY ball_mill_procedure_templates_archived_update ON ball_mill_procedu
 CREATE POLICY ball_mill_procedure_templates_archived_delete ON ball_mill_procedure_templates AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY ball_mill_procedure_templates_blocked ON ball_mill_procedure_templates AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Recorded execution of a ball mill template.
 CREATE TABLE ball_mill_procedures (
@@ -253,18 +253,18 @@ GRANT SELECT, INSERT (id, organization_id, ball_mill_procedure_template_id, temp
 ALTER TABLE ball_mill_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ball_mill_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY ball_mill_procedures_select ON ball_mill_procedures FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY ball_mill_procedures_insert ON ball_mill_procedures FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))) AND ball_mill_procedure_template_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND ball_mill_procedure_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY ball_mill_procedures_delete ON ball_mill_procedures FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY ball_mill_procedures_archived_insert ON ball_mill_procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT ball_mill_procedure_template_archived);
 CREATE POLICY ball_mill_procedures_archived_delete ON ball_mill_procedures AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY ball_mill_procedures_blocked ON ball_mill_procedures AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER ball_mill_procedure_templates_audit AFTER INSERT OR DELETE ON ball_mill_procedure_templates
@@ -276,7 +276,7 @@ CREATE TRIGGER ball_mill_procedures_audit AFTER INSERT OR DELETE ON ball_mill_pr
 CREATE TRIGGER ball_mill_procedures_update_audit AFTER UPDATE ON ball_mill_procedures
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 CREATE POLICY ball_mill_procedures_update ON ball_mill_procedures FOR UPDATE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('writer'))))
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY ball_mill_procedures_archived_update ON ball_mill_procedures AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT archived) WITH CHECK (NOT archived);

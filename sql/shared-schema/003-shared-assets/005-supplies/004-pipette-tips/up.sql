@@ -218,72 +218,72 @@ GRANT SELECT, INSERT, DELETE ON pipette_tip_models TO app;
 ALTER TABLE pipette_tip_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pipette_tip_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY pipette_tip_models_select ON pipette_tip_models FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY pipette_tip_models_insert ON pipette_tip_models FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY pipette_tip_models_delete ON pipette_tip_models FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY pipette_tip_models_archived_insert ON pipette_tip_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY pipette_tip_models_archived_delete ON pipette_tip_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY pipette_tip_models_blocked ON pipette_tip_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON commercial_pipette_tip_models TO app;
 ALTER TABLE commercial_pipette_tip_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_pipette_tip_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_pipette_tip_models_select ON commercial_pipette_tip_models FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_pipette_tip_models_insert ON commercial_pipette_tip_models FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND pipette_tip_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND pipette_tip_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_pipette_tip_models_delete ON commercial_pipette_tip_models FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_pipette_tip_models_archived_insert ON commercial_pipette_tip_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT pipette_tip_model_archived);
 CREATE POLICY commercial_pipette_tip_models_archived_delete ON commercial_pipette_tip_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY commercial_pipette_tip_models_blocked ON commercial_pipette_tip_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON commercial_pipette_tip_lots TO app;
 ALTER TABLE commercial_pipette_tip_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_pipette_tip_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_pipette_tip_lots_select ON commercial_pipette_tip_lots FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_pipette_tip_lots_insert ON commercial_pipette_tip_lots FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND commercial_pipette_tip_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND commercial_pipette_tip_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_pipette_tip_lots_delete ON commercial_pipette_tip_lots FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_pipette_tip_lots_archived_insert ON commercial_pipette_tip_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_pipette_tip_model_archived);
 CREATE POLICY commercial_pipette_tip_lots_archived_delete ON commercial_pipette_tip_lots AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY commercial_pipette_tip_lots_blocked ON commercial_pipette_tip_lots AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON pipette_tips TO app;
 ALTER TABLE pipette_tips ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pipette_tips FORCE ROW LEVEL SECURITY;
 CREATE POLICY pipette_tips_select ON pipette_tips FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY pipette_tips_insert ON pipette_tips FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND pipette_tip_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND pipette_tip_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY pipette_tips_delete ON pipette_tips FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY pipette_tips_archived_insert ON pipette_tips AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT pipette_tip_model_archived);
 CREATE POLICY pipette_tips_archived_delete ON pipette_tips AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY pipette_tips_blocked ON pipette_tips AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER pipette_tip_models_audit AFTER INSERT OR DELETE ON pipette_tip_models

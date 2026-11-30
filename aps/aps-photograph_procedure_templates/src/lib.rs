@@ -188,19 +188,19 @@ pub mod photograph_procedure_templates_model {
         photograph_slot_role_id: String,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::procedure_templates::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `photographed_with_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         photographed_with_model_archived: bool,
         /// Archive state of the row named by `photographed_asset_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         photographed_asset_model_archived: bool,
         /// Archive state of the row named by `photograph_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         photograph_model_archived: bool,
     }
@@ -344,17 +344,17 @@ pub mod photograph_procedures_model {
         photograph_procedure_template_id: ::rosetta_uuid::Uuid,
         /// Execution status copied from the parent procedure.
         #[same_as(aps_procedures::procedures::status_id)]
-        #[table_model(default = "planned")]
+        #[table_model(database_default)]
         #[infallible]
         status_id: String,
         /// Archive state inherited from this resource.
         #[same_as(aps_procedures::procedures::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by
         /// `photograph_procedure_template_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         photograph_procedure_template_archived: bool,
     }

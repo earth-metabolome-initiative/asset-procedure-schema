@@ -9,7 +9,7 @@ declare_rule!(
     "APS roots and tables referencing them transitively carry `organization_id`, enabled and forced RLS and the restrictive `_blocked` policy for `app`.",
     "organization_tenancy",
     "CREATE TABLE asset_models (id INT PRIMARY KEY);",
-    "CREATE ROLE app; CREATE TABLE asset_models (id INT PRIMARY KEY, organization_id UUID); ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO app USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations())))) WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));"
+    "CREATE ROLE app; CREATE TABLE asset_models (id INT PRIMARY KEY, organization_id UUID); ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO app USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations()))) WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));"
 );
 
 fn tenant_table<DB: DatabaseLike>(database: &DB, table: &DB::Table) -> Result<bool, LookupError> {
@@ -35,7 +35,7 @@ fn tenant_table<DB: DatabaseLike>(database: &DB, table: &DB::Table) -> Result<bo
 
 static BLOCKED_EXPRESSION: LazyLock<Expr> = LazyLock::new(|| {
     Parser::new(&PostgreSqlDialect {})
-        .try_with_sql("NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations())))")
+        .try_with_sql("NOT (organization_id IN (SELECT * FROM authz.blocking_organizations()))")
         .expect("Valid blocked policy expression")
         .parse_expr()
         .expect("Valid blocked policy expression")

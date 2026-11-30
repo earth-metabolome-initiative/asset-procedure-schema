@@ -34,7 +34,7 @@ pub mod app_installations_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         #[same_as(aps_grantees::grantees::kind)]
-        #[table_model(default = ::aps_authz_grantee_kind::GranteeKind::Installation)]
+        #[table_model(database_default)]
         #[diesel(sql_type = ::aps_authz_grantee_kind::sql_types::GranteeKind)]
         kind: ::aps_authz_grantee_kind::GranteeKind,
         #[infallible]
@@ -389,7 +389,7 @@ pub mod namespaces_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         user_id: Option<::rosetta_uuid::Uuid>,
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         reserved: bool,
     }
@@ -522,7 +522,7 @@ pub mod organizations_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         #[same_as(aps_grantees::grantees::kind)]
-        #[table_model(default = ::aps_authz_grantee_kind::GranteeKind::Organization)]
+        #[table_model(database_default)]
         #[diesel(sql_type = ::aps_authz_grantee_kind::sql_types::GranteeKind)]
         kind: ::aps_authz_grantee_kind::GranteeKind,
         #[infallible]
@@ -647,7 +647,7 @@ pub mod share_links_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         #[same_as(aps_grantees::grantees::kind)]
-        #[table_model(default = ::aps_authz_grantee_kind::GranteeKind::Link)]
+        #[table_model(database_default)]
         #[diesel(sql_type = ::aps_authz_grantee_kind::sql_types::GranteeKind)]
         kind: ::aps_authz_grantee_kind::GranteeKind,
         #[infallible]
@@ -797,7 +797,7 @@ pub mod teams_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         #[same_as(aps_grantees::grantees::kind)]
-        #[table_model(default = ::aps_authz_grantee_kind::GranteeKind::Team)]
+        #[table_model(database_default)]
         #[diesel(sql_type = ::aps_authz_grantee_kind::sql_types::GranteeKind)]
         kind: ::aps_authz_grantee_kind::GranteeKind,
         #[infallible]
@@ -885,7 +885,7 @@ pub mod users_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         #[same_as(aps_grantees::grantees::kind)]
-        #[table_model(default = ::aps_authz_grantee_kind::GranteeKind::User)]
+        #[table_model(database_default)]
         #[diesel(sql_type = ::aps_authz_grantee_kind::sql_types::GranteeKind)]
         kind: ::aps_authz_grantee_kind::GranteeKind,
     }

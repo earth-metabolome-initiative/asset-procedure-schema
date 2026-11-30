@@ -48,7 +48,7 @@ SELECT 'volume_l'::text FROM public.aliquoting_procedures measured JOIN public.a
 UNION ALL
 SELECT 'volume_l'::text FROM public.supernatant_procedures measured JOIN public.supernatant_procedure_templates template ON template.id = measured.supernatant_procedure_template_id WHERE measured.id = checked_procedure_id AND (abs(measured.volume_l - template.volume_l) > template.volume_l * template.volume_l_tolerance_percentage / 100.0 OR EXISTS (SELECT 1 FROM public.procedure_assets binding JOIN public.volumetric_container_models model ON model.id = binding.asset_model_id WHERE binding.procedure_id = measured.id AND binding.slot_id = template.supernatant_destination_slot_id AND measured.volume_l > model.volume_l))
 UNION ALL
-SELECT 'bead_count'::text FROM public.ball_mill_procedures measured JOIN public.ball_mill_procedure_templates template ON template.id = measured.ball_mill_procedure_template_id WHERE measured.id = checked_procedure_id AND template.bead_count <> (SELECT count(*) FROM public.procedure_assets binding WHERE binding.procedure_id = measured.id AND binding.slot_id = template.bead_slot_id)
+SELECT 'bead_count'::text FROM public.ball_mill_procedures measured JOIN public.ball_mill_procedure_templates template ON template.id = measured.ball_mill_procedure_template_id WHERE measured.id = checked_procedure_id AND template.bead_count::bigint <> (SELECT count(*) FROM public.procedure_assets binding WHERE binding.procedure_id = measured.id AND binding.slot_id = template.bead_slot_id)
 $$;
 ALTER FUNCTION procedure_deviations(UUID) OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION procedure_deviations(UUID) FROM PUBLIC;

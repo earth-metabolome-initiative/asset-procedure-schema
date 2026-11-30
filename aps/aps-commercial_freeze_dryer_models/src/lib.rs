@@ -74,12 +74,12 @@ pub mod commercial_freeze_dryer_lots_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::commercial_product_lots::archived)]
         #[same_as(aps_procedures::freeze_dryer_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by
         /// `commercial_freeze_dryer_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         commercial_freeze_dryer_model_archived: bool,
     }
@@ -250,11 +250,11 @@ pub mod commercial_freeze_dryer_models_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::commercial_products::archived)]
         #[same_as(aps_procedures::freeze_dryer_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `freeze_dryer_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         freeze_dryer_model_archived: bool,
     }
@@ -417,11 +417,11 @@ pub mod freeze_dryers_model {
         commercial_freeze_dryer_lot_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_assets::physical_assets::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `commercial_freeze_dryer_lot_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         commercial_freeze_dryer_lot_archived: bool,
     }

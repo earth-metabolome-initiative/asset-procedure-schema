@@ -17,11 +17,11 @@ Containers, commercial products, samples, devices, supplies, photographs and mar
 
 Every table grants `SELECT`, `INSERT` and `DELETE` to `app`, with column-level `UPDATE` only for mutable non-key fields. Enable and force row-level security on each table.
 
-Use permissive `<table>_select`, `<table>_insert`, `<table>_update` and `<table>_delete` policies with `id = ANY (ARRAY(SELECT authz.resources_with('<role>')))`. The roles are `reader`, `writer`, `writer` and `admin`, respectively, and the update policy exists only when an update grant exists.
+Use permissive `<table>_select`, `<table>_insert`, `<table>_update` and `<table>_delete` policies with `id IN (SELECT * FROM authz.resources_with('<role>'::authz.role))`. The roles are `reader`, `writer`, `writer` and `admin`, respectively, and the update policy exists only when an update grant exists.
 
 Add restrictive `<table>_archived_insert`, `<table>_archived_update` and `<table>_archived_delete` policies using `NOT archived` and `NOT <reference>_archived` for granted writes. Each reference copy defaults to `FALSE` and keys `(<reference>_id, <reference>_archived)` to `<table> (id, archived)` with `ON UPDATE CASCADE`, backed by `UNIQUE (id, archived)` on the target. Mutable references reset their copy to `FALSE` before updates.
 
-Add restrictive `<table>_blocked` for all commands using `NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations())))` in both `USING` and `WITH CHECK`.
+Add restrictive `<table>_blocked` for all commands using `NOT (organization_id IN (SELECT * FROM authz.blocking_organizations()))` in both `USING` and `WITH CHECK`.
 
 ## Required Migration Documentation
 

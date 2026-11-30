@@ -36,7 +36,7 @@ CREATE TABLE procedure_templates (
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Resource kind fixed to `'ownable'`.
-    kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'),
+    kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'::authz.resource_kind),
     -- Archive state of the row named by `previous_version_id`.
     previous_version_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (id, archived),
@@ -649,11 +649,11 @@ CREATE TRIGGER procedure_template_step_parameters_guard_update AFTER UPDATE OF s
 CREATE FUNCTION readable_templates() RETURNS SETOF UUID
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     WITH RECURSIVE readable (id) AS (
-        SELECT granted.id FROM authz.resources_with('reader') granted (id)
+        SELECT granted.id FROM authz.resources_with('reader'::authz.role) granted (id)
         UNION
         SELECT step.child_template_id FROM public.procedure_template_steps step
         JOIN readable ON readable.id = step.parent_template_id
-        WHERE NOT (step.organization_id = ANY (ARRAY(SELECT authz.blocking_organizations())))
+        WHERE NOT (step.organization_id IN (SELECT * FROM authz.blocking_organizations()))
     )
     SELECT readable.id FROM readable
 $$;
@@ -665,18 +665,18 @@ GRANT SELECT, INSERT, UPDATE (name, description, instruction, state_id), DELETE 
 ALTER TABLE procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedure_templates_select ON procedure_templates FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT public.readable_templates()))
-        OR project_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM public.readable_templates())
+        OR project_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY procedure_templates_insert ON procedure_templates FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND project_id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND (previous_version_id IS NULL OR previous_version_id = ANY (ARRAY(SELECT authz.resources_with('reader')))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND project_id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (previous_version_id IS NULL OR previous_version_id IN (SELECT * FROM authz.resources_with('reader'::authz.role))));
 CREATE POLICY procedure_templates_update ON procedure_templates FOR UPDATE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('writer'))))
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND project_id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND project_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY procedure_templates_delete ON procedure_templates FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY procedure_templates_archived_insert ON procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT previous_version_archived);
 CREATE POLICY procedure_templates_archived_update ON procedure_templates AS RESTRICTIVE FOR UPDATE TO app
@@ -684,24 +684,24 @@ CREATE POLICY procedure_templates_archived_update ON procedure_templates AS REST
 CREATE POLICY procedure_templates_archived_delete ON procedure_templates AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY procedure_templates_blocked ON procedure_templates AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, UPDATE (name, description, asset_model_id, role_id, minimum_count, maximum_count, placed_into_slot_id, retrieved_from_slot_id), DELETE
     ON procedure_template_slots TO app;
 ALTER TABLE procedure_template_slots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_slots FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedure_template_slots_select ON procedure_template_slots FOR SELECT TO app
-    USING (procedure_template_id = ANY (ARRAY(SELECT public.readable_templates())));
+    USING (procedure_template_id IN (SELECT * FROM public.readable_templates()));
 CREATE POLICY procedure_template_slots_insert ON procedure_template_slots FOR INSERT TO app
-    WITH CHECK (procedure_template_id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND asset_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (procedure_template_id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND asset_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY procedure_template_slots_update ON procedure_template_slots FOR UPDATE TO app
-    USING (procedure_template_id = ANY (ARRAY(SELECT authz.resources_with('writer'))))
-    WITH CHECK (procedure_template_id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND asset_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (procedure_template_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK (procedure_template_id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND asset_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY procedure_template_slots_delete ON procedure_template_slots FOR DELETE TO app
-    USING (procedure_template_id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (procedure_template_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY procedure_template_slots_archived_insert ON procedure_template_slots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT asset_model_archived);
 CREATE POLICY procedure_template_slots_archived_update ON procedure_template_slots AS RESTRICTIVE FOR UPDATE TO app
@@ -710,22 +710,22 @@ CREATE POLICY procedure_template_slots_archived_update ON procedure_template_slo
 CREATE POLICY procedure_template_slots_archived_delete ON procedure_template_slots AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY procedure_template_slots_blocked ON procedure_template_slots AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, UPDATE (name, description, position, optional, repeat_slot_id), DELETE ON procedure_template_steps TO app;
 ALTER TABLE procedure_template_steps ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_steps FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedure_template_steps_select ON procedure_template_steps FOR SELECT TO app
-    USING (parent_template_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (parent_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY procedure_template_steps_insert ON procedure_template_steps FOR INSERT TO app
-    WITH CHECK (parent_template_id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND child_template_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (parent_template_id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND child_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY procedure_template_steps_update ON procedure_template_steps FOR UPDATE TO app
-    USING (parent_template_id = ANY (ARRAY(SELECT authz.resources_with('writer'))))
-    WITH CHECK (parent_template_id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (parent_template_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK (parent_template_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY procedure_template_steps_delete ON procedure_template_steps FOR DELETE TO app
-    USING (parent_template_id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (parent_template_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY procedure_template_steps_archived_insert ON procedure_template_steps AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT child_template_archived);
 CREATE POLICY procedure_template_steps_archived_update ON procedure_template_steps AS RESTRICTIVE FOR UPDATE TO app
@@ -733,58 +733,58 @@ CREATE POLICY procedure_template_steps_archived_update ON procedure_template_ste
 CREATE POLICY procedure_template_steps_archived_delete ON procedure_template_steps AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY procedure_template_steps_blocked ON procedure_template_steps AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON procedure_template_step_edges TO app;
 ALTER TABLE procedure_template_step_edges ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_step_edges FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedure_template_step_edges_select ON procedure_template_step_edges FOR SELECT TO app
-    USING (parent_template_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (parent_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY procedure_template_step_edges_insert ON procedure_template_step_edges FOR INSERT TO app
-    WITH CHECK (parent_template_id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    WITH CHECK (parent_template_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY procedure_template_step_edges_delete ON procedure_template_step_edges FOR DELETE TO app
-    USING (parent_template_id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (parent_template_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY procedure_template_step_edges_archived_insert ON procedure_template_step_edges AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY procedure_template_step_edges_archived_delete ON procedure_template_step_edges AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY procedure_template_step_edges_blocked ON procedure_template_step_edges AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON procedure_template_slot_bindings TO app;
 ALTER TABLE procedure_template_slot_bindings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_slot_bindings FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedure_template_slot_bindings_select ON procedure_template_slot_bindings FOR SELECT TO app
-    USING (parent_template_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (parent_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY procedure_template_slot_bindings_insert ON procedure_template_slot_bindings FOR INSERT TO app
-    WITH CHECK (parent_template_id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND child_template_id = ANY (ARRAY(SELECT authz.resources_with('reader')))
-        AND parent_asset_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (parent_template_id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND child_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+        AND parent_asset_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY procedure_template_slot_bindings_delete ON procedure_template_slot_bindings FOR DELETE TO app
-    USING (parent_template_id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (parent_template_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY procedure_template_slot_bindings_archived_insert ON procedure_template_slot_bindings AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY procedure_template_slot_bindings_archived_delete ON procedure_template_slot_bindings AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY procedure_template_slot_bindings_blocked ON procedure_template_slot_bindings AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, UPDATE (name, description, value_kind_id, quantity_kind_id, required, default_number, minimum_number, maximum_number, default_text, default_boolean), DELETE
     ON procedure_template_parameters TO app;
 ALTER TABLE procedure_template_parameters ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_parameters FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedure_template_parameters_select ON procedure_template_parameters FOR SELECT TO app
-    USING (procedure_template_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (procedure_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY procedure_template_parameters_insert ON procedure_template_parameters FOR INSERT TO app
-    WITH CHECK (procedure_template_id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    WITH CHECK (procedure_template_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY procedure_template_parameters_update ON procedure_template_parameters FOR UPDATE TO app
-    USING (procedure_template_id = ANY (ARRAY(SELECT authz.resources_with('writer'))))
-    WITH CHECK (procedure_template_id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (procedure_template_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK (procedure_template_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY procedure_template_parameters_delete ON procedure_template_parameters FOR DELETE TO app
-    USING (procedure_template_id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (procedure_template_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY procedure_template_parameters_archived_insert ON procedure_template_parameters AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY procedure_template_parameters_archived_update ON procedure_template_parameters AS RESTRICTIVE FOR UPDATE TO app
@@ -792,22 +792,22 @@ CREATE POLICY procedure_template_parameters_archived_update ON procedure_templat
 CREATE POLICY procedure_template_parameters_archived_delete ON procedure_template_parameters AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY procedure_template_parameters_blocked ON procedure_template_parameters AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, UPDATE (number_value, text_value, boolean_value), DELETE ON procedure_template_step_parameters TO app;
 ALTER TABLE procedure_template_step_parameters ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_step_parameters FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedure_template_step_parameters_select ON procedure_template_step_parameters FOR SELECT TO app
-    USING (parent_template_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (parent_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY procedure_template_step_parameters_insert ON procedure_template_step_parameters FOR INSERT TO app
-    WITH CHECK (parent_template_id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND child_template_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (parent_template_id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND child_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY procedure_template_step_parameters_update ON procedure_template_step_parameters FOR UPDATE TO app
-    USING (parent_template_id = ANY (ARRAY(SELECT authz.resources_with('writer'))))
-    WITH CHECK (parent_template_id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (parent_template_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK (parent_template_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY procedure_template_step_parameters_delete ON procedure_template_step_parameters FOR DELETE TO app
-    USING (parent_template_id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (parent_template_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY procedure_template_step_parameters_archived_insert ON procedure_template_step_parameters AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY procedure_template_step_parameters_archived_update ON procedure_template_step_parameters AS RESTRICTIVE FOR UPDATE TO app
@@ -815,8 +815,8 @@ CREATE POLICY procedure_template_step_parameters_archived_update ON procedure_te
 CREATE POLICY procedure_template_step_parameters_archived_delete ON procedure_template_step_parameters AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY procedure_template_step_parameters_blocked ON procedure_template_step_parameters AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER procedure_templates_audit AFTER INSERT OR DELETE ON procedure_templates

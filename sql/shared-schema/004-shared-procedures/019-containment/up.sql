@@ -7,7 +7,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
         JOIN public.asset_model_ancestors container ON container.ancestor_model_id = compatibility.container_model_id
         JOIN public.asset_model_ancestors contained ON contained.ancestor_model_id = compatibility.contained_asset_model_id
         WHERE container.descendant_model_id = container_model AND contained.descendant_model_id = contained_model
-          AND NOT (compatibility.organization_id = ANY (ARRAY(SELECT authz.blocking_organizations())))
+          AND NOT (compatibility.organization_id IN (SELECT * FROM authz.blocking_organizations()))
     )
 $$;
 ALTER FUNCTION container_compatible(UUID, UUID) OWNER TO aps_writer;
@@ -26,7 +26,7 @@ BEGIN
         JOIN public.asset_model_ancestors container ON container.ancestor_model_id = matching.container_model_id
         JOIN public.asset_model_ancestors contained ON contained.ancestor_model_id = matching.contained_asset_model_id
         WHERE container.descendant_model_id = container_model AND contained.descendant_model_id = contained_model
-          AND NOT (matching.organization_id = ANY (ARRAY(SELECT authz.blocking_organizations())))
+          AND NOT (matching.organization_id IN (SELECT * FROM authz.blocking_organizations()))
     );
 END;
 $$;
@@ -195,7 +195,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
         SELECT placement.container_id FROM public.asset_moves placement
         JOIN enclosing ON enclosing.id = placement.asset_id
         WHERE placement.kind_id = 'into' AND placement.status_id = 'completed'
-          AND NOT (placement.organization_id = ANY (ARRAY(SELECT authz.blocking_organizations())))
+          AND NOT (placement.organization_id IN (SELECT * FROM authz.blocking_organizations()))
     )
     SELECT enclosing.id FROM enclosing
 $$;
@@ -209,8 +209,8 @@ GRANT EXECUTE ON FUNCTION enclosing_assets() TO app;
 CREATE FUNCTION enclosing_placements() RETURNS SETOF UUID
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT placement.contained_binding_id FROM public.asset_moves placement
-    WHERE placement.kind_id = 'into' AND placement.asset_id IN (SELECT public.enclosing_assets())
-      AND NOT (placement.organization_id = ANY (ARRAY(SELECT authz.blocking_organizations())))
+    WHERE placement.kind_id = 'into' AND placement.asset_id IN (SELECT * FROM public.enclosing_assets())
+      AND NOT (placement.organization_id IN (SELECT * FROM authz.blocking_organizations()))
 $$;
 ALTER FUNCTION enclosing_placements() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION enclosing_placements() FROM PUBLIC;
@@ -343,7 +343,7 @@ BEGIN
         JOIN public.asset_model_ancestors contained ON contained.ancestor_model_id = compatibility.contained_asset_model_id
         WHERE container.descendant_model_id = placement.holder_model_id
           AND contained.descendant_model_id = placement.contained_model_id
-          AND NOT (compatibility.organization_id = ANY (ARRAY(SELECT authz.blocking_organizations())))
+          AND NOT (compatibility.organization_id IN (SELECT * FROM authz.blocking_organizations()))
         ON CONFLICT DO NOTHING;
         INSERT INTO public.move_exits (contained_binding_id, holder_binding_id, removal_binding_id, organization_id, container_id,
             removal_procedure_id, left_at)
@@ -497,7 +497,7 @@ BEGIN
         SELECT 1 FROM held boundary
         JOIN public.container_compatibility_rules compatibility ON compatibility.id = boundary.rule_id
         WHERE boundary.entered_at >= entered AND boundary.entered_at < exited
-          AND compatibility.quantity < (
+          AND compatibility.quantity::bigint < (
               SELECT count(*) FROM held counted
               WHERE counted.rule_id = boundary.rule_id AND counted.entered_at <= boundary.entered_at
                 AND counted.left_at > boundary.entered_at
@@ -619,26 +619,26 @@ GRANT SELECT ON asset_moves TO app;
 ALTER TABLE asset_moves ENABLE ROW LEVEL SECURITY;
 ALTER TABLE asset_moves FORCE ROW LEVEL SECURITY;
 CREATE POLICY asset_moves_select ON asset_moves FOR SELECT TO app
-    USING (asset_id = ANY (ARRAY(SELECT public.enclosing_assets())));
+    USING (asset_id IN (SELECT * FROM public.enclosing_assets()));
 CREATE POLICY asset_moves_blocked ON asset_moves AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT ON container_occupancy TO app;
 ALTER TABLE container_occupancy ENABLE ROW LEVEL SECURITY;
 ALTER TABLE container_occupancy FORCE ROW LEVEL SECURITY;
 CREATE POLICY container_occupancy_select ON container_occupancy FOR SELECT TO app
-    USING (container_id = ANY (ARRAY(SELECT public.ledger_assets())));
+    USING (container_id IN (SELECT * FROM public.ledger_assets()));
 CREATE POLICY container_occupancy_blocked ON container_occupancy AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT ON move_exits TO app;
 ALTER TABLE move_exits ENABLE ROW LEVEL SECURITY;
 ALTER TABLE move_exits FORCE ROW LEVEL SECURITY;
 CREATE POLICY move_exits_select ON move_exits FOR SELECT TO app
-    USING (container_id = ANY (ARRAY(SELECT public.ledger_assets()))
-        OR contained_binding_id = ANY (ARRAY(SELECT public.enclosing_placements())));
+    USING (container_id IN (SELECT * FROM public.ledger_assets())
+        OR contained_binding_id IN (SELECT * FROM public.enclosing_placements()));
 CREATE POLICY move_exits_blocked ON move_exits AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));

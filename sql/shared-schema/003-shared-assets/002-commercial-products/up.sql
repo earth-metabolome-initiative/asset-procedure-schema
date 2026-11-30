@@ -76,7 +76,7 @@ CREATE TABLE commercial_product_lots (
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Resource kind fixed to `'ownable'`.
-    kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'),
+    kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'::authz.resource_kind),
     -- Archive state of the row named by `product_model_id`.
     product_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (product_model_id, product_model_archived) REFERENCES commercial_products (id, archived) ON UPDATE CASCADE,
@@ -122,16 +122,16 @@ GRANT SELECT, INSERT, UPDATE (brand_id), DELETE ON commercial_products TO app;
 ALTER TABLE commercial_products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_products FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_products_select ON commercial_products FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_products_insert ON commercial_products FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND brand_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND brand_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_products_update ON commercial_products FOR UPDATE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('writer'))))
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND brand_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND brand_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_products_delete ON commercial_products FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_products_archived_insert ON commercial_products AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT brand_archived);
 CREATE POLICY commercial_products_archived_update ON commercial_products AS RESTRICTIVE FOR UPDATE TO app
@@ -139,25 +139,25 @@ CREATE POLICY commercial_products_archived_update ON commercial_products AS REST
 CREATE POLICY commercial_products_archived_delete ON commercial_products AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY commercial_products_blocked ON commercial_products AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, UPDATE (lot), DELETE ON commercial_product_lots TO app;
 ALTER TABLE commercial_product_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_product_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_product_lots_select ON commercial_product_lots FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader')))
-        OR project_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+        OR project_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_product_lots_insert ON commercial_product_lots FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND project_id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND product_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND project_id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND product_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_product_lots_update ON commercial_product_lots FOR UPDATE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('writer'))))
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND project_id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND project_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY commercial_product_lots_delete ON commercial_product_lots FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_product_lots_archived_insert ON commercial_product_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT product_model_archived);
 CREATE POLICY commercial_product_lots_archived_update ON commercial_product_lots AS RESTRICTIVE FOR UPDATE TO app
@@ -165,8 +165,8 @@ CREATE POLICY commercial_product_lots_archived_update ON commercial_product_lots
 CREATE POLICY commercial_product_lots_archived_delete ON commercial_product_lots AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY commercial_product_lots_blocked ON commercial_product_lots AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER commercial_products_audit AFTER INSERT OR DELETE ON commercial_products

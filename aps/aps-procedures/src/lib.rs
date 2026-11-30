@@ -48,7 +48,7 @@ pub mod container_sealer_models_model {
         organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -258,15 +258,15 @@ pub mod container_sealing_procedure_templates_model {
         sealed_with_slot_role_id: String,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::procedure_templates::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `sealable_container_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         sealable_container_model_archived: bool,
         /// Archive state of the row named by `sealed_with_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         sealed_with_model_archived: bool,
     }
@@ -401,17 +401,17 @@ pub mod container_sealing_procedures_model {
         container_sealing_procedure_template_id: ::rosetta_uuid::Uuid,
         /// Execution status copied from the parent procedure.
         #[same_as(aps_procedures::procedures::status_id)]
-        #[table_model(default = "planned")]
+        #[table_model(database_default)]
         #[infallible]
         status_id: String,
         /// Archive state inherited from this resource.
         #[same_as(aps_procedures::procedures::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by
         /// `container_sealing_procedure_template_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         container_sealing_procedure_template_archived: bool,
     }
@@ -548,11 +548,11 @@ pub mod disposal_procedure_templates_model {
         disposed_asset_slot_role_id: String,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::procedure_templates::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `disposed_asset_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         disposed_asset_model_archived: bool,
     }
@@ -668,16 +668,16 @@ pub mod disposal_procedures_model {
         disposal_procedure_template_id: ::rosetta_uuid::Uuid,
         /// Execution status copied from the parent procedure.
         #[same_as(aps_procedures::procedures::status_id)]
-        #[table_model(default = "planned")]
+        #[table_model(database_default)]
         #[infallible]
         status_id: String,
         /// Archive state inherited from this resource.
         #[same_as(aps_procedures::procedures::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `disposal_procedure_template_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         disposal_procedure_template_archived: bool,
     }
@@ -767,7 +767,7 @@ pub mod freeze_dryer_models_model {
         organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -976,34 +976,34 @@ pub mod freeze_drying_procedure_templates_model {
         #[table_model(generated)]
         freeze_dried_container_slot_role_id: String,
         /// Target temperature in kelvin.
-        #[table_model(default = 203.15f64)]
+        #[table_model(database_default)]
         temperature_k: f64,
         /// Allowed temperature deviation as a percentage of the target.
-        #[table_model(default = 5f64)]
+        #[table_model(database_default)]
         temperature_tolerance_percentage: f64,
         /// Target pressure in pascals.
-        #[table_model(default = 4f64)]
+        #[table_model(database_default)]
         pressure_pa: f64,
         /// Allowed pressure deviation as a percentage of the target.
-        #[table_model(default = 5f64)]
+        #[table_model(database_default)]
         pressure_pa_tolerance_percentage: f64,
         /// Treatment duration in seconds.
-        #[table_model(default = 259200f64)]
+        #[table_model(database_default)]
         duration_s: f64,
         /// Allowed duration deviation as a percentage of the target.
-        #[table_model(default = 5f64)]
+        #[table_model(database_default)]
         duration_tolerance_percentage: f64,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::procedure_templates::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `freeze_dried_with_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         freeze_dried_with_model_archived: bool,
         /// Archive state of the row named by `freeze_dried_container_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         freeze_dried_container_model_archived: bool,
     }
@@ -1353,7 +1353,7 @@ pub mod freeze_drying_procedures_model {
         freeze_drying_procedure_template_id: ::rosetta_uuid::Uuid,
         /// Execution status copied from the parent procedure.
         #[same_as(aps_procedures::procedures::status_id)]
-        #[table_model(default = "planned")]
+        #[table_model(database_default)]
         #[infallible]
         status_id: String,
         /// Measured temperature k.
@@ -1362,12 +1362,12 @@ pub mod freeze_drying_procedures_model {
         pressure_pa: Option<f64>,
         /// Archive state inherited from this resource.
         #[same_as(aps_procedures::procedures::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by
         /// `freeze_drying_procedure_template_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         freeze_drying_procedure_template_archived: bool,
     }
@@ -1577,7 +1577,7 @@ pub mod freezer_models_model {
         organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -1771,28 +1771,28 @@ pub mod freezing_procedure_templates_model {
         #[table_model(generated)]
         frozen_container_slot_role_id: String,
         /// Target temperature in kelvin.
-        #[table_model(default = 203.15f64)]
+        #[table_model(database_default)]
         temperature_k: f64,
         /// Allowed temperature deviation as a percentage of the target.
-        #[table_model(default = 5f64)]
+        #[table_model(database_default)]
         temperature_tolerance_percentage: f64,
         /// Treatment duration in seconds.
-        #[table_model(default = 43200f64)]
+        #[table_model(database_default)]
         duration_s: f64,
         /// Allowed duration deviation as a percentage of the target.
-        #[table_model(default = 5f64)]
+        #[table_model(database_default)]
         duration_tolerance_percentage: f64,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::procedure_templates::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `frozen_with_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         frozen_with_model_archived: bool,
         /// Archive state of the row named by `frozen_container_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         frozen_container_model_archived: bool,
     }
@@ -2066,18 +2066,18 @@ pub mod freezing_procedures_model {
         freezing_procedure_template_id: ::rosetta_uuid::Uuid,
         /// Execution status copied from the parent procedure.
         #[same_as(aps_procedures::procedures::status_id)]
-        #[table_model(default = "planned")]
+        #[table_model(database_default)]
         #[infallible]
         status_id: String,
         /// Measured temperature k.
         temperature_k: Option<f64>,
         /// Archive state inherited from this resource.
         #[same_as(aps_procedures::procedures::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `freezing_procedure_template_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         freezing_procedure_template_archived: bool,
     }
@@ -2295,7 +2295,7 @@ pub mod procedure_parameter_values_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         procedure_template_id: ::rosetta_uuid::Uuid,
         /// Status of the procedure, kept equal by the cascade.
-        #[table_model(default = "planned")]
+        #[table_model(database_default)]
         #[infallible]
         status_id: String,
         /// Kind of the parameter's value.
@@ -2313,7 +2313,7 @@ pub mod procedure_parameter_values_model {
         #[infallible]
         boolean_value: Option<bool>,
         /// Archive state inherited from this resource.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -2579,7 +2579,7 @@ pub mod procedure_template_parameters_model {
         #[infallible]
         quantity_kind_id: Option<String>,
         /// Whether a procedure completes only with a value recorded.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         required: bool,
         /// Default of a number parameter.
@@ -2594,7 +2594,7 @@ pub mod procedure_template_parameters_model {
         #[infallible]
         default_boolean: Option<bool>,
         /// Archive state inherited from this resource.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -3053,7 +3053,7 @@ pub mod procedure_template_step_parameters_model {
         #[infallible]
         boolean_value: Option<bool>,
         /// Archive state inherited from this resource.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -3307,7 +3307,7 @@ pub mod procedures_model {
         /// Lifecycle status, `planned`, `in_progress`, `completed`, `aborted`
         /// or `skipped`. Only a step is skipped, and skipping a non-optional
         /// step records a deviation whose reason is in `note`.
-        #[table_model(default = "planned")]
+        #[table_model(database_default)]
         #[infallible]
         status_id: String,
         /// Procedure whose step this procedure executes.
@@ -3354,20 +3354,20 @@ pub mod procedures_model {
         note: Option<String>,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::resources::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Resource kind fixed to `'ownable'`.
         #[same_as(aps_resources::resources::kind)]
-        #[table_model(default = ::aps_authz_resource_kind::ResourceKind::Ownable)]
+        #[table_model(database_default)]
         #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
         kind: ::aps_authz_resource_kind::ResourceKind,
         /// Archive state of the row named by `procedure_template_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         procedure_template_archived: bool,
         /// Archive state of the row named by `parent_procedure_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         parent_procedure_archived: bool,
     }
@@ -3481,7 +3481,7 @@ pub mod procedures_model {
                 return Err(::validation_errors::ValidationError::check_violated(
                     <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
                     &[crate::procedures::kind::NAME],
-                    "kind = 'ownable'",
+                    "kind = 'ownable'::authz.resource_kind",
                 ));
             }
             Ok(())
@@ -3933,16 +3933,16 @@ pub mod retrieval_procedures_model {
         retrieval_procedure_template_id: ::rosetta_uuid::Uuid,
         /// Execution status copied from the parent procedure.
         #[same_as(aps_procedures::procedures::status_id)]
-        #[table_model(default = "planned")]
+        #[table_model(database_default)]
         #[infallible]
         status_id: String,
         /// Archive state inherited from this resource.
         #[same_as(aps_procedures::procedures::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `retrieval_procedure_template_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         retrieval_procedure_template_archived: bool,
     }
@@ -4040,18 +4040,18 @@ pub mod storage_procedures_model {
         storage_procedure_template_id: ::rosetta_uuid::Uuid,
         /// Execution status copied from the parent procedure.
         #[same_as(aps_procedures::procedures::status_id)]
-        #[table_model(default = "planned")]
+        #[table_model(database_default)]
         #[infallible]
         status_id: String,
         /// Measured temperature k.
         temperature_k: Option<f64>,
         /// Archive state inherited from this resource.
         #[same_as(aps_procedures::procedures::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `storage_procedure_template_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         storage_procedure_template_archived: bool,
     }

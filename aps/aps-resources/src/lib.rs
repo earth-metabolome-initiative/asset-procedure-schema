@@ -78,7 +78,7 @@ pub mod asset_model_ancestors_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_model_id: Option<::rosetta_uuid::Uuid>,
         /// Archive state inherited from this resource.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -196,16 +196,16 @@ pub mod asset_models_model {
         parent_model_id: Option<::rosetta_uuid::Uuid>,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::resources::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Resource kind fixed to `'ownable'`.
         #[same_as(aps_resources::resources::kind)]
-        #[table_model(default = ::aps_authz_resource_kind::ResourceKind::Ownable)]
+        #[table_model(database_default)]
         #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
         kind: ::aps_authz_resource_kind::ResourceKind,
         /// Archive state of the row named by `parent_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         parent_model_archived: bool,
     }
@@ -277,7 +277,7 @@ pub mod asset_models_model {
                 return Err(::validation_errors::ValidationError::check_violated(
                     <crate::asset_models::table as ::diesel_builders::TableExt>::TABLE_NAME,
                     &[crate::asset_models::kind::NAME],
-                    "kind = 'ownable'",
+                    "kind = 'ownable'::authz.resource_kind",
                 ));
             }
             Ok(())
@@ -363,7 +363,7 @@ pub mod digital_asset_models_model {
         mime_type: String,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::asset_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -574,7 +574,7 @@ pub mod photograph_models_model {
         mime_type: String,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::digital_asset_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -788,7 +788,7 @@ pub mod procedure_template_slot_bindings_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         archived: bool,
     }
     ::diesel::allow_tables_to_appear_in_same_query!(
@@ -908,7 +908,7 @@ pub mod procedure_template_slots_model {
         #[infallible]
         role_id: String,
         /// Fewest assets a completed procedure binds.
-        #[table_model(default = 1i32)]
+        #[table_model(database_default)]
         minimum_count: i32,
         /// Most assets a procedure binds. NULL leaves the number unbounded.
         #[infallible]
@@ -924,11 +924,11 @@ pub mod procedure_template_slots_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         retrieved_from_slot_id: Option<::rosetta_uuid::Uuid>,
         /// Archive state inherited from this resource.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `asset_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         asset_model_archived: bool,
     }
@@ -1282,7 +1282,7 @@ pub mod procedure_template_step_edges_model {
         #[infallible]
         successor_position: i32,
         /// Archive state inherited from this resource.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -1405,7 +1405,7 @@ pub mod procedure_template_steps_model {
         /// Order of the step. A predecessor sits at a strictly lower position.
         position: i32,
         /// An optional step may be left without a completed procedure.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         optional: bool,
         /// Parent slot whose every bound asset gets its own run of the step.
@@ -1413,11 +1413,11 @@ pub mod procedure_template_steps_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         repeat_slot_id: Option<::rosetta_uuid::Uuid>,
         /// Archive state inherited from this resource.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `child_template_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         child_template_archived: bool,
     }
@@ -1641,11 +1641,11 @@ pub mod procedure_templates_model {
         /// Instruction a person follows to perform the procedure.
         instruction: Option<String>,
         /// Lifecycle state, `draft`, `published` or `deprecated`.
-        #[table_model(default = "draft")]
+        #[table_model(database_default)]
         #[infallible]
         state_id: String,
         /// Version number, one more than the previous version's.
-        #[table_model(default = 1i32)]
+        #[table_model(database_default)]
         version: i32,
         /// Published version this draft revises, absent on the first version.
         #[infallible]
@@ -1656,16 +1656,16 @@ pub mod procedure_templates_model {
         previous_version: Option<i32>,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::resources::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Resource kind fixed to `'ownable'`.
         #[same_as(aps_resources::resources::kind)]
-        #[table_model(default = ::aps_authz_resource_kind::ResourceKind::Ownable)]
+        #[table_model(database_default)]
         #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
         kind: ::aps_authz_resource_kind::ResourceKind,
         /// Archive state of the row named by `previous_version_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         previous_version_archived: bool,
     }
@@ -1784,7 +1784,7 @@ pub mod procedure_templates_model {
                 return Err(::validation_errors::ValidationError::check_violated(
                     <crate::procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
                     &[crate::procedure_templates::kind::NAME],
-                    "kind = 'ownable'",
+                    "kind = 'ownable'::authz.resource_kind",
                 ));
             }
             Ok(())
@@ -1951,7 +1951,7 @@ pub mod resources_model {
         inherits_archive: bool,
         #[table_model(generated)]
         archived: bool,
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         writers_can_share: bool,
     }

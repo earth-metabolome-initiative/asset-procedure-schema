@@ -294,31 +294,31 @@ pub mod aliquoting_procedure_templates_model {
         /// Volume in liters.
         volume_l: f64,
         /// Allowed volume deviation as a percentage of the target.
-        #[table_model(default = 5f64)]
+        #[table_model(database_default)]
         volume_l_tolerance_percentage: f64,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::procedure_templates::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `aliquoted_from_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         aliquoted_from_model_archived: bool,
         /// Archive state of the row named by `aliquoted_into_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         aliquoted_into_model_archived: bool,
         /// Archive state of the row named by `aliquot_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         aliquot_model_archived: bool,
         /// Archive state of the row named by `aliquoted_with_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         aliquoted_with_model_archived: bool,
         /// Archive state of the row named by `source_sample_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         source_sample_model_archived: bool,
     }
@@ -577,19 +577,19 @@ pub mod aliquoting_procedures_model {
         aliquoting_procedure_template_id: ::rosetta_uuid::Uuid,
         /// Execution status copied from the parent procedure.
         #[same_as(aps_procedures::procedures::status_id)]
-        #[table_model(default = "planned")]
+        #[table_model(database_default)]
         #[infallible]
         status_id: String,
         /// Measured volume l.
         volume_l: Option<f64>,
         /// Archive state inherited from this resource.
         #[same_as(aps_procedures::procedures::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by
         /// `aliquoting_procedure_template_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         aliquoting_procedure_template_archived: bool,
     }
@@ -852,19 +852,19 @@ pub mod harvesting_procedure_templates_model {
         sample_slot_role_id: String,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::procedure_templates::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `sample_source_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         sample_source_model_archived: bool,
         /// Archive state of the row named by `sample_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         sample_model_archived: bool,
         /// Archive state of the row named by `source_family_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         source_family_model_archived: bool,
     }
@@ -999,17 +999,17 @@ pub mod harvesting_procedures_model {
         harvesting_procedure_template_id: ::rosetta_uuid::Uuid,
         /// Execution status copied from the parent procedure.
         #[same_as(aps_procedures::procedures::status_id)]
-        #[table_model(default = "planned")]
+        #[table_model(database_default)]
         #[infallible]
         status_id: String,
         /// Archive state inherited from this resource.
         #[same_as(aps_procedures::procedures::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by
         /// `harvesting_procedure_template_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         harvesting_procedure_template_archived: bool,
     }
@@ -1099,7 +1099,7 @@ pub mod packaging_models_model {
         organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -1291,15 +1291,15 @@ pub mod packaging_procedure_templates_model {
         sample_slot_role_id: String,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::procedure_templates::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `packaged_with_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         packaged_with_model_archived: bool,
         /// Archive state of the row named by `sample_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         sample_model_archived: bool,
     }
@@ -1430,16 +1430,16 @@ pub mod packaging_procedures_model {
         packaging_procedure_template_id: ::rosetta_uuid::Uuid,
         /// Execution status copied from the parent procedure.
         #[same_as(aps_procedures::procedures::status_id)]
-        #[table_model(default = "planned")]
+        #[table_model(database_default)]
         #[infallible]
         status_id: String,
         /// Archive state inherited from this resource.
         #[same_as(aps_procedures::procedures::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `packaging_procedure_template_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         packaging_procedure_template_archived: bool,
     }
@@ -1778,31 +1778,31 @@ pub mod pouring_procedure_templates_model {
         /// Volume in liters.
         volume_l: f64,
         /// Allowed volume deviation as a percentage of the target.
-        #[table_model(default = 5f64)]
+        #[table_model(database_default)]
         volume_l_tolerance_percentage: f64,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::procedure_templates::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `measured_with_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         measured_with_model_archived: bool,
         /// Archive state of the row named by `poured_from_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         poured_from_model_archived: bool,
         /// Archive state of the row named by `poured_into_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         poured_into_model_archived: bool,
         /// Archive state of the row named by `poured_sample_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         poured_sample_model_archived: bool,
         /// Archive state of the row named by `source_sample_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         source_sample_model_archived: bool,
     }
@@ -2061,18 +2061,18 @@ pub mod pouring_procedures_model {
         pouring_procedure_template_id: ::rosetta_uuid::Uuid,
         /// Execution status copied from the parent procedure.
         #[same_as(aps_procedures::procedures::status_id)]
-        #[table_model(default = "planned")]
+        #[table_model(database_default)]
         #[infallible]
         status_id: String,
         /// Measured volume l.
         volume_l: Option<f64>,
         /// Archive state inherited from this resource.
         #[same_as(aps_procedures::procedures::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `pouring_procedure_template_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         pouring_procedure_template_archived: bool,
     }
@@ -2238,11 +2238,11 @@ pub mod sample_models_model {
         sample_source_model_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `sample_source_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         sample_source_model_archived: bool,
     }
@@ -2364,7 +2364,7 @@ pub mod sample_source_models_model {
         organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -2496,11 +2496,11 @@ pub mod sample_sources_model {
         sample_source_model_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_assets::physical_assets::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `sample_source_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         sample_source_model_archived: bool,
     }
@@ -2620,15 +2620,15 @@ pub mod samples_model {
         sample_source_model_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_assets::physical_assets::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `sample_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         sample_model_archived: bool,
         /// Archive state of the row named by `sample_source_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         sample_source_model_archived: bool,
     }
@@ -2963,32 +2963,32 @@ pub mod supernatant_procedure_templates_model {
         /// Volume in liters.
         volume_l: f64,
         /// Allowed volume deviation as a percentage of the target.
-        #[table_model(default = 5f64)]
+        #[table_model(database_default)]
         volume_l_tolerance_percentage: f64,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::procedure_templates::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `stratified_source_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         stratified_source_model_archived: bool,
         /// Archive state of the row named by
         /// `supernatant_destination_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         supernatant_destination_model_archived: bool,
         /// Archive state of the row named by `supernatant_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         supernatant_model_archived: bool,
         /// Archive state of the row named by `transferred_with_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         transferred_with_model_archived: bool,
         /// Archive state of the row named by `source_sample_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         source_sample_model_archived: bool,
     }
@@ -3247,19 +3247,19 @@ pub mod supernatant_procedures_model {
         supernatant_procedure_template_id: ::rosetta_uuid::Uuid,
         /// Execution status copied from the parent procedure.
         #[same_as(aps_procedures::procedures::status_id)]
-        #[table_model(default = "planned")]
+        #[table_model(database_default)]
         #[infallible]
         status_id: String,
         /// Measured volume l.
         volume_l: Option<f64>,
         /// Archive state inherited from this resource.
         #[same_as(aps_procedures::procedures::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by
         /// `supernatant_procedure_template_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         supernatant_procedure_template_archived: bool,
     }
@@ -3412,7 +3412,7 @@ pub mod volume_measuring_device_models_model {
         organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -3547,12 +3547,12 @@ pub mod volume_measuring_devices_model {
         volume_measuring_device_model_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_assets::physical_assets::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by
         /// `volume_measuring_device_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         volume_measuring_device_model_archived: bool,
     }

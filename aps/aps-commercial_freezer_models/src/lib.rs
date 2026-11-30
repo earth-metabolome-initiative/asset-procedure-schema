@@ -74,11 +74,11 @@ pub mod commercial_freezer_lots_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::commercial_product_lots::archived)]
         #[same_as(aps_procedures::freezer_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `commercial_freezer_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         commercial_freezer_model_archived: bool,
     }
@@ -242,11 +242,11 @@ pub mod commercial_freezer_models_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::commercial_products::archived)]
         #[same_as(aps_procedures::freezer_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `freezer_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         freezer_model_archived: bool,
     }
@@ -407,11 +407,11 @@ pub mod freezers_model {
         commercial_freezer_lot_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_assets::physical_assets::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `commercial_freezer_lot_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         commercial_freezer_lot_archived: bool,
     }

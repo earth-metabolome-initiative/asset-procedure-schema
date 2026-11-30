@@ -218,72 +218,72 @@ GRANT SELECT, INSERT, DELETE ON personal_protective_equipment_models TO app;
 ALTER TABLE personal_protective_equipment_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE personal_protective_equipment_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY personal_protective_equipment_models_select ON personal_protective_equipment_models FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY personal_protective_equipment_models_insert ON personal_protective_equipment_models FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY personal_protective_equipment_models_delete ON personal_protective_equipment_models FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY personal_protective_equipment_models_archived_insert ON personal_protective_equipment_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY personal_protective_equipment_models_archived_delete ON personal_protective_equipment_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY personal_protective_equipment_models_blocked ON personal_protective_equipment_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON commercial_personal_protective_equipment_models TO app;
 ALTER TABLE commercial_personal_protective_equipment_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_personal_protective_equipment_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_personal_protective_equipment_models_select ON commercial_personal_protective_equipment_models FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_personal_protective_equipment_models_insert ON commercial_personal_protective_equipment_models FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND personal_protective_equipment_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND personal_protective_equipment_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_personal_protective_equipment_models_delete ON commercial_personal_protective_equipment_models FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_personal_protective_equipment_models_archived_insert ON commercial_personal_protective_equipment_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT personal_protective_equipment_model_archived);
 CREATE POLICY commercial_personal_protective_equipment_models_archived_delete ON commercial_personal_protective_equipment_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY commercial_personal_protective_equipment_models_blocked ON commercial_personal_protective_equipment_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON commercial_personal_protective_equipment_lots TO app;
 ALTER TABLE commercial_personal_protective_equipment_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_personal_protective_equipment_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_personal_protective_equipment_lots_select ON commercial_personal_protective_equipment_lots FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_personal_protective_equipment_lots_insert ON commercial_personal_protective_equipment_lots FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND commercial_personal_protective_equipment_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND commercial_personal_protective_equipment_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_personal_protective_equipment_lots_delete ON commercial_personal_protective_equipment_lots FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_personal_protective_equipment_lots_archived_insert ON commercial_personal_protective_equipment_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_personal_protective_equipment_model_archived);
 CREATE POLICY commercial_personal_protective_equipment_lots_archived_delete ON commercial_personal_protective_equipment_lots AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY commercial_personal_protective_equipment_lots_blocked ON commercial_personal_protective_equipment_lots AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON personal_protective_equipments TO app;
 ALTER TABLE personal_protective_equipments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE personal_protective_equipments FORCE ROW LEVEL SECURITY;
 CREATE POLICY personal_protective_equipments_select ON personal_protective_equipments FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY personal_protective_equipments_insert ON personal_protective_equipments FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND personal_protective_equipment_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND personal_protective_equipment_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY personal_protective_equipments_delete ON personal_protective_equipments FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY personal_protective_equipments_archived_insert ON personal_protective_equipments AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT personal_protective_equipment_model_archived);
 CREATE POLICY personal_protective_equipments_archived_delete ON personal_protective_equipments AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY personal_protective_equipments_blocked ON personal_protective_equipments AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER personal_protective_equipment_models_audit AFTER INSERT OR DELETE ON personal_protective_equipment_models

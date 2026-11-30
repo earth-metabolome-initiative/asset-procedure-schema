@@ -101,14 +101,14 @@ GRANT SELECT, INSERT, UPDATE (temperature_k, temperature_tolerance_percentage, d
 ALTER TABLE freezing_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE freezing_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY freezing_procedure_templates_select ON freezing_procedure_templates FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY freezing_procedure_templates_insert ON freezing_procedure_templates FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))) AND frozen_with_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))) AND frozen_container_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND frozen_with_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND frozen_container_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY freezing_procedure_templates_update ON freezing_procedure_templates FOR UPDATE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('writer'))))
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY freezing_procedure_templates_delete ON freezing_procedure_templates FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY freezing_procedure_templates_archived_insert ON freezing_procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT frozen_with_model_archived AND NOT frozen_container_model_archived);
 CREATE POLICY freezing_procedure_templates_archived_update ON freezing_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
@@ -116,8 +116,8 @@ CREATE POLICY freezing_procedure_templates_archived_update ON freezing_procedure
 CREATE POLICY freezing_procedure_templates_archived_delete ON freezing_procedure_templates AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY freezing_procedure_templates_blocked ON freezing_procedure_templates AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Recorded execution of a freezing template.
 CREATE TABLE freezing_procedures (
@@ -224,18 +224,18 @@ GRANT SELECT, INSERT (id, organization_id, freezing_procedure_template_id, tempe
 ALTER TABLE freezing_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE freezing_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY freezing_procedures_select ON freezing_procedures FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY freezing_procedures_insert ON freezing_procedures FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))) AND freezing_procedure_template_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND freezing_procedure_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY freezing_procedures_delete ON freezing_procedures FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY freezing_procedures_archived_insert ON freezing_procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT freezing_procedure_template_archived);
 CREATE POLICY freezing_procedures_archived_delete ON freezing_procedures AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY freezing_procedures_blocked ON freezing_procedures AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER freezing_procedure_templates_audit AFTER INSERT OR DELETE ON freezing_procedure_templates
@@ -247,7 +247,7 @@ CREATE TRIGGER freezing_procedures_audit AFTER INSERT OR DELETE ON freezing_proc
 CREATE TRIGGER freezing_procedures_update_audit AFTER UPDATE ON freezing_procedures
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 CREATE POLICY freezing_procedures_update ON freezing_procedures FOR UPDATE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('writer'))))
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY freezing_procedures_archived_update ON freezing_procedures AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT archived) WITH CHECK (NOT archived);

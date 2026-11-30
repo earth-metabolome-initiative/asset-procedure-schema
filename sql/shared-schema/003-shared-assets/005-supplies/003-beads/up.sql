@@ -57,14 +57,14 @@ GRANT SELECT, INSERT, UPDATE (diameter_m), DELETE ON bead_models TO app;
 ALTER TABLE bead_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE bead_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY bead_models_select ON bead_models FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY bead_models_insert ON bead_models FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY bead_models_update ON bead_models FOR UPDATE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('writer'))))
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY bead_models_delete ON bead_models FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY bead_models_archived_insert ON bead_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY bead_models_archived_update ON bead_models AS RESTRICTIVE FOR UPDATE TO app
@@ -72,8 +72,8 @@ CREATE POLICY bead_models_archived_update ON bead_models AS RESTRICTIVE FOR UPDA
 CREATE POLICY bead_models_archived_delete ON bead_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY bead_models_blocked ON bead_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER bead_models_audit AFTER INSERT OR DELETE ON bead_models

@@ -305,16 +305,16 @@ pub mod assets_model {
         description: Option<String>,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::resources::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Resource kind fixed to `'ownable'`.
         #[same_as(aps_resources::resources::kind)]
-        #[table_model(default = ::aps_authz_resource_kind::ResourceKind::Ownable)]
+        #[table_model(database_default)]
         #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
         kind: ::aps_authz_resource_kind::ResourceKind,
         /// Archive state of the row named by `model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         model_archived: bool,
     }
@@ -385,7 +385,7 @@ pub mod assets_model {
                 return Err(::validation_errors::ValidationError::check_violated(
                     <crate::assets::table as ::diesel_builders::TableExt>::TABLE_NAME,
                     &[crate::assets::kind::NAME],
-                    "kind = 'ownable'",
+                    "kind = 'ownable'::authz.resource_kind",
                 ));
             }
             Ok(())
@@ -550,11 +550,11 @@ pub mod containers_model {
         container_model_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_assets::physical_assets::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `container_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         container_model_archived: bool,
     }
@@ -643,7 +643,7 @@ pub mod digital_assets_model {
         digital_asset_model_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_assets::assets::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -788,7 +788,7 @@ pub mod panel_models_model {
         organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -903,11 +903,11 @@ pub mod panels_model {
         panel_model_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_assets::physical_assets::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `panel_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         panel_model_archived: bool,
     }
@@ -993,11 +993,11 @@ pub mod photographs_model {
         photograph_model_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_assets::digital_assets::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `photograph_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         photograph_model_archived: bool,
     }
@@ -1086,7 +1086,7 @@ pub mod physical_assets_model {
         physical_asset_model_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_assets::assets::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -1241,7 +1241,7 @@ pub mod procedure_assets_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         procedure_template_id: ::rosetta_uuid::Uuid,
         /// Status of the procedure, kept equal by the cascade.
-        #[table_model(default = "planned")]
+        #[table_model(database_default)]
         #[infallible]
         status_id: String,
         /// Slot the asset fills.
@@ -1274,15 +1274,15 @@ pub mod procedure_assets_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_procedure_id: Option<::rosetta_uuid::Uuid>,
         /// Archive state inherited from this resource.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `asset_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         asset_archived: bool,
         /// Archive state of the row named by `asset_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         asset_model_archived: bool,
     }
@@ -1419,11 +1419,11 @@ pub mod volumetric_containers_model {
         volumetric_container_model_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_assets::containers::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `volumetric_container_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         volumetric_container_model_archived: bool,
     }

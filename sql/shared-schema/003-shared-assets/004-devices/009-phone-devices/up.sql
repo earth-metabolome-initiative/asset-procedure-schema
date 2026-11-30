@@ -212,70 +212,70 @@ GRANT SELECT, INSERT, DELETE ON phone_device_models TO app;
 ALTER TABLE phone_device_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE phone_device_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY phone_device_models_select ON phone_device_models FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY phone_device_models_insert ON phone_device_models FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY phone_device_models_delete ON phone_device_models FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY phone_device_models_archived_insert ON phone_device_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY phone_device_models_archived_delete ON phone_device_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY phone_device_models_blocked ON phone_device_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON commercial_phone_device_models TO app;
 ALTER TABLE commercial_phone_device_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_phone_device_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_phone_device_models_select ON commercial_phone_device_models FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_phone_device_models_insert ON commercial_phone_device_models FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY commercial_phone_device_models_delete ON commercial_phone_device_models FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_phone_device_models_archived_insert ON commercial_phone_device_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY commercial_phone_device_models_archived_delete ON commercial_phone_device_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY commercial_phone_device_models_blocked ON commercial_phone_device_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON commercial_phone_device_lots TO app;
 ALTER TABLE commercial_phone_device_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_phone_device_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_phone_device_lots_select ON commercial_phone_device_lots FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_phone_device_lots_insert ON commercial_phone_device_lots FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY commercial_phone_device_lots_delete ON commercial_phone_device_lots FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_phone_device_lots_archived_insert ON commercial_phone_device_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY commercial_phone_device_lots_archived_delete ON commercial_phone_device_lots AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY commercial_phone_device_lots_blocked ON commercial_phone_device_lots AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON phone_devices TO app;
 ALTER TABLE phone_devices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE phone_devices FORCE ROW LEVEL SECURITY;
 CREATE POLICY phone_devices_select ON phone_devices FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY phone_devices_insert ON phone_devices FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND commercial_phone_device_lot_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND commercial_phone_device_lot_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY phone_devices_delete ON phone_devices FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY phone_devices_archived_insert ON phone_devices AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_phone_device_lot_archived);
 CREATE POLICY phone_devices_archived_delete ON phone_devices AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY phone_devices_blocked ON phone_devices AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER phone_device_models_audit AFTER INSERT OR DELETE ON phone_device_models

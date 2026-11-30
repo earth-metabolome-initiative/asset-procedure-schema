@@ -48,7 +48,7 @@ pub mod centrifuge_models_model {
         organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
@@ -259,34 +259,34 @@ pub mod centrifuge_procedure_templates_model {
         #[table_model(generated)]
         centrifuged_container_slot_role_id: String,
         /// Target temperature in kelvin.
-        #[table_model(default = 293.15f64)]
+        #[table_model(database_default)]
         temperature_k: f64,
         /// Allowed temperature deviation as a percentage of the target.
-        #[table_model(default = 1f64)]
+        #[table_model(database_default)]
         temperature_tolerance_percentage: f64,
         /// Treatment duration in seconds.
-        #[table_model(default = 120f64)]
+        #[table_model(database_default)]
         duration_s: f64,
         /// Allowed duration deviation as a percentage of the target.
-        #[table_model(default = 5f64)]
+        #[table_model(database_default)]
         duration_tolerance_percentage: f64,
         /// Rotational speed in revolutions per minute.
-        #[table_model(default = 13000f64)]
+        #[table_model(database_default)]
         speed_rpm: f64,
         /// Allowed speed deviation as a percentage of the target.
-        #[table_model(default = 5f64)]
+        #[table_model(database_default)]
         speed_rpm_tolerance_percentage: f64,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::procedure_templates::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `centrifuged_with_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         centrifuged_with_model_archived: bool,
         /// Archive state of the row named by `centrifuged_container_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         centrifuged_container_model_archived: bool,
     }
@@ -632,7 +632,7 @@ pub mod centrifuge_procedures_model {
         centrifuge_procedure_template_id: ::rosetta_uuid::Uuid,
         /// Execution status copied from the parent procedure.
         #[same_as(aps_procedures::procedures::status_id)]
-        #[table_model(default = "planned")]
+        #[table_model(database_default)]
         #[infallible]
         status_id: String,
         /// Measured temperature k.
@@ -641,12 +641,12 @@ pub mod centrifuge_procedures_model {
         speed_rpm: Option<f64>,
         /// Archive state inherited from this resource.
         #[same_as(aps_procedures::procedures::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by
         /// `centrifuge_procedure_template_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         centrifuge_procedure_template_archived: bool,
     }
@@ -872,11 +872,11 @@ pub mod centrifuges_model {
         commercial_centrifuge_lot_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_assets::physical_assets::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `commercial_centrifuge_lot_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         commercial_centrifuge_lot_archived: bool,
     }
@@ -984,11 +984,11 @@ pub mod commercial_centrifuge_lots_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_centrifuge_models::centrifuge_models::archived)]
         #[same_as(aps_commercial_products::commercial_product_lots::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `commercial_centrifuge_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         commercial_centrifuge_model_archived: bool,
     }
@@ -1162,11 +1162,11 @@ pub mod commercial_centrifuge_models_model {
         /// Archive state inherited from this resource.
         #[same_as(aps_centrifuge_models::centrifuge_models::archived)]
         #[same_as(aps_commercial_products::commercial_products::archived)]
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Archive state of the row named by `centrifuge_model_id`.
-        #[table_model(default = false)]
+        #[table_model(database_default)]
         #[infallible]
         centrifuge_model_archived: bool,
     }

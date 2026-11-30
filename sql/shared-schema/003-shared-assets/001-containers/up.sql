@@ -89,7 +89,7 @@ CREATE TABLE container_compatibility_rules (
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Resource kind fixed to `'ownable'`.
-    kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'),
+    kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'::authz.resource_kind),
     -- Archive state of the row named by `container_model_id`.
     container_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `contained_asset_model_id`.
@@ -418,18 +418,18 @@ GRANT SELECT, INSERT, DELETE ON container_models TO app;
 ALTER TABLE container_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE container_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY container_models_select ON container_models FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY container_models_insert ON container_models FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY container_models_delete ON container_models FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY container_models_archived_insert ON container_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY container_models_archived_delete ON container_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY container_models_blocked ON container_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 REVOKE ALL ON container_compatibility_rules FROM PUBLIC, app, identity_writer;
 GRANT SELECT, INSERT (id, organization_id, project_id, table_name_id, container_model_id, contained_asset_model_id, quantity), UPDATE (quantity), DELETE
@@ -437,21 +437,21 @@ GRANT SELECT, INSERT (id, organization_id, project_id, table_name_id, container_
 ALTER TABLE container_compatibility_rules ENABLE ROW LEVEL SECURITY;
 ALTER TABLE container_compatibility_rules FORCE ROW LEVEL SECURITY;
 CREATE POLICY container_compatibility_rules_select ON container_compatibility_rules FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader')))
-        OR project_id = ANY (ARRAY(SELECT authz.resources_with('reader')))
-        OR container_model_id = ANY (ARRAY(SELECT public.readable_models())));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+        OR project_id IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+        OR container_model_id IN (SELECT * FROM public.readable_models()));
 CREATE POLICY container_compatibility_rules_insert ON container_compatibility_rules FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND project_id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND container_model_id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND contained_asset_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND project_id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND container_model_id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND contained_asset_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY container_compatibility_rules_update ON container_compatibility_rules FOR UPDATE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND container_model_id = ANY (ARRAY(SELECT authz.resources_with('writer'))))
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND container_model_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY container_compatibility_rules_delete ON container_compatibility_rules FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin')))
-        AND container_model_id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role))
+        AND container_model_id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY container_compatibility_rules_archived_insert ON container_compatibility_rules AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT container_model_archived AND NOT contained_asset_model_archived);
 CREATE POLICY container_compatibility_rules_archived_update ON container_compatibility_rules AS RESTRICTIVE FOR UPDATE TO app
@@ -459,21 +459,21 @@ CREATE POLICY container_compatibility_rules_archived_update ON container_compati
 CREATE POLICY container_compatibility_rules_archived_delete ON container_compatibility_rules AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY container_compatibility_rules_blocked ON container_compatibility_rules AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, UPDATE (mass_kg), DELETE ON weighed_container_models TO app;
 ALTER TABLE weighed_container_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE weighed_container_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY weighed_container_models_select ON weighed_container_models FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY weighed_container_models_insert ON weighed_container_models FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY weighed_container_models_update ON weighed_container_models FOR UPDATE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('writer'))))
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY weighed_container_models_delete ON weighed_container_models FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY weighed_container_models_archived_insert ON weighed_container_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY weighed_container_models_archived_update ON weighed_container_models AS RESTRICTIVE FOR UPDATE TO app
@@ -481,21 +481,21 @@ CREATE POLICY weighed_container_models_archived_update ON weighed_container_mode
 CREATE POLICY weighed_container_models_archived_delete ON weighed_container_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY weighed_container_models_blocked ON weighed_container_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT (id, organization_id, volume_l), UPDATE (volume_l), DELETE ON volumetric_container_models TO app;
 ALTER TABLE volumetric_container_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE volumetric_container_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY volumetric_container_models_select ON volumetric_container_models FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY volumetric_container_models_insert ON volumetric_container_models FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY volumetric_container_models_update ON volumetric_container_models FOR UPDATE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('writer'))))
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY volumetric_container_models_delete ON volumetric_container_models FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY volumetric_container_models_archived_insert ON volumetric_container_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY volumetric_container_models_archived_update ON volumetric_container_models AS RESTRICTIVE FOR UPDATE TO app
@@ -503,78 +503,78 @@ CREATE POLICY volumetric_container_models_archived_update ON volumetric_containe
 CREATE POLICY volumetric_container_models_archived_delete ON volumetric_container_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY volumetric_container_models_blocked ON volumetric_container_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON containers TO app;
 ALTER TABLE containers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE containers FORCE ROW LEVEL SECURITY;
 CREATE POLICY containers_select ON containers FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY containers_insert ON containers FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND container_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND container_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY containers_delete ON containers FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY containers_archived_insert ON containers AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT container_model_archived);
 CREATE POLICY containers_archived_delete ON containers AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY containers_blocked ON containers AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON volumetric_containers TO app;
 ALTER TABLE volumetric_containers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE volumetric_containers FORCE ROW LEVEL SECURITY;
 CREATE POLICY volumetric_containers_select ON volumetric_containers FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY volumetric_containers_insert ON volumetric_containers FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND volumetric_container_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND volumetric_container_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY volumetric_containers_delete ON volumetric_containers FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY volumetric_containers_archived_insert ON volumetric_containers AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT volumetric_container_model_archived);
 CREATE POLICY volumetric_containers_archived_delete ON volumetric_containers AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY volumetric_containers_blocked ON volumetric_containers AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON container_sealer_models TO app;
 ALTER TABLE container_sealer_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE container_sealer_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY container_sealer_models_select ON container_sealer_models FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY container_sealer_models_insert ON container_sealer_models FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY container_sealer_models_delete ON container_sealer_models FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY container_sealer_models_archived_insert ON container_sealer_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY container_sealer_models_archived_delete ON container_sealer_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY container_sealer_models_blocked ON container_sealer_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON weighed_volumetric_container_models TO app;
 ALTER TABLE weighed_volumetric_container_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE weighed_volumetric_container_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY weighed_volumetric_container_models_select ON weighed_volumetric_container_models FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY weighed_volumetric_container_models_insert ON weighed_volumetric_container_models FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY weighed_volumetric_container_models_delete ON weighed_volumetric_container_models FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY weighed_volumetric_container_models_archived_insert ON weighed_volumetric_container_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY weighed_volumetric_container_models_archived_delete ON weighed_volumetric_container_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY weighed_volumetric_container_models_blocked ON weighed_volumetric_container_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER container_models_audit AFTER INSERT OR DELETE ON container_models

@@ -145,14 +145,14 @@ GRANT SELECT, INSERT, UPDATE (mass_kg, tolerance_percentage), DELETE ON fraction
 ALTER TABLE fractioning_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fractioning_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY fractioning_procedure_templates_select ON fractioning_procedure_templates FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY fractioning_procedure_templates_insert ON fractioning_procedure_templates FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))) AND weighed_with_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))) AND fragment_container_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))) AND fragment_placed_into_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))) AND fraction_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))) AND source_sample_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND weighed_with_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND fragment_container_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND fragment_placed_into_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND fraction_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND source_sample_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY fractioning_procedure_templates_update ON fractioning_procedure_templates FOR UPDATE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('writer'))))
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY fractioning_procedure_templates_delete ON fractioning_procedure_templates FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY fractioning_procedure_templates_archived_insert ON fractioning_procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT weighed_with_model_archived AND NOT fragment_container_model_archived AND NOT fragment_placed_into_model_archived AND NOT fraction_model_archived AND NOT source_sample_model_archived);
 CREATE POLICY fractioning_procedure_templates_archived_update ON fractioning_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
@@ -160,8 +160,8 @@ CREATE POLICY fractioning_procedure_templates_archived_update ON fractioning_pro
 CREATE POLICY fractioning_procedure_templates_archived_delete ON fractioning_procedure_templates AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY fractioning_procedure_templates_blocked ON fractioning_procedure_templates AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Recorded execution of a fractioning template.
 CREATE TABLE fractioning_procedures (
@@ -268,14 +268,14 @@ GRANT SELECT, INSERT (id, organization_id, fractioning_procedure_template_id, ma
 ALTER TABLE fractioning_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fractioning_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY fractioning_procedures_select ON fractioning_procedures FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY fractioning_procedures_insert ON fractioning_procedures FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))) AND fractioning_procedure_template_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND fractioning_procedure_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY fractioning_procedures_update ON fractioning_procedures FOR UPDATE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('writer'))))
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY fractioning_procedures_delete ON fractioning_procedures FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY fractioning_procedures_archived_insert ON fractioning_procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT fractioning_procedure_template_archived);
 CREATE POLICY fractioning_procedures_archived_update ON fractioning_procedures AS RESTRICTIVE FOR UPDATE TO app
@@ -283,8 +283,8 @@ CREATE POLICY fractioning_procedures_archived_update ON fractioning_procedures A
 CREATE POLICY fractioning_procedures_archived_delete ON fractioning_procedures AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY fractioning_procedures_blocked ON fractioning_procedures AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER fractioning_procedure_templates_audit AFTER INSERT OR DELETE ON fractioning_procedure_templates

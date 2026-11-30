@@ -110,36 +110,36 @@ GRANT SELECT, INSERT, DELETE ON panel_models TO app;
 ALTER TABLE panel_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE panel_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY panel_models_select ON panel_models FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY panel_models_insert ON panel_models FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY panel_models_delete ON panel_models FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY panel_models_archived_insert ON panel_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY panel_models_archived_delete ON panel_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY panel_models_blocked ON panel_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON panels TO app;
 ALTER TABLE panels ENABLE ROW LEVEL SECURITY;
 ALTER TABLE panels FORCE ROW LEVEL SECURITY;
 CREATE POLICY panels_select ON panels FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY panels_insert ON panels FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND panel_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND panel_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY panels_delete ON panels FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY panels_archived_insert ON panels AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT panel_model_archived);
 CREATE POLICY panels_archived_delete ON panels AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY panels_blocked ON panels AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER panel_models_audit AFTER INSERT OR DELETE ON panel_models

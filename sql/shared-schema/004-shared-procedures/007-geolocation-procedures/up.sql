@@ -89,18 +89,18 @@ GRANT SELECT, INSERT, DELETE ON geopositioning_procedure_templates TO app;
 ALTER TABLE geopositioning_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE geopositioning_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY geopositioning_procedure_templates_select ON geopositioning_procedure_templates FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY geopositioning_procedure_templates_insert ON geopositioning_procedure_templates FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))) AND geopositioned_with_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))) AND geopositioned_asset_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND geopositioned_with_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND geopositioned_asset_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY geopositioning_procedure_templates_delete ON geopositioning_procedure_templates FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY geopositioning_procedure_templates_archived_insert ON geopositioning_procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT geopositioned_with_model_archived AND NOT geopositioned_asset_model_archived);
 CREATE POLICY geopositioning_procedure_templates_archived_delete ON geopositioning_procedure_templates AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY geopositioning_procedure_templates_blocked ON geopositioning_procedure_templates AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Recorded execution of a geopositioning template.
 CREATE TABLE geopositioning_procedures (
@@ -207,14 +207,14 @@ GRANT SELECT, INSERT (id, organization_id, geopositioning_procedure_template_id,
 ALTER TABLE geopositioning_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE geopositioning_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY geopositioning_procedures_select ON geopositioning_procedures FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY geopositioning_procedures_insert ON geopositioning_procedures FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))) AND geopositioning_procedure_template_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND geopositioning_procedure_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY geopositioning_procedures_update ON geopositioning_procedures FOR UPDATE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('writer'))))
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY geopositioning_procedures_delete ON geopositioning_procedures FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY geopositioning_procedures_archived_insert ON geopositioning_procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT geopositioning_procedure_template_archived);
 CREATE POLICY geopositioning_procedures_archived_update ON geopositioning_procedures AS RESTRICTIVE FOR UPDATE TO app
@@ -222,8 +222,8 @@ CREATE POLICY geopositioning_procedures_archived_update ON geopositioning_proced
 CREATE POLICY geopositioning_procedures_archived_delete ON geopositioning_procedures AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY geopositioning_procedures_blocked ON geopositioning_procedures AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER geopositioning_procedure_templates_audit AFTER INSERT OR DELETE ON geopositioning_procedure_templates

@@ -1134,7 +1134,8 @@ mod tests {
         let mut mismatches = Vec::new();
         for (case, foreign_key, allowed) in cases {
             let mut sql = String::from(
-                "CREATE TABLE resources (
+                "CREATE ROLE app;
+                CREATE TABLE resources (
                     id UUID PRIMARY KEY, organization_id UUID NOT NULL,
                     kind TEXT NOT NULL, archived BOOLEAN NOT NULL,
                     UNIQUE (organization_id, id, archived),
@@ -1143,7 +1144,8 @@ mod tests {
                 CREATE TABLE targets (
                     id UUID PRIMARY KEY, archived BOOLEAN NOT NULL UNIQUE,
                     UNIQUE (id, archived)
-                );",
+                );
+                GRANT UPDATE, DELETE ON resources, targets TO app;",
             );
             for (table, _) in SHARED {
                 sql.push_str(&format!("CREATE TABLE {table} (id UUID PRIMARY KEY);"));
@@ -1167,6 +1169,8 @@ mod tests {
                 connetto_tables: HashSet::new(),
             };
             let mut constrainer = DefaultConstrainer::default();
+            constrainer
+                .set_deployment(sqlippy::prelude::Deployment::default().with_app_role("app"));
             constrainer.set_group_level(
                 sqlippy::prelude::LintGroup::Pedantic,
                 sqlippy::prelude::Level::Warn,

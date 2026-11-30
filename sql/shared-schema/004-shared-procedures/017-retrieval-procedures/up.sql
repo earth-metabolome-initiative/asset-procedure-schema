@@ -92,18 +92,18 @@ GRANT SELECT, INSERT, DELETE ON retrieval_procedure_templates TO app;
 ALTER TABLE retrieval_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE retrieval_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY retrieval_procedure_templates_select ON retrieval_procedure_templates FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY retrieval_procedure_templates_insert ON retrieval_procedure_templates FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))) AND retrieved_from_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))) AND retrieved_asset_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND retrieved_from_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND retrieved_asset_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY retrieval_procedure_templates_delete ON retrieval_procedure_templates FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY retrieval_procedure_templates_archived_insert ON retrieval_procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT retrieved_from_model_archived AND NOT retrieved_asset_model_archived);
 CREATE POLICY retrieval_procedure_templates_archived_delete ON retrieval_procedure_templates AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY retrieval_procedure_templates_blocked ON retrieval_procedure_templates AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Recorded execution of a retrieval template.
 CREATE TABLE retrieval_procedures (
@@ -206,18 +206,18 @@ GRANT SELECT, INSERT (id, organization_id, retrieval_procedure_template_id, arch
 ALTER TABLE retrieval_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE retrieval_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY retrieval_procedures_select ON retrieval_procedures FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY retrieval_procedures_insert ON retrieval_procedures FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))) AND retrieval_procedure_template_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND retrieval_procedure_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY retrieval_procedures_delete ON retrieval_procedures FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY retrieval_procedures_archived_insert ON retrieval_procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT retrieval_procedure_template_archived);
 CREATE POLICY retrieval_procedures_archived_delete ON retrieval_procedures AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY retrieval_procedures_blocked ON retrieval_procedures AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER retrieval_procedure_templates_audit AFTER INSERT OR DELETE ON retrieval_procedure_templates

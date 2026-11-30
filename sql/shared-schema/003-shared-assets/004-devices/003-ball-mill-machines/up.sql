@@ -219,72 +219,72 @@ GRANT SELECT, INSERT, DELETE ON ball_mill_machine_models TO app;
 ALTER TABLE ball_mill_machine_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ball_mill_machine_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY ball_mill_machine_models_select ON ball_mill_machine_models FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY ball_mill_machine_models_insert ON ball_mill_machine_models FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY ball_mill_machine_models_delete ON ball_mill_machine_models FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY ball_mill_machine_models_archived_insert ON ball_mill_machine_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY ball_mill_machine_models_archived_delete ON ball_mill_machine_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY ball_mill_machine_models_blocked ON ball_mill_machine_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON commercial_ball_mill_machine_models TO app;
 ALTER TABLE commercial_ball_mill_machine_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_ball_mill_machine_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_ball_mill_machine_models_select ON commercial_ball_mill_machine_models FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_ball_mill_machine_models_insert ON commercial_ball_mill_machine_models FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND ball_mill_machine_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND ball_mill_machine_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_ball_mill_machine_models_delete ON commercial_ball_mill_machine_models FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_ball_mill_machine_models_archived_insert ON commercial_ball_mill_machine_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT ball_mill_machine_model_archived);
 CREATE POLICY commercial_ball_mill_machine_models_archived_delete ON commercial_ball_mill_machine_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY commercial_ball_mill_machine_models_blocked ON commercial_ball_mill_machine_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON commercial_ball_mill_machine_lots TO app;
 ALTER TABLE commercial_ball_mill_machine_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_ball_mill_machine_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_ball_mill_machine_lots_select ON commercial_ball_mill_machine_lots FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_ball_mill_machine_lots_insert ON commercial_ball_mill_machine_lots FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND commercial_ball_mill_machine_model_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND commercial_ball_mill_machine_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_ball_mill_machine_lots_delete ON commercial_ball_mill_machine_lots FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_ball_mill_machine_lots_archived_insert ON commercial_ball_mill_machine_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_ball_mill_machine_model_archived);
 CREATE POLICY commercial_ball_mill_machine_lots_archived_delete ON commercial_ball_mill_machine_lots AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY commercial_ball_mill_machine_lots_blocked ON commercial_ball_mill_machine_lots AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON ball_mill_machines TO app;
 ALTER TABLE ball_mill_machines ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ball_mill_machines FORCE ROW LEVEL SECURITY;
 CREATE POLICY ball_mill_machines_select ON ball_mill_machines FOR SELECT TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY ball_mill_machines_insert ON ball_mill_machines FOR INSERT TO app
-    WITH CHECK (id = ANY (ARRAY(SELECT authz.resources_with('writer')))
-        AND commercial_ball_mill_machine_lot_id = ANY (ARRAY(SELECT authz.resources_with('reader'))));
+    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND commercial_ball_mill_machine_lot_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY ball_mill_machines_delete ON ball_mill_machines FOR DELETE TO app
-    USING (id = ANY (ARRAY(SELECT authz.resources_with('admin'))));
+    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY ball_mill_machines_archived_insert ON ball_mill_machines AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_ball_mill_machine_lot_archived);
 CREATE POLICY ball_mill_machines_archived_delete ON ball_mill_machines AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY ball_mill_machines_blocked ON ball_mill_machines AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))))
-    WITH CHECK (NOT (organization_id = ANY (ARRAY(SELECT authz.blocking_organizations()))));
+    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER ball_mill_machine_models_audit AFTER INSERT OR DELETE ON ball_mill_machine_models
