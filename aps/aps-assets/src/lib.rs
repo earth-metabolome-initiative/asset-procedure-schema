@@ -1152,6 +1152,7 @@ pub mod assets_model {
             Ok(self)
         }
     }
+    ::diesel::allow_tables_to_appear_in_same_query!(assets, aps_resources::asset_model_ancestors);
     ::diesel::allow_tables_to_appear_in_same_query!(assets, ::aps_resources::asset_models);
     ::diesel::allow_tables_to_appear_in_same_query!(assets, ::aps_resources::resources);
     ::diesel::allow_tables_to_appear_in_same_query!(assets, ::aps_resources::table_names);

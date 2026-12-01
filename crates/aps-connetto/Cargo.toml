@@ -1,0 +1,24 @@
+[package]
+name = "aps-connetto"
+version = "0.1.0"
+edition.workspace = true
+
+[dependencies]
+aps-assets.workspace = true
+aps-procedure_template_parameters.workspace = true
+aps-procedures.workspace = true
+aps-resources.workspace = true
+connetto-core = { git = "https://github.com/connetto-rs/connetto-rs", rev = "de22871e696ab0e15244972ed3cbd7bc1a0dc17e", default-features = false }
+diesel = { workspace = true, features = ["sqlite"] }
+diesel-builders.workspace = true
+serde.workspace = true
+
+# The browser build injects its own transport, so it leaves the native one off.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+connetto-client = { git = "https://github.com/connetto-rs/connetto-rs", rev = "de22871e696ab0e15244972ed3cbd7bc1a0dc17e", default-features = false }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+connetto-client = { git = "https://github.com/connetto-rs/connetto-rs", rev = "de22871e696ab0e15244972ed3cbd7bc1a0dc17e" }
+
+[lints]
+workspace = true

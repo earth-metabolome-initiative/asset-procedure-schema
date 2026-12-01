@@ -91,6 +91,38 @@ fn generate_shape(
     Ok(shape::shape_const(table, db)?)
 }
 
+/// Pairs of tables that no foreign key relates but a query joins, each
+/// allowed in one query beside its first table. `aps-connetto` joins `assets`
+/// to `asset_model_ancestors` to list the assets a slot's model accepts.
+const JOINED_WITHOUT_FOREIGN_KEY: &[(&str, &str)] = &[("assets", "asset_model_ancestors")];
+
+/// Callback allowing each pair of [`JOINED_WITHOUT_FOREIGN_KEY`] whose first
+/// table is `first_table` in one query.
+///
+/// # Panics
+///
+/// Panics if the second table of a pair is not found in the database.
+fn generate_join_allowances(
+    first_table: &CreateTable,
+    db: &ParserDB,
+    workspace: &Workspace,
+) -> Result<Option<TokenStream>, synql::Error> {
+    let first_ident = first_table.table_snake_ident();
+    let allowances = JOINED_WITHOUT_FOREIGN_KEY
+        .iter()
+        .filter(|(first, _)| *first == first_table.table_name())
+        .map(|(_, second)| {
+            let second_table = table(db, second)?;
+            let second_crate_ident = second_table.crate_ident(workspace);
+            let second_ident = second_table.table_snake_ident();
+            Ok(quote! {
+                ::diesel::allow_tables_to_appear_in_same_query!(#first_ident, #second_crate_ident::#second_ident);
+            })
+        })
+        .collect::<Result<Vec<_>, synql::Error>>()?;
+    Ok((!allowances.is_empty()).then(|| quote! { #(#allowances)* }))
+}
+
 /// Callback adding `procedure-like` to the crates whose generated code names
 /// it, the procedure-like tables and the tables with a shape.
 fn generate_toml_procedure_like(
@@ -212,6 +244,7 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
             .generate_rustfmt()
             .callback(generate_procedure_like)
             .callback(generate_shape)
+            .callback(generate_join_allowances)
             .toml_callback(generate_toml_procedure_like)
             .sink_callback(generate_shape_lookups)
             .sink_callback(generate_typed_rows)
@@ -233,6 +266,7 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
                 TomlDependency::new("procedure-template-visualization")
                     .path("crates/procedure-template-visualization")?,
                 TomlDependency::new("procedure-like").path("crates/procedure-like")?,
+                TomlDependency::new("aps-connetto").path("crates/aps-connetto")?,
             ])
             .into();
 

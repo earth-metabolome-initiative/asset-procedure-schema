@@ -13,7 +13,7 @@ use diesel::{
     Connection, Insertable, RunQueryDsl, query_builder::InsertStatement,
     query_dsl::methods::ExecuteDsl,
 };
-use diesel_builders::{BuildableTable, Insert, LoadMany, NestedModel, TableBuilder};
+use diesel_builders::{BuildableTable, Insert, LoadFirst, LoadMany, NestedModel, TableBuilder};
 use rosetta_uuid::Uuid;
 
 /// A user who administers an organization holding one project, the rows the
@@ -69,6 +69,8 @@ impl Tenant {
         TableBuilder<resources::table>: Insert<C, ValidationError: Debug>,
         TableBuilder<memberships::table>: Insert<C, ValidationError: Debug>,
         TableBuilder<user_grants::table>: Insert<C, ValidationError: Debug>,
+        (user_grants::resource_namespace_id, (user_grants::resource_id, (user_grants::user_id,))):
+            LoadFirst<C>,
         C: Connection,
         InsertStatement<
             resources::table,
@@ -107,17 +109,28 @@ impl Tenant {
             .state(MembershipState::Active)
             .insert(conn)
             .expect("membership");
-        user_grants::table::builder()
-            .key(UserGrantKey {
-                resource_namespace_id: namespace,
-                resource_id: tenant.organization.id,
-                user_id: tenant.user,
-            })
-            .organization_namespace_id(namespace)
-            .organization_id(tenant.organization.id)
-            .role(Role::Admin)
-            .insert(conn)
-            .expect("founder admin grant");
+        // `memberships_founder_admin` writes it on PostgreSQL.
+        match <(
+            user_grants::resource_namespace_id,
+            (user_grants::resource_id, (user_grants::user_id,)),
+        )>::load_first((namespace, (tenant.organization.id, (tenant.user,))), conn)
+        {
+            Ok(_) => {}
+            Err(diesel::result::Error::NotFound) => {
+                user_grants::table::builder()
+                    .key(UserGrantKey {
+                        resource_namespace_id: namespace,
+                        resource_id: tenant.organization.id,
+                        user_id: tenant.user,
+                    })
+                    .organization_namespace_id(namespace)
+                    .organization_id(tenant.organization.id)
+                    .role(Role::Admin)
+                    .insert(conn)
+                    .expect("founder admin grant");
+            }
+            Err(error) => panic!("founder admin grant lookup: {error}"),
+        }
         diesel::insert_into(resources::table)
             .values(DeliveredResource {
                 namespace_id: tenant.project.namespace_id,

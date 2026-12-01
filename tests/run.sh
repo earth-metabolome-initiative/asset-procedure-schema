@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Applies the connetto-schema and APS cluster roles, connetto-schema and every APS slice, then runs the pgTAP files under
-# tests/behaviour with pg_prove and the isolation specs under tests/isolation with
-# pg_isolation_regress, on each PostgreSQL major given (17 and 18 by default).
+# Runs the pgTAP, isolation and Rust fixture tests on each PostgreSQL major given (17 and 18 by default).
 set -euo pipefail
 shopt -s nullglob
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
@@ -35,7 +33,7 @@ for major in "$@"; do
   image="asset-procedure-schema-test:$major"
   docker build -q --build-arg "PG_MAJOR=$major" -t "$image" "$root/tests" > /dev/null
   container=$(docker run -d --tmpfs /var/lib/postgresql -e POSTGRES_HOST_AUTH_METHOD=trust \
-    -v "$root:/schema:ro" "$image")
+    -p 127.0.0.1::5432 -v "$root:/schema:ro" "$image")
 
   ready=
   for _ in $(seq 60); do
@@ -85,6 +83,12 @@ for major in "$@"; do
       exit "$status"
     fi
   done
+
+  psql -d postgres -c 'CREATE DATABASE fixtures TEMPLATE schema_template'
+  port=$(docker port "$container" 5432/tcp | head -n 1)
+  APS_POSTGRES_URL="postgres://postgres@127.0.0.1:${port##*:}/fixtures" \
+    cargo test --manifest-path "$root/Cargo.toml" --release --locked \
+    -p aps-test-utils --features postgres --test postgres
 
   cleanup
   container=

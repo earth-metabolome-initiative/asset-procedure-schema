@@ -32,5 +32,14 @@ aps = { path = "../../aps/aps" }
 procedure-like.workspace = true
 rosetta-utc.workspace = true
 
+[features]
+# The PostgreSQL connection the `postgres` test writes the fixtures through,
+# against the database `tests/run.sh` prepares.
+postgres = ["diesel/postgres"]
+
+[[test]]
+name = "postgres"
+required-features = ["postgres"]
+
 [lints]
 workspace = true
