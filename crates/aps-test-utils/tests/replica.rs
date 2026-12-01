@@ -4,12 +4,12 @@ use aps_test_utils::Replica;
 use diesel::{RunQueryDsl, sql_query};
 use rosetta_uuid::{Uuid, diesel_impls::Uuid as UuidSql};
 
-/// Inserts the grantee and user rows of a new user.
+/// Inserts the row of a new user owning a fresh namespace.
 fn insert_user(connection: &mut diesel::SqliteConnection, id: Uuid) -> diesel::QueryResult<()> {
-    sql_query("INSERT INTO grantees (id, kind) VALUES (?, 'user')")
+    sql_query("INSERT INTO users (id, owned_namespace_id) VALUES (?, ?)")
         .bind::<UuidSql, _>(id)
+        .bind::<UuidSql, _>(Uuid::new_v4())
         .execute(connection)?;
-    sql_query("INSERT INTO users (id) VALUES (?)").bind::<UuidSql, _>(id).execute(connection)?;
     Ok(())
 }
 

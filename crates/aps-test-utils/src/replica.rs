@@ -12,6 +12,8 @@ use std::{
     },
 };
 
+pub use connetto_schema_lint::ACTING_ROLE;
+use connetto_schema_lint::sql_traits::structs::Deployment;
 use diesel::{
     Connection, QueryResult, SqliteConnection,
     connection::SimpleConnection,
@@ -25,15 +27,12 @@ use pg2sqlite::{
     programs::unprepared_programs,
 };
 use serde::{Deserialize, Serialize};
-use sql_traits::structs::{Deployment, SessionSetting, SetPacking, SettingValue};
-use sqlparser::ast::DataType;
 
-/// The role every replica write runs as.
-pub const ACTING_ROLE: &str = "app";
 /// The session settings the replica answers through functions named by
 /// [`setting_function`].
-const SETTINGS: [&str; 5] = [
+const SETTINGS: [&str; 6] = [
     "app.user_id",
+    "app.installation_namespace_id",
     "app.installation_id",
     "app.original_actor_id",
     "app.link_ids",
@@ -43,6 +42,10 @@ const SETTINGS: [&str; 5] = [
 diesel::define_sql_function! {
     /// Answers `app.user_id`.
     fn app_user_id() -> Nullable<Text>;
+}
+diesel::define_sql_function! {
+    /// Answers `app.installation_namespace_id`.
+    fn app_installation_namespace_id() -> Nullable<Text>;
 }
 diesel::define_sql_function! {
     /// Answers `app.installation_id`.
@@ -91,37 +94,14 @@ fn jsonb_functions() -> JsonbFunctions {
     JsonbFunctions::new("pg_jsonb", "pg_jsonb_text", "pg_jsonb_order")
 }
 
-/// The deployment the replica serves, declaring what each setting holds and
-/// that every resource a role administers it may also write and read.
+/// The requests connetto-schema declares, with every resource a role
+/// administers also one it may write and read.
 fn deployment() -> Deployment {
-    let unset = |name: &str, value| {
-        SessionSetting::value(name, value).expect("session setting").may_be_unset()
-    };
-    Deployment::new(
-        ACTING_ROLE,
-        [ACTING_ROLE],
-        [
-            unset("app.user_id", SettingValue::Caller(DataType::Uuid)),
-            unset(
-                "app.installation_id",
-                SettingValue::Principal { kind: "installation".into(), identity: DataType::Uuid },
-            ),
-            unset("app.original_actor_id", SettingValue::Scalar(DataType::Uuid)),
-            unset(
-                "app.link_ids",
-                SettingValue::Set {
-                    element: DataType::Uuid,
-                    packing: SetPacking::Delimited(",".into()),
-                },
-            ),
-            unset("app.verified_email", SettingValue::Scalar(DataType::Text)),
-        ],
-    )
-    .expect("deployment")
-    .with_set_within("authz.resources_with('admin')", "authz.resources_with('writer')")
-    .expect("a set expression")
-    .with_set_within("authz.resources_with('writer')", "authz.resources_with('reader')")
-    .expect("a set expression")
+    connetto_schema_lint::requests()
+        .with_set_within("authz.resources_with('admin')", "authz.resources_with('writer')")
+        .expect("a set expression")
+        .with_set_within("authz.resources_with('writer')", "authz.resources_with('reader')")
+        .expect("a set expression")
 }
 
 /// The PostgreSQL major the replica stands in for, the default of
@@ -351,6 +331,11 @@ impl Replica {
             answer.lock().expect("acting user").clone()
         })
         .expect("app_user_id");
+        app_installation_namespace_id_utils::register_nondeterministic_impl(
+            &mut connection,
+            || None::<String>,
+        )
+        .expect("app_installation_namespace_id");
         app_installation_id_utils::register_nondeterministic_impl(
             &mut connection,
             || None::<String>,

@@ -9,15 +9,14 @@ aps-sample_models.workspace = true
 aps-resources.workspace = true
 aps-assets.workspace = true
 aps-ball_mill_machine_models.workspace = true
-aps-commercial_products.workspace = true
-aps-geopositioning_devices.workspace = true
+aps-camera_models.workspace = true
 aps-centrifuge_models.workspace = true
 aps-commercial_freeze_dryer_models.workspace = true
-aps-commercial_freezer_models.workspace = true
+aps-commercial_products.workspace = true
 aps-physical_asset_models.workspace = true
 aps-procedures.workspace = true
 aps-weighing_device_models.workspace = true
-aps-photograph_procedure_templates.workspace = true
+aps-procedure_template_parameters.workspace = true
 
 [lints]
 workspace = true

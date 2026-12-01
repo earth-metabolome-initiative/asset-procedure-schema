@@ -15,14 +15,20 @@
 
 -- Catalog of volume-measuring device model definitions.
 CREATE TABLE volume_measuring_device_models (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable model identifier inherited from `physical_asset_models`.
-    id UUID PRIMARY KEY REFERENCES physical_asset_models (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES physical_asset_models (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (id, archived),
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    UNIQUE (namespace_id, id, archived),
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
 INSERT INTO table_names (id) VALUES ('volume_measuring_device_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -34,13 +40,14 @@ CREATE TRIGGER volume_measuring_device_models_path AFTER INSERT ON volume_measur
 CREATE FUNCTION require_volume_measuring_device_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'volume_measuring_device_models'
-    ) AND NOT EXISTS (SELECT 1 FROM public.volume_measuring_device_models subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'volume_measuring_device_models'
+    ) AND NOT EXISTS (SELECT 1 FROM public.volume_measuring_device_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'volume_measuring_device_models'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -59,23 +66,32 @@ CREATE CONSTRAINT TRIGGER volume_measuring_device_models_kept AFTER DELETE ON vo
 
 -- Catalog of commercial volume-measuring device models.
 CREATE TABLE commercial_volume_measuring_device_models (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable commercial model identifier shared with parent model tables.
-    id UUID PRIMARY KEY REFERENCES volume_measuring_device_models (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES volume_measuring_device_models (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
+    -- Namespace of `volume_measuring_device_model_id`.
+    volume_measuring_device_model_namespace_id UUID NOT NULL,
     -- Base volume-measuring model represented by this commercial model.
-    volume_measuring_device_model_id UUID NOT NULL REFERENCES volume_measuring_device_models (id) ON DELETE RESTRICT,
-    FOREIGN KEY (id) REFERENCES commercial_products (id) ON DELETE CASCADE,
-    FOREIGN KEY (id, volume_measuring_device_model_id) REFERENCES asset_models (id, parent_model_id) ON DELETE CASCADE,
+    volume_measuring_device_model_id UUID NOT NULL,
+    FOREIGN KEY (volume_measuring_device_model_namespace_id, volume_measuring_device_model_id) REFERENCES volume_measuring_device_models (namespace_id, id) ON DELETE RESTRICT,
+    FOREIGN KEY (namespace_id, id) REFERENCES commercial_products (namespace_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (namespace_id, id, volume_measuring_device_model_namespace_id, volume_measuring_device_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `volume_measuring_device_model_id`.
     volume_measuring_device_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (id, archived),
-    FOREIGN KEY (volume_measuring_device_model_id, volume_measuring_device_model_archived) REFERENCES volume_measuring_device_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    UNIQUE (namespace_id, id, archived),
+    FOREIGN KEY (volume_measuring_device_model_namespace_id, volume_measuring_device_model_id, volume_measuring_device_model_archived) REFERENCES volume_measuring_device_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX ON commercial_volume_measuring_device_models (volume_measuring_device_model_id);
+CREATE INDEX ON commercial_volume_measuring_device_models (volume_measuring_device_model_namespace_id, volume_measuring_device_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_volume_measuring_device_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'commercial_volume_measuring_device_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('volume_measuring_device_models', 'commercial_products')
@@ -86,13 +102,14 @@ CREATE TRIGGER commercial_volume_measuring_device_models_path AFTER INSERT ON co
 CREATE FUNCTION require_commercial_volume_measuring_device_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'commercial_volume_measuring_device_models'
-    ) AND NOT EXISTS (SELECT 1 FROM public.commercial_volume_measuring_device_models subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_volume_measuring_device_models'
+    ) AND NOT EXISTS (SELECT 1 FROM public.commercial_volume_measuring_device_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_volume_measuring_device_models'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -111,22 +128,31 @@ CREATE CONSTRAINT TRIGGER commercial_volume_measuring_device_models_kept AFTER D
 
 -- Catalog of lot-specific commercial volume-measuring device models.
 CREATE TABLE commercial_volume_measuring_device_lots (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable lot-model identifier shared with parent lot/model tables.
-    id UUID PRIMARY KEY REFERENCES commercial_product_lots (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES commercial_product_lots (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    FOREIGN KEY (id) REFERENCES volume_measuring_device_models (id) ON DELETE CASCADE,
+    FOREIGN KEY (namespace_id, id) REFERENCES volume_measuring_device_models (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `commercial_volume_measuring_device_model_id`.
+    commercial_volume_measuring_device_model_namespace_id UUID NOT NULL,
     -- Commercial volume-measuring model from which this lot derives.
-    commercial_volume_measuring_device_model_id UUID NOT NULL REFERENCES commercial_volume_measuring_device_models (id),
-    FOREIGN KEY (id, commercial_volume_measuring_device_model_id) REFERENCES asset_models (id, parent_model_id) ON DELETE CASCADE,
+    commercial_volume_measuring_device_model_id UUID NOT NULL,
+    FOREIGN KEY (commercial_volume_measuring_device_model_namespace_id, commercial_volume_measuring_device_model_id) REFERENCES commercial_volume_measuring_device_models (namespace_id, id),
+    FOREIGN KEY (namespace_id, id, commercial_volume_measuring_device_model_namespace_id, commercial_volume_measuring_device_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `commercial_volume_measuring_device_model_id`.
     commercial_volume_measuring_device_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (commercial_volume_measuring_device_model_id, commercial_volume_measuring_device_model_archived) REFERENCES commercial_volume_measuring_device_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (commercial_volume_measuring_device_model_namespace_id, commercial_volume_measuring_device_model_id, commercial_volume_measuring_device_model_archived) REFERENCES commercial_volume_measuring_device_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX ON commercial_volume_measuring_device_lots (commercial_volume_measuring_device_model_id);
+CREATE INDEX ON commercial_volume_measuring_device_lots (commercial_volume_measuring_device_model_namespace_id, commercial_volume_measuring_device_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_volume_measuring_device_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'commercial_volume_measuring_device_lots', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('commercial_product_lots', 'volume_measuring_device_models')
@@ -139,13 +165,14 @@ CREATE TRIGGER commercial_volume_measuring_device_lots_path AFTER INSERT ON comm
 CREATE FUNCTION require_commercial_volume_measuring_device_lots_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'commercial_volume_measuring_device_lots'
-    ) AND NOT EXISTS (SELECT 1 FROM public.commercial_volume_measuring_device_lots subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_volume_measuring_device_lots'
+    ) AND NOT EXISTS (SELECT 1 FROM public.commercial_volume_measuring_device_lots subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_volume_measuring_device_lots'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -164,21 +191,30 @@ CREATE CONSTRAINT TRIGGER commercial_volume_measuring_device_lots_kept AFTER DEL
 
 -- Physical volume-measuring devices tracked in APS inventory.
 CREATE TABLE volume_measuring_devices (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable asset identifier inherited from `physical_assets`.
-    id UUID PRIMARY KEY REFERENCES physical_assets (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES physical_assets (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
+    -- Namespace of `volume_measuring_device_model_id`.
+    volume_measuring_device_model_namespace_id UUID NOT NULL,
     -- Volume-measuring model instantiated by this physical asset.
-    volume_measuring_device_model_id UUID NOT NULL REFERENCES volume_measuring_device_models (id),
-    FOREIGN KEY (id, volume_measuring_device_model_id) REFERENCES assets (id, model_id) ON DELETE CASCADE,
+    volume_measuring_device_model_id UUID NOT NULL,
+    FOREIGN KEY (volume_measuring_device_model_namespace_id, volume_measuring_device_model_id) REFERENCES volume_measuring_device_models (namespace_id, id),
+    FOREIGN KEY (namespace_id, id, volume_measuring_device_model_namespace_id, volume_measuring_device_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `volume_measuring_device_model_id`.
     volume_measuring_device_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (volume_measuring_device_model_id, volume_measuring_device_model_archived) REFERENCES volume_measuring_device_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (volume_measuring_device_model_namespace_id, volume_measuring_device_model_id, volume_measuring_device_model_archived) REFERENCES volume_measuring_device_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX ON volume_measuring_devices (volume_measuring_device_model_id);
+CREATE INDEX ON volume_measuring_devices (volume_measuring_device_model_namespace_id, volume_measuring_device_model_id);
 INSERT INTO table_names (id) VALUES ('volume_measuring_devices');
 UPDATE table_names SET instance_table_name_id = 'volume_measuring_devices'
     WHERE id = 'volume_measuring_device_models';
@@ -191,13 +227,14 @@ CREATE TRIGGER volume_measuring_devices_path AFTER INSERT ON volume_measuring_de
 CREATE FUNCTION require_volume_measuring_devices_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.assets root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'volume_measuring_devices'
-    ) AND NOT EXISTS (SELECT 1 FROM public.volume_measuring_devices subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'volume_measuring_devices'
+    ) AND NOT EXISTS (SELECT 1 FROM public.volume_measuring_devices subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'volume_measuring_devices'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -218,72 +255,76 @@ GRANT SELECT, INSERT, DELETE ON volume_measuring_device_models TO app;
 ALTER TABLE volume_measuring_device_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE volume_measuring_device_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY volume_measuring_device_models_select ON volume_measuring_device_models FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY volume_measuring_device_models_insert ON volume_measuring_device_models FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY volume_measuring_device_models_delete ON volume_measuring_device_models FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY volume_measuring_device_models_archived_insert ON volume_measuring_device_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY volume_measuring_device_models_archived_delete ON volume_measuring_device_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY volume_measuring_device_models_blocked ON volume_measuring_device_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON commercial_volume_measuring_device_models TO app;
 ALTER TABLE commercial_volume_measuring_device_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_volume_measuring_device_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_volume_measuring_device_models_select ON commercial_volume_measuring_device_models FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_volume_measuring_device_models_insert ON commercial_volume_measuring_device_models FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND volume_measuring_device_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (volume_measuring_device_model_namespace_id, volume_measuring_device_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_volume_measuring_device_models_delete ON commercial_volume_measuring_device_models FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_volume_measuring_device_models_archived_insert ON commercial_volume_measuring_device_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT volume_measuring_device_model_archived);
 CREATE POLICY commercial_volume_measuring_device_models_archived_delete ON commercial_volume_measuring_device_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY commercial_volume_measuring_device_models_blocked ON commercial_volume_measuring_device_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON commercial_volume_measuring_device_lots TO app;
 ALTER TABLE commercial_volume_measuring_device_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_volume_measuring_device_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_volume_measuring_device_lots_select ON commercial_volume_measuring_device_lots FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_volume_measuring_device_lots_insert ON commercial_volume_measuring_device_lots FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND commercial_volume_measuring_device_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (commercial_volume_measuring_device_model_namespace_id, commercial_volume_measuring_device_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_volume_measuring_device_lots_delete ON commercial_volume_measuring_device_lots FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_volume_measuring_device_lots_archived_insert ON commercial_volume_measuring_device_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_volume_measuring_device_model_archived);
 CREATE POLICY commercial_volume_measuring_device_lots_archived_delete ON commercial_volume_measuring_device_lots AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY commercial_volume_measuring_device_lots_blocked ON commercial_volume_measuring_device_lots AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON volume_measuring_devices TO app;
 ALTER TABLE volume_measuring_devices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE volume_measuring_devices FORCE ROW LEVEL SECURITY;
 CREATE POLICY volume_measuring_devices_select ON volume_measuring_devices FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY volume_measuring_devices_insert ON volume_measuring_devices FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND volume_measuring_device_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (volume_measuring_device_model_namespace_id, volume_measuring_device_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY volume_measuring_devices_delete ON volume_measuring_devices FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY volume_measuring_devices_archived_insert ON volume_measuring_devices AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT volume_measuring_device_model_archived);
 CREATE POLICY volume_measuring_devices_archived_delete ON volume_measuring_devices AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY volume_measuring_devices_blocked ON volume_measuring_devices AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER volume_measuring_device_models_audit AFTER INSERT OR DELETE ON volume_measuring_device_models

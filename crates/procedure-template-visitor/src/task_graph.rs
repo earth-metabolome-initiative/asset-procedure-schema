@@ -2,13 +2,34 @@
 
 use std::collections::BTreeMap;
 
-use aps_procedures::{ProcedureTemplateStepParameter, procedure_template_step_parameters};
+use aps_procedure_template_parameters::{
+    ProcedureTemplateParameterKey, ProcedureTemplateStepParameter,
+    procedure_template_step_parameters,
+};
 use aps_resources::{
-    ProcedureTemplateSlotBinding, ProcedureTemplateStep, ProcedureTemplateStepEdge,
-    procedure_template_slot_bindings, procedure_template_step_edges, procedure_template_steps,
+    ProcedureTemplateSlotBinding, ProcedureTemplateSlotKey, ProcedureTemplateStep,
+    ProcedureTemplateStepEdge, ProcedureTemplateStepKey, procedure_template_slot_bindings,
+    procedure_template_step_edges, procedure_template_steps,
 };
 use diesel_builders::GetColumnExt;
-use rosetta_uuid::Uuid;
+
+/// The slot of the template a step runs that `binding` fills.
+pub(crate) fn child_slot(binding: &ProcedureTemplateSlotBinding) -> ProcedureTemplateSlotKey {
+    ProcedureTemplateSlotKey {
+        namespace_id: binding
+            .get_column::<procedure_template_slot_bindings::child_slot_namespace_id>(),
+        id: binding.get_column::<procedure_template_slot_bindings::child_slot_id>(),
+    }
+}
+
+/// The slot of the step's parent template whose assets `binding` hands down.
+pub(crate) fn parent_slot(binding: &ProcedureTemplateSlotBinding) -> ProcedureTemplateSlotKey {
+    ProcedureTemplateSlotKey {
+        namespace_id: binding
+            .get_column::<procedure_template_slot_bindings::parent_slot_namespace_id>(),
+        id: binding.get_column::<procedure_template_slot_bindings::parent_slot_id>(),
+    }
+}
 
 /// A step of a procedure template, with the slot bindings handing its child
 /// template's slots the parent's assets and the values it fixes for its child
@@ -41,16 +62,28 @@ impl StepNode {
         &self.bindings
     }
 
-    /// The binding filling `child_slot`, a slot of the template the step runs,
-    /// if the step binds it.
+    /// The slot of the parent template whose assets the step runs once per
+    /// asset, if the step repeats.
     #[must_use]
-    pub fn binding_of(&self, child_slot: Uuid) -> Option<&ProcedureTemplateSlotBinding> {
+    pub fn repeat_slot(&self) -> Option<ProcedureTemplateSlotKey> {
+        let (Some(namespace_id), Some(id)) = (
+            self.step.get_column::<procedure_template_steps::repeat_slot_namespace_id>(),
+            self.step.get_column::<procedure_template_steps::repeat_slot_id>(),
+        ) else {
+            return None;
+        };
+        Some(ProcedureTemplateSlotKey { namespace_id, id })
+    }
+
+    /// The binding filling `slot`, a slot of the template the step runs, if
+    /// the step binds it.
+    #[must_use]
+    pub fn binding_of(
+        &self,
+        slot: ProcedureTemplateSlotKey,
+    ) -> Option<&ProcedureTemplateSlotBinding> {
         self.bindings
-            .binary_search_by(|binding| {
-                binding
-                    .get_column_ref::<procedure_template_slot_bindings::child_slot_id>()
-                    .cmp(&child_slot)
-            })
+            .binary_search_by(|binding| child_slot(binding).cmp(&slot))
             .ok()
             .map(|index| &self.bindings[index])
     }
@@ -68,7 +101,7 @@ impl StepNode {
 /// task graph.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct TaskGraph {
-    /// The steps, sorted by position and then by identifier.
+    /// The steps, sorted by position and then by key.
     steps: Vec<StepNode>,
 }
 
@@ -88,16 +121,10 @@ impl TaskGraph {
         parameters: Vec<ProcedureTemplateStepParameter>,
     ) -> Self {
         steps.sort_unstable_by_key(|step| {
-            (
-                step.get_column::<procedure_template_steps::position>(),
-                step.get_column::<procedure_template_steps::id>(),
-            )
+            (step.get_column::<procedure_template_steps::position>(), step.key())
         });
-        let index: BTreeMap<Uuid, usize> = steps
-            .iter()
-            .enumerate()
-            .map(|(position, step)| (step.get_column::<procedure_template_steps::id>(), position))
-            .collect();
+        let index: BTreeMap<ProcedureTemplateStepKey, usize> =
+            steps.iter().enumerate().map(|(position, step)| (step.key(), position)).collect();
         let mut steps: Vec<StepNode> = steps
             .into_iter()
             .map(|step| {
@@ -111,30 +138,46 @@ impl TaskGraph {
             })
             .collect();
         for edge in edges {
-            let predecessor =
-                index[edge.get_column_ref::<procedure_template_step_edges::predecessor_step_id>()];
-            let successor =
-                index[edge.get_column_ref::<procedure_template_step_edges::successor_step_id>()];
+            let predecessor = index[&ProcedureTemplateStepKey {
+                namespace_id: edge
+                    .get_column::<procedure_template_step_edges::predecessor_step_namespace_id>(),
+                id: edge.get_column::<procedure_template_step_edges::predecessor_step_id>(),
+            }];
+            let successor = index[&ProcedureTemplateStepKey {
+                namespace_id: edge
+                    .get_column::<procedure_template_step_edges::successor_step_namespace_id>(),
+                id: edge.get_column::<procedure_template_step_edges::successor_step_id>(),
+            }];
             steps[predecessor].successors.push(successor);
             steps[successor].predecessors.push(predecessor);
         }
         for binding in bindings {
-            let step = index[binding.get_column_ref::<procedure_template_slot_bindings::step_id>()];
+            let step = index[&ProcedureTemplateStepKey {
+                namespace_id: binding
+                    .get_column::<procedure_template_slot_bindings::step_namespace_id>(),
+                id: binding.get_column::<procedure_template_slot_bindings::step_id>(),
+            }];
             steps[step].bindings.push(binding);
         }
         for parameter in parameters {
-            let step =
-                index[parameter.get_column_ref::<procedure_template_step_parameters::step_id>()];
+            let step = index[&ProcedureTemplateStepKey {
+                namespace_id: parameter
+                    .get_column::<procedure_template_step_parameters::step_namespace_id>(),
+                id: parameter.get_column::<procedure_template_step_parameters::step_id>(),
+            }];
             steps[step].parameters.push(parameter);
         }
         for step in &mut steps {
             step.predecessors.sort_unstable();
             step.successors.sort_unstable();
-            step.bindings.sort_unstable_by_key(|binding| {
-                binding.get_column::<procedure_template_slot_bindings::child_slot_id>()
-            });
+            step.bindings.sort_unstable_by_key(child_slot);
             step.parameters.sort_unstable_by_key(|parameter| {
-                parameter.get_column::<procedure_template_step_parameters::parameter_id>()
+                ProcedureTemplateParameterKey {
+                    namespace_id: parameter
+                        .get_column::<procedure_template_step_parameters::parameter_namespace_id>(
+                    ),
+                    id: parameter.get_column::<procedure_template_step_parameters::parameter_id>(),
+                }
             });
         }
         Self { steps }

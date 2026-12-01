@@ -15,14 +15,20 @@
 
 -- Catalog of freeze dryer model definitions.
 CREATE TABLE freeze_dryer_models (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable model identifier inherited from physical_asset_models.
-    id UUID PRIMARY KEY REFERENCES physical_asset_models (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES physical_asset_models (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (id, archived),
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    UNIQUE (namespace_id, id, archived),
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
 INSERT INTO table_names (id) VALUES ('freeze_dryer_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -34,13 +40,14 @@ CREATE TRIGGER freeze_dryer_models_path AFTER INSERT ON freeze_dryer_models
 CREATE FUNCTION require_freeze_dryer_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'freeze_dryer_models'
-    ) AND NOT EXISTS (SELECT 1 FROM public.freeze_dryer_models subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'freeze_dryer_models'
+    ) AND NOT EXISTS (SELECT 1 FROM public.freeze_dryer_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'freeze_dryer_models'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -59,23 +66,32 @@ CREATE CONSTRAINT TRIGGER freeze_dryer_models_kept AFTER DELETE ON freeze_dryer_
 
 -- Catalog of commercial freeze dryer models.
 CREATE TABLE commercial_freeze_dryer_models (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable commercial model identifier shared with parent model tables.
-    id UUID PRIMARY KEY REFERENCES freeze_dryer_models (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES freeze_dryer_models (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
+    -- Namespace of `freeze_dryer_model_id`.
+    freeze_dryer_model_namespace_id UUID NOT NULL,
     -- Base freeze dryer model represented by this commercial model.
-    freeze_dryer_model_id UUID NOT NULL REFERENCES freeze_dryer_models (id) ON DELETE RESTRICT,
-    FOREIGN KEY (id) REFERENCES commercial_products (id) ON DELETE CASCADE,
-    FOREIGN KEY (id, freeze_dryer_model_id) REFERENCES asset_models (id, parent_model_id) ON DELETE CASCADE,
+    freeze_dryer_model_id UUID NOT NULL,
+    FOREIGN KEY (freeze_dryer_model_namespace_id, freeze_dryer_model_id) REFERENCES freeze_dryer_models (namespace_id, id) ON DELETE RESTRICT,
+    FOREIGN KEY (namespace_id, id) REFERENCES commercial_products (namespace_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (namespace_id, id, freeze_dryer_model_namespace_id, freeze_dryer_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `freeze_dryer_model_id`.
     freeze_dryer_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (id, archived),
-    FOREIGN KEY (freeze_dryer_model_id, freeze_dryer_model_archived) REFERENCES freeze_dryer_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    UNIQUE (namespace_id, id, archived),
+    FOREIGN KEY (freeze_dryer_model_namespace_id, freeze_dryer_model_id, freeze_dryer_model_archived) REFERENCES freeze_dryer_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX ON commercial_freeze_dryer_models (freeze_dryer_model_id);
+CREATE INDEX ON commercial_freeze_dryer_models (freeze_dryer_model_namespace_id, freeze_dryer_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_freeze_dryer_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'commercial_freeze_dryer_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('freeze_dryer_models', 'commercial_products')
@@ -86,13 +102,14 @@ CREATE TRIGGER commercial_freeze_dryer_models_path AFTER INSERT ON commercial_fr
 CREATE FUNCTION require_commercial_freeze_dryer_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'commercial_freeze_dryer_models'
-    ) AND NOT EXISTS (SELECT 1 FROM public.commercial_freeze_dryer_models subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_freeze_dryer_models'
+    ) AND NOT EXISTS (SELECT 1 FROM public.commercial_freeze_dryer_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_freeze_dryer_models'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -111,23 +128,32 @@ CREATE CONSTRAINT TRIGGER commercial_freeze_dryer_models_kept AFTER DELETE ON co
 
 -- Catalog of lot-specific commercial freeze dryer models.
 CREATE TABLE commercial_freeze_dryer_lots (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable lot-model identifier shared with parent lot/model tables.
-    id UUID PRIMARY KEY REFERENCES commercial_product_lots (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES commercial_product_lots (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    FOREIGN KEY (id) REFERENCES freeze_dryer_models (id) ON DELETE CASCADE,
+    FOREIGN KEY (namespace_id, id) REFERENCES freeze_dryer_models (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `commercial_freeze_dryer_model_id`.
+    commercial_freeze_dryer_model_namespace_id UUID NOT NULL,
     -- Commercial freeze dryer model from which this lot derives.
-    commercial_freeze_dryer_model_id UUID NOT NULL REFERENCES commercial_freeze_dryer_models (id),
-    FOREIGN KEY (id, commercial_freeze_dryer_model_id) REFERENCES asset_models (id, parent_model_id) ON DELETE CASCADE,
+    commercial_freeze_dryer_model_id UUID NOT NULL,
+    FOREIGN KEY (commercial_freeze_dryer_model_namespace_id, commercial_freeze_dryer_model_id) REFERENCES commercial_freeze_dryer_models (namespace_id, id),
+    FOREIGN KEY (namespace_id, id, commercial_freeze_dryer_model_namespace_id, commercial_freeze_dryer_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `commercial_freeze_dryer_model_id`.
     commercial_freeze_dryer_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (id, archived),
-    FOREIGN KEY (commercial_freeze_dryer_model_id, commercial_freeze_dryer_model_archived) REFERENCES commercial_freeze_dryer_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    UNIQUE (namespace_id, id, archived),
+    FOREIGN KEY (commercial_freeze_dryer_model_namespace_id, commercial_freeze_dryer_model_id, commercial_freeze_dryer_model_archived) REFERENCES commercial_freeze_dryer_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX ON commercial_freeze_dryer_lots (commercial_freeze_dryer_model_id);
+CREATE INDEX ON commercial_freeze_dryer_lots (commercial_freeze_dryer_model_namespace_id, commercial_freeze_dryer_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_freeze_dryer_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'commercial_freeze_dryer_lots', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('commercial_product_lots', 'freeze_dryer_models')
@@ -140,13 +166,14 @@ CREATE TRIGGER commercial_freeze_dryer_lots_path AFTER INSERT ON commercial_free
 CREATE FUNCTION require_commercial_freeze_dryer_lots_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'commercial_freeze_dryer_lots'
-    ) AND NOT EXISTS (SELECT 1 FROM public.commercial_freeze_dryer_lots subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_freeze_dryer_lots'
+    ) AND NOT EXISTS (SELECT 1 FROM public.commercial_freeze_dryer_lots subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_freeze_dryer_lots'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -165,21 +192,30 @@ CREATE CONSTRAINT TRIGGER commercial_freeze_dryer_lots_kept AFTER DELETE ON comm
 
 -- Physical freeze dryers tracked in APS inventory.
 CREATE TABLE freeze_dryers (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable asset identifier inherited from physical_assets.
-    id UUID PRIMARY KEY REFERENCES physical_assets (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES physical_assets (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
+    -- Namespace of `commercial_freeze_dryer_lot_id`.
+    commercial_freeze_dryer_lot_namespace_id UUID NOT NULL,
     -- Commercial lot model instantiated by this physical asset.
-    commercial_freeze_dryer_lot_id UUID NOT NULL REFERENCES commercial_freeze_dryer_lots (id),
-    FOREIGN KEY (id, commercial_freeze_dryer_lot_id) REFERENCES assets (id, model_id) ON DELETE CASCADE,
+    commercial_freeze_dryer_lot_id UUID NOT NULL,
+    FOREIGN KEY (commercial_freeze_dryer_lot_namespace_id, commercial_freeze_dryer_lot_id) REFERENCES commercial_freeze_dryer_lots (namespace_id, id),
+    FOREIGN KEY (namespace_id, id, commercial_freeze_dryer_lot_namespace_id, commercial_freeze_dryer_lot_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `commercial_freeze_dryer_lot_id`.
     commercial_freeze_dryer_lot_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (commercial_freeze_dryer_lot_id, commercial_freeze_dryer_lot_archived) REFERENCES commercial_freeze_dryer_lots (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (commercial_freeze_dryer_lot_namespace_id, commercial_freeze_dryer_lot_id, commercial_freeze_dryer_lot_archived) REFERENCES commercial_freeze_dryer_lots (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX ON freeze_dryers (commercial_freeze_dryer_lot_id);
+CREATE INDEX ON freeze_dryers (commercial_freeze_dryer_lot_namespace_id, commercial_freeze_dryer_lot_id);
 INSERT INTO table_names (id) VALUES ('freeze_dryers');
 UPDATE table_names SET instance_table_name_id = 'freeze_dryers'
     WHERE id = 'commercial_freeze_dryer_lots';
@@ -192,13 +228,14 @@ CREATE TRIGGER freeze_dryers_path AFTER INSERT ON freeze_dryers
 CREATE FUNCTION require_freeze_dryers_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.assets root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'freeze_dryers'
-    ) AND NOT EXISTS (SELECT 1 FROM public.freeze_dryers subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'freeze_dryers'
+    ) AND NOT EXISTS (SELECT 1 FROM public.freeze_dryers subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'freeze_dryers'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -219,72 +256,76 @@ GRANT SELECT, INSERT, DELETE ON freeze_dryer_models TO app;
 ALTER TABLE freeze_dryer_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE freeze_dryer_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY freeze_dryer_models_select ON freeze_dryer_models FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY freeze_dryer_models_insert ON freeze_dryer_models FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY freeze_dryer_models_delete ON freeze_dryer_models FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY freeze_dryer_models_archived_insert ON freeze_dryer_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY freeze_dryer_models_archived_delete ON freeze_dryer_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY freeze_dryer_models_blocked ON freeze_dryer_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON commercial_freeze_dryer_models TO app;
 ALTER TABLE commercial_freeze_dryer_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_freeze_dryer_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_freeze_dryer_models_select ON commercial_freeze_dryer_models FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_freeze_dryer_models_insert ON commercial_freeze_dryer_models FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND freeze_dryer_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (freeze_dryer_model_namespace_id, freeze_dryer_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_freeze_dryer_models_delete ON commercial_freeze_dryer_models FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_freeze_dryer_models_archived_insert ON commercial_freeze_dryer_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT freeze_dryer_model_archived);
 CREATE POLICY commercial_freeze_dryer_models_archived_delete ON commercial_freeze_dryer_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY commercial_freeze_dryer_models_blocked ON commercial_freeze_dryer_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON commercial_freeze_dryer_lots TO app;
 ALTER TABLE commercial_freeze_dryer_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_freeze_dryer_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_freeze_dryer_lots_select ON commercial_freeze_dryer_lots FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_freeze_dryer_lots_insert ON commercial_freeze_dryer_lots FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND commercial_freeze_dryer_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (commercial_freeze_dryer_model_namespace_id, commercial_freeze_dryer_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_freeze_dryer_lots_delete ON commercial_freeze_dryer_lots FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_freeze_dryer_lots_archived_insert ON commercial_freeze_dryer_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_freeze_dryer_model_archived);
 CREATE POLICY commercial_freeze_dryer_lots_archived_delete ON commercial_freeze_dryer_lots AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY commercial_freeze_dryer_lots_blocked ON commercial_freeze_dryer_lots AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON freeze_dryers TO app;
 ALTER TABLE freeze_dryers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE freeze_dryers FORCE ROW LEVEL SECURITY;
 CREATE POLICY freeze_dryers_select ON freeze_dryers FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY freeze_dryers_insert ON freeze_dryers FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND commercial_freeze_dryer_lot_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (commercial_freeze_dryer_lot_namespace_id, commercial_freeze_dryer_lot_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY freeze_dryers_delete ON freeze_dryers FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY freeze_dryers_archived_insert ON freeze_dryers AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_freeze_dryer_lot_archived);
 CREATE POLICY freeze_dryers_archived_delete ON freeze_dryers AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY freeze_dryers_blocked ON freeze_dryers AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER freeze_dryer_models_audit AFTER INSERT OR DELETE ON freeze_dryer_models

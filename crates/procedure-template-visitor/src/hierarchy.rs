@@ -3,16 +3,15 @@
 
 use std::collections::BTreeMap;
 
-use aps_procedures::{
+use aps_procedure_template_parameters::{
     ProcedureTemplateParameter, procedure_template_parameters, procedure_template_step_parameters,
 };
 use aps_resources::{
-    ProcedureTemplate, ProcedureTemplateSlot, procedure_template_slot_bindings,
-    procedure_template_slots, procedure_template_step_edges, procedure_template_steps,
-    procedure_templates,
+    ProcedureTemplate, ProcedureTemplateKey, ProcedureTemplateSlot, ProcedureTemplateSlotKey,
+    ProcedureTemplateStep, procedure_template_slot_bindings, procedure_template_slots,
+    procedure_template_step_edges, procedure_template_steps, procedure_templates,
 };
-use diesel_builders::{GetColumnExt, LoadFirst, LoadMany};
-use rosetta_uuid::Uuid;
+use diesel_builders::{GetColumnExt, GetModel, LoadFirst, LoadMany};
 
 use crate::{StepNode, TaskGraph};
 
@@ -22,7 +21,7 @@ use crate::{StepNode, TaskGraph};
 pub struct TemplateNode {
     /// The template.
     template: ProcedureTemplate,
-    /// The slots of the template, sorted by name and then by identifier.
+    /// The slots of the template, sorted by name and then by key.
     slots: Vec<ProcedureTemplateSlot>,
     /// The parameters of the template, sorted by name.
     parameters: Vec<ProcedureTemplateParameter>,
@@ -37,16 +36,16 @@ impl TemplateNode {
         &self.template
     }
 
-    /// The slots of the template, sorted by name and then by identifier.
+    /// The slots of the template, sorted by name and then by key.
     #[must_use]
     pub fn slots(&self) -> &[ProcedureTemplateSlot] {
         &self.slots
     }
 
-    /// The slot `id` of the template, if it declares one.
+    /// The slot `key` of the template, if it declares one.
     #[must_use]
-    pub fn slot(&self, id: Uuid) -> Option<&ProcedureTemplateSlot> {
-        self.slots.iter().find(|slot| slot.get_column::<procedure_template_slots::id>() == id)
+    pub fn slot(&self, key: ProcedureTemplateSlotKey) -> Option<&ProcedureTemplateSlot> {
+        self.slots.iter().find(|slot| slot.key() == key)
     }
 
     /// The parameters of the template, sorted by name.
@@ -73,10 +72,10 @@ impl TemplateNode {
 /// loaded once.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProcedureTemplateGraph {
-    /// Identifier of the root template.
-    root: Uuid,
-    /// The templates, by identifier.
-    templates: BTreeMap<Uuid, TemplateNode>,
+    /// Key of the root template.
+    root: ProcedureTemplateKey,
+    /// The templates, by key.
+    templates: BTreeMap<ProcedureTemplateKey, TemplateNode>,
 }
 
 impl ProcedureTemplateGraph {
@@ -105,59 +104,84 @@ impl ProcedureTemplateGraph {
     /// assert!(graph.is_simple_path());
     /// ```
     pub fn new<C>(
-        root: &impl diesel_builders::GetColumn<procedure_templates::id>,
+        root: &impl GetModel<procedure_templates::table>,
         conn: &mut C,
     ) -> diesel::QueryResult<Self>
     where
-        (procedure_templates::id,): LoadFirst<C>,
-        (procedure_template_slots::procedure_template_id,): LoadMany<C>,
-        (procedure_template_steps::parent_template_id,): LoadMany<C>,
-        (procedure_template_step_edges::parent_template_id,): LoadMany<C>,
-        (procedure_template_slot_bindings::parent_template_id,): LoadMany<C>,
-        (procedure_template_parameters::procedure_template_id,): LoadMany<C>,
-        (procedure_template_step_parameters::parent_template_id,): LoadMany<C>,
+        (procedure_templates::namespace_id, (procedure_templates::id,)): LoadFirst<C>,
+        (
+            procedure_template_slots::procedure_template_namespace_id,
+            (procedure_template_slots::procedure_template_id,),
+        ): LoadMany<C>,
+        (
+            procedure_template_steps::parent_template_namespace_id,
+            (procedure_template_steps::parent_template_id,),
+        ): LoadMany<C>,
+        (
+            procedure_template_step_edges::parent_template_namespace_id,
+            (procedure_template_step_edges::parent_template_id,),
+        ): LoadMany<C>,
+        (
+            procedure_template_slot_bindings::parent_template_namespace_id,
+            (procedure_template_slot_bindings::parent_template_id,),
+        ): LoadMany<C>,
+        (
+            procedure_template_parameters::procedure_template_namespace_id,
+            (procedure_template_parameters::procedure_template_id,),
+        ): LoadMany<C>,
+        (
+            procedure_template_step_parameters::parent_template_namespace_id,
+            (procedure_template_step_parameters::parent_template_id,),
+        ): LoadMany<C>,
     {
-        let root = root.get_column();
+        let root = root.get_model_ref().key();
         let mut templates = BTreeMap::new();
         let mut pending = vec![root];
-        while let Some(id) = pending.pop() {
-            if templates.contains_key(&id) {
+        while let Some(key) = pending.pop() {
+            if templates.contains_key(&key) {
                 continue;
             }
-            let template = <(procedure_templates::id,)>::load_first((id,), conn)?;
-            let mut slots =
-                <(procedure_template_slots::procedure_template_id,)>::load_many((id,), conn)?;
+            let pair = (key.namespace_id, (key.id,));
+            let template =
+                <(procedure_templates::namespace_id, (procedure_templates::id,))>::load_first(
+                    pair, conn,
+                )?;
+            let mut slots = <(
+                procedure_template_slots::procedure_template_namespace_id,
+                (procedure_template_slots::procedure_template_id,),
+            )>::load_many(pair, conn)?;
             slots.sort_unstable_by(|left, right| {
                 left.get_column_ref::<procedure_template_slots::name>()
                     .cmp(right.get_column_ref::<procedure_template_slots::name>())
-                    .then_with(|| {
-                        left.get_column_ref::<procedure_template_slots::id>()
-                            .cmp(right.get_column_ref::<procedure_template_slots::id>())
-                    })
+                    .then_with(|| left.key().cmp(&right.key()))
             });
-            let mut parameters =
-                <(procedure_template_parameters::procedure_template_id,)>::load_many((id,), conn)?;
+            let mut parameters = <(
+                procedure_template_parameters::procedure_template_namespace_id,
+                (procedure_template_parameters::procedure_template_id,),
+            )>::load_many(pair, conn)?;
             parameters.sort_unstable_by(|left, right| {
                 left.get_column_ref::<procedure_template_parameters::name>()
                     .cmp(right.get_column_ref::<procedure_template_parameters::name>())
             });
-            let steps = <(procedure_template_steps::parent_template_id,)>::load_many((id,), conn)?;
-            pending.extend(
-                steps
-                    .iter()
-                    .map(|step| step.get_column::<procedure_template_steps::child_template_id>()),
-            );
-            let edges =
-                <(procedure_template_step_edges::parent_template_id,)>::load_many((id,), conn)?;
-            let bindings =
-                <(procedure_template_slot_bindings::parent_template_id,)>::load_many((id,), conn)?;
-            let fixed_parameters =
-                <(procedure_template_step_parameters::parent_template_id,)>::load_many(
-                    (id,),
-                    conn,
-                )?;
+            let steps = <(
+                procedure_template_steps::parent_template_namespace_id,
+                (procedure_template_steps::parent_template_id,),
+            )>::load_many(pair, conn)?;
+            pending.extend(steps.iter().map(ProcedureTemplateStep::child_template_key));
+            let edges = <(
+                procedure_template_step_edges::parent_template_namespace_id,
+                (procedure_template_step_edges::parent_template_id,),
+            )>::load_many(pair, conn)?;
+            let bindings = <(
+                procedure_template_slot_bindings::parent_template_namespace_id,
+                (procedure_template_slot_bindings::parent_template_id,),
+            )>::load_many(pair, conn)?;
+            let fixed_parameters = <(
+                procedure_template_step_parameters::parent_template_namespace_id,
+                (procedure_template_step_parameters::parent_template_id,),
+            )>::load_many(pair, conn)?;
             templates.insert(
-                id,
+                key,
                 TemplateNode {
                     template,
                     slots,
@@ -175,29 +199,29 @@ impl ProcedureTemplateGraph {
         self.template(self.root)
     }
 
-    /// The template `id`.
+    /// The template `key`.
     ///
     /// # Panics
     ///
-    /// Panics when `id` is not a template of the graph.
+    /// Panics when `key` is not a template of the graph.
     #[must_use]
-    pub fn template(&self, id: Uuid) -> &TemplateNode {
-        self.templates.get(&id).unwrap_or_else(|| panic!("template {id} is not in the graph"))
+    pub fn template(&self, key: ProcedureTemplateKey) -> &TemplateNode {
+        self.templates.get(&key).unwrap_or_else(|| panic!("template {key:?} is not in the graph"))
     }
 
     /// The template `step` runs.
     #[must_use]
     pub fn child_of(&self, step: &StepNode) -> &TemplateNode {
-        self.template(step.step().get_column::<procedure_template_steps::child_template_id>())
+        self.template(step.step().child_template_key())
     }
 
     /// The template `step` belongs to.
     #[must_use]
     pub fn parent_of(&self, step: &StepNode) -> &TemplateNode {
-        self.template(step.step().get_column::<procedure_template_steps::parent_template_id>())
+        self.template(step.step().parent_template_key())
     }
 
-    /// The templates of the graph, sorted by identifier.
+    /// The templates of the graph, sorted by key.
     pub fn templates(&self) -> impl Iterator<Item = &TemplateNode> {
         self.templates.values()
     }

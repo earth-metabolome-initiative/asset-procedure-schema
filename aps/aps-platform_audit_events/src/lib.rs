@@ -30,6 +30,9 @@ pub struct PlatformAuditEvent {
     original_actor_id: Option<::rosetta_uuid::Uuid>,
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+    installation_namespace_id: Option<::rosetta_uuid::Uuid>,
+    #[infallible]
+    #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     installation_id: Option<::rosetta_uuid::Uuid>,
     table_name: String,
     #[infallible]
@@ -71,6 +74,26 @@ impl ::diesel_builders::ValidateRecord<platform_audit_events::table>
     #[inline]
     fn validate_record(&self) -> Result<(), ::validation_errors::ValidationError> {
         use diesel::Column;
+        if let (Some(installation_namespace_id), Some(installation_id)) = (
+            <Self as diesel_builders::MayGetColumn<
+                platform_audit_events::installation_namespace_id,
+            >>::may_get_column_ref(self),
+            <Self as diesel_builders::MayGetColumn<
+                platform_audit_events::installation_id,
+            >>::may_get_column_ref(self),
+        ) && (*installation_namespace_id).is_none() != (*installation_id).is_none()
+        {
+            return Err(
+                ::validation_errors::ValidationError::check_violated(
+                    <crate::platform_audit_events::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[
+                        crate::platform_audit_events::installation_namespace_id::NAME,
+                        crate::platform_audit_events::installation_id::NAME,
+                    ],
+                    "(installation_namespace_id IS NULL) = (installation_id IS NULL)",
+                ),
+            );
+        }
         if let (Some(operation), Some(old_row), Some(new_row)) = (
             <Self as diesel_builders::MayGetColumn<
                 platform_audit_events::operation,
@@ -92,7 +115,7 @@ impl ::diesel_builders::ValidateRecord<platform_audit_events::table>
                             crate::platform_audit_events::operation::NAME,
                             crate::platform_audit_events::old_row::NAME,
                         ],
-                        "(operation = 'INSERT') = (old_row IS NULL)",
+                        "(operation = 'INSERT'::authz.audit_operation) = (old_row IS NULL)",
                     ),
                 );
             }
@@ -106,7 +129,7 @@ impl ::diesel_builders::ValidateRecord<platform_audit_events::table>
                             crate::platform_audit_events::operation::NAME,
                             crate::platform_audit_events::new_row::NAME,
                         ],
-                        "(operation = 'DELETE') = (new_row IS NULL)",
+                        "(operation = 'DELETE'::authz.audit_operation) = (new_row IS NULL)",
                     ),
                 );
             }

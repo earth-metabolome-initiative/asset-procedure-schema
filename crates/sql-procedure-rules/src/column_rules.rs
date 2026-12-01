@@ -10,10 +10,10 @@ use crate::table_rules::{descendant, named_root, typed};
 
 declare_rule!(
     AssetModelColumnNaming,
-    "Columns referencing asset models in typed subtypes end in `_model_id`, except archive companions.",
+    "Columns referencing asset model identities in typed subtypes end in `_model_namespace_id` and `_model_id`, except archive companions.",
     "asset_model_column_naming",
-    "CREATE TABLE asset_models (id INT PRIMARY KEY); CREATE TABLE procedure_templates (id INT PRIMARY KEY); CREATE TABLE typed (id INT PRIMARY KEY REFERENCES procedure_templates(id), tool_id INT REFERENCES asset_models(id));",
-    "CREATE TABLE asset_models (id INT PRIMARY KEY); CREATE TABLE procedure_templates (id INT PRIMARY KEY); CREATE TABLE typed (id INT PRIMARY KEY REFERENCES procedure_templates(id), tool_model_id INT REFERENCES asset_models(id));"
+    "CREATE TABLE asset_models (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id)); CREATE TABLE procedure_templates (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id)); CREATE TABLE typed (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates(namespace_id, id), tool_namespace_id INT, tool_id INT, FOREIGN KEY (tool_namespace_id, tool_id) REFERENCES asset_models(namespace_id, id));",
+    "CREATE TABLE asset_models (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id)); CREATE TABLE procedure_templates (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id)); CREATE TABLE typed (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates(namespace_id, id), tool_model_namespace_id INT, tool_model_id INT, FOREIGN KEY (tool_model_namespace_id, tool_model_id) REFERENCES asset_models(namespace_id, id));"
 );
 
 impl<DB: DatabaseLike> ColumnRule for AssetModelColumnNaming<DB> {
@@ -24,8 +24,7 @@ impl<DB: DatabaseLike> ColumnRule for AssetModelColumnNaming<DB> {
         column: &DB::Column,
         reporter: &mut Reporter<'_, DB>,
     ) -> Result<(), Interruption> {
-        if column.column_name().ends_with("_model_id") || !typed(database, column.table(database))?
-        {
+        if !typed(database, column.table(database))? {
             return Ok(());
         }
         for foreign_key in column.foreign_keys(database)? {
@@ -33,16 +32,23 @@ impl<DB: DatabaseLike> ColumnRule for AssetModelColumnNaming<DB> {
             if named_root(referenced, "asset_models")
                 || descendant(database, referenced, "asset_models")?
             {
-                if foreign_key
+                let suffix = match foreign_key
                     .referenced_column_for_host_column(database, column)?
-                    .is_some_and(|referenced_column| referenced_column.column_name() == "archived")
+                    .map(ColumnLike::column_name)
                 {
+                    Some("archived") => continue,
+                    Some(name) if name == "namespace_id" || name.ends_with("_namespace_id") => {
+                        "_model_namespace_id"
+                    }
+                    _ => "_model_id",
+                };
+                if column.column_name().ends_with(suffix) {
                     continue;
                 }
                 reporter.column(
                     column,
-                    "Asset model column must end with _model_id.".into(),
-                    "Rename the column with the _model_id suffix.".into(),
+                    format!("Asset model column must end with {suffix}."),
+                    format!("Rename the column with the {suffix} suffix."),
                 )?;
                 break;
             }

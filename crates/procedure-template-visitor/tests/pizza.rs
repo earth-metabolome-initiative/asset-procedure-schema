@@ -5,7 +5,7 @@ use core::convert::Infallible;
 
 use aps_assets::procedure_assets;
 use aps_procedures::{disposal_procedures, procedures};
-use aps_resources::{procedure_template_slots, procedure_templates};
+use aps_resources::procedure_template_slots;
 use aps_test_utils::{Pizza, Replica, Tenant};
 use aps_traits::validation::validated;
 use diesel::{
@@ -51,16 +51,23 @@ fn root_recorded<'graph>(
     at: TimestampUTC,
     conn: &'graph mut SqliteConnection,
 ) -> GuidedProcedure<'graph, SqliteConnection> {
-    GuidedProcedure::new(graph, tenant.organization(), tenant.project(), tenant.user(), conn)
-        .and_then::<procedures::table, GuidedProcedureError>(|builder, slots, _| {
-            slots
-                .bind_model("flour", pizza.flour())?
-                .bind_model("dough", pizza.dough())?
-                .bind_model("pizza", pizza.pizza())?
-                .bind_model("oven", pizza.oven())?;
-            finished(builder, at)
-        })
-        .expect("root recorded")
+    GuidedProcedure::new(
+        graph,
+        tenant.namespace(),
+        tenant.organization(),
+        tenant.project(),
+        tenant.user(),
+        conn,
+    )
+    .and_then::<procedures::table, GuidedProcedureError>(|builder, slots, _| {
+        slots
+            .bind_model("flour", pizza.flour())?
+            .bind_model("dough", pizza.dough())?
+            .bind_model("pizza", pizza.pizza())?
+            .bind_model("oven", pizza.oven())?;
+        finished(builder, at)
+    })
+    .expect("root recorded")
 }
 
 #[test]
@@ -85,15 +92,12 @@ fn toppings_run_side_by_side() {
 #[test]
 fn every_step_slot_belongs_to_the_root_slot_of_its_name() {
     let (_, _, _, graph) = pizza(&["Add olives"]);
-    let root = graph.root().template().get_column::<procedure_templates::id>();
+    let root = graph.root().template().key();
     for step in graph.root().task_graph().steps() {
         for slot in graph.child_of(step).slots() {
             let owner = graph.slot_owner(&[step], slot);
             assert_eq!(owner.depth(), 0);
-            assert_eq!(
-                owner.slot().get_column::<procedure_template_slots::procedure_template_id>(),
-                root
-            );
+            assert_eq!(owner.slot().procedure_template_key(), root);
             assert_eq!(
                 owner.slot().get_column_ref::<procedure_template_slots::name>(),
                 slot.get_column_ref::<procedure_template_slots::name>()
@@ -111,7 +115,7 @@ fn pseudocode_records_the_root_then_each_step() {
         )
     };
     let expected = format!(
-        "let make_a_pizza = GuidedProcedure::new(&graph, organization, project, author, conn)\n    // Make a pizza\n    .and_then::<procedures, core::convert::Infallible>(|builder, slots, conn| {{\n        // Set the times, the performer and the measurements on `builder`.\n        // Bind `dough`, `flour`, `oven`, `pizza` through `slots`.\n        Ok(builder)\n    }})?\n{}{}{}    .finish()?;\n",
+        "let make_a_pizza = GuidedProcedure::new(&graph, namespace, organization, project, author, conn)\n    // Make a pizza\n    .and_then::<procedures, core::convert::Infallible>(|builder, slots, conn| {{\n        // Set the times, the performer and the measurements on `builder`.\n        // Bind `dough`, `flour`, `oven`, `pizza` through `slots`.\n        Ok(builder)\n    }})?\n{}{}{}    .finish()?;\n",
         step("Prepare dough, step \"prepare the dough\""),
         step("Add olives, step \"Add olives\""),
         step("Bake pizza, step \"bake\""),
@@ -204,6 +208,7 @@ fn a_procedure_table_of_another_template_is_refused() {
         .write(|conn| {
             Ok(GuidedProcedure::new(
                 &graph,
+                tenant.namespace(),
                 tenant.organization(),
                 tenant.project(),
                 tenant.user(),

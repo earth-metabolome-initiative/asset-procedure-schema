@@ -1,12 +1,9 @@
 //! The slot whose procedure rows a step's slot inherits, found by following
 //! the slot bindings of the steps upwards.
 
-use aps_resources::{
-    ProcedureTemplateSlot, procedure_template_slot_bindings, procedure_template_slots,
-};
-use diesel_builders::GetColumnExt;
+use aps_resources::ProcedureTemplateSlot;
 
-use crate::{ProcedureTemplateGraph, StepNode};
+use crate::{ProcedureTemplateGraph, StepNode, task_graph::parent_slot};
 
 /// The slot a slot's rows come from, and how many steps below the root the
 /// template declaring it runs.
@@ -52,14 +49,12 @@ impl ProcedureTemplateGraph {
     ) -> SlotOwner<'graph> {
         let mut owner = SlotOwner { depth: path.len(), slot };
         while let Some(step) = owner.depth.checked_sub(1).map(|depth| path[depth]) {
-            let Some(binding) =
-                step.binding_of(owner.slot.get_column::<procedure_template_slots::id>())
-            else {
+            let Some(binding) = step.binding_of(owner.slot.key()) else {
                 break;
             };
             owner.slot = self
                 .parent_of(step)
-                .slot(binding.get_column::<procedure_template_slot_bindings::parent_slot_id>())
+                .slot(parent_slot(binding))
                 .expect("a binding names a slot of the parent template");
             owner.depth -= 1;
         }

@@ -9,17 +9,23 @@
 
 -- Digital models describing image files.
 CREATE TABLE photograph_models (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Model inherited from the digital model catalog.
-    id UUID PRIMARY KEY REFERENCES digital_asset_models (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES digital_asset_models (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
     -- Image media type pinned to the digital model.
     mime_type TEXT NOT NULL CHECK (mime_type LIKE 'image/%'),
-    FOREIGN KEY (id, mime_type, organization_id) REFERENCES digital_asset_models (id, mime_type, organization_id) ON UPDATE CASCADE,
+    FOREIGN KEY (namespace_id, id, mime_type, organization_namespace_id, organization_id) REFERENCES digital_asset_models (namespace_id, id, mime_type, organization_namespace_id, organization_id) ON UPDATE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (id, archived),
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    UNIQUE (namespace_id, id, archived),
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
 INSERT INTO table_names (id) VALUES ('photograph_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -31,13 +37,14 @@ CREATE TRIGGER photograph_models_path AFTER INSERT ON photograph_models
 CREATE FUNCTION require_photograph_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'photograph_models'
-    ) AND NOT EXISTS (SELECT 1 FROM public.photograph_models subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'photograph_models'
+    ) AND NOT EXISTS (SELECT 1 FROM public.photograph_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'photograph_models'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -56,21 +63,30 @@ CREATE CONSTRAINT TRIGGER photograph_models_kept AFTER DELETE ON photograph_mode
 
 -- Digital assets containing photographs.
 CREATE TABLE photographs (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable asset identifier inherited from `digital_assets`.
-    id UUID PRIMARY KEY REFERENCES digital_assets (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES digital_assets (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
+    -- Namespace of `photograph_model_id`.
+    photograph_model_namespace_id UUID NOT NULL,
     -- Image model instantiated by this photograph.
-    photograph_model_id UUID NOT NULL REFERENCES photograph_models (id),
-    FOREIGN KEY (id, photograph_model_id) REFERENCES assets (id, model_id) ON DELETE CASCADE,
+    photograph_model_id UUID NOT NULL,
+    FOREIGN KEY (photograph_model_namespace_id, photograph_model_id) REFERENCES photograph_models (namespace_id, id),
+    FOREIGN KEY (namespace_id, id, photograph_model_namespace_id, photograph_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `photograph_model_id`.
     photograph_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (photograph_model_id, photograph_model_archived) REFERENCES photograph_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (photograph_model_namespace_id, photograph_model_id, photograph_model_archived) REFERENCES photograph_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX ON photographs (photograph_model_id);
+CREATE INDEX ON photographs (photograph_model_namespace_id, photograph_model_id);
 INSERT INTO table_names (id) VALUES ('photographs');
 UPDATE table_names SET instance_table_name_id = 'photographs'
     WHERE id = 'photograph_models';
@@ -83,13 +99,14 @@ CREATE TRIGGER photographs_path AFTER INSERT ON photographs
 CREATE FUNCTION require_photographs_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.assets root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'photographs'
-    ) AND NOT EXISTS (SELECT 1 FROM public.photographs subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'photographs'
+    ) AND NOT EXISTS (SELECT 1 FROM public.photographs subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'photographs'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -110,36 +127,38 @@ GRANT SELECT, INSERT, DELETE ON photographs TO app;
 ALTER TABLE photographs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE photographs FORCE ROW LEVEL SECURITY;
 CREATE POLICY photographs_select ON photographs FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY photographs_insert ON photographs FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND photograph_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (photograph_model_namespace_id, photograph_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY photographs_delete ON photographs FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY photographs_archived_insert ON photographs AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT photograph_model_archived);
 CREATE POLICY photographs_archived_delete ON photographs AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY photographs_blocked ON photographs AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON photograph_models TO app;
 ALTER TABLE photograph_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE photograph_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY photograph_models_select ON photograph_models FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY photograph_models_insert ON photograph_models FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY photograph_models_delete ON photograph_models FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY photograph_models_archived_insert ON photograph_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY photograph_models_archived_delete ON photograph_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY photograph_models_blocked ON photograph_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER photograph_models_audit AFTER INSERT OR DELETE ON photograph_models

@@ -10,20 +10,36 @@
 
 -- Typed slots and parameters for freeze drying.
 CREATE TABLE freeze_drying_procedure_templates (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Identity shared with the parent template.
-    id UUID PRIMARY KEY REFERENCES procedure_templates (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
+    -- Namespace of `freeze_dried_with_slot_id`.
+    freeze_dried_with_slot_namespace_id UUID NOT NULL,
     -- Slot declaring the `freeze_dried_with` assets.
     freeze_dried_with_slot_id UUID NOT NULL,
+    -- Namespace of `freeze_dried_with_model_id`.
+    freeze_dried_with_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `freeze_dried_with` slot.
-    freeze_dried_with_model_id UUID NOT NULL REFERENCES freeze_dryer_models (id),
+    freeze_dried_with_model_id UUID NOT NULL,
+    FOREIGN KEY (freeze_dried_with_model_namespace_id, freeze_dried_with_model_id) REFERENCES freeze_dryer_models (namespace_id, id),
     -- Required role of the `freeze_dried_with` slot.
     freeze_dried_with_slot_role_id TEXT GENERATED ALWAYS AS ('instrument') STORED NOT NULL,
+    -- Namespace of `freeze_dried_container_slot_id`.
+    freeze_dried_container_slot_namespace_id UUID NOT NULL,
     -- Slot declaring the `freeze_dried_container` assets.
     freeze_dried_container_slot_id UUID NOT NULL,
+    -- Namespace of `freeze_dried_container_model_id`.
+    freeze_dried_container_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `freeze_dried_container` slot.
-    freeze_dried_container_model_id UUID NOT NULL REFERENCES volumetric_container_models (id),
+    freeze_dried_container_model_id UUID NOT NULL,
+    FOREIGN KEY (freeze_dried_container_model_namespace_id, freeze_dried_container_model_id) REFERENCES volumetric_container_models (namespace_id, id),
     -- Required role of the `freeze_dried_container` slot.
     freeze_dried_container_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
     -- Target temperature in kelvin.
@@ -38,35 +54,40 @@ CREATE TABLE freeze_drying_procedure_templates (
     duration_s DOUBLE PRECISION NOT NULL DEFAULT 259200.0 CHECK ( duration_s >= 7200.0 AND duration_s <= 604800.0 ),
     -- Allowed duration deviation as a percentage of the target.
     duration_tolerance_percentage DOUBLE PRECISION NOT NULL DEFAULT 5.0 CHECK (duration_tolerance_percentage > 0.0 AND duration_tolerance_percentage <= 100.0),
-    FOREIGN KEY (freeze_dried_with_slot_id, id, freeze_dried_with_model_id, freeze_dried_with_slot_role_id, organization_id)
-        REFERENCES procedure_template_slots (id, procedure_template_id, asset_model_id, role_id, organization_id),
-    FOREIGN KEY (freeze_dried_container_slot_id, id, freeze_dried_container_model_id, freeze_dried_container_slot_role_id, organization_id)
-        REFERENCES procedure_template_slots (id, procedure_template_id, asset_model_id, role_id, organization_id),
+    FOREIGN KEY (freeze_dried_with_slot_namespace_id, freeze_dried_with_slot_id, namespace_id, id, freeze_dried_with_model_namespace_id, freeze_dried_with_model_id, freeze_dried_with_slot_role_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+    FOREIGN KEY (freeze_dried_container_slot_namespace_id, freeze_dried_container_slot_id, namespace_id, id, freeze_dried_container_model_namespace_id, freeze_dried_container_model_id, freeze_dried_container_slot_role_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `freeze_dried_with_model_id`.
     freeze_dried_with_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `freeze_dried_container_model_id`.
     freeze_dried_container_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (id, archived),
-    FOREIGN KEY (freeze_dried_with_model_id, freeze_dried_with_model_archived) REFERENCES freeze_dryer_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (freeze_dried_container_model_id, freeze_dried_container_model_archived) REFERENCES volumetric_container_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    UNIQUE (namespace_id, id, archived),
+    FOREIGN KEY (freeze_dried_with_model_namespace_id, freeze_dried_with_model_id, freeze_dried_with_model_archived) REFERENCES freeze_dryer_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (freeze_dried_container_model_namespace_id, freeze_dried_container_model_id, freeze_dried_container_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX ON freeze_drying_procedure_templates (freeze_dried_container_model_id);
-CREATE INDEX ON freeze_drying_procedure_templates (freeze_dried_with_model_id);
+CREATE INDEX ON freeze_drying_procedure_templates (freeze_dried_container_model_namespace_id, freeze_dried_container_model_id);
+CREATE INDEX ON freeze_drying_procedure_templates (freeze_dried_with_model_namespace_id, freeze_dried_with_model_id);
 INSERT INTO table_names (id) VALUES ('freeze_drying_procedure_templates');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'freeze_drying_procedure_templates', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
     UNION SELECT 'freeze_drying_procedure_templates', 'freeze_drying_procedure_templates';
 CREATE TRIGGER freeze_drying_procedure_templates_guard AFTER INSERT ON freeze_drying_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
-CREATE TRIGGER freeze_drying_procedure_templates_guard_update AFTER UPDATE OF id, freeze_dried_with_slot_id, freeze_dried_with_model_id, freeze_dried_with_slot_role_id, freeze_dried_container_slot_id, freeze_dried_container_model_id, freeze_dried_container_slot_role_id, temperature_k, temperature_tolerance_percentage, pressure_pa, pressure_pa_tolerance_percentage, duration_s, duration_tolerance_percentage ON freeze_drying_procedure_templates
-    FOR EACH ROW WHEN (OLD.id IS DISTINCT FROM NEW.id
+CREATE TRIGGER freeze_drying_procedure_templates_guard_update AFTER UPDATE OF namespace_id, id, freeze_dried_with_slot_namespace_id, freeze_dried_with_slot_id, freeze_dried_with_model_namespace_id, freeze_dried_with_model_id, freeze_dried_with_slot_role_id, freeze_dried_container_slot_namespace_id, freeze_dried_container_slot_id, freeze_dried_container_model_namespace_id, freeze_dried_container_model_id, freeze_dried_container_slot_role_id, temperature_k, temperature_tolerance_percentage, pressure_pa, pressure_pa_tolerance_percentage, duration_s, duration_tolerance_percentage ON freeze_drying_procedure_templates
+    FOR EACH ROW WHEN (OLD.namespace_id IS DISTINCT FROM NEW.namespace_id
+        OR OLD.id IS DISTINCT FROM NEW.id
+        OR OLD.freeze_dried_with_slot_namespace_id IS DISTINCT FROM NEW.freeze_dried_with_slot_namespace_id
         OR OLD.freeze_dried_with_slot_id IS DISTINCT FROM NEW.freeze_dried_with_slot_id
+        OR OLD.freeze_dried_with_model_namespace_id IS DISTINCT FROM NEW.freeze_dried_with_model_namespace_id
         OR OLD.freeze_dried_with_model_id IS DISTINCT FROM NEW.freeze_dried_with_model_id
         OR OLD.freeze_dried_with_slot_role_id IS DISTINCT FROM NEW.freeze_dried_with_slot_role_id
+        OR OLD.freeze_dried_container_slot_namespace_id IS DISTINCT FROM NEW.freeze_dried_container_slot_namespace_id
         OR OLD.freeze_dried_container_slot_id IS DISTINCT FROM NEW.freeze_dried_container_slot_id
+        OR OLD.freeze_dried_container_model_namespace_id IS DISTINCT FROM NEW.freeze_dried_container_model_namespace_id
         OR OLD.freeze_dried_container_model_id IS DISTINCT FROM NEW.freeze_dried_container_model_id
         OR OLD.freeze_dried_container_slot_role_id IS DISTINCT FROM NEW.freeze_dried_container_slot_role_id
         OR OLD.temperature_k IS DISTINCT FROM NEW.temperature_k
@@ -81,13 +102,14 @@ CREATE TRIGGER freeze_drying_procedure_templates_delete_guard BEFORE DELETE ON f
 CREATE FUNCTION require_freeze_drying_procedure_templates_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedure_templates root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'freeze_drying_procedure_templates'
-    ) AND NOT EXISTS (SELECT 1 FROM public.freeze_drying_procedure_templates row WHERE row.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'freeze_drying_procedure_templates'
+    ) AND NOT EXISTS (SELECT 1 FROM public.freeze_drying_procedure_templates row WHERE row.namespace_id = row_namespace_id AND row.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'freeze_drying_procedure_templates'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -107,14 +129,14 @@ GRANT SELECT, INSERT, UPDATE (temperature_k, temperature_tolerance_percentage, p
 ALTER TABLE freeze_drying_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE freeze_drying_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY freeze_drying_procedure_templates_select ON freeze_drying_procedure_templates FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY freeze_drying_procedure_templates_insert ON freeze_drying_procedure_templates FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND freeze_dried_with_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND freeze_dried_container_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (freeze_dried_with_model_namespace_id, freeze_dried_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (freeze_dried_container_model_namespace_id, freeze_dried_container_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY freeze_drying_procedure_templates_update ON freeze_drying_procedure_templates FOR UPDATE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY freeze_drying_procedure_templates_delete ON freeze_drying_procedure_templates FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY freeze_drying_procedure_templates_archived_insert ON freeze_drying_procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT freeze_dried_with_model_archived AND NOT freeze_dried_container_model_archived);
 CREATE POLICY freeze_drying_procedure_templates_archived_update ON freeze_drying_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
@@ -122,17 +144,26 @@ CREATE POLICY freeze_drying_procedure_templates_archived_update ON freeze_drying
 CREATE POLICY freeze_drying_procedure_templates_archived_delete ON freeze_drying_procedure_templates AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY freeze_drying_procedure_templates_blocked ON freeze_drying_procedure_templates AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Recorded execution of a freeze drying template.
 CREATE TABLE freeze_drying_procedures (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Identity shared with the parent procedure.
-    id UUID PRIMARY KEY REFERENCES procedures (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES procedures (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
+    -- Namespace of `freeze_drying_procedure_template_id`.
+    freeze_drying_procedure_template_namespace_id UUID NOT NULL,
     -- Typed template executed by this procedure.
-    freeze_drying_procedure_template_id UUID NOT NULL REFERENCES freeze_drying_procedure_templates (id),
+    freeze_drying_procedure_template_id UUID NOT NULL,
+    FOREIGN KEY (freeze_drying_procedure_template_namespace_id, freeze_drying_procedure_template_id) REFERENCES freeze_drying_procedure_templates (namespace_id, id),
     -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
     -- Measured temperature k.
@@ -141,17 +172,17 @@ CREATE TABLE freeze_drying_procedures (
     -- Measured pressure pa.
     pressure_pa DOUBLE PRECISION CHECK (pressure_pa >= 0.0 AND pressure_pa < 'Infinity'::double precision),
     CHECK (status_id <> 'completed' OR pressure_pa IS NOT NULL),
-    FOREIGN KEY (id, freeze_drying_procedure_template_id, status_id, organization_id)
-        REFERENCES procedures (id, procedure_template_id, status_id, organization_id) ON DELETE CASCADE
+    FOREIGN KEY (namespace_id, id, freeze_drying_procedure_template_namespace_id, freeze_drying_procedure_template_id, status_id, organization_namespace_id, organization_id)
+        REFERENCES procedures (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) ON DELETE CASCADE
         DEFERRABLE INITIALLY DEFERRED,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `freeze_drying_procedure_template_id`.
     freeze_drying_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (freeze_drying_procedure_template_id, freeze_drying_procedure_template_archived) REFERENCES freeze_drying_procedure_templates (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (freeze_drying_procedure_template_namespace_id, freeze_drying_procedure_template_id, freeze_drying_procedure_template_archived) REFERENCES freeze_drying_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX ON freeze_drying_procedures (freeze_drying_procedure_template_id);
+CREATE INDEX ON freeze_drying_procedures (freeze_drying_procedure_template_namespace_id, freeze_drying_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('freeze_drying_procedures');
 UPDATE table_names SET instance_table_name_id = 'freeze_drying_procedures'
     WHERE id = 'freeze_drying_procedure_templates';
@@ -160,8 +191,10 @@ INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_
     UNION SELECT 'freeze_drying_procedures', 'freeze_drying_procedures';
 CREATE TRIGGER freeze_drying_procedures_guard AFTER INSERT ON freeze_drying_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
-CREATE TRIGGER freeze_drying_procedures_guard_update AFTER UPDATE OF id, freeze_drying_procedure_template_id, status_id, temperature_k, pressure_pa ON freeze_drying_procedures
-    FOR EACH ROW WHEN (OLD.id IS DISTINCT FROM NEW.id
+CREATE TRIGGER freeze_drying_procedures_guard_update AFTER UPDATE OF namespace_id, id, freeze_drying_procedure_template_namespace_id, freeze_drying_procedure_template_id, status_id, temperature_k, pressure_pa ON freeze_drying_procedures
+    FOR EACH ROW WHEN (OLD.namespace_id IS DISTINCT FROM NEW.namespace_id
+        OR OLD.id IS DISTINCT FROM NEW.id
+        OR OLD.freeze_drying_procedure_template_namespace_id IS DISTINCT FROM NEW.freeze_drying_procedure_template_namespace_id
         OR OLD.freeze_drying_procedure_template_id IS DISTINCT FROM NEW.freeze_drying_procedure_template_id
         OR OLD.status_id IS DISTINCT FROM NEW.status_id
         OR OLD.temperature_k IS DISTINCT FROM NEW.temperature_k
@@ -174,7 +207,7 @@ CREATE TRIGGER freeze_drying_procedures_delete_guard BEFORE DELETE ON freeze_dry
 CREATE FUNCTION copy_freeze_drying_procedures_status() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-    UPDATE public.freeze_drying_procedures SET status_id = NEW.status_id WHERE id = NEW.id;
+    UPDATE public.freeze_drying_procedures SET status_id = NEW.status_id WHERE namespace_id = NEW.namespace_id AND id = NEW.id;
     RETURN NULL;
 END;
 $$;
@@ -188,13 +221,14 @@ CREATE TRIGGER procedures_status_copy_freeze_drying_procedures AFTER UPDATE OF s
 CREATE FUNCTION require_freeze_drying_procedures_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedures root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'freeze_drying_procedures'
-    ) AND NOT EXISTS (SELECT 1 FROM public.freeze_drying_procedures row WHERE row.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'freeze_drying_procedures'
+    ) AND NOT EXISTS (SELECT 1 FROM public.freeze_drying_procedures row WHERE row.namespace_id = row_namespace_id AND row.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'freeze_drying_procedures'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -216,9 +250,9 @@ DECLARE
 BEGIN
     SELECT procedure.status_id INTO parent_status
     FROM public.procedures procedure
-    WHERE procedure.id = NEW.id
-        AND procedure.procedure_template_id = NEW.freeze_drying_procedure_template_id
-        AND procedure.organization_id = NEW.organization_id;
+    WHERE procedure.namespace_id = NEW.namespace_id AND procedure.id = NEW.id
+        AND procedure.procedure_template_namespace_id = NEW.freeze_drying_procedure_template_namespace_id AND procedure.procedure_template_id = NEW.freeze_drying_procedure_template_id
+        AND procedure.organization_namespace_id = NEW.organization_namespace_id AND procedure.organization_id = NEW.organization_id;
     IF FOUND THEN
         NEW.status_id := parent_status;
     END IF;
@@ -230,22 +264,22 @@ REVOKE EXECUTE ON FUNCTION initialize_freeze_drying_procedures_status() FROM PUB
 CREATE TRIGGER freeze_drying_procedures_status_initialize BEFORE INSERT ON freeze_drying_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_freeze_drying_procedures_status();
 
-GRANT SELECT, INSERT (id, organization_id, freeze_drying_procedure_template_id, temperature_k, pressure_pa, archived, freeze_drying_procedure_template_archived), UPDATE (temperature_k, pressure_pa), DELETE ON freeze_drying_procedures TO app;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, freeze_drying_procedure_template_namespace_id, freeze_drying_procedure_template_id, temperature_k, pressure_pa, archived, freeze_drying_procedure_template_archived), UPDATE (temperature_k, pressure_pa), DELETE ON freeze_drying_procedures TO app;
 ALTER TABLE freeze_drying_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE freeze_drying_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY freeze_drying_procedures_select ON freeze_drying_procedures FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY freeze_drying_procedures_insert ON freeze_drying_procedures FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND freeze_drying_procedure_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (freeze_drying_procedure_template_namespace_id, freeze_drying_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY freeze_drying_procedures_delete ON freeze_drying_procedures FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY freeze_drying_procedures_archived_insert ON freeze_drying_procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT freeze_drying_procedure_template_archived);
 CREATE POLICY freeze_drying_procedures_archived_delete ON freeze_drying_procedures AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY freeze_drying_procedures_blocked ON freeze_drying_procedures AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER freeze_drying_procedure_templates_audit AFTER INSERT OR DELETE ON freeze_drying_procedure_templates
@@ -257,7 +291,7 @@ CREATE TRIGGER freeze_drying_procedures_audit AFTER INSERT OR DELETE ON freeze_d
 CREATE TRIGGER freeze_drying_procedures_update_audit AFTER UPDATE ON freeze_drying_procedures
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 CREATE POLICY freeze_drying_procedures_update ON freeze_drying_procedures FOR UPDATE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY freeze_drying_procedures_archived_update ON freeze_drying_procedures AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT archived) WITH CHECK (NOT archived);

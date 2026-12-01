@@ -15,14 +15,20 @@
 
 -- Catalog of marker model definitions.
 CREATE TABLE marker_models (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable model identifier inherited from physical_asset_models.
-    id UUID PRIMARY KEY REFERENCES physical_asset_models (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES physical_asset_models (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (id, archived),
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    UNIQUE (namespace_id, id, archived),
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
 INSERT INTO table_names (id) VALUES ('marker_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -34,13 +40,14 @@ CREATE TRIGGER marker_models_path AFTER INSERT ON marker_models
 CREATE FUNCTION require_marker_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'marker_models'
-    ) AND NOT EXISTS (SELECT 1 FROM public.marker_models subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'marker_models'
+    ) AND NOT EXISTS (SELECT 1 FROM public.marker_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'marker_models'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -59,23 +66,32 @@ CREATE CONSTRAINT TRIGGER marker_models_kept AFTER DELETE ON marker_models
 
 -- Catalog of commercial marker models.
 CREATE TABLE commercial_marker_models (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable commercial model identifier shared with parent model tables.
-    id UUID PRIMARY KEY REFERENCES marker_models (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES marker_models (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
+    -- Namespace of `marker_model_id`.
+    marker_model_namespace_id UUID NOT NULL,
     -- Base marker model represented by this commercial model.
-    marker_model_id UUID NOT NULL REFERENCES marker_models (id) ON DELETE RESTRICT,
-    FOREIGN KEY (id) REFERENCES commercial_products (id) ON DELETE CASCADE,
-    FOREIGN KEY (id, marker_model_id) REFERENCES asset_models (id, parent_model_id) ON DELETE CASCADE,
+    marker_model_id UUID NOT NULL,
+    FOREIGN KEY (marker_model_namespace_id, marker_model_id) REFERENCES marker_models (namespace_id, id) ON DELETE RESTRICT,
+    FOREIGN KEY (namespace_id, id) REFERENCES commercial_products (namespace_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (namespace_id, id, marker_model_namespace_id, marker_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `marker_model_id`.
     marker_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (id, archived),
-    FOREIGN KEY (marker_model_id, marker_model_archived) REFERENCES marker_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    UNIQUE (namespace_id, id, archived),
+    FOREIGN KEY (marker_model_namespace_id, marker_model_id, marker_model_archived) REFERENCES marker_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX ON commercial_marker_models (marker_model_id);
+CREATE INDEX ON commercial_marker_models (marker_model_namespace_id, marker_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_marker_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'commercial_marker_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('marker_models', 'commercial_products')
@@ -86,13 +102,14 @@ CREATE TRIGGER commercial_marker_models_path AFTER INSERT ON commercial_marker_m
 CREATE FUNCTION require_commercial_marker_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'commercial_marker_models'
-    ) AND NOT EXISTS (SELECT 1 FROM public.commercial_marker_models subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_marker_models'
+    ) AND NOT EXISTS (SELECT 1 FROM public.commercial_marker_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_marker_models'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -111,22 +128,31 @@ CREATE CONSTRAINT TRIGGER commercial_marker_models_kept AFTER DELETE ON commerci
 
 -- Catalog of lot-specific commercial marker models.
 CREATE TABLE commercial_marker_lots (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable lot-model identifier shared with parent lot/model tables.
-    id UUID PRIMARY KEY REFERENCES commercial_product_lots (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES commercial_product_lots (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    FOREIGN KEY (id) REFERENCES marker_models (id) ON DELETE CASCADE,
+    FOREIGN KEY (namespace_id, id) REFERENCES marker_models (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `commercial_marker_model_id`.
+    commercial_marker_model_namespace_id UUID NOT NULL,
     -- Commercial marker model from which this lot derives.
-    commercial_marker_model_id UUID NOT NULL REFERENCES commercial_marker_models (id),
-    FOREIGN KEY (id, commercial_marker_model_id) REFERENCES asset_models (id, parent_model_id) ON DELETE CASCADE,
+    commercial_marker_model_id UUID NOT NULL,
+    FOREIGN KEY (commercial_marker_model_namespace_id, commercial_marker_model_id) REFERENCES commercial_marker_models (namespace_id, id),
+    FOREIGN KEY (namespace_id, id, commercial_marker_model_namespace_id, commercial_marker_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `commercial_marker_model_id`.
     commercial_marker_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (commercial_marker_model_id, commercial_marker_model_archived) REFERENCES commercial_marker_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (commercial_marker_model_namespace_id, commercial_marker_model_id, commercial_marker_model_archived) REFERENCES commercial_marker_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX ON commercial_marker_lots (commercial_marker_model_id);
+CREATE INDEX ON commercial_marker_lots (commercial_marker_model_namespace_id, commercial_marker_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_marker_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'commercial_marker_lots', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('commercial_product_lots', 'marker_models')
@@ -139,13 +165,14 @@ CREATE TRIGGER commercial_marker_lots_path AFTER INSERT ON commercial_marker_lot
 CREATE FUNCTION require_commercial_marker_lots_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'commercial_marker_lots'
-    ) AND NOT EXISTS (SELECT 1 FROM public.commercial_marker_lots subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_marker_lots'
+    ) AND NOT EXISTS (SELECT 1 FROM public.commercial_marker_lots subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_marker_lots'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -164,21 +191,30 @@ CREATE CONSTRAINT TRIGGER commercial_marker_lots_kept AFTER DELETE ON commercial
 
 -- Physical markers tracked in APS inventory.
 CREATE TABLE markers (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable asset identifier inherited from physical_assets.
-    id UUID PRIMARY KEY REFERENCES physical_assets (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES physical_assets (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
+    -- Namespace of `marker_model_id`.
+    marker_model_namespace_id UUID NOT NULL,
     -- Marker model instantiated by this physical asset.
-    marker_model_id UUID NOT NULL REFERENCES marker_models (id),
-    FOREIGN KEY (id, marker_model_id) REFERENCES assets (id, model_id) ON DELETE CASCADE,
+    marker_model_id UUID NOT NULL,
+    FOREIGN KEY (marker_model_namespace_id, marker_model_id) REFERENCES marker_models (namespace_id, id),
+    FOREIGN KEY (namespace_id, id, marker_model_namespace_id, marker_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `marker_model_id`.
     marker_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (marker_model_id, marker_model_archived) REFERENCES marker_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (marker_model_namespace_id, marker_model_id, marker_model_archived) REFERENCES marker_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX ON markers (marker_model_id);
+CREATE INDEX ON markers (marker_model_namespace_id, marker_model_id);
 INSERT INTO table_names (id) VALUES ('markers');
 UPDATE table_names SET instance_table_name_id = 'markers'
     WHERE id = 'marker_models';
@@ -191,13 +227,14 @@ CREATE TRIGGER markers_path AFTER INSERT ON markers
 CREATE FUNCTION require_markers_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.assets root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'markers'
-    ) AND NOT EXISTS (SELECT 1 FROM public.markers subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'markers'
+    ) AND NOT EXISTS (SELECT 1 FROM public.markers subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'markers'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -218,72 +255,76 @@ GRANT SELECT, INSERT, DELETE ON marker_models TO app;
 ALTER TABLE marker_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE marker_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY marker_models_select ON marker_models FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY marker_models_insert ON marker_models FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY marker_models_delete ON marker_models FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY marker_models_archived_insert ON marker_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY marker_models_archived_delete ON marker_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY marker_models_blocked ON marker_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON commercial_marker_models TO app;
 ALTER TABLE commercial_marker_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_marker_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_marker_models_select ON commercial_marker_models FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_marker_models_insert ON commercial_marker_models FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND marker_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (marker_model_namespace_id, marker_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_marker_models_delete ON commercial_marker_models FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_marker_models_archived_insert ON commercial_marker_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT marker_model_archived);
 CREATE POLICY commercial_marker_models_archived_delete ON commercial_marker_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY commercial_marker_models_blocked ON commercial_marker_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON commercial_marker_lots TO app;
 ALTER TABLE commercial_marker_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_marker_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_marker_lots_select ON commercial_marker_lots FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_marker_lots_insert ON commercial_marker_lots FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND commercial_marker_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (commercial_marker_model_namespace_id, commercial_marker_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_marker_lots_delete ON commercial_marker_lots FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_marker_lots_archived_insert ON commercial_marker_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_marker_model_archived);
 CREATE POLICY commercial_marker_lots_archived_delete ON commercial_marker_lots AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY commercial_marker_lots_blocked ON commercial_marker_lots AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON markers TO app;
 ALTER TABLE markers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE markers FORCE ROW LEVEL SECURITY;
 CREATE POLICY markers_select ON markers FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY markers_insert ON markers FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND marker_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (marker_model_namespace_id, marker_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY markers_delete ON markers FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY markers_archived_insert ON markers AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT marker_model_archived);
 CREATE POLICY markers_archived_delete ON markers AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY markers_blocked ON markers AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER marker_models_audit AFTER INSERT OR DELETE ON marker_models

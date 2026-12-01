@@ -12,14 +12,20 @@
 
 -- Catalog of panel model definitions.
 CREATE TABLE panel_models (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable model identifier inherited from physical_asset_models.
-    id UUID PRIMARY KEY REFERENCES physical_asset_models (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES physical_asset_models (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (id, archived),
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    UNIQUE (namespace_id, id, archived),
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
 INSERT INTO table_names (id) VALUES ('panel_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -31,13 +37,14 @@ CREATE TRIGGER panel_models_path AFTER INSERT ON panel_models
 CREATE FUNCTION require_panel_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'panel_models'
-    ) AND NOT EXISTS (SELECT 1 FROM public.panel_models subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'panel_models'
+    ) AND NOT EXISTS (SELECT 1 FROM public.panel_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'panel_models'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -56,21 +63,30 @@ CREATE CONSTRAINT TRIGGER panel_models_kept AFTER DELETE ON panel_models
 
 -- Physical panels tracked in APS inventory.
 CREATE TABLE panels (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable asset identifier inherited from physical_assets.
-    id UUID PRIMARY KEY REFERENCES physical_assets (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES physical_assets (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
+    -- Namespace of `panel_model_id`.
+    panel_model_namespace_id UUID NOT NULL,
     -- Panel model instantiated by this physical asset.
-    panel_model_id UUID NOT NULL REFERENCES panel_models (id),
-    FOREIGN KEY (id, panel_model_id) REFERENCES assets (id, model_id) ON DELETE CASCADE,
+    panel_model_id UUID NOT NULL,
+    FOREIGN KEY (panel_model_namespace_id, panel_model_id) REFERENCES panel_models (namespace_id, id),
+    FOREIGN KEY (namespace_id, id, panel_model_namespace_id, panel_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `panel_model_id`.
     panel_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (panel_model_id, panel_model_archived) REFERENCES panel_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (panel_model_namespace_id, panel_model_id, panel_model_archived) REFERENCES panel_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX ON panels (panel_model_id);
+CREATE INDEX ON panels (panel_model_namespace_id, panel_model_id);
 INSERT INTO table_names (id) VALUES ('panels');
 UPDATE table_names SET instance_table_name_id = 'panels'
     WHERE id = 'panel_models';
@@ -83,13 +99,14 @@ CREATE TRIGGER panels_path AFTER INSERT ON panels
 CREATE FUNCTION require_panels_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.assets root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'panels'
-    ) AND NOT EXISTS (SELECT 1 FROM public.panels subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'panels'
+    ) AND NOT EXISTS (SELECT 1 FROM public.panels subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'panels'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -110,36 +127,38 @@ GRANT SELECT, INSERT, DELETE ON panel_models TO app;
 ALTER TABLE panel_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE panel_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY panel_models_select ON panel_models FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY panel_models_insert ON panel_models FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY panel_models_delete ON panel_models FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY panel_models_archived_insert ON panel_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY panel_models_archived_delete ON panel_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY panel_models_blocked ON panel_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON panels TO app;
 ALTER TABLE panels ENABLE ROW LEVEL SECURITY;
 ALTER TABLE panels FORCE ROW LEVEL SECURITY;
 CREATE POLICY panels_select ON panels FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY panels_insert ON panels FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND panel_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (panel_model_namespace_id, panel_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY panels_delete ON panels FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY panels_archived_insert ON panels AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT panel_model_archived);
 CREATE POLICY panels_archived_delete ON panels AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY panels_blocked ON panels AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER panel_models_audit AFTER INSERT OR DELETE ON panel_models

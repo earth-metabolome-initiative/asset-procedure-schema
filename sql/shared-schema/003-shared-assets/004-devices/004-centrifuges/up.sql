@@ -15,14 +15,20 @@
 
 -- Catalog of centrifuge model definitions.
 CREATE TABLE centrifuge_models (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable model identifier inherited from physical_asset_models.
-    id UUID PRIMARY KEY REFERENCES physical_asset_models (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES physical_asset_models (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (id, archived),
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    UNIQUE (namespace_id, id, archived),
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
 INSERT INTO table_names (id) VALUES ('centrifuge_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -34,13 +40,14 @@ CREATE TRIGGER centrifuge_models_path AFTER INSERT ON centrifuge_models
 CREATE FUNCTION require_centrifuge_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'centrifuge_models'
-    ) AND NOT EXISTS (SELECT 1 FROM public.centrifuge_models subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'centrifuge_models'
+    ) AND NOT EXISTS (SELECT 1 FROM public.centrifuge_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'centrifuge_models'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -59,23 +66,32 @@ CREATE CONSTRAINT TRIGGER centrifuge_models_kept AFTER DELETE ON centrifuge_mode
 
 -- Catalog of commercial centrifuge models.
 CREATE TABLE commercial_centrifuge_models (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable commercial model identifier shared with parent model tables.
-    id UUID PRIMARY KEY REFERENCES centrifuge_models (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES centrifuge_models (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
+    -- Namespace of `centrifuge_model_id`.
+    centrifuge_model_namespace_id UUID NOT NULL,
     -- Base centrifuge model represented by this commercial model.
-    centrifuge_model_id UUID NOT NULL REFERENCES centrifuge_models (id) ON DELETE RESTRICT,
-    FOREIGN KEY (id) REFERENCES commercial_products (id) ON DELETE CASCADE,
-    FOREIGN KEY (id, centrifuge_model_id) REFERENCES asset_models (id, parent_model_id) ON DELETE CASCADE,
+    centrifuge_model_id UUID NOT NULL,
+    FOREIGN KEY (centrifuge_model_namespace_id, centrifuge_model_id) REFERENCES centrifuge_models (namespace_id, id) ON DELETE RESTRICT,
+    FOREIGN KEY (namespace_id, id) REFERENCES commercial_products (namespace_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (namespace_id, id, centrifuge_model_namespace_id, centrifuge_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `centrifuge_model_id`.
     centrifuge_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (id, archived),
-    FOREIGN KEY (centrifuge_model_id, centrifuge_model_archived) REFERENCES centrifuge_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    UNIQUE (namespace_id, id, archived),
+    FOREIGN KEY (centrifuge_model_namespace_id, centrifuge_model_id, centrifuge_model_archived) REFERENCES centrifuge_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX ON commercial_centrifuge_models (centrifuge_model_id);
+CREATE INDEX ON commercial_centrifuge_models (centrifuge_model_namespace_id, centrifuge_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_centrifuge_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'commercial_centrifuge_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('centrifuge_models', 'commercial_products')
@@ -86,13 +102,14 @@ CREATE TRIGGER commercial_centrifuge_models_path AFTER INSERT ON commercial_cent
 CREATE FUNCTION require_commercial_centrifuge_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'commercial_centrifuge_models'
-    ) AND NOT EXISTS (SELECT 1 FROM public.commercial_centrifuge_models subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_centrifuge_models'
+    ) AND NOT EXISTS (SELECT 1 FROM public.commercial_centrifuge_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_centrifuge_models'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -111,23 +128,32 @@ CREATE CONSTRAINT TRIGGER commercial_centrifuge_models_kept AFTER DELETE ON comm
 
 -- Catalog of lot-specific commercial centrifuge models.
 CREATE TABLE commercial_centrifuge_lots (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable lot-model identifier shared with parent lot/model tables.
-    id UUID PRIMARY KEY REFERENCES commercial_product_lots (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES commercial_product_lots (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    FOREIGN KEY (id) REFERENCES centrifuge_models (id) ON DELETE CASCADE,
+    FOREIGN KEY (namespace_id, id) REFERENCES centrifuge_models (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `commercial_centrifuge_model_id`.
+    commercial_centrifuge_model_namespace_id UUID NOT NULL,
     -- Commercial centrifuge model from which this lot derives.
-    commercial_centrifuge_model_id UUID NOT NULL REFERENCES commercial_centrifuge_models (id),
-    FOREIGN KEY (id, commercial_centrifuge_model_id) REFERENCES asset_models (id, parent_model_id) ON DELETE CASCADE,
+    commercial_centrifuge_model_id UUID NOT NULL,
+    FOREIGN KEY (commercial_centrifuge_model_namespace_id, commercial_centrifuge_model_id) REFERENCES commercial_centrifuge_models (namespace_id, id),
+    FOREIGN KEY (namespace_id, id, commercial_centrifuge_model_namespace_id, commercial_centrifuge_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `commercial_centrifuge_model_id`.
     commercial_centrifuge_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (id, archived),
-    FOREIGN KEY (commercial_centrifuge_model_id, commercial_centrifuge_model_archived) REFERENCES commercial_centrifuge_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    UNIQUE (namespace_id, id, archived),
+    FOREIGN KEY (commercial_centrifuge_model_namespace_id, commercial_centrifuge_model_id, commercial_centrifuge_model_archived) REFERENCES commercial_centrifuge_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX ON commercial_centrifuge_lots (commercial_centrifuge_model_id);
+CREATE INDEX ON commercial_centrifuge_lots (commercial_centrifuge_model_namespace_id, commercial_centrifuge_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_centrifuge_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'commercial_centrifuge_lots', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('commercial_product_lots', 'centrifuge_models')
@@ -140,13 +166,14 @@ CREATE TRIGGER commercial_centrifuge_lots_path AFTER INSERT ON commercial_centri
 CREATE FUNCTION require_commercial_centrifuge_lots_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'commercial_centrifuge_lots'
-    ) AND NOT EXISTS (SELECT 1 FROM public.commercial_centrifuge_lots subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_centrifuge_lots'
+    ) AND NOT EXISTS (SELECT 1 FROM public.commercial_centrifuge_lots subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_centrifuge_lots'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -165,21 +192,30 @@ CREATE CONSTRAINT TRIGGER commercial_centrifuge_lots_kept AFTER DELETE ON commer
 
 -- Physical centrifuges tracked in APS inventory.
 CREATE TABLE centrifuges (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable asset identifier inherited from physical_assets.
-    id UUID PRIMARY KEY REFERENCES physical_assets (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES physical_assets (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
+    -- Namespace of `commercial_centrifuge_lot_id`.
+    commercial_centrifuge_lot_namespace_id UUID NOT NULL,
     -- Commercial lot model instantiated by this physical asset.
-    commercial_centrifuge_lot_id UUID NOT NULL REFERENCES commercial_centrifuge_lots (id),
-    FOREIGN KEY (id, commercial_centrifuge_lot_id) REFERENCES assets (id, model_id) ON DELETE CASCADE,
+    commercial_centrifuge_lot_id UUID NOT NULL,
+    FOREIGN KEY (commercial_centrifuge_lot_namespace_id, commercial_centrifuge_lot_id) REFERENCES commercial_centrifuge_lots (namespace_id, id),
+    FOREIGN KEY (namespace_id, id, commercial_centrifuge_lot_namespace_id, commercial_centrifuge_lot_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `commercial_centrifuge_lot_id`.
     commercial_centrifuge_lot_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (commercial_centrifuge_lot_id, commercial_centrifuge_lot_archived) REFERENCES commercial_centrifuge_lots (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (commercial_centrifuge_lot_namespace_id, commercial_centrifuge_lot_id, commercial_centrifuge_lot_archived) REFERENCES commercial_centrifuge_lots (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX ON centrifuges (commercial_centrifuge_lot_id);
+CREATE INDEX ON centrifuges (commercial_centrifuge_lot_namespace_id, commercial_centrifuge_lot_id);
 INSERT INTO table_names (id) VALUES ('centrifuges');
 UPDATE table_names SET instance_table_name_id = 'centrifuges'
     WHERE id = 'commercial_centrifuge_lots';
@@ -192,13 +228,14 @@ CREATE TRIGGER centrifuges_path AFTER INSERT ON centrifuges
 CREATE FUNCTION require_centrifuges_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.assets root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'centrifuges'
-    ) AND NOT EXISTS (SELECT 1 FROM public.centrifuges subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'centrifuges'
+    ) AND NOT EXISTS (SELECT 1 FROM public.centrifuges subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'centrifuges'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -219,72 +256,76 @@ GRANT SELECT, INSERT, DELETE ON centrifuge_models TO app;
 ALTER TABLE centrifuge_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE centrifuge_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY centrifuge_models_select ON centrifuge_models FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY centrifuge_models_insert ON centrifuge_models FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY centrifuge_models_delete ON centrifuge_models FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY centrifuge_models_archived_insert ON centrifuge_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY centrifuge_models_archived_delete ON centrifuge_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY centrifuge_models_blocked ON centrifuge_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON commercial_centrifuge_models TO app;
 ALTER TABLE commercial_centrifuge_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_centrifuge_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_centrifuge_models_select ON commercial_centrifuge_models FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_centrifuge_models_insert ON commercial_centrifuge_models FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND centrifuge_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (centrifuge_model_namespace_id, centrifuge_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_centrifuge_models_delete ON commercial_centrifuge_models FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_centrifuge_models_archived_insert ON commercial_centrifuge_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT centrifuge_model_archived);
 CREATE POLICY commercial_centrifuge_models_archived_delete ON commercial_centrifuge_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY commercial_centrifuge_models_blocked ON commercial_centrifuge_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON commercial_centrifuge_lots TO app;
 ALTER TABLE commercial_centrifuge_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_centrifuge_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_centrifuge_lots_select ON commercial_centrifuge_lots FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_centrifuge_lots_insert ON commercial_centrifuge_lots FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND commercial_centrifuge_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (commercial_centrifuge_model_namespace_id, commercial_centrifuge_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_centrifuge_lots_delete ON commercial_centrifuge_lots FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_centrifuge_lots_archived_insert ON commercial_centrifuge_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_centrifuge_model_archived);
 CREATE POLICY commercial_centrifuge_lots_archived_delete ON commercial_centrifuge_lots AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY commercial_centrifuge_lots_blocked ON commercial_centrifuge_lots AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON centrifuges TO app;
 ALTER TABLE centrifuges ENABLE ROW LEVEL SECURITY;
 ALTER TABLE centrifuges FORCE ROW LEVEL SECURITY;
 CREATE POLICY centrifuges_select ON centrifuges FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY centrifuges_insert ON centrifuges FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND commercial_centrifuge_lot_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (commercial_centrifuge_lot_namespace_id, commercial_centrifuge_lot_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY centrifuges_delete ON centrifuges FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY centrifuges_archived_insert ON centrifuges AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_centrifuge_lot_archived);
 CREATE POLICY centrifuges_archived_delete ON centrifuges AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY centrifuges_blocked ON centrifuges AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER centrifuge_models_audit AFTER INSERT OR DELETE ON centrifuge_models

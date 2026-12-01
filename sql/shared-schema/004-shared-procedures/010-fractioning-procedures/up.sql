@@ -13,57 +13,88 @@
 
 -- Typed slots and parameters for fractioning.
 CREATE TABLE fractioning_procedure_templates (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Identity shared with the parent template.
-    id UUID PRIMARY KEY REFERENCES procedure_templates (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
+    -- Namespace of `source_sample_slot_id`.
+    source_sample_slot_namespace_id UUID NOT NULL,
     -- Slot declaring the source sample.
     source_sample_slot_id UUID NOT NULL,
+    -- Namespace of `source_sample_model_id`.
+    source_sample_model_namespace_id UUID NOT NULL,
     -- Admissible model for the source sample.
-    source_sample_model_id UUID NOT NULL REFERENCES sample_models (id),
+    source_sample_model_id UUID NOT NULL,
+    FOREIGN KEY (source_sample_model_namespace_id, source_sample_model_id) REFERENCES sample_models (namespace_id, id),
     -- Required role of the source sample.
     source_sample_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
+    -- Namespace of `weighed_with_slot_id`.
+    weighed_with_slot_namespace_id UUID NOT NULL,
     -- Slot declaring the `weighed_with` assets.
     weighed_with_slot_id UUID NOT NULL,
+    -- Namespace of `weighed_with_model_id`.
+    weighed_with_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `weighed_with` slot.
-    weighed_with_model_id UUID NOT NULL REFERENCES weighing_device_models (id),
+    weighed_with_model_id UUID NOT NULL,
+    FOREIGN KEY (weighed_with_model_namespace_id, weighed_with_model_id) REFERENCES weighing_device_models (namespace_id, id),
     -- Required role of the `weighed_with` slot.
     weighed_with_slot_role_id TEXT GENERATED ALWAYS AS ('instrument') STORED NOT NULL,
+    -- Namespace of `fragment_container_slot_id`.
+    fragment_container_slot_namespace_id UUID NOT NULL,
     -- Slot declaring the `fragment_container` assets.
     fragment_container_slot_id UUID NOT NULL,
+    -- Namespace of `fragment_container_model_id`.
+    fragment_container_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `fragment_container` slot.
-    fragment_container_model_id UUID NOT NULL REFERENCES volumetric_container_models (id),
+    fragment_container_model_id UUID NOT NULL,
+    FOREIGN KEY (fragment_container_model_namespace_id, fragment_container_model_id) REFERENCES volumetric_container_models (namespace_id, id),
     -- Required role of the `fragment_container` slot.
     fragment_container_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
+    -- Namespace of `fragment_placed_into_slot_id`.
+    fragment_placed_into_slot_namespace_id UUID NOT NULL,
     -- Slot declaring the `fragment_placed_into` assets.
     fragment_placed_into_slot_id UUID NOT NULL,
+    -- Namespace of `fragment_placed_into_model_id`.
+    fragment_placed_into_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `fragment_placed_into` slot.
-    fragment_placed_into_model_id UUID NOT NULL REFERENCES volumetric_container_models (id),
+    fragment_placed_into_model_id UUID NOT NULL,
+    FOREIGN KEY (fragment_placed_into_model_namespace_id, fragment_placed_into_model_id) REFERENCES volumetric_container_models (namespace_id, id),
     -- Required role of the `fragment_placed_into` slot.
     fragment_placed_into_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
+    -- Namespace of `fraction_slot_id`.
+    fraction_slot_namespace_id UUID NOT NULL,
     -- Slot declaring the produced `fraction` sample.
     fraction_slot_id UUID NOT NULL,
+    -- Namespace of `fraction_model_id`.
+    fraction_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `fraction` sample.
-    fraction_model_id UUID NOT NULL REFERENCES sample_models (id),
+    fraction_model_id UUID NOT NULL,
+    FOREIGN KEY (fraction_model_namespace_id, fraction_model_id) REFERENCES sample_models (namespace_id, id),
     -- Required role of the `fraction` slot.
     fraction_slot_role_id TEXT GENERATED ALWAYS AS ('produced') STORED NOT NULL,
     -- Mass in kilograms.
     mass_kg DOUBLE PRECISION NOT NULL CHECK (mass_kg > 0.0 AND mass_kg < 'Infinity'::double precision),
     -- Allowed mass deviation as a percentage of the target.
     tolerance_percentage DOUBLE PRECISION NOT NULL CHECK ( tolerance_percentage > 0.0 AND tolerance_percentage <= 100.0 ),
-    CHECK (fragment_container_slot_id <> fragment_placed_into_slot_id),
-    FOREIGN KEY (source_sample_slot_id, id, source_sample_model_id, source_sample_slot_role_id, organization_id)
-        REFERENCES procedure_template_slots (id, procedure_template_id, asset_model_id, role_id, organization_id),
-    FOREIGN KEY (weighed_with_slot_id, id, weighed_with_model_id, weighed_with_slot_role_id, organization_id)
-        REFERENCES procedure_template_slots (id, procedure_template_id, asset_model_id, role_id, organization_id),
-    FOREIGN KEY (fragment_container_slot_id, id, fragment_container_model_id, fragment_container_slot_role_id, organization_id)
-        REFERENCES procedure_template_slots (id, procedure_template_id, asset_model_id, role_id, organization_id),
-    FOREIGN KEY (fragment_placed_into_slot_id, id, fragment_placed_into_model_id, fragment_placed_into_slot_role_id, organization_id)
-        REFERENCES procedure_template_slots (id, procedure_template_id, asset_model_id, role_id, organization_id),
-    FOREIGN KEY (fraction_slot_id, id, fraction_model_id, fraction_slot_role_id, organization_id)
-        REFERENCES procedure_template_slots (id, procedure_template_id, asset_model_id, role_id, organization_id),
-    FOREIGN KEY (fraction_slot_id, id, fragment_placed_into_slot_id, organization_id)
-        REFERENCES procedure_template_slots (id, procedure_template_id, placed_into_slot_id, organization_id),
+    CHECK ((fragment_container_slot_namespace_id, fragment_container_slot_id) <> (fragment_placed_into_slot_namespace_id, fragment_placed_into_slot_id)),
+    FOREIGN KEY (source_sample_slot_namespace_id, source_sample_slot_id, namespace_id, id, source_sample_model_namespace_id, source_sample_model_id, source_sample_slot_role_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+    FOREIGN KEY (weighed_with_slot_namespace_id, weighed_with_slot_id, namespace_id, id, weighed_with_model_namespace_id, weighed_with_model_id, weighed_with_slot_role_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+    FOREIGN KEY (fragment_container_slot_namespace_id, fragment_container_slot_id, namespace_id, id, fragment_container_model_namespace_id, fragment_container_model_id, fragment_container_slot_role_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+    FOREIGN KEY (fragment_placed_into_slot_namespace_id, fragment_placed_into_slot_id, namespace_id, id, fragment_placed_into_model_namespace_id, fragment_placed_into_model_id, fragment_placed_into_slot_role_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+    FOREIGN KEY (fraction_slot_namespace_id, fraction_slot_id, namespace_id, id, fraction_model_namespace_id, fraction_model_id, fraction_slot_role_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+    FOREIGN KEY (fraction_slot_namespace_id, fraction_slot_id, namespace_id, id, fragment_placed_into_slot_namespace_id, fragment_placed_into_slot_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, placed_into_slot_namespace_id, placed_into_slot_id, organization_namespace_id, organization_id),
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `weighed_with_model_id`.
@@ -76,40 +107,40 @@ CREATE TABLE fractioning_procedure_templates (
     fraction_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `source_sample_model_id`.
     source_sample_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (id, archived),
-    FOREIGN KEY (weighed_with_model_id, weighed_with_model_archived) REFERENCES weighing_device_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (fragment_container_model_id, fragment_container_model_archived) REFERENCES volumetric_container_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (fragment_placed_into_model_id, fragment_placed_into_model_archived) REFERENCES volumetric_container_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (fraction_model_id, fraction_model_archived) REFERENCES sample_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (source_sample_model_id, source_sample_model_archived) REFERENCES sample_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    UNIQUE (namespace_id, id, archived),
+    FOREIGN KEY (weighed_with_model_namespace_id, weighed_with_model_id, weighed_with_model_archived) REFERENCES weighing_device_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (fragment_container_model_namespace_id, fragment_container_model_id, fragment_container_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (fragment_placed_into_model_namespace_id, fragment_placed_into_model_id, fragment_placed_into_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (fraction_model_namespace_id, fraction_model_id, fraction_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (source_sample_model_namespace_id, source_sample_model_id, source_sample_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX ON fractioning_procedure_templates (fraction_model_id);
-CREATE INDEX ON fractioning_procedure_templates (fragment_container_model_id);
-CREATE INDEX ON fractioning_procedure_templates (fragment_placed_into_model_id);
-CREATE INDEX ON fractioning_procedure_templates (weighed_with_model_id);
+CREATE INDEX ON fractioning_procedure_templates (fraction_model_namespace_id, fraction_model_id);
+CREATE INDEX ON fractioning_procedure_templates (fragment_container_model_namespace_id, fragment_container_model_id);
+CREATE INDEX ON fractioning_procedure_templates (fragment_placed_into_model_namespace_id, fragment_placed_into_model_id);
+CREATE INDEX ON fractioning_procedure_templates (weighed_with_model_namespace_id, weighed_with_model_id);
 INSERT INTO table_names (id) VALUES ('fractioning_procedure_templates');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'fractioning_procedure_templates', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
     UNION SELECT 'fractioning_procedure_templates', 'fractioning_procedure_templates';
 CREATE TRIGGER fractioning_procedure_templates_guard AFTER INSERT ON fractioning_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
-CREATE TRIGGER fractioning_procedure_templates_guard_update AFTER UPDATE OF id, source_sample_slot_id, source_sample_model_id, source_sample_slot_role_id, weighed_with_slot_id, weighed_with_model_id, weighed_with_slot_role_id, fragment_container_slot_id, fragment_container_model_id, fragment_container_slot_role_id, fragment_placed_into_slot_id, fragment_placed_into_model_id, fragment_placed_into_slot_role_id, fraction_slot_id, fraction_model_id, fraction_slot_role_id, mass_kg, tolerance_percentage ON fractioning_procedure_templates
-    FOR EACH ROW WHEN (OLD.id IS DISTINCT FROM NEW.id
-        OR OLD.source_sample_slot_id IS DISTINCT FROM NEW.source_sample_slot_id
-        OR OLD.source_sample_model_id IS DISTINCT FROM NEW.source_sample_model_id
+CREATE TRIGGER fractioning_procedure_templates_guard_update AFTER UPDATE OF namespace_id, id, source_sample_slot_namespace_id, source_sample_slot_id, source_sample_model_namespace_id, source_sample_model_id, source_sample_slot_role_id, weighed_with_slot_namespace_id, weighed_with_slot_id, weighed_with_model_namespace_id, weighed_with_model_id, weighed_with_slot_role_id, fragment_container_slot_namespace_id, fragment_container_slot_id, fragment_container_model_namespace_id, fragment_container_model_id, fragment_container_slot_role_id, fragment_placed_into_slot_namespace_id, fragment_placed_into_slot_id, fragment_placed_into_model_namespace_id, fragment_placed_into_model_id, fragment_placed_into_slot_role_id, fraction_slot_namespace_id, fraction_slot_id, fraction_model_namespace_id, fraction_model_id, fraction_slot_role_id, mass_kg, tolerance_percentage ON fractioning_procedure_templates
+    FOR EACH ROW WHEN ((OLD.namespace_id, OLD.id) IS DISTINCT FROM (NEW.namespace_id, NEW.id)
+        OR (OLD.source_sample_slot_namespace_id, OLD.source_sample_slot_id) IS DISTINCT FROM (NEW.source_sample_slot_namespace_id, NEW.source_sample_slot_id)
+        OR (OLD.source_sample_model_namespace_id, OLD.source_sample_model_id) IS DISTINCT FROM (NEW.source_sample_model_namespace_id, NEW.source_sample_model_id)
         OR OLD.source_sample_slot_role_id IS DISTINCT FROM NEW.source_sample_slot_role_id
-        OR OLD.weighed_with_slot_id IS DISTINCT FROM NEW.weighed_with_slot_id
-        OR OLD.weighed_with_model_id IS DISTINCT FROM NEW.weighed_with_model_id
+        OR (OLD.weighed_with_slot_namespace_id, OLD.weighed_with_slot_id) IS DISTINCT FROM (NEW.weighed_with_slot_namespace_id, NEW.weighed_with_slot_id)
+        OR (OLD.weighed_with_model_namespace_id, OLD.weighed_with_model_id) IS DISTINCT FROM (NEW.weighed_with_model_namespace_id, NEW.weighed_with_model_id)
         OR OLD.weighed_with_slot_role_id IS DISTINCT FROM NEW.weighed_with_slot_role_id
-        OR OLD.fragment_container_slot_id IS DISTINCT FROM NEW.fragment_container_slot_id
-        OR OLD.fragment_container_model_id IS DISTINCT FROM NEW.fragment_container_model_id
+        OR (OLD.fragment_container_slot_namespace_id, OLD.fragment_container_slot_id) IS DISTINCT FROM (NEW.fragment_container_slot_namespace_id, NEW.fragment_container_slot_id)
+        OR (OLD.fragment_container_model_namespace_id, OLD.fragment_container_model_id) IS DISTINCT FROM (NEW.fragment_container_model_namespace_id, NEW.fragment_container_model_id)
         OR OLD.fragment_container_slot_role_id IS DISTINCT FROM NEW.fragment_container_slot_role_id
-        OR OLD.fragment_placed_into_slot_id IS DISTINCT FROM NEW.fragment_placed_into_slot_id
-        OR OLD.fragment_placed_into_model_id IS DISTINCT FROM NEW.fragment_placed_into_model_id
+        OR (OLD.fragment_placed_into_slot_namespace_id, OLD.fragment_placed_into_slot_id) IS DISTINCT FROM (NEW.fragment_placed_into_slot_namespace_id, NEW.fragment_placed_into_slot_id)
+        OR (OLD.fragment_placed_into_model_namespace_id, OLD.fragment_placed_into_model_id) IS DISTINCT FROM (NEW.fragment_placed_into_model_namespace_id, NEW.fragment_placed_into_model_id)
         OR OLD.fragment_placed_into_slot_role_id IS DISTINCT FROM NEW.fragment_placed_into_slot_role_id
-        OR OLD.fraction_slot_id IS DISTINCT FROM NEW.fraction_slot_id
-        OR OLD.fraction_model_id IS DISTINCT FROM NEW.fraction_model_id
+        OR (OLD.fraction_slot_namespace_id, OLD.fraction_slot_id) IS DISTINCT FROM (NEW.fraction_slot_namespace_id, NEW.fraction_slot_id)
+        OR (OLD.fraction_model_namespace_id, OLD.fraction_model_id) IS DISTINCT FROM (NEW.fraction_model_namespace_id, NEW.fraction_model_id)
         OR OLD.fraction_slot_role_id IS DISTINCT FROM NEW.fraction_slot_role_id
         OR OLD.mass_kg IS DISTINCT FROM NEW.mass_kg
         OR OLD.tolerance_percentage IS DISTINCT FROM NEW.tolerance_percentage) EXECUTE FUNCTION guard_procedure_template_subtype();
@@ -119,13 +150,14 @@ CREATE TRIGGER fractioning_procedure_templates_delete_guard BEFORE DELETE ON fra
 CREATE FUNCTION require_fractioning_procedure_templates_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedure_templates root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'fractioning_procedure_templates'
-    ) AND NOT EXISTS (SELECT 1 FROM public.fractioning_procedure_templates row WHERE row.id = row_id) THEN
+        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'fractioning_procedure_templates'
+    ) AND NOT EXISTS (SELECT 1 FROM public.fractioning_procedure_templates row WHERE (row.namespace_id, row.id) = (row_namespace_id, row_id)) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'fractioning_procedure_templates'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -145,14 +177,14 @@ GRANT SELECT, INSERT, UPDATE (mass_kg, tolerance_percentage), DELETE ON fraction
 ALTER TABLE fractioning_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fractioning_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY fractioning_procedure_templates_select ON fractioning_procedure_templates FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY fractioning_procedure_templates_insert ON fractioning_procedure_templates FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND weighed_with_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND fragment_container_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND fragment_placed_into_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND fraction_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND source_sample_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (weighed_with_model_namespace_id, weighed_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (fragment_container_model_namespace_id, fragment_container_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (fragment_placed_into_model_namespace_id, fragment_placed_into_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (fraction_model_namespace_id, fraction_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (source_sample_model_namespace_id, source_sample_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY fractioning_procedure_templates_update ON fractioning_procedure_templates FOR UPDATE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY fractioning_procedure_templates_delete ON fractioning_procedure_templates FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY fractioning_procedure_templates_archived_insert ON fractioning_procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT weighed_with_model_archived AND NOT fragment_container_model_archived AND NOT fragment_placed_into_model_archived AND NOT fraction_model_archived AND NOT source_sample_model_archived);
 CREATE POLICY fractioning_procedure_templates_archived_update ON fractioning_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
@@ -160,33 +192,42 @@ CREATE POLICY fractioning_procedure_templates_archived_update ON fractioning_pro
 CREATE POLICY fractioning_procedure_templates_archived_delete ON fractioning_procedure_templates AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY fractioning_procedure_templates_blocked ON fractioning_procedure_templates AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Recorded execution of a fractioning template.
 CREATE TABLE fractioning_procedures (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Identity shared with the parent procedure.
-    id UUID PRIMARY KEY REFERENCES procedures (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES procedures (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
+    -- Namespace of `fractioning_procedure_template_id`.
+    fractioning_procedure_template_namespace_id UUID NOT NULL,
     -- Typed template executed by this procedure.
-    fractioning_procedure_template_id UUID NOT NULL REFERENCES fractioning_procedure_templates (id),
+    fractioning_procedure_template_id UUID NOT NULL,
+    FOREIGN KEY (fractioning_procedure_template_namespace_id, fractioning_procedure_template_id) REFERENCES fractioning_procedure_templates (namespace_id, id),
     -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
     -- Mass in kilograms.
     mass_kg DOUBLE PRECISION CHECK (mass_kg > 0.0 AND mass_kg < 'Infinity'::double precision),
-    FOREIGN KEY (id, fractioning_procedure_template_id, status_id, organization_id)
-        REFERENCES procedures (id, procedure_template_id, status_id, organization_id) ON DELETE CASCADE
+    FOREIGN KEY (namespace_id, id, fractioning_procedure_template_namespace_id, fractioning_procedure_template_id, status_id, organization_namespace_id, organization_id)
+        REFERENCES procedures (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) ON DELETE CASCADE
         DEFERRABLE INITIALLY DEFERRED,
     CHECK (status_id <> 'completed' OR mass_kg IS NOT NULL),
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `fractioning_procedure_template_id`.
     fractioning_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (fractioning_procedure_template_id, fractioning_procedure_template_archived) REFERENCES fractioning_procedure_templates (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (fractioning_procedure_template_namespace_id, fractioning_procedure_template_id, fractioning_procedure_template_archived) REFERENCES fractioning_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX ON fractioning_procedures (fractioning_procedure_template_id);
+CREATE INDEX ON fractioning_procedures (fractioning_procedure_template_namespace_id, fractioning_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('fractioning_procedures');
 UPDATE table_names SET instance_table_name_id = 'fractioning_procedures'
     WHERE id = 'fractioning_procedure_templates';
@@ -195,9 +236,9 @@ INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_
     UNION SELECT 'fractioning_procedures', 'fractioning_procedures';
 CREATE TRIGGER fractioning_procedures_guard AFTER INSERT ON fractioning_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
-CREATE TRIGGER fractioning_procedures_guard_update AFTER UPDATE OF id, fractioning_procedure_template_id, status_id, mass_kg ON fractioning_procedures
-    FOR EACH ROW WHEN (OLD.id IS DISTINCT FROM NEW.id
-        OR OLD.fractioning_procedure_template_id IS DISTINCT FROM NEW.fractioning_procedure_template_id
+CREATE TRIGGER fractioning_procedures_guard_update AFTER UPDATE OF namespace_id, id, fractioning_procedure_template_namespace_id, fractioning_procedure_template_id, status_id, mass_kg ON fractioning_procedures
+    FOR EACH ROW WHEN ((OLD.namespace_id, OLD.id) IS DISTINCT FROM (NEW.namespace_id, NEW.id)
+        OR (OLD.fractioning_procedure_template_namespace_id, OLD.fractioning_procedure_template_id) IS DISTINCT FROM (NEW.fractioning_procedure_template_namespace_id, NEW.fractioning_procedure_template_id)
         OR OLD.status_id IS DISTINCT FROM NEW.status_id
         OR OLD.mass_kg IS DISTINCT FROM NEW.mass_kg) EXECUTE FUNCTION guard_procedure_subtype();
 CREATE TRIGGER fractioning_procedures_delete_guard BEFORE DELETE ON fractioning_procedures
@@ -208,7 +249,7 @@ CREATE TRIGGER fractioning_procedures_delete_guard BEFORE DELETE ON fractioning_
 CREATE FUNCTION copy_fractioning_procedures_status() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-    UPDATE public.fractioning_procedures SET status_id = NEW.status_id WHERE id = NEW.id;
+    UPDATE public.fractioning_procedures SET status_id = NEW.status_id WHERE (namespace_id, id) = (NEW.namespace_id, NEW.id);
     RETURN NULL;
 END;
 $$;
@@ -222,13 +263,14 @@ CREATE TRIGGER procedures_status_copy_fractioning_procedures AFTER UPDATE OF sta
 CREATE FUNCTION require_fractioning_procedures_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedures root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'fractioning_procedures'
-    ) AND NOT EXISTS (SELECT 1 FROM public.fractioning_procedures row WHERE row.id = row_id) THEN
+        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'fractioning_procedures'
+    ) AND NOT EXISTS (SELECT 1 FROM public.fractioning_procedures row WHERE (row.namespace_id, row.id) = (row_namespace_id, row_id)) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'fractioning_procedures'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -250,9 +292,9 @@ DECLARE
 BEGIN
     SELECT procedure.status_id INTO parent_status
     FROM public.procedures procedure
-    WHERE procedure.id = NEW.id
-        AND procedure.procedure_template_id = NEW.fractioning_procedure_template_id
-        AND procedure.organization_id = NEW.organization_id;
+    WHERE (procedure.namespace_id, procedure.id) = (NEW.namespace_id, NEW.id)
+        AND (procedure.procedure_template_namespace_id, procedure.procedure_template_id) = (NEW.fractioning_procedure_template_namespace_id, NEW.fractioning_procedure_template_id)
+        AND (procedure.organization_namespace_id, procedure.organization_id) = (NEW.organization_namespace_id, NEW.organization_id);
     IF FOUND THEN
         NEW.status_id := parent_status;
     END IF;
@@ -264,18 +306,18 @@ REVOKE EXECUTE ON FUNCTION initialize_fractioning_procedures_status() FROM PUBLI
 CREATE TRIGGER fractioning_procedures_status_initialize BEFORE INSERT ON fractioning_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_fractioning_procedures_status();
 
-GRANT SELECT, INSERT (id, organization_id, fractioning_procedure_template_id, mass_kg, archived, fractioning_procedure_template_archived), UPDATE (mass_kg), DELETE ON fractioning_procedures TO app;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, fractioning_procedure_template_namespace_id, fractioning_procedure_template_id, mass_kg, archived, fractioning_procedure_template_archived), UPDATE (mass_kg), DELETE ON fractioning_procedures TO app;
 ALTER TABLE fractioning_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fractioning_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY fractioning_procedures_select ON fractioning_procedures FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY fractioning_procedures_insert ON fractioning_procedures FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND fractioning_procedure_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (fractioning_procedure_template_namespace_id, fractioning_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY fractioning_procedures_update ON fractioning_procedures FOR UPDATE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY fractioning_procedures_delete ON fractioning_procedures FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY fractioning_procedures_archived_insert ON fractioning_procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT fractioning_procedure_template_archived);
 CREATE POLICY fractioning_procedures_archived_update ON fractioning_procedures AS RESTRICTIVE FOR UPDATE TO app
@@ -283,8 +325,8 @@ CREATE POLICY fractioning_procedures_archived_update ON fractioning_procedures A
 CREATE POLICY fractioning_procedures_archived_delete ON fractioning_procedures AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY fractioning_procedures_blocked ON fractioning_procedures AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER fractioning_procedure_templates_audit AFTER INSERT OR DELETE ON fractioning_procedure_templates
@@ -296,22 +338,24 @@ CREATE TRIGGER fractioning_procedures_audit AFTER INSERT OR DELETE ON fractionin
 CREATE TRIGGER fractioning_procedures_update_audit AFTER UPDATE ON fractioning_procedures
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 
-CREATE INDEX ON public.fractioning_procedure_templates (source_sample_model_id);
-CREATE INDEX ON public.fractioning_procedure_templates (source_sample_slot_id);
+CREATE INDEX ON public.fractioning_procedure_templates (source_sample_model_namespace_id, source_sample_model_id);
+CREATE INDEX ON public.fractioning_procedure_templates (source_sample_slot_namespace_id, source_sample_slot_id);
 
 -- Checks the typed slot contract after definition edits.
 CREATE FUNCTION public.check_fractioning_slots() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    fragment_placed_into_slot_namespace UUID;
     fragment_placed_into_slot UUID;
+    fraction_slot_namespace UUID;
     fraction_slot UUID;
 BEGIN
-    SELECT template.fragment_placed_into_slot_id, template.fraction_slot_id
-    INTO fragment_placed_into_slot, fraction_slot
+    SELECT template.fragment_placed_into_slot_namespace_id, template.fragment_placed_into_slot_id, template.fraction_slot_namespace_id, template.fraction_slot_id
+    INTO fragment_placed_into_slot_namespace, fragment_placed_into_slot, fraction_slot_namespace, fraction_slot
     FROM public.fractioning_procedure_templates template
-    WHERE template.id = NEW.id;
-    PERFORM public.require_single_typed_slot(fragment_placed_into_slot);
-    PERFORM public.require_single_typed_slot(fraction_slot);
+    WHERE (template.namespace_id, template.id) = (NEW.namespace_id, NEW.id);
+    PERFORM public.require_single_typed_slot(fragment_placed_into_slot_namespace, fragment_placed_into_slot);
+    PERFORM public.require_single_typed_slot(fraction_slot_namespace, fraction_slot);
     RETURN NULL;
 END;
 $$;
@@ -322,23 +366,25 @@ REVOKE EXECUTE ON FUNCTION public.check_fractioning_slots() FROM PUBLIC;
 CREATE FUNCTION public.check_fractioning_slot_cardinality() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    fragment_placed_into_slot_namespace UUID;
     fragment_placed_into_slot UUID;
+    fraction_slot_namespace UUID;
     fraction_slot UUID;
 BEGIN
-    SELECT template.fragment_placed_into_slot_id, template.fraction_slot_id
-    INTO fragment_placed_into_slot, fraction_slot
+    SELECT template.fragment_placed_into_slot_namespace_id, template.fragment_placed_into_slot_id, template.fraction_slot_namespace_id, template.fraction_slot_id
+    INTO fragment_placed_into_slot_namespace, fragment_placed_into_slot, fraction_slot_namespace, fraction_slot
     FROM public.fractioning_procedure_templates template
-    WHERE template.id = NEW.procedure_template_id
-      AND (template.fragment_placed_into_slot_id = NEW.id OR template.fraction_slot_id = NEW.id);
-    PERFORM public.require_single_typed_slot(fragment_placed_into_slot);
-    PERFORM public.require_single_typed_slot(fraction_slot);
+    WHERE (template.namespace_id, template.id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id)
+      AND ((template.fragment_placed_into_slot_namespace_id, template.fragment_placed_into_slot_id) = (NEW.namespace_id, NEW.id) OR (template.fraction_slot_namespace_id, template.fraction_slot_id) = (NEW.namespace_id, NEW.id));
+    PERFORM public.require_single_typed_slot(fragment_placed_into_slot_namespace, fragment_placed_into_slot);
+    PERFORM public.require_single_typed_slot(fraction_slot_namespace, fraction_slot);
     RETURN NULL;
 END;
 $$;
 ALTER FUNCTION public.check_fractioning_slot_cardinality() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION public.check_fractioning_slot_cardinality() FROM PUBLIC;
 GRANT SELECT ON public.fractioning_procedure_templates TO aps_writer;
-CREATE CONSTRAINT TRIGGER fractioning_template_slots AFTER INSERT OR UPDATE OF id, source_sample_slot_id, source_sample_model_id, source_sample_slot_role_id, weighed_with_slot_id, weighed_with_model_id, weighed_with_slot_role_id, fragment_container_slot_id, fragment_container_model_id, fragment_container_slot_role_id, fragment_placed_into_slot_id, fragment_placed_into_model_id, fragment_placed_into_slot_role_id, fraction_slot_id, fraction_model_id, fraction_slot_role_id, mass_kg, tolerance_percentage ON public.fractioning_procedure_templates
+CREATE CONSTRAINT TRIGGER fractioning_template_slots AFTER INSERT OR UPDATE OF namespace_id, id, source_sample_slot_namespace_id, source_sample_slot_id, source_sample_model_namespace_id, source_sample_model_id, source_sample_slot_role_id, weighed_with_slot_namespace_id, weighed_with_slot_id, weighed_with_model_namespace_id, weighed_with_model_id, weighed_with_slot_role_id, fragment_container_slot_namespace_id, fragment_container_slot_id, fragment_container_model_namespace_id, fragment_container_model_id, fragment_container_slot_role_id, fragment_placed_into_slot_namespace_id, fragment_placed_into_slot_id, fragment_placed_into_model_namespace_id, fragment_placed_into_model_id, fragment_placed_into_slot_role_id, fraction_slot_namespace_id, fraction_slot_id, fraction_model_namespace_id, fraction_model_id, fraction_slot_role_id, mass_kg, tolerance_percentage ON public.fractioning_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.check_fractioning_slots();
 CREATE CONSTRAINT TRIGGER fractioning_slot_cardinality AFTER UPDATE OF minimum_count, maximum_count ON public.procedure_template_slots
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW

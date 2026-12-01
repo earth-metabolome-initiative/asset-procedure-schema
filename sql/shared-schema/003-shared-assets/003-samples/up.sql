@@ -14,14 +14,20 @@
 
 -- Catalog of model definitions for assets that can be sampled from.
 CREATE TABLE sample_source_models (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable model identifier inherited from `physical_asset_models`.
-    id UUID PRIMARY KEY REFERENCES physical_asset_models (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES physical_asset_models (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (id, archived),
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    UNIQUE (namespace_id, id, archived),
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
 INSERT INTO table_names (id) VALUES ('sample_source_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -33,13 +39,14 @@ CREATE TRIGGER sample_source_models_path AFTER INSERT ON sample_source_models
 CREATE FUNCTION require_sample_source_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'sample_source_models'
-    ) AND NOT EXISTS (SELECT 1 FROM public.sample_source_models subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'sample_source_models'
+    ) AND NOT EXISTS (SELECT 1 FROM public.sample_source_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'sample_source_models'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -58,21 +65,30 @@ CREATE CONSTRAINT TRIGGER sample_source_models_kept AFTER DELETE ON sample_sourc
 
 -- Physical assets that can act as concrete sample sources.
 CREATE TABLE sample_sources (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable asset identifier inherited from `physical_assets`.
-    id UUID PRIMARY KEY REFERENCES physical_assets (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES physical_assets (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
+    -- Namespace of `sample_source_model_id`.
+    sample_source_model_namespace_id UUID NOT NULL,
     -- Source model instantiated by this physical source asset.
-    sample_source_model_id UUID NOT NULL REFERENCES sample_source_models (id),
-    FOREIGN KEY (id, sample_source_model_id) REFERENCES assets (id, model_id) ON DELETE CASCADE,
+    sample_source_model_id UUID NOT NULL,
+    FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id) REFERENCES sample_source_models (namespace_id, id),
+    FOREIGN KEY (namespace_id, id, sample_source_model_namespace_id, sample_source_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `sample_source_model_id`.
     sample_source_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (sample_source_model_id, sample_source_model_archived) REFERENCES sample_source_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_archived) REFERENCES sample_source_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX ON sample_sources (sample_source_model_id);
+CREATE INDEX ON sample_sources (sample_source_model_namespace_id, sample_source_model_id);
 INSERT INTO table_names (id) VALUES ('sample_sources');
 UPDATE table_names SET instance_table_name_id = 'sample_sources'
     WHERE id = 'sample_source_models';
@@ -85,13 +101,14 @@ CREATE TRIGGER sample_sources_path AFTER INSERT ON sample_sources
 CREATE FUNCTION require_sample_sources_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.assets root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'sample_sources'
-    ) AND NOT EXISTS (SELECT 1 FROM public.sample_sources subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'sample_sources'
+    ) AND NOT EXISTS (SELECT 1 FROM public.sample_sources subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'sample_sources'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -110,22 +127,31 @@ CREATE CONSTRAINT TRIGGER sample_sources_kept AFTER DELETE ON sample_sources
 
 -- Catalog of sample models and the source-model family they require.
 CREATE TABLE sample_models (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable model identifier inherited from `physical_asset_models`.
-    id UUID PRIMARY KEY REFERENCES physical_asset_models (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES physical_asset_models (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
+    -- Namespace of `sample_source_model_id`.
+    sample_source_model_namespace_id UUID NOT NULL,
     -- Source-model family that sample instances of this model must reference.
-    sample_source_model_id UUID NOT NULL REFERENCES sample_source_models (id),
-    UNIQUE (id, sample_source_model_id),
+    sample_source_model_id UUID NOT NULL,
+    FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id) REFERENCES sample_source_models (namespace_id, id),
+    UNIQUE (namespace_id, id, sample_source_model_namespace_id, sample_source_model_id),
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `sample_source_model_id`.
     sample_source_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (id, archived),
-    FOREIGN KEY (sample_source_model_id, sample_source_model_archived) REFERENCES sample_source_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    UNIQUE (namespace_id, id, archived),
+    FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_archived) REFERENCES sample_source_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX ON sample_models (sample_source_model_id);
+CREATE INDEX ON sample_models (sample_source_model_namespace_id, sample_source_model_id);
 INSERT INTO table_names (id) VALUES ('sample_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'sample_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
@@ -136,13 +162,14 @@ CREATE TRIGGER sample_models_path AFTER INSERT ON sample_models
 CREATE FUNCTION require_sample_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'sample_models'
-    ) AND NOT EXISTS (SELECT 1 FROM public.sample_models subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'sample_models'
+    ) AND NOT EXISTS (SELECT 1 FROM public.sample_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'sample_models'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -166,13 +193,13 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.sample_models child
-        JOIN public.asset_models model ON model.id = child.id
-        JOIN public.sample_models parent ON parent.id = model.parent_model_id
-        WHERE child.id = NEW.id
+        JOIN public.asset_models model ON model.namespace_id = child.namespace_id AND model.id = child.id
+        JOIN public.sample_models parent ON parent.namespace_id = model.parent_model_namespace_id AND parent.id = model.parent_model_id
+        WHERE child.namespace_id = NEW.namespace_id AND child.id = NEW.id
           AND NOT EXISTS (
               SELECT 1 FROM public.asset_model_ancestors family
-              WHERE family.descendant_model_id = child.sample_source_model_id
-                AND family.ancestor_model_id = parent.sample_source_model_id
+              WHERE family.descendant_model_namespace_id = child.sample_source_model_namespace_id AND family.descendant_model_id = child.sample_source_model_id
+                AND family.ancestor_model_namespace_id = parent.sample_source_model_namespace_id AND family.ancestor_model_id = parent.sample_source_model_id
           )
     ) THEN
         RAISE EXCEPTION 'sample model source family must descend from its parent family'
@@ -184,33 +211,44 @@ $$;
 ALTER FUNCTION check_sample_model_family() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION check_sample_model_family() FROM PUBLIC;
 GRANT SELECT ON sample_models TO aps_writer;
-CREATE CONSTRAINT TRIGGER sample_models_family AFTER INSERT OR UPDATE OF id, sample_source_model_id ON sample_models
+CREATE CONSTRAINT TRIGGER sample_models_family AFTER INSERT OR UPDATE OF namespace_id, id, sample_source_model_namespace_id, sample_source_model_id ON sample_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_sample_model_family();
 
 -- Physical samples with their model's required source family.
 CREATE TABLE samples (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable asset identifier inherited from `physical_assets`.
-    id UUID PRIMARY KEY REFERENCES physical_assets (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES physical_assets (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
+    -- Namespace of `sample_model_id`.
+    sample_model_namespace_id UUID NOT NULL,
     -- Sample model instantiated by this physical sample.
     sample_model_id UUID NOT NULL,
+    -- Namespace of `sample_source_model_id`.
+    sample_source_model_namespace_id UUID NOT NULL,
     -- Required source-model family of the sample model.
-    sample_source_model_id UUID NOT NULL REFERENCES sample_source_models (id),
-    FOREIGN KEY (id, sample_model_id) REFERENCES assets (id, model_id) ON DELETE CASCADE,
-    FOREIGN KEY (sample_model_id, sample_source_model_id) REFERENCES sample_models (id, sample_source_model_id),
+    sample_source_model_id UUID NOT NULL,
+    FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id) REFERENCES sample_source_models (namespace_id, id),
+    FOREIGN KEY (namespace_id, id, sample_model_namespace_id, sample_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
+    FOREIGN KEY (sample_model_namespace_id, sample_model_id, sample_source_model_namespace_id, sample_source_model_id) REFERENCES sample_models (namespace_id, id, sample_source_model_namespace_id, sample_source_model_id),
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `sample_model_id`.
     sample_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `sample_source_model_id`.
     sample_source_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (sample_model_id, sample_model_archived) REFERENCES sample_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (sample_source_model_id, sample_source_model_archived) REFERENCES sample_source_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (sample_model_namespace_id, sample_model_id, sample_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_archived) REFERENCES sample_source_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX ON samples (sample_model_id, sample_source_model_id);
-CREATE INDEX ON samples (sample_source_model_id);
+CREATE INDEX ON samples (sample_model_namespace_id, sample_model_id, sample_source_model_namespace_id, sample_source_model_id);
+CREATE INDEX ON samples (sample_source_model_namespace_id, sample_source_model_id);
 INSERT INTO table_names (id) VALUES ('samples');
 UPDATE table_names SET instance_table_name_id = 'samples'
     WHERE id = 'sample_models';
@@ -223,13 +261,14 @@ CREATE TRIGGER samples_path AFTER INSERT ON samples
 CREATE FUNCTION require_samples_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.assets root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'samples'
-    ) AND NOT EXISTS (SELECT 1 FROM public.samples subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'samples'
+    ) AND NOT EXISTS (SELECT 1 FROM public.samples subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'samples'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -250,73 +289,77 @@ GRANT SELECT, INSERT, DELETE ON sample_source_models TO app;
 ALTER TABLE sample_source_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sample_source_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY sample_source_models_select ON sample_source_models FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY sample_source_models_insert ON sample_source_models FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY sample_source_models_delete ON sample_source_models FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY sample_source_models_archived_insert ON sample_source_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY sample_source_models_archived_delete ON sample_source_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY sample_source_models_blocked ON sample_source_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON sample_sources TO app;
 ALTER TABLE sample_sources ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sample_sources FORCE ROW LEVEL SECURITY;
 CREATE POLICY sample_sources_select ON sample_sources FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY sample_sources_insert ON sample_sources FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND sample_source_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (sample_source_model_namespace_id, sample_source_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY sample_sources_delete ON sample_sources FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY sample_sources_archived_insert ON sample_sources AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT sample_source_model_archived);
 CREATE POLICY sample_sources_archived_delete ON sample_sources AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY sample_sources_blocked ON sample_sources AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON sample_models TO app;
 ALTER TABLE sample_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sample_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY sample_models_select ON sample_models FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY sample_models_insert ON sample_models FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND sample_source_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (sample_source_model_namespace_id, sample_source_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY sample_models_delete ON sample_models FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY sample_models_archived_insert ON sample_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT sample_source_model_archived);
 CREATE POLICY sample_models_archived_delete ON sample_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY sample_models_blocked ON sample_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON samples TO app;
 ALTER TABLE samples ENABLE ROW LEVEL SECURITY;
 ALTER TABLE samples FORCE ROW LEVEL SECURITY;
 CREATE POLICY samples_select ON samples FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY samples_insert ON samples FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND sample_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role))
-        AND sample_source_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (sample_model_namespace_id, sample_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+        AND (sample_source_model_namespace_id, sample_source_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY samples_delete ON samples FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY samples_archived_insert ON samples AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT sample_model_archived AND NOT sample_source_model_archived);
 CREATE POLICY samples_archived_delete ON samples AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY samples_blocked ON samples AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER sample_source_models_audit AFTER INSERT OR DELETE ON sample_source_models

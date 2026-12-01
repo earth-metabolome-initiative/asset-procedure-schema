@@ -9,8 +9,7 @@ pg2sqlite = { git = "https://github.com/connetto-rs/pg2sqlite", rev = "e86e144b2
   "diesel",
   "sqlitegis",
 ] }
-sql-traits = { git = "https://github.com/connetto-rs/sql-traits", branch = "main" }
-sqlparser.workspace = true
+connetto-schema-lint = { git = "https://github.com/connetto-rs/connetto-schema", rev = "131882baa0ed02e2d8e6cda69ff52086545fd5c2" }
 sqlitegis = { workspace = true, features = ["diesel-sqlite", "bundled-sqlite"] }
 serde.workspace = true
 serde_json.workspace = true
@@ -20,10 +19,9 @@ diesel = { workspace = true, features = [
   "sqlite",
   "returning_clauses_for_sqlite_3_35",
 ] }
-aps-grantees.workspace = true
+aps-organizations.workspace = true
 aps-resources.workspace = true
 aps-physical_asset_models.workspace = true
-aps-authz-grantee_kind.workspace = true
 aps-authz-membership_state.workspace = true
 aps-authz-resource_kind.workspace = true
 aps-authz-role.workspace = true

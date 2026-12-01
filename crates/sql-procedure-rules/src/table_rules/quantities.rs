@@ -4,8 +4,8 @@ declare_rule!(
     QuantityUnits,
     "Typed subtype columns use `DOUBLE PRECISION` exactly for the unit suffixes `_kg`, `_l`, `_k`, `_s`, `_pa`, `_hz`, `_rpm` and `_percentage`, excluding integer counts such as `bead_count`.",
     "quantity_units",
-    "CREATE TABLE procedures (id INT PRIMARY KEY); CREATE TABLE typed (id INT PRIMARY KEY REFERENCES procedures(id), mass_kg REAL);",
-    "CREATE TABLE procedures (id INT PRIMARY KEY); CREATE TABLE typed (id INT PRIMARY KEY REFERENCES procedures(id), mass_kg DOUBLE PRECISION, bead_count SMALLINT);"
+    "CREATE TABLE procedures (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id)); CREATE TABLE typed (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedures(namespace_id, id), mass_kg REAL);",
+    "CREATE TABLE procedures (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id)); CREATE TABLE typed (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedures(namespace_id, id), mass_kg DOUBLE PRECISION, bead_count SMALLINT);"
 );
 
 impl<DB: DatabaseLike> TableRule for QuantityUnits<DB> {

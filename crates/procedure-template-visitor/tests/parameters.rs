@@ -1,7 +1,9 @@
 //! The parameters a template declares and the values its parent's steps fix
 //! for them, as the template graph loads them.
 
-use aps_procedures::{procedure_template_parameters, procedure_template_step_parameters};
+use aps_procedure_template_parameters::{
+    procedure_template_parameters, procedure_template_step_parameters,
+};
 use aps_resources::{procedure_template_steps, procedure_templates};
 use aps_test_utils::{Replica, Tenant};
 use aps_traits::{ProcedureTemplateNode, ProcedureTemplateStepNode, SlotRole};
@@ -15,22 +17,28 @@ fn blob(id: Uuid) -> String {
     format!("x'{}'", id.to_string().replace('-', ""))
 }
 
-/// Inserts into template `template` of `tenant` the parameter `id` named
-/// `name`, with its kind columns given as SQL literals.
+/// Inserts into template `template` of `tenant` the parameter `id`, in the
+/// tenant's namespace, named `name`, with its kind columns given as SQL
+/// literals.
 fn parameter(
     tenant: &Tenant,
-    template: Uuid,
+    template: (Uuid, Uuid),
     id: Uuid,
     name: &str,
     kind: &str,
     conn: &mut SqliteConnection,
 ) -> QueryResult<()> {
-    let (organization, template, id) = (blob(tenant.organization()), blob(template), blob(id));
+    let organization = tenant.organization();
+    let (namespace, organization_namespace, organization) =
+        (blob(tenant.namespace()), blob(organization.namespace_id), blob(organization.id));
+    let (template_namespace, template, id) = (blob(template.0), blob(template.1), blob(id));
     conn.batch_execute(&format!(
         "INSERT INTO procedure_template_parameters
-            (id, organization_id, procedure_template_id, name, value_kind_id, quantity_kind_id, default_number,
-            minimum_number, maximum_number)
-            VALUES ({id}, {organization}, {template}, '{name}', {kind});"
+            (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id,
+            procedure_template_id, name, value_kind_id, quantity_kind_id, default_number, minimum_number,
+            maximum_number)
+            VALUES ({namespace}, {id}, {organization_namespace}, {organization}, {template_namespace}, {template},
+            '{name}', {kind});"
     ))
 }
 
@@ -44,32 +52,45 @@ fn the_graph_loads_template_parameters_and_the_values_steps_fix() {
         .write(|conn| {
             let pizza = tenant.asset_model("Pizza", None, conn);
             let bake = tenant.procedure_template("Bake", conn);
-            let baked = bake.slot("pizza", &pizza, SlotRole::Input, 1, Some(1), conn).unwrap();
-            let bake_id = bake.get_column::<procedure_templates::id>();
+            let namespace = tenant.namespace();
+            let baked =
+                bake.slot(namespace, "pizza", &pizza, SlotRole::Input, 1, Some(1), conn).unwrap();
+            let bake_key = (
+                bake.get_column::<procedure_templates::namespace_id>(),
+                bake.get_column::<procedure_templates::id>(),
+            );
             parameter(
                 &tenant,
-                bake_id,
+                bake_key,
                 temperature,
                 "temperature",
                 "'number', 'temperature', 480.0, 300.0, 600.0",
                 conn,
             )?;
-            parameter(&tenant, bake_id, minutes, "minutes", "'number', 'duration', NULL, 0.0, NULL", conn)?;
+            parameter(&tenant, bake_key, minutes, "minutes", "'number', 'duration', NULL, 0.0, NULL", conn)?;
             bake.publish(conn)?;
             let make = tenant.procedure_template("Make a pizza", conn);
-            let made = make.slot("pizza", &pizza, SlotRole::Input, 1, Some(1), conn).unwrap();
-            let step = make.step(&bake, "bake", 0, conn).unwrap();
+            let made =
+                make.slot(namespace, "pizza", &pizza, SlotRole::Input, 1, Some(1), conn).unwrap();
+            let step = make.step(namespace, &bake, "bake", 0, conn).unwrap();
             step.bind(&baked, &made, conn).unwrap();
-            let (organization, make_id) =
-                (blob(tenant.organization()), blob(make.get_column::<procedure_templates::id>()));
+            let organization = tenant.organization();
             conn.batch_execute(&format!(
                 "INSERT INTO procedure_template_step_parameters
-                    (step_id, parameter_id, parent_template_id, child_template_id, value_kind_id, organization_id,
-                    number_value)
-                    VALUES ({}, {}, {make_id}, {}, 'number', {organization}, 500.0);",
+                    (step_namespace_id, step_id, parameter_namespace_id, parameter_id, parent_template_namespace_id,
+                    parent_template_id, child_template_namespace_id, child_template_id, value_kind_id,
+                    organization_namespace_id, organization_id, number_value)
+                    VALUES ({}, {}, {}, {}, {}, {}, {}, {}, 'number', {}, {}, 500.0);",
+                blob(step.get_column::<procedure_template_steps::namespace_id>()),
                 blob(step.get_column::<procedure_template_steps::id>()),
+                blob(namespace),
                 blob(temperature),
-                blob(bake_id),
+                blob(make.get_column::<procedure_templates::namespace_id>()),
+                blob(make.get_column::<procedure_templates::id>()),
+                blob(bake_key.0),
+                blob(bake_key.1),
+                blob(organization.namespace_id),
+                blob(organization.id),
             ))?;
             ProcedureTemplateGraph::new(&make, conn)
         })

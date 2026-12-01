@@ -1,11 +1,10 @@
-//! Values and columns the generated `TypedRows` trait of the `aps` crate
-//! takes, so a runner writes and reads the rows of any typed procedure,
-//! template or asset table it knows only by `table_name_id`.
+//! Values and errors of the generated `TypedRows` trait of the `aps` crate,
+//! so a runner writes and reads the rows of any typed procedure, template or
+//! asset table it knows only by `table_name_id`.
 
 use std::convert::Infallible;
 
 use diesel_builders::{BuilderError, EitherValidationError, IncompleteBuilderError};
-use rosetta_utc::TimestampUTC;
 use rosetta_uuid::Uuid;
 use sqlitegis::diesel::GeographyValue;
 use validation_errors::ValidationError;
@@ -95,62 +94,6 @@ pub fn column_value<T: ColumnValueType>(
     T::from_column_value(value).map_err(|value| {
         TypedRowError::ColumnType { table, column, expected: T::SQL_TYPE, given: value.sql_type() }
     })
-}
-
-/// The columns of `procedures` a typed procedure row is inserted with.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProcedureColumns {
-    /// Identifier of the procedure.
-    pub id: Uuid,
-    /// Organization holding the procedure.
-    pub organization_id: Uuid,
-    /// Project holding the procedure.
-    pub project_id: Uuid,
-    /// User creating the procedure.
-    pub created_by_id: Uuid,
-    /// Template the procedure executes.
-    pub procedure_template_id: Uuid,
-    /// Status of the procedure.
-    pub status_id: String,
-    /// Procedure running the step this procedure executes.
-    pub parent_procedure_id: Option<Uuid>,
-    /// Template of the parent procedure.
-    pub parent_template_id: Option<Uuid>,
-    /// Step of the parent template this procedure executes.
-    pub step_id: Option<Uuid>,
-    /// Root of the procedure tree.
-    pub root_procedure_id: Uuid,
-    /// Procedure asset this procedure repeats the step for.
-    pub repeat_procedure_asset_id: Option<Uuid>,
-    /// When the procedure is planned for.
-    pub planned_for: Option<TimestampUTC>,
-    /// When the procedure started.
-    pub started_at: Option<TimestampUTC>,
-    /// When the procedure ended.
-    pub ended_at: Option<TimestampUTC>,
-    /// User performing the procedure.
-    pub performed_by_id: Option<Uuid>,
-    /// Note on the procedure.
-    pub note: Option<String>,
-}
-
-/// The columns of `assets` a produced asset row is inserted with.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AssetColumns {
-    /// Identifier of the asset.
-    pub id: Uuid,
-    /// Organization holding the asset.
-    pub organization_id: Uuid,
-    /// Project holding the asset.
-    pub project_id: Uuid,
-    /// User creating the asset.
-    pub created_by_id: Uuid,
-    /// Model the asset instantiates.
-    pub model_id: Uuid,
-    /// Name of the asset, unique in its project.
-    pub name: String,
-    /// Description of the asset.
-    pub description: Option<String>,
 }
 
 /// Why a typed row could not be written or read.

@@ -61,7 +61,7 @@ impl<'graph> GuidedProcedurePseudocode<'graph> {
             .replace(' ', "_");
         let mut writer = Writer { error_type, code: String::new() };
         writer.line(format_args!(
-            "let {root} = GuidedProcedure::new(&graph, organization, project, author, conn)"
+            "let {root} = GuidedProcedure::new(&graph, namespace, organization, project, author, conn)"
         ));
         let Ok(()) = self.graph.accept(&mut writer);
         writer.line(format_args!("    .finish()?;"));
@@ -111,9 +111,7 @@ impl<'graph> Visitor<'graph> for Writer<'_> {
                 if step.step().get_column::<procedure_template_steps::optional>() {
                     self.line(format_args!("    // optional, `.skip(ended_at, note)` passes it"));
                 }
-                if let Some(repeat_slot) =
-                    step.step().get_column::<procedure_template_steps::repeat_slot_id>()
-                {
+                if let Some(repeat_slot) = step.repeat_slot() {
                     let repeat_slot = graph
                         .parent_of(step)
                         .slot(repeat_slot)

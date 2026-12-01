@@ -19,15 +19,21 @@
 
 -- Model catalog for phone-capable devices. A row exists only when the same model identity is valid as both a camera model and a geopositioning device model.
 CREATE TABLE phone_device_models (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable model identifier shared with parent camera/geopositioning models.
-    id UUID PRIMARY KEY REFERENCES camera_models (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES camera_models (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
     CONSTRAINT phone_device_models_geopositioning
-    FOREIGN KEY (id) REFERENCES geopositioning_device_models (id) ON DELETE CASCADE,
+    FOREIGN KEY (namespace_id, id) REFERENCES geopositioning_device_models (namespace_id, id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
 INSERT INTO table_names (id) VALUES ('phone_device_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -39,13 +45,14 @@ CREATE TRIGGER phone_device_models_path AFTER INSERT ON phone_device_models
 CREATE FUNCTION require_phone_device_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'phone_device_models'
-    ) AND NOT EXISTS (SELECT 1 FROM public.phone_device_models subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'phone_device_models'
+    ) AND NOT EXISTS (SELECT 1 FROM public.phone_device_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'phone_device_models'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -64,14 +71,20 @@ CREATE CONSTRAINT TRIGGER phone_device_models_kept AFTER DELETE ON phone_device_
 
 -- Commercial phone model catalog. This table is an id-only DAG bridge over commercial camera and commercial geopositioning models, so each row must satisfy both commercial ancestries.
 CREATE TABLE commercial_phone_device_models (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable commercial model identifier shared with both commercial parent models.
-    id UUID PRIMARY KEY REFERENCES commercial_camera_models (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES commercial_camera_models (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    FOREIGN KEY (id) REFERENCES commercial_geopositioning_device_models (id) ON DELETE CASCADE,
+    FOREIGN KEY (namespace_id, id) REFERENCES commercial_geopositioning_device_models (namespace_id, id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
 INSERT INTO table_names (id) VALUES ('commercial_phone_device_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -83,13 +96,14 @@ CREATE TRIGGER commercial_phone_device_models_path AFTER INSERT ON commercial_ph
 CREATE FUNCTION require_commercial_phone_device_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'commercial_phone_device_models'
-    ) AND NOT EXISTS (SELECT 1 FROM public.commercial_phone_device_models subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_phone_device_models'
+    ) AND NOT EXISTS (SELECT 1 FROM public.commercial_phone_device_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_phone_device_models'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -108,16 +122,22 @@ CREATE CONSTRAINT TRIGGER commercial_phone_device_models_kept AFTER DELETE ON co
 
 -- Commercial lot catalog for phone devices. A row exists only when the same lot identity is valid as both a commercial camera lot and a commercial geopositioning-device lot.
 CREATE TABLE commercial_phone_device_lots (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable lot identifier shared with both commercial parent lot tables.
-    id UUID PRIMARY KEY REFERENCES commercial_camera_lots (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES commercial_camera_lots (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
     CONSTRAINT commercial_phone_device_lots_geopositioning
-    FOREIGN KEY (id) REFERENCES commercial_geopositioning_device_lots (id) ON DELETE CASCADE,
+    FOREIGN KEY (namespace_id, id) REFERENCES commercial_geopositioning_device_lots (namespace_id, id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (id, archived),
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    UNIQUE (namespace_id, id, archived),
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
 INSERT INTO table_names (id) VALUES ('commercial_phone_device_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -131,13 +151,14 @@ CREATE TRIGGER commercial_phone_device_lots_path AFTER INSERT ON commercial_phon
 CREATE FUNCTION require_commercial_phone_device_lots_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'commercial_phone_device_lots'
-    ) AND NOT EXISTS (SELECT 1 FROM public.commercial_phone_device_lots subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_phone_device_lots'
+    ) AND NOT EXISTS (SELECT 1 FROM public.commercial_phone_device_lots subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_phone_device_lots'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -156,23 +177,32 @@ CREATE CONSTRAINT TRIGGER commercial_phone_device_lots_kept AFTER DELETE ON comm
 
 -- Physical phone devices tracked in inventory and procedure execution. A row exists only when the same physical asset identity is valid as both a camera and a geopositioning device.
 CREATE TABLE phone_devices (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Stable device identifier shared with parent camera/geopositioning devices.
-    id UUID PRIMARY KEY REFERENCES cameras (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES cameras (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing this resource.
     organization_id UUID NOT NULL,
+    -- Namespace of `commercial_phone_device_lot_id`.
+    commercial_phone_device_lot_namespace_id UUID NOT NULL,
     -- Commercial lot model instantiated by this physical asset.
-    commercial_phone_device_lot_id UUID NOT NULL REFERENCES commercial_phone_device_lots (id),
+    commercial_phone_device_lot_id UUID NOT NULL,
+    FOREIGN KEY (commercial_phone_device_lot_namespace_id, commercial_phone_device_lot_id) REFERENCES commercial_phone_device_lots (namespace_id, id),
     CONSTRAINT phone_devices_geopositioning
-    FOREIGN KEY (id) REFERENCES geopositioning_devices (id) ON DELETE CASCADE,
-    FOREIGN KEY (id, commercial_phone_device_lot_id) REFERENCES assets (id, model_id) ON DELETE CASCADE,
+    FOREIGN KEY (namespace_id, id) REFERENCES geopositioning_devices (namespace_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (namespace_id, id, commercial_phone_device_lot_namespace_id, commercial_phone_device_lot_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `commercial_phone_device_lot_id`.
     commercial_phone_device_lot_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (commercial_phone_device_lot_id, commercial_phone_device_lot_archived) REFERENCES commercial_phone_device_lots (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (commercial_phone_device_lot_namespace_id, commercial_phone_device_lot_id, commercial_phone_device_lot_archived) REFERENCES commercial_phone_device_lots (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX ON phone_devices (commercial_phone_device_lot_id);
+CREATE INDEX ON phone_devices (commercial_phone_device_lot_namespace_id, commercial_phone_device_lot_id);
 INSERT INTO table_names (id) VALUES ('phone_devices');
 UPDATE table_names SET instance_table_name_id = 'phone_devices'
     WHERE id = 'commercial_phone_device_lots';
@@ -185,13 +215,14 @@ CREATE TRIGGER phone_devices_path AFTER INSERT ON phone_devices
 CREATE FUNCTION require_phone_devices_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.assets root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'phone_devices'
-    ) AND NOT EXISTS (SELECT 1 FROM public.phone_devices subtype WHERE subtype.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'phone_devices'
+    ) AND NOT EXISTS (SELECT 1 FROM public.phone_devices subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'phone_devices'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -212,70 +243,74 @@ GRANT SELECT, INSERT, DELETE ON phone_device_models TO app;
 ALTER TABLE phone_device_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE phone_device_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY phone_device_models_select ON phone_device_models FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY phone_device_models_insert ON phone_device_models FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY phone_device_models_delete ON phone_device_models FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY phone_device_models_archived_insert ON phone_device_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY phone_device_models_archived_delete ON phone_device_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY phone_device_models_blocked ON phone_device_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON commercial_phone_device_models TO app;
 ALTER TABLE commercial_phone_device_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_phone_device_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_phone_device_models_select ON commercial_phone_device_models FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_phone_device_models_insert ON commercial_phone_device_models FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY commercial_phone_device_models_delete ON commercial_phone_device_models FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_phone_device_models_archived_insert ON commercial_phone_device_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY commercial_phone_device_models_archived_delete ON commercial_phone_device_models AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY commercial_phone_device_models_blocked ON commercial_phone_device_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON commercial_phone_device_lots TO app;
 ALTER TABLE commercial_phone_device_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_phone_device_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_phone_device_lots_select ON commercial_phone_device_lots FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY commercial_phone_device_lots_insert ON commercial_phone_device_lots FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY commercial_phone_device_lots_delete ON commercial_phone_device_lots FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_phone_device_lots_archived_insert ON commercial_phone_device_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY commercial_phone_device_lots_archived_delete ON commercial_phone_device_lots AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY commercial_phone_device_lots_blocked ON commercial_phone_device_lots AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON phone_devices TO app;
 ALTER TABLE phone_devices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE phone_devices FORCE ROW LEVEL SECURITY;
 CREATE POLICY phone_devices_select ON phone_devices FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY phone_devices_insert ON phone_devices FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND commercial_phone_device_lot_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (commercial_phone_device_lot_namespace_id, commercial_phone_device_lot_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY phone_devices_delete ON phone_devices FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY phone_devices_archived_insert ON phone_devices AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_phone_device_lot_archived);
 CREATE POLICY phone_devices_archived_delete ON phone_devices AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY phone_devices_blocked ON phone_devices AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER phone_device_models_audit AFTER INSERT OR DELETE ON phone_device_models

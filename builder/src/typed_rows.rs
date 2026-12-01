@@ -1,6 +1,7 @@
 //! The `TypedRows` trait of the sink crate, which writes and reads the rows of
 //! the typed procedure, template and asset tables a runner knows only by
-//! `table_name_id`.
+//! `table_name_id`, with the `ProcedureColumns` and `AssetColumns` it inserts
+//! rows from, whose identities are the key structs of the tables they name.
 
 use proc_macro2::{Ident, TokenStream};
 use quote::{format_ident, quote};
@@ -14,10 +15,111 @@ use crate::shape::{self, SqlType};
 
 /// Root of the asset tables.
 const ASSETS_TABLE_NAME: &str = "assets";
+/// Root of the asset model tables.
+const ASSET_MODELS_TABLE_NAME: &str = "asset_models";
 /// Root of every table with a row in `resources`.
 const RESOURCES_TABLE_NAME: &str = "resources";
+/// Organizations holding resources.
+const ORGANIZATIONS_TABLE_NAME: &str = "organizations";
 /// Root of the procedure tables.
 const PROCEDURES_TABLE_NAME: &str = "procedures";
+/// Root of the procedure template tables.
+const PROCEDURE_TEMPLATES_TABLE_NAME: &str = "procedure_templates";
+/// Steps of the procedure templates.
+const PROCEDURE_TEMPLATE_STEPS_TABLE_NAME: &str = "procedure_template_steps";
+/// Assets bound to the slots of procedures.
+const PROCEDURE_ASSETS_TABLE_NAME: &str = "procedure_assets";
+
+/// The paths, in the sink crate, of the key structs `ProcedureColumns` and
+/// `AssetColumns` hold.
+struct Keys {
+    /// Key of `resources`, which a project is.
+    resource: TokenStream,
+    /// Key of `organizations`.
+    organization: TokenStream,
+    /// Key of `procedures`.
+    procedure: TokenStream,
+    /// Key of `procedure_templates`.
+    procedure_template: TokenStream,
+    /// Key of `procedure_template_steps`.
+    procedure_template_step: TokenStream,
+    /// Key of `procedure_assets`.
+    procedure_asset: TokenStream,
+    /// Key of `assets`.
+    asset: TokenStream,
+    /// Key of `asset_models`.
+    asset_model: TokenStream,
+}
+
+impl Keys {
+    /// The key structs of the tables of `database`, as the crates of
+    /// `workspace` hold them.
+    fn of(database: &ParserDB, workspace: &Workspace) -> Result<Self, synql::Error> {
+        let path = |name: &str| -> Result<TokenStream, synql::Error> {
+            let table = shape::named(database, name)?;
+            let crate_ident = table.crate_ident(workspace);
+            let key_ident = format_ident!("{}Key", table.table_singular_camel_name());
+            Ok(quote! { crate::#crate_ident::#key_ident })
+        };
+        Ok(Self {
+            resource: path(RESOURCES_TABLE_NAME)?,
+            organization: path(ORGANIZATIONS_TABLE_NAME)?,
+            procedure: path(PROCEDURES_TABLE_NAME)?,
+            procedure_template: path(PROCEDURE_TEMPLATES_TABLE_NAME)?,
+            procedure_template_step: path(PROCEDURE_TEMPLATE_STEPS_TABLE_NAME)?,
+            procedure_asset: path(PROCEDURE_ASSETS_TABLE_NAME)?,
+            asset: path(ASSETS_TABLE_NAME)?,
+            asset_model: path(ASSET_MODELS_TABLE_NAME)?,
+        })
+    }
+}
+
+/// How a key is held where a pair of columns is written from it.
+#[derive(Clone, Copy)]
+enum Held {
+    /// A key the columns take as they are.
+    Required,
+    /// A key the nullable columns take wrapped in `Some`.
+    Wrapped,
+    /// An `Option` of a key, which the nullable columns take field by field.
+    Optional,
+}
+
+/// The setters of the columns `<prefix>namespace_id` and `<prefix>id` of the
+/// table module `table_module` from the key `key`.
+fn pair_setters(
+    table_module: &TokenStream,
+    prefix: &str,
+    key: &TokenStream,
+    held: Held,
+) -> TokenStream {
+    let namespace = format_ident!("{prefix}namespace_id");
+    let id = format_ident!("{prefix}id");
+    let (namespace_value, id_value) = match held {
+        Held::Required => (quote! { #key.namespace_id }, quote! { #key.id }),
+        Held::Wrapped => (quote! { Some(#key.namespace_id) }, quote! { Some(#key.id) }),
+        Held::Optional => {
+            (
+                quote! { #key.as_ref().map(|key| key.namespace_id) },
+                quote! { #key.as_ref().map(|key| key.id) },
+            )
+        }
+    };
+    quote! {
+        .set_column::<#table_module::#namespace>(#namespace_value)
+        .set_column::<#table_module::#id>(#id_value)
+    }
+}
+
+/// The field of a key struct the column named `name` holds, when it is one
+/// half of a pair.
+fn key_field(name: &str) -> TokenStream {
+    if name.ends_with("namespace_id") {
+        quote! { namespace_id }
+    } else {
+        quote! { id }
+    }
+}
 
 /// A shaped column the generated code reads or writes as a
 /// `procedure_like::rows::ColumnValue`.
@@ -112,25 +214,58 @@ fn converted(table_name: &str, column: &ValueColumn, value: &TokenStream) -> Tok
     }
 }
 
-/// The setters of the `procedures` and ancestor columns `ProcedureColumns`
+/// The setters of the `resources` and `procedures` columns `ProcedureColumns`
 /// fills, as a chain on a builder of a typed procedure table named
 /// `table_name`.
 fn procedure_setters(table_name: &str) -> TokenStream {
+    let resources = quote! { crate::resources };
+    let procedures = quote! { crate::procedures };
+    let key = quote! { columns.key };
+    let organization = quote! { columns.organization };
+    let project = quote! { columns.project };
+    let pairs = [
+        pair_setters(&resources, "", &key, Held::Required),
+        pair_setters(&resources, "organization_", &organization, Held::Required),
+        pair_setters(&resources, "parent_", &project, Held::Wrapped),
+        pair_setters(&procedures, "organization_", &organization, Held::Required),
+        pair_setters(&procedures, "project_", &project, Held::Required),
+        pair_setters(
+            &procedures,
+            "procedure_template_",
+            &quote! { columns.procedure_template },
+            Held::Required,
+        ),
+        pair_setters(
+            &procedures,
+            "parent_procedure_",
+            &quote! { columns.parent_procedure },
+            Held::Optional,
+        ),
+        pair_setters(
+            &procedures,
+            "parent_template_",
+            &quote! { columns.parent_template },
+            Held::Optional,
+        ),
+        pair_setters(&procedures, "step_", &quote! { columns.step }, Held::Optional),
+        pair_setters(
+            &procedures,
+            "root_procedure_",
+            &quote! { columns.root_procedure },
+            Held::Required,
+        ),
+        pair_setters(
+            &procedures,
+            "repeat_procedure_asset_",
+            &quote! { columns.repeat_procedure_asset },
+            Held::Optional,
+        ),
+    ];
     quote! {
-        .set_column::<crate::resources::id>(columns.id)
-        .set_column::<crate::resources::organization_id>(columns.organization_id)
-        .set_column::<crate::resources::parent_id>(Some(columns.project_id))
+        #(#pairs)*
         .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id))
-        .set_column::<crate::procedures::organization_id>(columns.organization_id)
-        .set_column::<crate::procedures::project_id>(columns.project_id)
         .set_column::<crate::procedures::table_name_id>(#table_name.to_owned())
-        .set_column::<crate::procedures::procedure_template_id>(columns.procedure_template_id)
         .set_column::<crate::procedures::status_id>(columns.status_id.clone())
-        .set_column::<crate::procedures::parent_procedure_id>(columns.parent_procedure_id)
-        .set_column::<crate::procedures::parent_template_id>(columns.parent_template_id)
-        .set_column::<crate::procedures::step_id>(columns.step_id)
-        .set_column::<crate::procedures::root_procedure_id>(columns.root_procedure_id)
-        .set_column::<crate::procedures::repeat_procedure_asset_id>(columns.repeat_procedure_asset_id)
         .set_column::<crate::procedures::planned_for>(columns.planned_for)
         .set_column::<crate::procedures::performed_by_id>(columns.performed_by_id)
         .try_set_column::<crate::procedures::started_at>(columns.started_at)?
@@ -139,24 +274,27 @@ fn procedure_setters(table_name: &str) -> TokenStream {
     }
 }
 
-/// Whether `column` of `level` is paired with `assets.model_id` by a key
-/// into `assets`.
-fn names_asset_model(
+/// The field of `AssetColumns::model` that `column` of `level` holds, when a
+/// key into `assets` pairs it with `assets.model_namespace_id` or
+/// `assets.model_id`.
+fn asset_model_field(
     level: &CreateTable,
     column: &<ParserDB as DatabaseLike>::Column,
     database: &ParserDB,
-) -> Result<bool, synql::Error> {
+) -> Result<Option<TokenStream>, synql::Error> {
     for key in column.foreign_keys(database)? {
-        if key.referenced_table(database)?.table_name() == ASSETS_TABLE_NAME
-            && key
-                .referenced_column_for_host_column(database, column)?
-                .is_some_and(|referenced| referenced.column_name() == "model_id")
-            && key.host_table(database) == level
+        if key.host_table(database) != level
+            || key.referenced_table(database)?.table_name() != ASSETS_TABLE_NAME
         {
-            return Ok(true);
+            continue;
+        }
+        if let Some(referenced) = key.referenced_column_for_host_column(database, column)?
+            && matches!(referenced.column_name(), "model_namespace_id" | "model_id")
+        {
+            return Ok(Some(key_field(referenced.column_name())));
         }
     }
-    Ok(false)
+    Ok(None)
 }
 
 /// The asset table named by an asset model shape, with the setters of the
@@ -179,14 +317,20 @@ fn asset_table<'db>(
             }
             let ident = column.column_snake_ident();
             let path = quote! { #level_module::#ident };
-            let setter = match column.column_name() {
-                "id" if level_name == RESOURCES_TABLE_NAME => {
-                    quote! { .set_column::<#path>(columns.id) }
+            let name = column.column_name();
+            let field = key_field(name);
+            let setter = match name {
+                "namespace_id" | "id" if level_name == RESOURCES_TABLE_NAME => {
+                    quote! { .set_column::<#path>(columns.key.#field) }
                 }
-                "organization_id" => quote! { .set_column::<#path>(columns.organization_id) },
-                "project_id" => quote! { .set_column::<#path>(columns.project_id) },
-                "parent_id" if level_name == RESOURCES_TABLE_NAME => {
-                    quote! { .set_column::<#path>(Some(columns.project_id)) }
+                "organization_namespace_id" | "organization_id" => {
+                    quote! { .set_column::<#path>(columns.organization.#field) }
+                }
+                "project_namespace_id" | "project_id" => {
+                    quote! { .set_column::<#path>(columns.project.#field) }
+                }
+                "parent_namespace_id" | "parent_id" if level_name == RESOURCES_TABLE_NAME => {
+                    quote! { .set_column::<#path>(Some(columns.project.#field)) }
                 }
                 "created_by_id" if level_name == RESOURCES_TABLE_NAME => {
                     quote! { .set_column::<#path>(Some(columns.created_by_id)) }
@@ -194,8 +338,8 @@ fn asset_table<'db>(
                 "table_name_id" if level_name == ASSETS_TABLE_NAME => {
                     quote! { .set_column::<#path>(#table_name.to_owned()) }
                 }
-                "model_id" if level_name == ASSETS_TABLE_NAME => {
-                    quote! { .set_column::<#path>(columns.model_id) }
+                "model_namespace_id" | "model_id" if level_name == ASSETS_TABLE_NAME => {
+                    quote! { .set_column::<#path>(columns.model.#field) }
                 }
                 "name" if level_name == ASSETS_TABLE_NAME => {
                     quote! { .try_set_column::<#path>(columns.name.clone())? }
@@ -203,10 +347,12 @@ fn asset_table<'db>(
                 "description" if level_name == ASSETS_TABLE_NAME => {
                     quote! { .try_set_column::<#path>(columns.description.clone())? }
                 }
-                _ if names_asset_model(level, column, database)? => {
-                    quote! { .set_column::<#path>(columns.model_id) }
+                _ => {
+                    match asset_model_field(level, column, database)? {
+                        Some(field) => quote! { .set_column::<#path>(columns.model.#field) },
+                        None => continue,
+                    }
                 }
-                _ => continue,
             };
             setters.push(setter);
         }
@@ -216,7 +362,9 @@ fn asset_table<'db>(
         let column = table
             .column(name, database, IdentifierCase::AsWritten)?
             .unwrap_or_else(|| panic!("`{table_name}` has no column `{name}`"));
-        if name == "organization_id" || names_asset_model(table, column, database)? {
+        if matches!(name.as_str(), "organization_namespace_id" | "organization_id")
+            || asset_model_field(table, column, database)?.is_some()
+        {
             continue;
         }
         values.push(ValueColumn::of(table, name, *sql_type, database)?);
@@ -241,10 +389,15 @@ fn procedure_copy_setters(
             let Some(referenced) = key.referenced_column_for_host_column(database, column)? else {
                 continue;
             };
+            let field = key_field(referenced.column_name());
             let value = match referenced.column_name() {
-                "id" | "status_id" => continue,
-                "organization_id" => quote! { columns.organization_id },
-                "procedure_template_id" => quote! { columns.procedure_template_id },
+                "namespace_id" | "id" | "status_id" => continue,
+                "organization_namespace_id" | "organization_id" => {
+                    quote! { columns.organization.#field }
+                }
+                "procedure_template_namespace_id" | "procedure_template_id" => {
+                    quote! { columns.procedure_template.#field }
+                }
                 other => {
                     panic!(
                         "`{}` copies `procedures.{other}`, which `ProcedureColumns` does not hold",
@@ -320,8 +473,14 @@ fn set_measurements_arm(procedure: &ShapedTable<'_>) -> TokenStream {
                 let value = value.clone();
                 let value = #converted;
                 ::diesel::RunQueryDsl::execute(
-                    ::diesel::update(#table_module::table.filter(#table_module::id.eq(id)))
-                        .set(#table_module::#ident.eq(value)),
+                    ::diesel::update(
+                        #table_module::table.filter(
+                            #table_module::namespace_id
+                                .eq(key.namespace_id)
+                                .and(#table_module::id.eq(key.id)),
+                        ),
+                    )
+                    .set(#table_module::#ident.eq(value)),
                     self,
                 )?;
             }
@@ -353,7 +512,10 @@ fn typed_values_arm(shaped: &ShapedTable<'_>) -> TokenStream {
         }
     });
     let load = quote! {
-        <(#table_module::id,) as ::diesel_builders::LoadFirst<C>>::load_first((id,), self)?
+        <(#table_module::namespace_id, (#table_module::id,)) as ::diesel_builders::LoadFirst<C>>::load_first(
+            (key.namespace_id, (key.id,)),
+            self,
+        )?
     };
     if shaped.columns.is_empty() {
         return quote! {
@@ -420,8 +582,9 @@ fn insert_asset_arm(asset: &AssetTable<'_>) -> TokenStream {
     }
 }
 
-/// The `TypedRows` trait over `tables` and its implementation for every
-/// connection that writes and reads all of their rows.
+/// The `ProcedureColumns` and `AssetColumns` structs, and the `TypedRows`
+/// trait over `tables` with its implementation for every connection that
+/// writes and reads all of their rows.
 ///
 /// # Errors
 ///
@@ -429,7 +592,18 @@ fn insert_asset_arm(asset: &AssetTable<'_>) -> TokenStream {
 pub fn typed_rows(
     tables: &[&CreateTable],
     database: &ParserDB,
+    workspace: &Workspace,
 ) -> Result<TokenStream, synql::Error> {
+    let Keys {
+        resource,
+        organization,
+        procedure,
+        procedure_template,
+        procedure_template_step,
+        procedure_asset,
+        asset,
+        asset_model,
+    } = Keys::of(database, workspace)?;
     let mut procedures = Vec::new();
     let mut templates = Vec::new();
     let mut assets: Vec<AssetTable<'_>> = Vec::new();
@@ -485,7 +659,13 @@ pub fn typed_rows(
             };
             bounds.push(quote! {
                 ::diesel::dsl::Update<
-                    ::diesel::dsl::Filter<#table_module::table, ::diesel::dsl::Eq<#table_module::id, ::rosetta_uuid::Uuid>>,
+                    ::diesel::dsl::Filter<
+                        #table_module::table,
+                        ::diesel::dsl::And<
+                            ::diesel::dsl::Eq<#table_module::namespace_id, ::rosetta_uuid::Uuid>,
+                            ::diesel::dsl::Eq<#table_module::id, ::rosetta_uuid::Uuid>,
+                        >,
+                    >,
                     ::diesel::dsl::Eq<#table_module::#ident, #value_type>,
                 >: ::diesel::query_dsl::methods::ExecuteDsl<C>
             });
@@ -493,7 +673,9 @@ pub fn typed_rows(
     }
     for shaped in procedures.iter().chain(&templates) {
         let table_module = module(shaped.table);
-        bounds.push(quote! { (#table_module::id,): ::diesel_builders::LoadFirst<C> });
+        bounds.push(quote! {
+            (#table_module::namespace_id, (#table_module::id,)): ::diesel_builders::LoadFirst<C>
+        });
     }
     for asset in &assets {
         let table_module = module(asset.table);
@@ -503,6 +685,62 @@ pub fn typed_rows(
         });
     }
     Ok(quote! {
+        /// The columns of `procedures` a typed procedure row is inserted with.
+        #[derive(Debug, Clone, PartialEq, Eq)]
+        pub struct ProcedureColumns {
+            /// Key of the procedure.
+            pub key: #procedure,
+            /// Organization holding the procedure.
+            pub organization: #organization,
+            /// Project holding the procedure.
+            pub project: #resource,
+            /// User creating the procedure.
+            pub created_by_id: ::rosetta_uuid::Uuid,
+            /// Template the procedure executes.
+            pub procedure_template: #procedure_template,
+            /// Status of the procedure.
+            pub status_id: String,
+            /// Procedure running the step this procedure executes.
+            pub parent_procedure: Option<#procedure>,
+            /// Template of the parent procedure.
+            pub parent_template: Option<#procedure_template>,
+            /// Step of the parent template this procedure executes.
+            pub step: Option<#procedure_template_step>,
+            /// Root of the procedure tree.
+            pub root_procedure: #procedure,
+            /// Procedure asset this procedure repeats the step for.
+            pub repeat_procedure_asset: Option<#procedure_asset>,
+            /// When the procedure is planned for.
+            pub planned_for: Option<::rosetta_utc::TimestampUTC>,
+            /// When the procedure started.
+            pub started_at: Option<::rosetta_utc::TimestampUTC>,
+            /// When the procedure ended.
+            pub ended_at: Option<::rosetta_utc::TimestampUTC>,
+            /// User performing the procedure.
+            pub performed_by_id: Option<::rosetta_uuid::Uuid>,
+            /// Note on the procedure.
+            pub note: Option<String>,
+        }
+
+        /// The columns of `assets` a produced asset row is inserted with.
+        #[derive(Debug, Clone, PartialEq, Eq)]
+        pub struct AssetColumns {
+            /// Key of the asset.
+            pub key: #asset,
+            /// Organization holding the asset.
+            pub organization: #organization,
+            /// Project holding the asset.
+            pub project: #resource,
+            /// User creating the asset.
+            pub created_by_id: ::rosetta_uuid::Uuid,
+            /// Model the asset instantiates.
+            pub model: #asset_model,
+            /// Name of the asset, unique in its project.
+            pub name: String,
+            /// Description of the asset.
+            pub description: Option<String>,
+        }
+
         /// Writes and reads the rows of the typed procedure, template and asset
         /// tables a runner knows only by `table_name_id`.
         pub trait TypedRows {
@@ -516,10 +754,10 @@ pub fn typed_rows(
             fn insert_typed_procedure(
                 &mut self,
                 table_name_id: &str,
-                columns: &::procedure_like::rows::ProcedureColumns,
+                columns: &ProcedureColumns,
             ) -> Result<(), ::procedure_like::rows::TypedRowError>;
 
-            /// Sets or clears the measurements of procedure `id` of the typed
+            /// Sets or clears the measurements of procedure `key` of the typed
             /// procedure table `table_name_id`, keyed by
             /// `ColumnShape::name`. A procedure takes them while
             /// `in_progress`, before it is set `completed`.
@@ -532,12 +770,12 @@ pub fn typed_rows(
             fn set_measurements(
                 &mut self,
                 table_name_id: &str,
-                id: ::rosetta_uuid::Uuid,
+                key: #procedure,
                 values: &[(&str, Option<::procedure_like::rows::ColumnValue>)],
             ) -> Result<(), ::procedure_like::rows::TypedRowError>;
 
-            /// The measurements of procedure `id` of the typed procedure table
-            /// `table_name_id`, or the setpoints of template `id` of the typed
+            /// The measurements of procedure `key` of the typed procedure table
+            /// `table_name_id`, or the setpoints of template `key` of the typed
             /// template table `table_name_id`, keyed by `ColumnShape::name`.
             ///
             /// # Errors
@@ -547,7 +785,7 @@ pub fn typed_rows(
             fn typed_values(
                 &mut self,
                 table_name_id: &str,
-                id: ::rosetta_uuid::Uuid,
+                key: #resource,
             ) -> Result<Vec<(&'static str, Option<::procedure_like::rows::ColumnValue>)>, ::procedure_like::rows::TypedRowError>;
 
             /// Inserts an asset of the asset table `asset_table_name_id` with
@@ -563,7 +801,7 @@ pub fn typed_rows(
             fn insert_produced_asset(
                 &mut self,
                 asset_table_name_id: &str,
-                columns: &::procedure_like::rows::AssetColumns,
+                columns: &AssetColumns,
                 values: &[(&str, ::procedure_like::rows::ColumnValue)],
             ) -> Result<(), ::procedure_like::rows::TypedRowError>;
         }
@@ -576,7 +814,7 @@ pub fn typed_rows(
             fn insert_typed_procedure(
                 &mut self,
                 table_name_id: &str,
-                columns: &::procedure_like::rows::ProcedureColumns,
+                columns: &ProcedureColumns,
             ) -> Result<(), ::procedure_like::rows::TypedRowError> {
                 use ::diesel_builders::prelude::*;
                 match table_name_id {
@@ -588,10 +826,10 @@ pub fn typed_rows(
             fn set_measurements(
                 &mut self,
                 table_name_id: &str,
-                id: ::rosetta_uuid::Uuid,
+                key: #procedure,
                 values: &[(&str, Option<::procedure_like::rows::ColumnValue>)],
             ) -> Result<(), ::procedure_like::rows::TypedRowError> {
-                use ::diesel::{ExpressionMethods, QueryDsl};
+                use ::diesel::{BoolExpressionMethods, ExpressionMethods, QueryDsl};
                 match table_name_id {
                     #(#set_measurements_arms,)*
                     other => Err(::procedure_like::rows::TypedRowError::UnknownTable(other.to_owned())),
@@ -601,7 +839,7 @@ pub fn typed_rows(
             fn typed_values(
                 &mut self,
                 table_name_id: &str,
-                id: ::rosetta_uuid::Uuid,
+                key: #resource,
             ) -> Result<Vec<(&'static str, Option<::procedure_like::rows::ColumnValue>)>, ::procedure_like::rows::TypedRowError> {
                 match table_name_id {
                     #(#typed_values_arms,)*
@@ -612,7 +850,7 @@ pub fn typed_rows(
             fn insert_produced_asset(
                 &mut self,
                 asset_table_name_id: &str,
-                columns: &::procedure_like::rows::AssetColumns,
+                columns: &AssetColumns,
                 values: &[(&str, ::procedure_like::rows::ColumnValue)],
             ) -> Result<(), ::procedure_like::rows::TypedRowError> {
                 use ::diesel_builders::prelude::*;
@@ -636,7 +874,9 @@ mod tests {
     fn procedure_setters_write_resource_ownership() {
         let setters = procedure_setters("weighing_procedures").to_string();
         for setter in [
-            quote! { .set_column::<crate::resources::parent_id>(Some(columns.project_id)) },
+            quote! { .set_column::<crate::resources::parent_namespace_id>(Some(columns.project.namespace_id)) },
+            quote! { .set_column::<crate::resources::parent_id>(Some(columns.project.id)) },
+            quote! { .set_column::<crate::procedures::step_namespace_id>(columns.step.as_ref().map(|key| key.namespace_id)) },
             quote! { .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id)) },
             quote! { .set_column::<crate::procedures::status_id>(columns.status_id.clone()) },
         ] {
@@ -647,10 +887,10 @@ mod tests {
     }
 
     #[test]
-    fn procedure_copy_setters_omit_server_written_status() {
+    fn procedure_copy_setters_copy_pairs_and_omit_server_written_status() {
         let database = ParserDB::parse::<GenericDialect>(
-            "CREATE TABLE procedures (id INT PRIMARY KEY, organization_id INT, procedure_template_id INT, status_id TEXT, UNIQUE(id, procedure_template_id, status_id, organization_id));
-             CREATE TABLE typed (id INT PRIMARY KEY REFERENCES procedures(id), organization_id INT, template_id INT, status_id TEXT, FOREIGN KEY(id, template_id, status_id, organization_id) REFERENCES procedures(id, procedure_template_id, status_id, organization_id));",
+            "CREATE TABLE procedures (namespace_id INT, id INT, organization_namespace_id INT, organization_id INT, procedure_template_namespace_id INT, procedure_template_id INT, status_id TEXT, PRIMARY KEY (namespace_id, id), UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id));
+             CREATE TABLE typed (namespace_id INT, id INT, organization_namespace_id INT, organization_id INT, template_namespace_id INT, template_id INT, status_id TEXT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedures (namespace_id, id), FOREIGN KEY (namespace_id, id, template_namespace_id, template_id, status_id, organization_namespace_id, organization_id) REFERENCES procedures (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id));",
         ).unwrap();
         let table = database
             .table_by_target(TargetName::new("typed", false), IdentifierCase::AsWritten)
@@ -659,25 +899,37 @@ mod tests {
         let setters = procedure_copy_setters(table, &database).unwrap();
         let setters = quote! { #(#setters)* }.to_string();
         assert!(!setters.contains("status_id"));
-        assert!(setters.contains("organization_id"));
-        assert!(setters.contains("template_id"));
+        for setter in [
+            quote! { .set_column::<crate::typed::template_namespace_id>(columns.procedure_template.namespace_id) },
+            quote! { .set_column::<crate::typed::template_id>(columns.procedure_template.id) },
+            quote! { .set_column::<crate::typed::organization_namespace_id>(columns.organization.namespace_id) },
+        ] {
+            assert!(setters.contains(&setter.to_string()), "missing {setter}");
+        }
     }
 
     #[test]
     fn asset_setters_write_resource_ownership() {
         let database = ParserDB::parse::<GenericDialect>(
-            "CREATE TABLE resources (id INT PRIMARY KEY, organization_id INT, parent_id INT, parent_kind TEXT, created_by_id INT);
-             CREATE TABLE assets (id INT PRIMARY KEY REFERENCES resources(id), organization_id INT, project_id INT);",
+            "CREATE TABLE resources (namespace_id INT, id INT, organization_namespace_id INT, organization_id INT, parent_namespace_id INT, parent_id INT, parent_kind TEXT, created_by_id INT, PRIMARY KEY (namespace_id, id));
+             CREATE TABLE asset_models (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id));
+             CREATE TABLE assets (namespace_id INT, id INT, organization_namespace_id INT, organization_id INT, project_namespace_id INT, project_id INT, model_namespace_id INT, model_id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES resources (namespace_id, id), FOREIGN KEY (model_namespace_id, model_id) REFERENCES asset_models (namespace_id, id), UNIQUE (namespace_id, id, model_namespace_id, model_id));
+             CREATE TABLE containers (namespace_id INT, id INT, container_model_namespace_id INT, container_model_id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES assets (namespace_id, id), FOREIGN KEY (namespace_id, id, container_model_namespace_id, container_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id));",
         ).unwrap();
         let table = database
-            .table_by_target(TargetName::new("assets", false), IdentifierCase::AsWritten)
+            .table_by_target(TargetName::new("containers", false), IdentifierCase::AsWritten)
             .unwrap()
             .unwrap();
         let setters = asset_table(table, &[], &database).unwrap().setters;
         let setters = quote! { #(#setters)* }.to_string();
         for setter in [
-            quote! { .set_column::<crate::resources::parent_id>(Some(columns.project_id)) },
+            quote! { .set_column::<crate::resources::namespace_id>(columns.key.namespace_id) },
+            quote! { .set_column::<crate::resources::parent_namespace_id>(Some(columns.project.namespace_id)) },
+            quote! { .set_column::<crate::resources::parent_id>(Some(columns.project.id)) },
             quote! { .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id)) },
+            quote! { .set_column::<crate::assets::model_namespace_id>(columns.model.namespace_id) },
+            quote! { .set_column::<crate::containers::container_model_namespace_id>(columns.model.namespace_id) },
+            quote! { .set_column::<crate::containers::container_model_id>(columns.model.id) },
         ] {
             assert!(setters.contains(&setter.to_string()), "missing {setter}");
         }

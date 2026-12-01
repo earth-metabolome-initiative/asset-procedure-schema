@@ -1,7 +1,7 @@
 //! The order of the steps of a procedure template and the slots they bind.
 
 use aps_resources::*;
-use diesel_builders::{BuildableTable, BuilderResult, Insert, TableBuilder, prelude::*};
+use diesel_builders::{BuildableTable, BuilderResult, Insert, TableBuilder};
 use validation_errors::ValidationError;
 
 use crate::validation::{IntoValidationError, flatten};
@@ -55,11 +55,20 @@ impl ProcedureTemplateStepNode for ProcedureTemplateStep {
         TableBuilder<procedure_template_step_edges::table>:
             Insert<C, ValidationError: IntoValidationError>,
     {
+        let predecessor = self.key();
+        let successor_key = successor.key();
+        let parent_template = self.parent_template_key();
         flatten(
             procedure_template_step_edges::table::builder()
-                .predecessor_step_id(*self.id())
-                .successor_step_id(*successor.id())
-                .parent_template_id(*self.parent_template_id())
+                .key(ProcedureTemplateStepEdgeKey {
+                    predecessor_step_namespace_id: predecessor.namespace_id,
+                    predecessor_step_id: predecessor.id,
+                    parent_template_namespace_id: parent_template.namespace_id,
+                    parent_template_id: parent_template.id,
+                    successor_step_namespace_id: successor_key.namespace_id,
+                    successor_step_id: successor_key.id,
+                })
+                .organization_namespace_id(*self.organization_namespace_id())
                 .organization_id(*self.organization_id())
                 .predecessor_position(*self.position())
                 .successor_position(*successor.position())
@@ -77,17 +86,38 @@ impl ProcedureTemplateStepNode for ProcedureTemplateStep {
         TableBuilder<procedure_template_slot_bindings::table>:
             Insert<C, ValidationError: IntoValidationError>,
     {
+        let step = self.key();
+        let parent_template = self.parent_template_key();
+        let child_template = self.child_template_key();
+        let child_slot_key = child_slot.key();
+        let parent_slot_key = parent_slot.key();
+        let child_asset_model = child_slot.asset_model_key();
+        let parent_asset_model = parent_slot.asset_model_key();
         flatten(
             procedure_template_slot_bindings::table::builder()
-                .step_id(*self.id())
-                .child_slot_id(*child_slot.id())
-                .parent_template_id(*self.parent_template_id())
-                .child_template_id(*self.child_template_id())
-                .parent_slot_id(*parent_slot.id())
-                .child_asset_model_id(*child_slot.asset_model_id())
-                .parent_asset_model_id(*parent_slot.asset_model_id())
-                .child_role_id(child_slot.role_id().clone())
-                .parent_role_id(parent_slot.role_id().clone())
+                .key(ProcedureTemplateSlotBindingKey {
+                    step_namespace_id: step.namespace_id,
+                    step_id: step.id,
+                    parent_template_namespace_id: parent_template.namespace_id,
+                    parent_template_id: parent_template.id,
+                    child_slot_namespace_id: child_slot_key.namespace_id,
+                    child_slot_id: child_slot_key.id,
+                })
+                .child_template_namespace_id(child_template.namespace_id)
+                .child_template_id(child_template.id)
+                .parent_slot_namespace_id(parent_slot_key.namespace_id)
+                .parent_slot_id(parent_slot_key.id)
+                .asset_model_ancestor_key(AssetModelAncestorKey {
+                    descendant_model_namespace_id: parent_asset_model.namespace_id,
+                    descendant_model_id: parent_asset_model.id,
+                    ancestor_model_namespace_id: child_asset_model.namespace_id,
+                    ancestor_model_id: child_asset_model.id,
+                })
+                .slot_role_pair_key(SlotRolePairKey {
+                    child_role_id: child_slot.role_id().clone(),
+                    parent_role_id: parent_slot.role_id().clone(),
+                })
+                .organization_namespace_id(*self.organization_namespace_id())
                 .organization_id(*self.organization_id())
                 .insert(conn),
         )

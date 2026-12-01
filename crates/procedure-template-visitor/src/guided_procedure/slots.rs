@@ -1,11 +1,11 @@
 //! The slots a procedure binds itself, those no step binding fills.
 
-use aps_assets::assets;
+use aps_assets::{AssetKey, assets};
 use aps_resources::{
-    ProcedureTemplateSlot, asset_models, procedure_template_slots, procedure_templates,
+    AssetModelKey, ProcedureTemplateSlot, asset_models, procedure_template_slots,
+    procedure_templates,
 };
-use diesel_builders::{GetColumn, GetColumnExt};
-use rosetta_uuid::Uuid;
+use diesel_builders::{GetColumnExt, GetModel};
 
 use crate::{StepNode, TemplateNode, guided_procedure::GuidedProcedureError};
 
@@ -15,9 +15,9 @@ pub(super) struct OwnRow<'graph> {
     /// The slot the row fills.
     pub(super) slot: &'graph ProcedureTemplateSlot,
     /// Model of the asset.
-    pub(super) asset_model: Uuid,
+    pub(super) asset_model: AssetModelKey,
     /// The asset, or `None` for an asset known only by its model.
-    pub(super) asset: Option<Uuid>,
+    pub(super) asset: Option<AssetKey>,
 }
 
 /// The slots of the procedure being recorded that its step does not bind,
@@ -52,12 +52,10 @@ impl<'graph> Slots<'graph> {
     /// parent's assets.
     pub fn open(&self) -> impl Iterator<Item = &'graph ProcedureTemplateSlot> {
         let step = self.step;
-        self.template.slots().iter().filter(move |slot| {
-            step.is_none_or(|step| {
-                step.binding_of(GetColumnExt::get_column::<procedure_template_slots::id>(*slot))
-                    .is_none()
-            })
-        })
+        self.template
+            .slots()
+            .iter()
+            .filter(move |slot| step.is_none_or(|step| step.binding_of(slot.key()).is_none()))
     }
 
     /// Binds `asset` to the open slot named `slot`.
@@ -69,13 +67,17 @@ impl<'graph> Slots<'graph> {
     pub fn bind_asset(
         &mut self,
         slot: &str,
-        asset: &(impl GetColumn<assets::id> + GetColumn<assets::model_id>),
+        asset: &impl GetModel<assets::table>,
     ) -> Result<&mut Self, GuidedProcedureError> {
         let slot = self.open_slot(slot)?;
+        let asset = asset.get_model_ref();
         self.rows.push(OwnRow {
             slot,
-            asset_model: GetColumn::<assets::model_id>::get_column(asset),
-            asset: Some(GetColumn::<assets::id>::get_column(asset)),
+            asset_model: AssetModelKey {
+                namespace_id: asset.get_column::<assets::model_namespace_id>(),
+                id: asset.get_column::<assets::model_id>(),
+            },
+            asset: Some(asset.key()),
         });
         Ok(self)
     }
@@ -90,31 +92,25 @@ impl<'graph> Slots<'graph> {
     pub fn bind_model(
         &mut self,
         slot: &str,
-        model: &impl GetColumn<asset_models::id>,
+        model: &impl GetModel<asset_models::table>,
     ) -> Result<&mut Self, GuidedProcedureError> {
         let slot = self.open_slot(slot)?;
-        self.rows.push(OwnRow { slot, asset_model: model.get_column(), asset: None });
+        self.rows.push(OwnRow { slot, asset_model: model.get_model_ref().key(), asset: None });
         Ok(self)
     }
 
     /// The open slot named `name`.
     fn open_slot(&self, name: &str) -> Result<&'graph ProcedureTemplateSlot, GuidedProcedureError> {
-        let template =
-            || GetColumnExt::get_column::<procedure_templates::name>(self.template.template());
+        let template = || self.template.template().get_column::<procedure_templates::name>();
         let slot = self
             .template
             .slots()
             .iter()
-            .find(|slot| {
-                GetColumnExt::get_column_ref::<procedure_template_slots::name>(*slot) == name
-            })
+            .find(|slot| slot.get_column_ref::<procedure_template_slots::name>() == name)
             .ok_or_else(|| {
                 GuidedProcedureError::UnknownSlot { template: template(), slot: name.to_owned() }
             })?;
-        if self.step.is_some_and(|step| {
-            step.binding_of(GetColumnExt::get_column::<procedure_template_slots::id>(slot))
-                .is_some()
-        }) {
+        if self.step.is_some_and(|step| step.binding_of(slot.key()).is_some()) {
             return Err(GuidedProcedureError::InheritedSlot {
                 template: template(),
                 slot: name.to_owned(),

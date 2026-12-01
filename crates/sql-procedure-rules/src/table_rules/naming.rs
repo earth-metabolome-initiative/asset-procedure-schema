@@ -4,22 +4,22 @@ declare_rule!(
     ProcedureDescendantNaming,
     "Procedure subtypes have names ending in `_procedures`.",
     "procedure_descendant_naming",
-    "CREATE TABLE procedures (id INT PRIMARY KEY); CREATE TABLE weighing (id INT PRIMARY KEY REFERENCES procedures(id));",
-    "CREATE TABLE procedures (id INT PRIMARY KEY); CREATE TABLE weighing_procedures (id INT PRIMARY KEY REFERENCES procedures(id));"
+    "CREATE TABLE procedures (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id)); CREATE TABLE weighing (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedures(namespace_id, id));",
+    "CREATE TABLE procedures (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id)); CREATE TABLE weighing_procedures (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedures(namespace_id, id));"
 );
 declare_rule!(
     ProcedureTemplateDescendantNaming,
     "Template subtypes have names ending in `_procedure_templates`.",
     "procedure_template_descendant_naming",
-    "CREATE TABLE procedure_templates (id INT PRIMARY KEY); CREATE TABLE weighing (id INT PRIMARY KEY REFERENCES procedure_templates(id));",
-    "CREATE TABLE procedure_templates (id INT PRIMARY KEY); CREATE TABLE weighing_procedure_templates (id INT PRIMARY KEY REFERENCES procedure_templates(id));"
+    "CREATE TABLE procedure_templates (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id)); CREATE TABLE weighing (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates(namespace_id, id));",
+    "CREATE TABLE procedure_templates (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id)); CREATE TABLE weighing_procedure_templates (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates(namespace_id, id));"
 );
 declare_rule!(
     MatchingProcedureAndTemplateTables,
     "Each typed procedure has a matching typed template table and conversely.",
     "matching_procedure_and_template_tables",
-    "CREATE TABLE procedures (id INT PRIMARY KEY); CREATE TABLE weighing_procedures (id INT PRIMARY KEY REFERENCES procedures(id));",
-    "CREATE TABLE procedures (id INT PRIMARY KEY); CREATE TABLE procedure_templates (id INT PRIMARY KEY); CREATE TABLE weighing_procedures (id INT PRIMARY KEY REFERENCES procedures(id)); CREATE TABLE weighing_procedure_templates (id INT PRIMARY KEY REFERENCES procedure_templates(id));"
+    "CREATE TABLE procedures (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id)); CREATE TABLE weighing_procedures (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedures(namespace_id, id));",
+    "CREATE TABLE procedures (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id)); CREATE TABLE procedure_templates (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id)); CREATE TABLE weighing_procedures (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedures(namespace_id, id)); CREATE TABLE weighing_procedure_templates (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates(namespace_id, id));"
 );
 
 fn naming<DB: DatabaseLike>(

@@ -526,7 +526,10 @@ pub fn template_shape(
         if foreign_key.referenced_table(database)?.table_name() != SLOTS_TABLE_NAME {
             continue;
         }
-        let key = foreign_key.host_columns(database)?.collect::<Vec<_>>();
+        let key = foreign_key
+            .host_columns(database)?
+            .filter(|column| !is_namespace(column.column_name()))
+            .collect::<Vec<_>>();
         match key.as_slice() {
             [slot_column, _, model_column, role_column, _] => {
                 let mut model_table_name = None;
@@ -601,6 +604,11 @@ pub fn template_shape(
         setpoints: user_columns(table, database)?,
         slots,
     }))
+}
+
+/// Whether `column_name` names the namespace half of an identity pair.
+fn is_namespace(column_name: &str) -> bool {
+    column_name == "namespace_id" || column_name.ends_with("_namespace_id")
 }
 
 /// The slot name `column` prefixes to `_slot_id`.
@@ -685,8 +693,9 @@ pub fn asset_model_shape(
 /// The column of `asset_table` naming its model when that model may belong
 /// to `model_table`, the column the asset's key pairs with in the key to
 /// `assets (id, model_id)`, or to `assets (id, model_id, organization_id)`
-/// with the row's own `organization_id`, and that a key to the `id` of
-/// `model_table` or a table it extends covers.
+/// with the row's own `organization_id`, each identifier beside its
+/// namespace, and that a key to the `id` of `model_table` or a table it
+/// extends covers.
 fn model_column_naming(
     asset_table: &CreateTable,
     model_table: &CreateTable,
@@ -699,8 +708,12 @@ fn model_column_naming(
         let referenced = asset_key
             .referenced_columns(database)?
             .map(ColumnLike::column_name)
+            .filter(|column_name| !is_namespace(column_name))
             .collect::<Vec<_>>();
-        let host = asset_key.host_columns(database)?.collect::<Vec<_>>();
+        let host = asset_key
+            .host_columns(database)?
+            .filter(|column| !is_namespace(column.column_name()))
+            .collect::<Vec<_>>();
         let (asset_column, model_column) = match (host.as_slice(), referenced.as_slice()) {
             ([asset_column, model_column], ["id", "model_id"]) => (asset_column, model_column),
             (
@@ -934,6 +947,13 @@ mod tests {
                 model_column: "sample_model_id".to_owned(),
                 required: vec![
                     column(
+                        "organization_namespace_id",
+                        "Namespace of `organization_id`.",
+                        SqlType::Uuid,
+                        None,
+                        true,
+                    ),
+                    column(
                         "organization_id",
                         "Organization containing this resource.",
                         SqlType::Uuid,
@@ -941,8 +961,22 @@ mod tests {
                         true,
                     ),
                     column(
+                        "sample_model_namespace_id",
+                        "Namespace of `sample_model_id`.",
+                        SqlType::Uuid,
+                        None,
+                        true,
+                    ),
+                    column(
                         "sample_model_id",
                         "Sample model instantiated by this physical sample.",
+                        SqlType::Uuid,
+                        None,
+                        true,
+                    ),
+                    column(
+                        "sample_source_model_namespace_id",
+                        "Namespace of `sample_source_model_id`.",
                         SqlType::Uuid,
                         None,
                         true,

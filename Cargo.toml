@@ -10,20 +10,19 @@ members = [
   "crates/procedure-template-visualization",
   "crates/procedure-like",
   "aps/aps-sample_models",
-  "aps/aps-grantees",
+  "aps/aps-organizations",
   "aps/aps-resources",
   "aps/aps-assets",
   "aps/aps-audit_events",
   "aps/aps-ball_mill_machine_models",
-  "aps/aps-commercial_products",
-  "aps/aps-geopositioning_devices",
+  "aps/aps-camera_models",
   "aps/aps-centrifuge_models",
   "aps/aps-commercial_freeze_dryer_models",
-  "aps/aps-commercial_freezer_models",
+  "aps/aps-commercial_products",
   "aps/aps-physical_asset_models",
   "aps/aps-procedures",
   "aps/aps-weighing_device_models",
-  "aps/aps-photograph_procedure_templates",
+  "aps/aps-procedure_template_parameters",
   "aps/aps-platform_audit_events",
   "aps/aps-authz-audit_operation",
   "aps/aps-authz-grantee_kind",
@@ -34,35 +33,31 @@ members = [
   "aps/aps",
   "aps/aps-dag-grantees",
   "aps/aps-dag-resources",
+  "aps/aps-dag-users",
 ]
 
 [workspace.package]
 edition = "2024"
 
 [workspace.dependencies]
-builder = { path = "builder" }
-sql-procedure-rules = { path = "crates/sql-procedure-rules" }
-sql-migration-lint = { path = "crates/sql-migration-lint" }
 aps-traits = { path = "crates/aps-traits" }
 aps-test-utils = { path = "crates/aps-test-utils" }
 procedure-template-visitor = { path = "crates/procedure-template-visitor" }
-procedure-template-visualization = { path = "crates/procedure-template-visualization" }
 procedure-like = { path = "crates/procedure-like" }
 aps-sample_models = { version = "=0.1.0", path = "aps/aps-sample_models" }
-aps-grantees = { version = "=0.1.0", path = "aps/aps-grantees" }
+aps-organizations = { version = "=0.1.0", path = "aps/aps-organizations" }
 aps-resources = { version = "=0.1.0", path = "aps/aps-resources" }
 aps-assets = { version = "=0.1.0", path = "aps/aps-assets" }
 aps-audit_events = { version = "=0.1.0", path = "aps/aps-audit_events" }
 aps-ball_mill_machine_models = { version = "=0.1.0", path = "aps/aps-ball_mill_machine_models" }
-aps-commercial_products = { version = "=0.1.0", path = "aps/aps-commercial_products" }
-aps-geopositioning_devices = { version = "=0.1.0", path = "aps/aps-geopositioning_devices" }
+aps-camera_models = { version = "=0.1.0", path = "aps/aps-camera_models" }
 aps-centrifuge_models = { version = "=0.1.0", path = "aps/aps-centrifuge_models" }
 aps-commercial_freeze_dryer_models = { version = "=0.1.0", path = "aps/aps-commercial_freeze_dryer_models" }
-aps-commercial_freezer_models = { version = "=0.1.0", path = "aps/aps-commercial_freezer_models" }
+aps-commercial_products = { version = "=0.1.0", path = "aps/aps-commercial_products" }
 aps-physical_asset_models = { version = "=0.1.0", path = "aps/aps-physical_asset_models" }
 aps-procedures = { version = "=0.1.0", path = "aps/aps-procedures" }
 aps-weighing_device_models = { version = "=0.1.0", path = "aps/aps-weighing_device_models" }
-aps-photograph_procedure_templates = { version = "=0.1.0", path = "aps/aps-photograph_procedure_templates" }
+aps-procedure_template_parameters = { version = "=0.1.0", path = "aps/aps-procedure_template_parameters" }
 aps-platform_audit_events = { version = "=0.1.0", path = "aps/aps-platform_audit_events" }
 aps-authz-audit_operation = { version = "=0.1.0", path = "aps/aps-authz-audit_operation", features = [
   "sqlite",
@@ -82,8 +77,6 @@ aps-authz-role = { version = "=0.1.0", path = "aps/aps-authz-role", features = [
 aps-authz-team_role = { version = "=0.1.0", path = "aps/aps-authz-team_role", features = [
   "sqlite",
 ] }
-sqlparser = { version = "0.64", git = "https://github.com/apache/datafusion-sqlparser-rs", branch = "main" }
-sql-values = { version = "0.7", git = "https://github.com/connetto-rs/sql-values", branch = "main" }
 rosetta-utc = { version = "0.3.0", features = [
   "diesel",
   "serde",
@@ -94,7 +87,7 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = { version = "1.0" }
 validation-errors = { version = "0.3.0" }
 sqlitegis = { version = "0.3.1", features = ["diesel-postgres", "serde"] }
-diesel = { version = "2.4.0", features = ["serde_json", "32-column-tables"] }
+diesel = { version = "2.4.0", features = ["serde_json", "64-column-tables"] }
 diesel-builders = { version = "0.3.0", features = [
   "postgres",
   "sqlite",

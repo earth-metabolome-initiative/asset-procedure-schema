@@ -8,8 +8,8 @@ use core::convert::Infallible;
 use std::{collections::BTreeMap, rc::Rc};
 
 use aps_resources::{
-    ProcedureTemplateSlot, procedure_template_slot_bindings, procedure_template_slots,
-    procedure_template_steps, procedure_templates,
+    ProcedureTemplateSlot, ProcedureTemplateSlotKey, procedure_template_slot_bindings,
+    procedure_template_slots, procedure_template_steps, procedure_templates,
 };
 use aps_traits::SlotRole;
 use diesel_builders::GetColumnExt;
@@ -110,8 +110,8 @@ pub fn flowchart(graph: &ProcedureTemplateGraph) -> Result<Flowchart, Error> {
 /// meets them.
 #[derive(Debug, Default)]
 struct Owners {
-    /// Identifiers of the slots.
-    slots: Vec<Uuid>,
+    /// Keys of the slots.
+    slots: Vec<ProcedureTemplateSlotKey>,
 }
 
 impl<'graph> Visitor<'graph> for Owners {
@@ -124,8 +124,7 @@ impl<'graph> Visitor<'graph> for Owners {
         _template: &'graph TemplateNode,
         slot: &'graph ProcedureTemplateSlot,
     ) -> Result<(), Self::Error> {
-        let owner =
-            graph.slot_owner(path, slot).slot().get_column::<procedure_template_slots::id>();
+        let owner = graph.slot_owner(path, slot).slot().key();
         if !self.slots.contains(&owner) {
             self.slots.push(owner);
         }
@@ -148,11 +147,11 @@ struct Drawing {
     builder: FlowchartBuilder,
     /// The step nodes the walk is inside, innermost last.
     open: Vec<FlowchartNodeBuilder>,
-    /// The nodes drawn, by the step identifiers of their path followed by
-    /// their own: the step's for a step node, the slot's for a slot node.
-    nodes: BTreeMap<Vec<Uuid>, Rc<FlowchartNode>>,
+    /// The nodes drawn, by the step keys of their path followed by their own:
+    /// the step's for a step node, the slot's for a slot node.
+    nodes: BTreeMap<Vec<(Uuid, Uuid)>, Rc<FlowchartNode>>,
     /// The style classes of each owning slot.
-    classes: BTreeMap<Uuid, SlotClasses>,
+    classes: BTreeMap<ProcedureTemplateSlotKey, SlotClasses>,
     /// The class of the arrows ordering steps.
     arrow: Rc<StyleClass>,
 }
@@ -167,16 +166,17 @@ impl Drawing {
         Ok(())
     }
 
-    /// The node drawn for `id` under the steps of `path`.
+    /// The node drawn for `own`, a step or slot key, under the steps of
+    /// `path`.
     ///
     /// # Panics
     ///
     /// Panics when the walk has not drawn it yet, which the order of the walk
     /// rules out: slots before steps, and every step of a template before its
     /// arrows.
-    fn node(&self, path: &[&StepNode], id: Uuid) -> Rc<FlowchartNode> {
+    fn node(&self, path: &[&StepNode], own: (Uuid, Uuid)) -> Rc<FlowchartNode> {
         Rc::clone(
-            self.nodes.get(&key(path, id)).expect("the walk draws a node before pointing at it"),
+            self.nodes.get(&key(path, own)).expect("the walk draws a node before pointing at it"),
         )
     }
 }
@@ -199,8 +199,8 @@ impl<'graph> Visitor<'graph> for Drawing {
             for successor in task_graph.successors(step) {
                 self.builder.edge(
                     FlowchartEdgeBuilder::default()
-                        .source(self.node(path, step_id(step)))?
-                        .destination(self.node(path, step_id(successor)))?
+                        .source(self.node(path, step_pair(step)))?
+                        .destination(self.node(path, step_pair(successor)))?
                         .right_arrow_shape(ArrowShape::Normal)?
                         .style_class(Rc::clone(&self.arrow))?,
                 )?;
@@ -210,7 +210,7 @@ impl<'graph> Visitor<'graph> for Drawing {
             let builder = self.open.pop().expect("the step node opened above");
             let node = self.builder.node(builder)?;
             self.attach(Rc::clone(&node))?;
-            self.nodes.insert(key(parents, step_id(step)), node);
+            self.nodes.insert(key(parents, step_pair(step)), node);
         }
         Ok(())
     }
@@ -226,8 +226,7 @@ impl<'graph> Visitor<'graph> for Drawing {
         let role_id = slot.get_column_ref::<procedure_template_slots::role_id>();
         let role = SlotRole::from_id(role_id)
             .ok_or_else(|| Error::UnknownSlotRole { slot: name.clone(), role: role_id.clone() })?;
-        let owner =
-            graph.slot_owner(path, slot).slot().get_column::<procedure_template_slots::id>();
+        let owner = graph.slot_owner(path, slot).slot().key();
         let classes = &self.classes[&owner];
         let edge_class = Rc::clone(&classes.edge);
         let node = self.builder.node(
@@ -237,12 +236,14 @@ impl<'graph> Visitor<'graph> for Drawing {
                 .style_class(Rc::clone(&classes.node))?,
         )?;
         self.attach(Rc::clone(&node))?;
-        let slot_id = slot.get_column::<procedure_template_slots::id>();
+        let own = slot.key();
         if let Some((step, parents)) = path.split_last()
-            && let Some(binding) = step.binding_of(slot_id)
+            && let Some(binding) = step.binding_of(own)
         {
-            let parent_slot =
-                binding.get_column::<procedure_template_slot_bindings::parent_slot_id>();
+            let parent_slot = (
+                binding.get_column::<procedure_template_slot_bindings::parent_slot_namespace_id>(),
+                binding.get_column::<procedure_template_slot_bindings::parent_slot_id>(),
+            );
             self.builder.edge(
                 FlowchartEdgeBuilder::default()
                     .source(self.node(parents, parent_slot))?
@@ -251,7 +252,7 @@ impl<'graph> Visitor<'graph> for Drawing {
                     .style_class(edge_class)?,
             )?;
         }
-        self.nodes.insert(key(path, slot_id), node);
+        self.nodes.insert(key(path, (own.namespace_id, own.id)), node);
         Ok(())
     }
 }
@@ -277,8 +278,7 @@ fn step_node(
     {
         label = format!("{icon} {label}");
     }
-    if let Some(repeat_slot) = step.step().get_column::<procedure_template_steps::repeat_slot_id>()
-    {
+    if let Some(repeat_slot) = step.repeat_slot() {
         let repeat_slot = graph
             .parent_of(step)
             .slot(repeat_slot)
@@ -310,12 +310,13 @@ const fn role_shape(role: SlotRole) -> FlowchartNodeShape {
     }
 }
 
-/// The identifier of `step`.
-fn step_id(step: &StepNode) -> Uuid {
-    step.step().get_column::<procedure_template_steps::id>()
+/// The key of `step` as a pair.
+fn step_pair(step: &StepNode) -> (Uuid, Uuid) {
+    let key = step.step().key();
+    (key.namespace_id, key.id)
 }
 
-/// The key of the node drawn for `id` under the steps of `path`.
-fn key(path: &[&StepNode], id: Uuid) -> Vec<Uuid> {
-    path.iter().map(|step| step_id(step)).chain([id]).collect()
+/// The key of the node drawn for `own` under the steps of `path`.
+fn key(path: &[&StepNode], own: (Uuid, Uuid)) -> Vec<(Uuid, Uuid)> {
+    path.iter().map(|step| step_pair(step)).chain([own]).collect()
 }

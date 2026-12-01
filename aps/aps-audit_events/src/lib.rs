@@ -24,6 +24,9 @@ pub struct AuditEvent {
     at: ::rosetta_utc::TimestampUTC,
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+    organization_namespace_id: ::rosetta_uuid::Uuid,
+    #[infallible]
+    #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     organization_id: ::rosetta_uuid::Uuid,
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
@@ -31,6 +34,9 @@ pub struct AuditEvent {
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     original_actor_id: Option<::rosetta_uuid::Uuid>,
+    #[infallible]
+    #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+    installation_namespace_id: Option<::rosetta_uuid::Uuid>,
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     installation_id: Option<::rosetta_uuid::Uuid>,
@@ -74,6 +80,26 @@ impl ::diesel_builders::ValidateRecord<audit_events::table>
     #[inline]
     fn validate_record(&self) -> Result<(), ::validation_errors::ValidationError> {
         use diesel::Column;
+        if let (Some(installation_namespace_id), Some(installation_id)) = (
+            <Self as diesel_builders::MayGetColumn<
+                audit_events::installation_namespace_id,
+            >>::may_get_column_ref(self),
+            <Self as diesel_builders::MayGetColumn<
+                audit_events::installation_id,
+            >>::may_get_column_ref(self),
+        ) && (*installation_namespace_id).is_none() != (*installation_id).is_none()
+        {
+            return Err(
+                ::validation_errors::ValidationError::check_violated(
+                    <crate::audit_events::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[
+                        crate::audit_events::installation_namespace_id::NAME,
+                        crate::audit_events::installation_id::NAME,
+                    ],
+                    "(installation_namespace_id IS NULL) = (installation_id IS NULL)",
+                ),
+            );
+        }
         if let (Some(operation), Some(old_row), Some(new_row)) = (
             <Self as diesel_builders::MayGetColumn<audit_events::operation>>::may_get_column_ref(
                 self,
@@ -91,7 +117,7 @@ impl ::diesel_builders::ValidateRecord<audit_events::table>
                 return Err(::validation_errors::ValidationError::check_violated(
                     <crate::audit_events::table as ::diesel_builders::TableExt>::TABLE_NAME,
                     &[crate::audit_events::operation::NAME, crate::audit_events::old_row::NAME],
-                    "(operation = 'INSERT') = (old_row IS NULL)",
+                    "(operation = 'INSERT'::authz.audit_operation) = (old_row IS NULL)",
                 ));
             }
             if (*operation == ::aps_authz_audit_operation::AuditOperation::Delete)
@@ -100,7 +126,7 @@ impl ::diesel_builders::ValidateRecord<audit_events::table>
                 return Err(::validation_errors::ValidationError::check_violated(
                     <crate::audit_events::table as ::diesel_builders::TableExt>::TABLE_NAME,
                     &[crate::audit_events::operation::NAME, crate::audit_events::new_row::NAME],
-                    "(operation = 'DELETE') = (new_row IS NULL)",
+                    "(operation = 'DELETE'::authz.audit_operation) = (new_row IS NULL)",
                 ));
             }
         }

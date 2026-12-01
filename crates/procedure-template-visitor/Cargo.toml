@@ -5,6 +5,8 @@ edition.workspace = true
 
 [dependencies]
 aps-assets.workspace = true
+aps-organizations.workspace = true
+aps-procedure_template_parameters.workspace = true
 aps-procedures.workspace = true
 aps-resources.workspace = true
 aps-traits.workspace = true

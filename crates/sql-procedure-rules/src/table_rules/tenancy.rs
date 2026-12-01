@@ -6,10 +6,10 @@ use super::*;
 
 declare_rule!(
     OrganizationTenancy,
-    "APS roots and tables referencing them transitively carry `organization_id`, enabled and forced RLS and the restrictive `_blocked` policy for `app`.",
+    "APS roots and tables referencing them transitively carry `organization_namespace_id` and `organization_id`, enabled and forced RLS and the restrictive `_blocked` policy for `app`.",
     "organization_tenancy",
-    "CREATE TABLE asset_models (id INT PRIMARY KEY);",
-    "CREATE ROLE app; CREATE TABLE asset_models (id INT PRIMARY KEY, organization_id UUID); ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO app USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations()))) WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));"
+    "CREATE TABLE asset_models (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id));",
+    "CREATE ROLE app; CREATE TABLE asset_models (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID); ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO app USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations()))) WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));"
 );
 
 fn tenant_table<DB: DatabaseLike>(database: &DB, table: &DB::Table) -> Result<bool, LookupError> {
@@ -35,7 +35,7 @@ fn tenant_table<DB: DatabaseLike>(database: &DB, table: &DB::Table) -> Result<bo
 
 static BLOCKED_EXPRESSION: LazyLock<Expr> = LazyLock::new(|| {
     Parser::new(&PostgreSqlDialect {})
-        .try_with_sql("NOT (organization_id IN (SELECT * FROM authz.blocking_organizations()))")
+        .try_with_sql("NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations()))")
         .expect("Valid blocked policy expression")
         .parse_expr()
         .expect("Valid blocked policy expression")
@@ -52,12 +52,14 @@ impl<DB: DatabaseLike> TableRule for OrganizationTenancy<DB> {
         if !tenant_table(database, table)? {
             return Ok(());
         }
-        if !has_column(database, table, "organization_id")? {
-            reporter.table(
-                table,
-                "Tenant table requires organization_id.".into(),
-                "Add the organization identity column.".into(),
-            )?;
+        for required in ["organization_namespace_id", "organization_id"] {
+            if !has_column(database, table, required)? {
+                reporter.table(
+                    table,
+                    format!("Tenant table requires {required}."),
+                    "Add the organization identity pair (organization_namespace_id, organization_id).".into(),
+                )?;
+            }
         }
         if !table.has_row_level_security(database)? {
             reporter.table(
@@ -85,7 +87,7 @@ impl<DB: DatabaseLike> TableRule for OrganizationTenancy<DB> {
             }
         }
         if !blocked {
-            reporter.table(table, "Tenant table requires the restrictive _blocked policy for all app commands.".into(), "Use organization_id and authz.blocking_organizations() in both USING and WITH CHECK.".into())?;
+            reporter.table(table, "Tenant table requires the restrictive _blocked policy for all app commands.".into(), "Use NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())) in both USING and WITH CHECK.".into())?;
         }
         Ok(())
     }

@@ -3,10 +3,7 @@
 
 use std::{collections::HashSet, path::Path, time::Duration};
 
-use connetto_schema_lint::{
-    rls2fga::types::TranslationNote,
-    translation::{self, divergences, registry, translator},
-};
+use connetto_schema_lint::translation::{Grading, grade, registry, translator};
 use sql_traits::{
     errors::LookupError,
     prelude::{ForeignKeyLike, ParserDB},
@@ -28,273 +25,360 @@ const CASCADES: &[(&str, &[(&str, &str)])] = &[
         &[
             (
                 "aliquoting_procedures",
-                "aliquoting_procedures_id_aliquoting_procedure_template_id__fkey",
+                "aliquoting_procedures_namespace_id_id_aliquoting_procedure_fkey",
             ),
             (
                 "ball_mill_procedures",
-                "ball_mill_procedures_id_ball_mill_procedure_template_id_st_fkey",
+                "ball_mill_procedures_namespace_id_id_ball_mill_procedure_t_fkey",
             ),
             (
                 "centrifuge_procedures",
-                "centrifuge_procedures_id_centrifuge_procedure_template_id__fkey",
+                "centrifuge_procedures_namespace_id_id_centrifuge_procedure_fkey",
             ),
             (
                 "container_sealing_procedures",
-                "container_sealing_procedures_id_container_sealing_procedur_fkey",
+                "container_sealing_procedures_namespace_id_id_container_sea_fkey",
             ),
             (
                 "disposal_procedures",
-                "disposal_procedures_id_disposal_procedure_template_id_stat_fkey",
+                "disposal_procedures_namespace_id_id_disposal_procedure_tem_fkey",
             ),
             (
                 "fractioning_procedures",
-                "fractioning_procedures_id_fractioning_procedure_template_i_fkey",
+                "fractioning_procedures_namespace_id_id_fractioning_procedu_fkey",
             ),
             (
                 "freeze_drying_procedures",
-                "freeze_drying_procedures_id_freeze_drying_procedure_templa_fkey",
+                "freeze_drying_procedures_namespace_id_id_freeze_drying_pro_fkey",
             ),
             (
                 "freezing_procedures",
-                "freezing_procedures_id_freezing_procedure_template_id_stat_fkey",
+                "freezing_procedures_namespace_id_id_freezing_procedure_tem_fkey",
             ),
             (
                 "geopositioning_procedures",
-                "geopositioning_procedures_id_geopositioning_procedure_temp_fkey",
+                "geopositioning_procedures_namespace_id_id_geopositioning_p_fkey",
             ),
             (
                 "harvesting_procedures",
-                "harvesting_procedures_id_harvesting_procedure_template_id__fkey",
+                "harvesting_procedures_namespace_id_id_harvesting_procedure_fkey",
             ),
             (
                 "packaging_procedures",
-                "packaging_procedures_id_packaging_procedure_template_id_st_fkey",
+                "packaging_procedures_namespace_id_id_packaging_procedure_t_fkey",
             ),
             (
                 "photograph_procedures",
-                "photograph_procedures_id_photograph_procedure_template_id__fkey",
+                "photograph_procedures_namespace_id_id_photograph_procedure_fkey",
             ),
             (
                 "pouring_procedures",
-                "pouring_procedures_id_pouring_procedure_template_id_status_fkey",
+                "pouring_procedures_namespace_id_id_pouring_procedure_templ_fkey",
             ),
-            ("procedure_assets", "procedure_assets_procedure_id_procedure_template_id_status_fkey"),
+            ("procedure_assets", "procedure_assets_procedure_namespace_id_procedure_id_proce_fkey"),
             (
                 "procedure_parameter_values",
-                "procedure_parameter_values_procedure_id_procedure_template_fkey",
+                "procedure_parameter_values_procedure_namespace_id_procedur_fkey",
             ),
             (
                 "retrieval_procedures",
-                "retrieval_procedures_id_retrieval_procedure_template_id_st_fkey",
+                "retrieval_procedures_namespace_id_id_retrieval_procedure_t_fkey",
             ),
             (
                 "storage_procedures",
-                "storage_procedures_id_storage_procedure_template_id_status_fkey",
+                "storage_procedures_namespace_id_id_storage_procedure_templ_fkey",
             ),
             (
                 "supernatant_procedures",
-                "supernatant_procedures_id_supernatant_procedure_template_i_fkey",
+                "supernatant_procedures_namespace_id_id_supernatant_procedu_fkey",
             ),
             (
                 "weighing_procedures",
-                "weighing_procedures_id_weighing_procedure_template_id_stat_fkey",
+                "weighing_procedures_namespace_id_id_weighing_procedure_tem_fkey",
             ),
         ],
     ),
     (
         "A subtype row is its parent row, so deleting the parent deletes all of it",
         &[
-            ("aliquoting_procedure_templates", "aliquoting_procedure_templates_id_fkey"),
-            ("aliquoting_procedures", "aliquoting_procedures_id_fkey"),
-            ("ball_mill_machine_models", "ball_mill_machine_models_id_fkey"),
-            ("ball_mill_machines", "ball_mill_machines_id_fkey"),
-            ("ball_mill_procedure_templates", "ball_mill_procedure_templates_id_fkey"),
-            ("ball_mill_procedures", "ball_mill_procedures_id_fkey"),
-            ("bead_models", "bead_models_id_fkey"),
-            ("camera_models", "camera_models_id_fkey"),
-            ("cameras", "cameras_id_fkey"),
-            ("centrifuge_models", "centrifuge_models_id_fkey"),
-            ("centrifuge_procedure_templates", "centrifuge_procedure_templates_id_fkey"),
-            ("centrifuge_procedures", "centrifuge_procedures_id_fkey"),
-            ("centrifuges", "centrifuges_id_fkey"),
-            ("commercial_ball_mill_machine_lots", "commercial_ball_mill_machine_lots_id_fkey"),
-            ("commercial_ball_mill_machine_lots", "commercial_ball_mill_machine_lots_id_fkey1"),
-            ("commercial_ball_mill_machine_models", "commercial_ball_mill_machine_models_id_fkey"),
-            ("commercial_ball_mill_machine_models", "commercial_ball_mill_machine_models_id_fkey1"),
-            ("commercial_camera_lots", "commercial_camera_lots_id_fkey"),
-            ("commercial_camera_lots", "commercial_camera_lots_id_fkey1"),
-            ("commercial_camera_models", "commercial_camera_models_id_fkey"),
-            ("commercial_camera_models", "commercial_camera_models_id_fkey1"),
-            ("commercial_centrifuge_lots", "commercial_centrifuge_lots_id_fkey"),
-            ("commercial_centrifuge_lots", "commercial_centrifuge_lots_id_fkey1"),
-            ("commercial_centrifuge_models", "commercial_centrifuge_models_id_fkey"),
-            ("commercial_centrifuge_models", "commercial_centrifuge_models_id_fkey1"),
-            ("commercial_freeze_dryer_lots", "commercial_freeze_dryer_lots_id_fkey"),
-            ("commercial_freeze_dryer_lots", "commercial_freeze_dryer_lots_id_fkey1"),
-            ("commercial_freeze_dryer_models", "commercial_freeze_dryer_models_id_fkey"),
-            ("commercial_freeze_dryer_models", "commercial_freeze_dryer_models_id_fkey1"),
-            ("commercial_freezer_lots", "commercial_freezer_lots_id_fkey"),
-            ("commercial_freezer_lots", "commercial_freezer_lots_id_fkey1"),
-            ("commercial_freezer_models", "commercial_freezer_models_id_fkey"),
-            ("commercial_freezer_models", "commercial_freezer_models_id_fkey1"),
+            (
+                "aliquoting_procedure_templates",
+                "aliquoting_procedure_templates_namespace_id_id_fkey",
+            ),
+            ("aliquoting_procedures", "aliquoting_procedures_namespace_id_id_fkey"),
+            ("ball_mill_machine_models", "ball_mill_machine_models_namespace_id_id_fkey"),
+            ("ball_mill_machines", "ball_mill_machines_namespace_id_id_fkey"),
+            ("ball_mill_procedure_templates", "ball_mill_procedure_templates_namespace_id_id_fkey"),
+            ("ball_mill_procedures", "ball_mill_procedures_namespace_id_id_fkey"),
+            ("bead_models", "bead_models_namespace_id_id_fkey"),
+            ("camera_models", "camera_models_namespace_id_id_fkey"),
+            ("cameras", "cameras_namespace_id_id_fkey"),
+            ("centrifuge_models", "centrifuge_models_namespace_id_id_fkey"),
+            (
+                "centrifuge_procedure_templates",
+                "centrifuge_procedure_templates_namespace_id_id_fkey",
+            ),
+            ("centrifuge_procedures", "centrifuge_procedures_namespace_id_id_fkey"),
+            ("centrifuges", "centrifuges_namespace_id_id_fkey"),
+            (
+                "commercial_ball_mill_machine_lots",
+                "commercial_ball_mill_machine_lots_namespace_id_id_fkey",
+            ),
+            (
+                "commercial_ball_mill_machine_lots",
+                "commercial_ball_mill_machine_lots_namespace_id_id_fkey1",
+            ),
+            (
+                "commercial_ball_mill_machine_models",
+                "commercial_ball_mill_machine_models_namespace_id_id_fkey",
+            ),
+            (
+                "commercial_ball_mill_machine_models",
+                "commercial_ball_mill_machine_models_namespace_id_id_fkey1",
+            ),
+            ("commercial_camera_lots", "commercial_camera_lots_namespace_id_id_fkey"),
+            ("commercial_camera_lots", "commercial_camera_lots_namespace_id_id_fkey1"),
+            ("commercial_camera_models", "commercial_camera_models_namespace_id_id_fkey"),
+            ("commercial_camera_models", "commercial_camera_models_namespace_id_id_fkey1"),
+            ("commercial_centrifuge_lots", "commercial_centrifuge_lots_namespace_id_id_fkey"),
+            ("commercial_centrifuge_lots", "commercial_centrifuge_lots_namespace_id_id_fkey1"),
+            ("commercial_centrifuge_models", "commercial_centrifuge_models_namespace_id_id_fkey"),
+            ("commercial_centrifuge_models", "commercial_centrifuge_models_namespace_id_id_fkey1"),
+            ("commercial_freeze_dryer_lots", "commercial_freeze_dryer_lots_namespace_id_id_fkey"),
+            ("commercial_freeze_dryer_lots", "commercial_freeze_dryer_lots_namespace_id_id_fkey1"),
+            (
+                "commercial_freeze_dryer_models",
+                "commercial_freeze_dryer_models_namespace_id_id_fkey",
+            ),
+            (
+                "commercial_freeze_dryer_models",
+                "commercial_freeze_dryer_models_namespace_id_id_fkey1",
+            ),
+            ("commercial_freezer_lots", "commercial_freezer_lots_namespace_id_id_fkey"),
+            ("commercial_freezer_lots", "commercial_freezer_lots_namespace_id_id_fkey1"),
+            ("commercial_freezer_models", "commercial_freezer_models_namespace_id_id_fkey"),
+            ("commercial_freezer_models", "commercial_freezer_models_namespace_id_id_fkey1"),
             (
                 "commercial_geopositioning_device_lots",
-                "commercial_geopositioning_device_lots_id_fkey",
+                "commercial_geopositioning_device_lots_namespace_id_id_fkey",
             ),
             (
                 "commercial_geopositioning_device_lots",
-                "commercial_geopositioning_device_lots_id_fkey1",
+                "commercial_geopositioning_device_lots_namespace_id_id_fkey1",
             ),
             (
                 "commercial_geopositioning_device_models",
-                "commercial_geopositioning_device_models_id_fkey",
+                "commercial_geopositioning_device_models_namespace_id_id_fkey",
             ),
             (
                 "commercial_geopositioning_device_models",
-                "commercial_geopositioning_device_models_id_fkey1",
+                "commercial_geopositioning_device_models_namespace_id_id_fkey1",
             ),
-            ("commercial_marker_lots", "commercial_marker_lots_id_fkey"),
-            ("commercial_marker_lots", "commercial_marker_lots_id_fkey1"),
-            ("commercial_marker_models", "commercial_marker_models_id_fkey"),
-            ("commercial_marker_models", "commercial_marker_models_id_fkey1"),
-            ("commercial_mass_spectrometer_lots", "commercial_mass_spectrometer_lots_id_fkey"),
-            ("commercial_mass_spectrometer_lots", "commercial_mass_spectrometer_lots_id_fkey1"),
-            ("commercial_mass_spectrometer_models", "commercial_mass_spectrometer_models_id_fkey"),
-            ("commercial_mass_spectrometer_models", "commercial_mass_spectrometer_models_id_fkey1"),
+            ("commercial_marker_lots", "commercial_marker_lots_namespace_id_id_fkey"),
+            ("commercial_marker_lots", "commercial_marker_lots_namespace_id_id_fkey1"),
+            ("commercial_marker_models", "commercial_marker_models_namespace_id_id_fkey"),
+            ("commercial_marker_models", "commercial_marker_models_namespace_id_id_fkey1"),
             (
-                "commercial_personal_protective_equipment_lots",
-                "commercial_personal_protective_equipment_lots_id_fkey",
+                "commercial_mass_spectrometer_lots",
+                "commercial_mass_spectrometer_lots_namespace_id_id_fkey",
             ),
             (
+                "commercial_mass_spectrometer_lots",
+                "commercial_mass_spectrometer_lots_namespace_id_id_fkey1",
+            ),
+            (
+                "commercial_mass_spectrometer_models",
+                "commercial_mass_spectrometer_models_namespace_id_id_fkey",
+            ),
+            (
+                "commercial_mass_spectrometer_models",
+                "commercial_mass_spectrometer_models_namespace_id_id_fkey1",
+            ),
+            (
                 "commercial_personal_protective_equipment_lots",
-                "commercial_personal_protective_equipment_lots_id_fkey1",
+                "commercial_personal_protective_equipment_l_namespace_id_id_fkey",
+            ),
+            (
+                "commercial_personal_protective_equipment_lots",
+                "commercial_personal_protective_equipment__namespace_id_id_fkey2",
             ),
             (
                 "commercial_personal_protective_equipment_models",
-                "commercial_personal_protective_equipment_models_id_fkey",
+                "commercial_personal_protective_equipment_m_namespace_id_id_fkey",
             ),
             (
                 "commercial_personal_protective_equipment_models",
-                "commercial_personal_protective_equipment_models_id_fkey1",
+                "commercial_personal_protective_equipment__namespace_id_id_fkey1",
             ),
             ("commercial_phone_device_lots", "commercial_phone_device_lots_geopositioning"),
-            ("commercial_phone_device_lots", "commercial_phone_device_lots_id_fkey"),
-            ("commercial_phone_device_models", "commercial_phone_device_models_id_fkey"),
-            ("commercial_phone_device_models", "commercial_phone_device_models_id_fkey1"),
-            ("commercial_pipette_tip_lots", "commercial_pipette_tip_lots_id_fkey"),
-            ("commercial_pipette_tip_lots", "commercial_pipette_tip_lots_id_fkey1"),
-            ("commercial_pipette_tip_models", "commercial_pipette_tip_models_id_fkey"),
-            ("commercial_pipette_tip_models", "commercial_pipette_tip_models_id_fkey1"),
-            ("commercial_product_lots", "commercial_product_lots_id_fkey"),
-            ("commercial_products", "commercial_products_id_fkey"),
+            ("commercial_phone_device_lots", "commercial_phone_device_lots_namespace_id_id_fkey"),
+            (
+                "commercial_phone_device_models",
+                "commercial_phone_device_models_namespace_id_id_fkey",
+            ),
+            (
+                "commercial_phone_device_models",
+                "commercial_phone_device_models_namespace_id_id_fkey1",
+            ),
+            ("commercial_pipette_tip_lots", "commercial_pipette_tip_lots_namespace_id_id_fkey"),
+            ("commercial_pipette_tip_lots", "commercial_pipette_tip_lots_namespace_id_id_fkey1"),
+            ("commercial_pipette_tip_models", "commercial_pipette_tip_models_namespace_id_id_fkey"),
+            (
+                "commercial_pipette_tip_models",
+                "commercial_pipette_tip_models_namespace_id_id_fkey1",
+            ),
+            ("commercial_product_lots", "commercial_product_lots_namespace_id_id_fkey"),
+            ("commercial_products", "commercial_products_namespace_id_id_fkey"),
             (
                 "commercial_volume_measuring_device_lots",
-                "commercial_volume_measuring_device_lots_id_fkey",
+                "commercial_volume_measuring_device_lots_namespace_id_id_fkey",
             ),
             (
                 "commercial_volume_measuring_device_lots",
-                "commercial_volume_measuring_device_lots_id_fkey1",
+                "commercial_volume_measuring_device_lots_namespace_id_id_fkey1",
             ),
             (
                 "commercial_volume_measuring_device_models",
-                "commercial_volume_measuring_device_models_id_fkey",
+                "commercial_volume_measuring_device_models_namespace_id_id_fkey",
             ),
             (
                 "commercial_volume_measuring_device_models",
-                "commercial_volume_measuring_device_models_id_fkey1",
+                "commercial_volume_measuring_device_models_namespace_id_id_fkey1",
             ),
-            ("commercial_weighing_device_lots", "commercial_weighing_device_lots_id_fkey"),
-            ("commercial_weighing_device_lots", "commercial_weighing_device_lots_id_fkey1"),
-            ("commercial_weighing_device_models", "commercial_weighing_device_models_id_fkey"),
-            ("commercial_weighing_device_models", "commercial_weighing_device_models_id_fkey1"),
-            ("container_models", "container_models_id_fkey"),
-            ("container_sealer_models", "container_sealer_models_id_fkey"),
+            (
+                "commercial_weighing_device_lots",
+                "commercial_weighing_device_lots_namespace_id_id_fkey",
+            ),
+            (
+                "commercial_weighing_device_lots",
+                "commercial_weighing_device_lots_namespace_id_id_fkey1",
+            ),
+            (
+                "commercial_weighing_device_models",
+                "commercial_weighing_device_models_namespace_id_id_fkey",
+            ),
+            (
+                "commercial_weighing_device_models",
+                "commercial_weighing_device_models_namespace_id_id_fkey1",
+            ),
+            ("container_models", "container_models_namespace_id_id_fkey"),
+            ("container_sealer_models", "container_sealer_models_namespace_id_id_fkey"),
             (
                 "container_sealing_procedure_templates",
-                "container_sealing_procedure_templates_id_fkey",
+                "container_sealing_procedure_templates_namespace_id_id_fkey",
             ),
-            ("container_sealing_procedures", "container_sealing_procedures_id_fkey"),
-            ("containers", "containers_id_fkey"),
-            ("digital_asset_models", "digital_asset_models_id_fkey"),
-            ("digital_assets", "digital_assets_id_fkey"),
-            ("disposal_procedure_templates", "disposal_procedure_templates_id_fkey"),
-            ("disposal_procedures", "disposal_procedures_id_fkey"),
-            ("fractioning_procedure_templates", "fractioning_procedure_templates_id_fkey"),
-            ("fractioning_procedures", "fractioning_procedures_id_fkey"),
-            ("freeze_dryer_models", "freeze_dryer_models_id_fkey"),
-            ("freeze_dryers", "freeze_dryers_id_fkey"),
-            ("freeze_drying_procedure_templates", "freeze_drying_procedure_templates_id_fkey"),
-            ("freeze_drying_procedures", "freeze_drying_procedures_id_fkey"),
-            ("freezer_models", "freezer_models_id_fkey"),
-            ("freezers", "freezers_id_fkey"),
-            ("freezing_procedure_templates", "freezing_procedure_templates_id_fkey"),
-            ("freezing_procedures", "freezing_procedures_id_fkey"),
-            ("geopositioning_device_models", "geopositioning_device_models_id_fkey"),
-            ("geopositioning_devices", "geopositioning_devices_id_fkey"),
-            ("geopositioning_procedure_templates", "geopositioning_procedure_templates_id_fkey"),
-            ("geopositioning_procedures", "geopositioning_procedures_id_fkey"),
-            ("harvesting_procedure_templates", "harvesting_procedure_templates_id_fkey"),
-            ("harvesting_procedures", "harvesting_procedures_id_fkey"),
-            ("marker_models", "marker_models_id_fkey"),
-            ("markers", "markers_id_fkey"),
-            ("mass_spectrometer_models", "mass_spectrometer_models_id_fkey"),
-            ("mass_spectrometers", "mass_spectrometers_id_fkey"),
-            ("packaging_models", "packaging_models_id_fkey"),
-            ("packaging_procedure_templates", "packaging_procedure_templates_id_fkey"),
-            ("packaging_procedures", "packaging_procedures_id_fkey"),
-            ("panel_models", "panel_models_id_fkey"),
-            ("panels", "panels_id_fkey"),
+            ("container_sealing_procedures", "container_sealing_procedures_namespace_id_id_fkey"),
+            ("containers", "containers_namespace_id_id_fkey"),
+            ("digital_asset_models", "digital_asset_models_namespace_id_id_fkey"),
+            ("digital_assets", "digital_assets_namespace_id_id_fkey"),
+            ("disposal_procedure_templates", "disposal_procedure_templates_namespace_id_id_fkey"),
+            ("disposal_procedures", "disposal_procedures_namespace_id_id_fkey"),
+            (
+                "fractioning_procedure_templates",
+                "fractioning_procedure_templates_namespace_id_id_fkey",
+            ),
+            ("fractioning_procedures", "fractioning_procedures_namespace_id_id_fkey"),
+            ("freeze_dryer_models", "freeze_dryer_models_namespace_id_id_fkey"),
+            ("freeze_dryers", "freeze_dryers_namespace_id_id_fkey"),
+            (
+                "freeze_drying_procedure_templates",
+                "freeze_drying_procedure_templates_namespace_id_id_fkey",
+            ),
+            ("freeze_drying_procedures", "freeze_drying_procedures_namespace_id_id_fkey"),
+            ("freezer_models", "freezer_models_namespace_id_id_fkey"),
+            ("freezers", "freezers_namespace_id_id_fkey"),
+            ("freezing_procedure_templates", "freezing_procedure_templates_namespace_id_id_fkey"),
+            ("freezing_procedures", "freezing_procedures_namespace_id_id_fkey"),
+            ("geopositioning_device_models", "geopositioning_device_models_namespace_id_id_fkey"),
+            ("geopositioning_devices", "geopositioning_devices_namespace_id_id_fkey"),
+            (
+                "geopositioning_procedure_templates",
+                "geopositioning_procedure_templates_namespace_id_id_fkey",
+            ),
+            ("geopositioning_procedures", "geopositioning_procedures_namespace_id_id_fkey"),
+            (
+                "harvesting_procedure_templates",
+                "harvesting_procedure_templates_namespace_id_id_fkey",
+            ),
+            ("harvesting_procedures", "harvesting_procedures_namespace_id_id_fkey"),
+            ("marker_models", "marker_models_namespace_id_id_fkey"),
+            ("markers", "markers_namespace_id_id_fkey"),
+            ("mass_spectrometer_models", "mass_spectrometer_models_namespace_id_id_fkey"),
+            ("mass_spectrometers", "mass_spectrometers_namespace_id_id_fkey"),
+            ("packaging_models", "packaging_models_namespace_id_id_fkey"),
+            ("packaging_procedure_templates", "packaging_procedure_templates_namespace_id_id_fkey"),
+            ("packaging_procedures", "packaging_procedures_namespace_id_id_fkey"),
+            ("panel_models", "panel_models_namespace_id_id_fkey"),
+            ("panels", "panels_namespace_id_id_fkey"),
             (
                 "personal_protective_equipment_models",
-                "personal_protective_equipment_models_id_fkey",
+                "personal_protective_equipment_models_namespace_id_id_fkey",
             ),
-            ("personal_protective_equipments", "personal_protective_equipments_id_fkey"),
+            (
+                "personal_protective_equipments",
+                "personal_protective_equipments_namespace_id_id_fkey",
+            ),
             ("phone_device_models", "phone_device_models_geopositioning"),
-            ("phone_device_models", "phone_device_models_id_fkey"),
+            ("phone_device_models", "phone_device_models_namespace_id_id_fkey"),
             ("phone_devices", "phone_devices_geopositioning"),
-            ("phone_devices", "phone_devices_id_fkey"),
-            ("photograph_models", "photograph_models_id_fkey"),
-            ("photograph_procedure_templates", "photograph_procedure_templates_id_fkey"),
-            ("photograph_procedures", "photograph_procedures_id_fkey"),
-            ("photographs", "photographs_id_fkey"),
-            ("physical_asset_models", "physical_asset_models_id_fkey"),
-            ("physical_assets", "physical_assets_id_fkey"),
-            ("pipette_tip_models", "pipette_tip_models_id_fkey"),
-            ("pipette_tips", "pipette_tips_id_fkey"),
-            ("pouring_procedure_templates", "pouring_procedure_templates_id_fkey"),
-            ("pouring_procedures", "pouring_procedures_id_fkey"),
-            ("retrieval_procedure_templates", "retrieval_procedure_templates_id_fkey"),
-            ("retrieval_procedures", "retrieval_procedures_id_fkey"),
-            ("sample_models", "sample_models_id_fkey"),
-            ("sample_source_models", "sample_source_models_id_fkey"),
-            ("sample_sources", "sample_sources_id_fkey"),
-            ("samples", "samples_id_fkey"),
-            ("storage_procedure_templates", "storage_procedure_templates_id_fkey"),
-            ("storage_procedures", "storage_procedures_id_fkey"),
-            ("supernatant_procedure_templates", "supernatant_procedure_templates_id_fkey"),
-            ("supernatant_procedures", "supernatant_procedures_id_fkey"),
-            ("volume_measuring_device_models", "volume_measuring_device_models_id_fkey"),
-            ("volume_measuring_devices", "volume_measuring_devices_id_fkey"),
-            ("volumetric_container_models", "volumetric_container_models_id_fkey"),
-            ("volumetric_containers", "volumetric_containers_id_fkey"),
-            ("weighed_container_models", "weighed_container_models_id_fkey"),
-            ("weighed_volumetric_container_models", "weighed_volumetric_container_models_id_fkey"),
-            ("weighed_volumetric_container_models", "weighed_volumetric_container_models_id_fkey1"),
-            ("weighing_device_models", "weighing_device_models_id_fkey"),
-            ("weighing_devices", "weighing_devices_id_fkey"),
-            ("weighing_procedure_templates", "weighing_procedure_templates_id_fkey"),
-            ("weighing_procedures", "weighing_procedures_id_fkey"),
+            ("phone_devices", "phone_devices_namespace_id_id_fkey"),
+            ("photograph_models", "photograph_models_namespace_id_id_fkey"),
+            (
+                "photograph_procedure_templates",
+                "photograph_procedure_templates_namespace_id_id_fkey",
+            ),
+            ("photograph_procedures", "photograph_procedures_namespace_id_id_fkey"),
+            ("photographs", "photographs_namespace_id_id_fkey"),
+            ("physical_asset_models", "physical_asset_models_namespace_id_id_fkey"),
+            ("physical_assets", "physical_assets_namespace_id_id_fkey"),
+            ("pipette_tip_models", "pipette_tip_models_namespace_id_id_fkey"),
+            ("pipette_tips", "pipette_tips_namespace_id_id_fkey"),
+            ("pouring_procedure_templates", "pouring_procedure_templates_namespace_id_id_fkey"),
+            ("pouring_procedures", "pouring_procedures_namespace_id_id_fkey"),
+            ("retrieval_procedure_templates", "retrieval_procedure_templates_namespace_id_id_fkey"),
+            ("retrieval_procedures", "retrieval_procedures_namespace_id_id_fkey"),
+            ("sample_models", "sample_models_namespace_id_id_fkey"),
+            ("sample_source_models", "sample_source_models_namespace_id_id_fkey"),
+            ("sample_sources", "sample_sources_namespace_id_id_fkey"),
+            ("samples", "samples_namespace_id_id_fkey"),
+            ("storage_procedure_templates", "storage_procedure_templates_namespace_id_id_fkey"),
+            ("storage_procedures", "storage_procedures_namespace_id_id_fkey"),
+            (
+                "supernatant_procedure_templates",
+                "supernatant_procedure_templates_namespace_id_id_fkey",
+            ),
+            ("supernatant_procedures", "supernatant_procedures_namespace_id_id_fkey"),
+            (
+                "volume_measuring_device_models",
+                "volume_measuring_device_models_namespace_id_id_fkey",
+            ),
+            ("volume_measuring_devices", "volume_measuring_devices_namespace_id_id_fkey"),
+            ("volumetric_container_models", "volumetric_container_models_namespace_id_id_fkey"),
+            ("volumetric_containers", "volumetric_containers_namespace_id_id_fkey"),
+            ("weighed_container_models", "weighed_container_models_namespace_id_id_fkey"),
+            (
+                "weighed_volumetric_container_models",
+                "weighed_volumetric_container_models_namespace_id_id_fkey",
+            ),
+            (
+                "weighed_volumetric_container_models",
+                "weighed_volumetric_container_models_namespace_id_id_fkey1",
+            ),
+            ("weighing_device_models", "weighing_device_models_namespace_id_id_fkey"),
+            ("weighing_devices", "weighing_devices_namespace_id_id_fkey"),
+            ("weighing_procedure_templates", "weighing_procedure_templates_namespace_id_id_fkey"),
+            ("weighing_procedures", "weighing_procedures_namespace_id_id_fkey"),
         ],
     ),
     (
         "An ownable row and its project copy are the same logical row",
         &[
-            ("asset_models", "asset_models_id_fkey"),
-            ("assets", "assets_id_fkey"),
-            ("brands", "brands_id_fkey"),
-            ("container_compatibility_rules", "container_compatibility_rules_id_fkey"),
-            ("procedure_templates", "procedure_templates_id_fkey"),
-            ("procedures", "procedures_id_fkey"),
+            ("asset_models", "asset_models_namespace_id_id_fkey"),
+            ("assets", "assets_namespace_id_id_fkey"),
+            ("brands", "brands_namespace_id_id_fkey"),
+            ("container_compatibility_rules", "container_compatibility_rules_namespace_id_id_fkey"),
+            ("procedure_templates", "procedure_templates_namespace_id_id_fkey"),
+            ("procedures", "procedures_namespace_id_id_fkey"),
         ],
     ),
     (
@@ -302,46 +386,54 @@ const CASCADES: &[(&str, &[(&str, &str)])] = &[
         &[
             (
                 "procedure_template_parameters",
-                "procedure_template_parameters_procedure_template_id_fkey",
+                "procedure_template_parameters_procedure_template_namespace_fkey",
             ),
             (
                 "procedure_template_slot_bindings",
-                "procedure_template_slot_bindi_parent_slot_id_parent_templa_fkey",
+                "procedure_template_slot_bindi_parent_slot_namespace_id_par_fkey",
             ),
             (
                 "procedure_template_slot_bindings",
-                "procedure_template_slot_bindi_step_id_parent_template_id_c_fkey",
-            ),
-            ("procedure_template_slots", "procedure_template_slots_procedure_template_id_fkey"),
-            (
-                "procedure_template_step_edges",
-                "procedure_template_step_edges_predecessor_step_id_parent_t_fkey",
+                "procedure_template_slot_bindi_step_namespace_id_step_id_pa_fkey",
             ),
             (
+                "procedure_template_slots",
+                "procedure_template_slots_procedure_template_namespace_id_p_fkey",
+            ),
+            (
                 "procedure_template_step_edges",
-                "procedure_template_step_edges_successor_step_id_parent_tem_fkey",
+                "procedure_template_step_edges_predecessor_step_namespace_i_fkey",
+            ),
+            (
+                "procedure_template_step_edges",
+                "procedure_template_step_edges_successor_step_namespace_id__fkey",
             ),
             (
                 "procedure_template_step_parameters",
-                "procedure_template_step_param_step_id_parent_template_id_c_fkey",
+                "procedure_template_step_param_step_namespace_id_step_id_pa_fkey",
             ),
-            ("procedure_template_steps", "procedure_template_steps_parent_template_id_fkey"),
-            ("procedures", "procedures_parent_procedure_id_parent_template_id_organiza_fkey"),
-            ("procedures", "procedures_parent_procedure_id_root_procedure_id_organizat_fkey"),
+            (
+                "procedure_template_steps",
+                "procedure_template_steps_parent_template_namespace_id_pare_fkey",
+            ),
+            ("procedures", "procedures_parent_procedure_namespace_id_parent_procedure__fkey"),
+            ("procedures", "procedures_parent_procedure_namespace_id_parent_procedure_fkey1"),
         ],
     ),
     (
         "Only the deleted model's own closure rows go, since a model with children cannot be deleted",
         &[
-            ("asset_model_ancestors", "asset_model_ancestors_ancestor_model_id_fkey"),
-            ("asset_model_ancestors", "asset_model_ancestors_descendant_model_id_fkey"),
             (
                 "asset_model_ancestors",
-                "asset_model_ancestors_descendant_model_id_parent_model_id__fkey",
+                "asset_model_ancestors_ancestor_model_namespace_id_ancestor_fkey",
             ),
             (
                 "asset_model_ancestors",
-                "asset_model_ancestors_parent_model_id_ancestor_model_id_fkey",
+                "asset_model_ancestors_descendant_model_namespace_id_descen_fkey",
+            ),
+            (
+                "asset_model_ancestors",
+                "asset_model_ancestors_descendant_model_namespace_id_desce_fkey1",
             ),
         ],
     ),
@@ -350,142 +442,163 @@ const CASCADES: &[(&str, &[(&str, &str)])] = &[
         &[
             (
                 "ball_mill_machines",
-                "ball_mill_machines_id_commercial_ball_mill_machine_lot_id_fkey",
+                "ball_mill_machines_namespace_id_id_commercial_ball_mill_ma_fkey",
             ),
-            ("cameras", "cameras_id_commercial_camera_lot_id_fkey"),
-            ("centrifuges", "centrifuges_id_commercial_centrifuge_lot_id_fkey"),
+            ("cameras", "cameras_namespace_id_id_commercial_camera_lot_namespace_id_fkey"),
+            ("centrifuges", "centrifuges_namespace_id_id_commercial_centrifuge_lot_name_fkey"),
             (
                 "commercial_ball_mill_machine_lots",
-                "commercial_ball_mill_machine__id_commercial_ball_mill_mach_fkey",
+                "commercial_ball_mill_machine__namespace_id_id_commercial_b_fkey",
             ),
             (
                 "commercial_ball_mill_machine_models",
-                "commercial_ball_mill_machine__id_ball_mill_machine_model_i_fkey",
+                "commercial_ball_mill_machine__namespace_id_id_ball_mill_ma_fkey",
             ),
-            ("commercial_camera_lots", "commercial_camera_lots_id_commercial_camera_model_id_fkey"),
-            ("commercial_camera_models", "commercial_camera_models_id_camera_model_id_fkey"),
+            (
+                "commercial_camera_lots",
+                "commercial_camera_lots_namespace_id_id_commercial_camera_m_fkey",
+            ),
+            (
+                "commercial_camera_models",
+                "commercial_camera_models_namespace_id_id_camera_model_name_fkey",
+            ),
             (
                 "commercial_centrifuge_lots",
-                "commercial_centrifuge_lots_id_commercial_centrifuge_model__fkey",
+                "commercial_centrifuge_lots_namespace_id_id_commercial_cent_fkey",
             ),
             (
                 "commercial_centrifuge_models",
-                "commercial_centrifuge_models_id_centrifuge_model_id_fkey",
+                "commercial_centrifuge_models_namespace_id_id_centrifuge_mo_fkey",
             ),
             (
                 "commercial_freeze_dryer_lots",
-                "commercial_freeze_dryer_lots_id_commercial_freeze_dryer_mo_fkey",
+                "commercial_freeze_dryer_lots_namespace_id_id_commercial_fr_fkey",
             ),
             (
                 "commercial_freeze_dryer_models",
-                "commercial_freeze_dryer_models_id_freeze_dryer_model_id_fkey",
+                "commercial_freeze_dryer_model_namespace_id_id_freeze_dryer_fkey",
             ),
             (
                 "commercial_freezer_lots",
-                "commercial_freezer_lots_id_commercial_freezer_model_id_fkey",
+                "commercial_freezer_lots_namespace_id_id_commercial_freezer_fkey",
             ),
-            ("commercial_freezer_models", "commercial_freezer_models_id_freezer_model_id_fkey"),
+            (
+                "commercial_freezer_models",
+                "commercial_freezer_models_namespace_id_id_freezer_model_na_fkey",
+            ),
             (
                 "commercial_geopositioning_device_lots",
-                "commercial_geopositioning_dev_id_commercial_geopositioning_fkey",
+                "commercial_geopositioning_dev_namespace_id_id_commercial_g_fkey",
             ),
             (
                 "commercial_geopositioning_device_models",
-                "commercial_geopositioning_dev_id_geopositioning_device_mod_fkey",
+                "commercial_geopositioning_dev_namespace_id_id_geopositioni_fkey",
             ),
-            ("commercial_marker_lots", "commercial_marker_lots_id_commercial_marker_model_id_fkey"),
-            ("commercial_marker_models", "commercial_marker_models_id_marker_model_id_fkey"),
+            (
+                "commercial_marker_lots",
+                "commercial_marker_lots_namespace_id_id_commercial_marker_m_fkey",
+            ),
+            (
+                "commercial_marker_models",
+                "commercial_marker_models_namespace_id_id_marker_model_name_fkey",
+            ),
             (
                 "commercial_mass_spectrometer_lots",
-                "commercial_mass_spectrometer__id_commercial_mass_spectrome_fkey",
+                "commercial_mass_spectrometer__namespace_id_id_commercial_m_fkey",
             ),
             (
                 "commercial_mass_spectrometer_models",
-                "commercial_mass_spectrometer__id_mass_spectrometer_model_i_fkey",
+                "commercial_mass_spectrometer__namespace_id_id_mass_spectro_fkey",
             ),
             (
                 "commercial_personal_protective_equipment_lots",
-                "commercial_personal_protectiv_id_commercial_personal_prote_fkey",
+                "commercial_personal_protectiv_namespace_id_id_commercial_p_fkey",
             ),
             (
                 "commercial_personal_protective_equipment_models",
-                "commercial_personal_protectiv_id_personal_protective_equip_fkey",
+                "commercial_personal_protectiv_namespace_id_id_personal_pro_fkey",
             ),
             (
                 "commercial_pipette_tip_lots",
-                "commercial_pipette_tip_lots_id_commercial_pipette_tip_mode_fkey",
+                "commercial_pipette_tip_lots_namespace_id_id_commercial_pip_fkey",
             ),
             (
                 "commercial_pipette_tip_models",
-                "commercial_pipette_tip_models_id_pipette_tip_model_id_fkey",
+                "commercial_pipette_tip_models_namespace_id_id_pipette_tip__fkey",
             ),
-            ("commercial_product_lots", "commercial_product_lots_id_product_model_id_fkey"),
+            (
+                "commercial_product_lots",
+                "commercial_product_lots_namespace_id_id_product_model_name_fkey",
+            ),
             (
                 "commercial_volume_measuring_device_lots",
-                "commercial_volume_measuring_d_id_commercial_volume_measuri_fkey",
+                "commercial_volume_measuring_d_namespace_id_id_commercial_v_fkey",
             ),
             (
                 "commercial_volume_measuring_device_models",
-                "commercial_volume_measuring_d_id_volume_measuring_device_m_fkey",
+                "commercial_volume_measuring_d_namespace_id_id_volume_measu_fkey",
             ),
             (
                 "commercial_weighing_device_lots",
-                "commercial_weighing_device_lo_id_commercial_weighing_devic_fkey",
+                "commercial_weighing_device_lo_namespace_id_id_commercial_w_fkey",
             ),
             (
                 "commercial_weighing_device_models",
-                "commercial_weighing_device_mod_id_weighing_device_model_id_fkey",
+                "commercial_weighing_device_mo_namespace_id_id_weighing_dev_fkey",
             ),
-            ("containers", "containers_id_container_model_id_fkey"),
-            ("freeze_dryers", "freeze_dryers_id_commercial_freeze_dryer_lot_id_fkey"),
-            ("freezers", "freezers_id_commercial_freezer_lot_id_fkey"),
+            ("containers", "containers_namespace_id_id_container_model_namespace_id_co_fkey"),
+            ("freeze_dryers", "freeze_dryers_namespace_id_id_commercial_freeze_dryer_lot__fkey"),
+            ("freezers", "freezers_namespace_id_id_commercial_freezer_lot_namespace__fkey"),
             (
                 "geopositioning_devices",
-                "geopositioning_devices_id_commercial_geopositioning_device_fkey",
+                "geopositioning_devices_namespace_id_id_commercial_geoposit_fkey",
             ),
-            ("markers", "markers_id_marker_model_id_fkey"),
+            ("markers", "markers_namespace_id_id_marker_model_namespace_id_marker_m_fkey"),
             (
                 "mass_spectrometers",
-                "mass_spectrometers_id_commercial_mass_spectrometer_lot_id_fkey",
+                "mass_spectrometers_namespace_id_id_commercial_mass_spectro_fkey",
             ),
-            ("panels", "panels_id_panel_model_id_fkey"),
+            ("panels", "panels_namespace_id_id_panel_model_namespace_id_panel_mode_fkey"),
             (
                 "personal_protective_equipments",
-                "personal_protective_equipment_id_personal_protective_equip_fkey",
+                "personal_protective_equipment_namespace_id_id_personal_pro_fkey",
             ),
-            ("phone_devices", "phone_devices_id_commercial_phone_device_lot_id_fkey"),
-            ("photographs", "photographs_id_photograph_model_id_fkey"),
-            ("pipette_tips", "pipette_tips_id_pipette_tip_model_id_fkey"),
-            ("sample_sources", "sample_sources_id_sample_source_model_id_fkey"),
-            ("samples", "samples_id_sample_model_id_fkey"),
+            ("phone_devices", "phone_devices_namespace_id_id_commercial_phone_device_lot__fkey"),
+            ("photographs", "photographs_namespace_id_id_photograph_model_namespace_id__fkey"),
+            ("pipette_tips", "pipette_tips_namespace_id_id_pipette_tip_model_namespace_i_fkey"),
+            ("sample_sources", "sample_sources_namespace_id_id_sample_source_model_namespa_fkey"),
+            ("samples", "samples_namespace_id_id_sample_model_namespace_id_sample_m_fkey"),
             (
                 "volume_measuring_devices",
-                "volume_measuring_devices_id_volume_measuring_device_model__fkey",
+                "volume_measuring_devices_namespace_id_id_volume_measuring__fkey",
             ),
             (
                 "volumetric_containers",
-                "volumetric_containers_id_volumetric_container_model_id_fkey",
+                "volumetric_containers_namespace_id_id_volumetric_container_fkey",
             ),
-            ("weighing_devices", "weighing_devices_id_weighing_device_model_id_fkey"),
+            ("weighing_devices", "weighing_devices_namespace_id_id_weighing_device_model_nam_fkey"),
         ],
     ),
     (
         "A photograph model's media type copy follows its digital model, and the image check refuses a type that is not an image",
-        &[("photograph_models", "photograph_models_id_mime_type_organization_id_fkey")],
+        &[("photograph_models", "photograph_models_namespace_id_id_mime_type_organization_n_fkey")],
     ),
     (
         "A binding's use, moves, occupancy and exits belong to it and leave with it, while the binding guard keeps the bindings of active and completed runs",
         &[
-            ("asset_moves", "asset_moves_contained_binding_id_organization_id_fkey"),
-            ("asset_moves", "asset_moves_holder_binding_id_organization_id_fkey"),
-            ("asset_uses", "asset_uses_id_organization_id_asset_id_procedure_id_status_fkey"),
+            ("asset_moves", "asset_moves_contained_binding_namespace_id_contained_bindi_fkey"),
+            ("asset_moves", "asset_moves_holder_binding_namespace_id_holder_binding_id__fkey"),
+            ("asset_uses", "asset_uses_namespace_id_id_organization_namespace_id_organ_fkey"),
             (
                 "container_occupancy",
-                "container_occupancy_contained_binding_id_organization_id_fkey",
+                "container_occupancy_contained_binding_namespace_id_contain_fkey",
             ),
-            ("container_occupancy", "container_occupancy_holder_binding_id_organization_id_fkey"),
-            ("move_exits", "move_exits_contained_binding_id_organization_id_fkey"),
-            ("move_exits", "move_exits_holder_binding_id_organization_id_fkey"),
+            (
+                "container_occupancy",
+                "container_occupancy_holder_binding_namespace_id_holder_bin_fkey",
+            ),
+            ("move_exits", "move_exits_contained_binding_namespace_id_contained_bindin_fkey"),
+            ("move_exits", "move_exits_holder_binding_namespace_id_holder_binding_id_o_fkey"),
         ],
     ),
 ];
@@ -556,8 +669,11 @@ impl Schema {
                 .expect("the columns of an APS table")
                 .any(|column| column.column_name() == "organization_id");
             if holds_organization && !self.connetto_tables.contains(table.table_name()) {
-                deployment =
-                    deployment.with_tenant_key("public", table.table_name(), ["organization_id"]);
+                deployment = deployment.with_tenant_key(
+                    "public",
+                    table.table_name(),
+                    ["organization_namespace_id", "organization_id"],
+                );
             }
         }
         let mut constrainer = connetto_schema_lint::constrainer(deployment);
@@ -576,18 +692,18 @@ impl Schema {
         constrainer.diagnostics(&self.database)
     }
 
-    /// The policy clauses `rls2fga` translates below confidence A under
-    /// connetto-schema's translation deployment, empty when the model it
-    /// builds answers as `PostgreSQL` does. The set-returning `SECURITY
-    /// DEFINER` helpers of the `public` schema join connetto-schema's
-    /// `authz` helpers, so the policies calling them translate through their
-    /// bodies.
+    /// How `rls2fga` grades the model it builds under connetto-schema's
+    /// requests, every list empty when each clause translates at confidence
+    /// A and the model answers as `PostgreSQL` does. The set-returning
+    /// `SECURITY DEFINER` helpers of the `public` schema join
+    /// connetto-schema's `authz` helpers, so the policies calling them
+    /// translate through their bodies.
     ///
     /// # Panics
     ///
     /// Panics if `rls2fga` cannot plan the model at all.
     #[must_use]
-    pub fn divergences(&self) -> Vec<TranslationNote> {
+    pub fn grading(&self) -> Grading {
         let mut registry = registry(&self.database);
         for (table, column) in OPTIONAL_REFERENCES {
             registry.register_attribute_column(*table, *column);
@@ -613,8 +729,8 @@ impl Schema {
                 })
                 .map(|function| format!("public.{}", function.name())),
         );
-        let translator = translator(translation::deployment(), registry);
-        divergences(&translator, &self.database).expect("rls2fga plans the model")
+        let translator = translator(connetto_schema_lint::requests(), registry);
+        grade(&translator, &self.database).expect("rls2fga plans the model")
     }
 
     /// Allows resource metadata copies and references to shared rows.
@@ -668,7 +784,12 @@ impl Schema {
                     if target == "id" {
                         identifier_prefix = column.strip_suffix("_id");
                     }
-                    if archive_pair || (column == "organization_id" && target == "organization_id")
+                    let namespace_pair = target.ends_with("namespace_id")
+                        && (column == target || column.ends_with("_namespace_id"));
+                    if archive_pair
+                        || (column == "organization_id" && target == "organization_id")
+                        || (column == "organization_namespace_id"
+                            && target == "organization_namespace_id")
                     {
                         let mut independently_keyed =
                             stored_column.foreign_keys(database)?.any(|other| other != foreign_key);
@@ -686,9 +807,15 @@ impl Schema {
                     has_identifier |= target == "id";
                     archive_key &= archive_pair
                         || target == "id"
+                        || namespace_pair
                         || (column == target && matches!(target, "organization_id" | "kind"));
-                    project_key &=
-                        matches!((column, target), ("id", "id") | ("project_id", "parent_id"));
+                    project_key &= matches!(
+                        (column, target),
+                        ("namespace_id", "namespace_id")
+                            | ("id", "id")
+                            | ("project_namespace_id", "parent_namespace_id")
+                            | ("project_id", "parent_id")
+                    );
                     if shared {
                         tenant_local |= column == "organization_id" && target == "organization_id";
                         tenant_local |= pinned_to_resource(host, column, database)?
@@ -700,7 +827,7 @@ impl Schema {
                     && (resource_key
                         || (archive_prefix.is_some() && archive_prefix == identifier_prefix));
                 project_key =
-                    project_key && column_count == 2 && pinned_to_resource(host, "id", database)?;
+                    project_key && column_count == 4 && pinned_to_resource(host, "id", database)?;
                 if !archive_key && !project_key && (!shared || tenant_local) {
                     continue;
                 }
@@ -716,13 +843,13 @@ impl Schema {
                             &name,
                         );
                     }
-                    // Archive copies must follow the referenced row despite its
-                    // business-edit policies.
-                    constrainer.allow_foreign_key(
-                        "cascade_into_row_level_security_table",
-                        TargetName::new(host.table_name(), false),
-                        &name,
-                    );
+                    if foreign_key.on_delete(database) == ReferentialAction::Cascade {
+                        constrainer.allow_foreign_key(
+                            "cascade_into_row_level_security_table",
+                            TargetName::new(host.table_name(), false),
+                            &name,
+                        );
+                    }
                 }
                 if project_key {
                     // The resource primary key and organization key identify
@@ -859,65 +986,20 @@ const OPTIONAL_REFERENCES: &[(&str, &str)] = &[
 
 /// Keys whose existence-oracle findings the APS schema keeps on purpose,
 /// grouped by the reason each group stays.
-const ORACLES: &[(&str, &[(&str, &str)])] = &[
-    (
-        "The key names a row another organization shares with the writer, so it cannot carry `organization_id`, and the insert check confines it to rows the writer reads through `authz.resources_with`, which until connetto-schema leaves blocking organizations out of it still admits a row its organization's restrictive policy hides",
-        &[
-            (
-                "asset_model_ancestors",
-                "asset_model_ancestors_parent_model_id_ancestor_model_id_fkey",
-            ),
-            ("asset_models", "asset_models_parent_model_id_fkey"),
-            ("asset_models", "asset_models_parent_model_id_parent_model_archived_fkey"),
-            ("procedure_assets", "procedure_assets_asset_model_id_slot_asset_model_id_fkey"),
-            ("procedure_assets", "procedure_assets_asset_model_id_asset_model_archived_fkey"),
-            (
-                "procedure_template_slot_bindings",
-                "procedure_template_slot_bindi_parent_asset_model_id_child__fkey",
-            ),
-        ],
-    ),
-    (
-        "The key names a descendant model of the writer's organization, whose required reflexive ancestor row makes it readable through `readable_models`",
-        &[(
-            "asset_model_ancestors",
-            "asset_model_ancestors_descendant_model_id_parent_model_id__fkey",
-        )],
-    ),
-    (
-        "The key restates what the closure already proves, since a reflexive row's ancestor is its descendant and any other row's ancestor is the ancestor of the row its own key names",
-        &[("asset_model_ancestors", "asset_model_ancestors_ancestor_model_id_fkey")],
-    ),
-];
+const ORACLES: &[(&str, &[(&str, &str)])] = &[(
+    "The key restates what the closure already proves, since a reflexive row's ancestor is its descendant and any other row's ancestor is the ancestor of the row its own key names",
+    &[("asset_model_ancestors", "asset_model_ancestors_ancestor_model_namespace_id_ancestor_fkey")],
+)];
 
 /// Unique keys whose existence-oracle findings the APS schema keeps on
 /// purpose, grouped by the reason each group stays.
-const UNIQUES: &[(&str, &[(&str, &str)])] = &[
-    (
-        "The offline client mints the row's random UUID, so a collision only confirms an identifier the writer already holds and never discovers one",
-        &[
-            ("procedure_assets", "procedure_assets_pkey"),
-            ("procedure_template_parameters", "procedure_template_parameters_pkey"),
-            ("procedure_template_slots", "procedure_template_slots_pkey"),
-            ("procedure_template_steps", "procedure_template_steps_pkey"),
-            ("procedure_assets", "procedure_assets_id_organization_id_key"),
-        ],
-    ),
-    (
-        "An asset is produced once and consumed once across every organization, and the writer already holds `writer` on the asset whose history the collision reveals",
-        &[
-            ("procedure_assets", "procedure_assets_produced_once"),
-            ("procedure_assets", "procedure_assets_consumed_once"),
-        ],
-    ),
-    (
-        "The collision names a model of the writer's organization, whose required reflexive ancestor row makes it readable through `readable_models`",
-        &[
-            ("asset_models", "asset_models_id_parent_model_id_organization_id_key"),
-            ("asset_models", "asset_models_id_archived_key"),
-        ],
-    ),
-];
+const UNIQUES: &[(&str, &[(&str, &str)])] = &[(
+    "An asset is produced once and consumed once across every organization, and the writer already holds `writer` on the asset whose history the collision reveals",
+    &[
+        ("procedure_assets", "procedure_assets_produced_once"),
+        ("procedure_assets", "procedure_assets_consumed_once"),
+    ],
+)];
 
 /// Tables whose unique keys repeat NULL on purpose, with the reason.
 const REPEATED_NULLS: &[(&str, &str)] =
@@ -1043,31 +1125,44 @@ mod tests {
     fn archive_keys_pin_resource_organizations() {
         let database = ParserDB::parse::<PostgreSqlDialect>(
             "CREATE TABLE resources (
-                id UUID PRIMARY KEY,
+                namespace_id UUID NOT NULL,
+                id UUID NOT NULL,
+                organization_namespace_id UUID NOT NULL,
                 organization_id UUID NOT NULL,
                 kind TEXT NOT NULL,
                 archived BOOLEAN NOT NULL,
-                UNIQUE (organization_id, id, archived),
-                UNIQUE (organization_id, id, kind, archived)
+                PRIMARY KEY (namespace_id, id),
+                UNIQUE (organization_namespace_id, organization_id, namespace_id, id, archived),
+                UNIQUE (organization_namespace_id, organization_id, namespace_id, id, kind, archived)
             );
             CREATE TABLE subtype (
-                id UUID PRIMARY KEY,
+                namespace_id UUID NOT NULL,
+                id UUID NOT NULL,
+                organization_namespace_id UUID NOT NULL,
                 organization_id UUID NOT NULL,
                 archived BOOLEAN NOT NULL,
-                FOREIGN KEY (organization_id, id, archived)
-                    REFERENCES resources (organization_id, id, archived)
+                PRIMARY KEY (namespace_id, id),
+                FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived)
+                    REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived)
             );
             CREATE TABLE root (
-                id UUID PRIMARY KEY,
+                namespace_id UUID NOT NULL,
+                id UUID NOT NULL,
+                organization_namespace_id UUID NOT NULL,
                 organization_id UUID NOT NULL,
                 kind TEXT NOT NULL,
                 archived BOOLEAN NOT NULL,
-                FOREIGN KEY (organization_id, id, kind, archived)
-                    REFERENCES resources (organization_id, id, kind, archived)
+                PRIMARY KEY (namespace_id, id),
+                FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, kind, archived)
+                    REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived)
             );
             CREATE TABLE unpinned (
-                id UUID PRIMARY KEY REFERENCES resources (id),
-                organization_id UUID NOT NULL
+                namespace_id UUID NOT NULL,
+                id UUID NOT NULL,
+                organization_namespace_id UUID NOT NULL,
+                organization_id UUID NOT NULL,
+                PRIMARY KEY (namespace_id, id),
+                FOREIGN KEY (namespace_id, id) REFERENCES resources (namespace_id, id)
             );",
         )
         .expect("the resource key schema parses");
@@ -1087,42 +1182,42 @@ mod tests {
         let cases = [
             (
                 "reference_copy",
-                "FOREIGN KEY (model_id, model_archived) REFERENCES targets (id, archived) ON UPDATE CASCADE",
-                true,
+                "FOREIGN KEY (model_namespace_id, model_id, model_archived) REFERENCES targets (namespace_id, id, archived) ON UPDATE CASCADE",
+                false,
             ),
             (
                 "resource_copy",
-                "FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE",
+                "FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE",
                 true,
             ),
             (
                 "resource_kind_copy",
-                "FOREIGN KEY (organization_id, id, kind, archived) REFERENCES resources (organization_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE",
+                "FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, kind, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE",
                 true,
             ),
             (
                 "resource_reference_copy",
-                "FOREIGN KEY (organization_id, model_id, model_archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE",
-                true,
+                "FOREIGN KEY (organization_namespace_id, organization_id, model_namespace_id, model_id, model_archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE",
+                false,
             ),
             (
                 "resource_parent_copy",
-                "FOREIGN KEY (organization_id, procedure_id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE",
-                true,
+                "FOREIGN KEY (organization_namespace_id, organization_id, procedure_namespace_id, procedure_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE",
+                false,
             ),
             (
                 "mismatched_prefix",
-                "FOREIGN KEY (asset_id, model_archived) REFERENCES targets (id, archived) ON UPDATE CASCADE",
+                "FOREIGN KEY (asset_namespace_id, asset_id, model_archived) REFERENCES targets (namespace_id, id, archived) ON UPDATE CASCADE",
                 false,
             ),
             (
                 "bare_archive",
-                "FOREIGN KEY (id, archived) REFERENCES targets (id, archived) ON UPDATE CASCADE",
+                "FOREIGN KEY (namespace_id, id, archived) REFERENCES targets (namespace_id, id, archived) ON UPDATE CASCADE",
                 false,
             ),
             (
                 "delete_cascade",
-                "FOREIGN KEY (model_id, model_archived) REFERENCES targets (id, archived) ON UPDATE CASCADE ON DELETE CASCADE",
+                "FOREIGN KEY (model_namespace_id, model_id, model_archived) REFERENCES targets (namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE",
                 false,
             ),
             (
@@ -1136,26 +1231,34 @@ mod tests {
             let mut sql = String::from(
                 "CREATE ROLE app;
                 CREATE TABLE resources (
-                    id UUID PRIMARY KEY, organization_id UUID NOT NULL,
+                    namespace_id UUID NOT NULL, id UUID NOT NULL,
+                    organization_namespace_id UUID NOT NULL, organization_id UUID NOT NULL,
                     kind TEXT NOT NULL, archived BOOLEAN NOT NULL,
-                    UNIQUE (organization_id, id, archived),
-                    UNIQUE (organization_id, id, kind, archived)
+                    PRIMARY KEY (namespace_id, id),
+                    UNIQUE (organization_namespace_id, organization_id, namespace_id, id, archived),
+                    UNIQUE (organization_namespace_id, organization_id, namespace_id, id, kind, archived)
                 );
                 CREATE TABLE targets (
-                    id UUID PRIMARY KEY, archived BOOLEAN NOT NULL UNIQUE,
-                    UNIQUE (id, archived)
+                    namespace_id UUID NOT NULL, id UUID NOT NULL, archived BOOLEAN NOT NULL UNIQUE,
+                    PRIMARY KEY (namespace_id, id),
+                    UNIQUE (namespace_id, id, archived)
                 );
                 GRANT UPDATE, DELETE ON resources, targets TO app;",
             );
             for (table, _) in SHARED {
-                sql.push_str(&format!("CREATE TABLE {table} (id UUID PRIMARY KEY);"));
+                sql.push_str(&format!(
+                    "CREATE TABLE {table} (namespace_id UUID NOT NULL, id UUID NOT NULL, PRIMARY KEY (namespace_id, id));"
+                ));
             }
             sql.push_str(&format!(
                 "CREATE TABLE copies (
-                    id UUID PRIMARY KEY, organization_id UUID NOT NULL,
+                    namespace_id UUID NOT NULL, id UUID NOT NULL,
+                    organization_namespace_id UUID NOT NULL, organization_id UUID NOT NULL,
                     kind TEXT NOT NULL, archived BOOLEAN NOT NULL,
-                    model_id UUID, asset_id UUID, procedure_id UUID,
+                    model_namespace_id UUID, model_id UUID, asset_namespace_id UUID, asset_id UUID,
+                    procedure_namespace_id UUID, procedure_id UUID,
                     model_archived BOOLEAN NOT NULL,
+                    PRIMARY KEY (namespace_id, id),
                     CONSTRAINT archive_copy {foreign_key}
                 );
                 ALTER TABLE copies ENABLE ROW LEVEL SECURITY;

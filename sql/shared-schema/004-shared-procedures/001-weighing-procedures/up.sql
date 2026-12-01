@@ -10,51 +10,72 @@
 
 -- Typed slots and parameters for weighing.
 CREATE TABLE weighing_procedure_templates (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Identity shared with the parent template.
-    id UUID PRIMARY KEY REFERENCES procedure_templates (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
+    -- Namespace of `weighed_asset_slot_id`.
+    weighed_asset_slot_namespace_id UUID NOT NULL,
     -- Slot declaring the `weighed_asset` assets.
     weighed_asset_slot_id UUID NOT NULL,
+    -- Namespace of `weighed_asset_model_id`.
+    weighed_asset_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `weighed_asset` slot.
-    weighed_asset_model_id UUID NOT NULL REFERENCES physical_asset_models (id),
+    weighed_asset_model_id UUID NOT NULL,
+    FOREIGN KEY (weighed_asset_model_namespace_id, weighed_asset_model_id) REFERENCES physical_asset_models (namespace_id, id),
     -- Required role of the `weighed_asset` slot.
     weighed_asset_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
+    -- Namespace of `weighed_with_slot_id`.
+    weighed_with_slot_namespace_id UUID NOT NULL,
     -- Slot declaring the `weighed_with` assets.
     weighed_with_slot_id UUID NOT NULL,
+    -- Namespace of `weighed_with_model_id`.
+    weighed_with_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `weighed_with` slot.
-    weighed_with_model_id UUID NOT NULL REFERENCES weighing_device_models (id),
+    weighed_with_model_id UUID NOT NULL,
+    FOREIGN KEY (weighed_with_model_namespace_id, weighed_with_model_id) REFERENCES weighing_device_models (namespace_id, id),
     -- Required role of the `weighed_with` slot.
     weighed_with_slot_role_id TEXT GENERATED ALWAYS AS ('instrument') STORED NOT NULL,
-    FOREIGN KEY (weighed_asset_slot_id, id, weighed_asset_model_id, weighed_asset_slot_role_id, organization_id)
-        REFERENCES procedure_template_slots (id, procedure_template_id, asset_model_id, role_id, organization_id),
-    FOREIGN KEY (weighed_with_slot_id, id, weighed_with_model_id, weighed_with_slot_role_id, organization_id)
-        REFERENCES procedure_template_slots (id, procedure_template_id, asset_model_id, role_id, organization_id),
+    FOREIGN KEY (weighed_asset_slot_namespace_id, weighed_asset_slot_id, namespace_id, id, weighed_asset_model_namespace_id, weighed_asset_model_id, weighed_asset_slot_role_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+    FOREIGN KEY (weighed_with_slot_namespace_id, weighed_with_slot_id, namespace_id, id, weighed_with_model_namespace_id, weighed_with_model_id, weighed_with_slot_role_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `weighed_asset_model_id`.
     weighed_asset_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `weighed_with_model_id`.
     weighed_with_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (id, archived),
-    FOREIGN KEY (weighed_asset_model_id, weighed_asset_model_archived) REFERENCES physical_asset_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (weighed_with_model_id, weighed_with_model_archived) REFERENCES weighing_device_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    UNIQUE (namespace_id, id, archived),
+    FOREIGN KEY (weighed_asset_model_namespace_id, weighed_asset_model_id, weighed_asset_model_archived) REFERENCES physical_asset_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (weighed_with_model_namespace_id, weighed_with_model_id, weighed_with_model_archived) REFERENCES weighing_device_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX ON weighing_procedure_templates (weighed_asset_model_id);
-CREATE INDEX ON weighing_procedure_templates (weighed_with_model_id);
+CREATE INDEX ON weighing_procedure_templates (weighed_asset_model_namespace_id, weighed_asset_model_id);
+CREATE INDEX ON weighing_procedure_templates (weighed_with_model_namespace_id, weighed_with_model_id);
 INSERT INTO table_names (id) VALUES ('weighing_procedure_templates');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'weighing_procedure_templates', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
     UNION SELECT 'weighing_procedure_templates', 'weighing_procedure_templates';
 CREATE TRIGGER weighing_procedure_templates_guard AFTER INSERT ON weighing_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
-CREATE TRIGGER weighing_procedure_templates_guard_update AFTER UPDATE OF id, weighed_asset_slot_id, weighed_asset_model_id, weighed_asset_slot_role_id, weighed_with_slot_id, weighed_with_model_id, weighed_with_slot_role_id ON weighing_procedure_templates
-    FOR EACH ROW WHEN (OLD.id IS DISTINCT FROM NEW.id
+CREATE TRIGGER weighing_procedure_templates_guard_update AFTER UPDATE OF namespace_id, id, weighed_asset_slot_namespace_id, weighed_asset_slot_id, weighed_asset_model_namespace_id, weighed_asset_model_id, weighed_asset_slot_role_id, weighed_with_slot_namespace_id, weighed_with_slot_id, weighed_with_model_namespace_id, weighed_with_model_id, weighed_with_slot_role_id ON weighing_procedure_templates
+    FOR EACH ROW WHEN (OLD.namespace_id IS DISTINCT FROM NEW.namespace_id
+        OR OLD.id IS DISTINCT FROM NEW.id
+        OR OLD.weighed_asset_slot_namespace_id IS DISTINCT FROM NEW.weighed_asset_slot_namespace_id
         OR OLD.weighed_asset_slot_id IS DISTINCT FROM NEW.weighed_asset_slot_id
+        OR OLD.weighed_asset_model_namespace_id IS DISTINCT FROM NEW.weighed_asset_model_namespace_id
         OR OLD.weighed_asset_model_id IS DISTINCT FROM NEW.weighed_asset_model_id
         OR OLD.weighed_asset_slot_role_id IS DISTINCT FROM NEW.weighed_asset_slot_role_id
+        OR OLD.weighed_with_slot_namespace_id IS DISTINCT FROM NEW.weighed_with_slot_namespace_id
         OR OLD.weighed_with_slot_id IS DISTINCT FROM NEW.weighed_with_slot_id
+        OR OLD.weighed_with_model_namespace_id IS DISTINCT FROM NEW.weighed_with_model_namespace_id
         OR OLD.weighed_with_model_id IS DISTINCT FROM NEW.weighed_with_model_id
         OR OLD.weighed_with_slot_role_id IS DISTINCT FROM NEW.weighed_with_slot_role_id) EXECUTE FUNCTION guard_procedure_template_subtype();
 CREATE TRIGGER weighing_procedure_templates_delete_guard BEFORE DELETE ON weighing_procedure_templates
@@ -63,13 +84,14 @@ CREATE TRIGGER weighing_procedure_templates_delete_guard BEFORE DELETE ON weighi
 CREATE FUNCTION require_weighing_procedure_templates_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedure_templates root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'weighing_procedure_templates'
-    ) AND NOT EXISTS (SELECT 1 FROM public.weighing_procedure_templates row WHERE row.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'weighing_procedure_templates'
+    ) AND NOT EXISTS (SELECT 1 FROM public.weighing_procedure_templates row WHERE row.namespace_id = row_namespace_id AND row.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'weighing_procedure_templates'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -89,43 +111,52 @@ GRANT SELECT, INSERT, DELETE ON weighing_procedure_templates TO app;
 ALTER TABLE weighing_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE weighing_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY weighing_procedure_templates_select ON weighing_procedure_templates FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY weighing_procedure_templates_insert ON weighing_procedure_templates FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND weighed_asset_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND weighed_with_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (weighed_asset_model_namespace_id, weighed_asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (weighed_with_model_namespace_id, weighed_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY weighing_procedure_templates_delete ON weighing_procedure_templates FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY weighing_procedure_templates_archived_insert ON weighing_procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT weighed_asset_model_archived AND NOT weighed_with_model_archived);
 CREATE POLICY weighing_procedure_templates_archived_delete ON weighing_procedure_templates AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY weighing_procedure_templates_blocked ON weighing_procedure_templates AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Recorded execution of a weighing template.
 CREATE TABLE weighing_procedures (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Identity shared with the parent procedure.
-    id UUID PRIMARY KEY REFERENCES procedures (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES procedures (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
+    -- Namespace of `weighing_procedure_template_id`.
+    weighing_procedure_template_namespace_id UUID NOT NULL,
     -- Typed template executed by this procedure.
-    weighing_procedure_template_id UUID NOT NULL REFERENCES weighing_procedure_templates (id),
+    weighing_procedure_template_id UUID NOT NULL,
+    FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id) REFERENCES weighing_procedure_templates (namespace_id, id),
     -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
     -- Mass in kilograms.
     mass_kg DOUBLE PRECISION CHECK (mass_kg > 0.0 AND mass_kg < 'Infinity'::double precision),
-    FOREIGN KEY (id, weighing_procedure_template_id, status_id, organization_id)
-        REFERENCES procedures (id, procedure_template_id, status_id, organization_id) ON DELETE CASCADE
+    FOREIGN KEY (namespace_id, id, weighing_procedure_template_namespace_id, weighing_procedure_template_id, status_id, organization_namespace_id, organization_id)
+        REFERENCES procedures (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) ON DELETE CASCADE
         DEFERRABLE INITIALLY DEFERRED,
     CHECK (status_id <> 'completed' OR mass_kg IS NOT NULL),
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `weighing_procedure_template_id`.
     weighing_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (weighing_procedure_template_id, weighing_procedure_template_archived) REFERENCES weighing_procedure_templates (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id, weighing_procedure_template_archived) REFERENCES weighing_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX ON weighing_procedures (weighing_procedure_template_id);
+CREATE INDEX ON weighing_procedures (weighing_procedure_template_namespace_id, weighing_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('weighing_procedures');
 UPDATE table_names SET instance_table_name_id = 'weighing_procedures'
     WHERE id = 'weighing_procedure_templates';
@@ -134,8 +165,10 @@ INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_
     UNION SELECT 'weighing_procedures', 'weighing_procedures';
 CREATE TRIGGER weighing_procedures_guard AFTER INSERT ON weighing_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
-CREATE TRIGGER weighing_procedures_guard_update AFTER UPDATE OF id, weighing_procedure_template_id, status_id, mass_kg ON weighing_procedures
-    FOR EACH ROW WHEN (OLD.id IS DISTINCT FROM NEW.id
+CREATE TRIGGER weighing_procedures_guard_update AFTER UPDATE OF namespace_id, id, weighing_procedure_template_namespace_id, weighing_procedure_template_id, status_id, mass_kg ON weighing_procedures
+    FOR EACH ROW WHEN (OLD.namespace_id IS DISTINCT FROM NEW.namespace_id
+        OR OLD.id IS DISTINCT FROM NEW.id
+        OR OLD.weighing_procedure_template_namespace_id IS DISTINCT FROM NEW.weighing_procedure_template_namespace_id
         OR OLD.weighing_procedure_template_id IS DISTINCT FROM NEW.weighing_procedure_template_id
         OR OLD.status_id IS DISTINCT FROM NEW.status_id
         OR OLD.mass_kg IS DISTINCT FROM NEW.mass_kg) EXECUTE FUNCTION guard_procedure_subtype();
@@ -147,7 +180,7 @@ CREATE TRIGGER weighing_procedures_delete_guard BEFORE DELETE ON weighing_proced
 CREATE FUNCTION copy_weighing_procedures_status() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-    UPDATE public.weighing_procedures SET status_id = NEW.status_id WHERE id = NEW.id;
+    UPDATE public.weighing_procedures SET status_id = NEW.status_id WHERE namespace_id = NEW.namespace_id AND id = NEW.id;
     RETURN NULL;
 END;
 $$;
@@ -161,13 +194,14 @@ CREATE TRIGGER procedures_status_copy_weighing_procedures AFTER UPDATE OF status
 CREATE FUNCTION require_weighing_procedures_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedures root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'weighing_procedures'
-    ) AND NOT EXISTS (SELECT 1 FROM public.weighing_procedures row WHERE row.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'weighing_procedures'
+    ) AND NOT EXISTS (SELECT 1 FROM public.weighing_procedures row WHERE row.namespace_id = row_namespace_id AND row.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'weighing_procedures'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -189,9 +223,9 @@ DECLARE
 BEGIN
     SELECT procedure.status_id INTO parent_status
     FROM public.procedures procedure
-    WHERE procedure.id = NEW.id
-        AND procedure.procedure_template_id = NEW.weighing_procedure_template_id
-        AND procedure.organization_id = NEW.organization_id;
+    WHERE procedure.namespace_id = NEW.namespace_id AND procedure.id = NEW.id
+        AND procedure.procedure_template_namespace_id = NEW.weighing_procedure_template_namespace_id AND procedure.procedure_template_id = NEW.weighing_procedure_template_id
+        AND procedure.organization_namespace_id = NEW.organization_namespace_id AND procedure.organization_id = NEW.organization_id;
     IF FOUND THEN
         NEW.status_id := parent_status;
     END IF;
@@ -203,18 +237,18 @@ REVOKE EXECUTE ON FUNCTION initialize_weighing_procedures_status() FROM PUBLIC;
 CREATE TRIGGER weighing_procedures_status_initialize BEFORE INSERT ON weighing_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_weighing_procedures_status();
 
-GRANT SELECT, INSERT (id, organization_id, weighing_procedure_template_id, mass_kg, archived, weighing_procedure_template_archived), UPDATE (mass_kg), DELETE ON weighing_procedures TO app;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, weighing_procedure_template_namespace_id, weighing_procedure_template_id, mass_kg, archived, weighing_procedure_template_archived), UPDATE (mass_kg), DELETE ON weighing_procedures TO app;
 ALTER TABLE weighing_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE weighing_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY weighing_procedures_select ON weighing_procedures FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY weighing_procedures_insert ON weighing_procedures FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND weighing_procedure_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (weighing_procedure_template_namespace_id, weighing_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY weighing_procedures_update ON weighing_procedures FOR UPDATE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY weighing_procedures_delete ON weighing_procedures FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY weighing_procedures_archived_insert ON weighing_procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT weighing_procedure_template_archived);
 CREATE POLICY weighing_procedures_archived_update ON weighing_procedures AS RESTRICTIVE FOR UPDATE TO app
@@ -222,8 +256,8 @@ CREATE POLICY weighing_procedures_archived_update ON weighing_procedures AS REST
 CREATE POLICY weighing_procedures_archived_delete ON weighing_procedures AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY weighing_procedures_blocked ON weighing_procedures AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER weighing_procedure_templates_audit AFTER INSERT OR DELETE ON weighing_procedure_templates
@@ -236,29 +270,30 @@ CREATE TRIGGER weighing_procedures_update_audit AFTER UPDATE ON weighing_procedu
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 
 -- Requires a typed slot to bind exactly one asset.
-CREATE FUNCTION public.require_single_typed_slot(slot_identifier UUID) RETURNS VOID
+CREATE FUNCTION public.require_single_typed_slot(slot_namespace UUID, slot_identifier UUID) RETURNS VOID
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     IF EXISTS (SELECT 1 FROM public.procedure_template_slots slot
-        WHERE slot.id = slot_identifier AND (slot.minimum_count <> 1 OR slot.maximum_count IS DISTINCT FROM 1)) THEN
+        WHERE slot.namespace_id = slot_namespace AND slot.id = slot_identifier AND (slot.minimum_count <> 1 OR slot.maximum_count IS DISTINCT FROM 1)) THEN
         RAISE EXCEPTION 'typed slot requires exactly one asset' USING ERRCODE = 'check_violation';
     END IF;
 END;
 $$;
-ALTER FUNCTION public.require_single_typed_slot(UUID) OWNER TO aps_writer;
-REVOKE EXECUTE ON FUNCTION public.require_single_typed_slot(UUID) FROM PUBLIC;
+ALTER FUNCTION public.require_single_typed_slot(UUID, UUID) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION public.require_single_typed_slot(UUID, UUID) FROM PUBLIC;
 
 -- Checks the typed slot contract after definition edits.
 CREATE FUNCTION public.check_weighing_slots() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    weighed_asset_slot_namespace_id UUID;
     weighed_asset_slot UUID;
 BEGIN
-    FOR weighed_asset_slot IN
-        SELECT template.weighed_asset_slot_id FROM public.weighing_procedure_templates template
-        WHERE template.id = NEW.id
+    FOR weighed_asset_slot_namespace_id, weighed_asset_slot IN
+        SELECT template.weighed_asset_slot_namespace_id, template.weighed_asset_slot_id FROM public.weighing_procedure_templates template
+        WHERE template.namespace_id = NEW.namespace_id AND template.id = NEW.id
     LOOP
-        PERFORM public.require_single_typed_slot(weighed_asset_slot);
+        PERFORM public.require_single_typed_slot(weighed_asset_slot_namespace_id, weighed_asset_slot);
     END LOOP;
     RETURN NULL;
 END;
@@ -270,13 +305,14 @@ REVOKE EXECUTE ON FUNCTION public.check_weighing_slots() FROM PUBLIC;
 CREATE FUNCTION public.check_weighing_slot_cardinality() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    weighed_asset_slot_namespace_id UUID;
     weighed_asset_slot UUID;
 BEGIN
-    FOR weighed_asset_slot IN
-        SELECT template.weighed_asset_slot_id FROM public.weighing_procedure_templates template
-        WHERE template.id = NEW.procedure_template_id AND template.weighed_asset_slot_id = NEW.id
+    FOR weighed_asset_slot_namespace_id, weighed_asset_slot IN
+        SELECT template.weighed_asset_slot_namespace_id, template.weighed_asset_slot_id FROM public.weighing_procedure_templates template
+        WHERE template.namespace_id = NEW.procedure_template_namespace_id AND template.id = NEW.procedure_template_id AND template.weighed_asset_slot_namespace_id = NEW.namespace_id AND template.weighed_asset_slot_id = NEW.id
     LOOP
-        PERFORM public.require_single_typed_slot(weighed_asset_slot);
+        PERFORM public.require_single_typed_slot(weighed_asset_slot_namespace_id, weighed_asset_slot);
     END LOOP;
     RETURN NULL;
 END;
@@ -284,7 +320,7 @@ $$;
 ALTER FUNCTION public.check_weighing_slot_cardinality() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION public.check_weighing_slot_cardinality() FROM PUBLIC;
 GRANT SELECT ON public.weighing_procedure_templates TO aps_writer;
-CREATE CONSTRAINT TRIGGER weighing_template_slots AFTER INSERT OR UPDATE OF id, weighed_asset_slot_id, weighed_asset_model_id, weighed_asset_slot_role_id, weighed_with_slot_id, weighed_with_model_id, weighed_with_slot_role_id ON public.weighing_procedure_templates
+CREATE CONSTRAINT TRIGGER weighing_template_slots AFTER INSERT OR UPDATE OF namespace_id, id, weighed_asset_slot_namespace_id, weighed_asset_slot_id, weighed_asset_model_namespace_id, weighed_asset_model_id, weighed_asset_slot_role_id, weighed_with_slot_namespace_id, weighed_with_slot_id, weighed_with_model_namespace_id, weighed_with_model_id, weighed_with_slot_role_id ON public.weighing_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.check_weighing_slots();
 CREATE CONSTRAINT TRIGGER weighing_slot_cardinality AFTER UPDATE OF minimum_count, maximum_count ON public.procedure_template_slots
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW

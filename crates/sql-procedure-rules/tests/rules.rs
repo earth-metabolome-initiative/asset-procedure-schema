@@ -5,10 +5,10 @@ use sql_traits::prelude::ParserDB;
 use sqlippy::prelude::*;
 use sqlparser::dialect::PostgreSqlDialect;
 
-const ROOTS: &str = "CREATE TABLE procedure_templates (id UUID PRIMARY KEY); CREATE TABLE procedures (id UUID PRIMARY KEY, organization_id UUID, procedure_template_id UUID, status_id TEXT, UNIQUE (id, procedure_template_id, status_id), UNIQUE (id, procedure_template_id, status_id, organization_id));";
-const TEMPLATE: &str = "CREATE TABLE weighing_procedure_templates (id UUID PRIMARY KEY REFERENCES procedure_templates(id), organization_id UUID, weighed_slot_id UUID, weighed_model_id UUID, weighed_slot_role_id TEXT, FOREIGN KEY (weighed_slot_id, id, weighed_model_id, weighed_slot_role_id, organization_id) REFERENCES procedure_template_slots(id, procedure_template_id, asset_model_id, role_id, organization_id)); CREATE TRIGGER guard BEFORE INSERT OR UPDATE OR DELETE ON weighing_procedure_templates FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();";
-const SLOTS: &str = "CREATE TABLE procedure_template_slots (id UUID PRIMARY KEY, organization_id UUID, procedure_template_id UUID, asset_model_id UUID, role_id TEXT, UNIQUE (id, procedure_template_id, asset_model_id, role_id), UNIQUE (id, procedure_template_id, asset_model_id, role_id, organization_id));";
-const PROCEDURE: &str = "CREATE TABLE weighing_procedures (id UUID PRIMARY KEY REFERENCES procedures(id), organization_id UUID, weighing_procedure_template_id UUID REFERENCES weighing_procedure_templates(id), status_id TEXT, FOREIGN KEY (id, weighing_procedure_template_id, status_id, organization_id) REFERENCES procedures(id, procedure_template_id, status_id, organization_id) DEFERRABLE INITIALLY DEFERRED); CREATE TRIGGER guard BEFORE INSERT OR UPDATE OR DELETE ON weighing_procedures FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();";
+const ROOTS: &str = "CREATE TABLE procedure_templates (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id)); CREATE TABLE procedures (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID, procedure_template_namespace_id UUID, procedure_template_id UUID, status_id TEXT, UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id), UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id));";
+const TEMPLATE: &str = "CREATE TABLE weighing_procedure_templates (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates(namespace_id, id), organization_namespace_id UUID, organization_id UUID, weighed_slot_namespace_id UUID, weighed_slot_id UUID, weighed_model_namespace_id UUID, weighed_model_id UUID, weighed_slot_role_id TEXT, FOREIGN KEY (weighed_slot_namespace_id, weighed_slot_id, namespace_id, id, weighed_model_namespace_id, weighed_model_id, weighed_slot_role_id, organization_namespace_id, organization_id) REFERENCES procedure_template_slots(namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id)); CREATE TRIGGER guard BEFORE INSERT OR UPDATE OR DELETE ON weighing_procedure_templates FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();";
+const SLOTS: &str = "CREATE TABLE procedure_template_slots (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID, procedure_template_namespace_id UUID, procedure_template_id UUID, asset_model_namespace_id UUID, asset_model_id UUID, role_id TEXT, UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id), UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id));";
+const PROCEDURE: &str = "CREATE TABLE weighing_procedures (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedures(namespace_id, id), organization_namespace_id UUID, organization_id UUID, weighing_procedure_template_namespace_id UUID, weighing_procedure_template_id UUID, FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id) REFERENCES weighing_procedure_templates(namespace_id, id), status_id TEXT, FOREIGN KEY (namespace_id, id, weighing_procedure_template_namespace_id, weighing_procedure_template_id, status_id, organization_namespace_id, organization_id) REFERENCES procedures(namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED); CREATE TRIGGER guard BEFORE INSERT OR UPDATE OR DELETE ON weighing_procedures FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();";
 const SUPPORT: &str = "CREATE ROLE app; CREATE ROLE unrelated; CREATE FUNCTION guard_procedure_template_subtype() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$; CREATE FUNCTION guard_procedure_subtype() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$; CREATE FUNCTION wrong_guard() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;";
 
 fn check(rule: impl TableRule<Database = ParserDB> + 'static, sql: &str, violation: Option<&str>) {
@@ -32,7 +32,7 @@ fn procedure_names() {
         check(
             ProcedureDescendantNaming::default(),
             &format!(
-                "{ROOTS} CREATE TABLE {name} (id UUID PRIMARY KEY REFERENCES procedures(id));"
+                "{ROOTS} CREATE TABLE {name} (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedures(namespace_id, id));"
             ),
             violation,
         );
@@ -48,7 +48,7 @@ fn template_names() {
         check(
             ProcedureTemplateDescendantNaming::default(),
             &format!(
-                "{ROOTS} CREATE TABLE {name} (id UUID PRIMARY KEY REFERENCES procedure_templates(id));"
+                "{ROOTS} CREATE TABLE {name} (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates(namespace_id, id));"
             ),
             violation,
         );
@@ -57,9 +57,8 @@ fn template_names() {
 
 #[test]
 fn matching_tables() {
-    let template = "CREATE TABLE weighing_procedure_templates (id UUID PRIMARY KEY REFERENCES procedure_templates(id));";
-    let procedure =
-        "CREATE TABLE weighing_procedures (id UUID PRIMARY KEY REFERENCES procedures(id));";
+    let template = "CREATE TABLE weighing_procedure_templates (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates(namespace_id, id));";
+    let procedure = "CREATE TABLE weighing_procedures (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedures(namespace_id, id));";
     check(
         MatchingProcedureAndTemplateTables::default(),
         &format!("{ROOTS}{template}{procedure}"),
@@ -79,28 +78,31 @@ fn template_slots() {
     let schema = format!("{ROOTS}{SLOTS}{TEMPLATE}");
     check(TypedTemplateSubtype::default(), &schema, None);
     for (before, after, violation) in [
+        ("weighed_slot_namespace_id UUID,", "", "requires weighed_slot_namespace_id"),
+        ("weighed_model_namespace_id UUID,", "", "requires weighed_model_namespace_id"),
         ("weighed_model_id UUID,", "", "requires weighed_model_id"),
         ("weighed_slot_role_id TEXT,", "", "requires weighed_slot_role_id"),
         (
-            "FOREIGN KEY (weighed_slot_id, id, weighed_model_id, weighed_slot_role_id, organization_id) REFERENCES procedure_template_slots(id, procedure_template_id, asset_model_id, role_id, organization_id)",
+            "FOREIGN KEY (weighed_slot_namespace_id, weighed_slot_id, namespace_id, id, weighed_model_namespace_id, weighed_model_id, weighed_slot_role_id, organization_namespace_id, organization_id) REFERENCES procedure_template_slots(namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id)",
             "CHECK (true)",
             "slot ownership foreign key",
         ),
         (
-            "(weighed_slot_id, id, weighed_model_id, weighed_slot_role_id, organization_id)",
-            "(id, weighed_slot_id, weighed_model_id, weighed_slot_role_id, organization_id)",
+            "(weighed_slot_namespace_id, weighed_slot_id, namespace_id, id, weighed_model_namespace_id, weighed_model_id, weighed_slot_role_id, organization_namespace_id, organization_id)",
+            "(namespace_id, id, weighed_slot_namespace_id, weighed_slot_id, weighed_model_namespace_id, weighed_model_id, weighed_slot_role_id, organization_namespace_id, organization_id)",
             "slot ownership foreign key",
         ),
         (
-            "weighed_slot_role_id, organization_id) REFERENCES procedure_template_slots(id, procedure_template_id, asset_model_id, role_id, organization_id)",
-            "weighed_slot_role_id) REFERENCES procedure_template_slots(id, procedure_template_id, asset_model_id, role_id)",
+            "weighed_slot_role_id, organization_namespace_id, organization_id) REFERENCES procedure_template_slots(namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id)",
+            "weighed_slot_role_id) REFERENCES procedure_template_slots(namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id)",
             "slot ownership foreign key",
         ),
         ("guard_procedure_template_subtype()", "wrong_guard()", "guard_procedure_template_subtype"),
     ] {
+        assert!(schema.contains(before), "{before}");
         let invalid = schema.replace(before, after);
         let invalid = if after.is_empty() {
-            invalid.replace("FOREIGN KEY (weighed_slot_id, id, weighed_model_id, weighed_slot_role_id, organization_id) REFERENCES procedure_template_slots(id, procedure_template_id, asset_model_id, role_id, organization_id)", "CHECK (true)")
+            invalid.replace("FOREIGN KEY (weighed_slot_namespace_id, weighed_slot_id, namespace_id, id, weighed_model_namespace_id, weighed_model_id, weighed_slot_role_id, organization_namespace_id, organization_id) REFERENCES procedure_template_slots(namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id)", "CHECK (true)")
         } else {
             invalid
         };
@@ -114,7 +116,7 @@ fn procedure_status() {
     check(TypedProcedureSubtype::default(), &schema, None);
     for (before, after, violation) in [
         (
-            "status_id TEXT, FOREIGN KEY (id, weighing_procedure_template_id, status_id, organization_id) REFERENCES procedures(id, procedure_template_id, status_id, organization_id) DEFERRABLE INITIALLY DEFERRED",
+            "status_id TEXT, FOREIGN KEY (namespace_id, id, weighing_procedure_template_namespace_id, weighing_procedure_template_id, status_id, organization_namespace_id, organization_id) REFERENCES procedures(namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED",
             "CHECK (true)",
             "requires status_id",
         ),
@@ -125,24 +127,45 @@ fn procedure_status() {
         ),
         ("DEFERRABLE INITIALLY DEFERRED", "", "status-copy foreign key"),
         (
-            "(id, weighing_procedure_template_id, status_id, organization_id)",
-            "(weighing_procedure_template_id, id, status_id, organization_id)",
+            "(namespace_id, id, weighing_procedure_template_namespace_id, weighing_procedure_template_id, status_id, organization_namespace_id, organization_id)",
+            "(weighing_procedure_template_namespace_id, weighing_procedure_template_id, namespace_id, id, status_id, organization_namespace_id, organization_id)",
             "status-copy foreign key",
         ),
         (
-            "status_id, organization_id) REFERENCES procedures(id, procedure_template_id, status_id, organization_id)",
-            "status_id) REFERENCES procedures(id, procedure_template_id, status_id)",
+            "status_id, organization_namespace_id, organization_id) REFERENCES procedures(namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id)",
+            "status_id) REFERENCES procedures(namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id)",
             "status-copy foreign key",
         ),
         (
-            "REFERENCES weighing_procedure_templates(id)",
-            "REFERENCES procedure_templates(id)",
+            "REFERENCES weighing_procedure_templates(namespace_id, id)",
+            "REFERENCES procedure_templates(namespace_id, id)",
             "typed template foreign key",
         ),
         ("guard_procedure_subtype()", "wrong_guard()", "guard_procedure_subtype"),
     ] {
+        assert!(schema.contains(before), "{before}");
         check(TypedProcedureSubtype::default(), &schema.replace(before, after), Some(violation));
     }
+}
+
+#[test]
+fn typed_template_key_requires_namespace() {
+    let schema = format!("{ROOTS}{SLOTS}{TEMPLATE}{PROCEDURE}").replace(
+        "FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id) REFERENCES weighing_procedure_templates(namespace_id, id)",
+        "FOREIGN KEY (weighing_procedure_template_id) REFERENCES weighing_procedure_templates(id)",
+    );
+    let schema =
+        schema.replace("weighed_slot_role_id TEXT,", "weighed_slot_role_id TEXT, UNIQUE (id),");
+    check(TypedProcedureSubtype::default(), &schema, Some("typed template foreign key"));
+}
+
+#[test]
+fn status_copy_requires_template_namespace() {
+    let schema = format!("{ROOTS}{SLOTS}{TEMPLATE}{PROCEDURE}").replace(
+        "id, weighing_procedure_template_namespace_id, weighing_procedure_template_id, status_id",
+        "id, namespace_id, weighing_procedure_template_id, status_id",
+    );
+    check(TypedProcedureSubtype::default(), &schema, Some("status-copy foreign key"));
 }
 
 #[test]
@@ -150,7 +173,7 @@ fn quantities() {
     for root in ["procedures", "procedure_templates"] {
         for suffix in ["kg", "l", "k", "s", "pa", "hz", "rpm", "percentage"] {
             let schema = format!(
-                "{ROOTS} CREATE TABLE typed (id UUID PRIMARY KEY REFERENCES {root}(id), amount_{suffix} DOUBLE PRECISION, bead_count SMALLINT);"
+                "{ROOTS} CREATE TABLE typed (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES {root}(namespace_id, id), amount_{suffix} DOUBLE PRECISION, bead_count SMALLINT);"
             );
             check(QuantityUnits::default(), &schema, None);
             check(
@@ -173,8 +196,9 @@ fn model_names() {
     for (name, violation) in
         [("weighed_model_id", None), ("weighed_id", Some("must end with _model_id"))]
     {
+        let namespace_column = "weighed_model_namespace_id";
         let schema = format!(
-            "{ROOTS} CREATE TABLE asset_models (id UUID PRIMARY KEY); CREATE TABLE weighing_procedure_templates (id UUID PRIMARY KEY REFERENCES procedure_templates(id), {name} UUID REFERENCES asset_models(id));"
+            "{ROOTS} CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id)); CREATE TABLE weighing_procedure_templates (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates(namespace_id, id), {namespace_column} UUID, {name} UUID, FOREIGN KEY ({namespace_column}, {name}) REFERENCES asset_models(namespace_id, id));"
         );
         let database = ParserDB::parse::<PostgreSqlDialect>(&schema).unwrap();
         let mut constrainer = GenericConstrainer::default();
@@ -182,6 +206,26 @@ fn model_names() {
         if let Some(message) = violation {
             let error = constrainer.validate_schema(&database).unwrap_err().to_string();
             assert!(error.contains(message), "{error}");
+        } else {
+            constrainer.validate_schema(&database).unwrap();
+        }
+    }
+}
+
+#[test]
+fn model_namespace_names() {
+    let metadata = AssetModelColumnNaming::<ParserDB>::default().metadata();
+    for (schema, violation) in [
+        (metadata.example.good.to_owned(), false),
+        (metadata.example.good.replace("tool_model_namespace_id", "tool_namespace_id"), true),
+        (metadata.example.bad.to_owned(), true),
+    ] {
+        let database = ParserDB::parse::<PostgreSqlDialect>(&schema).unwrap();
+        let mut constrainer = GenericConstrainer::default();
+        constrainer.register_column_rule(Box::new(AssetModelColumnNaming::default()));
+        if violation {
+            let error = constrainer.validate_schema(&database).unwrap_err().to_string();
+            assert!(error.contains("must end with _model_namespace_id"), "{error}");
         } else {
             constrainer.validate_schema(&database).unwrap();
         }
@@ -198,7 +242,7 @@ fn model_archive_companions() {
                 ("weighed_model_archived", "weighed_archived", true),
             ] {
                 let schema = format!(
-                    "{ROOTS} CREATE TABLE asset_models (id UUID PRIMARY KEY, archived BOOLEAN NOT NULL, UNIQUE (id, archived)); CREATE TABLE physical_asset_models (id UUID PRIMARY KEY REFERENCES asset_models(id), archived BOOLEAN NOT NULL, UNIQUE (id, archived)); CREATE TABLE weighing_{root} (id UUID PRIMARY KEY REFERENCES {root}(id), {model_column} UUID, {archive_column} BOOLEAN NOT NULL, FOREIGN KEY ({archive_column}, {model_column}) REFERENCES {target}(archived, id));"
+                    "{ROOTS} CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), archived BOOLEAN NOT NULL, UNIQUE (namespace_id, id, archived)); CREATE TABLE physical_asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES asset_models(namespace_id, id), archived BOOLEAN NOT NULL, UNIQUE (namespace_id, id, archived)); CREATE TABLE weighing_{root} (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES {root}(namespace_id, id), weighed_model_namespace_id UUID, {model_column} UUID, {archive_column} BOOLEAN NOT NULL, FOREIGN KEY ({archive_column}, weighed_model_namespace_id, {model_column}) REFERENCES {target}(archived, namespace_id, id));"
                 );
                 let database = ParserDB::parse::<PostgreSqlDialect>(&schema).unwrap();
                 let mut constrainer = GenericConstrainer::default();
@@ -216,9 +260,14 @@ fn model_archive_companions() {
 
 #[test]
 fn tenancy() {
-    let schema = "CREATE TABLE asset_models (id UUID PRIMARY KEY, organization_id UUID); ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO app USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations()))) WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));";
+    let schema = "CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID); ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO app USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations()))) WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));";
     check(OrganizationTenancy::default(), schema, None);
     for (before, after, violation) in [
+        (
+            "(organization_namespace_id, organization_id) IN",
+            "organization_id IN",
+            "restrictive _blocked policy",
+        ),
         ("ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY;", "", "requires row-level security"),
         ("ALTER TABLE asset_models FORCE ROW LEVEL SECURITY;", "", "without forcing"),
         ("AS RESTRICTIVE", "AS PERMISSIVE", "restrictive _blocked policy"),
@@ -226,17 +275,30 @@ fn tenancy() {
         ("TO app", "TO unrelated", "restrictive _blocked policy"),
         ("asset_models_blocked", "different_policy", "restrictive _blocked policy"),
         (
-            "NOT (organization_id IN (SELECT * FROM authz.blocking_organizations()))",
+            "NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations()))",
             "true",
             "restrictive _blocked policy",
         ),
     ] {
+        assert!(schema.contains(before), "{before}");
         check(OrganizationTenancy::default(), &schema.replace(before, after), Some(violation));
+    }
+    for (declaration, violation) in [
+        ("organization_namespace_id UUID,", "requires organization_namespace_id"),
+        (", organization_id UUID", "requires organization_id"),
+    ] {
+        let invalid = schema
+            .replace(
+                "NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations()))",
+                "true",
+            )
+            .replace(declaration, "");
+        check(OrganizationTenancy::default(), &invalid, Some(violation));
     }
     check(
         OrganizationTenancy::default(),
-        "CREATE TABLE asset_models (id UUID PRIMARY KEY); ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY;",
-        Some("requires organization_id"),
+        "CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id)); ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY;",
+        Some("requires organization_namespace_id"),
     );
     check(
         OrganizationTenancy::default(),
@@ -246,9 +308,9 @@ fn tenancy() {
     check(
         OrganizationTenancy::default(),
         &format!(
-            "{schema} CREATE TABLE model_details (model_id UUID REFERENCES asset_models(id));"
+            "{schema} CREATE TABLE model_details (model_namespace_id UUID, model_id UUID, FOREIGN KEY (model_namespace_id, model_id) REFERENCES asset_models(namespace_id, id));"
         ),
-        Some("requires organization_id"),
+        Some("requires organization_namespace_id"),
     );
 }
 
@@ -278,7 +340,9 @@ fn metadata_examples() {
 
 #[test]
 fn roots_and_unrelated_tables_are_not_subtypes() {
-    let schema = format!("{ROOTS} CREATE TABLE unrelated (id UUID PRIMARY KEY, amount REAL);");
+    let schema = format!(
+        "{ROOTS} CREATE TABLE unrelated (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), amount REAL);"
+    );
     check(ProcedureDescendantNaming::default(), &schema, None);
     check(ProcedureTemplateDescendantNaming::default(), &schema, None);
     check(MatchingProcedureAndTemplateTables::default(), &schema, None);
@@ -292,7 +356,7 @@ fn unrelated_matching_name_is_not_a_subtype() {
     check(
         MatchingProcedureAndTemplateTables::default(),
         &format!(
-            "{ROOTS} CREATE TABLE weighing_procedures (id UUID PRIMARY KEY REFERENCES procedures(id)); CREATE TABLE weighing_procedure_templates (id UUID PRIMARY KEY);"
+            "{ROOTS} CREATE TABLE weighing_procedures (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedures(namespace_id, id)); CREATE TABLE weighing_procedure_templates (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id));"
         ),
         Some("matching subtype table"),
     );
@@ -303,8 +367,8 @@ fn slot_key_target_columns_are_ordered() {
     check(
         TypedTemplateSubtype::default(),
         &format!("{ROOTS}{SLOTS}{TEMPLATE}").replace(
-            "procedure_template_slots(id, procedure_template_id, asset_model_id, role_id, organization_id)",
-            "procedure_template_slots(procedure_template_id, id, asset_model_id, role_id, organization_id)",
+            "procedure_template_slots(namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id)",
+            "procedure_template_slots(procedure_template_namespace_id, procedure_template_id, namespace_id, id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id)",
         ),
         Some("slot ownership foreign key"),
     );
@@ -315,8 +379,8 @@ fn status_key_target_columns_are_ordered() {
     check(
         TypedProcedureSubtype::default(),
         &format!("{ROOTS}{SLOTS}{TEMPLATE}{PROCEDURE}").replace(
-            "procedures(id, procedure_template_id, status_id, organization_id)",
-            "procedures(procedure_template_id, id, status_id, organization_id)",
+            "procedures(namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id)",
+            "procedures(procedure_template_namespace_id, procedure_template_id, namespace_id, id, status_id, organization_namespace_id, organization_id)",
         ),
         Some("status-copy foreign key"),
     );
@@ -324,7 +388,7 @@ fn status_key_target_columns_are_ordered() {
 
 #[test]
 fn policy_requires_both_clauses() {
-    let schema = "CREATE TABLE assets (id UUID PRIMARY KEY, organization_id UUID); ALTER TABLE assets ENABLE ROW LEVEL SECURITY; ALTER TABLE assets FORCE ROW LEVEL SECURITY; CREATE POLICY assets_blocked ON assets AS RESTRICTIVE FOR ALL TO app USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));";
+    let schema = "CREATE TABLE assets (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID); ALTER TABLE assets ENABLE ROW LEVEL SECURITY; ALTER TABLE assets FORCE ROW LEVEL SECURITY; CREATE POLICY assets_blocked ON assets AS RESTRICTIVE FOR ALL TO app USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));";
     check(OrganizationTenancy::default(), schema, Some("restrictive _blocked policy"));
     check(
         OrganizationTenancy::default(),
@@ -337,7 +401,26 @@ fn policy_requires_both_clauses() {
 fn tenant_scope_terminates_on_unrelated_cycles() {
     check(
         OrganizationTenancy::default(),
-        "CREATE TABLE first (id UUID PRIMARY KEY, second_id UUID); CREATE TABLE second (id UUID PRIMARY KEY, first_id UUID REFERENCES first(id)); ALTER TABLE first ADD FOREIGN KEY (second_id) REFERENCES second(id);",
+        "CREATE TABLE first (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), second_namespace_id UUID, second_id UUID); CREATE TABLE second (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), first_namespace_id UUID, first_id UUID, FOREIGN KEY (first_namespace_id, first_id) REFERENCES first(namespace_id, id)); ALTER TABLE first ADD FOREIGN KEY (second_namespace_id, second_id) REFERENCES second(namespace_id, id);",
         None,
     );
+}
+
+#[test]
+fn nested_model_namespace_names() {
+    let schema = format!(
+        "{ROOTS} CREATE TABLE asset_models (namespace_id UUID, id UUID, parent_model_namespace_id UUID, parent_model_id UUID, PRIMARY KEY (namespace_id, id), UNIQUE (namespace_id, id, parent_model_namespace_id, parent_model_id)); CREATE TABLE typed (namespace_id UUID, id UUID, tool_model_namespace_id UUID, tool_model_id UUID, family_model_namespace_id UUID, family_model_id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates(namespace_id, id), FOREIGN KEY (tool_model_namespace_id, tool_model_id, family_model_namespace_id, family_model_id) REFERENCES asset_models(namespace_id, id, parent_model_namespace_id, parent_model_id));"
+    );
+    let invalid = schema.replace("family_model_namespace_id", "family_namespace_id");
+    for (schema, violation) in [(schema, false), (invalid, true)] {
+        let database = ParserDB::parse::<PostgreSqlDialect>(&schema).unwrap();
+        let mut constrainer = GenericConstrainer::default();
+        constrainer.register_column_rule(Box::new(AssetModelColumnNaming::default()));
+        if violation {
+            let error = constrainer.validate_schema(&database).unwrap_err().to_string();
+            assert!(error.contains("must end with _model_namespace_id"), "{error}");
+        } else {
+            constrainer.validate_schema(&database).unwrap();
+        }
+    }
 }

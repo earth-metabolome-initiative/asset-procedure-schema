@@ -1,21 +1,19 @@
 //! The containment rules of container models.
 
+use aps_organizations::OrganizationKey;
 use aps_physical_asset_models::*;
 use aps_resources::*;
-use diesel_builders::{BuildableTable, BuilderResult, GetColumn, Insert, TableBuilder};
+use diesel_builders::{BuildableTable, BuilderResult, GetModel, Insert, TableBuilder};
 use rosetta_uuid::Uuid;
 use validation_errors::ValidationError;
 
 use crate::validation::{IntoValidationError, flatten, validated};
 
 /// A container model that admits other physical asset models.
-pub trait CanContain:
-    GetColumn<container_models::id>
-    + GetColumn<container_models::organization_id>
-    + GetColumn<asset_models::project_id>
-{
-    /// Inserts the rule letting this container model hold up to `quantity`
-    /// assets of `contained`, in the container model's project, created by
+pub trait CanContain: GetModel<container_models::table> + GetModel<asset_models::table> {
+    /// Inserts, in `namespace`, the namespace the writer creates in, the rule
+    /// letting this container model hold up to `quantity` assets of
+    /// `contained`, in the container model's project, created by
     /// `created_by`.
     ///
     /// # Errors
@@ -37,14 +35,16 @@ pub trait CanContain:
     ///     .write(|conn| {
     ///         let flask = tenant.container_model("Flask", conn);
     ///         let vial = tenant.physical_asset_model("Vial", conn);
-    ///         Ok(flask.can_contain(&vial, 10, tenant.user(), conn).unwrap())
+    ///         let namespace = tenant.namespace();
+    ///         Ok(flask.can_contain(namespace, &vial, 10, tenant.user(), conn).unwrap())
     ///     })
     ///     .unwrap();
     /// assert_eq!(*rule.quantity(), 10);
     /// ```
     fn can_contain<C>(
         &self,
-        contained: &impl GetColumn<physical_asset_models::id>,
+        namespace: Uuid,
+        contained: &impl GetModel<physical_asset_models::table>,
         quantity: i16,
         created_by: Uuid,
         conn: &mut C,
@@ -53,34 +53,35 @@ pub trait CanContain:
         TableBuilder<container_compatibility_rules::table>:
             Insert<C, ValidationError: IntoValidationError>,
     {
-        let id = Uuid::new_v4();
-        let organization = GetColumn::<container_models::organization_id>::get_column(self);
-        let builder =
-            SetResourceId::id(validated(container_compatibility_rules::table::try_builder())?, id);
-        let builder = SetResourceOrganizationId::organization_id(builder, organization);
-        let builder = SetResourceParentId::parent_id(
-            builder,
-            GetColumn::<asset_models::project_id>::get_column(self),
+        let container: &AssetModel = GetModel::<asset_models::table>::get_model_ref(self);
+        let organization = OrganizationKey {
+            namespace_id: *container.organization_namespace_id(),
+            id: *container.organization_id(),
+        };
+        let (project_namespace, project) =
+            (*container.project_namespace_id(), *container.project_id());
+        let builder = SetContainerCompatibilityRuleKey::key(
+            validated(container_compatibility_rules::table::try_builder())?,
+            ContainerCompatibilityRuleKey { namespace_id: namespace, id: Uuid::new_v4() },
         );
-        let builder = SetContainerCompatibilityRuleProjectId::project_id(
-            builder,
-            GetColumn::<asset_models::project_id>::get_column(self),
-        )
-        .created_by_id(created_by);
+        let builder = SetResourceOrganizationKey::organization_key(builder, organization);
+        let builder = SetResourceParentNamespaceId::parent_namespace_id(builder, project_namespace);
+        let builder = SetResourceParentId::parent_id(builder, project);
+        let builder =
+            SetContainerCompatibilityRuleOrganizationNamespaceId::organization_namespace_id(
+                builder,
+                organization.namespace_id,
+            );
+        let builder =
+            SetContainerCompatibilityRuleOrganizationId::organization_id(builder, organization.id)
+                .project_namespace_id(project_namespace)
+                .project_id(project)
+                .created_by_id(created_by);
         let builder = validated(builder.try_table_name_id("container_compatibility_rules"))?
-            .container_model_id(GetColumn::<container_models::id>::get_column(self))
-            .contained_asset_model_id(contained.get_column());
-        let builder = validated(builder.try_quantity(quantity))?;
-        flatten(
-            SetContainerCompatibilityRuleOrganizationId::organization_id(builder, organization)
-                .insert(conn),
-        )
+            .container_model_key(GetModel::<container_models::table>::get_model_ref(self).key())
+            .contained_asset_model_key(contained.get_model_ref().key());
+        flatten(validated(builder.try_quantity(quantity))?.insert(conn))
     }
 }
 
-impl<T> CanContain for T where
-    T: GetColumn<container_models::id>
-        + GetColumn<container_models::organization_id>
-        + GetColumn<asset_models::project_id>
-{
-}
+impl<T> CanContain for T where T: GetModel<container_models::table> + GetModel<asset_models::table> {}

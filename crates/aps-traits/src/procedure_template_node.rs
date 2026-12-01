@@ -6,7 +6,7 @@ use diesel::{
     dsl::{Eq, Find, Update},
     query_dsl::methods::ExecuteDsl,
 };
-use diesel_builders::{BuildableTable, BuilderResult, GetColumn, Insert, TableBuilder};
+use diesel_builders::{BuildableTable, BuilderResult, GetModel, Insert, TableBuilder};
 use rosetta_uuid::Uuid;
 use validation_errors::ValidationError;
 
@@ -18,17 +18,18 @@ use crate::{
 /// The statement publishing a procedure template, which a generic caller of
 /// [`ProcedureTemplateNode::publish`] bounds with `ExecuteDsl` on its
 /// connection.
-pub type Publish =
-    Update<Find<procedure_templates::table, Uuid>, Eq<procedure_templates::state_id, &'static str>>;
+pub type Publish = Update<
+    Find<procedure_templates::table, ProcedureTemplateKey>,
+    Eq<procedure_templates::state_id, &'static str>,
+>;
 
 /// A procedure template, which declares the slots its assets fill and the
 /// steps it runs as other templates.
-pub trait ProcedureTemplateNode:
-    GetColumn<procedure_templates::id> + GetColumn<procedure_templates::organization_id>
-{
-    /// Inserts the slot `name`, which binds from `minimum_count` to
-    /// `maximum_count` assets of `asset_model` or a model below it, playing
-    /// `role`. A `maximum_count` of `None` leaves the number unbounded.
+pub trait ProcedureTemplateNode: GetModel<procedure_templates::table> {
+    /// Inserts the slot `name` in `namespace`, the namespace the writer
+    /// creates in. The slot binds from `minimum_count` to `maximum_count`
+    /// assets of `asset_model` or a model below it, playing `role`. A
+    /// `maximum_count` of `None` leaves the number unbounded.
     ///
     /// # Errors
     ///
@@ -49,15 +50,18 @@ pub trait ProcedureTemplateNode:
     ///     .write(|conn| {
     ///         let dough = tenant.asset_model("Dough", None, conn);
     ///         let knead = tenant.procedure_template("Knead", conn);
-    ///         Ok(knead.slot("dough", &dough, SlotRole::Input, 1, Some(1), conn).unwrap())
+    ///         let namespace = tenant.namespace();
+    ///         Ok(knead.slot(namespace, "dough", &dough, SlotRole::Input, 1, Some(1), conn).unwrap())
     ///     })
     ///     .unwrap();
     /// assert_eq!(slot.role_id(), "input");
     /// ```
+    #[expect(clippy::too_many_arguments, reason = "each argument is one column of the slot")]
     fn slot<C>(
         &self,
+        namespace: Uuid,
         name: &str,
-        asset_model: &impl GetColumn<asset_models::id>,
+        asset_model: &impl GetModel<asset_models::table>,
         role: SlotRole,
         minimum_count: i32,
         maximum_count: Option<i32>,
@@ -67,20 +71,23 @@ pub trait ProcedureTemplateNode:
         TableBuilder<procedure_template_slots::table>:
             Insert<C, ValidationError: IntoValidationError>,
     {
+        let template = self.get_model_ref();
         let builder = validated(procedure_template_slots::table::try_builder())?
-            .id(Uuid::new_v4())
-            .organization_id(GetColumn::<procedure_templates::organization_id>::get_column(self))
-            .procedure_template_id(GetColumn::<procedure_templates::id>::get_column(self));
+            .key(ProcedureTemplateSlotKey { namespace_id: namespace, id: Uuid::new_v4() })
+            .organization_namespace_id(*template.organization_namespace_id())
+            .organization_id(*template.organization_id())
+            .procedure_template_key(template.key());
         let builder = validated(builder.try_name(name))?
-            .asset_model_id(asset_model.get_column())
+            .asset_model_key(asset_model.get_model_ref().key())
             .role_id(role.id());
         let builder =
             validated(builder.try_minimum_count(minimum_count))?.maximum_count(maximum_count);
         flatten(builder.insert(conn))
     }
 
-    /// Inserts the step `name`, which runs the published template `child` at
-    /// `position` among the steps of this template.
+    /// Inserts the step `name` in `namespace`, the namespace the writer
+    /// creates in. The step runs the published template `child` at `position`
+    /// among the steps of this template.
     ///
     /// # Errors
     ///
@@ -99,19 +106,21 @@ pub trait ProcedureTemplateNode:
     /// replica.act_as(Some(tenant.user()));
     /// let step = replica
     ///     .write(|conn| {
+    ///         let namespace = tenant.namespace();
     ///         let pizza = tenant.procedure_template("Make a pizza", conn);
     ///         let knead = tenant.procedure_template("Knead", conn);
     ///         let dough = tenant.asset_model("Dough", None, conn);
-    ///         knead.slot("dough", &dough, SlotRole::Input, 1, Some(1), conn).unwrap();
+    ///         knead.slot(namespace, "dough", &dough, SlotRole::Input, 1, Some(1), conn).unwrap();
     ///         knead.publish(conn)?;
-    ///         Ok(pizza.step(&knead, "knead the dough", 0, conn).unwrap())
+    ///         Ok(pizza.step(namespace, &knead, "knead the dough", 0, conn).unwrap())
     ///     })
     ///     .unwrap();
     /// assert_eq!(*step.position(), 0);
     /// ```
     fn step<C>(
         &self,
-        child: &impl GetColumn<procedure_templates::id>,
+        namespace: Uuid,
+        child: &impl GetModel<procedure_templates::table>,
         name: &str,
         position: i32,
         conn: &mut C,
@@ -120,11 +129,13 @@ pub trait ProcedureTemplateNode:
         TableBuilder<procedure_template_steps::table>:
             Insert<C, ValidationError: IntoValidationError>,
     {
+        let template = self.get_model_ref();
         let builder = procedure_template_steps::table::builder()
-            .id(Uuid::new_v4())
-            .organization_id(GetColumn::<procedure_templates::organization_id>::get_column(self))
-            .parent_template_id(GetColumn::<procedure_templates::id>::get_column(self))
-            .child_template_id(child.get_column());
+            .key(ProcedureTemplateStepKey { namespace_id: namespace, id: Uuid::new_v4() })
+            .organization_namespace_id(*template.organization_namespace_id())
+            .organization_id(*template.organization_id())
+            .parent_template_key(template.key())
+            .child_template_key(child.get_model_ref().key());
         let builder = validated(builder.try_name(name))?;
         flatten(validated(builder.try_position(position))?.insert(conn))
     }
@@ -141,15 +152,10 @@ pub trait ProcedureTemplateNode:
         C: Connection,
         Publish: ExecuteDsl<C>,
     {
-        diesel::update(
-            procedure_templates::table.find(GetColumn::<procedure_templates::id>::get_column(self)),
-        )
-        .set(diesel::ExpressionMethods::eq(procedure_templates::state_id, "published"))
-        .execute(conn)
+        diesel::update(procedure_templates::table.find(self.get_model_ref().key()))
+            .set(diesel::ExpressionMethods::eq(procedure_templates::state_id, "published"))
+            .execute(conn)
     }
 }
 
-impl<T> ProcedureTemplateNode for T where
-    T: GetColumn<procedure_templates::id> + GetColumn<procedure_templates::organization_id>
-{
-}
+impl<T> ProcedureTemplateNode for T where T: GetModel<procedure_templates::table> {}

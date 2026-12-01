@@ -15,7 +15,6 @@ pub mod ball_mill_machine_models_model {
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel::Associations,
         ::diesel_builders::prelude::TableModel,
     )]
     /// Catalog of ball mill machine model definitions.
@@ -25,11 +24,15 @@ pub mod ball_mill_machine_models_model {
         aps_physical_asset_models::physical_asset_models
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
-    #[diesel(
-        belongs_to(aps_physical_asset_models::PhysicalAssetModel, foreign_key = id)
-    )]
+    #[diesel(primary_key(namespace_id, id))]
     #[table_model(
-        foreign_key((id), (::aps_physical_asset_models::physical_asset_models::id))
+        foreign_key(
+            (namespace_id, id),
+            (
+                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+                ::aps_physical_asset_models::physical_asset_models::id
+            )
+        )
     )]
     #[table_model(default(
         aps_resources::resources::kind,
@@ -37,10 +40,19 @@ pub mod ball_mill_machine_models_model {
     ))]
     #[diesel(table_name = ball_mill_machine_models)]
     pub struct BallMillMachineModel {
+        /// Namespace this row's identifier lives in.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        namespace_id: ::rosetta_uuid::Uuid,
         /// Stable model identifier inherited from `physical_asset_models`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
+        /// Namespace of `organization_id`.
+        #[same_as(aps_physical_asset_models::physical_asset_models::organization_namespace_id)]
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing this resource.
         #[same_as(aps_physical_asset_models::physical_asset_models::organization_id)]
         #[infallible]
@@ -53,14 +65,36 @@ pub mod ball_mill_machine_models_model {
         archived: bool,
     }
     ::diesel_builders::prelude::unique_index!(
+        ball_mill_machine_models::namespace_id,
         ball_mill_machine_models::id,
         ball_mill_machine_models::archived
     );
+    impl ::diesel_builders::GetColumn<aps_resources::asset_models::namespace_id>
+        for BallMillMachineModel
+    {
+        fn get_column_ref(
+            &self,
+        ) -> &<ball_mill_machine_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
+            &self.namespace_id
+        }
+    }
     impl ::diesel_builders::GetColumn<aps_resources::asset_models::id> for BallMillMachineModel {
         fn get_column_ref(
             &self,
         ) -> &<ball_mill_machine_models::id as ::diesel_builders::ColumnTyped>::ColumnType {
             &self.id
+        }
+    }
+    impl
+        ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::namespace_id>
+        for BallMillMachineModel
+    {
+        fn get_column_ref(
+            &self,
+        ) -> &<ball_mill_machine_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
+            &self.namespace_id
         }
     }
     impl ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::id>
@@ -72,11 +106,239 @@ pub mod ball_mill_machine_models_model {
             &self.id
         }
     }
+    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id> for BallMillMachineModel {
+        fn get_column_ref(
+            &self,
+        ) -> &<ball_mill_machine_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
+            &self.namespace_id
+        }
+    }
     impl ::diesel_builders::GetColumn<aps_resources::resources::id> for BallMillMachineModel {
         fn get_column_ref(
             &self,
         ) -> &<ball_mill_machine_models::id as ::diesel_builders::ColumnTyped>::ColumnType {
             &self.id
+        }
+    }
+    impl BallMillMachineModel {
+        /// Returns the primary key of this row.
+        #[inline]
+        #[must_use]
+        pub fn key(&self) -> BallMillMachineModelKey {
+            BallMillMachineModelKey { namespace_id: self.namespace_id, id: self.id }
+        }
+    }
+    /// The primary key of a row of `ball_mill_machine_models`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
+    pub struct BallMillMachineModelKey {
+        /// The `namespace_id` column of the key.
+        pub namespace_id: ::rosetta_uuid::Uuid,
+        /// The `id` column of the key.
+        pub id: ::rosetta_uuid::Uuid,
+    }
+    /// Sets the primary key of a `ball_mill_machine_models` row from one key on
+    /// its builder.
+    pub trait SetBallMillMachineModelKey: Sized {
+        /// Sets every column of the primary key from `key`.
+        fn key_ref(&mut self, key: BallMillMachineModelKey) -> &mut Self;
+        /// Sets every column of the primary key from `key`.
+        #[inline]
+        #[must_use]
+        fn key(mut self, key: BallMillMachineModelKey) -> Self {
+            self.key_ref(key);
+            self
+        }
+    }
+    impl<T> SetBallMillMachineModelKey for T
+    where
+        T: ::diesel::associations::HasTable<Table = ball_mill_machine_models::table>
+            + ::diesel_builders::SetColumn<ball_mill_machine_models::namespace_id>
+            + ::diesel_builders::SetColumn<ball_mill_machine_models::id>
+            + ::diesel_builders::SetColumn<::aps_resources::asset_models::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::asset_models::id>
+            + ::diesel_builders::SetColumn<
+                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+            > + ::diesel_builders::SetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
+    {
+        #[inline]
+        fn key_ref(&mut self, key: BallMillMachineModelKey) -> &mut Self {
+            ::diesel_builders::SetColumn::<ball_mill_machine_models::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<ball_mill_machine_models::id>::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::asset_models::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::asset_models::id>::set_column(
+                self, key.id,
+            );
+            ::diesel_builders::SetColumn::<
+                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<
+                ::aps_physical_asset_models::physical_asset_models::id,
+            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
+                self, key.id,
+            );
+            self
+        }
+    }
+    /// Checks and sets the primary key of a `ball_mill_machine_models` row from
+    /// one key on its builder.
+    pub trait TrySetBallMillMachineModelKey: Sized {
+        /// Checks and sets every column of the primary key from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        fn try_key_ref(
+            &mut self,
+            key: BallMillMachineModelKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
+        /// Checks and sets every column of the primary key from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        #[inline]
+        fn try_key(
+            mut self,
+            key: BallMillMachineModelKey,
+        ) -> Result<Self, ::validation_errors::ValidationError> {
+            self.try_key_ref(key)?;
+            Ok(self)
+        }
+    }
+    impl<T> TrySetBallMillMachineModelKey for T
+    where
+        T: ::diesel::associations::HasTable<Table = ball_mill_machine_models::table>
+            + ::diesel_builders::TrySetColumn<ball_mill_machine_models::namespace_id>
+            + ::diesel_builders::TrySetColumn<ball_mill_machine_models::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::id>
+            + ::diesel_builders::TrySetColumn<
+                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+            > + ::diesel_builders::TrySetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<ball_mill_machine_models::namespace_id>>::Error,
+        >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<ball_mill_machine_models::id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::asset_models::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<::aps_resources::asset_models::id>>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ::aps_physical_asset_models::physical_asset_models::id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::resources::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
+    {
+        #[inline]
+        fn try_key_ref(
+            &mut self,
+            key: BallMillMachineModelKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
+            ::diesel_builders::TrySetColumn::<
+                ball_mill_machine_models::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<ball_mill_machine_models::id>::try_set_column(
+                self, key.id,
+            )?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_resources::asset_models::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::asset_models::id>::try_set_column(
+                self, key.id,
+            )?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_physical_asset_models::physical_asset_models::id,
+            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_resources::resources::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
+                self, key.id,
+            )?;
+            Ok(self)
+        }
+    }
+    impl From<BallMillMachineModelKey> for ::aps_resources::AssetModelKey {
+        #[inline]
+        fn from(key: BallMillMachineModelKey) -> Self {
+            Self { namespace_id: key.namespace_id, id: key.id }
+        }
+    }
+    impl From<BallMillMachineModelKey> for ::aps_physical_asset_models::PhysicalAssetModelKey {
+        #[inline]
+        fn from(key: BallMillMachineModelKey) -> Self {
+            Self { namespace_id: key.namespace_id, id: key.id }
+        }
+    }
+    impl From<BallMillMachineModelKey> for ::aps_resources::ResourceKey {
+        #[inline]
+        fn from(key: BallMillMachineModelKey) -> Self {
+            Self { namespace_id: key.namespace_id, id: key.id }
+        }
+    }
+    impl ::diesel::expression_methods::EqAll<BallMillMachineModelKey>
+        for (ball_mill_machine_models::namespace_id, ball_mill_machine_models::id)
+    {
+        type Output = <(
+            ball_mill_machine_models::namespace_id,
+            ball_mill_machine_models::id,
+        ) as ::diesel::expression_methods::EqAll<
+            (::rosetta_uuid::Uuid, ::rosetta_uuid::Uuid),
+        >>::Output;
+        #[inline]
+        fn eq_all(self, key: BallMillMachineModelKey) -> Self::Output {
+            ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
         }
     }
     /// Shape of `ball_mill_machine_models` the procedure runner renders.
@@ -87,8 +349,22 @@ pub mod ball_mill_machine_models_model {
             model_column: "physical_asset_model_id",
             required: &[
                 procedure_like::shape::ColumnShape {
+                    name: "organization_namespace_id",
+                    label: "Namespace of `organization_id`.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
                     name: "organization_id",
                     label: "connetto organization owning the row.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "physical_asset_model_namespace_id",
+                    label: "Namespace of `physical_asset_model_id`.",
                     sql_type: procedure_like::shape::SqlType::Uuid,
                     unit: None,
                     required: true,
@@ -139,7 +415,6 @@ pub mod ball_mill_machines_model {
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel::Associations,
         ::diesel_builders::prelude::TableModel,
     )]
     /// Physical ball mill machines tracked in APS inventory.
@@ -149,21 +424,37 @@ pub mod ball_mill_machines_model {
         aps_assets::physical_assets
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
-    #[diesel(belongs_to(aps_assets::PhysicalAsset, foreign_key = id))]
-    #[table_model(foreign_key((id), (::aps_assets::physical_assets::id)))]
+    #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (commercial_ball_mill_machine_lot_id),
-            (::aps_ball_mill_machine_models::commercial_ball_mill_machine_lots::id)
+            (namespace_id, id),
+            (
+                ::aps_assets::physical_assets::namespace_id,
+                ::aps_assets::physical_assets::id
+            )
         )
     )]
     #[table_model(
         foreign_key(
             (
+                commercial_ball_mill_machine_lot_namespace_id,
+                commercial_ball_mill_machine_lot_id
+            ),
+            (
+                ::aps_ball_mill_machine_models::commercial_ball_mill_machine_lots::namespace_id,
+                ::aps_ball_mill_machine_models::commercial_ball_mill_machine_lots::id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                commercial_ball_mill_machine_lot_namespace_id,
                 commercial_ball_mill_machine_lot_id,
                 commercial_ball_mill_machine_lot_archived
             ),
             (
+                ::aps_ball_mill_machine_models::commercial_ball_mill_machine_lots::namespace_id,
                 ::aps_ball_mill_machine_models::commercial_ball_mill_machine_lots::id,
                 ::aps_ball_mill_machine_models::commercial_ball_mill_machine_lots::archived
             )
@@ -175,15 +466,29 @@ pub mod ball_mill_machines_model {
     ))]
     #[diesel(table_name = ball_mill_machines)]
     pub struct BallMillMachine {
+        /// Namespace this row's identifier lives in.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        namespace_id: ::rosetta_uuid::Uuid,
         /// Stable asset identifier inherited from `physical_assets`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
+        /// Namespace of `organization_id`.
+        #[same_as(aps_assets::physical_assets::organization_namespace_id)]
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing this resource.
         #[same_as(aps_assets::physical_assets::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `commercial_ball_mill_machine_lot_id`.
+        #[same_as(aps_assets::physical_assets::physical_asset_model_namespace_id)]
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        commercial_ball_mill_machine_lot_namespace_id: ::rosetta_uuid::Uuid,
         /// Commercial lot model instantiated by this physical machine.
         #[same_as(aps_assets::physical_assets::physical_asset_model_id)]
         #[infallible]
@@ -200,11 +505,27 @@ pub mod ball_mill_machines_model {
         #[infallible]
         commercial_ball_mill_machine_lot_archived: bool,
     }
+    impl ::diesel_builders::GetColumn<aps_assets::assets::namespace_id> for BallMillMachine {
+        fn get_column_ref(
+            &self,
+        ) -> &<ball_mill_machines::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
+            &self.namespace_id
+        }
+    }
     impl ::diesel_builders::GetColumn<aps_assets::assets::id> for BallMillMachine {
         fn get_column_ref(
             &self,
         ) -> &<ball_mill_machines::id as ::diesel_builders::ColumnTyped>::ColumnType {
             &self.id
+        }
+    }
+    impl ::diesel_builders::GetColumn<aps_assets::physical_assets::namespace_id> for BallMillMachine {
+        fn get_column_ref(
+            &self,
+        ) -> &<ball_mill_machines::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
+            &self.namespace_id
         }
     }
     impl ::diesel_builders::GetColumn<aps_assets::physical_assets::id> for BallMillMachine {
@@ -214,11 +535,350 @@ pub mod ball_mill_machines_model {
             &self.id
         }
     }
+    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id> for BallMillMachine {
+        fn get_column_ref(
+            &self,
+        ) -> &<ball_mill_machines::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
+            &self.namespace_id
+        }
+    }
     impl ::diesel_builders::GetColumn<aps_resources::resources::id> for BallMillMachine {
         fn get_column_ref(
             &self,
         ) -> &<ball_mill_machines::id as ::diesel_builders::ColumnTyped>::ColumnType {
             &self.id
+        }
+    }
+    impl BallMillMachine {
+        /// Returns the primary key of this row.
+        #[inline]
+        #[must_use]
+        pub fn key(&self) -> BallMillMachineKey {
+            BallMillMachineKey { namespace_id: self.namespace_id, id: self.id }
+        }
+        /// Returns the key of the `commercial_ball_mill_machine_lots` row that
+        /// foreign key `ball_mill_machines
+        /// (commercial_ball_mill_machine_lot_namespace_id,
+        /// commercial_ball_mill_machine_lot_id) REFERENCES
+        /// commercial_ball_mill_machine_lots (namespace_id, id)` references.
+        #[inline]
+        #[must_use]
+        pub fn commercial_ball_mill_machine_lot_key(
+            &self,
+        ) -> ::aps_ball_mill_machine_models::CommercialBallMillMachineLotKey {
+            ::aps_ball_mill_machine_models::CommercialBallMillMachineLotKey {
+                namespace_id: self.commercial_ball_mill_machine_lot_namespace_id,
+                id: self.commercial_ball_mill_machine_lot_id,
+            }
+        }
+    }
+    /// The primary key of a row of `ball_mill_machines`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
+    pub struct BallMillMachineKey {
+        /// The `namespace_id` column of the key.
+        pub namespace_id: ::rosetta_uuid::Uuid,
+        /// The `id` column of the key.
+        pub id: ::rosetta_uuid::Uuid,
+    }
+    /// Sets the primary key of a `ball_mill_machines` row from one key on its
+    /// builder.
+    pub trait SetBallMillMachineKey: Sized {
+        /// Sets every column of the primary key from `key`.
+        fn key_ref(&mut self, key: BallMillMachineKey) -> &mut Self;
+        /// Sets every column of the primary key from `key`.
+        #[inline]
+        #[must_use]
+        fn key(mut self, key: BallMillMachineKey) -> Self {
+            self.key_ref(key);
+            self
+        }
+    }
+    impl<T> SetBallMillMachineKey for T
+    where
+        T: ::diesel::associations::HasTable<Table = ball_mill_machines::table>
+            + ::diesel_builders::SetColumn<ball_mill_machines::namespace_id>
+            + ::diesel_builders::SetColumn<ball_mill_machines::id>
+            + ::diesel_builders::SetColumn<::aps_assets::assets::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_assets::assets::id>
+            + ::diesel_builders::SetColumn<::aps_assets::physical_assets::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_assets::physical_assets::id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
+    {
+        #[inline]
+        fn key_ref(&mut self, key: BallMillMachineKey) -> &mut Self {
+            ::diesel_builders::SetColumn::<ball_mill_machines::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<ball_mill_machines::id>::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_assets::assets::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_assets::assets::id>::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_assets::physical_assets::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_assets::physical_assets::id>::set_column(
+                self, key.id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
+                self, key.id,
+            );
+            self
+        }
+    }
+    /// Checks and sets the primary key of a `ball_mill_machines` row from one
+    /// key on its builder.
+    pub trait TrySetBallMillMachineKey: Sized {
+        /// Checks and sets every column of the primary key from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        fn try_key_ref(
+            &mut self,
+            key: BallMillMachineKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
+        /// Checks and sets every column of the primary key from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        #[inline]
+        fn try_key(
+            mut self,
+            key: BallMillMachineKey,
+        ) -> Result<Self, ::validation_errors::ValidationError> {
+            self.try_key_ref(key)?;
+            Ok(self)
+        }
+    }
+    impl<T> TrySetBallMillMachineKey for T
+    where
+        T: ::diesel::associations::HasTable<Table = ball_mill_machines::table>
+            + ::diesel_builders::TrySetColumn<ball_mill_machines::namespace_id>
+            + ::diesel_builders::TrySetColumn<ball_mill_machines::id>
+            + ::diesel_builders::TrySetColumn<::aps_assets::assets::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_assets::assets::id>
+            + ::diesel_builders::TrySetColumn<::aps_assets::physical_assets::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_assets::physical_assets::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<ball_mill_machines::namespace_id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<ball_mill_machines::id>>::Error>,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<::aps_assets::assets::namespace_id>>::Error,
+        >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_assets::assets::id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_assets::physical_assets::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<::aps_assets::physical_assets::id>>::Error,
+        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::resources::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
+    {
+        #[inline]
+        fn try_key_ref(
+            &mut self,
+            key: BallMillMachineKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
+            ::diesel_builders::TrySetColumn::<ball_mill_machines::namespace_id>::try_set_column(
+                self,
+                key.namespace_id,
+            )?;
+            ::diesel_builders::TrySetColumn::<ball_mill_machines::id>::try_set_column(
+                self, key.id,
+            )?;
+            ::diesel_builders::TrySetColumn::<::aps_assets::assets::namespace_id>::try_set_column(
+                self,
+                key.namespace_id,
+            )?;
+            ::diesel_builders::TrySetColumn::<::aps_assets::assets::id>::try_set_column(
+                self, key.id,
+            )?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_assets::physical_assets::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<::aps_assets::physical_assets::id>::try_set_column(
+                self, key.id,
+            )?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_resources::resources::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
+                self, key.id,
+            )?;
+            Ok(self)
+        }
+    }
+    impl From<BallMillMachineKey> for ::aps_assets::AssetKey {
+        #[inline]
+        fn from(key: BallMillMachineKey) -> Self {
+            Self { namespace_id: key.namespace_id, id: key.id }
+        }
+    }
+    impl From<BallMillMachineKey> for ::aps_assets::PhysicalAssetKey {
+        #[inline]
+        fn from(key: BallMillMachineKey) -> Self {
+            Self { namespace_id: key.namespace_id, id: key.id }
+        }
+    }
+    impl From<BallMillMachineKey> for ::aps_resources::ResourceKey {
+        #[inline]
+        fn from(key: BallMillMachineKey) -> Self {
+            Self { namespace_id: key.namespace_id, id: key.id }
+        }
+    }
+    impl ::diesel::expression_methods::EqAll<BallMillMachineKey>
+        for (ball_mill_machines::namespace_id, ball_mill_machines::id)
+    {
+        type Output = <(
+            ball_mill_machines::namespace_id,
+            ball_mill_machines::id,
+        ) as ::diesel::expression_methods::EqAll<
+            (::rosetta_uuid::Uuid, ::rosetta_uuid::Uuid),
+        >>::Output;
+        #[inline]
+        fn eq_all(self, key: BallMillMachineKey) -> Self::Output {
+            ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
+        }
+    }
+    /// Sets the `commercial_ball_mill_machine_lot_namespace_id,
+    /// commercial_ball_mill_machine_lot_id` columns of a `ball_mill_machines`
+    /// row from one key on its builder.
+    pub trait SetBallMillMachineCommercialBallMillMachineLotKey: Sized {
+        /// Sets `commercial_ball_mill_machine_lot_namespace_id`,
+        /// `commercial_ball_mill_machine_lot_id` from `key`.
+        fn commercial_ball_mill_machine_lot_key_ref(
+            &mut self,
+            key: ::aps_ball_mill_machine_models::CommercialBallMillMachineLotKey,
+        ) -> &mut Self;
+        /// Sets `commercial_ball_mill_machine_lot_namespace_id`,
+        /// `commercial_ball_mill_machine_lot_id` from `key`.
+        #[inline]
+        #[must_use]
+        fn commercial_ball_mill_machine_lot_key(
+            mut self,
+            key: ::aps_ball_mill_machine_models::CommercialBallMillMachineLotKey,
+        ) -> Self {
+            self.commercial_ball_mill_machine_lot_key_ref(key);
+            self
+        }
+    }
+    impl<T> SetBallMillMachineCommercialBallMillMachineLotKey for T
+    where
+        T: ::diesel_builders::SetColumn<
+                ball_mill_machines::commercial_ball_mill_machine_lot_namespace_id,
+            > + ::diesel_builders::SetColumn<ball_mill_machines::commercial_ball_mill_machine_lot_id>,
+    {
+        #[inline]
+        fn commercial_ball_mill_machine_lot_key_ref(
+            &mut self,
+            key: ::aps_ball_mill_machine_models::CommercialBallMillMachineLotKey,
+        ) -> &mut Self {
+            ::diesel_builders::SetColumn::<
+                ball_mill_machines::commercial_ball_mill_machine_lot_namespace_id,
+            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<
+                ball_mill_machines::commercial_ball_mill_machine_lot_id,
+            >::set_column(self, key.id);
+            self
+        }
+    }
+    /// Checks and sets the `commercial_ball_mill_machine_lot_namespace_id,
+    /// commercial_ball_mill_machine_lot_id` columns of a `ball_mill_machines`
+    /// row from one key on its builder.
+    pub trait TrySetBallMillMachineCommercialBallMillMachineLotKey: Sized {
+        /// Checks and sets `commercial_ball_mill_machine_lot_namespace_id`,
+        /// `commercial_ball_mill_machine_lot_id` from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        fn try_commercial_ball_mill_machine_lot_key_ref(
+            &mut self,
+            key: ::aps_ball_mill_machine_models::CommercialBallMillMachineLotKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
+        /// Checks and sets `commercial_ball_mill_machine_lot_namespace_id`,
+        /// `commercial_ball_mill_machine_lot_id` from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        #[inline]
+        fn try_commercial_ball_mill_machine_lot_key(
+            mut self,
+            key: ::aps_ball_mill_machine_models::CommercialBallMillMachineLotKey,
+        ) -> Result<Self, ::validation_errors::ValidationError> {
+            self.try_commercial_ball_mill_machine_lot_key_ref(key)?;
+            Ok(self)
+        }
+    }
+    impl<T> TrySetBallMillMachineCommercialBallMillMachineLotKey for T
+    where
+        T: ::diesel_builders::TrySetColumn<
+                ball_mill_machines::commercial_ball_mill_machine_lot_namespace_id,
+            > + ::diesel_builders::TrySetColumn<ball_mill_machines::commercial_ball_mill_machine_lot_id>,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ball_mill_machines::commercial_ball_mill_machine_lot_namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ball_mill_machines::commercial_ball_mill_machine_lot_id,
+            >>::Error,
+        >,
+    {
+        #[inline]
+        fn try_commercial_ball_mill_machine_lot_key_ref(
+            &mut self,
+            key: ::aps_ball_mill_machine_models::CommercialBallMillMachineLotKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
+            ::diesel_builders::TrySetColumn::<
+                ball_mill_machines::commercial_ball_mill_machine_lot_namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                ball_mill_machines::commercial_ball_mill_machine_lot_id,
+            >::try_set_column(self, key.id)?;
+            Ok(self)
         }
     }
     ::diesel::allow_tables_to_appear_in_same_query!(ball_mill_machines, ::aps_assets::assets);
@@ -244,37 +904,70 @@ pub mod ball_mill_procedure_templates_model {
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel::Associations,
         ::diesel_builders::prelude::TableModel,
     )]
     /// Typed slots and parameters for ball mill.
     #[table_model(ancestors(aps_resources::resources, aps_resources::procedure_templates))]
     #[table_model(error = ::validation_errors::ValidationError)]
-    #[diesel(belongs_to(aps_resources::ProcedureTemplate, foreign_key = id))]
-    #[table_model(foreign_key((id), (::aps_resources::procedure_templates::id)))]
-    #[table_model(
-        foreign_key((bead_model_id), (::aps_ball_mill_machine_models::bead_models::id))
-    )]
+    #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (milled_with_model_id),
-            (::aps_ball_mill_machine_models::ball_mill_machine_models::id)
-        )
-    )]
-    #[table_model(
-        foreign_key(
-            (milled_container_model_id),
-            (::aps_physical_asset_models::volumetric_container_models::id)
-        )
-    )]
-    #[table_model(
-        foreign_key(
-            (bead_slot_id, id, bead_model_id, bead_slot_role_id, organization_id),
+            (namespace_id, id),
             (
+                ::aps_resources::procedure_templates::namespace_id,
+                ::aps_resources::procedure_templates::id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (bead_model_namespace_id, bead_model_id),
+            (
+                ::aps_ball_mill_machine_models::bead_models::namespace_id,
+                ::aps_ball_mill_machine_models::bead_models::id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (milled_with_model_namespace_id, milled_with_model_id),
+            (
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::namespace_id,
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (milled_container_model_namespace_id, milled_container_model_id),
+            (
+                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
+                ::aps_physical_asset_models::volumetric_container_models::id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                bead_slot_namespace_id,
+                bead_slot_id,
+                namespace_id,
+                id,
+                bead_model_namespace_id,
+                bead_model_id,
+                bead_slot_role_id,
+                organization_namespace_id,
+                organization_id
+            ),
+            (
+                ::aps_resources::procedure_template_slots::namespace_id,
                 ::aps_resources::procedure_template_slots::id,
+                ::aps_resources::procedure_template_slots::procedure_template_namespace_id,
                 ::aps_resources::procedure_template_slots::procedure_template_id,
+                ::aps_resources::procedure_template_slots::asset_model_namespace_id,
                 ::aps_resources::procedure_template_slots::asset_model_id,
                 ::aps_resources::procedure_template_slots::role_id,
+                ::aps_resources::procedure_template_slots::organization_namespace_id,
                 ::aps_resources::procedure_template_slots::organization_id
             )
         )
@@ -282,17 +975,25 @@ pub mod ball_mill_procedure_templates_model {
     #[table_model(
         foreign_key(
             (
+                milled_with_slot_namespace_id,
                 milled_with_slot_id,
+                namespace_id,
                 id,
+                milled_with_model_namespace_id,
                 milled_with_model_id,
                 milled_with_slot_role_id,
+                organization_namespace_id,
                 organization_id
             ),
             (
+                ::aps_resources::procedure_template_slots::namespace_id,
                 ::aps_resources::procedure_template_slots::id,
+                ::aps_resources::procedure_template_slots::procedure_template_namespace_id,
                 ::aps_resources::procedure_template_slots::procedure_template_id,
+                ::aps_resources::procedure_template_slots::asset_model_namespace_id,
                 ::aps_resources::procedure_template_slots::asset_model_id,
                 ::aps_resources::procedure_template_slots::role_id,
+                ::aps_resources::procedure_template_slots::organization_namespace_id,
                 ::aps_resources::procedure_template_slots::organization_id
             )
         )
@@ -300,25 +1001,34 @@ pub mod ball_mill_procedure_templates_model {
     #[table_model(
         foreign_key(
             (
+                milled_container_slot_namespace_id,
                 milled_container_slot_id,
+                namespace_id,
                 id,
+                milled_container_model_namespace_id,
                 milled_container_model_id,
                 milled_container_slot_role_id,
+                organization_namespace_id,
                 organization_id
             ),
             (
+                ::aps_resources::procedure_template_slots::namespace_id,
                 ::aps_resources::procedure_template_slots::id,
+                ::aps_resources::procedure_template_slots::procedure_template_namespace_id,
                 ::aps_resources::procedure_template_slots::procedure_template_id,
+                ::aps_resources::procedure_template_slots::asset_model_namespace_id,
                 ::aps_resources::procedure_template_slots::asset_model_id,
                 ::aps_resources::procedure_template_slots::role_id,
+                ::aps_resources::procedure_template_slots::organization_namespace_id,
                 ::aps_resources::procedure_template_slots::organization_id
             )
         )
     )]
     #[table_model(
         foreign_key(
-            (bead_model_id, bead_model_archived),
+            (bead_model_namespace_id, bead_model_id, bead_model_archived),
             (
+                ::aps_ball_mill_machine_models::bead_models::namespace_id,
                 ::aps_ball_mill_machine_models::bead_models::id,
                 ::aps_ball_mill_machine_models::bead_models::archived
             )
@@ -326,8 +1036,13 @@ pub mod ball_mill_procedure_templates_model {
     )]
     #[table_model(
         foreign_key(
-            (milled_with_model_id, milled_with_model_archived),
             (
+                milled_with_model_namespace_id,
+                milled_with_model_id,
+                milled_with_model_archived
+            ),
+            (
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::namespace_id,
                 ::aps_ball_mill_machine_models::ball_mill_machine_models::id,
                 ::aps_ball_mill_machine_models::ball_mill_machine_models::archived
             )
@@ -335,8 +1050,13 @@ pub mod ball_mill_procedure_templates_model {
     )]
     #[table_model(
         foreign_key(
-            (milled_container_model_id, milled_container_model_archived),
             (
+                milled_container_model_namespace_id,
+                milled_container_model_id,
+                milled_container_model_archived
+            ),
+            (
+                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
                 ::aps_physical_asset_models::volumetric_container_models::id,
                 ::aps_physical_asset_models::volumetric_container_models::archived
             )
@@ -348,59 +1068,75 @@ pub mod ball_mill_procedure_templates_model {
     ))]
     #[diesel(table_name = ball_mill_procedure_templates)]
     pub struct BallMillProcedureTemplate {
+        /// Namespace this row's identifier lives in.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        namespace_id: ::rosetta_uuid::Uuid,
         /// Identity shared with the parent template.
-        #[same_as(
-            aps_resources::procedure_template_slots::procedure_template_id,
-            (bead_slot_id, milled_with_slot_id, milled_container_slot_id)
-        )]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
+        /// Namespace of `organization_id`.
+        #[same_as(aps_resources::procedure_templates::organization_namespace_id)]
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing the parent resource.
         #[same_as(aps_resources::procedure_templates::organization_id)]
-        #[same_as(
-            aps_resources::procedure_template_slots::organization_id,
-            (bead_slot_id, milled_with_slot_id, milled_container_slot_id)
-        )]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `bead_slot_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        bead_slot_namespace_id: ::rosetta_uuid::Uuid,
         /// Slot declaring the `bead` assets.
-        #[mandatory(aps_resources::procedure_template_slots)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         bead_slot_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `bead_model_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        bead_model_namespace_id: ::rosetta_uuid::Uuid,
         /// Admissible model for the `bead` slot.
-        #[same_as(aps_resources::procedure_template_slots::asset_model_id, bead_slot_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         bead_model_id: ::rosetta_uuid::Uuid,
         /// Required role of the `bead` slot.
         #[table_model(generated)]
         bead_slot_role_id: String,
+        /// Namespace of `milled_with_slot_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        milled_with_slot_namespace_id: ::rosetta_uuid::Uuid,
         /// Slot declaring the `milled_with` assets.
-        #[mandatory(aps_resources::procedure_template_slots)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         milled_with_slot_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `milled_with_model_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        milled_with_model_namespace_id: ::rosetta_uuid::Uuid,
         /// Admissible model for the `milled_with` slot.
-        #[same_as(aps_resources::procedure_template_slots::asset_model_id, milled_with_slot_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         milled_with_model_id: ::rosetta_uuid::Uuid,
         /// Required role of the `milled_with` slot.
         #[table_model(generated)]
         milled_with_slot_role_id: String,
+        /// Namespace of `milled_container_slot_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        milled_container_slot_namespace_id: ::rosetta_uuid::Uuid,
         /// Slot declaring the `milled_container` assets.
-        #[mandatory(aps_resources::procedure_template_slots)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         milled_container_slot_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `milled_container_model_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        milled_container_model_namespace_id: ::rosetta_uuid::Uuid,
         /// Admissible model for the `milled_container` slot.
-        #[same_as(
-            aps_resources::procedure_template_slots::asset_model_id,
-            milled_container_slot_id
-        )]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         milled_container_model_id: ::rosetta_uuid::Uuid,
@@ -447,6 +1183,7 @@ pub mod ball_mill_procedure_templates_model {
         milled_container_model_archived: bool,
     }
     ::diesel_builders::prelude::unique_index!(
+        ball_mill_procedure_templates::namespace_id,
         ball_mill_procedure_templates::id,
         ball_mill_procedure_templates::archived
     );
@@ -643,6 +1380,15 @@ pub mod ball_mill_procedure_templates_model {
             Ok(())
         }
     }
+    impl ::diesel_builders::GetColumn<aps_resources::procedure_templates::namespace_id>
+        for BallMillProcedureTemplate
+    {
+        fn get_column_ref(
+            &self,
+        ) -> &<ball_mill_procedure_templates::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
+            &self.namespace_id
+        }
+    }
     impl ::diesel_builders::GetColumn<aps_resources::procedure_templates::id>
         for BallMillProcedureTemplate
     {
@@ -653,12 +1399,556 @@ pub mod ball_mill_procedure_templates_model {
             &self.id
         }
     }
+    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id>
+        for BallMillProcedureTemplate
+    {
+        fn get_column_ref(
+            &self,
+        ) -> &<ball_mill_procedure_templates::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
+            &self.namespace_id
+        }
+    }
     impl ::diesel_builders::GetColumn<aps_resources::resources::id> for BallMillProcedureTemplate {
         fn get_column_ref(
             &self,
         ) -> &<ball_mill_procedure_templates::id as ::diesel_builders::ColumnTyped>::ColumnType
         {
             &self.id
+        }
+    }
+    impl BallMillProcedureTemplate {
+        /// Returns the primary key of this row.
+        #[inline]
+        #[must_use]
+        pub fn key(&self) -> BallMillProcedureTemplateKey {
+            BallMillProcedureTemplateKey { namespace_id: self.namespace_id, id: self.id }
+        }
+        /// Returns the key of the `bead_models` row that foreign key
+        /// `ball_mill_procedure_templates (bead_model_namespace_id,
+        /// bead_model_id) REFERENCES bead_models (namespace_id, id)`
+        /// references.
+        #[inline]
+        #[must_use]
+        pub fn bead_model_key(&self) -> ::aps_ball_mill_machine_models::BeadModelKey {
+            ::aps_ball_mill_machine_models::BeadModelKey {
+                namespace_id: self.bead_model_namespace_id,
+                id: self.bead_model_id,
+            }
+        }
+        /// Returns the key of the `ball_mill_machine_models` row that foreign
+        /// key `ball_mill_procedure_templates (milled_with_model_namespace_id,
+        /// milled_with_model_id) REFERENCES ball_mill_machine_models
+        /// (namespace_id, id)` references.
+        #[inline]
+        #[must_use]
+        pub fn milled_with_model_key(
+            &self,
+        ) -> ::aps_ball_mill_machine_models::BallMillMachineModelKey {
+            ::aps_ball_mill_machine_models::BallMillMachineModelKey {
+                namespace_id: self.milled_with_model_namespace_id,
+                id: self.milled_with_model_id,
+            }
+        }
+        /// Returns the key of the `volumetric_container_models` row that
+        /// foreign key `ball_mill_procedure_templates
+        /// (milled_container_model_namespace_id, milled_container_model_id)
+        /// REFERENCES volumetric_container_models (namespace_id, id)`
+        /// references.
+        #[inline]
+        #[must_use]
+        pub fn milled_container_model_key(
+            &self,
+        ) -> ::aps_physical_asset_models::VolumetricContainerModelKey {
+            ::aps_physical_asset_models::VolumetricContainerModelKey {
+                namespace_id: self.milled_container_model_namespace_id,
+                id: self.milled_container_model_id,
+            }
+        }
+    }
+    /// The primary key of a row of `ball_mill_procedure_templates`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
+    pub struct BallMillProcedureTemplateKey {
+        /// The `namespace_id` column of the key.
+        pub namespace_id: ::rosetta_uuid::Uuid,
+        /// The `id` column of the key.
+        pub id: ::rosetta_uuid::Uuid,
+    }
+    /// Sets the primary key of a `ball_mill_procedure_templates` row from one
+    /// key on its builder.
+    pub trait SetBallMillProcedureTemplateKey: Sized {
+        /// Sets every column of the primary key from `key`.
+        fn key_ref(&mut self, key: BallMillProcedureTemplateKey) -> &mut Self;
+        /// Sets every column of the primary key from `key`.
+        #[inline]
+        #[must_use]
+        fn key(mut self, key: BallMillProcedureTemplateKey) -> Self {
+            self.key_ref(key);
+            self
+        }
+    }
+    impl<T> SetBallMillProcedureTemplateKey for T
+    where
+        T: ::diesel::associations::HasTable<Table = ball_mill_procedure_templates::table>
+            + ::diesel_builders::SetColumn<ball_mill_procedure_templates::namespace_id>
+            + ::diesel_builders::SetColumn<ball_mill_procedure_templates::id>
+            + ::diesel_builders::SetColumn<::aps_resources::procedure_templates::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::procedure_templates::id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
+    {
+        #[inline]
+        fn key_ref(&mut self, key: BallMillProcedureTemplateKey) -> &mut Self {
+            ::diesel_builders::SetColumn::<ball_mill_procedure_templates::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<ball_mill_procedure_templates::id>::set_column(
+                self, key.id,
+            );
+            ::diesel_builders::SetColumn::<
+                ::aps_resources::procedure_templates::namespace_id,
+            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<::aps_resources::procedure_templates::id>::set_column(
+                self, key.id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
+                self, key.id,
+            );
+            self
+        }
+    }
+    /// Checks and sets the primary key of a `ball_mill_procedure_templates` row
+    /// from one key on its builder.
+    pub trait TrySetBallMillProcedureTemplateKey: Sized {
+        /// Checks and sets every column of the primary key from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        fn try_key_ref(
+            &mut self,
+            key: BallMillProcedureTemplateKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
+        /// Checks and sets every column of the primary key from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        #[inline]
+        fn try_key(
+            mut self,
+            key: BallMillProcedureTemplateKey,
+        ) -> Result<Self, ::validation_errors::ValidationError> {
+            self.try_key_ref(key)?;
+            Ok(self)
+        }
+    }
+    impl<T> TrySetBallMillProcedureTemplateKey for T
+    where
+        T: ::diesel::associations::HasTable<Table = ball_mill_procedure_templates::table>
+            + ::diesel_builders::TrySetColumn<ball_mill_procedure_templates::namespace_id>
+            + ::diesel_builders::TrySetColumn<ball_mill_procedure_templates::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::procedure_templates::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::procedure_templates::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ball_mill_procedure_templates::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<ball_mill_procedure_templates::id>>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ::aps_resources::procedure_templates::namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::procedure_templates::id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::resources::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
+    {
+        #[inline]
+        fn try_key_ref(
+            &mut self,
+            key: BallMillProcedureTemplateKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
+            ::diesel_builders::TrySetColumn::<
+                ball_mill_procedure_templates::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<ball_mill_procedure_templates::id>::try_set_column(
+                self, key.id,
+            )?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_resources::procedure_templates::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_resources::procedure_templates::id,
+            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_resources::resources::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
+                self, key.id,
+            )?;
+            Ok(self)
+        }
+    }
+    impl From<BallMillProcedureTemplateKey> for ::aps_resources::ProcedureTemplateKey {
+        #[inline]
+        fn from(key: BallMillProcedureTemplateKey) -> Self {
+            Self { namespace_id: key.namespace_id, id: key.id }
+        }
+    }
+    impl From<BallMillProcedureTemplateKey> for ::aps_resources::ResourceKey {
+        #[inline]
+        fn from(key: BallMillProcedureTemplateKey) -> Self {
+            Self { namespace_id: key.namespace_id, id: key.id }
+        }
+    }
+    impl ::diesel::expression_methods::EqAll<BallMillProcedureTemplateKey>
+        for (ball_mill_procedure_templates::namespace_id, ball_mill_procedure_templates::id)
+    {
+        type Output = <(
+            ball_mill_procedure_templates::namespace_id,
+            ball_mill_procedure_templates::id,
+        ) as ::diesel::expression_methods::EqAll<
+            (::rosetta_uuid::Uuid, ::rosetta_uuid::Uuid),
+        >>::Output;
+        #[inline]
+        fn eq_all(self, key: BallMillProcedureTemplateKey) -> Self::Output {
+            ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
+        }
+    }
+    /// Sets the `bead_model_namespace_id, bead_model_id` columns of a
+    /// `ball_mill_procedure_templates` row from one key on its builder.
+    pub trait SetBallMillProcedureTemplateBeadModelKey: Sized {
+        /// Sets `bead_model_namespace_id`, `bead_model_id` from `key`.
+        fn bead_model_key_ref(
+            &mut self,
+            key: ::aps_ball_mill_machine_models::BeadModelKey,
+        ) -> &mut Self;
+        /// Sets `bead_model_namespace_id`, `bead_model_id` from `key`.
+        #[inline]
+        #[must_use]
+        fn bead_model_key(mut self, key: ::aps_ball_mill_machine_models::BeadModelKey) -> Self {
+            self.bead_model_key_ref(key);
+            self
+        }
+    }
+    impl<T> SetBallMillProcedureTemplateBeadModelKey for T
+    where
+        T: ::diesel_builders::SetColumn<ball_mill_procedure_templates::bead_model_namespace_id>
+            + ::diesel_builders::SetColumn<ball_mill_procedure_templates::bead_model_id>,
+    {
+        #[inline]
+        fn bead_model_key_ref(
+            &mut self,
+            key: ::aps_ball_mill_machine_models::BeadModelKey,
+        ) -> &mut Self {
+            ::diesel_builders::SetColumn::<
+                ball_mill_procedure_templates::bead_model_namespace_id,
+            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<
+                ball_mill_procedure_templates::bead_model_id,
+            >::set_column(self, key.id);
+            self
+        }
+    }
+    /// Checks and sets the `bead_model_namespace_id, bead_model_id` columns of
+    /// a `ball_mill_procedure_templates` row from one key on its builder.
+    pub trait TrySetBallMillProcedureTemplateBeadModelKey: Sized {
+        /// Checks and sets `bead_model_namespace_id`, `bead_model_id` from
+        /// `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        fn try_bead_model_key_ref(
+            &mut self,
+            key: ::aps_ball_mill_machine_models::BeadModelKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
+        /// Checks and sets `bead_model_namespace_id`, `bead_model_id` from
+        /// `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        #[inline]
+        fn try_bead_model_key(
+            mut self,
+            key: ::aps_ball_mill_machine_models::BeadModelKey,
+        ) -> Result<Self, ::validation_errors::ValidationError> {
+            self.try_bead_model_key_ref(key)?;
+            Ok(self)
+        }
+    }
+    impl<T> TrySetBallMillProcedureTemplateBeadModelKey for T
+    where
+        T: ::diesel_builders::TrySetColumn<ball_mill_procedure_templates::bead_model_namespace_id>
+            + ::diesel_builders::TrySetColumn<ball_mill_procedure_templates::bead_model_id>,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ball_mill_procedure_templates::bead_model_namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ball_mill_procedure_templates::bead_model_id,
+            >>::Error,
+        >,
+    {
+        #[inline]
+        fn try_bead_model_key_ref(
+            &mut self,
+            key: ::aps_ball_mill_machine_models::BeadModelKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
+            ::diesel_builders::TrySetColumn::<
+                ball_mill_procedure_templates::bead_model_namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                ball_mill_procedure_templates::bead_model_id,
+            >::try_set_column(self, key.id)?;
+            Ok(self)
+        }
+    }
+    /// Sets the `milled_with_model_namespace_id, milled_with_model_id` columns
+    /// of a `ball_mill_procedure_templates` row from one key on its builder.
+    pub trait SetBallMillProcedureTemplateMilledWithModelKey: Sized {
+        /// Sets `milled_with_model_namespace_id`, `milled_with_model_id` from
+        /// `key`.
+        fn milled_with_model_key_ref(
+            &mut self,
+            key: ::aps_ball_mill_machine_models::BallMillMachineModelKey,
+        ) -> &mut Self;
+        /// Sets `milled_with_model_namespace_id`, `milled_with_model_id` from
+        /// `key`.
+        #[inline]
+        #[must_use]
+        fn milled_with_model_key(
+            mut self,
+            key: ::aps_ball_mill_machine_models::BallMillMachineModelKey,
+        ) -> Self {
+            self.milled_with_model_key_ref(key);
+            self
+        }
+    }
+    impl<T> SetBallMillProcedureTemplateMilledWithModelKey for T
+    where
+        T: ::diesel_builders::SetColumn<
+                ball_mill_procedure_templates::milled_with_model_namespace_id,
+            > + ::diesel_builders::SetColumn<ball_mill_procedure_templates::milled_with_model_id>,
+    {
+        #[inline]
+        fn milled_with_model_key_ref(
+            &mut self,
+            key: ::aps_ball_mill_machine_models::BallMillMachineModelKey,
+        ) -> &mut Self {
+            ::diesel_builders::SetColumn::<
+                ball_mill_procedure_templates::milled_with_model_namespace_id,
+            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<
+                ball_mill_procedure_templates::milled_with_model_id,
+            >::set_column(self, key.id);
+            self
+        }
+    }
+    /// Checks and sets the `milled_with_model_namespace_id,
+    /// milled_with_model_id` columns of a `ball_mill_procedure_templates` row
+    /// from one key on its builder.
+    pub trait TrySetBallMillProcedureTemplateMilledWithModelKey: Sized {
+        /// Checks and sets `milled_with_model_namespace_id`,
+        /// `milled_with_model_id` from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        fn try_milled_with_model_key_ref(
+            &mut self,
+            key: ::aps_ball_mill_machine_models::BallMillMachineModelKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
+        /// Checks and sets `milled_with_model_namespace_id`,
+        /// `milled_with_model_id` from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        #[inline]
+        fn try_milled_with_model_key(
+            mut self,
+            key: ::aps_ball_mill_machine_models::BallMillMachineModelKey,
+        ) -> Result<Self, ::validation_errors::ValidationError> {
+            self.try_milled_with_model_key_ref(key)?;
+            Ok(self)
+        }
+    }
+    impl<T> TrySetBallMillProcedureTemplateMilledWithModelKey for T
+    where
+        T: ::diesel_builders::TrySetColumn<
+                ball_mill_procedure_templates::milled_with_model_namespace_id,
+            > + ::diesel_builders::TrySetColumn<ball_mill_procedure_templates::milled_with_model_id>,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ball_mill_procedure_templates::milled_with_model_namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ball_mill_procedure_templates::milled_with_model_id,
+            >>::Error,
+        >,
+    {
+        #[inline]
+        fn try_milled_with_model_key_ref(
+            &mut self,
+            key: ::aps_ball_mill_machine_models::BallMillMachineModelKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
+            ::diesel_builders::TrySetColumn::<
+                ball_mill_procedure_templates::milled_with_model_namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                ball_mill_procedure_templates::milled_with_model_id,
+            >::try_set_column(self, key.id)?;
+            Ok(self)
+        }
+    }
+    /// Sets the `milled_container_model_namespace_id,
+    /// milled_container_model_id` columns of a `ball_mill_procedure_templates`
+    /// row from one key on its builder.
+    pub trait SetBallMillProcedureTemplateMilledContainerModelKey: Sized {
+        /// Sets `milled_container_model_namespace_id`,
+        /// `milled_container_model_id` from `key`.
+        fn milled_container_model_key_ref(
+            &mut self,
+            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+        ) -> &mut Self;
+        /// Sets `milled_container_model_namespace_id`,
+        /// `milled_container_model_id` from `key`.
+        #[inline]
+        #[must_use]
+        fn milled_container_model_key(
+            mut self,
+            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+        ) -> Self {
+            self.milled_container_model_key_ref(key);
+            self
+        }
+    }
+    impl<T> SetBallMillProcedureTemplateMilledContainerModelKey for T
+    where
+        T: ::diesel_builders::SetColumn<
+                ball_mill_procedure_templates::milled_container_model_namespace_id,
+            > + ::diesel_builders::SetColumn<ball_mill_procedure_templates::milled_container_model_id>,
+    {
+        #[inline]
+        fn milled_container_model_key_ref(
+            &mut self,
+            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+        ) -> &mut Self {
+            ::diesel_builders::SetColumn::<
+                ball_mill_procedure_templates::milled_container_model_namespace_id,
+            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<
+                ball_mill_procedure_templates::milled_container_model_id,
+            >::set_column(self, key.id);
+            self
+        }
+    }
+    /// Checks and sets the `milled_container_model_namespace_id,
+    /// milled_container_model_id` columns of a `ball_mill_procedure_templates`
+    /// row from one key on its builder.
+    pub trait TrySetBallMillProcedureTemplateMilledContainerModelKey: Sized {
+        /// Checks and sets `milled_container_model_namespace_id`,
+        /// `milled_container_model_id` from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        fn try_milled_container_model_key_ref(
+            &mut self,
+            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
+        /// Checks and sets `milled_container_model_namespace_id`,
+        /// `milled_container_model_id` from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        #[inline]
+        fn try_milled_container_model_key(
+            mut self,
+            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+        ) -> Result<Self, ::validation_errors::ValidationError> {
+            self.try_milled_container_model_key_ref(key)?;
+            Ok(self)
+        }
+    }
+    impl<T> TrySetBallMillProcedureTemplateMilledContainerModelKey for T
+    where
+        T: ::diesel_builders::TrySetColumn<
+                ball_mill_procedure_templates::milled_container_model_namespace_id,
+            > + ::diesel_builders::TrySetColumn<
+                ball_mill_procedure_templates::milled_container_model_id,
+            >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ball_mill_procedure_templates::milled_container_model_namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ball_mill_procedure_templates::milled_container_model_id,
+            >>::Error,
+        >,
+    {
+        #[inline]
+        fn try_milled_container_model_key_ref(
+            &mut self,
+            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
+            ::diesel_builders::TrySetColumn::<
+                ball_mill_procedure_templates::milled_container_model_namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                ball_mill_procedure_templates::milled_container_model_id,
+            >::try_set_column(self, key.id)?;
+            Ok(self)
         }
     }
     /// Shape of `ball_mill_procedure_templates` the procedure runner renders.
@@ -789,17 +2079,34 @@ pub mod ball_mill_procedures_model {
     #[table_model(ancestors(aps_resources::resources, aps_procedures::procedures))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
-    #[table_model(foreign_key((id), (::aps_procedures::procedures::id)))]
+    #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (ball_mill_procedure_template_id),
-            (::aps_ball_mill_machine_models::ball_mill_procedure_templates::id)
+            (namespace_id, id),
+            (
+                ::aps_procedures::procedures::namespace_id,
+                ::aps_procedures::procedures::id
+            )
         )
     )]
     #[table_model(
         foreign_key(
-            (ball_mill_procedure_template_id, ball_mill_procedure_template_archived),
+            (ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id),
             (
+                ::aps_ball_mill_machine_models::ball_mill_procedure_templates::namespace_id,
+                ::aps_ball_mill_machine_models::ball_mill_procedure_templates::id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                ball_mill_procedure_template_namespace_id,
+                ball_mill_procedure_template_id,
+                ball_mill_procedure_template_archived
+            ),
+            (
+                ::aps_ball_mill_machine_models::ball_mill_procedure_templates::namespace_id,
                 ::aps_ball_mill_machine_models::ball_mill_procedure_templates::id,
                 ::aps_ball_mill_machine_models::ball_mill_procedure_templates::archived
             )
@@ -811,15 +2118,29 @@ pub mod ball_mill_procedures_model {
     ))]
     #[diesel(table_name = ball_mill_procedures)]
     pub struct BallMillProcedure {
+        /// Namespace this row's identifier lives in.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        namespace_id: ::rosetta_uuid::Uuid,
         /// Identity shared with the parent procedure.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
+        /// Namespace of `organization_id`.
+        #[same_as(aps_procedures::procedures::organization_namespace_id)]
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing the parent resource.
         #[same_as(aps_procedures::procedures::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `ball_mill_procedure_template_id`.
+        #[same_as(aps_procedures::procedures::procedure_template_namespace_id)]
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        ball_mill_procedure_template_namespace_id: ::rosetta_uuid::Uuid,
         /// Typed template executed by this procedure.
         #[same_as(aps_procedures::procedures::procedure_template_id)]
         #[infallible]
@@ -941,6 +2262,14 @@ pub mod ball_mill_procedures_model {
             Ok(())
         }
     }
+    impl ::diesel_builders::GetColumn<aps_procedures::procedures::namespace_id> for BallMillProcedure {
+        fn get_column_ref(
+            &self,
+        ) -> &<ball_mill_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
+            &self.namespace_id
+        }
+    }
     impl ::diesel_builders::GetColumn<aps_procedures::procedures::id> for BallMillProcedure {
         fn get_column_ref(
             &self,
@@ -948,11 +2277,323 @@ pub mod ball_mill_procedures_model {
             &self.id
         }
     }
+    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id> for BallMillProcedure {
+        fn get_column_ref(
+            &self,
+        ) -> &<ball_mill_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
+            &self.namespace_id
+        }
+    }
     impl ::diesel_builders::GetColumn<aps_resources::resources::id> for BallMillProcedure {
         fn get_column_ref(
             &self,
         ) -> &<ball_mill_procedures::id as ::diesel_builders::ColumnTyped>::ColumnType {
             &self.id
+        }
+    }
+    impl BallMillProcedure {
+        /// Returns the primary key of this row.
+        #[inline]
+        #[must_use]
+        pub fn key(&self) -> BallMillProcedureKey {
+            BallMillProcedureKey { namespace_id: self.namespace_id, id: self.id }
+        }
+        /// Returns the key of the `ball_mill_procedure_templates` row that
+        /// foreign key `ball_mill_procedures
+        /// (ball_mill_procedure_template_namespace_id,
+        /// ball_mill_procedure_template_id) REFERENCES
+        /// ball_mill_procedure_templates (namespace_id, id)` references.
+        #[inline]
+        #[must_use]
+        pub fn ball_mill_procedure_template_key(
+            &self,
+        ) -> ::aps_ball_mill_machine_models::BallMillProcedureTemplateKey {
+            ::aps_ball_mill_machine_models::BallMillProcedureTemplateKey {
+                namespace_id: self.ball_mill_procedure_template_namespace_id,
+                id: self.ball_mill_procedure_template_id,
+            }
+        }
+    }
+    /// The primary key of a row of `ball_mill_procedures`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
+    pub struct BallMillProcedureKey {
+        /// The `namespace_id` column of the key.
+        pub namespace_id: ::rosetta_uuid::Uuid,
+        /// The `id` column of the key.
+        pub id: ::rosetta_uuid::Uuid,
+    }
+    /// Sets the primary key of a `ball_mill_procedures` row from one key on its
+    /// builder.
+    pub trait SetBallMillProcedureKey: Sized {
+        /// Sets every column of the primary key from `key`.
+        fn key_ref(&mut self, key: BallMillProcedureKey) -> &mut Self;
+        /// Sets every column of the primary key from `key`.
+        #[inline]
+        #[must_use]
+        fn key(mut self, key: BallMillProcedureKey) -> Self {
+            self.key_ref(key);
+            self
+        }
+    }
+    impl<T> SetBallMillProcedureKey for T
+    where
+        T: ::diesel::associations::HasTable<Table = ball_mill_procedures::table>
+            + ::diesel_builders::SetColumn<ball_mill_procedures::namespace_id>
+            + ::diesel_builders::SetColumn<ball_mill_procedures::id>
+            + ::diesel_builders::SetColumn<::aps_procedures::procedures::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_procedures::procedures::id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
+    {
+        #[inline]
+        fn key_ref(&mut self, key: BallMillProcedureKey) -> &mut Self {
+            ::diesel_builders::SetColumn::<ball_mill_procedures::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<ball_mill_procedures::id>::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_procedures::procedures::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_procedures::procedures::id>::set_column(
+                self, key.id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
+                self, key.id,
+            );
+            self
+        }
+    }
+    /// Checks and sets the primary key of a `ball_mill_procedures` row from one
+    /// key on its builder.
+    pub trait TrySetBallMillProcedureKey: Sized {
+        /// Checks and sets every column of the primary key from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        fn try_key_ref(
+            &mut self,
+            key: BallMillProcedureKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
+        /// Checks and sets every column of the primary key from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        #[inline]
+        fn try_key(
+            mut self,
+            key: BallMillProcedureKey,
+        ) -> Result<Self, ::validation_errors::ValidationError> {
+            self.try_key_ref(key)?;
+            Ok(self)
+        }
+    }
+    impl<T> TrySetBallMillProcedureKey for T
+    where
+        T: ::diesel::associations::HasTable<Table = ball_mill_procedures::table>
+            + ::diesel_builders::TrySetColumn<ball_mill_procedures::namespace_id>
+            + ::diesel_builders::TrySetColumn<ball_mill_procedures::id>
+            + ::diesel_builders::TrySetColumn<::aps_procedures::procedures::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_procedures::procedures::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<ball_mill_procedures::namespace_id>>::Error,
+        >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<ball_mill_procedures::id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_procedures::procedures::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_procedures::procedures::id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::resources::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
+    {
+        #[inline]
+        fn try_key_ref(
+            &mut self,
+            key: BallMillProcedureKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
+            ::diesel_builders::TrySetColumn::<ball_mill_procedures::namespace_id>::try_set_column(
+                self,
+                key.namespace_id,
+            )?;
+            ::diesel_builders::TrySetColumn::<ball_mill_procedures::id>::try_set_column(
+                self, key.id,
+            )?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_procedures::procedures::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<::aps_procedures::procedures::id>::try_set_column(
+                self, key.id,
+            )?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_resources::resources::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
+                self, key.id,
+            )?;
+            Ok(self)
+        }
+    }
+    impl From<BallMillProcedureKey> for ::aps_procedures::ProcedureKey {
+        #[inline]
+        fn from(key: BallMillProcedureKey) -> Self {
+            Self { namespace_id: key.namespace_id, id: key.id }
+        }
+    }
+    impl From<BallMillProcedureKey> for ::aps_resources::ResourceKey {
+        #[inline]
+        fn from(key: BallMillProcedureKey) -> Self {
+            Self { namespace_id: key.namespace_id, id: key.id }
+        }
+    }
+    impl ::diesel::expression_methods::EqAll<BallMillProcedureKey>
+        for (ball_mill_procedures::namespace_id, ball_mill_procedures::id)
+    {
+        type Output = <(
+            ball_mill_procedures::namespace_id,
+            ball_mill_procedures::id,
+        ) as ::diesel::expression_methods::EqAll<
+            (::rosetta_uuid::Uuid, ::rosetta_uuid::Uuid),
+        >>::Output;
+        #[inline]
+        fn eq_all(self, key: BallMillProcedureKey) -> Self::Output {
+            ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
+        }
+    }
+    /// Sets the `ball_mill_procedure_template_namespace_id,
+    /// ball_mill_procedure_template_id` columns of a `ball_mill_procedures` row
+    /// from one key on its builder.
+    pub trait SetBallMillProcedureBallMillProcedureTemplateKey: Sized {
+        /// Sets `ball_mill_procedure_template_namespace_id`,
+        /// `ball_mill_procedure_template_id` from `key`.
+        fn ball_mill_procedure_template_key_ref(
+            &mut self,
+            key: ::aps_ball_mill_machine_models::BallMillProcedureTemplateKey,
+        ) -> &mut Self;
+        /// Sets `ball_mill_procedure_template_namespace_id`,
+        /// `ball_mill_procedure_template_id` from `key`.
+        #[inline]
+        #[must_use]
+        fn ball_mill_procedure_template_key(
+            mut self,
+            key: ::aps_ball_mill_machine_models::BallMillProcedureTemplateKey,
+        ) -> Self {
+            self.ball_mill_procedure_template_key_ref(key);
+            self
+        }
+    }
+    impl<T> SetBallMillProcedureBallMillProcedureTemplateKey for T
+    where
+        T: ::diesel_builders::SetColumn<
+                ball_mill_procedures::ball_mill_procedure_template_namespace_id,
+            > + ::diesel_builders::SetColumn<ball_mill_procedures::ball_mill_procedure_template_id>,
+    {
+        #[inline]
+        fn ball_mill_procedure_template_key_ref(
+            &mut self,
+            key: ::aps_ball_mill_machine_models::BallMillProcedureTemplateKey,
+        ) -> &mut Self {
+            ::diesel_builders::SetColumn::<
+                ball_mill_procedures::ball_mill_procedure_template_namespace_id,
+            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<
+                ball_mill_procedures::ball_mill_procedure_template_id,
+            >::set_column(self, key.id);
+            self
+        }
+    }
+    /// Checks and sets the `ball_mill_procedure_template_namespace_id,
+    /// ball_mill_procedure_template_id` columns of a `ball_mill_procedures` row
+    /// from one key on its builder.
+    pub trait TrySetBallMillProcedureBallMillProcedureTemplateKey: Sized {
+        /// Checks and sets `ball_mill_procedure_template_namespace_id`,
+        /// `ball_mill_procedure_template_id` from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        fn try_ball_mill_procedure_template_key_ref(
+            &mut self,
+            key: ::aps_ball_mill_machine_models::BallMillProcedureTemplateKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
+        /// Checks and sets `ball_mill_procedure_template_namespace_id`,
+        /// `ball_mill_procedure_template_id` from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        #[inline]
+        fn try_ball_mill_procedure_template_key(
+            mut self,
+            key: ::aps_ball_mill_machine_models::BallMillProcedureTemplateKey,
+        ) -> Result<Self, ::validation_errors::ValidationError> {
+            self.try_ball_mill_procedure_template_key_ref(key)?;
+            Ok(self)
+        }
+    }
+    impl<T> TrySetBallMillProcedureBallMillProcedureTemplateKey for T
+    where
+        T: ::diesel_builders::TrySetColumn<
+                ball_mill_procedures::ball_mill_procedure_template_namespace_id,
+            > + ::diesel_builders::TrySetColumn<ball_mill_procedures::ball_mill_procedure_template_id>,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ball_mill_procedures::ball_mill_procedure_template_namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ball_mill_procedures::ball_mill_procedure_template_id,
+            >>::Error,
+        >,
+    {
+        #[inline]
+        fn try_ball_mill_procedure_template_key_ref(
+            &mut self,
+            key: ::aps_ball_mill_machine_models::BallMillProcedureTemplateKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
+            ::diesel_builders::TrySetColumn::<
+                ball_mill_procedures::ball_mill_procedure_template_namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                ball_mill_procedures::ball_mill_procedure_template_id,
+            >::try_set_column(self, key.id)?;
+            Ok(self)
         }
     }
     impl procedure_like::ProcedureTableLike for ball_mill_procedures::table {
@@ -1007,7 +2648,6 @@ pub mod bead_models_model {
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel::Associations,
         ::diesel_builders::prelude::TableModel,
     )]
     /// Catalog of bead models with diameter metadata.
@@ -1017,11 +2657,15 @@ pub mod bead_models_model {
         aps_physical_asset_models::physical_asset_models
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
-    #[diesel(
-        belongs_to(aps_physical_asset_models::PhysicalAssetModel, foreign_key = id)
-    )]
+    #[diesel(primary_key(namespace_id, id))]
     #[table_model(
-        foreign_key((id), (::aps_physical_asset_models::physical_asset_models::id))
+        foreign_key(
+            (namespace_id, id),
+            (
+                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+                ::aps_physical_asset_models::physical_asset_models::id
+            )
+        )
     )]
     #[table_model(default(
         aps_resources::resources::kind,
@@ -1029,10 +2673,19 @@ pub mod bead_models_model {
     ))]
     #[diesel(table_name = bead_models)]
     pub struct BeadModel {
+        /// Namespace this row's identifier lives in.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        namespace_id: ::rosetta_uuid::Uuid,
         /// Stable model identifier inherited from `physical_asset_models`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
+        /// Namespace of `organization_id`.
+        #[same_as(aps_physical_asset_models::physical_asset_models::organization_namespace_id)]
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing this resource.
         #[same_as(aps_physical_asset_models::physical_asset_models::organization_id)]
         #[infallible]
@@ -1046,7 +2699,11 @@ pub mod bead_models_model {
         #[infallible]
         archived: bool,
     }
-    ::diesel_builders::prelude::unique_index!(bead_models::id, bead_models::archived);
+    ::diesel_builders::prelude::unique_index!(
+        bead_models::namespace_id,
+        bead_models::id,
+        bead_models::archived
+    );
     impl ::diesel_builders::ValidateColumn<bead_models::diameter_m>
         for <bead_models::table as ::diesel_builders::TableExt>::NewValues
     {
@@ -1071,11 +2728,28 @@ pub mod bead_models_model {
             Ok(())
         }
     }
+    impl ::diesel_builders::GetColumn<aps_resources::asset_models::namespace_id> for BeadModel {
+        fn get_column_ref(
+            &self,
+        ) -> &<bead_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+            &self.namespace_id
+        }
+    }
     impl ::diesel_builders::GetColumn<aps_resources::asset_models::id> for BeadModel {
         fn get_column_ref(
             &self,
         ) -> &<bead_models::id as ::diesel_builders::ColumnTyped>::ColumnType {
             &self.id
+        }
+    }
+    impl
+        ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::namespace_id>
+        for BeadModel
+    {
+        fn get_column_ref(
+            &self,
+        ) -> &<bead_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+            &self.namespace_id
         }
     }
     impl ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::id>
@@ -1087,11 +2761,233 @@ pub mod bead_models_model {
             &self.id
         }
     }
+    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id> for BeadModel {
+        fn get_column_ref(
+            &self,
+        ) -> &<bead_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+            &self.namespace_id
+        }
+    }
     impl ::diesel_builders::GetColumn<aps_resources::resources::id> for BeadModel {
         fn get_column_ref(
             &self,
         ) -> &<bead_models::id as ::diesel_builders::ColumnTyped>::ColumnType {
             &self.id
+        }
+    }
+    impl BeadModel {
+        /// Returns the primary key of this row.
+        #[inline]
+        #[must_use]
+        pub fn key(&self) -> BeadModelKey {
+            BeadModelKey { namespace_id: self.namespace_id, id: self.id }
+        }
+    }
+    /// The primary key of a row of `bead_models`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
+    pub struct BeadModelKey {
+        /// The `namespace_id` column of the key.
+        pub namespace_id: ::rosetta_uuid::Uuid,
+        /// The `id` column of the key.
+        pub id: ::rosetta_uuid::Uuid,
+    }
+    /// Sets the primary key of a `bead_models` row from one key on its builder.
+    pub trait SetBeadModelKey: Sized {
+        /// Sets every column of the primary key from `key`.
+        fn key_ref(&mut self, key: BeadModelKey) -> &mut Self;
+        /// Sets every column of the primary key from `key`.
+        #[inline]
+        #[must_use]
+        fn key(mut self, key: BeadModelKey) -> Self {
+            self.key_ref(key);
+            self
+        }
+    }
+    impl<T> SetBeadModelKey for T
+    where
+        T: ::diesel::associations::HasTable<Table = bead_models::table>
+            + ::diesel_builders::SetColumn<bead_models::namespace_id>
+            + ::diesel_builders::SetColumn<bead_models::id>
+            + ::diesel_builders::SetColumn<::aps_resources::asset_models::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::asset_models::id>
+            + ::diesel_builders::SetColumn<
+                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+            > + ::diesel_builders::SetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
+    {
+        #[inline]
+        fn key_ref(&mut self, key: BeadModelKey) -> &mut Self {
+            ::diesel_builders::SetColumn::<bead_models::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<bead_models::id>::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::asset_models::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::asset_models::id>::set_column(
+                self, key.id,
+            );
+            ::diesel_builders::SetColumn::<
+                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<
+                ::aps_physical_asset_models::physical_asset_models::id,
+            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
+                self, key.id,
+            );
+            self
+        }
+    }
+    /// Checks and sets the primary key of a `bead_models` row from one key on
+    /// its builder.
+    pub trait TrySetBeadModelKey: Sized {
+        /// Checks and sets every column of the primary key from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        fn try_key_ref(
+            &mut self,
+            key: BeadModelKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
+        /// Checks and sets every column of the primary key from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        #[inline]
+        fn try_key(
+            mut self,
+            key: BeadModelKey,
+        ) -> Result<Self, ::validation_errors::ValidationError> {
+            self.try_key_ref(key)?;
+            Ok(self)
+        }
+    }
+    impl<T> TrySetBeadModelKey for T
+    where
+        T: ::diesel::associations::HasTable<Table = bead_models::table>
+            + ::diesel_builders::TrySetColumn<bead_models::namespace_id>
+            + ::diesel_builders::TrySetColumn<bead_models::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::id>
+            + ::diesel_builders::TrySetColumn<
+                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+            > + ::diesel_builders::TrySetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<bead_models::namespace_id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<bead_models::id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::asset_models::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<::aps_resources::asset_models::id>>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ::aps_physical_asset_models::physical_asset_models::id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::resources::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
+    {
+        #[inline]
+        fn try_key_ref(
+            &mut self,
+            key: BeadModelKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
+            ::diesel_builders::TrySetColumn::<bead_models::namespace_id>::try_set_column(
+                self,
+                key.namespace_id,
+            )?;
+            ::diesel_builders::TrySetColumn::<bead_models::id>::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_resources::asset_models::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::asset_models::id>::try_set_column(
+                self, key.id,
+            )?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_physical_asset_models::physical_asset_models::id,
+            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_resources::resources::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
+                self, key.id,
+            )?;
+            Ok(self)
+        }
+    }
+    impl From<BeadModelKey> for ::aps_resources::AssetModelKey {
+        #[inline]
+        fn from(key: BeadModelKey) -> Self {
+            Self { namespace_id: key.namespace_id, id: key.id }
+        }
+    }
+    impl From<BeadModelKey> for ::aps_physical_asset_models::PhysicalAssetModelKey {
+        #[inline]
+        fn from(key: BeadModelKey) -> Self {
+            Self { namespace_id: key.namespace_id, id: key.id }
+        }
+    }
+    impl From<BeadModelKey> for ::aps_resources::ResourceKey {
+        #[inline]
+        fn from(key: BeadModelKey) -> Self {
+            Self { namespace_id: key.namespace_id, id: key.id }
+        }
+    }
+    impl ::diesel::expression_methods::EqAll<BeadModelKey>
+        for (bead_models::namespace_id, bead_models::id)
+    {
+        type Output =
+            <(bead_models::namespace_id, bead_models::id) as ::diesel::expression_methods::EqAll<
+                (::rosetta_uuid::Uuid, ::rosetta_uuid::Uuid),
+            >>::Output;
+        #[inline]
+        fn eq_all(self, key: BeadModelKey) -> Self::Output {
+            ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
         }
     }
     /// Shape of `bead_models` the procedure runner renders.
@@ -1102,8 +2998,22 @@ pub mod bead_models_model {
             model_column: "physical_asset_model_id",
             required: &[
                 procedure_like::shape::ColumnShape {
+                    name: "organization_namespace_id",
+                    label: "Namespace of `organization_id`.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
                     name: "organization_id",
                     label: "connetto organization owning the row.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "physical_asset_model_namespace_id",
+                    label: "Namespace of `physical_asset_model_id`.",
                     sql_type: procedure_like::shape::SqlType::Uuid,
                     unit: None,
                     required: true,
@@ -1140,7 +3050,6 @@ pub mod commercial_ball_mill_machine_lots_model {
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel::Associations,
         ::diesel_builders::prelude::TableModel,
     )]
     /// Catalog of lot-specific commercial ball mill machine models.
@@ -1152,31 +3061,46 @@ pub mod commercial_ball_mill_machine_lots_model {
         aps_commercial_products::commercial_product_lots
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
-    #[diesel(
-        belongs_to(aps_commercial_products::CommercialProductLot, foreign_key = id)
-    )]
-    #[diesel(
-        belongs_to(aps_ball_mill_machine_models::BallMillMachineModel, foreign_key = id)
-    )]
-    #[table_model(
-        foreign_key((id), (::aps_commercial_products::commercial_product_lots::id))
-    )]
+    #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (commercial_ball_mill_machine_model_id),
-            (::aps_ball_mill_machine_models::commercial_ball_mill_machine_models::id)
+            (namespace_id, id),
+            (
+                ::aps_commercial_products::commercial_product_lots::namespace_id,
+                ::aps_commercial_products::commercial_product_lots::id
+            )
         )
     )]
     #[table_model(
-        foreign_key((id), (::aps_ball_mill_machine_models::ball_mill_machine_models::id))
+        foreign_key(
+            (namespace_id, id),
+            (
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::namespace_id,
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::id
+            )
+        )
     )]
     #[table_model(
         foreign_key(
             (
+                commercial_ball_mill_machine_model_namespace_id,
+                commercial_ball_mill_machine_model_id
+            ),
+            (
+                ::aps_ball_mill_machine_models::commercial_ball_mill_machine_models::namespace_id,
+                ::aps_ball_mill_machine_models::commercial_ball_mill_machine_models::id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                commercial_ball_mill_machine_model_namespace_id,
                 commercial_ball_mill_machine_model_id,
                 commercial_ball_mill_machine_model_archived
             ),
             (
+                ::aps_ball_mill_machine_models::commercial_ball_mill_machine_models::namespace_id,
                 ::aps_ball_mill_machine_models::commercial_ball_mill_machine_models::id,
                 ::aps_ball_mill_machine_models::commercial_ball_mill_machine_models::archived
             )
@@ -1188,16 +3112,33 @@ pub mod commercial_ball_mill_machine_lots_model {
     ))]
     #[diesel(table_name = commercial_ball_mill_machine_lots)]
     pub struct CommercialBallMillMachineLot {
+        /// Namespace this row's identifier lives in.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        namespace_id: ::rosetta_uuid::Uuid,
         /// Stable lot-model identifier shared with parent lot/model tables.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
+        /// Namespace of `organization_id`.
+        #[same_as(
+            aps_ball_mill_machine_models::ball_mill_machine_models::organization_namespace_id
+        )]
+        #[same_as(aps_commercial_products::commercial_product_lots::organization_namespace_id)]
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing this resource.
         #[same_as(aps_ball_mill_machine_models::ball_mill_machine_models::organization_id)]
         #[same_as(aps_commercial_products::commercial_product_lots::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `commercial_ball_mill_machine_model_id`.
+        #[same_as(aps_commercial_products::commercial_product_lots::product_model_namespace_id)]
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        commercial_ball_mill_machine_model_namespace_id: ::rosetta_uuid::Uuid,
         /// Commercial ball-mill model from which this lot derives.
         #[same_as(aps_commercial_products::commercial_product_lots::product_model_id)]
         #[infallible]
@@ -1216,9 +3157,19 @@ pub mod commercial_ball_mill_machine_lots_model {
         commercial_ball_mill_machine_model_archived: bool,
     }
     ::diesel_builders::prelude::unique_index!(
+        commercial_ball_mill_machine_lots::namespace_id,
         commercial_ball_mill_machine_lots::id,
         commercial_ball_mill_machine_lots::archived
     );
+    impl ::diesel_builders::GetColumn<aps_resources::asset_models::namespace_id>
+        for CommercialBallMillMachineLot
+    {
+        fn get_column_ref(
+            &self,
+        ) -> &<commercial_ball_mill_machine_lots::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
+            &self.namespace_id
+        }
+    }
     impl ::diesel_builders::GetColumn<aps_resources::asset_models::id>
         for CommercialBallMillMachineLot
     {
@@ -1227,6 +3178,17 @@ pub mod commercial_ball_mill_machine_lots_model {
         ) -> &<commercial_ball_mill_machine_lots::id as ::diesel_builders::ColumnTyped>::ColumnType
         {
             &self.id
+        }
+    }
+    impl
+        ::diesel_builders::GetColumn<
+            aps_ball_mill_machine_models::ball_mill_machine_models::namespace_id,
+        > for CommercialBallMillMachineLot
+    {
+        fn get_column_ref(
+            &self,
+        ) -> &<commercial_ball_mill_machine_lots::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
+            &self.namespace_id
         }
     }
     impl ::diesel_builders::GetColumn<aps_ball_mill_machine_models::ball_mill_machine_models::id>
@@ -1239,6 +3201,16 @@ pub mod commercial_ball_mill_machine_lots_model {
             &self.id
         }
     }
+    impl
+        ::diesel_builders::GetColumn<aps_commercial_products::commercial_product_lots::namespace_id>
+        for CommercialBallMillMachineLot
+    {
+        fn get_column_ref(
+            &self,
+        ) -> &<commercial_ball_mill_machine_lots::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
+            &self.namespace_id
+        }
+    }
     impl ::diesel_builders::GetColumn<aps_commercial_products::commercial_product_lots::id>
         for CommercialBallMillMachineLot
     {
@@ -1247,6 +3219,16 @@ pub mod commercial_ball_mill_machine_lots_model {
         ) -> &<commercial_ball_mill_machine_lots::id as ::diesel_builders::ColumnTyped>::ColumnType
         {
             &self.id
+        }
+    }
+    impl
+        ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::namespace_id>
+        for CommercialBallMillMachineLot
+    {
+        fn get_column_ref(
+            &self,
+        ) -> &<commercial_ball_mill_machine_lots::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
+            &self.namespace_id
         }
     }
     impl ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::id>
@@ -1259,12 +3241,441 @@ pub mod commercial_ball_mill_machine_lots_model {
             &self.id
         }
     }
+    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id>
+        for CommercialBallMillMachineLot
+    {
+        fn get_column_ref(
+            &self,
+        ) -> &<commercial_ball_mill_machine_lots::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
+            &self.namespace_id
+        }
+    }
     impl ::diesel_builders::GetColumn<aps_resources::resources::id> for CommercialBallMillMachineLot {
         fn get_column_ref(
             &self,
         ) -> &<commercial_ball_mill_machine_lots::id as ::diesel_builders::ColumnTyped>::ColumnType
         {
             &self.id
+        }
+    }
+    impl CommercialBallMillMachineLot {
+        /// Returns the primary key of this row.
+        #[inline]
+        #[must_use]
+        pub fn key(&self) -> CommercialBallMillMachineLotKey {
+            CommercialBallMillMachineLotKey { namespace_id: self.namespace_id, id: self.id }
+        }
+        /// Returns the key of the `commercial_ball_mill_machine_models` row
+        /// that foreign key `commercial_ball_mill_machine_lots
+        /// (commercial_ball_mill_machine_model_namespace_id,
+        /// commercial_ball_mill_machine_model_id) REFERENCES
+        /// commercial_ball_mill_machine_models (namespace_id, id)` references.
+        #[inline]
+        #[must_use]
+        pub fn commercial_ball_mill_machine_model_key(
+            &self,
+        ) -> ::aps_ball_mill_machine_models::CommercialBallMillMachineModelKey {
+            ::aps_ball_mill_machine_models::CommercialBallMillMachineModelKey {
+                namespace_id: self.commercial_ball_mill_machine_model_namespace_id,
+                id: self.commercial_ball_mill_machine_model_id,
+            }
+        }
+    }
+    /// The primary key of a row of `commercial_ball_mill_machine_lots`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
+    pub struct CommercialBallMillMachineLotKey {
+        /// The `namespace_id` column of the key.
+        pub namespace_id: ::rosetta_uuid::Uuid,
+        /// The `id` column of the key.
+        pub id: ::rosetta_uuid::Uuid,
+    }
+    /// Sets the primary key of a `commercial_ball_mill_machine_lots` row from
+    /// one key on its builder.
+    pub trait SetCommercialBallMillMachineLotKey: Sized {
+        /// Sets every column of the primary key from `key`.
+        fn key_ref(&mut self, key: CommercialBallMillMachineLotKey) -> &mut Self;
+        /// Sets every column of the primary key from `key`.
+        #[inline]
+        #[must_use]
+        fn key(mut self, key: CommercialBallMillMachineLotKey) -> Self {
+            self.key_ref(key);
+            self
+        }
+    }
+    impl<T> SetCommercialBallMillMachineLotKey for T
+    where
+        T: ::diesel::associations::HasTable<Table = commercial_ball_mill_machine_lots::table>
+            + ::diesel_builders::SetColumn<commercial_ball_mill_machine_lots::namespace_id>
+            + ::diesel_builders::SetColumn<commercial_ball_mill_machine_lots::id>
+            + ::diesel_builders::SetColumn<::aps_resources::asset_models::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::asset_models::id>
+            + ::diesel_builders::SetColumn<
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::namespace_id,
+            > + ::diesel_builders::SetColumn<
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::id,
+            > + ::diesel_builders::SetColumn<
+                ::aps_commercial_products::commercial_product_lots::namespace_id,
+            > + ::diesel_builders::SetColumn<::aps_commercial_products::commercial_product_lots::id>
+            + ::diesel_builders::SetColumn<
+                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+            > + ::diesel_builders::SetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
+    {
+        #[inline]
+        fn key_ref(&mut self, key: CommercialBallMillMachineLotKey) -> &mut Self {
+            ::diesel_builders::SetColumn::<
+                commercial_ball_mill_machine_lots::namespace_id,
+            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<commercial_ball_mill_machine_lots::id>::set_column(
+                self, key.id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::asset_models::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::asset_models::id>::set_column(
+                self, key.id,
+            );
+            ::diesel_builders::SetColumn::<
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::namespace_id,
+            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::id,
+            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<
+                ::aps_commercial_products::commercial_product_lots::namespace_id,
+            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<
+                ::aps_commercial_products::commercial_product_lots::id,
+            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<
+                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<
+                ::aps_physical_asset_models::physical_asset_models::id,
+            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
+                self, key.id,
+            );
+            self
+        }
+    }
+    /// Checks and sets the primary key of a `commercial_ball_mill_machine_lots`
+    /// row from one key on its builder.
+    pub trait TrySetCommercialBallMillMachineLotKey: Sized {
+        /// Checks and sets every column of the primary key from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        fn try_key_ref(
+            &mut self,
+            key: CommercialBallMillMachineLotKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
+        /// Checks and sets every column of the primary key from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        #[inline]
+        fn try_key(
+            mut self,
+            key: CommercialBallMillMachineLotKey,
+        ) -> Result<Self, ::validation_errors::ValidationError> {
+            self.try_key_ref(key)?;
+            Ok(self)
+        }
+    }
+    impl<T> TrySetCommercialBallMillMachineLotKey for T
+    where
+        T: ::diesel::associations::HasTable<Table = commercial_ball_mill_machine_lots::table>
+            + ::diesel_builders::TrySetColumn<commercial_ball_mill_machine_lots::namespace_id>
+            + ::diesel_builders::TrySetColumn<commercial_ball_mill_machine_lots::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::id>
+            + ::diesel_builders::TrySetColumn<
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::namespace_id,
+            > + ::diesel_builders::TrySetColumn<
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::id,
+            > + ::diesel_builders::TrySetColumn<
+                ::aps_commercial_products::commercial_product_lots::namespace_id,
+            > + ::diesel_builders::TrySetColumn<::aps_commercial_products::commercial_product_lots::id>
+            + ::diesel_builders::TrySetColumn<
+                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+            > + ::diesel_builders::TrySetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                commercial_ball_mill_machine_lots::namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<commercial_ball_mill_machine_lots::id>>::Error,
+        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::asset_models::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<::aps_resources::asset_models::id>>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ::aps_commercial_products::commercial_product_lots::namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ::aps_commercial_products::commercial_product_lots::id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ::aps_physical_asset_models::physical_asset_models::id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::resources::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
+    {
+        #[inline]
+        fn try_key_ref(
+            &mut self,
+            key: CommercialBallMillMachineLotKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
+            ::diesel_builders::TrySetColumn::<
+                commercial_ball_mill_machine_lots::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                commercial_ball_mill_machine_lots::id,
+            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_resources::asset_models::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::asset_models::id>::try_set_column(
+                self, key.id,
+            )?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::id,
+            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_commercial_products::commercial_product_lots::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_commercial_products::commercial_product_lots::id,
+            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_physical_asset_models::physical_asset_models::id,
+            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_resources::resources::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
+                self, key.id,
+            )?;
+            Ok(self)
+        }
+    }
+    impl From<CommercialBallMillMachineLotKey> for ::aps_resources::AssetModelKey {
+        #[inline]
+        fn from(key: CommercialBallMillMachineLotKey) -> Self {
+            Self { namespace_id: key.namespace_id, id: key.id }
+        }
+    }
+    impl From<CommercialBallMillMachineLotKey>
+        for ::aps_ball_mill_machine_models::BallMillMachineModelKey
+    {
+        #[inline]
+        fn from(key: CommercialBallMillMachineLotKey) -> Self {
+            Self { namespace_id: key.namespace_id, id: key.id }
+        }
+    }
+    impl From<CommercialBallMillMachineLotKey> for ::aps_commercial_products::CommercialProductLotKey {
+        #[inline]
+        fn from(key: CommercialBallMillMachineLotKey) -> Self {
+            Self { namespace_id: key.namespace_id, id: key.id }
+        }
+    }
+    impl From<CommercialBallMillMachineLotKey> for ::aps_physical_asset_models::PhysicalAssetModelKey {
+        #[inline]
+        fn from(key: CommercialBallMillMachineLotKey) -> Self {
+            Self { namespace_id: key.namespace_id, id: key.id }
+        }
+    }
+    impl From<CommercialBallMillMachineLotKey> for ::aps_resources::ResourceKey {
+        #[inline]
+        fn from(key: CommercialBallMillMachineLotKey) -> Self {
+            Self { namespace_id: key.namespace_id, id: key.id }
+        }
+    }
+    impl ::diesel::expression_methods::EqAll<CommercialBallMillMachineLotKey>
+        for (commercial_ball_mill_machine_lots::namespace_id, commercial_ball_mill_machine_lots::id)
+    {
+        type Output =
+            <(
+                commercial_ball_mill_machine_lots::namespace_id,
+                commercial_ball_mill_machine_lots::id,
+            ) as ::diesel::expression_methods::EqAll<(
+                ::rosetta_uuid::Uuid,
+                ::rosetta_uuid::Uuid,
+            )>>::Output;
+        #[inline]
+        fn eq_all(self, key: CommercialBallMillMachineLotKey) -> Self::Output {
+            ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
+        }
+    }
+    /// Sets the `commercial_ball_mill_machine_model_namespace_id,
+    /// commercial_ball_mill_machine_model_id` columns of a
+    /// `commercial_ball_mill_machine_lots` row from one key on its builder.
+    pub trait SetCommercialBallMillMachineLotCommercialBallMillMachineModelKey: Sized {
+        /// Sets `commercial_ball_mill_machine_model_namespace_id`,
+        /// `commercial_ball_mill_machine_model_id` from `key`.
+        fn commercial_ball_mill_machine_model_key_ref(
+            &mut self,
+            key: ::aps_ball_mill_machine_models::CommercialBallMillMachineModelKey,
+        ) -> &mut Self;
+        /// Sets `commercial_ball_mill_machine_model_namespace_id`,
+        /// `commercial_ball_mill_machine_model_id` from `key`.
+        #[inline]
+        #[must_use]
+        fn commercial_ball_mill_machine_model_key(
+            mut self,
+            key: ::aps_ball_mill_machine_models::CommercialBallMillMachineModelKey,
+        ) -> Self {
+            self.commercial_ball_mill_machine_model_key_ref(key);
+            self
+        }
+    }
+    impl<T> SetCommercialBallMillMachineLotCommercialBallMillMachineModelKey for T
+    where
+        T: ::diesel_builders::SetColumn<
+                commercial_ball_mill_machine_lots::commercial_ball_mill_machine_model_namespace_id,
+            > + ::diesel_builders::SetColumn<
+                commercial_ball_mill_machine_lots::commercial_ball_mill_machine_model_id,
+            >,
+    {
+        #[inline]
+        fn commercial_ball_mill_machine_model_key_ref(
+            &mut self,
+            key: ::aps_ball_mill_machine_models::CommercialBallMillMachineModelKey,
+        ) -> &mut Self {
+            ::diesel_builders::SetColumn::<
+                commercial_ball_mill_machine_lots::commercial_ball_mill_machine_model_namespace_id,
+            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<
+                commercial_ball_mill_machine_lots::commercial_ball_mill_machine_model_id,
+            >::set_column(self, key.id);
+            self
+        }
+    }
+    /// Checks and sets the `commercial_ball_mill_machine_model_namespace_id,
+    /// commercial_ball_mill_machine_model_id` columns of a
+    /// `commercial_ball_mill_machine_lots` row from one key on its builder.
+    pub trait TrySetCommercialBallMillMachineLotCommercialBallMillMachineModelKey: Sized {
+        /// Checks and sets `commercial_ball_mill_machine_model_namespace_id`,
+        /// `commercial_ball_mill_machine_model_id` from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        fn try_commercial_ball_mill_machine_model_key_ref(
+            &mut self,
+            key: ::aps_ball_mill_machine_models::CommercialBallMillMachineModelKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
+        /// Checks and sets `commercial_ball_mill_machine_model_namespace_id`,
+        /// `commercial_ball_mill_machine_model_id` from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        #[inline]
+        fn try_commercial_ball_mill_machine_model_key(
+            mut self,
+            key: ::aps_ball_mill_machine_models::CommercialBallMillMachineModelKey,
+        ) -> Result<Self, ::validation_errors::ValidationError> {
+            self.try_commercial_ball_mill_machine_model_key_ref(key)?;
+            Ok(self)
+        }
+    }
+    impl<T> TrySetCommercialBallMillMachineLotCommercialBallMillMachineModelKey for T
+    where
+        T: ::diesel_builders::TrySetColumn<
+                commercial_ball_mill_machine_lots::commercial_ball_mill_machine_model_namespace_id,
+            > + ::diesel_builders::TrySetColumn<
+                commercial_ball_mill_machine_lots::commercial_ball_mill_machine_model_id,
+            >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                commercial_ball_mill_machine_lots::commercial_ball_mill_machine_model_namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                commercial_ball_mill_machine_lots::commercial_ball_mill_machine_model_id,
+            >>::Error,
+        >,
+    {
+        #[inline]
+        fn try_commercial_ball_mill_machine_model_key_ref(
+            &mut self,
+            key: ::aps_ball_mill_machine_models::CommercialBallMillMachineModelKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
+            ::diesel_builders::TrySetColumn::<
+                commercial_ball_mill_machine_lots::commercial_ball_mill_machine_model_namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                commercial_ball_mill_machine_lots::commercial_ball_mill_machine_model_id,
+            >::try_set_column(self, key.id)?;
+            Ok(self)
         }
     }
     /// Shape of `commercial_ball_mill_machine_lots` the procedure runner
@@ -1276,8 +3687,22 @@ pub mod commercial_ball_mill_machine_lots_model {
             model_column: "commercial_ball_mill_machine_lot_id",
             required: &[
                 procedure_like::shape::ColumnShape {
+                    name: "organization_namespace_id",
+                    label: "Namespace of `organization_id`.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
                     name: "organization_id",
                     label: "Organization containing this resource.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "commercial_ball_mill_machine_lot_namespace_id",
+                    label: "Namespace of `commercial_ball_mill_machine_lot_id`.",
                     sql_type: procedure_like::shape::SqlType::Uuid,
                     unit: None,
                     required: true,
@@ -1332,7 +3757,6 @@ pub mod commercial_ball_mill_machine_models_model {
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel::Associations,
         ::diesel_builders::prelude::TableModel,
     )]
     /// Catalog of commercial ball mill machine models.
@@ -1344,23 +3768,43 @@ pub mod commercial_ball_mill_machine_models_model {
         aps_ball_mill_machine_models::ball_mill_machine_models
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
-    #[diesel(belongs_to(aps_commercial_products::CommercialProduct, foreign_key = id))]
-    #[table_model(
-        foreign_key((id), (::aps_ball_mill_machine_models::ball_mill_machine_models::id))
-    )]
+    #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (ball_mill_machine_model_id),
-            (::aps_ball_mill_machine_models::ball_mill_machine_models::id)
+            (namespace_id, id),
+            (
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::namespace_id,
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::id
+            )
         )
     )]
     #[table_model(
-        foreign_key((id), (::aps_commercial_products::commercial_products::id))
+        foreign_key(
+            (ball_mill_machine_model_namespace_id, ball_mill_machine_model_id),
+            (
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::namespace_id,
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::id
+            )
+        )
     )]
     #[table_model(
         foreign_key(
-            (ball_mill_machine_model_id, ball_mill_machine_model_archived),
+            (namespace_id, id),
             (
+                ::aps_commercial_products::commercial_products::namespace_id,
+                ::aps_commercial_products::commercial_products::id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                ball_mill_machine_model_namespace_id,
+                ball_mill_machine_model_id,
+                ball_mill_machine_model_archived
+            ),
+            (
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::namespace_id,
                 ::aps_ball_mill_machine_models::ball_mill_machine_models::id,
                 ::aps_ball_mill_machine_models::ball_mill_machine_models::archived
             )
@@ -1372,16 +3816,33 @@ pub mod commercial_ball_mill_machine_models_model {
     ))]
     #[diesel(table_name = commercial_ball_mill_machine_models)]
     pub struct CommercialBallMillMachineModel {
+        /// Namespace this row's identifier lives in.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        namespace_id: ::rosetta_uuid::Uuid,
         /// Stable commercial model identifier shared with parent model tables.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
+        /// Namespace of `organization_id`.
+        #[same_as(
+            aps_ball_mill_machine_models::ball_mill_machine_models::organization_namespace_id
+        )]
+        #[same_as(aps_commercial_products::commercial_products::organization_namespace_id)]
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing this resource.
         #[same_as(aps_ball_mill_machine_models::ball_mill_machine_models::organization_id)]
         #[same_as(aps_commercial_products::commercial_products::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `ball_mill_machine_model_id`.
+        #[same_as(aps_resources::asset_models::parent_model_namespace_id)]
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        ball_mill_machine_model_namespace_id: ::rosetta_uuid::Uuid,
         /// Base ball-mill model represented by this commercial model.
         #[same_as(aps_resources::asset_models::parent_model_id)]
         #[infallible]
@@ -1399,9 +3860,19 @@ pub mod commercial_ball_mill_machine_models_model {
         ball_mill_machine_model_archived: bool,
     }
     ::diesel_builders::prelude::unique_index!(
+        commercial_ball_mill_machine_models::namespace_id,
         commercial_ball_mill_machine_models::id,
         commercial_ball_mill_machine_models::archived
     );
+    impl ::diesel_builders::GetColumn<aps_resources::asset_models::namespace_id>
+        for CommercialBallMillMachineModel
+    {
+        fn get_column_ref(
+            &self,
+        ) -> &<commercial_ball_mill_machine_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
+            &self.namespace_id
+        }
+    }
     impl ::diesel_builders::GetColumn<aps_resources::asset_models::id>
         for CommercialBallMillMachineModel
     {
@@ -1410,6 +3881,17 @@ pub mod commercial_ball_mill_machine_models_model {
         ) -> &<commercial_ball_mill_machine_models::id as ::diesel_builders::ColumnTyped>::ColumnType
         {
             &self.id
+        }
+    }
+    impl
+        ::diesel_builders::GetColumn<
+            aps_ball_mill_machine_models::ball_mill_machine_models::namespace_id,
+        > for CommercialBallMillMachineModel
+    {
+        fn get_column_ref(
+            &self,
+        ) -> &<commercial_ball_mill_machine_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
+            &self.namespace_id
         }
     }
     impl ::diesel_builders::GetColumn<aps_ball_mill_machine_models::ball_mill_machine_models::id>
@@ -1422,6 +3904,15 @@ pub mod commercial_ball_mill_machine_models_model {
             &self.id
         }
     }
+    impl ::diesel_builders::GetColumn<aps_commercial_products::commercial_products::namespace_id>
+        for CommercialBallMillMachineModel
+    {
+        fn get_column_ref(
+            &self,
+        ) -> &<commercial_ball_mill_machine_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
+            &self.namespace_id
+        }
+    }
     impl ::diesel_builders::GetColumn<aps_commercial_products::commercial_products::id>
         for CommercialBallMillMachineModel
     {
@@ -1430,6 +3921,16 @@ pub mod commercial_ball_mill_machine_models_model {
         ) -> &<commercial_ball_mill_machine_models::id as ::diesel_builders::ColumnTyped>::ColumnType
         {
             &self.id
+        }
+    }
+    impl
+        ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::namespace_id>
+        for CommercialBallMillMachineModel
+    {
+        fn get_column_ref(
+            &self,
+        ) -> &<commercial_ball_mill_machine_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
+            &self.namespace_id
         }
     }
     impl ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::id>
@@ -1442,12 +3943,461 @@ pub mod commercial_ball_mill_machine_models_model {
             &self.id
         }
     }
+    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id>
+        for CommercialBallMillMachineModel
+    {
+        fn get_column_ref(
+            &self,
+        ) -> &<commercial_ball_mill_machine_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
+            &self.namespace_id
+        }
+    }
     impl ::diesel_builders::GetColumn<aps_resources::resources::id> for CommercialBallMillMachineModel {
         fn get_column_ref(
             &self,
         ) -> &<commercial_ball_mill_machine_models::id as ::diesel_builders::ColumnTyped>::ColumnType
         {
             &self.id
+        }
+    }
+    impl CommercialBallMillMachineModel {
+        /// Returns the primary key of this row.
+        #[inline]
+        #[must_use]
+        pub fn key(&self) -> CommercialBallMillMachineModelKey {
+            CommercialBallMillMachineModelKey { namespace_id: self.namespace_id, id: self.id }
+        }
+        /// Returns the key of the `ball_mill_machine_models` row that foreign
+        /// key `commercial_ball_mill_machine_models
+        /// (ball_mill_machine_model_namespace_id, ball_mill_machine_model_id)
+        /// REFERENCES ball_mill_machine_models (namespace_id, id)` references.
+        #[inline]
+        #[must_use]
+        pub fn ball_mill_machine_model_key(
+            &self,
+        ) -> ::aps_ball_mill_machine_models::BallMillMachineModelKey {
+            ::aps_ball_mill_machine_models::BallMillMachineModelKey {
+                namespace_id: self.ball_mill_machine_model_namespace_id,
+                id: self.ball_mill_machine_model_id,
+            }
+        }
+    }
+    /// The primary key of a row of `commercial_ball_mill_machine_models`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
+    pub struct CommercialBallMillMachineModelKey {
+        /// The `namespace_id` column of the key.
+        pub namespace_id: ::rosetta_uuid::Uuid,
+        /// The `id` column of the key.
+        pub id: ::rosetta_uuid::Uuid,
+    }
+    /// Sets the primary key of a `commercial_ball_mill_machine_models` row from
+    /// one key on its builder.
+    pub trait SetCommercialBallMillMachineModelKey: Sized {
+        /// Sets every column of the primary key from `key`.
+        fn key_ref(&mut self, key: CommercialBallMillMachineModelKey) -> &mut Self;
+        /// Sets every column of the primary key from `key`.
+        #[inline]
+        #[must_use]
+        fn key(mut self, key: CommercialBallMillMachineModelKey) -> Self {
+            self.key_ref(key);
+            self
+        }
+    }
+    impl<T> SetCommercialBallMillMachineModelKey for T
+    where
+        T: ::diesel::associations::HasTable<Table = commercial_ball_mill_machine_models::table>
+            + ::diesel_builders::SetColumn<commercial_ball_mill_machine_models::namespace_id>
+            + ::diesel_builders::SetColumn<commercial_ball_mill_machine_models::id>
+            + ::diesel_builders::SetColumn<::aps_resources::asset_models::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::asset_models::id>
+            + ::diesel_builders::SetColumn<
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::namespace_id,
+            > + ::diesel_builders::SetColumn<
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::id,
+            > + ::diesel_builders::SetColumn<
+                ::aps_commercial_products::commercial_products::namespace_id,
+            > + ::diesel_builders::SetColumn<::aps_commercial_products::commercial_products::id>
+            + ::diesel_builders::SetColumn<
+                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+            > + ::diesel_builders::SetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
+    {
+        #[inline]
+        fn key_ref(&mut self, key: CommercialBallMillMachineModelKey) -> &mut Self {
+            ::diesel_builders::SetColumn::<
+                commercial_ball_mill_machine_models::namespace_id,
+            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<commercial_ball_mill_machine_models::id>::set_column(
+                self, key.id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::asset_models::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::asset_models::id>::set_column(
+                self, key.id,
+            );
+            ::diesel_builders::SetColumn::<
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::namespace_id,
+            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::id,
+            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<
+                ::aps_commercial_products::commercial_products::namespace_id,
+            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<
+                ::aps_commercial_products::commercial_products::id,
+            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<
+                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<
+                ::aps_physical_asset_models::physical_asset_models::id,
+            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
+                self, key.id,
+            );
+            self
+        }
+    }
+    /// Checks and sets the primary key of a
+    /// `commercial_ball_mill_machine_models` row from one key on its builder.
+    pub trait TrySetCommercialBallMillMachineModelKey: Sized {
+        /// Checks and sets every column of the primary key from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        fn try_key_ref(
+            &mut self,
+            key: CommercialBallMillMachineModelKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
+        /// Checks and sets every column of the primary key from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        #[inline]
+        fn try_key(
+            mut self,
+            key: CommercialBallMillMachineModelKey,
+        ) -> Result<Self, ::validation_errors::ValidationError> {
+            self.try_key_ref(key)?;
+            Ok(self)
+        }
+    }
+    impl<T> TrySetCommercialBallMillMachineModelKey for T
+    where
+        T: ::diesel::associations::HasTable<
+                Table = commercial_ball_mill_machine_models::table,
+            >
+            + ::diesel_builders::TrySetColumn<
+                commercial_ball_mill_machine_models::namespace_id,
+            > + ::diesel_builders::TrySetColumn<commercial_ball_mill_machine_models::id>
+            + ::diesel_builders::TrySetColumn<
+                ::aps_resources::asset_models::namespace_id,
+            > + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::id>
+            + ::diesel_builders::TrySetColumn<
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::namespace_id,
+            >
+            + ::diesel_builders::TrySetColumn<
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::id,
+            >
+            + ::diesel_builders::TrySetColumn<
+                ::aps_commercial_products::commercial_products::namespace_id,
+            >
+            + ::diesel_builders::TrySetColumn<
+                ::aps_commercial_products::commercial_products::id,
+            >
+            + ::diesel_builders::TrySetColumn<
+                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+            >
+            + ::diesel_builders::TrySetColumn<
+                ::aps_physical_asset_models::physical_asset_models::id,
+            > + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                commercial_ball_mill_machine_models::namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                commercial_ball_mill_machine_models::id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ::aps_resources::asset_models::namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ::aps_resources::asset_models::id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ::aps_commercial_products::commercial_products::namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ::aps_commercial_products::commercial_products::id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ::aps_physical_asset_models::physical_asset_models::id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ::aps_resources::resources::namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ::aps_resources::resources::id,
+            >>::Error,
+        >,
+    {
+        #[inline]
+        fn try_key_ref(
+            &mut self,
+            key: CommercialBallMillMachineModelKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
+            ::diesel_builders::TrySetColumn::<
+                commercial_ball_mill_machine_models::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                commercial_ball_mill_machine_models::id,
+            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_resources::asset_models::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_resources::asset_models::id,
+            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_ball_mill_machine_models::ball_mill_machine_models::id,
+            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_commercial_products::commercial_products::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_commercial_products::commercial_products::id,
+            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_physical_asset_models::physical_asset_models::id,
+            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_resources::resources::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_resources::resources::id,
+            >::try_set_column(self, key.id)?;
+            Ok(self)
+        }
+    }
+    impl From<CommercialBallMillMachineModelKey> for ::aps_resources::AssetModelKey {
+        #[inline]
+        fn from(key: CommercialBallMillMachineModelKey) -> Self {
+            Self { namespace_id: key.namespace_id, id: key.id }
+        }
+    }
+    impl From<CommercialBallMillMachineModelKey>
+        for ::aps_ball_mill_machine_models::BallMillMachineModelKey
+    {
+        #[inline]
+        fn from(key: CommercialBallMillMachineModelKey) -> Self {
+            Self { namespace_id: key.namespace_id, id: key.id }
+        }
+    }
+    impl From<CommercialBallMillMachineModelKey> for ::aps_commercial_products::CommercialProductKey {
+        #[inline]
+        fn from(key: CommercialBallMillMachineModelKey) -> Self {
+            Self { namespace_id: key.namespace_id, id: key.id }
+        }
+    }
+    impl From<CommercialBallMillMachineModelKey>
+        for ::aps_physical_asset_models::PhysicalAssetModelKey
+    {
+        #[inline]
+        fn from(key: CommercialBallMillMachineModelKey) -> Self {
+            Self { namespace_id: key.namespace_id, id: key.id }
+        }
+    }
+    impl From<CommercialBallMillMachineModelKey> for ::aps_resources::ResourceKey {
+        #[inline]
+        fn from(key: CommercialBallMillMachineModelKey) -> Self {
+            Self { namespace_id: key.namespace_id, id: key.id }
+        }
+    }
+    impl ::diesel::expression_methods::EqAll<CommercialBallMillMachineModelKey>
+        for (
+            commercial_ball_mill_machine_models::namespace_id,
+            commercial_ball_mill_machine_models::id,
+        )
+    {
+        type Output =
+            <(
+                commercial_ball_mill_machine_models::namespace_id,
+                commercial_ball_mill_machine_models::id,
+            ) as ::diesel::expression_methods::EqAll<(
+                ::rosetta_uuid::Uuid,
+                ::rosetta_uuid::Uuid,
+            )>>::Output;
+        #[inline]
+        fn eq_all(self, key: CommercialBallMillMachineModelKey) -> Self::Output {
+            ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
+        }
+    }
+    /// Sets the `ball_mill_machine_model_namespace_id,
+    /// ball_mill_machine_model_id` columns of a
+    /// `commercial_ball_mill_machine_models` row from one key on its builder.
+    pub trait SetCommercialBallMillMachineModelBallMillMachineModelKey: Sized {
+        /// Sets `ball_mill_machine_model_namespace_id`,
+        /// `ball_mill_machine_model_id` from `key`.
+        fn ball_mill_machine_model_key_ref(
+            &mut self,
+            key: ::aps_ball_mill_machine_models::BallMillMachineModelKey,
+        ) -> &mut Self;
+        /// Sets `ball_mill_machine_model_namespace_id`,
+        /// `ball_mill_machine_model_id` from `key`.
+        #[inline]
+        #[must_use]
+        fn ball_mill_machine_model_key(
+            mut self,
+            key: ::aps_ball_mill_machine_models::BallMillMachineModelKey,
+        ) -> Self {
+            self.ball_mill_machine_model_key_ref(key);
+            self
+        }
+    }
+    impl<T> SetCommercialBallMillMachineModelBallMillMachineModelKey for T
+    where
+        T: ::diesel_builders::SetColumn<
+                commercial_ball_mill_machine_models::ball_mill_machine_model_namespace_id,
+            > + ::diesel_builders::SetColumn<
+                commercial_ball_mill_machine_models::ball_mill_machine_model_id,
+            >,
+    {
+        #[inline]
+        fn ball_mill_machine_model_key_ref(
+            &mut self,
+            key: ::aps_ball_mill_machine_models::BallMillMachineModelKey,
+        ) -> &mut Self {
+            ::diesel_builders::SetColumn::<
+                commercial_ball_mill_machine_models::ball_mill_machine_model_namespace_id,
+            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<
+                commercial_ball_mill_machine_models::ball_mill_machine_model_id,
+            >::set_column(self, key.id);
+            self
+        }
+    }
+    /// Checks and sets the `ball_mill_machine_model_namespace_id,
+    /// ball_mill_machine_model_id` columns of a
+    /// `commercial_ball_mill_machine_models` row from one key on its builder.
+    pub trait TrySetCommercialBallMillMachineModelBallMillMachineModelKey: Sized {
+        /// Checks and sets `ball_mill_machine_model_namespace_id`,
+        /// `ball_mill_machine_model_id` from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        fn try_ball_mill_machine_model_key_ref(
+            &mut self,
+            key: ::aps_ball_mill_machine_models::BallMillMachineModelKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
+        /// Checks and sets `ball_mill_machine_model_namespace_id`,
+        /// `ball_mill_machine_model_id` from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        #[inline]
+        fn try_ball_mill_machine_model_key(
+            mut self,
+            key: ::aps_ball_mill_machine_models::BallMillMachineModelKey,
+        ) -> Result<Self, ::validation_errors::ValidationError> {
+            self.try_ball_mill_machine_model_key_ref(key)?;
+            Ok(self)
+        }
+    }
+    impl<T> TrySetCommercialBallMillMachineModelBallMillMachineModelKey for T
+    where
+        T: ::diesel_builders::TrySetColumn<
+                commercial_ball_mill_machine_models::ball_mill_machine_model_namespace_id,
+            > + ::diesel_builders::TrySetColumn<
+                commercial_ball_mill_machine_models::ball_mill_machine_model_id,
+            >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                commercial_ball_mill_machine_models::ball_mill_machine_model_namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                commercial_ball_mill_machine_models::ball_mill_machine_model_id,
+            >>::Error,
+        >,
+    {
+        #[inline]
+        fn try_ball_mill_machine_model_key_ref(
+            &mut self,
+            key: ::aps_ball_mill_machine_models::BallMillMachineModelKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
+            ::diesel_builders::TrySetColumn::<
+                commercial_ball_mill_machine_models::ball_mill_machine_model_namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                commercial_ball_mill_machine_models::ball_mill_machine_model_id,
+            >::try_set_column(self, key.id)?;
+            Ok(self)
         }
     }
     /// Shape of `commercial_ball_mill_machine_models` the procedure runner
@@ -1459,8 +4409,22 @@ pub mod commercial_ball_mill_machine_models_model {
             model_column: "physical_asset_model_id",
             required: &[
                 procedure_like::shape::ColumnShape {
+                    name: "organization_namespace_id",
+                    label: "Namespace of `organization_id`.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
                     name: "organization_id",
                     label: "connetto organization owning the row.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "physical_asset_model_namespace_id",
+                    label: "Namespace of `physical_asset_model_id`.",
                     sql_type: procedure_like::shape::SqlType::Uuid,
                     unit: None,
                     required: true,

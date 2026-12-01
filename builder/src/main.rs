@@ -130,9 +130,9 @@ fn generate_sink_toml_procedure_like(
 fn generate_typed_rows(
     tables: &[&CreateTable],
     db: &ParserDB,
-    _workspace: &Workspace,
+    workspace: &Workspace,
 ) -> Result<Option<TokenStream>, synql::Error> {
-    Ok(Some(typed_rows::typed_rows(tables, db)?))
+    Ok(Some(typed_rows::typed_rows(tables, db, workspace)?))
 }
 
 /// Sink callbacks adding the workspace crates the `TypedRows` implementation
@@ -149,7 +149,7 @@ fn generate_sink_toml_typed_rows(
 /// # Errors
 ///
 /// Returns an error after generation when SQLippy reports a finding or
-/// rls2fga a divergence.
+/// rls2fga grades a clause below confidence A or diverges.
 pub fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut tracker = TimeTracker::new("APS Generation");
 
@@ -163,12 +163,18 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
     for finding in &findings {
         eprintln!("{finding}\n");
     }
-    let divergences = schema.divergences();
-    for note in &divergences {
+    let grading = schema.grading();
+    for note in grading.notes() {
         eprintln!("rls2fga [{}] {}: {note}\n", note.severity(), note.subject());
     }
-    let verdict = (!findings.is_empty() || !divergences.is_empty()).then(|| {
-        format!("{} SQLippy findings, {} rls2fga divergences", findings.len(), divergences.len())
+    let verdict = (!findings.is_empty() || !grading.is_empty()).then(|| {
+        format!(
+            "{} SQLippy findings, {} sub-A votes, {} sub-A table summaries, {} rls2fga divergences",
+            findings.len(),
+            grading.sub_a_votes.len(),
+            grading.sub_a_table_summaries.len(),
+            grading.divergences.len()
+        )
     });
     tracker.add_completed_task(validation_task);
     let db = schema.database;
@@ -213,6 +219,7 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
             .sink_toml_callback(generate_sink_toml_typed_rows("diesel"))
             .sink_toml_callback(generate_sink_toml_typed_rows("diesel-builders"))
             .sink_toml_callback(generate_sink_toml_typed_rows("rosetta-uuid"))
+            .sink_toml_callback(generate_sink_toml_typed_rows("rosetta-utc"))
             .sink_toml_callback(generate_sink_toml_typed_rows("sqlitegis"))
             .sink_toml_callback(generate_sink_toml_typed_rows("aps-authz-resource_kind"))
             .members([

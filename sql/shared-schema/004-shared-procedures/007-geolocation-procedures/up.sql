@@ -10,51 +10,72 @@
 
 -- Typed slots and parameters for geopositioning.
 CREATE TABLE geopositioning_procedure_templates (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Identity shared with the parent template.
-    id UUID PRIMARY KEY REFERENCES procedure_templates (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
+    -- Namespace of `geopositioned_with_slot_id`.
+    geopositioned_with_slot_namespace_id UUID NOT NULL,
     -- Slot declaring the `geopositioned_with` assets.
     geopositioned_with_slot_id UUID NOT NULL,
+    -- Namespace of `geopositioned_with_model_id`.
+    geopositioned_with_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `geopositioned_with` slot.
-    geopositioned_with_model_id UUID NOT NULL REFERENCES geopositioning_device_models (id),
+    geopositioned_with_model_id UUID NOT NULL,
+    FOREIGN KEY (geopositioned_with_model_namespace_id, geopositioned_with_model_id) REFERENCES geopositioning_device_models (namespace_id, id),
     -- Required role of the `geopositioned_with` slot.
     geopositioned_with_slot_role_id TEXT GENERATED ALWAYS AS ('instrument') STORED NOT NULL,
+    -- Namespace of `geopositioned_asset_slot_id`.
+    geopositioned_asset_slot_namespace_id UUID NOT NULL,
     -- Slot declaring the `geopositioned_asset` assets.
     geopositioned_asset_slot_id UUID NOT NULL,
+    -- Namespace of `geopositioned_asset_model_id`.
+    geopositioned_asset_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `geopositioned_asset` slot.
-    geopositioned_asset_model_id UUID NOT NULL REFERENCES physical_asset_models (id),
+    geopositioned_asset_model_id UUID NOT NULL,
+    FOREIGN KEY (geopositioned_asset_model_namespace_id, geopositioned_asset_model_id) REFERENCES physical_asset_models (namespace_id, id),
     -- Required role of the `geopositioned_asset` slot.
     geopositioned_asset_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
-    FOREIGN KEY (geopositioned_with_slot_id, id, geopositioned_with_model_id, geopositioned_with_slot_role_id, organization_id)
-        REFERENCES procedure_template_slots (id, procedure_template_id, asset_model_id, role_id, organization_id),
-    FOREIGN KEY (geopositioned_asset_slot_id, id, geopositioned_asset_model_id, geopositioned_asset_slot_role_id, organization_id)
-        REFERENCES procedure_template_slots (id, procedure_template_id, asset_model_id, role_id, organization_id),
+    FOREIGN KEY (geopositioned_with_slot_namespace_id, geopositioned_with_slot_id, namespace_id, id, geopositioned_with_model_namespace_id, geopositioned_with_model_id, geopositioned_with_slot_role_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+    FOREIGN KEY (geopositioned_asset_slot_namespace_id, geopositioned_asset_slot_id, namespace_id, id, geopositioned_asset_model_namespace_id, geopositioned_asset_model_id, geopositioned_asset_slot_role_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `geopositioned_with_model_id`.
     geopositioned_with_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `geopositioned_asset_model_id`.
     geopositioned_asset_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (id, archived),
-    FOREIGN KEY (geopositioned_with_model_id, geopositioned_with_model_archived) REFERENCES geopositioning_device_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (geopositioned_asset_model_id, geopositioned_asset_model_archived) REFERENCES physical_asset_models (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    UNIQUE (namespace_id, id, archived),
+    FOREIGN KEY (geopositioned_with_model_namespace_id, geopositioned_with_model_id, geopositioned_with_model_archived) REFERENCES geopositioning_device_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (geopositioned_asset_model_namespace_id, geopositioned_asset_model_id, geopositioned_asset_model_archived) REFERENCES physical_asset_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX ON geopositioning_procedure_templates (geopositioned_asset_model_id);
-CREATE INDEX ON geopositioning_procedure_templates (geopositioned_with_model_id);
+CREATE INDEX ON geopositioning_procedure_templates (geopositioned_asset_model_namespace_id, geopositioned_asset_model_id);
+CREATE INDEX ON geopositioning_procedure_templates (geopositioned_with_model_namespace_id, geopositioned_with_model_id);
 INSERT INTO table_names (id) VALUES ('geopositioning_procedure_templates');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'geopositioning_procedure_templates', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
     UNION SELECT 'geopositioning_procedure_templates', 'geopositioning_procedure_templates';
 CREATE TRIGGER geopositioning_procedure_templates_guard AFTER INSERT ON geopositioning_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
-CREATE TRIGGER geopositioning_procedure_templates_guard_update AFTER UPDATE OF id, geopositioned_with_slot_id, geopositioned_with_model_id, geopositioned_with_slot_role_id, geopositioned_asset_slot_id, geopositioned_asset_model_id, geopositioned_asset_slot_role_id ON geopositioning_procedure_templates
-    FOR EACH ROW WHEN (OLD.id IS DISTINCT FROM NEW.id
+CREATE TRIGGER geopositioning_procedure_templates_guard_update AFTER UPDATE OF namespace_id, id, geopositioned_with_slot_namespace_id, geopositioned_with_slot_id, geopositioned_with_model_namespace_id, geopositioned_with_model_id, geopositioned_with_slot_role_id, geopositioned_asset_slot_namespace_id, geopositioned_asset_slot_id, geopositioned_asset_model_namespace_id, geopositioned_asset_model_id, geopositioned_asset_slot_role_id ON geopositioning_procedure_templates
+    FOR EACH ROW WHEN (OLD.namespace_id IS DISTINCT FROM NEW.namespace_id
+        OR OLD.id IS DISTINCT FROM NEW.id
+        OR OLD.geopositioned_with_slot_namespace_id IS DISTINCT FROM NEW.geopositioned_with_slot_namespace_id
         OR OLD.geopositioned_with_slot_id IS DISTINCT FROM NEW.geopositioned_with_slot_id
+        OR OLD.geopositioned_with_model_namespace_id IS DISTINCT FROM NEW.geopositioned_with_model_namespace_id
         OR OLD.geopositioned_with_model_id IS DISTINCT FROM NEW.geopositioned_with_model_id
         OR OLD.geopositioned_with_slot_role_id IS DISTINCT FROM NEW.geopositioned_with_slot_role_id
+        OR OLD.geopositioned_asset_slot_namespace_id IS DISTINCT FROM NEW.geopositioned_asset_slot_namespace_id
         OR OLD.geopositioned_asset_slot_id IS DISTINCT FROM NEW.geopositioned_asset_slot_id
+        OR OLD.geopositioned_asset_model_namespace_id IS DISTINCT FROM NEW.geopositioned_asset_model_namespace_id
         OR OLD.geopositioned_asset_model_id IS DISTINCT FROM NEW.geopositioned_asset_model_id
         OR OLD.geopositioned_asset_slot_role_id IS DISTINCT FROM NEW.geopositioned_asset_slot_role_id) EXECUTE FUNCTION guard_procedure_template_subtype();
 CREATE TRIGGER geopositioning_procedure_templates_delete_guard BEFORE DELETE ON geopositioning_procedure_templates
@@ -63,13 +84,14 @@ CREATE TRIGGER geopositioning_procedure_templates_delete_guard BEFORE DELETE ON 
 CREATE FUNCTION require_geopositioning_procedure_templates_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedure_templates root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'geopositioning_procedure_templates'
-    ) AND NOT EXISTS (SELECT 1 FROM public.geopositioning_procedure_templates row WHERE row.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'geopositioning_procedure_templates'
+    ) AND NOT EXISTS (SELECT 1 FROM public.geopositioning_procedure_templates row WHERE row.namespace_id = row_namespace_id AND row.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'geopositioning_procedure_templates'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -89,43 +111,52 @@ GRANT SELECT, INSERT, DELETE ON geopositioning_procedure_templates TO app;
 ALTER TABLE geopositioning_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE geopositioning_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY geopositioning_procedure_templates_select ON geopositioning_procedure_templates FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY geopositioning_procedure_templates_insert ON geopositioning_procedure_templates FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND geopositioned_with_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND geopositioned_asset_model_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (geopositioned_with_model_namespace_id, geopositioned_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (geopositioned_asset_model_namespace_id, geopositioned_asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY geopositioning_procedure_templates_delete ON geopositioning_procedure_templates FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY geopositioning_procedure_templates_archived_insert ON geopositioning_procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT geopositioned_with_model_archived AND NOT geopositioned_asset_model_archived);
 CREATE POLICY geopositioning_procedure_templates_archived_delete ON geopositioning_procedure_templates AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY geopositioning_procedure_templates_blocked ON geopositioning_procedure_templates AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Recorded execution of a geopositioning template.
 CREATE TABLE geopositioning_procedures (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
     -- Identity shared with the parent procedure.
-    id UUID PRIMARY KEY REFERENCES procedures (id) ON DELETE CASCADE,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES procedures (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
     -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
+    -- Namespace of `geopositioning_procedure_template_id`.
+    geopositioning_procedure_template_namespace_id UUID NOT NULL,
     -- Typed template executed by this procedure.
-    geopositioning_procedure_template_id UUID NOT NULL REFERENCES geopositioning_procedure_templates (id),
+    geopositioning_procedure_template_id UUID NOT NULL,
+    FOREIGN KEY (geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id) REFERENCES geopositioning_procedure_templates (namespace_id, id),
     -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
     -- Measured geographic position in the WGS 84 reference system.
     location GEOGRAPHY(POINT, 4326),
-    FOREIGN KEY (id, geopositioning_procedure_template_id, status_id, organization_id)
-        REFERENCES procedures (id, procedure_template_id, status_id, organization_id) ON DELETE CASCADE
+    FOREIGN KEY (namespace_id, id, geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id, status_id, organization_namespace_id, organization_id)
+        REFERENCES procedures (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) ON DELETE CASCADE
         DEFERRABLE INITIALLY DEFERRED,
     CHECK (status_id <> 'completed' OR location IS NOT NULL),
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `geopositioning_procedure_template_id`.
     geopositioning_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (geopositioning_procedure_template_id, geopositioning_procedure_template_archived) REFERENCES geopositioning_procedure_templates (id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_id, id, archived) REFERENCES resources (organization_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id, geopositioning_procedure_template_archived) REFERENCES geopositioning_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
 );
-CREATE INDEX ON geopositioning_procedures (geopositioning_procedure_template_id);
+CREATE INDEX ON geopositioning_procedures (geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('geopositioning_procedures');
 UPDATE table_names SET instance_table_name_id = 'geopositioning_procedures'
     WHERE id = 'geopositioning_procedure_templates';
@@ -134,8 +165,10 @@ INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_
     UNION SELECT 'geopositioning_procedures', 'geopositioning_procedures';
 CREATE TRIGGER geopositioning_procedures_guard AFTER INSERT ON geopositioning_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
-CREATE TRIGGER geopositioning_procedures_guard_update AFTER UPDATE OF id, geopositioning_procedure_template_id, status_id, location ON geopositioning_procedures
-    FOR EACH ROW WHEN (OLD.id IS DISTINCT FROM NEW.id
+CREATE TRIGGER geopositioning_procedures_guard_update AFTER UPDATE OF namespace_id, id, geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id, status_id, location ON geopositioning_procedures
+    FOR EACH ROW WHEN (OLD.namespace_id IS DISTINCT FROM NEW.namespace_id
+        OR OLD.id IS DISTINCT FROM NEW.id
+        OR OLD.geopositioning_procedure_template_namespace_id IS DISTINCT FROM NEW.geopositioning_procedure_template_namespace_id
         OR OLD.geopositioning_procedure_template_id IS DISTINCT FROM NEW.geopositioning_procedure_template_id
         OR OLD.status_id IS DISTINCT FROM NEW.status_id
         OR OLD.location IS DISTINCT FROM NEW.location) EXECUTE FUNCTION guard_procedure_subtype();
@@ -147,7 +180,7 @@ CREATE TRIGGER geopositioning_procedures_delete_guard BEFORE DELETE ON geopositi
 CREATE FUNCTION copy_geopositioning_procedures_status() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-    UPDATE public.geopositioning_procedures SET status_id = NEW.status_id WHERE id = NEW.id;
+    UPDATE public.geopositioning_procedures SET status_id = NEW.status_id WHERE namespace_id = NEW.namespace_id AND id = NEW.id;
     RETURN NULL;
 END;
 $$;
@@ -161,13 +194,14 @@ CREATE TRIGGER procedures_status_copy_geopositioning_procedures AFTER UPDATE OF 
 CREATE FUNCTION require_geopositioning_procedures_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
     row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedures root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.id = row_id AND path.ancestor_table_name_id = 'geopositioning_procedures'
-    ) AND NOT EXISTS (SELECT 1 FROM public.geopositioning_procedures row WHERE row.id = row_id) THEN
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'geopositioning_procedures'
+    ) AND NOT EXISTS (SELECT 1 FROM public.geopositioning_procedures row WHERE row.namespace_id = row_namespace_id AND row.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'geopositioning_procedures'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
@@ -189,9 +223,9 @@ DECLARE
 BEGIN
     SELECT procedure.status_id INTO parent_status
     FROM public.procedures procedure
-    WHERE procedure.id = NEW.id
-        AND procedure.procedure_template_id = NEW.geopositioning_procedure_template_id
-        AND procedure.organization_id = NEW.organization_id;
+    WHERE procedure.namespace_id = NEW.namespace_id AND procedure.id = NEW.id
+        AND procedure.procedure_template_namespace_id = NEW.geopositioning_procedure_template_namespace_id AND procedure.procedure_template_id = NEW.geopositioning_procedure_template_id
+        AND procedure.organization_namespace_id = NEW.organization_namespace_id AND procedure.organization_id = NEW.organization_id;
     IF FOUND THEN
         NEW.status_id := parent_status;
     END IF;
@@ -203,18 +237,18 @@ REVOKE EXECUTE ON FUNCTION initialize_geopositioning_procedures_status() FROM PU
 CREATE TRIGGER geopositioning_procedures_status_initialize BEFORE INSERT ON geopositioning_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_geopositioning_procedures_status();
 
-GRANT SELECT, INSERT (id, organization_id, geopositioning_procedure_template_id, location, archived, geopositioning_procedure_template_archived), UPDATE (location), DELETE ON geopositioning_procedures TO app;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id, location, archived, geopositioning_procedure_template_archived), UPDATE (location), DELETE ON geopositioning_procedures TO app;
 ALTER TABLE geopositioning_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE geopositioning_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY geopositioning_procedures_select ON geopositioning_procedures FOR SELECT TO app
-    USING (id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY geopositioning_procedures_insert ON geopositioning_procedures FOR INSERT TO app
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND geopositioning_procedure_template_id IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY geopositioning_procedures_update ON geopositioning_procedures FOR UPDATE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
-    WITH CHECK (id IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY geopositioning_procedures_delete ON geopositioning_procedures FOR DELETE TO app
-    USING (id IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY geopositioning_procedures_archived_insert ON geopositioning_procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT geopositioning_procedure_template_archived);
 CREATE POLICY geopositioning_procedures_archived_update ON geopositioning_procedures AS RESTRICTIVE FOR UPDATE TO app
@@ -222,8 +256,8 @@ CREATE POLICY geopositioning_procedures_archived_update ON geopositioning_proced
 CREATE POLICY geopositioning_procedures_archived_delete ON geopositioning_procedures AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
 CREATE POLICY geopositioning_procedures_blocked ON geopositioning_procedures AS RESTRICTIVE FOR ALL TO app
-    USING (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT (organization_id IN (SELECT * FROM authz.blocking_organizations())));
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER geopositioning_procedure_templates_audit AFTER INSERT OR DELETE ON geopositioning_procedure_templates
