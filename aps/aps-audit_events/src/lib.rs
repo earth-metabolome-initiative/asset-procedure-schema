@@ -33,9 +33,6 @@ pub struct AuditEvent {
     actor_id: Option<::rosetta_uuid::Uuid>,
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-    original_actor_id: Option<::rosetta_uuid::Uuid>,
-    #[infallible]
-    #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     installation_namespace_id: Option<::rosetta_uuid::Uuid>,
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]

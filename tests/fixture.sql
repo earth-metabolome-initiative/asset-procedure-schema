@@ -10,7 +10,7 @@ INSERT INTO users (id, owned_namespace_id) VALUES
 CREATE FUNCTION pg_temp.act(principal TEXT) RETURNS VOID LANGUAGE sql AS $$
   SELECT set_config('app.user_id', coalesce(principal, ''), false), set_config('app.installation_namespace_id', '', false),
          set_config('app.installation_id', '', false), set_config('app.link_ids', '', false),
-         set_config('app.original_actor_id', '', false), set_config('app.verified_email', '', false)
+         set_config('app.verified_email', '', false)
 $$;
 -- The namespace holding the row a file names by its identifier alone, which every file keeps unique
 -- across namespaces.

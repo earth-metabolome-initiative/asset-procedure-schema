@@ -30,11 +30,10 @@ use serde::{Deserialize, Serialize};
 
 /// The session settings the replica answers through functions named by
 /// [`setting_function`].
-const SETTINGS: [&str; 6] = [
+const SETTINGS: [&str; 5] = [
     "app.user_id",
     "app.installation_namespace_id",
     "app.installation_id",
-    "app.original_actor_id",
     "app.link_ids",
     "app.verified_email",
 ];
@@ -50,10 +49,6 @@ diesel::define_sql_function! {
 diesel::define_sql_function! {
     /// Answers `app.installation_id`.
     fn app_installation_id() -> Nullable<Text>;
-}
-diesel::define_sql_function! {
-    /// Answers `app.original_actor_id`.
-    fn app_original_actor_id() -> Nullable<Text>;
 }
 diesel::define_sql_function! {
     /// Answers `app.link_ids`.
@@ -341,10 +336,6 @@ impl Replica {
             || None::<String>,
         )
         .expect("app_installation_id");
-        app_original_actor_id_utils::register_nondeterministic_impl(&mut connection, || {
-            None::<String>
-        })
-        .expect("app_original_actor_id");
         app_link_ids_utils::register_nondeterministic_impl(&mut connection, || None::<String>)
             .expect("app_link_ids");
         app_verified_email_utils::register_nondeterministic_impl(
