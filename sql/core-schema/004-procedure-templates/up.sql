@@ -803,7 +803,7 @@ GRANT SELECT, INSERT, UPDATE (name, description, position, optional, repeat_slot
 ALTER TABLE procedure_template_steps ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_steps FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedure_template_steps_select ON procedure_template_steps FOR SELECT TO app
-    USING ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM public.readable_templates()));
 CREATE POLICY procedure_template_steps_insert ON procedure_template_steps FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
@@ -827,7 +827,7 @@ GRANT SELECT, INSERT, DELETE ON procedure_template_step_edges TO app;
 ALTER TABLE procedure_template_step_edges ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_step_edges FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedure_template_step_edges_select ON procedure_template_step_edges FOR SELECT TO app
-    USING ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM public.readable_templates()));
 CREATE POLICY procedure_template_step_edges_insert ON procedure_template_step_edges FOR INSERT TO app
     WITH CHECK ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY procedure_template_step_edges_delete ON procedure_template_step_edges FOR DELETE TO app
@@ -844,7 +844,7 @@ GRANT SELECT, INSERT, DELETE ON procedure_template_slot_bindings TO app;
 ALTER TABLE procedure_template_slot_bindings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_slot_bindings FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedure_template_slot_bindings_select ON procedure_template_slot_bindings FOR SELECT TO app
-    USING ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM public.readable_templates()));
 CREATE POLICY procedure_template_slot_bindings_insert ON procedure_template_slot_bindings FOR INSERT TO app
     WITH CHECK ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (child_template_namespace_id, child_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
@@ -864,7 +864,7 @@ GRANT SELECT, INSERT, UPDATE (name, description, value_kind_id, quantity_kind_id
 ALTER TABLE procedure_template_parameters ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_parameters FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedure_template_parameters_select ON procedure_template_parameters FOR SELECT TO app
-    USING ((procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM public.readable_templates()));
 CREATE POLICY procedure_template_parameters_insert ON procedure_template_parameters FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
@@ -887,7 +887,7 @@ GRANT SELECT, INSERT, UPDATE (number_value, text_value, boolean_value), DELETE O
 ALTER TABLE procedure_template_step_parameters ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_step_parameters FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedure_template_step_parameters_select ON procedure_template_step_parameters FOR SELECT TO app
-    USING ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM public.readable_templates()));
 CREATE POLICY procedure_template_step_parameters_insert ON procedure_template_step_parameters FOR INSERT TO app
     WITH CHECK ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (child_template_namespace_id, child_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));

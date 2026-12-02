@@ -189,6 +189,77 @@ UPDATE procedure_templates SET state_id = 'published' WHERE namespace_id = '3000
 SELECT pg_temp.new_procedure('f8000000-0000-7000-8000-000000000007', 'c8000000-0000-7000-8000-000000000020', 'planned', NULL, NULL);
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
+
+-- A reader of a template reads and runs the whole definition of every template it runs, at any depth.
+SAVEPOINT nested_templates;
+INSERT INTO resources (namespace_id, id, organization_namespace_id, organization_id, parent_namespace_id, parent_id, created_by_id, kind, parent_kind)
+  SELECT '30000000-0000-7000-8000-000000000001', template, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000002', authz.caller_id(), 'ownable', 'project'
+  FROM unnest(ARRAY['c8000000-0000-7000-8000-000000000040', 'c8000000-0000-7000-8000-000000000041', 'c8000000-0000-7000-8000-000000000042']::uuid[]) template;
+INSERT INTO procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name)
+  VALUES ('30000000-0000-7000-8000-000000000001', 'c8000000-0000-7000-8000-000000000040', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000002', 'procedure_templates', 'ledger innermost'),
+    ('30000000-0000-7000-8000-000000000001', 'c8000000-0000-7000-8000-000000000041', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000002', 'procedure_templates', 'ledger middle'),
+    ('30000000-0000-7000-8000-000000000001', 'c8000000-0000-7000-8000-000000000042', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000002', 'procedure_templates', 'ledger outermost');
+SELECT pg_temp.new_slot('d8000000-0000-7000-8000-000000000040', 'c8000000-0000-7000-8000-000000000040', 'touched', 'a8000000-0000-7000-8000-000000000002', 'input', 0, 1);
+SELECT pg_temp.new_slot('d8000000-0000-7000-8000-000000000042', 'c8000000-0000-7000-8000-000000000041', 'touched', 'a8000000-0000-7000-8000-000000000002', 'input', 0, 1);
+INSERT INTO procedure_template_parameters (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id, name, value_kind_id, quantity_kind_id)
+  VALUES ('30000000-0000-7000-8000-000000000001', 'd8000000-0000-7000-8000-000000000041', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'c8000000-0000-7000-8000-000000000040', 'inner mass', 'number', 'mass'),
+    ('30000000-0000-7000-8000-000000000001', 'd8000000-0000-7000-8000-000000000043', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'c8000000-0000-7000-8000-000000000041', 'middle mass', 'number', 'mass');
+UPDATE procedure_templates SET state_id = 'published' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'c8000000-0000-7000-8000-000000000040';
+SELECT pg_temp.new_step('e8000000-0000-7000-8000-000000000041', 'c8000000-0000-7000-8000-000000000041', 'c8000000-0000-7000-8000-000000000040', 'first touch', 0);
+SELECT pg_temp.new_step('e8000000-0000-7000-8000-000000000042', 'c8000000-0000-7000-8000-000000000041', 'c8000000-0000-7000-8000-000000000040', 'second touch', 1);
+SELECT pg_temp.new_edge('e8000000-0000-7000-8000-000000000041', 'e8000000-0000-7000-8000-000000000042');
+SELECT pg_temp.new_binding('e8000000-0000-7000-8000-000000000041', 'd8000000-0000-7000-8000-000000000040', 'd8000000-0000-7000-8000-000000000042');
+INSERT INTO procedure_template_step_parameters (step_namespace_id, step_id, parameter_namespace_id, parameter_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, value_kind_id, organization_namespace_id, organization_id, number_value)
+  VALUES ('30000000-0000-7000-8000-000000000001', 'e8000000-0000-7000-8000-000000000041', '30000000-0000-7000-8000-000000000001', 'd8000000-0000-7000-8000-000000000041', '30000000-0000-7000-8000-000000000001', 'c8000000-0000-7000-8000-000000000041', '30000000-0000-7000-8000-000000000001', 'c8000000-0000-7000-8000-000000000040', 'number', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', 1.0);
+UPDATE procedure_templates SET state_id = 'published' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'c8000000-0000-7000-8000-000000000041';
+SELECT pg_temp.new_step('e8000000-0000-7000-8000-000000000043', 'c8000000-0000-7000-8000-000000000042', 'c8000000-0000-7000-8000-000000000041', 'middle', 0);
+UPDATE procedure_templates SET state_id = 'published' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'c8000000-0000-7000-8000-000000000042';
+INSERT INTO user_grants (organization_namespace_id, organization_id, resource_namespace_id, resource_id, user_id, role)
+VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002', 'writer'),
+  ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'c8000000-0000-7000-8000-000000000042', '10000000-0000-7000-8000-000000000002', 'reader');
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
+SELECT results_eq($$SELECT id FROM procedure_template_steps WHERE parent_template_id = 'c8000000-0000-7000-8000-000000000041' ORDER BY id$$,
+  $$VALUES ('e8000000-0000-7000-8000-000000000041'::uuid), ('e8000000-0000-7000-8000-000000000042'::uuid)$$,
+  'a template reader reads the steps of a template its steps run');
+SELECT results_eq($$SELECT predecessor_step_id, successor_step_id FROM procedure_template_step_edges WHERE parent_template_id = 'c8000000-0000-7000-8000-000000000041'$$,
+  $$VALUES ('e8000000-0000-7000-8000-000000000041'::uuid, 'e8000000-0000-7000-8000-000000000042'::uuid)$$,
+  'a template reader reads the step order of a template its steps run');
+SELECT results_eq($$SELECT child_slot_id, parent_slot_id FROM procedure_template_slot_bindings WHERE parent_template_id = 'c8000000-0000-7000-8000-000000000041'$$,
+  $$VALUES ('d8000000-0000-7000-8000-000000000040'::uuid, 'd8000000-0000-7000-8000-000000000042'::uuid)$$,
+  'a template reader reads the slot bindings of a template its steps run');
+SELECT results_eq($$SELECT id FROM procedure_template_parameters WHERE id::text LIKE 'd8%' ORDER BY id$$,
+  $$VALUES ('d8000000-0000-7000-8000-000000000041'::uuid), ('d8000000-0000-7000-8000-000000000043'::uuid)$$,
+  'a template reader reads the parameters of every template its steps run, at any depth');
+SELECT results_eq($$SELECT parameter_id, number_value FROM procedure_template_step_parameters WHERE parent_template_id = 'c8000000-0000-7000-8000-000000000041'$$,
+  $$VALUES ('d8000000-0000-7000-8000-000000000041'::uuid, 1.0::double precision)$$,
+  'a template reader reads the step parameters of a template its steps run');
+SELECT lives_ok($$SELECT pg_temp.new_procedure('f8000000-0000-7000-8000-000000000040', 'c8000000-0000-7000-8000-000000000042', 'planned', NULL, NULL);
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'a template reader runs the template');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.new_procedure('f8000000-0000-7000-8000-000000000041', 'c8000000-0000-7000-8000-000000000041', 'planned',
+  'f8000000-0000-7000-8000-000000000040', 'e8000000-0000-7000-8000-000000000043'); SET CONSTRAINTS ALL IMMEDIATE$$,
+  'a template reader runs a step running a template it reads through the step');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.new_procedure('f8000000-0000-7000-8000-000000000042', 'c8000000-0000-7000-8000-000000000040', 'planned',
+  'f8000000-0000-7000-8000-000000000041', 'e8000000-0000-7000-8000-000000000041'); SET CONSTRAINTS ALL IMMEDIATE$$,
+  'a template reader runs a step two templates deep');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.bind('98000000-0000-7000-8000-000000000040', 'f8000000-0000-7000-8000-000000000041', 'd8000000-0000-7000-8000-000000000042',
+  'b8000000-0000-7000-8000-000000000002'); SET CONSTRAINTS ALL IMMEDIATE$$, 'a template reader binds an asset in a run of a template it reads through a step');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.record_number('f8000000-0000-7000-8000-000000000041', 'd8000000-0000-7000-8000-000000000043', 2.0); SET CONSTRAINTS ALL IMMEDIATE$$,
+  'a template reader records a parameter in a run of a template it reads through a step');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT ok(EXISTS (SELECT 1 FROM procedure_assets WHERE id = '98000000-0000-7000-8000-000000000040')
+  AND EXISTS (SELECT 1 FROM procedure_parameter_values WHERE procedure_id = 'f8000000-0000-7000-8000-000000000041'),
+  'the run of a template read through a step keeps its binding and its recorded parameter');
+SELECT isnt_empty($$UPDATE procedures SET note = 'edited' WHERE id = 'f8000000-0000-7000-8000-000000000042' RETURNING id$$,
+  'a template reader changes a run of a template it reads through a step');
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
+ROLLBACK TO nested_templates;
+
 SAVEPOINT template_access;
 INSERT INTO user_grants (organization_namespace_id, organization_id, resource_namespace_id, resource_id, user_id, role)
 VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002', 'writer');
@@ -290,6 +361,8 @@ SET ROLE app;
 INSERT INTO user_grants (organization_namespace_id, organization_id, resource_namespace_id, resource_id, user_id, role)
 VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'a8000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002', 'reader'),
   ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'a8000000-0000-7000-8000-000000000003', '10000000-0000-7000-8000-000000000002', 'reader');
+INSERT INTO user_grants (organization_namespace_id, organization_id, resource_namespace_id, resource_id, user_id, role)
+VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'c8000000-0000-7000-8000-000000000011', '10000000-0000-7000-8000-000000000002', 'reader');
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
@@ -342,6 +415,30 @@ VALUES ('30000000-0000-7000-8000-000000000002', 'b8000000-0000-7000-8000-0000000
 SELECT pg_temp.place_elsewhere('f8000000-0000-7000-8000-000000000031', 'b8000000-0000-7000-8000-000000000021', '2026-04-01 00:00+00', '2026-04-01 01:00+00');
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
+INSERT INTO resources (namespace_id, id, organization_namespace_id, organization_id, parent_namespace_id, parent_id, created_by_id, kind, parent_kind)
+SELECT (SELECT authz.caller_namespace()), identifier, '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000002', '50000000-0000-7000-8000-000000000003', authz.caller_id(), 'ownable', 'project'
+FROM unnest(ARRAY['c8000000-0000-7000-8000-000000000025', 'f8000000-0000-7000-8000-000000000033', 'f8000000-0000-7000-8000-000000000034', 'f8000000-0000-7000-8000-000000000035', 'f8000000-0000-7000-8000-000000000036']::uuid[]) identifier;
+INSERT INTO procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name)
+VALUES ((SELECT authz.caller_namespace()), 'c8000000-0000-7000-8000-000000000025', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000002', '50000000-0000-7000-8000-000000000003', 'procedure_templates', 'borrowed parent');
+INSERT INTO procedure_template_steps (namespace_id, id, organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, name, position)
+VALUES ((SELECT authz.caller_namespace()), 'e8000000-0000-7000-8000-000000000025', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000003', pg_temp.ns('c8000000-0000-7000-8000-000000000025'), 'c8000000-0000-7000-8000-000000000025', '30000000-0000-7000-8000-000000000001', 'c8000000-0000-7000-8000-000000000011', 'borrowed touch', 0);
+UPDATE procedure_templates SET state_id = 'published' WHERE id = 'c8000000-0000-7000-8000-000000000025';
+-- Runs the borrowed step of 'c8000000-0000-7000-8000-000000000025' under the run `parent` of it.
+CREATE FUNCTION pg_temp.run_borrowed_step(run UUID, parent UUID) RETURNS VOID LANGUAGE sql AS $$
+INSERT INTO public.procedures (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, procedure_template_namespace_id, procedure_template_id, status_id,
+    parent_procedure_namespace_id, parent_procedure_id, parent_template_namespace_id, parent_template_id, step_namespace_id, step_id, root_procedure_namespace_id, root_procedure_id)
+  VALUES ((SELECT authz.caller_namespace()), run, '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000002', '50000000-0000-7000-8000-000000000003', 'procedures',
+    '30000000-0000-7000-8000-000000000001', 'c8000000-0000-7000-8000-000000000011', 'planned', pg_temp.ns(parent), parent,
+    pg_temp.ns('c8000000-0000-7000-8000-000000000025'), 'c8000000-0000-7000-8000-000000000025', pg_temp.ns('e8000000-0000-7000-8000-000000000025'), 'e8000000-0000-7000-8000-000000000025',
+    pg_temp.ns(parent), parent);
+$$;
+INSERT INTO procedures (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, procedure_template_namespace_id, procedure_template_id, status_id, root_procedure_namespace_id, root_procedure_id)
+SELECT (SELECT authz.caller_namespace()), run, '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000002', '50000000-0000-7000-8000-000000000003', 'procedures',
+  pg_temp.ns('c8000000-0000-7000-8000-000000000025'), 'c8000000-0000-7000-8000-000000000025', 'planned', (SELECT authz.caller_namespace()), run
+FROM unnest(ARRAY['f8000000-0000-7000-8000-000000000033', 'f8000000-0000-7000-8000-000000000036']::uuid[]) run;
+SELECT lives_ok($$SELECT pg_temp.run_borrowed_step('f8000000-0000-7000-8000-000000000034', 'f8000000-0000-7000-8000-000000000033'); SET CONSTRAINTS ALL IMMEDIATE$$,
+  'a step of one organization''s template runs a template of another organization');
+SET CONSTRAINTS ALL DEFERRED;
 RESET ROLE;
 SELECT isnt_empty($$SELECT 1 FROM container_occupancy
   WHERE contained_binding_namespace_id = '30000000-0000-7000-8000-000000000002' AND contained_binding_id = '98000000-0000-7000-8000-000000000031' AND rule_namespace_id = '30000000-0000-7000-8000-000000000001' AND rule_id = '88000000-0000-7000-8000-000000000001'$$,
@@ -349,6 +446,11 @@ SELECT isnt_empty($$SELECT 1 FROM container_occupancy
 INSERT INTO user_blocks (organization_namespace_id, organization_id, user_id)
 VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002');
 SET ROLE app;
+SELECT is_empty($$SELECT 1 FROM procedure_templates WHERE id = 'c8000000-0000-7000-8000-000000000011'$$,
+  'a reader blocked by a template''s organization reads it through no step of another organization');
+SELECT throws_ok($$SELECT pg_temp.run_borrowed_step('f8000000-0000-7000-8000-000000000035', 'f8000000-0000-7000-8000-000000000036')$$, '42501',
+  'new row violates row-level security policy for table "procedures"',
+  'a caller blocked by a template''s organization runs it through no step of another organization');
 SELECT lives_ok($$SELECT pg_temp.place_elsewhere('f8000000-0000-7000-8000-000000000032', 'b8000000-0000-7000-8000-000000000022',
   '2026-04-01 02:00+00', '2026-04-01 03:00+00'); SET CONSTRAINTS ALL IMMEDIATE$$,
   'a blocking organization''s rule does not cap a container of the caller it blocks');

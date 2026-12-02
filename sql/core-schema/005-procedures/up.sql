@@ -1029,13 +1029,14 @@ CREATE POLICY procedures_insert ON procedures FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+        AND (procedure_template_namespace_id, procedure_template_id) IN (SELECT template.namespace_id, template.id FROM public.procedure_templates template)
         AND (parent_procedure_id IS NULL OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
-        AND (parent_template_id IS NULL OR (parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)))
+        AND (parent_template_id IS NULL OR ((parent_template_namespace_id, parent_template_id) IN (SELECT template.namespace_id, template.id FROM public.procedure_templates template)
+            AND (step_namespace_id, step_id) IN (SELECT step.namespace_id, step.id FROM public.procedure_template_steps step)))
         AND (performed_by_id IS NULL OR performed_by_id = (SELECT authz.caller_id())));
 CREATE POLICY procedures_update ON procedures FOR UPDATE TO app
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)))
+        AND (procedure_template_namespace_id, procedure_template_id) IN (SELECT template.namespace_id, template.id FROM public.procedure_templates template))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY procedures_delete ON procedures FOR DELETE TO app
@@ -1083,11 +1084,13 @@ CREATE POLICY procedure_assets_insert ON procedure_assets FOR INSERT TO app
         AND (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (asset_model_namespace_id, asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
         AND (asset_id IS NULL OR (asset_namespace_id, asset_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
-        AND (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+        AND (procedure_template_namespace_id, procedure_template_id) IN (SELECT template.namespace_id, template.id FROM public.procedure_templates template)
+        AND (slot_namespace_id, slot_id) IN (SELECT slot.namespace_id, slot.id FROM public.procedure_template_slots slot)
         AND (parent_procedure_id IS NULL OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))));
 CREATE POLICY procedure_assets_update ON procedure_assets FOR UPDATE TO app
     USING ((procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+        AND (procedure_template_namespace_id, procedure_template_id) IN (SELECT template.namespace_id, template.id FROM public.procedure_templates template)
+        AND (slot_namespace_id, slot_id) IN (SELECT slot.namespace_id, slot.id FROM public.procedure_template_slots slot)
         AND (asset_id IS NULL OR (asset_namespace_id, asset_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))))
     WITH CHECK ((procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (asset_model_namespace_id, asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
@@ -1134,10 +1137,12 @@ CREATE POLICY procedure_parameter_values_select ON procedure_parameter_values FO
     USING ((procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY procedure_parameter_values_insert ON procedure_parameter_values FOR INSERT TO app
     WITH CHECK ((procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND (procedure_template_namespace_id, procedure_template_id) IN (SELECT template.namespace_id, template.id FROM public.procedure_templates template)
+        AND (parameter_namespace_id, parameter_id) IN (SELECT parameter.namespace_id, parameter.id FROM public.procedure_template_parameters parameter));
 CREATE POLICY procedure_parameter_values_update ON procedure_parameter_values FOR UPDATE TO app
     USING ((procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)))
+        AND (procedure_template_namespace_id, procedure_template_id) IN (SELECT template.namespace_id, template.id FROM public.procedure_templates template)
+        AND (parameter_namespace_id, parameter_id) IN (SELECT parameter.namespace_id, parameter.id FROM public.procedure_template_parameters parameter))
     WITH CHECK ((procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY procedure_parameter_values_delete ON procedure_parameter_values FOR DELETE TO app
     USING ((procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
@@ -1182,6 +1187,8 @@ REVOKE EXECUTE ON FUNCTION named_models() FROM PUBLIC;
 -- their ancestors, outside the organizations blocking the caller.
 CREATE FUNCTION readable_models() RETURNS TABLE (namespace_id UUID, id UUID)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    SELECT named.namespace_id, named.id FROM public.named_models() named
+    UNION
     SELECT ancestry.ancestor_model_namespace_id, ancestry.ancestor_model_id FROM public.asset_model_ancestors ancestry
     WHERE (ancestry.descendant_model_namespace_id, ancestry.descendant_model_id) IN (SELECT * FROM public.named_models())
       AND NOT ((ancestry.organization_namespace_id, ancestry.organization_id) IN (SELECT * FROM authz.blocking_organizations()))
