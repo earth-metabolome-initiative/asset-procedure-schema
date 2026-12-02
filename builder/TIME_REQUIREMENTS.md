@@ -1,37 +1,37 @@
 # Time Report for APS Generation
 
-The total time spent on all tasks was 10 minutes.
-The slowest task was `Schema Validation` which took 8 minutes, 59 seconds, 576 ms, 444 µs and 957 ns (82.39% of all time).
+The total time spent on all tasks was 17 minutes.
+The slowest task was `Schema Validation` which took 10 minutes, 6 seconds, 690 ms, 727 µs and 249 ns (56.60% of all time).
 
 | name                               | time                                             | percentage |
 |------------------------------------|--------------------------------------------------|------------|
-| Database Introspection             | 2 seconds, 742 ms, 484 µs and 799 ns             | 0.42%      |
-| Schema Validation                  | 8 minutes, 59 seconds, 576 ms, 444 µs and 957 ns | 82.39%     |
-| SQL Workspace Generation           | 1 minute, 12 seconds, 916 ms, 208 µs and 18 ns   | 11.13%     |
-| TOML Formatting                    | 555 ms, 322 µs and 47 ns                         | 0.08%      |
-| Code Formatting (1)                | 861 ms, 761 µs and 401 ns                        | 0.13%      |
-| Clippy Fixes                       | 35 seconds, 933 ms, 337 µs and 492 ns            | 5.49%      |
-| Code Formatting (2)                | 490 ms, 842 µs and 685 ns                        | 0.07%      |
-| Workspace Dependency Visualization | 913 ms, 745 µs and 29 ns                         | 0.14%      |
-| DAG Structure Visualization        | 933 ms, 759 µs and 470 ns                        | 0.14%      |
+| Database Introspection             | 3 seconds, 278 ms, 798 µs and 316 ns             | 0.31%      |
+| Schema Validation                  | 10 minutes, 6 seconds, 690 ms, 727 µs and 249 ns | 56.60%     |
+| SQL Workspace Generation           | 1 minute, 31 seconds, 15 ms, 564 µs and 503 ns   | 8.49%      |
+| TOML Formatting                    | 641 ms, 282 µs and 308 ns                        | 0.06%      |
+| Code Formatting (1)                | 975 ms, 176 µs and 442 ns                        | 0.09%      |
+| Clippy Fixes                       | 6 minutes, 6 seconds, 488 ms, 284 µs and 328 ns  | 34.19%     |
+| Code Formatting (2)                | 639 ms, 939 µs and 57 ns                         | 0.06%      |
+| Workspace Dependency Visualization | 1 second, 121 ms, 650 µs and 873 ns              | 0.10%      |
+| DAG Structure Visualization        | 1 second, 102 ms, 61 µs and 155 ns               | 0.10%      |
 
 ## Time Report for SQL Workspace Generation
 
-The total time spent on all tasks was a minute.
-The slowest task was `writing_crate_lib` which took 40 seconds, 642 ms, 848 µs and 383 ns (55.74% of all time).
+The total time spent on all tasks was 2 minutes.
+The slowest task was `writing_crate_lib` which took 50 seconds, 812 ms, 98 µs and 971 ns (55.83% of all time).
 
 | name                                      | time                                  | percentage |
 |-------------------------------------------|---------------------------------------|------------|
-| writing_enum_crate                        | 3 ms, 618 µs and 491 ns               | 0.00%      |
-| writing_crate_toml                        | 14 seconds, 799 ms, 859 µs and 498 ns | 20.30%     |
-| writing_crate_lib                         | 40 seconds, 642 ms, 848 µs and 383 ns | 55.74%     |
-| writing_sink_crate_toml                   | 370 µs and 280 ns                     | 0.00%      |
-| writing_sink_crate_lib                    | 3 seconds, 881 ms, 335 µs and 684 ns  | 5.32%      |
-| writing_sink_crate_toml_aps-dag-grantees  | 451 µs and 473 ns                     | 0.00%      |
-| writing_sink_crate_lib_aps-dag-grantees   | 2 ms, 100 µs and 580 ns               | 0.00%      |
-| writing_sink_crate_toml_aps-dag-resources | 260 µs and 393 ns                     | 0.00%      |
-| writing_sink_crate_lib_aps-dag-resources  | 1 ms, 560 µs and 940 ns               | 0.00%      |
-| writing_sink_crate_toml_aps-dag-users     | 245 µs and 645 ns                     | 0.00%      |
-| writing_sink_crate_lib_aps-dag-users      | 1 ms, 604 µs and 553 ns               | 0.00%      |
-| workspace_toml                            | 13 seconds, 581 ms, 782 µs and 929 ns | 18.63%     |
-| workspace_rustfmt                         | 169 µs and 169 ns                     | 0.00%      |
+| writing_enum_crate                        | 6 ms, 532 µs and 699 ns               | 0.01%      |
+| writing_crate_toml                        | 18 seconds, 678 ms, 580 µs and 70 ns  | 20.52%     |
+| writing_crate_lib                         | 50 seconds, 812 ms, 98 µs and 971 ns  | 55.83%     |
+| writing_sink_crate_toml                   | 548 µs and 917 ns                     | 0.00%      |
+| writing_sink_crate_lib                    | 4 seconds, 799 ms, 433 µs and 739 ns  | 5.27%      |
+| writing_sink_crate_toml_aps-dag-grantees  | 501 µs and 197 ns                     | 0.00%      |
+| writing_sink_crate_lib_aps-dag-grantees   | 3 ms, 138 µs and 222 ns               | 0.00%      |
+| writing_sink_crate_toml_aps-dag-resources | 365 µs and 40 ns                      | 0.00%      |
+| writing_sink_crate_lib_aps-dag-resources  | 1 ms, 779 µs and 33 ns                | 0.00%      |
+| writing_sink_crate_toml_aps-dag-users     | 272 µs and 234 ns                     | 0.00%      |
+| writing_sink_crate_lib_aps-dag-users      | 2 ms, 319 µs and 996 ns               | 0.00%      |
+| workspace_toml                            | 16 seconds, 709 ms, 791 µs and 100 ns | 18.36%     |
+| workspace_rustfmt                         | 203 µs and 285 ns                     | 0.00%      |

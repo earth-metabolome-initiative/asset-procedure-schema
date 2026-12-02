@@ -66,7 +66,7 @@ dependencies = [
  "procedure-like",
  "rosetta-utc",
  "rosetta-uuid",
- "sqlitegis 0.4.0",
+ "sqlitegis",
 ]
 
 [[package]]
@@ -382,7 +382,7 @@ dependencies = [
  "rosetta-utc",
  "rosetta-uuid",
  "serde",
- "sqlitegis 0.4.0",
+ "sqlitegis",
  "validation-errors",
 ]
 
@@ -441,7 +441,7 @@ dependencies = [
  "rosetta-uuid",
  "serde",
  "serde_json",
- "sqlitegis 0.4.0",
+ "sqlitegis",
 ]
 
 [[package]]
@@ -483,15 +483,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "523e5e187fff36fcb8d1d19ccf0ca4ca43ec3d158316057f66dc6f72716bc5ec"
 dependencies = [
  "object",
-]
-
-[[package]]
-name = "arbitrary"
-version = "1.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed"
-dependencies = [
- "derive_arbitrary",
 ]
 
 [[package]]
@@ -689,6 +680,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
+name = "cfg_aliases"
+version = "0.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
+
+[[package]]
 name = "chrono"
 version = "0.4.45"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -777,7 +774,7 @@ dependencies = [
 [[package]]
 name = "connetto-client"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-rs?rev=de22871e696ab0e15244972ed3cbd7bc1a0dc17e#de22871e696ab0e15244972ed3cbd7bc1a0dc17e"
+source = "git+https://github.com/connetto-rs/connetto-rs?rev=ba9d1914af7f1c5e4b9a552bbaf021fe38cf8d90#ba9d1914af7f1c5e4b9a552bbaf021fe38cf8d90"
 dependencies = [
  "base64",
  "connetto-core",
@@ -815,7 +812,7 @@ dependencies = [
 [[package]]
 name = "connetto-core"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-rs?rev=de22871e696ab0e15244972ed3cbd7bc1a0dc17e#de22871e696ab0e15244972ed3cbd7bc1a0dc17e"
+source = "git+https://github.com/connetto-rs/connetto-rs?rev=ba9d1914af7f1c5e4b9a552bbaf021fe38cf8d90#ba9d1914af7f1c5e4b9a552bbaf021fe38cf8d90"
 dependencies = [
  "diesel",
  "futures-util",
@@ -851,6 +848,15 @@ dependencies = [
 name = "connetto-schema-source"
 version = "0.0.0"
 source = "git+https://github.com/connetto-rs/connetto-schema?rev=08d5fab09f74cf08b4ab8a2fc1b41a1be38df36d#08d5fab09f74cf08b4ab8a2fc1b41a1be38df36d"
+
+[[package]]
+name = "constant_time_eq"
+version = "0.6.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "144e7f1de087984240b7816d47f698b414979faa6f40839c5b86d6bd47db57b7"
+dependencies = [
+ "rustversion",
+]
 
 [[package]]
 name = "core-foundation"
@@ -978,17 +984,6 @@ name = "deranged"
 version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
-
-[[package]]
-name = "derive_arbitrary"
-version = "1.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1b034bd7d5f032402a2479444dcc6f74e36a03f31854d41680fb240ef682a1ac"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 3.0.10",
-]
 
 [[package]]
 name = "deunicode"
@@ -1187,7 +1182,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1963,9 +1958,9 @@ checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
 
 [[package]]
 name = "libsqlite3-sys"
-version = "0.39.1"
+version = "0.40.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "14a5f01b87b92705d07b433c06f96cbc764637d81a0bffb5734ce17cf0f9a2b3"
+checksum = "b06e69070b7e12262b0cd90832f0a7396f142a2b330181255562decf9f0c6215"
 dependencies = [
  "bindgen",
  "cc",
@@ -2080,6 +2075,18 @@ checksum = "62ab5d66e0b5838b06db54cc27d1061959725ad3ca240f26daa4a055038b4429"
 dependencies = [
  "num-traits",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "nix"
+version = "0.32.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "77730ed34f01f4990cb2ea67fec715ecebc6fab9a6396cf83c5529b13f581bdc"
+dependencies = [
+ "bitflags",
+ "cfg-if",
+ "cfg_aliases",
+ "libc",
 ]
 
 [[package]]
@@ -2219,15 +2226,15 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 [[package]]
 name = "pg2sqlite"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?rev=ddc977d6a3d9bd5842d8b2f7ca7446b7162d5f0e#ddc977d6a3d9bd5842d8b2f7ca7446b7162d5f0e"
+source = "git+https://github.com/connetto-rs/pg2sqlite?rev=71f66c153cc0793f77f65aa8c70782b02b7cce5c#71f66c153cc0793f77f65aa8c70782b02b7cce5c"
 dependencies = [
  "diesel",
  "libsqlite3-sys",
- "pg2sqlite-runtime 0.1.0 (git+https://github.com/connetto-rs/pg2sqlite?rev=ddc977d6a3d9bd5842d8b2f7ca7446b7162d5f0e)",
+ "pg2sqlite-runtime 0.1.0 (git+https://github.com/connetto-rs/pg2sqlite?rev=71f66c153cc0793f77f65aa8c70782b02b7cce5c)",
  "recursive",
  "sql-traits",
  "sql-values 0.8.0",
- "sqlitegis 0.3.2",
+ "sqlitegis",
  "sqlparser",
  "sqlparser-plpgsql",
  "sqlstate",
@@ -2238,7 +2245,7 @@ dependencies = [
 [[package]]
 name = "pg2sqlite-runtime"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#ddc977d6a3d9bd5842d8b2f7ca7446b7162d5f0e"
+source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#71f66c153cc0793f77f65aa8c70782b02b7cce5c"
 dependencies = [
  "diesel",
  "diesel-dynamic-schema",
@@ -2248,7 +2255,7 @@ dependencies = [
 [[package]]
 name = "pg2sqlite-runtime"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?rev=ddc977d6a3d9bd5842d8b2f7ca7446b7162d5f0e#ddc977d6a3d9bd5842d8b2f7ca7446b7162d5f0e"
+source = "git+https://github.com/connetto-rs/pg2sqlite?rev=71f66c153cc0793f77f65aa8c70782b02b7cce5c#71f66c153cc0793f77f65aa8c70782b02b7cce5c"
 dependencies = [
  "diesel",
  "diesel-dynamic-schema",
@@ -2402,7 +2409,7 @@ dependencies = [
  "diesel",
  "diesel-builders",
  "rosetta-uuid",
- "sqlitegis 0.4.0",
+ "sqlitegis",
  "thiserror 2.0.21",
  "validation-errors",
 ]
@@ -2627,7 +2634,7 @@ dependencies = [
 [[package]]
 name = "rls2fga"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/rls2fga?branch=main#8f955b7c89c16a40f5912d6e6128bab4fb60dfdc"
+source = "git+https://github.com/connetto-rs/rls2fga?branch=main#3c97ee115163ca1a83f5ad2b05a5f62bdef10aa4"
 dependencies = [
  "rls2fga-types",
  "serde",
@@ -2643,7 +2650,7 @@ dependencies = [
 [[package]]
 name = "rls2fga-types"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/rls2fga?branch=main#8f955b7c89c16a40f5912d6e6128bab4fb60dfdc"
+source = "git+https://github.com/connetto-rs/rls2fga?branch=main#3c97ee115163ca1a83f5ad2b05a5f62bdef10aa4"
 dependencies = [
  "serde",
  "sql-values 0.8.0",
@@ -2833,7 +2840,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2889,7 +2896,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3154,7 +3161,7 @@ dependencies = [
 [[package]]
 name = "sql-traits"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/sql-traits?branch=main#d38950aa91ee01a555c405db4545f29781adae0b"
+source = "git+https://github.com/connetto-rs/sql-traits?branch=main#d8b9726431f3bee992c9cd0672cb0c62d4e7fcee"
 dependencies = [
  "geometric-traits",
  "once_cell",
@@ -3206,9 +3213,9 @@ dependencies = [
 
 [[package]]
 name = "sqlcipher-src"
-version = "419.0.6+sqlcipher-4.19.0-sqlite-3.53.4-libtomcrypt-1.18.2"
+version = "420.0.0+sqlcipher-4.20.0-sqlite-3.54.1-libtomcrypt-1.18.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ab732d48ebf2a1449e94d071b26544f99845834c75c3c210e927ace097b49aa4"
+checksum = "fd6b5280ed2593d07b2816ec531821c15c306903bcca224716f1fbcc2bbfedfe"
 
 [[package]]
 name = "sqlippy"
@@ -3253,25 +3260,9 @@ dependencies = [
 
 [[package]]
 name = "sqlitegis"
-version = "0.3.2"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d13a9c8905e065520444d753dc0dd5b0a4404ae34cd8aa46595ac007d53927fe"
-dependencies = [
- "diesel",
- "geo",
- "geographiclib-rs",
- "geozero",
- "libsqlite3-sys",
- "serde_json",
- "sqlite-wasm-rs",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "sqlitegis"
-version = "0.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "94d5f8e3283b60471ffc56346e06371e8f17533abd19740af0f596e911e383e3"
+checksum = "86364d185ed238e9b80e025c4e1f5931fe6eda7b8d297d16e63faf4295b4382e"
 dependencies = [
  "diesel",
  "geo",
@@ -3794,6 +3785,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "typed-path"
+version = "0.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9ce898823d8cd0f028662d2f349694b1af0a5cc9be83f1d213a00d3147445e1e"
+
+[[package]]
 name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4010,7 +4007,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4254,6 +4251,20 @@ name = "zeroize"
 version = "1.9.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "85ccff8a4805aba1eaa4cd4afcd49f7557dd2cf5fd79ffc37f8959466effc5aa"
+dependencies = [
+ "zeroize_derive",
+]
+
+[[package]]
+name = "zeroize_derive"
+version = "1.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3c50655cbb0fe3fc43170059e702f1ce5e19b84cec58dc87b037a09935c2f328"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
 
 [[package]]
 name = "zerotrie"
@@ -4290,14 +4301,20 @@ dependencies = [
 
 [[package]]
 name = "zip"
-version = "4.6.1"
+version = "9.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "caa8cd6af31c3b31c6631b8f483848b91589021b28fffe50adada48d4f4d2ed1"
+checksum = "07db37dec4a7c468df4723fba4cadb4822d1d0f10dbea367100b6a6881b2a9c9"
 dependencies = [
- "arbitrary",
+ "constant_time_eq",
  "crc32fast",
+ "getrandom 0.4.3",
  "indexmap",
+ "libc",
  "memchr",
+ "nix",
+ "typed-path",
+ "windows-sys 0.61.2",
+ "zeroize",
 ]
 
 [[package]]

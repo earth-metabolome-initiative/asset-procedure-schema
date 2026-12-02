@@ -87,7 +87,7 @@ rosetta-utc = { version = "0.3.0", features = [
 serde = { version = "1.0", features = ["derive"] }
 serde_json = { version = "1.0" }
 validation-errors = { version = "0.3.0" }
-sqlitegis = { version = "0.4.0", features = ["diesel-postgres", "serde"] }
+sqlitegis = { version = "0.4.1", features = ["diesel-postgres", "serde"] }
 diesel = { version = "2.4.0", features = ["serde_json", "64-column-tables"] }
 diesel-builders = { version = "0.3.0", features = [
   "postgres",
