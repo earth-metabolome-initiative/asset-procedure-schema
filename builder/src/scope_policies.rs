@@ -15,6 +15,15 @@ use sqlparser::dialect::PostgreSqlDialect;
 
 const SLICE: &str = "sql/zz-scope-policies/up.sql";
 
+/// Keeps policy names within PostgreSQL's identifier limit.
+fn policy_prefix(table: &str) -> &str {
+    let mut end = table.len().min(63 - "_delegated_consent".len());
+    while !table.is_char_boundary(end) {
+        end -= 1;
+    }
+    &table[..end]
+}
+
 /// Collects source slices without the generated policies.
 fn sources(directory: &Path, destination: &Path, paths: &mut Vec<PathBuf>) -> io::Result<()> {
     for entry in fs::read_dir(directory)? {
@@ -61,33 +70,34 @@ pub(crate) fn update(root: &Path, write: bool) -> io::Result<()> {
     tables.sort_unstable();
     let mut policies = String::new();
     for table in tables {
+        let prefix = policy_prefix(table);
         if !policies.is_empty() {
             policies.push('\n');
         }
         write!(
             policies,
-            "CREATE POLICY {table}_bot_block ON {table} AS RESTRICTIVE FOR ALL TO bot_installation, delegated
+            "CREATE POLICY {prefix}_bot_block ON {table} AS RESTRICTIVE FOR ALL TO bot_installation, delegated
   USING ((SELECT authz.app_unblocked()))
   WITH CHECK ((SELECT authz.app_unblocked()));
 
-CREATE POLICY {table}_delegated_consent ON {table} AS RESTRICTIVE FOR ALL TO delegated
+CREATE POLICY {prefix}_delegated_consent ON {table} AS RESTRICTIVE FOR ALL TO delegated
   USING ((SELECT authz.has_live_consent()))
   WITH CHECK ((SELECT authz.has_live_consent()));
 
-CREATE POLICY {table}_bot_read ON {table} AS RESTRICTIVE FOR SELECT TO bot_installation, delegated
+CREATE POLICY {prefix}_bot_read ON {table} AS RESTRICTIVE FOR SELECT TO bot_installation, delegated
   USING ((SELECT authz.list_allows('{table}', 'read'::authz.list_verb)));
 
-CREATE POLICY {table}_bot_insert ON {table} AS RESTRICTIVE FOR INSERT TO bot_installation, delegated
+CREATE POLICY {prefix}_bot_insert ON {table} AS RESTRICTIVE FOR INSERT TO bot_installation, delegated
   WITH CHECK ((SELECT authz.list_allows('{table}', 'insert'::authz.list_verb))
     AND (SELECT authz.list_allows('{table}', 'read'::authz.list_verb)));
 
-CREATE POLICY {table}_bot_update ON {table} AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
+CREATE POLICY {prefix}_bot_update ON {table} AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
   USING ((SELECT authz.list_allows('{table}', 'update'::authz.list_verb))
     AND (SELECT authz.list_allows('{table}', 'read'::authz.list_verb)))
   WITH CHECK ((SELECT authz.list_allows('{table}', 'update'::authz.list_verb))
     AND (SELECT authz.list_allows('{table}', 'read'::authz.list_verb)));
 
-CREATE POLICY {table}_bot_delete ON {table} AS RESTRICTIVE FOR DELETE TO bot_installation, delegated
+CREATE POLICY {prefix}_bot_delete ON {table} AS RESTRICTIVE FOR DELETE TO bot_installation, delegated
   USING ((SELECT authz.list_allows('{table}', 'delete'::authz.list_verb))
     AND (SELECT authz.list_allows('{table}', 'read'::authz.list_verb)));
 "
@@ -110,5 +120,24 @@ CREATE POLICY {table}_bot_delete ON {table} AS RESTRICTIVE FOR DELETE TO bot_ins
                 "scope policies are stale. Run cargo run --release --locked -p builder -- --write-scope-policies from builder/",
             ))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::policy_prefix;
+
+    #[test]
+    fn policy_identifiers_fit_postgres() {
+        for table in [
+            "procedures",
+            "commercial_personal_protective_equipment_models",
+            "commercial_personal_protective_equipment_modèles",
+        ] {
+            let prefix = policy_prefix(table);
+            assert!(prefix.len() + "_delegated_consent".len() <= 63);
+            assert!(table.starts_with(prefix));
+        }
+        assert_eq!(policy_prefix("procedures"), "procedures");
     }
 }
