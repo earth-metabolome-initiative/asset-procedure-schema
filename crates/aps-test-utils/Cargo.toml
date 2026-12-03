@@ -9,7 +9,7 @@ pg2sqlite = { git = "https://github.com/connetto-rs/pg2sqlite", rev = "eb4c8c1b7
   "diesel",
   "sqlitegis",
 ] }
-connetto-schema-lint = { git = "https://github.com/connetto-rs/connetto-schema", rev = "02f0e75af939e52bb02a8a110566b8b4362d4d67" }
+connetto-schema-lint = { git = "https://github.com/connetto-rs/connetto-schema", rev = "fb0fae41ded4a7f239dd9176fd6f5ef2a29e21e7" }
 sqlitegis = { workspace = true, features = ["diesel-sqlite", "bundled-sqlite"] }
 serde.workspace = true
 serde_json.workspace = true

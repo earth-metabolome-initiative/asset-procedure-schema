@@ -191,8 +191,7 @@ fn generate_table_kind_export(
 ///
 /// # Errors
 ///
-/// Returns an error after generation when SQLippy reports a finding or
-/// rls2fga grades a clause below confidence A or diverges.
+/// Returns an error after generation when SQLippy reports a finding.
 pub fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut tracker = TimeTracker::new("APS Generation");
 
@@ -206,19 +205,7 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
     for finding in &findings {
         eprintln!("{finding}\n");
     }
-    let grading = schema.grading();
-    for note in grading.notes() {
-        eprintln!("rls2fga [{}] {}: {note}\n", note.severity(), note.subject());
-    }
-    let verdict = (!findings.is_empty() || !grading.is_empty()).then(|| {
-        format!(
-            "{} SQLippy findings, {} sub-A votes, {} sub-A table summaries, {} rls2fga divergences",
-            findings.len(),
-            grading.sub_a_votes.len(),
-            grading.sub_a_table_summaries.len(),
-            grading.divergences.len()
-        )
-    });
+    let verdict = (!findings.is_empty()).then(|| format!("{} SQLippy findings", findings.len()));
     tracker.add_completed_task(validation_task);
     let db = schema.database;
 

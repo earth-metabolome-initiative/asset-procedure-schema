@@ -3,13 +3,12 @@
 
 use std::{collections::HashSet, path::Path, time::Duration};
 
-use connetto_schema_lint::translation::{Grading, grade, registry, translator};
 use sql_traits::{
     prelude::ParserDB,
-    traits::{ColumnLike, DatabaseLike, FunctionLike, TableLike},
+    traits::{ColumnLike, DatabaseLike, TableLike},
 };
 use sqlippy::prelude::{Constrainer, Error};
-use sqlparser::{ast::FunctionSecurity, dialect::PostgreSqlDialect};
+use sqlparser::dialect::PostgreSqlDialect;
 
 use crate::shape::named;
 
@@ -101,61 +100,7 @@ impl Schema {
         sql_procedure_rules::register_procedure_constraints(&mut constrainer);
         constrainer.diagnostics(&self.database)
     }
-
-    /// How `rls2fga` grades the model it builds under connetto-schema's
-    /// requests, every list empty when each clause translates at confidence
-    /// A and the model answers as `PostgreSQL` does. The set-returning
-    /// `SECURITY DEFINER` helpers of the `public` schema join
-    /// connetto-schema's `authz` helpers, so the policies calling them
-    /// translate through their bodies.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `rls2fga` cannot plan the model at all.
-    #[must_use]
-    pub fn grading(&self) -> Grading {
-        let mut registry = registry(&self.database);
-        for (table, column) in OPTIONAL_REFERENCES {
-            registry.register_attribute_column(*table, *column);
-        }
-        for table in self.database.tables() {
-            if self.connetto_tables.contains(table.table_name()) {
-                continue;
-            }
-            for column in table.columns(&self.database).expect("the APS columns resolve") {
-                if column.column_name() == "archived" || column.column_name().ends_with("_archived")
-                {
-                    registry.register_attribute_column(table.table_name(), column.column_name());
-                }
-            }
-        }
-        registry.declare_helpers(
-            self.database
-                .functions()
-                .filter(|function| {
-                    function.target_name().schema().is_none_or(|schema| schema == "public")
-                        && function.returns_set()
-                        && function.security_mode() == FunctionSecurity::Definer
-                })
-                .map(|function| format!("public.{}", function.name())),
-        );
-        let translator = translator(connetto_schema_lint::requests(), registry);
-        grade(&translator, &self.database).expect("rls2fga plans the model")
-    }
 }
-
-/// Optional references whose policies admit a missing reference with
-/// `IS NULL` and otherwise require access to the referenced row.
-const OPTIONAL_REFERENCES: &[(&str, &str)] = &[
-    ("asset_models", "parent_model_id"),
-    ("asset_model_ancestors", "parent_model_id"),
-    ("procedure_templates", "previous_version_id"),
-    ("procedures", "parent_procedure_id"),
-    ("procedures", "parent_template_id"),
-    ("procedures", "performed_by_id"),
-    ("procedure_assets", "asset_id"),
-    ("procedure_assets", "parent_procedure_id"),
-];
 
 /// Tables whose rows an organization may share with another, so that a row of
 /// another organization may reference them, each with the reason. They and
