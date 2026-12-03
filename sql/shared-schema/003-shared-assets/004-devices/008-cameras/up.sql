@@ -28,7 +28,7 @@ CREATE TABLE camera_models (
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 INSERT INTO table_names (id) VALUES ('camera_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -88,8 +88,8 @@ CREATE TABLE commercial_camera_models (
     -- Archive state of the row named by `camera_model_id`.
     camera_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (camera_model_namespace_id, camera_model_id, camera_model_archived) REFERENCES camera_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (camera_model_namespace_id, camera_model_id, camera_model_archived) REFERENCES camera_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON commercial_camera_models (camera_model_namespace_id, camera_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_camera_models');
@@ -150,8 +150,8 @@ CREATE TABLE commercial_camera_lots (
     -- Archive state of the row named by `commercial_camera_model_id`.
     commercial_camera_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (commercial_camera_model_namespace_id, commercial_camera_model_id, commercial_camera_model_archived) REFERENCES commercial_camera_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (commercial_camera_model_namespace_id, commercial_camera_model_id, commercial_camera_model_archived) REFERENCES commercial_camera_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON commercial_camera_lots (commercial_camera_model_namespace_id, commercial_camera_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_camera_lots');
@@ -212,8 +212,8 @@ CREATE TABLE cameras (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `commercial_camera_lot_id`.
     commercial_camera_lot_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (commercial_camera_lot_namespace_id, commercial_camera_lot_id, commercial_camera_lot_archived) REFERENCES commercial_camera_lots (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (commercial_camera_lot_namespace_id, commercial_camera_lot_id, commercial_camera_lot_archived) REFERENCES commercial_camera_lots (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON cameras (commercial_camera_lot_namespace_id, commercial_camera_lot_id);
 INSERT INTO table_names (id) VALUES ('cameras');

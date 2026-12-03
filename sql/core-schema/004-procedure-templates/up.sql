@@ -52,8 +52,8 @@ CREATE TABLE procedure_templates (
     -- Archive state of the row named by `previous_version_id`.
     previous_version_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (previous_version_namespace_id, previous_version_id, previous_version_archived) REFERENCES procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, kind, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (previous_version_namespace_id, previous_version_id, previous_version_archived) REFERENCES procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, kind, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON procedure_templates (previous_version_namespace_id, previous_version_id);
 CREATE INDEX ON procedure_templates (state_id);
@@ -120,7 +120,7 @@ CREATE TABLE procedure_template_slots (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `asset_model_id`.
     asset_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (asset_model_namespace_id, asset_model_id, asset_model_archived) REFERENCES asset_models (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (asset_model_namespace_id, asset_model_id, asset_model_archived) REFERENCES asset_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON procedure_template_slots (asset_model_namespace_id, asset_model_id);
@@ -178,7 +178,7 @@ CREATE TABLE procedure_template_steps (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `child_template_id`.
     child_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (child_template_namespace_id, child_template_id, child_template_archived) REFERENCES procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (child_template_namespace_id, child_template_id, child_template_archived) REFERENCES procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON procedure_template_steps (child_template_namespace_id, child_template_id);

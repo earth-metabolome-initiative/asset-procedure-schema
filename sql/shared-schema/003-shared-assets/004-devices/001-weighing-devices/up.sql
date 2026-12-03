@@ -28,7 +28,7 @@ CREATE TABLE weighing_device_models (
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 INSERT INTO table_names (id) VALUES ('weighing_device_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -88,8 +88,8 @@ CREATE TABLE commercial_weighing_device_models (
     -- Archive state of the row named by `weighing_device_model_id`.
     weighing_device_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (weighing_device_model_namespace_id, weighing_device_model_id, weighing_device_model_archived) REFERENCES weighing_device_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (weighing_device_model_namespace_id, weighing_device_model_id, weighing_device_model_archived) REFERENCES weighing_device_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON commercial_weighing_device_models (weighing_device_model_namespace_id, weighing_device_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_weighing_device_models');
@@ -149,8 +149,8 @@ CREATE TABLE commercial_weighing_device_lots (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `commercial_weighing_device_model_id`.
     commercial_weighing_device_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (commercial_weighing_device_model_namespace_id, commercial_weighing_device_model_id, commercial_weighing_device_model_archived) REFERENCES commercial_weighing_device_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (commercial_weighing_device_model_namespace_id, commercial_weighing_device_model_id, commercial_weighing_device_model_archived) REFERENCES commercial_weighing_device_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON commercial_weighing_device_lots (commercial_weighing_device_model_namespace_id, commercial_weighing_device_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_weighing_device_lots');
@@ -211,8 +211,8 @@ CREATE TABLE weighing_devices (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `weighing_device_model_id`.
     weighing_device_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (weighing_device_model_namespace_id, weighing_device_model_id, weighing_device_model_archived) REFERENCES weighing_device_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (weighing_device_model_namespace_id, weighing_device_model_id, weighing_device_model_archived) REFERENCES weighing_device_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON weighing_devices (weighing_device_model_namespace_id, weighing_device_model_id);
 INSERT INTO table_names (id) VALUES ('weighing_devices');

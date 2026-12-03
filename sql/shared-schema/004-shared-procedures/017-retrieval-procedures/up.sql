@@ -56,9 +56,9 @@ CREATE TABLE retrieval_procedure_templates (
     -- Archive state of the row named by `retrieved_asset_model_id`.
     retrieved_asset_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (retrieved_from_model_namespace_id, retrieved_from_model_id, retrieved_from_model_archived) REFERENCES container_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (retrieved_asset_model_namespace_id, retrieved_asset_model_id, retrieved_asset_model_archived) REFERENCES physical_asset_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (retrieved_from_model_namespace_id, retrieved_from_model_id, retrieved_from_model_archived) REFERENCES container_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (retrieved_asset_model_namespace_id, retrieved_asset_model_id, retrieved_asset_model_archived) REFERENCES physical_asset_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON retrieval_procedure_templates (retrieved_asset_model_namespace_id, retrieved_asset_model_id);
 CREATE INDEX ON retrieval_procedure_templates (retrieved_from_model_namespace_id, retrieved_from_model_id, retrieved_asset_model_namespace_id, retrieved_asset_model_id);
@@ -145,8 +145,8 @@ CREATE TABLE retrieval_procedures (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `retrieval_procedure_template_id`.
     retrieval_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (retrieval_procedure_template_namespace_id, retrieval_procedure_template_id, retrieval_procedure_template_archived) REFERENCES retrieval_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (retrieval_procedure_template_namespace_id, retrieval_procedure_template_id, retrieval_procedure_template_archived) REFERENCES retrieval_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON retrieval_procedures (retrieval_procedure_template_namespace_id, retrieval_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('retrieval_procedures');

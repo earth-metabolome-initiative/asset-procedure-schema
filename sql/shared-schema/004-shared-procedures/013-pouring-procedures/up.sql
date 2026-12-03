@@ -109,12 +109,12 @@ CREATE TABLE pouring_procedure_templates (
     -- Archive state of the row named by `source_sample_model_id`.
     source_sample_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (measured_with_model_namespace_id, measured_with_model_id, measured_with_model_archived) REFERENCES volume_measuring_device_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (poured_from_model_namespace_id, poured_from_model_id, poured_from_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (poured_into_model_namespace_id, poured_into_model_id, poured_into_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (poured_sample_model_namespace_id, poured_sample_model_id, poured_sample_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (source_sample_model_namespace_id, source_sample_model_id, source_sample_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (measured_with_model_namespace_id, measured_with_model_id, measured_with_model_archived) REFERENCES volume_measuring_device_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (poured_from_model_namespace_id, poured_from_model_id, poured_from_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (poured_into_model_namespace_id, poured_into_model_id, poured_into_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (poured_sample_model_namespace_id, poured_sample_model_id, poured_sample_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (source_sample_model_namespace_id, source_sample_model_id, source_sample_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON pouring_procedure_templates (measured_with_model_namespace_id, measured_with_model_id);
 CREATE INDEX ON pouring_procedure_templates (poured_from_model_namespace_id, poured_from_model_id);
@@ -225,8 +225,8 @@ CREATE TABLE pouring_procedures (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `pouring_procedure_template_id`.
     pouring_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (pouring_procedure_template_namespace_id, pouring_procedure_template_id, pouring_procedure_template_archived) REFERENCES pouring_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (pouring_procedure_template_namespace_id, pouring_procedure_template_id, pouring_procedure_template_archived) REFERENCES pouring_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON pouring_procedures (pouring_procedure_template_namespace_id, pouring_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('pouring_procedures');

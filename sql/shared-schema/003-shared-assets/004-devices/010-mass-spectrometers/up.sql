@@ -28,7 +28,7 @@ CREATE TABLE mass_spectrometer_models (
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 INSERT INTO table_names (id) VALUES ('mass_spectrometer_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -88,8 +88,8 @@ CREATE TABLE commercial_mass_spectrometer_models (
     -- Archive state of the row named by `mass_spectrometer_model_id`.
     mass_spectrometer_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (mass_spectrometer_model_namespace_id, mass_spectrometer_model_id, mass_spectrometer_model_archived) REFERENCES mass_spectrometer_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (mass_spectrometer_model_namespace_id, mass_spectrometer_model_id, mass_spectrometer_model_archived) REFERENCES mass_spectrometer_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON commercial_mass_spectrometer_models (mass_spectrometer_model_namespace_id, mass_spectrometer_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_mass_spectrometer_models');
@@ -150,8 +150,8 @@ CREATE TABLE commercial_mass_spectrometer_lots (
     -- Archive state of the row named by `commercial_mass_spectrometer_model_id`.
     commercial_mass_spectrometer_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (commercial_mass_spectrometer_model_namespace_id, commercial_mass_spectrometer_model_id, commercial_mass_spectrometer_model_archived) REFERENCES commercial_mass_spectrometer_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (commercial_mass_spectrometer_model_namespace_id, commercial_mass_spectrometer_model_id, commercial_mass_spectrometer_model_archived) REFERENCES commercial_mass_spectrometer_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON commercial_mass_spectrometer_lots (commercial_mass_spectrometer_model_namespace_id, commercial_mass_spectrometer_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_mass_spectrometer_lots');
@@ -212,8 +212,8 @@ CREATE TABLE mass_spectrometers (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `commercial_mass_spectrometer_lot_id`.
     commercial_mass_spectrometer_lot_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (commercial_mass_spectrometer_lot_namespace_id, commercial_mass_spectrometer_lot_id, commercial_mass_spectrometer_lot_archived) REFERENCES commercial_mass_spectrometer_lots (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (commercial_mass_spectrometer_lot_namespace_id, commercial_mass_spectrometer_lot_id, commercial_mass_spectrometer_lot_archived) REFERENCES commercial_mass_spectrometer_lots (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON mass_spectrometers (commercial_mass_spectrometer_lot_namespace_id, commercial_mass_spectrometer_lot_id);
 INSERT INTO table_names (id) VALUES ('mass_spectrometers');

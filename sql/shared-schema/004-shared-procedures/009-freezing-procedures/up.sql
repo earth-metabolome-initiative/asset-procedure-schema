@@ -61,9 +61,9 @@ CREATE TABLE freezing_procedure_templates (
     -- Archive state of the row named by `frozen_container_model_id`.
     frozen_container_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (frozen_with_model_namespace_id, frozen_with_model_id, frozen_with_model_archived) REFERENCES freezer_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (frozen_container_model_namespace_id, frozen_container_model_id, frozen_container_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (frozen_with_model_namespace_id, frozen_with_model_id, frozen_with_model_archived) REFERENCES freezer_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (frozen_container_model_namespace_id, frozen_container_model_id, frozen_container_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON freezing_procedure_templates (frozen_container_model_namespace_id, frozen_container_model_id);
 CREATE INDEX ON freezing_procedure_templates (frozen_with_model_namespace_id, frozen_with_model_id);
@@ -170,8 +170,8 @@ CREATE TABLE freezing_procedures (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `freezing_procedure_template_id`.
     freezing_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (freezing_procedure_template_namespace_id, freezing_procedure_template_id, freezing_procedure_template_archived) REFERENCES freezing_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (freezing_procedure_template_namespace_id, freezing_procedure_template_id, freezing_procedure_template_archived) REFERENCES freezing_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON freezing_procedures (freezing_procedure_template_namespace_id, freezing_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('freezing_procedures');

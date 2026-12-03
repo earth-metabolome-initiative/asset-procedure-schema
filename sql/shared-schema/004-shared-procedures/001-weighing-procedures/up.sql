@@ -53,9 +53,9 @@ CREATE TABLE weighing_procedure_templates (
     -- Archive state of the row named by `weighed_with_model_id`.
     weighed_with_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (weighed_asset_model_namespace_id, weighed_asset_model_id, weighed_asset_model_archived) REFERENCES physical_asset_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (weighed_with_model_namespace_id, weighed_with_model_id, weighed_with_model_archived) REFERENCES weighing_device_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (weighed_asset_model_namespace_id, weighed_asset_model_id, weighed_asset_model_archived) REFERENCES physical_asset_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (weighed_with_model_namespace_id, weighed_with_model_id, weighed_with_model_archived) REFERENCES weighing_device_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON weighing_procedure_templates (weighed_asset_model_namespace_id, weighed_asset_model_id);
 CREATE INDEX ON weighing_procedure_templates (weighed_with_model_namespace_id, weighed_with_model_id);
@@ -150,8 +150,8 @@ CREATE TABLE weighing_procedures (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `weighing_procedure_template_id`.
     weighing_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id, weighing_procedure_template_archived) REFERENCES weighing_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id, weighing_procedure_template_archived) REFERENCES weighing_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON weighing_procedures (weighing_procedure_template_namespace_id, weighing_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('weighing_procedures');

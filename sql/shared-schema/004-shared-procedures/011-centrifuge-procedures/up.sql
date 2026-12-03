@@ -65,9 +65,9 @@ CREATE TABLE centrifuge_procedure_templates (
     -- Archive state of the row named by `centrifuged_container_model_id`.
     centrifuged_container_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (centrifuged_with_model_namespace_id, centrifuged_with_model_id, centrifuged_with_model_archived) REFERENCES centrifuge_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (centrifuged_container_model_namespace_id, centrifuged_container_model_id, centrifuged_container_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (centrifuged_with_model_namespace_id, centrifuged_with_model_id, centrifuged_with_model_archived) REFERENCES centrifuge_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (centrifuged_container_model_namespace_id, centrifuged_container_model_id, centrifuged_container_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON centrifuge_procedure_templates (centrifuged_container_model_namespace_id, centrifuged_container_model_id);
 CREATE INDEX ON centrifuge_procedure_templates (centrifuged_with_model_namespace_id, centrifuged_with_model_id);
@@ -174,8 +174,8 @@ CREATE TABLE centrifuge_procedures (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `centrifuge_procedure_template_id`.
     centrifuge_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (centrifuge_procedure_template_namespace_id, centrifuge_procedure_template_id, centrifuge_procedure_template_archived) REFERENCES centrifuge_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (centrifuge_procedure_template_namespace_id, centrifuge_procedure_template_id, centrifuge_procedure_template_archived) REFERENCES centrifuge_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON centrifuge_procedures (centrifuge_procedure_template_namespace_id, centrifuge_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('centrifuge_procedures');

@@ -61,10 +61,10 @@ CREATE TABLE harvesting_procedure_templates (
     -- Archive state of the row named by `source_family_model_id`.
     source_family_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_archived) REFERENCES sample_source_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (sample_model_namespace_id, sample_model_id, sample_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (source_family_model_namespace_id, source_family_model_id, source_family_model_archived) REFERENCES sample_source_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_archived) REFERENCES sample_source_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (sample_model_namespace_id, sample_model_id, sample_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (source_family_model_namespace_id, source_family_model_id, source_family_model_archived) REFERENCES sample_source_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON harvesting_procedure_templates (sample_model_namespace_id, sample_model_id, source_family_model_namespace_id, source_family_model_id);
 CREATE INDEX ON harvesting_procedure_templates (sample_source_model_namespace_id, sample_source_model_id, source_family_model_namespace_id, source_family_model_id);
@@ -153,8 +153,8 @@ CREATE TABLE harvesting_procedures (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `harvesting_procedure_template_id`.
     harvesting_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (harvesting_procedure_template_namespace_id, harvesting_procedure_template_id, harvesting_procedure_template_archived) REFERENCES harvesting_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (harvesting_procedure_template_namespace_id, harvesting_procedure_template_id, harvesting_procedure_template_archived) REFERENCES harvesting_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON harvesting_procedures (harvesting_procedure_template_namespace_id, harvesting_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('harvesting_procedures');

@@ -109,12 +109,12 @@ CREATE TABLE supernatant_procedure_templates (
     -- Archive state of the row named by `source_sample_model_id`.
     source_sample_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (stratified_source_model_namespace_id, stratified_source_model_id, stratified_source_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (supernatant_destination_model_namespace_id, supernatant_destination_model_id, supernatant_destination_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (supernatant_model_namespace_id, supernatant_model_id, supernatant_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (transferred_with_model_namespace_id, transferred_with_model_id, transferred_with_model_archived) REFERENCES volume_measuring_device_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (source_sample_model_namespace_id, source_sample_model_id, source_sample_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (stratified_source_model_namespace_id, stratified_source_model_id, stratified_source_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (supernatant_destination_model_namespace_id, supernatant_destination_model_id, supernatant_destination_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (supernatant_model_namespace_id, supernatant_model_id, supernatant_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (transferred_with_model_namespace_id, transferred_with_model_id, transferred_with_model_archived) REFERENCES volume_measuring_device_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (source_sample_model_namespace_id, source_sample_model_id, source_sample_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON supernatant_procedure_templates (stratified_source_model_namespace_id, stratified_source_model_id);
 CREATE INDEX ON supernatant_procedure_templates (supernatant_destination_model_namespace_id, supernatant_destination_model_id);
@@ -225,8 +225,8 @@ CREATE TABLE supernatant_procedures (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `supernatant_procedure_template_id`.
     supernatant_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (supernatant_procedure_template_namespace_id, supernatant_procedure_template_id, supernatant_procedure_template_archived) REFERENCES supernatant_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (supernatant_procedure_template_namespace_id, supernatant_procedure_template_id, supernatant_procedure_template_archived) REFERENCES supernatant_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON supernatant_procedures (supernatant_procedure_template_namespace_id, supernatant_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('supernatant_procedures');

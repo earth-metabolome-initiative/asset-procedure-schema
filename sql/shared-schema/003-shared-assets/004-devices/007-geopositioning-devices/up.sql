@@ -28,7 +28,7 @@ CREATE TABLE geopositioning_device_models (
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 INSERT INTO table_names (id) VALUES ('geopositioning_device_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -88,8 +88,8 @@ CREATE TABLE commercial_geopositioning_device_models (
     -- Archive state of the row named by `geopositioning_device_model_id`.
     geopositioning_device_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (geopositioning_device_model_namespace_id, geopositioning_device_model_id, geopositioning_device_model_archived) REFERENCES geopositioning_device_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (geopositioning_device_model_namespace_id, geopositioning_device_model_id, geopositioning_device_model_archived) REFERENCES geopositioning_device_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON commercial_geopositioning_device_models (geopositioning_device_model_namespace_id, geopositioning_device_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_geopositioning_device_models');
@@ -150,8 +150,8 @@ CREATE TABLE commercial_geopositioning_device_lots (
     -- Archive state of the row named by `commercial_geopositioning_device_model_id`.
     commercial_geopositioning_device_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (commercial_geopositioning_device_model_namespace_id, commercial_geopositioning_device_model_id, commercial_geopositioning_device_model_archived) REFERENCES commercial_geopositioning_device_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (commercial_geopositioning_device_model_namespace_id, commercial_geopositioning_device_model_id, commercial_geopositioning_device_model_archived) REFERENCES commercial_geopositioning_device_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON commercial_geopositioning_device_lots (commercial_geopositioning_device_model_namespace_id, commercial_geopositioning_device_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_geopositioning_device_lots');
@@ -212,8 +212,8 @@ CREATE TABLE geopositioning_devices (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `commercial_geopositioning_device_lot_id`.
     commercial_geopositioning_device_lot_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (commercial_geopositioning_device_lot_namespace_id, commercial_geopositioning_device_lot_id, commercial_geopositioning_device_lot_archived) REFERENCES commercial_geopositioning_device_lots (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (commercial_geopositioning_device_lot_namespace_id, commercial_geopositioning_device_lot_id, commercial_geopositioning_device_lot_archived) REFERENCES commercial_geopositioning_device_lots (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON geopositioning_devices (commercial_geopositioning_device_lot_namespace_id, commercial_geopositioning_device_lot_id);
 INSERT INTO table_names (id) VALUES ('geopositioning_devices');

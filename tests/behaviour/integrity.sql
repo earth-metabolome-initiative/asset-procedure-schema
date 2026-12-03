@@ -136,19 +136,19 @@ SELECT throws_ok($statement$SELECT pg_temp.new_model('a7000000-0000-7000-8000-00
   '42501', NULL, 'a model cannot specialise a model of another organization');
 
 SELECT throws_ok($statement$UPDATE resources SET archived_at = now() WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'a7000000-0000-7000-8000-000000000001';
-    SELECT pg_temp.new_asset('b7000000-0000-7000-8000-000000000045', 'archived model', 'a7000000-0000-7000-8000-000000000001')$statement$,
+    SELECT pg_temp.new_asset('b7000000-0000-7000-8000-000000000045', 'archived model', 'a7000000-0000-7000-8000-000000000001'); SET CONSTRAINTS ALL IMMEDIATE$statement$,
   '23503', NULL, 'an asset cannot instantiate an archived model');
 
 SELECT throws_ok($statement$SELECT pg_temp.create_ownable('b7000000-0000-7000-8000-000000000091');
     UPDATE resources SET archived_at = now() WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '50000000-0000-7000-8000-000000000001';
     INSERT INTO brands (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name)
       VALUES ('30000000-0000-7000-8000-000000000001', 'b7000000-0000-7000-8000-000000000091', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
-        '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'brands', 'archived project write')$statement$,
+        '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'brands', 'archived project write'); SET CONSTRAINTS ALL IMMEDIATE$statement$,
   '23503', NULL, 'a brand below an archived project cannot be inserted');
 SELECT throws_ok($statement$SELECT pg_temp.new_template('c7000000-0000-7000-8000-000000000090', 'archive reference');
     UPDATE resources SET archived_at = now() WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'a7000000-0000-7000-8000-000000000002';
     SELECT pg_temp.new_slot('d7000000-0000-7000-8000-000000000090', 'c7000000-0000-7000-8000-000000000090',
-      'archived model', 'a7000000-0000-7000-8000-000000000002', 'input', 0, 1)$statement$,
+      'archived model', 'a7000000-0000-7000-8000-000000000002', 'input', 0, 1); SET CONSTRAINTS ALL IMMEDIATE$statement$,
   '23503', NULL, 'a slot cannot reference an archived model');
 
 SELECT throws_ok($statement$SELECT pg_temp.create_ownable('c7000000-0000-7000-8000-000000000050');

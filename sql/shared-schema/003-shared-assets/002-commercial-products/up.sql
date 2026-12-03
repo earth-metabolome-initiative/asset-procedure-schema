@@ -30,8 +30,8 @@ CREATE TABLE commercial_products (
     -- Archive state of the row named by `brand_id`.
     brand_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (brand_namespace_id, brand_id, brand_archived) REFERENCES brands (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (brand_namespace_id, brand_id, brand_archived) REFERENCES brands (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON commercial_products (brand_namespace_id, brand_id);
 INSERT INTO table_names (id) VALUES ('commercial_products');
@@ -100,8 +100,8 @@ CREATE TABLE commercial_product_lots (
     kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'::authz.resource_kind),
     -- Archive state of the row named by `product_model_id`.
     product_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (product_model_namespace_id, product_model_id, product_model_archived) REFERENCES commercial_products (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, kind, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (product_model_namespace_id, product_model_id, product_model_archived) REFERENCES commercial_products (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, kind, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON commercial_product_lots (product_model_namespace_id, product_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_product_lots');

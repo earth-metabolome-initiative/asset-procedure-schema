@@ -105,6 +105,21 @@ SELECT is((SELECT in_use FROM container_compatibility_rules WHERE namespace_id =
 UPDATE resources SET archived_at = now() WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000073';
 SET CONSTRAINTS ALL IMMEDIATE;
 SELECT is((SELECT in_use FROM container_compatibility_rules WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000076'), FALSE, 'archiving a template leaves unused compatibility rules mutable');
+-- The run's resource row is stored before its template's, so the project archive cascades into the run before into its template.
+SELECT pg_temp.create_ownable('94000000-0000-7000-8000-000000000081');
+SELECT pg_temp.new_template('94000000-0000-7000-8000-000000000080', 'archived with its run');
+SELECT pg_temp.new_slot('94000000-0000-7000-8000-000000000082', '94000000-0000-7000-8000-000000000080', 'slot', '94000000-0000-7000-8000-000000000001', 'input', 0, 1);
+UPDATE procedure_templates SET state_id = 'published' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000080';
+INSERT INTO procedures (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id,
+    procedure_template_namespace_id, procedure_template_id, status_id, root_procedure_namespace_id, root_procedure_id, performed_by_id)
+  VALUES ('30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000081', '30000000-0000-7000-8000-000000000001',
+    '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'procedures',
+    '30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000080', 'planned', '30000000-0000-7000-8000-000000000001',
+    '94000000-0000-7000-8000-000000000081', authz.caller_id());
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($statement$UPDATE resources SET archived_at = now() WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '50000000-0000-7000-8000-000000000001'; SET CONSTRAINTS ALL IMMEDIATE$statement$, 'archiving a project archives a run written in the same transaction whatever its rows are stored in');
+SELECT is((SELECT (archived, procedure_template_archived) FROM procedures WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000081'), (TRUE, TRUE), 'the archived run copies its archived template');
 SELECT * FROM finish();
 ROLLBACK;
 RESET ROLE;

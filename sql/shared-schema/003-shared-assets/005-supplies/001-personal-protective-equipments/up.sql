@@ -28,7 +28,7 @@ CREATE TABLE personal_protective_equipment_models (
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 INSERT INTO table_names (id) VALUES ('personal_protective_equipment_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -88,8 +88,8 @@ CREATE TABLE commercial_personal_protective_equipment_models (
     -- Archive state of the row named by `personal_protective_equipment_model_id`.
     personal_protective_equipment_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id, personal_protective_equipment_model_archived) REFERENCES personal_protective_equipment_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id, personal_protective_equipment_model_archived) REFERENCES personal_protective_equipment_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON commercial_personal_protective_equipment_models (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_personal_protective_equipment_models');
@@ -149,8 +149,8 @@ CREATE TABLE commercial_personal_protective_equipment_lots (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `commercial_personal_protective_equipment_model_id`.
     commercial_personal_protective_equipment_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (commercial_personal_protective_equipment_model_namespace_id, commercial_personal_protective_equipment_model_id, commercial_personal_protective_equipment_model_archived) REFERENCES commercial_personal_protective_equipment_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (commercial_personal_protective_equipment_model_namespace_id, commercial_personal_protective_equipment_model_id, commercial_personal_protective_equipment_model_archived) REFERENCES commercial_personal_protective_equipment_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON commercial_personal_protective_equipment_lots (commercial_personal_protective_equipment_model_namespace_id, commercial_personal_protective_equipment_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_personal_protective_equipment_lots');
@@ -211,8 +211,8 @@ CREATE TABLE personal_protective_equipments (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `personal_protective_equipment_model_id`.
     personal_protective_equipment_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id, personal_protective_equipment_model_archived) REFERENCES personal_protective_equipment_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id, personal_protective_equipment_model_archived) REFERENCES personal_protective_equipment_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON personal_protective_equipments (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id);
 INSERT INTO table_names (id) VALUES ('personal_protective_equipments');

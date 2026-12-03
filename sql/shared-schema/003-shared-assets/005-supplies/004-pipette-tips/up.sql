@@ -28,7 +28,7 @@ CREATE TABLE pipette_tip_models (
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 INSERT INTO table_names (id) VALUES ('pipette_tip_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -88,8 +88,8 @@ CREATE TABLE commercial_pipette_tip_models (
     -- Archive state of the row named by `pipette_tip_model_id`.
     pipette_tip_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (pipette_tip_model_namespace_id, pipette_tip_model_id, pipette_tip_model_archived) REFERENCES pipette_tip_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (pipette_tip_model_namespace_id, pipette_tip_model_id, pipette_tip_model_archived) REFERENCES pipette_tip_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON commercial_pipette_tip_models (pipette_tip_model_namespace_id, pipette_tip_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_pipette_tip_models');
@@ -149,8 +149,8 @@ CREATE TABLE commercial_pipette_tip_lots (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `commercial_pipette_tip_model_id`.
     commercial_pipette_tip_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (commercial_pipette_tip_model_namespace_id, commercial_pipette_tip_model_id, commercial_pipette_tip_model_archived) REFERENCES commercial_pipette_tip_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (commercial_pipette_tip_model_namespace_id, commercial_pipette_tip_model_id, commercial_pipette_tip_model_archived) REFERENCES commercial_pipette_tip_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON commercial_pipette_tip_lots (commercial_pipette_tip_model_namespace_id, commercial_pipette_tip_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_pipette_tip_lots');
@@ -211,8 +211,8 @@ CREATE TABLE pipette_tips (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `pipette_tip_model_id`.
     pipette_tip_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (pipette_tip_model_namespace_id, pipette_tip_model_id, pipette_tip_model_archived) REFERENCES pipette_tip_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (pipette_tip_model_namespace_id, pipette_tip_model_id, pipette_tip_model_archived) REFERENCES pipette_tip_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON pipette_tips (pipette_tip_model_namespace_id, pipette_tip_model_id);
 INSERT INTO table_names (id) VALUES ('pipette_tips');

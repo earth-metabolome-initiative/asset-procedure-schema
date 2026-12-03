@@ -59,9 +59,9 @@ CREATE TABLE storage_procedure_templates (
     -- Archive state of the row named by `stored_asset_model_id`.
     stored_asset_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (stored_into_model_namespace_id, stored_into_model_id, stored_into_model_archived) REFERENCES container_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (stored_asset_model_namespace_id, stored_asset_model_id, stored_asset_model_archived) REFERENCES physical_asset_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (stored_into_model_namespace_id, stored_into_model_id, stored_into_model_archived) REFERENCES container_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (stored_asset_model_namespace_id, stored_asset_model_id, stored_asset_model_archived) REFERENCES physical_asset_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON storage_procedure_templates (stored_asset_model_namespace_id, stored_asset_model_id);
 CREATE INDEX ON storage_procedure_templates (stored_into_model_namespace_id, stored_into_model_id, stored_asset_model_namespace_id, stored_asset_model_id);
@@ -166,8 +166,8 @@ CREATE TABLE storage_procedures (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `storage_procedure_template_id`.
     storage_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (storage_procedure_template_namespace_id, storage_procedure_template_id, storage_procedure_template_archived) REFERENCES storage_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (storage_procedure_template_namespace_id, storage_procedure_template_id, storage_procedure_template_archived) REFERENCES storage_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON storage_procedures (storage_procedure_template_namespace_id, storage_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('storage_procedures');

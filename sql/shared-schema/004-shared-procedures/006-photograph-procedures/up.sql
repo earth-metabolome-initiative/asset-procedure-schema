@@ -69,10 +69,10 @@ CREATE TABLE photograph_procedure_templates (
     -- Archive state of the row named by `photograph_model_id`.
     photograph_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (photographed_with_model_namespace_id, photographed_with_model_id, photographed_with_model_archived) REFERENCES camera_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (photographed_asset_model_namespace_id, photographed_asset_model_id, photographed_asset_model_archived) REFERENCES physical_asset_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (photograph_model_namespace_id, photograph_model_id, photograph_model_archived) REFERENCES photograph_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (photographed_with_model_namespace_id, photographed_with_model_id, photographed_with_model_archived) REFERENCES camera_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (photographed_asset_model_namespace_id, photographed_asset_model_id, photographed_asset_model_archived) REFERENCES physical_asset_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (photograph_model_namespace_id, photograph_model_id, photograph_model_archived) REFERENCES photograph_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON photograph_procedure_templates (photograph_model_namespace_id, photograph_model_id);
 CREATE INDEX ON photograph_procedure_templates (photographed_asset_model_namespace_id, photographed_asset_model_id);
@@ -170,8 +170,8 @@ CREATE TABLE photograph_procedures (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `photograph_procedure_template_id`.
     photograph_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (photograph_procedure_template_namespace_id, photograph_procedure_template_id, photograph_procedure_template_archived) REFERENCES photograph_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (photograph_procedure_template_namespace_id, photograph_procedure_template_id, photograph_procedure_template_archived) REFERENCES photograph_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON photograph_procedures (photograph_procedure_template_namespace_id, photograph_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('photograph_procedures');

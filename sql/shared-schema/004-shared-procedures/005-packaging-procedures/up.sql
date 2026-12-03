@@ -53,9 +53,9 @@ CREATE TABLE packaging_procedure_templates (
     -- Archive state of the row named by `sample_model_id`.
     sample_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (packaged_with_model_namespace_id, packaged_with_model_id, packaged_with_model_archived) REFERENCES packaging_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (sample_model_namespace_id, sample_model_id, sample_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (packaged_with_model_namespace_id, packaged_with_model_id, packaged_with_model_archived) REFERENCES packaging_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (sample_model_namespace_id, sample_model_id, sample_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON packaging_procedure_templates (packaged_with_model_namespace_id, packaged_with_model_id);
 CREATE INDEX ON packaging_procedure_templates (sample_model_namespace_id, sample_model_id);
@@ -147,8 +147,8 @@ CREATE TABLE packaging_procedures (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `packaging_procedure_template_id`.
     packaging_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (packaging_procedure_template_namespace_id, packaging_procedure_template_id, packaging_procedure_template_archived) REFERENCES packaging_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (packaging_procedure_template_namespace_id, packaging_procedure_template_id, packaging_procedure_template_archived) REFERENCES packaging_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON packaging_procedures (packaging_procedure_template_namespace_id, packaging_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('packaging_procedures');

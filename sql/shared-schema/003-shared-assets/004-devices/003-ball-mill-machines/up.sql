@@ -28,7 +28,7 @@ CREATE TABLE ball_mill_machine_models (
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 INSERT INTO table_names (id) VALUES ('ball_mill_machine_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -88,8 +88,8 @@ CREATE TABLE commercial_ball_mill_machine_models (
     -- Archive state of the row named by `ball_mill_machine_model_id`.
     ball_mill_machine_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (ball_mill_machine_model_namespace_id, ball_mill_machine_model_id, ball_mill_machine_model_archived) REFERENCES ball_mill_machine_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (ball_mill_machine_model_namespace_id, ball_mill_machine_model_id, ball_mill_machine_model_archived) REFERENCES ball_mill_machine_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON commercial_ball_mill_machine_models (ball_mill_machine_model_namespace_id, ball_mill_machine_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_ball_mill_machine_models');
@@ -150,8 +150,8 @@ CREATE TABLE commercial_ball_mill_machine_lots (
     -- Archive state of the row named by `commercial_ball_mill_machine_model_id`.
     commercial_ball_mill_machine_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (commercial_ball_mill_machine_model_namespace_id, commercial_ball_mill_machine_model_id, commercial_ball_mill_machine_model_archived) REFERENCES commercial_ball_mill_machine_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (commercial_ball_mill_machine_model_namespace_id, commercial_ball_mill_machine_model_id, commercial_ball_mill_machine_model_archived) REFERENCES commercial_ball_mill_machine_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON commercial_ball_mill_machine_lots (commercial_ball_mill_machine_model_namespace_id, commercial_ball_mill_machine_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_ball_mill_machine_lots');
@@ -212,8 +212,8 @@ CREATE TABLE ball_mill_machines (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `commercial_ball_mill_machine_lot_id`.
     commercial_ball_mill_machine_lot_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (commercial_ball_mill_machine_lot_namespace_id, commercial_ball_mill_machine_lot_id, commercial_ball_mill_machine_lot_archived) REFERENCES commercial_ball_mill_machine_lots (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (commercial_ball_mill_machine_lot_namespace_id, commercial_ball_mill_machine_lot_id, commercial_ball_mill_machine_lot_archived) REFERENCES commercial_ball_mill_machine_lots (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON ball_mill_machines (commercial_ball_mill_machine_lot_namespace_id, commercial_ball_mill_machine_lot_id);
 INSERT INTO table_names (id) VALUES ('ball_mill_machines');
