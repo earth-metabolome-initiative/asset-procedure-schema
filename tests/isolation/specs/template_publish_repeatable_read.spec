@@ -29,7 +29,7 @@ setup
 }
 
 session publisher
-setup { SET statement_timeout = '20s'; SET app.user_id = '10000000-0000-7000-8000-000000000001'; SET ROLE app; }
+setup { SET statement_timeout = '20s'; SET app.user_id = '10000000-0000-7000-8000-000000000001'; SET ROLE authenticated; }
 step begin_repeatable { BEGIN ISOLATION LEVEL REPEATABLE READ; }
 step publish { UPDATE procedure_templates SET state_id = 'published' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'c0000000-0000-7000-8000-000000000001'; }
 step finish { ROLLBACK; }

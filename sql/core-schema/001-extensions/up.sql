@@ -3,5 +3,5 @@
 -- The version is the one whose function signatures the grant below names.
 CREATE SCHEMA postgis;
 CREATE EXTENSION postgis SCHEMA postgis VERSION '3.7.0';
-GRANT USAGE ON SCHEMA postgis TO app;
-GRANT EXECUTE ON FUNCTION postgis.geography(postgis.geography, integer, boolean) TO app;
+GRANT USAGE ON SCHEMA postgis TO authenticated, bot_installation, delegated;
+GRANT EXECUTE ON FUNCTION postgis.geography(postgis.geography, integer, boolean) TO authenticated, bot_installation, delegated;

@@ -3,7 +3,7 @@ SET search_path = public, postgis, test_tools;
 BEGIN;
 \ir ../fixture.sql
 SELECT no_plan();
-SELECT ok(NOT has_function_privilege('app', 'guard_asset()', 'EXECUTE'), 'N4 app cannot execute an asset guard');
+SELECT ok(NOT has_function_privilege('authenticated', 'guard_asset()', 'EXECUTE'), 'N4 authenticated cannot execute an asset guard');
 SELECT pg_temp.new_model('a7100000-0000-7000-8000-000000000001', 'physical model', NULL, 'physical_asset_models');
 INSERT INTO physical_asset_models (namespace_id, id, organization_namespace_id, organization_id) VALUES ('30000000-0000-7000-8000-000000000001', 'a7100000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001');
 SELECT pg_temp.new_template('c7100000-0000-7000-8000-000000000001', 'bounded number');
@@ -21,12 +21,12 @@ SAVEPOINT missing_model;
 SELECT throws_ok($statement$SELECT pg_temp.new_model('a7100000-0000-7000-8000-000000000002', 'missing physical model', NULL, 'physical_asset_models'); SET CONSTRAINTS ALL IMMEDIATE$statement$, '23503', 'a7100000-0000-7000-8000-000000000002 names a table extending physical_asset_models but has no row there', 'N18 physical model requires its named row');
 ROLLBACK TO missing_model;
 SET CONSTRAINTS ALL DEFERRED;
-SELECT throws_ok($$DELETE FROM physical_asset_models WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'a7100000-0000-7000-8000-000000000001'$$, '42501', 'permission denied for table physical_asset_models', 'app cannot delete a physical model subtype');
+SELECT throws_ok($$DELETE FROM physical_asset_models WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'a7100000-0000-7000-8000-000000000001'$$, '42501', 'permission denied for table physical_asset_models', 'authenticated cannot delete a physical model subtype');
 RESET ROLE;
 SAVEPOINT deleted_model;
 SELECT throws_ok($statement$DELETE FROM physical_asset_models WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'a7100000-0000-7000-8000-000000000001'; SET CONSTRAINTS ALL IMMEDIATE$statement$, '23503', 'a7100000-0000-7000-8000-000000000001 names a table extending physical_asset_models but has no row there', 'N18 physical model keeps its named row');
 ROLLBACK TO deleted_model;
-SET LOCAL ROLE app;
+SET LOCAL ROLE authenticated;
 SET CONSTRAINTS ALL DEFERRED;
 SELECT throws_ok($statement$SELECT pg_temp.new_asset('b7100000-0000-7000-8000-000000000001', 'wrong instance', 'a7100000-0000-7000-8000-000000000001');$statement$, '23514', 'asset b7100000-0000-7000-8000-000000000001 does not name its model instance table', 'N19 physical model cannot instantiate a plain asset');
 SAVEPOINT missing_asset;
@@ -51,7 +51,7 @@ SELECT lives_ok($statement$
 DELETE FROM physical_asset_models WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'a7100000-0000-7000-8000-000000000001';
 INSERT INTO physical_asset_models (namespace_id, id, organization_namespace_id, organization_id) VALUES ('30000000-0000-7000-8000-000000000001', 'a7100000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001');
 SET CONSTRAINTS ALL IMMEDIATE$statement$, 'N18 subtype deleted then restored survives commit');
-SET LOCAL ROLE app;
+SET LOCAL ROLE authenticated;
 SET CONSTRAINTS ALL DEFERRED;
 SELECT throws_ok($statement$
 SELECT pg_temp.new_template('c7100000-0000-7000-8000-000000000002', 'typed weighing', 'weighing_procedure_templates');

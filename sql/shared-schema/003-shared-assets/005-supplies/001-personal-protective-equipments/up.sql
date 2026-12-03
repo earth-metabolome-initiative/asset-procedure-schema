@@ -56,7 +56,7 @@ END;
 $$;
 ALTER FUNCTION require_personal_protective_equipment_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_personal_protective_equipment_models_row() FROM PUBLIC;
-REVOKE ALL ON personal_protective_equipment_models FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON personal_protective_equipment_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON personal_protective_equipment_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER personal_protective_equipment_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'personal_protective_equipment_models')
@@ -118,7 +118,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_personal_protective_equipment_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_personal_protective_equipment_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_personal_protective_equipment_models FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON commercial_personal_protective_equipment_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_personal_protective_equipment_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_personal_protective_equipment_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_personal_protective_equipment_models')
@@ -181,7 +181,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_personal_protective_equipment_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_personal_protective_equipment_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_personal_protective_equipment_lots FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON commercial_personal_protective_equipment_lots FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_personal_protective_equipment_lots TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_personal_protective_equipment_lots_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_personal_protective_equipment_lots')
@@ -243,7 +243,7 @@ END;
 $$;
 ALTER FUNCTION require_personal_protective_equipments_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_personal_protective_equipments_row() FROM PUBLIC;
-REVOKE ALL ON personal_protective_equipments FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON personal_protective_equipments FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON personal_protective_equipments TO aps_writer;
 CREATE CONSTRAINT TRIGGER personal_protective_equipments_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'personal_protective_equipments')
@@ -251,67 +251,67 @@ CREATE CONSTRAINT TRIGGER personal_protective_equipments_row AFTER INSERT ON ass
 CREATE CONSTRAINT TRIGGER personal_protective_equipments_kept AFTER DELETE ON personal_protective_equipments
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_personal_protective_equipments_row();
 
-GRANT SELECT, INSERT ON personal_protective_equipment_models TO app;
+GRANT SELECT, INSERT ON personal_protective_equipment_models TO authenticated, bot_installation, delegated;
 ALTER TABLE personal_protective_equipment_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE personal_protective_equipment_models FORCE ROW LEVEL SECURITY;
-CREATE POLICY personal_protective_equipment_models_select ON personal_protective_equipment_models FOR SELECT TO app
+CREATE POLICY personal_protective_equipment_models_select ON personal_protective_equipment_models FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY personal_protective_equipment_models_insert ON personal_protective_equipment_models FOR INSERT TO app
+CREATE POLICY personal_protective_equipment_models_insert ON personal_protective_equipment_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY personal_protective_equipment_models_archived_insert ON personal_protective_equipment_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY personal_protective_equipment_models_archived_insert ON personal_protective_equipment_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
-CREATE POLICY personal_protective_equipment_models_blocked_select ON personal_protective_equipment_models AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY personal_protective_equipment_models_blocked_select ON personal_protective_equipment_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY personal_protective_equipment_models_blocked_insert ON personal_protective_equipment_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY personal_protective_equipment_models_blocked_insert ON personal_protective_equipment_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON commercial_personal_protective_equipment_models TO app;
+GRANT SELECT, INSERT ON commercial_personal_protective_equipment_models TO authenticated, bot_installation, delegated;
 ALTER TABLE commercial_personal_protective_equipment_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_personal_protective_equipment_models FORCE ROW LEVEL SECURITY;
-CREATE POLICY commercial_personal_protective_equipment_models_select ON commercial_personal_protective_equipment_models FOR SELECT TO app
+CREATE POLICY commercial_personal_protective_equipment_models_select ON commercial_personal_protective_equipment_models FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_personal_protective_equipment_models_insert ON commercial_personal_protective_equipment_models FOR INSERT TO app
+CREATE POLICY commercial_personal_protective_equipment_models_insert ON commercial_personal_protective_equipment_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_personal_protective_equipment_models_archived_insert ON commercial_personal_protective_equipment_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_personal_protective_equipment_models_archived_insert ON commercial_personal_protective_equipment_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT personal_protective_equipment_model_archived);
-CREATE POLICY commercial_personal_protective_equipment_models_blocked_select ON commercial_personal_protective_equipment_models AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY commercial_personal_protective_equipment_models_blocked_select ON commercial_personal_protective_equipment_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY commercial_personal_protective_equipment_models_blocked_insert ON commercial_personal_protective_equipment_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_personal_protective_equipment_models_blocked_insert ON commercial_personal_protective_equipment_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON commercial_personal_protective_equipment_lots TO app;
+GRANT SELECT, INSERT ON commercial_personal_protective_equipment_lots TO authenticated, bot_installation, delegated;
 ALTER TABLE commercial_personal_protective_equipment_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_personal_protective_equipment_lots FORCE ROW LEVEL SECURITY;
-CREATE POLICY commercial_personal_protective_equipment_lots_select ON commercial_personal_protective_equipment_lots FOR SELECT TO app
+CREATE POLICY commercial_personal_protective_equipment_lots_select ON commercial_personal_protective_equipment_lots FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_personal_protective_equipment_lots_insert ON commercial_personal_protective_equipment_lots FOR INSERT TO app
+CREATE POLICY commercial_personal_protective_equipment_lots_insert ON commercial_personal_protective_equipment_lots FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (commercial_personal_protective_equipment_model_namespace_id, commercial_personal_protective_equipment_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_personal_protective_equipment_lots_archived_insert ON commercial_personal_protective_equipment_lots AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_personal_protective_equipment_lots_archived_insert ON commercial_personal_protective_equipment_lots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT commercial_personal_protective_equipment_model_archived);
-CREATE POLICY commercial_personal_protective_equipment_lots_blocked_select ON commercial_personal_protective_equipment_lots AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY commercial_personal_protective_equipment_lots_blocked_select ON commercial_personal_protective_equipment_lots AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY commercial_personal_protective_equipment_lots_blocked_insert ON commercial_personal_protective_equipment_lots AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_personal_protective_equipment_lots_blocked_insert ON commercial_personal_protective_equipment_lots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON personal_protective_equipments TO app;
+GRANT SELECT, INSERT ON personal_protective_equipments TO authenticated, bot_installation, delegated;
 ALTER TABLE personal_protective_equipments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE personal_protective_equipments FORCE ROW LEVEL SECURITY;
-CREATE POLICY personal_protective_equipments_select ON personal_protective_equipments FOR SELECT TO app
+CREATE POLICY personal_protective_equipments_select ON personal_protective_equipments FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY personal_protective_equipments_insert ON personal_protective_equipments FOR INSERT TO app
+CREATE POLICY personal_protective_equipments_insert ON personal_protective_equipments FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY personal_protective_equipments_archived_insert ON personal_protective_equipments AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY personal_protective_equipments_archived_insert ON personal_protective_equipments AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT personal_protective_equipment_model_archived);
-CREATE POLICY personal_protective_equipments_blocked_select ON personal_protective_equipments AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY personal_protective_equipments_blocked_select ON personal_protective_equipments AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY personal_protective_equipments_blocked_insert ON personal_protective_equipments AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY personal_protective_equipments_blocked_insert ON personal_protective_equipments AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

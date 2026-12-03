@@ -104,19 +104,19 @@ CREATE CONSTRAINT TRIGGER retrieval_procedure_templates_row AFTER INSERT ON proc
 CREATE CONSTRAINT TRIGGER retrieval_procedure_templates_kept AFTER DELETE ON retrieval_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_retrieval_procedure_templates_row();
 
-REVOKE ALL ON retrieval_procedure_templates FROM PUBLIC, app, identity_writer;
-GRANT SELECT, INSERT ON retrieval_procedure_templates TO app;
+REVOKE ALL ON retrieval_procedure_templates FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+GRANT SELECT, INSERT ON retrieval_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE retrieval_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE retrieval_procedure_templates FORCE ROW LEVEL SECURITY;
-CREATE POLICY retrieval_procedure_templates_select ON retrieval_procedure_templates FOR SELECT TO app
+CREATE POLICY retrieval_procedure_templates_select ON retrieval_procedure_templates FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY retrieval_procedure_templates_insert ON retrieval_procedure_templates FOR INSERT TO app
+CREATE POLICY retrieval_procedure_templates_insert ON retrieval_procedure_templates FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (retrieved_from_model_namespace_id, retrieved_from_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (retrieved_asset_model_namespace_id, retrieved_asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY retrieval_procedure_templates_archived_insert ON retrieval_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY retrieval_procedure_templates_archived_insert ON retrieval_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT retrieved_from_model_archived AND NOT retrieved_asset_model_archived);
-CREATE POLICY retrieval_procedure_templates_blocked_select ON retrieval_procedure_templates AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY retrieval_procedure_templates_blocked_select ON retrieval_procedure_templates AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY retrieval_procedure_templates_blocked_insert ON retrieval_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY retrieval_procedure_templates_blocked_insert ON retrieval_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Recorded execution of a retrieval template.
@@ -173,7 +173,7 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON retrieval_procedures FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON retrieval_procedures FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT UPDATE (status_id) ON retrieval_procedures TO aps_writer;
 ALTER FUNCTION copy_retrieval_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_retrieval_procedures_status() FROM PUBLIC;
@@ -226,18 +226,18 @@ REVOKE EXECUTE ON FUNCTION initialize_retrieval_procedures_status() FROM PUBLIC;
 CREATE TRIGGER retrieval_procedures_status_initialize BEFORE INSERT ON retrieval_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_retrieval_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, retrieval_procedure_template_namespace_id, retrieval_procedure_template_id, archived, retrieval_procedure_template_archived) ON retrieval_procedures TO app;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, retrieval_procedure_template_namespace_id, retrieval_procedure_template_id, archived, retrieval_procedure_template_archived) ON retrieval_procedures TO authenticated, bot_installation, delegated;
 ALTER TABLE retrieval_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE retrieval_procedures FORCE ROW LEVEL SECURITY;
-CREATE POLICY retrieval_procedures_select ON retrieval_procedures FOR SELECT TO app
+CREATE POLICY retrieval_procedures_select ON retrieval_procedures FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY retrieval_procedures_insert ON retrieval_procedures FOR INSERT TO app
+CREATE POLICY retrieval_procedures_insert ON retrieval_procedures FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (retrieval_procedure_template_namespace_id, retrieval_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY retrieval_procedures_archived_insert ON retrieval_procedures AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY retrieval_procedures_archived_insert ON retrieval_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT retrieval_procedure_template_archived);
-CREATE POLICY retrieval_procedures_blocked_select ON retrieval_procedures AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY retrieval_procedures_blocked_select ON retrieval_procedures AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY retrieval_procedures_blocked_insert ON retrieval_procedures AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY retrieval_procedures_blocked_insert ON retrieval_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

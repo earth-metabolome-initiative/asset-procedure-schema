@@ -31,11 +31,11 @@ SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
 SELECT ok((SELECT in_use FROM container_compatibility_rules WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '8c000000-0000-7000-8000-000000000001'), 'placement freezes the compatibility rule');
 
-SELECT throws_ok($$UPDATE procedures SET organization_namespace_id = organization_namespace_id, organization_id = organization_id WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'fc000000-0000-7000-8000-000000000001'$$, '42501', NULL, 'app cannot update organization metadata');
-SELECT throws_ok($$UPDATE procedures SET project_namespace_id = project_namespace_id, project_id = project_id WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'fc000000-0000-7000-8000-000000000001'$$, '42501', NULL, 'app cannot update project metadata');
-SELECT throws_ok($$UPDATE procedure_templates SET archived = TRUE WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'cc000000-0000-7000-8000-000000000001'$$, '42501', NULL, 'app cannot update archive metadata');
-SELECT throws_ok($$UPDATE container_compatibility_rules SET contained_asset_model_archived = TRUE WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '8c000000-0000-7000-8000-000000000001'$$, '42501', NULL, 'app cannot update reference archive metadata');
-SELECT throws_ok($$UPDATE procedure_templates SET kind = DEFAULT WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'cc000000-0000-7000-8000-000000000001'$$, '42501', NULL, 'app cannot update resource kind metadata');
+SELECT throws_ok($$UPDATE procedures SET organization_namespace_id = organization_namespace_id, organization_id = organization_id WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'fc000000-0000-7000-8000-000000000001'$$, '42501', NULL, 'authenticated cannot update organization metadata');
+SELECT throws_ok($$UPDATE procedures SET project_namespace_id = project_namespace_id, project_id = project_id WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'fc000000-0000-7000-8000-000000000001'$$, '42501', NULL, 'authenticated cannot update project metadata');
+SELECT throws_ok($$UPDATE procedure_templates SET archived = TRUE WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'cc000000-0000-7000-8000-000000000001'$$, '42501', NULL, 'authenticated cannot update archive metadata');
+SELECT throws_ok($$UPDATE container_compatibility_rules SET contained_asset_model_archived = TRUE WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '8c000000-0000-7000-8000-000000000001'$$, '42501', NULL, 'authenticated cannot update reference archive metadata');
+SELECT throws_ok($$UPDATE procedure_templates SET kind = DEFAULT WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'cc000000-0000-7000-8000-000000000001'$$, '42501', NULL, 'authenticated cannot update resource kind metadata');
 
 SAVEPOINT archive_project;
 SELECT lives_ok($$UPDATE resources SET archived_at = now() WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '50000000-0000-7000-8000-000000000001'; SET CONSTRAINTS ALL IMMEDIATE$$, 'project archival cascades through frozen business rows');
@@ -71,9 +71,9 @@ INSERT INTO container_models (namespace_id, id, organization_namespace_id, organ
 VALUES ('30000000-0000-7000-8000-000000000001', 'ac000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001');
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
-SELECT throws_ok($$DELETE FROM container_models WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'ac000000-0000-7000-8000-000000000003'$$, '42501', NULL, 'app cannot delete a leaf subtype directly');
-SELECT throws_ok($$DELETE FROM physical_asset_models WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'ac000000-0000-7000-8000-000000000003'$$, '42501', NULL, 'app cannot delete an intermediate subtype directly');
-SELECT throws_ok($$DELETE FROM asset_models WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'ac000000-0000-7000-8000-000000000003'$$, '42501', NULL, 'app cannot delete a base subtype directly');
+SELECT throws_ok($$DELETE FROM container_models WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'ac000000-0000-7000-8000-000000000003'$$, '42501', NULL, 'authenticated cannot delete a leaf subtype directly');
+SELECT throws_ok($$DELETE FROM physical_asset_models WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'ac000000-0000-7000-8000-000000000003'$$, '42501', NULL, 'authenticated cannot delete an intermediate subtype directly');
+SELECT throws_ok($$DELETE FROM asset_models WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'ac000000-0000-7000-8000-000000000003'$$, '42501', NULL, 'authenticated cannot delete a base subtype directly');
 SELECT lives_ok($$DELETE FROM resources WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'ac000000-0000-7000-8000-000000000003'; SET CONSTRAINTS ALL IMMEDIATE$$, 'resource admin deletes the complete model chain');
 RESET ROLE;
 SELECT is_empty($$
@@ -82,7 +82,7 @@ SELECT is_empty($$
   UNION ALL SELECT id FROM physical_asset_models WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'ac000000-0000-7000-8000-000000000003'
   UNION ALL SELECT id FROM container_models WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'ac000000-0000-7000-8000-000000000003'
 $$, 'resource deletion leaves no model subtype rows');
-SET ROLE app;
+SET ROLE authenticated;
 SET CONSTRAINTS ALL DEFERRED;
 
 SELECT pg_temp.new_template('cc000000-0000-7000-8000-000000000020', 'cascade child');
@@ -109,7 +109,7 @@ SET CONSTRAINTS ALL DEFERRED;
 SAVEPOINT writer_step_deletion;
 RESET ROLE;
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
-SET ROLE app;
+SET ROLE authenticated;
 SELECT is_empty($$DELETE FROM resources WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'cc000000-0000-7000-8000-000000000021' RETURNING id$$, 'template writer cannot delete its resource');
 SELECT results_eq($$DELETE FROM procedure_template_steps WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'ec000000-0000-7000-8000-000000000021' RETURNING id$$, $$VALUES ('ec000000-0000-7000-8000-000000000021'::uuid)$$, 'writer can delete a draft step before deferred checks');
 SELECT throws_ok($$SET CONSTRAINTS ALL IMMEDIATE$$, '23503', NULL, 'step deletion with an edge fails the deferred check');
@@ -118,7 +118,7 @@ SELECT lives_ok($$SET CONSTRAINTS ALL IMMEDIATE$$, 'step deletion passes deferre
 ROLLBACK TO writer_step_deletion;
 RESET ROLE;
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
-SET ROLE app;
+SET ROLE authenticated;
 SET CONSTRAINTS ALL DEFERRED;
 
 SELECT is((SELECT count(*) FROM procedure_template_step_edges WHERE parent_template_namespace_id = '30000000-0000-7000-8000-000000000001' AND parent_template_id = 'cc000000-0000-7000-8000-000000000021'), 1::bigint, 'template owns an edge before deletion');
@@ -135,7 +135,7 @@ SELECT is_empty($$SELECT step_id FROM procedure_template_slot_bindings WHERE par
 SELECT is_empty($$SELECT step_id FROM procedure_template_step_parameters WHERE parent_template_namespace_id = '30000000-0000-7000-8000-000000000001' AND parent_template_id = 'cc000000-0000-7000-8000-000000000021'$$, 'template deletion removes its step parameters');
 SELECT results_eq($$SELECT id FROM procedure_templates WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'cc000000-0000-7000-8000-000000000020'$$, $$VALUES ('cc000000-0000-7000-8000-000000000020'::uuid)$$, 'template deletion preserves its child template');
 SELECT results_eq($$SELECT id FROM procedure_template_parameters WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '7c000000-0000-7000-8000-000000000020'$$, $$VALUES ('7c000000-0000-7000-8000-000000000020'::uuid)$$, 'template deletion preserves the child parameter definition');
-SET ROLE app;
+SET ROLE authenticated;
 SET CONSTRAINTS ALL DEFERRED;
 SELECT pg_temp.new_template('cc000000-0000-7000-8000-000000000022', 'disposal cascade', 'disposal_procedure_templates');
 SELECT pg_temp.new_slot('dc000000-0000-7000-8000-000000000022', 'cc000000-0000-7000-8000-000000000022', 'disposed item', 'ac000000-0000-7000-8000-000000000001', 'consumed', 1, 1);
@@ -151,14 +151,14 @@ SELECT throws_ok($$
 $$, '23503', NULL, 'slot organization must match its template before deferred checks');
 RESET ROLE;
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
-SET ROLE app;
+SET ROLE authenticated;
 SELECT throws_ok($$
   DELETE FROM procedure_template_slots WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'dc000000-0000-7000-8000-000000000022';
   SET CONSTRAINTS ALL IMMEDIATE
 $$, '23503', NULL, 'writer cannot leave a typed template without its named slot');
 RESET ROLE;
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
-SET ROLE app;
+SET ROLE authenticated;
 SELECT lives_ok($$
   DELETE FROM resources WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'cc000000-0000-7000-8000-000000000022';
   SET CONSTRAINTS ALL IMMEDIATE
@@ -170,6 +170,6 @@ SELECT is_empty($$
   UNION ALL SELECT id FROM disposal_procedure_templates WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'cc000000-0000-7000-8000-000000000022'
   UNION ALL SELECT id FROM procedure_template_slots WHERE procedure_template_namespace_id = '30000000-0000-7000-8000-000000000001' AND procedure_template_id = 'cc000000-0000-7000-8000-000000000022'
 $$, 'typed template deletion leaves no resource, subtype or slot');
-SET ROLE app;
+SET ROLE authenticated;
 SELECT * FROM finish();
 ROLLBACK;

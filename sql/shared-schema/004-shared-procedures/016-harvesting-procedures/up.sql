@@ -112,19 +112,19 @@ CREATE CONSTRAINT TRIGGER harvesting_procedure_templates_row AFTER INSERT ON pro
 CREATE CONSTRAINT TRIGGER harvesting_procedure_templates_kept AFTER DELETE ON harvesting_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_harvesting_procedure_templates_row();
 
-REVOKE ALL ON harvesting_procedure_templates FROM PUBLIC, app, identity_writer;
-GRANT SELECT, INSERT ON harvesting_procedure_templates TO app;
+REVOKE ALL ON harvesting_procedure_templates FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+GRANT SELECT, INSERT ON harvesting_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE harvesting_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE harvesting_procedure_templates FORCE ROW LEVEL SECURITY;
-CREATE POLICY harvesting_procedure_templates_select ON harvesting_procedure_templates FOR SELECT TO app
+CREATE POLICY harvesting_procedure_templates_select ON harvesting_procedure_templates FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY harvesting_procedure_templates_insert ON harvesting_procedure_templates FOR INSERT TO app
+CREATE POLICY harvesting_procedure_templates_insert ON harvesting_procedure_templates FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (sample_source_model_namespace_id, sample_source_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (sample_model_namespace_id, sample_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (source_family_model_namespace_id, source_family_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY harvesting_procedure_templates_archived_insert ON harvesting_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY harvesting_procedure_templates_archived_insert ON harvesting_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT sample_source_model_archived AND NOT sample_model_archived AND NOT source_family_model_archived);
-CREATE POLICY harvesting_procedure_templates_blocked_select ON harvesting_procedure_templates AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY harvesting_procedure_templates_blocked_select ON harvesting_procedure_templates AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY harvesting_procedure_templates_blocked_insert ON harvesting_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY harvesting_procedure_templates_blocked_insert ON harvesting_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Recorded execution of a harvesting template.
@@ -181,7 +181,7 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON harvesting_procedures FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON harvesting_procedures FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT UPDATE (status_id) ON harvesting_procedures TO aps_writer;
 ALTER FUNCTION copy_harvesting_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_harvesting_procedures_status() FROM PUBLIC;
@@ -234,18 +234,18 @@ REVOKE EXECUTE ON FUNCTION initialize_harvesting_procedures_status() FROM PUBLIC
 CREATE TRIGGER harvesting_procedures_status_initialize BEFORE INSERT ON harvesting_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_harvesting_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, harvesting_procedure_template_namespace_id, harvesting_procedure_template_id, archived, harvesting_procedure_template_archived) ON harvesting_procedures TO app;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, harvesting_procedure_template_namespace_id, harvesting_procedure_template_id, archived, harvesting_procedure_template_archived) ON harvesting_procedures TO authenticated, bot_installation, delegated;
 ALTER TABLE harvesting_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE harvesting_procedures FORCE ROW LEVEL SECURITY;
-CREATE POLICY harvesting_procedures_select ON harvesting_procedures FOR SELECT TO app
+CREATE POLICY harvesting_procedures_select ON harvesting_procedures FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY harvesting_procedures_insert ON harvesting_procedures FOR INSERT TO app
+CREATE POLICY harvesting_procedures_insert ON harvesting_procedures FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (harvesting_procedure_template_namespace_id, harvesting_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY harvesting_procedures_archived_insert ON harvesting_procedures AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY harvesting_procedures_archived_insert ON harvesting_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT harvesting_procedure_template_archived);
-CREATE POLICY harvesting_procedures_blocked_select ON harvesting_procedures AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY harvesting_procedures_blocked_select ON harvesting_procedures AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY harvesting_procedures_blocked_insert ON harvesting_procedures AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY harvesting_procedures_blocked_insert ON harvesting_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

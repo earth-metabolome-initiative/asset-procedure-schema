@@ -124,7 +124,7 @@ RELEASE SAVEPOINT photograph_delete;
 
 RESET ROLE;
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
-SET ROLE app;
+SET ROLE authenticated;
 INSERT INTO organizations (namespace_id, id, created_by_id) VALUES ('30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', authz.caller_id());
 INSERT INTO resources (namespace_id, id, kind, organization_namespace_id, organization_id)
   VALUES ('30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', 'organization', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002');
@@ -144,7 +144,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
 RESET ROLE;
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
-SET ROLE app;
+SET ROLE authenticated;
 SELECT throws_ok($statement$INSERT INTO container_compatibility_rules (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, container_model_namespace_id, container_model_id, contained_asset_model_namespace_id, contained_asset_model_id) VALUES ('30000000-0000-7000-8000-000000000001', '70000000-0000-7000-8000-000000000025', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'container_compatibility_rules', '30000000-0000-7000-8000-000000000001', '70000000-0000-7000-8000-000000000005', '30000000-0000-7000-8000-000000000002', '70000000-0000-7000-8000-000000000090')$statement$, '42501', NULL, 'compatibility rule refuses another organization model');
 
 RESET ROLE;

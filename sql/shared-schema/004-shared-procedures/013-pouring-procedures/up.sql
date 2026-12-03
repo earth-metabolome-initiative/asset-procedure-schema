@@ -173,26 +173,26 @@ CREATE CONSTRAINT TRIGGER pouring_procedure_templates_row AFTER INSERT ON proced
 CREATE CONSTRAINT TRIGGER pouring_procedure_templates_kept AFTER DELETE ON pouring_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_pouring_procedure_templates_row();
 
-REVOKE ALL ON pouring_procedure_templates FROM PUBLIC, app, identity_writer;
-GRANT SELECT, INSERT, UPDATE (volume_l, volume_l_tolerance_percentage) ON pouring_procedure_templates TO app;
+REVOKE ALL ON pouring_procedure_templates FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+GRANT SELECT, INSERT, UPDATE (volume_l, volume_l_tolerance_percentage) ON pouring_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE pouring_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pouring_procedure_templates FORCE ROW LEVEL SECURITY;
-CREATE POLICY pouring_procedure_templates_select ON pouring_procedure_templates FOR SELECT TO app
+CREATE POLICY pouring_procedure_templates_select ON pouring_procedure_templates FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY pouring_procedure_templates_insert ON pouring_procedure_templates FOR INSERT TO app
+CREATE POLICY pouring_procedure_templates_insert ON pouring_procedure_templates FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (measured_with_model_namespace_id, measured_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (poured_from_model_namespace_id, poured_from_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (poured_into_model_namespace_id, poured_into_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (poured_sample_model_namespace_id, poured_sample_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (source_sample_model_namespace_id, source_sample_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY pouring_procedure_templates_update ON pouring_procedure_templates FOR UPDATE TO app
+CREATE POLICY pouring_procedure_templates_update ON pouring_procedure_templates FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (poured_into_model_namespace_id, poured_into_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY pouring_procedure_templates_archived_insert ON pouring_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY pouring_procedure_templates_archived_insert ON pouring_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT measured_with_model_archived AND NOT poured_from_model_archived AND NOT poured_into_model_archived AND NOT poured_sample_model_archived AND NOT source_sample_model_archived);
-CREATE POLICY pouring_procedure_templates_archived_update ON pouring_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY pouring_procedure_templates_archived_update ON pouring_procedure_templates AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY pouring_procedure_templates_blocked_select ON pouring_procedure_templates AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY pouring_procedure_templates_blocked_select ON pouring_procedure_templates AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY pouring_procedure_templates_blocked_insert ON pouring_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY pouring_procedure_templates_blocked_insert ON pouring_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY pouring_procedure_templates_blocked_update ON pouring_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY pouring_procedure_templates_blocked_update ON pouring_procedure_templates AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
@@ -254,7 +254,7 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON pouring_procedures FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON pouring_procedures FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT UPDATE (status_id) ON pouring_procedures TO aps_writer;
 ALTER FUNCTION copy_pouring_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_pouring_procedures_status() FROM PUBLIC;
@@ -307,20 +307,20 @@ REVOKE EXECUTE ON FUNCTION initialize_pouring_procedures_status() FROM PUBLIC;
 CREATE TRIGGER pouring_procedures_status_initialize BEFORE INSERT ON pouring_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_pouring_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, pouring_procedure_template_namespace_id, pouring_procedure_template_id, volume_l, archived, pouring_procedure_template_archived), UPDATE (volume_l) ON pouring_procedures TO app;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, pouring_procedure_template_namespace_id, pouring_procedure_template_id, volume_l, archived, pouring_procedure_template_archived), UPDATE (volume_l) ON pouring_procedures TO authenticated, bot_installation, delegated;
 ALTER TABLE pouring_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pouring_procedures FORCE ROW LEVEL SECURITY;
-CREATE POLICY pouring_procedures_select ON pouring_procedures FOR SELECT TO app
+CREATE POLICY pouring_procedures_select ON pouring_procedures FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY pouring_procedures_insert ON pouring_procedures FOR INSERT TO app
+CREATE POLICY pouring_procedures_insert ON pouring_procedures FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (pouring_procedure_template_namespace_id, pouring_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY pouring_procedures_archived_insert ON pouring_procedures AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY pouring_procedures_archived_insert ON pouring_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT pouring_procedure_template_archived);
-CREATE POLICY pouring_procedures_blocked_select ON pouring_procedures AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY pouring_procedures_blocked_select ON pouring_procedures AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY pouring_procedures_blocked_insert ON pouring_procedures AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY pouring_procedures_blocked_insert ON pouring_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY pouring_procedures_blocked_update ON pouring_procedures AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY pouring_procedures_blocked_update ON pouring_procedures AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
@@ -333,10 +333,10 @@ CREATE TRIGGER pouring_procedures_audit AFTER INSERT OR DELETE ON pouring_proced
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
 CREATE TRIGGER pouring_procedures_update_audit AFTER UPDATE ON pouring_procedures
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
-CREATE POLICY pouring_procedures_update ON pouring_procedures FOR UPDATE TO app
+CREATE POLICY pouring_procedures_update ON pouring_procedures FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY pouring_procedures_archived_update ON pouring_procedures AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY pouring_procedures_archived_update ON pouring_procedures AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
 
 CREATE INDEX ON public.pouring_procedure_templates (source_sample_model_namespace_id, source_sample_model_id);

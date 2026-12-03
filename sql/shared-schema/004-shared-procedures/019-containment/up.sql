@@ -217,10 +217,10 @@ CREATE INDEX ON move_exits (removal_binding_namespace_id, removal_binding_id);
 CREATE INDEX ON move_exits (container_namespace_id, container_id);
 CREATE INDEX ON move_exits (removal_procedure_namespace_id, removal_procedure_id);
 INSERT INTO table_names (id) VALUES ('move_exits');
-REVOKE ALL ON asset_moves, container_occupancies, move_exits FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON asset_moves, container_occupancies, move_exits FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT, INSERT, UPDATE, DELETE ON asset_moves TO aps_writer;
 GRANT SELECT, INSERT ON container_occupancies, move_exits TO aps_writer;
-REVOKE ALL ON asset_move_kinds FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON asset_move_kinds FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON asset_move_kinds TO aps_writer;
 
 -- Lists the assets whose enclosures the caller reads, those of the caller's
@@ -241,7 +241,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 $$;
 ALTER FUNCTION enclosing_assets() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION enclosing_assets() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION enclosing_assets() TO app;
+GRANT EXECUTE ON FUNCTION enclosing_assets() TO authenticated, bot_installation, delegated;
 
 -- Lists the bindings of the placements whose exits the caller reads through
 -- the enclosures of the assets placed, outside the organizations blocking the
@@ -254,7 +254,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 $$;
 ALTER FUNCTION enclosing_placements() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION enclosing_placements() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION enclosing_placements() TO app;
+GRANT EXECUTE ON FUNCTION enclosing_placements() TO authenticated, bot_installation, delegated;
 
 -- When the asset of a completed placement left its container, ignoring the
 -- removal `ignored_procedure_id`, or infinity while it is there.
@@ -668,30 +668,30 @@ CREATE CONSTRAINT TRIGGER asset_uses_consumed_container AFTER INSERT OR UPDATE O
 
 ALTER TABLE asset_move_kinds ENABLE ROW LEVEL SECURITY;
 ALTER TABLE asset_move_kinds FORCE ROW LEVEL SECURITY;
-CREATE POLICY asset_move_kinds_select ON asset_move_kinds FOR SELECT TO app USING (true);
-GRANT SELECT ON asset_move_kinds TO app;
+CREATE POLICY asset_move_kinds_select ON asset_move_kinds FOR SELECT TO authenticated, bot_installation, delegated USING (true);
+GRANT SELECT ON asset_move_kinds TO authenticated, bot_installation, delegated;
 
-GRANT SELECT ON asset_moves TO app;
+GRANT SELECT ON asset_moves TO authenticated, bot_installation, delegated;
 ALTER TABLE asset_moves ENABLE ROW LEVEL SECURITY;
 ALTER TABLE asset_moves FORCE ROW LEVEL SECURITY;
-CREATE POLICY asset_moves_select ON asset_moves FOR SELECT TO app
+CREATE POLICY asset_moves_select ON asset_moves FOR SELECT TO authenticated, bot_installation, delegated
     USING ((asset_namespace_id, asset_id) IN (SELECT * FROM public.enclosing_assets()));
-CREATE POLICY asset_moves_blocked_select ON asset_moves AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY asset_moves_blocked_select ON asset_moves AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT ON container_occupancies TO app;
+GRANT SELECT ON container_occupancies TO authenticated, bot_installation, delegated;
 ALTER TABLE container_occupancies ENABLE ROW LEVEL SECURITY;
 ALTER TABLE container_occupancies FORCE ROW LEVEL SECURITY;
-CREATE POLICY container_occupancies_select ON container_occupancies FOR SELECT TO app
+CREATE POLICY container_occupancies_select ON container_occupancies FOR SELECT TO authenticated, bot_installation, delegated
     USING ((container_namespace_id, container_id) IN (SELECT * FROM public.ledger_assets()));
-CREATE POLICY container_occupancies_blocked_select ON container_occupancies AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY container_occupancies_blocked_select ON container_occupancies AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT ON move_exits TO app;
+GRANT SELECT ON move_exits TO authenticated, bot_installation, delegated;
 ALTER TABLE move_exits ENABLE ROW LEVEL SECURITY;
 ALTER TABLE move_exits FORCE ROW LEVEL SECURITY;
-CREATE POLICY move_exits_select ON move_exits FOR SELECT TO app
+CREATE POLICY move_exits_select ON move_exits FOR SELECT TO authenticated, bot_installation, delegated
     USING ((container_namespace_id, container_id) IN (SELECT * FROM public.ledger_assets())
         OR (contained_binding_namespace_id, contained_binding_id) IN (SELECT * FROM public.enclosing_placements()));
-CREATE POLICY move_exits_blocked_select ON move_exits AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY move_exits_blocked_select ON move_exits AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));

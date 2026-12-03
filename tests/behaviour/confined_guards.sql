@@ -59,8 +59,8 @@ UPDATE public.procedures SET started_at = started WHERE namespace_id = pg_temp.n
 SELECT pg_temp.bind(('9' || substring(run::text FROM 2))::uuid, run, 'd8000000-0000-7000-8000-000000000003', consumed);
 $$;
 GRANT EXECUTE ON FUNCTION pg_temp.place(UUID, UUID, UUID, UUID, UUID, UUID, TIMESTAMPTZ, TIMESTAMPTZ), pg_temp.consume(UUID, UUID, TIMESTAMPTZ),
-  pg_temp.act(TEXT) TO app;
-SET ROLE app;
+  pg_temp.act(TEXT) TO authenticated, bot_installation, delegated;
+SET ROLE authenticated;
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
 
@@ -337,7 +337,7 @@ SELECT ok(('30000000-0000-7000-8000-000000000001'::uuid, '98000000-0000-7000-800
 RESET ROLE;
 INSERT INTO user_blocks (organization_namespace_id, organization_id, user_id)
 VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002');
-SET ROLE app;
+SET ROLE authenticated;
 SELECT ok(('30000000-0000-7000-8000-000000000001'::uuid, 'b8000000-0000-7000-8000-000000000011'::uuid) NOT IN (SELECT * FROM ledger_assets()),
   'a run reader blocked by the run''s organization reads no ledger through its bindings');
 SELECT ok(('30000000-0000-7000-8000-000000000001'::uuid, 'c8000000-0000-7000-8000-000000000011'::uuid) NOT IN (SELECT * FROM readable_templates()),
@@ -360,8 +360,8 @@ SELECT pg_temp.bind(('9' || substring(run::text FROM 2))::uuid, run, 'd8000000-0
 SELECT pg_temp.bind(('8' || substring(run::text FROM 2))::uuid, run, 'd8000000-0000-7000-8000-000000000022', 'b8000000-0000-7000-8000-000000000023');
 UPDATE public.procedures SET status_id = 'completed', ended_at = ended WHERE namespace_id = pg_temp.ns(run) AND id = run;
 $$;
-GRANT EXECUTE ON FUNCTION pg_temp.place_elsewhere(UUID, UUID, TIMESTAMPTZ, TIMESTAMPTZ) TO app;
-SET ROLE app;
+GRANT EXECUTE ON FUNCTION pg_temp.place_elsewhere(UUID, UUID, TIMESTAMPTZ, TIMESTAMPTZ) TO authenticated, bot_installation, delegated;
+SET ROLE authenticated;
 INSERT INTO user_grants (organization_namespace_id, organization_id, resource_namespace_id, resource_id, user_id, role)
 VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'a8000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002', 'reader'),
   ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'a8000000-0000-7000-8000-000000000003', '10000000-0000-7000-8000-000000000002', 'reader');
@@ -444,7 +444,7 @@ SELECT isnt_empty($$SELECT 1 FROM container_occupancies
   'a placement counts against the rule of another organization admitting it');
 INSERT INTO user_blocks (organization_namespace_id, organization_id, user_id)
 VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002');
-SET ROLE app;
+SET ROLE authenticated;
 SELECT is_empty($$SELECT 1 FROM procedure_templates WHERE id = 'c8000000-0000-7000-8000-000000000011'$$,
   'a reader blocked by a template''s organization reads it through no step of another organization');
 SELECT throws_ok($$SELECT pg_temp.run_borrowed_step('f8000000-0000-7000-8000-000000000035', 'f8000000-0000-7000-8000-000000000036')$$, '42501',
@@ -457,7 +457,7 @@ SET CONSTRAINTS ALL DEFERRED;
 RESET ROLE;
 SELECT is_empty($$SELECT 1 FROM container_occupancies WHERE contained_binding_namespace_id = '30000000-0000-7000-8000-000000000002' AND contained_binding_id = '98000000-0000-7000-8000-000000000032'$$,
   'a placement by a blocked caller counts against no rule of the blocking organization');
-SET ROLE app;
+SET ROLE authenticated;
 SELECT throws_ok($$UPDATE procedure_template_slots SET placed_into_slot_namespace_id = '30000000-0000-7000-8000-000000000002', placed_into_slot_id = 'd8000000-0000-7000-8000-000000000024'
   WHERE namespace_id = '30000000-0000-7000-8000-000000000002' AND id = 'd8000000-0000-7000-8000-000000000023'; SET CONSTRAINTS ALL IMMEDIATE$$,
   '23503', 'holder slot requires compatible models', 'a blocking organization''s rule admits no holder slot of the caller it blocks');

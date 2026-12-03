@@ -172,26 +172,26 @@ CREATE CONSTRAINT TRIGGER fractioning_procedure_templates_row AFTER INSERT ON pr
 CREATE CONSTRAINT TRIGGER fractioning_procedure_templates_kept AFTER DELETE ON fractioning_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_fractioning_procedure_templates_row();
 
-REVOKE ALL ON fractioning_procedure_templates FROM PUBLIC, app, identity_writer;
-GRANT SELECT, INSERT, UPDATE (mass_kg, tolerance_percentage) ON fractioning_procedure_templates TO app;
+REVOKE ALL ON fractioning_procedure_templates FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+GRANT SELECT, INSERT, UPDATE (mass_kg, tolerance_percentage) ON fractioning_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE fractioning_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fractioning_procedure_templates FORCE ROW LEVEL SECURITY;
-CREATE POLICY fractioning_procedure_templates_select ON fractioning_procedure_templates FOR SELECT TO app
+CREATE POLICY fractioning_procedure_templates_select ON fractioning_procedure_templates FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY fractioning_procedure_templates_insert ON fractioning_procedure_templates FOR INSERT TO app
+CREATE POLICY fractioning_procedure_templates_insert ON fractioning_procedure_templates FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (weighed_with_model_namespace_id, weighed_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (fragment_container_model_namespace_id, fragment_container_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (fragment_placed_into_model_namespace_id, fragment_placed_into_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (fraction_model_namespace_id, fraction_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (source_sample_model_namespace_id, source_sample_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY fractioning_procedure_templates_update ON fractioning_procedure_templates FOR UPDATE TO app
+CREATE POLICY fractioning_procedure_templates_update ON fractioning_procedure_templates FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY fractioning_procedure_templates_archived_insert ON fractioning_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY fractioning_procedure_templates_archived_insert ON fractioning_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT weighed_with_model_archived AND NOT fragment_container_model_archived AND NOT fragment_placed_into_model_archived AND NOT fraction_model_archived AND NOT source_sample_model_archived);
-CREATE POLICY fractioning_procedure_templates_archived_update ON fractioning_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY fractioning_procedure_templates_archived_update ON fractioning_procedure_templates AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY fractioning_procedure_templates_blocked_select ON fractioning_procedure_templates AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY fractioning_procedure_templates_blocked_select ON fractioning_procedure_templates AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY fractioning_procedure_templates_blocked_insert ON fractioning_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY fractioning_procedure_templates_blocked_insert ON fractioning_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY fractioning_procedure_templates_blocked_update ON fractioning_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY fractioning_procedure_templates_blocked_update ON fractioning_procedure_templates AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
@@ -253,7 +253,7 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON fractioning_procedures FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON fractioning_procedures FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT UPDATE (status_id) ON fractioning_procedures TO aps_writer;
 ALTER FUNCTION copy_fractioning_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_fractioning_procedures_status() FROM PUBLIC;
@@ -306,25 +306,25 @@ REVOKE EXECUTE ON FUNCTION initialize_fractioning_procedures_status() FROM PUBLI
 CREATE TRIGGER fractioning_procedures_status_initialize BEFORE INSERT ON fractioning_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_fractioning_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, fractioning_procedure_template_namespace_id, fractioning_procedure_template_id, mass_kg, archived, fractioning_procedure_template_archived), UPDATE (mass_kg) ON fractioning_procedures TO app;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, fractioning_procedure_template_namespace_id, fractioning_procedure_template_id, mass_kg, archived, fractioning_procedure_template_archived), UPDATE (mass_kg) ON fractioning_procedures TO authenticated, bot_installation, delegated;
 ALTER TABLE fractioning_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fractioning_procedures FORCE ROW LEVEL SECURITY;
-CREATE POLICY fractioning_procedures_select ON fractioning_procedures FOR SELECT TO app
+CREATE POLICY fractioning_procedures_select ON fractioning_procedures FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY fractioning_procedures_insert ON fractioning_procedures FOR INSERT TO app
+CREATE POLICY fractioning_procedures_insert ON fractioning_procedures FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (fractioning_procedure_template_namespace_id, fractioning_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY fractioning_procedures_update ON fractioning_procedures FOR UPDATE TO app
+CREATE POLICY fractioning_procedures_update ON fractioning_procedures FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY fractioning_procedures_archived_insert ON fractioning_procedures AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY fractioning_procedures_archived_insert ON fractioning_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT fractioning_procedure_template_archived);
-CREATE POLICY fractioning_procedures_archived_update ON fractioning_procedures AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY fractioning_procedures_archived_update ON fractioning_procedures AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY fractioning_procedures_blocked_select ON fractioning_procedures AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY fractioning_procedures_blocked_select ON fractioning_procedures AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY fractioning_procedures_blocked_insert ON fractioning_procedures AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY fractioning_procedures_blocked_insert ON fractioning_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY fractioning_procedures_blocked_update ON fractioning_procedures AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY fractioning_procedures_blocked_update ON fractioning_procedures AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 

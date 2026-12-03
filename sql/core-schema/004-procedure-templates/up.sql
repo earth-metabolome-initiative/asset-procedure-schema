@@ -310,9 +310,9 @@ INSERT INTO quantity_kinds (id, unit_symbol, ucum_code) VALUES
     ('rotational_speed', 'rpm', '{rpm}'), ('duration', 's', 's'), ('ratio', '%', '%');
 ALTER TABLE quantity_kinds ENABLE ROW LEVEL SECURITY;
 ALTER TABLE quantity_kinds FORCE ROW LEVEL SECURITY;
-CREATE POLICY quantity_kinds_select ON quantity_kinds FOR SELECT TO app USING (true);
-REVOKE ALL ON quantity_kinds FROM PUBLIC, app, identity_writer;
-GRANT SELECT ON quantity_kinds TO app;
+CREATE POLICY quantity_kinds_select ON quantity_kinds FOR SELECT TO authenticated, bot_installation, delegated USING (true);
+REVOKE ALL ON quantity_kinds FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+GRANT SELECT ON quantity_kinds TO authenticated, bot_installation, delegated;
 
 -- A named procedure value with an optional default in its quantity kind's unit.
 CREATE TABLE procedure_template_parameters (
@@ -571,14 +571,14 @@ BEGIN
     PERFORM template.id FROM public.procedure_templates template WHERE (template.namespace_id, template.id) = (locked_template_namespace_id, locked_template_id) FOR NO KEY UPDATE;
 END;
 $$;
-REVOKE ALL ON procedure_templates FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON procedure_templates FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT, UPDATE (id) ON procedure_templates TO aps_writer;
-REVOKE ALL ON procedure_template_slots FROM PUBLIC, app, identity_writer;
-REVOKE ALL ON procedure_template_steps FROM PUBLIC, app, identity_writer;
-REVOKE ALL ON procedure_template_step_edges FROM PUBLIC, app, identity_writer;
-REVOKE ALL ON procedure_template_slot_bindings FROM PUBLIC, app, identity_writer;
-REVOKE ALL ON procedure_template_parameters FROM PUBLIC, app, identity_writer;
-REVOKE ALL ON procedure_template_step_parameters FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON procedure_template_slots FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON procedure_template_steps FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON procedure_template_step_edges FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON procedure_template_slot_bindings FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON procedure_template_parameters FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON procedure_template_step_parameters FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON procedure_template_slots, procedure_template_steps, procedure_template_step_edges, procedure_template_slot_bindings,
     procedure_template_parameters, procedure_template_step_parameters TO aps_writer;
 ALTER FUNCTION lock_procedure_template(UUID, UUID) OWNER TO aps_writer;
@@ -753,169 +753,169 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 $$;
 ALTER FUNCTION readable_templates() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION readable_templates() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION readable_templates() TO app;
+GRANT EXECUTE ON FUNCTION readable_templates() TO authenticated, bot_installation, delegated;
 
-GRANT SELECT, INSERT, UPDATE (name, description, instruction, state_id) ON procedure_templates TO app;
+GRANT SELECT, INSERT, UPDATE (name, description, instruction, state_id) ON procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_templates FORCE ROW LEVEL SECURITY;
-CREATE POLICY procedure_templates_select ON procedure_templates FOR SELECT TO app
+CREATE POLICY procedure_templates_select ON procedure_templates FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM public.readable_templates())
         OR (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY procedure_templates_insert ON procedure_templates FOR INSERT TO app
+CREATE POLICY procedure_templates_insert ON procedure_templates FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (previous_version_id IS NULL OR (previous_version_namespace_id, previous_version_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))));
-CREATE POLICY procedure_templates_update ON procedure_templates FOR UPDATE TO app
+CREATE POLICY procedure_templates_update ON procedure_templates FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY procedure_templates_archived_insert ON procedure_templates AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY procedure_templates_archived_insert ON procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT previous_version_archived);
-CREATE POLICY procedure_templates_archived_update ON procedure_templates AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY procedure_templates_archived_update ON procedure_templates AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY procedure_templates_blocked_select ON procedure_templates AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY procedure_templates_blocked_select ON procedure_templates AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY procedure_templates_blocked_insert ON procedure_templates AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY procedure_templates_blocked_insert ON procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY procedure_templates_blocked_update ON procedure_templates AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY procedure_templates_blocked_update ON procedure_templates AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, UPDATE (name, description, asset_model_namespace_id, asset_model_id, role_id, minimum_count, maximum_count, placed_into_slot_namespace_id, placed_into_slot_id, retrieved_from_slot_namespace_id, retrieved_from_slot_id), DELETE
-    ON procedure_template_slots TO app;
+    ON procedure_template_slots TO authenticated, bot_installation, delegated;
 ALTER TABLE procedure_template_slots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_slots FORCE ROW LEVEL SECURITY;
-CREATE POLICY procedure_template_slots_select ON procedure_template_slots FOR SELECT TO app
+CREATE POLICY procedure_template_slots_select ON procedure_template_slots FOR SELECT TO authenticated, bot_installation, delegated
     USING ((procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM public.readable_templates()));
-CREATE POLICY procedure_template_slots_insert ON procedure_template_slots FOR INSERT TO app
+CREATE POLICY procedure_template_slots_insert ON procedure_template_slots FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (asset_model_namespace_id, asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY procedure_template_slots_update ON procedure_template_slots FOR UPDATE TO app
+CREATE POLICY procedure_template_slots_update ON procedure_template_slots FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (asset_model_namespace_id, asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY procedure_template_slots_delete ON procedure_template_slots FOR DELETE TO app
+CREATE POLICY procedure_template_slots_delete ON procedure_template_slots FOR DELETE TO authenticated, bot_installation, delegated
     USING ((procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY procedure_template_slots_archived_insert ON procedure_template_slots AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY procedure_template_slots_archived_insert ON procedure_template_slots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT asset_model_archived);
-CREATE POLICY procedure_template_slots_archived_update ON procedure_template_slots AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY procedure_template_slots_archived_update ON procedure_template_slots AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived)
     WITH CHECK (NOT archived AND NOT asset_model_archived);
-CREATE POLICY procedure_template_slots_archived_delete ON procedure_template_slots AS RESTRICTIVE FOR DELETE TO app
+CREATE POLICY procedure_template_slots_archived_delete ON procedure_template_slots AS RESTRICTIVE FOR DELETE TO authenticated, bot_installation, delegated
     USING (NOT archived);
-CREATE POLICY procedure_template_slots_blocked ON procedure_template_slots AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY procedure_template_slots_blocked ON procedure_template_slots AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, UPDATE (name, description, position, optional, repeat_slot_namespace_id, repeat_slot_id), DELETE ON procedure_template_steps TO app;
+GRANT SELECT, INSERT, UPDATE (name, description, position, optional, repeat_slot_namespace_id, repeat_slot_id), DELETE ON procedure_template_steps TO authenticated, bot_installation, delegated;
 ALTER TABLE procedure_template_steps ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_steps FORCE ROW LEVEL SECURITY;
-CREATE POLICY procedure_template_steps_select ON procedure_template_steps FOR SELECT TO app
+CREATE POLICY procedure_template_steps_select ON procedure_template_steps FOR SELECT TO authenticated, bot_installation, delegated
     USING ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM public.readable_templates()));
-CREATE POLICY procedure_template_steps_insert ON procedure_template_steps FOR INSERT TO app
+CREATE POLICY procedure_template_steps_insert ON procedure_template_steps FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (child_template_namespace_id, child_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY procedure_template_steps_update ON procedure_template_steps FOR UPDATE TO app
+CREATE POLICY procedure_template_steps_update ON procedure_template_steps FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY procedure_template_steps_delete ON procedure_template_steps FOR DELETE TO app
+CREATE POLICY procedure_template_steps_delete ON procedure_template_steps FOR DELETE TO authenticated, bot_installation, delegated
     USING ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY procedure_template_steps_archived_insert ON procedure_template_steps AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY procedure_template_steps_archived_insert ON procedure_template_steps AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT child_template_archived);
-CREATE POLICY procedure_template_steps_archived_update ON procedure_template_steps AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY procedure_template_steps_archived_update ON procedure_template_steps AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY procedure_template_steps_archived_delete ON procedure_template_steps AS RESTRICTIVE FOR DELETE TO app
+CREATE POLICY procedure_template_steps_archived_delete ON procedure_template_steps AS RESTRICTIVE FOR DELETE TO authenticated, bot_installation, delegated
     USING (NOT archived);
-CREATE POLICY procedure_template_steps_blocked ON procedure_template_steps AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY procedure_template_steps_blocked ON procedure_template_steps AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON procedure_template_step_edges TO app;
+GRANT SELECT, INSERT, DELETE ON procedure_template_step_edges TO authenticated, bot_installation, delegated;
 ALTER TABLE procedure_template_step_edges ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_step_edges FORCE ROW LEVEL SECURITY;
-CREATE POLICY procedure_template_step_edges_select ON procedure_template_step_edges FOR SELECT TO app
+CREATE POLICY procedure_template_step_edges_select ON procedure_template_step_edges FOR SELECT TO authenticated, bot_installation, delegated
     USING ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM public.readable_templates()));
-CREATE POLICY procedure_template_step_edges_insert ON procedure_template_step_edges FOR INSERT TO app
+CREATE POLICY procedure_template_step_edges_insert ON procedure_template_step_edges FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY procedure_template_step_edges_delete ON procedure_template_step_edges FOR DELETE TO app
+CREATE POLICY procedure_template_step_edges_delete ON procedure_template_step_edges FOR DELETE TO authenticated, bot_installation, delegated
     USING ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY procedure_template_step_edges_archived_insert ON procedure_template_step_edges AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY procedure_template_step_edges_archived_insert ON procedure_template_step_edges AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
-CREATE POLICY procedure_template_step_edges_archived_delete ON procedure_template_step_edges AS RESTRICTIVE FOR DELETE TO app
+CREATE POLICY procedure_template_step_edges_archived_delete ON procedure_template_step_edges AS RESTRICTIVE FOR DELETE TO authenticated, bot_installation, delegated
     USING (NOT archived);
-CREATE POLICY procedure_template_step_edges_blocked_select ON procedure_template_step_edges AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY procedure_template_step_edges_blocked_select ON procedure_template_step_edges AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY procedure_template_step_edges_blocked_insert ON procedure_template_step_edges AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY procedure_template_step_edges_blocked_insert ON procedure_template_step_edges AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY procedure_template_step_edges_blocked_delete ON procedure_template_step_edges AS RESTRICTIVE FOR DELETE TO app
+CREATE POLICY procedure_template_step_edges_blocked_delete ON procedure_template_step_edges AS RESTRICTIVE FOR DELETE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON procedure_template_slot_bindings TO app;
+GRANT SELECT, INSERT, DELETE ON procedure_template_slot_bindings TO authenticated, bot_installation, delegated;
 ALTER TABLE procedure_template_slot_bindings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_slot_bindings FORCE ROW LEVEL SECURITY;
-CREATE POLICY procedure_template_slot_bindings_select ON procedure_template_slot_bindings FOR SELECT TO app
+CREATE POLICY procedure_template_slot_bindings_select ON procedure_template_slot_bindings FOR SELECT TO authenticated, bot_installation, delegated
     USING ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM public.readable_templates()));
-CREATE POLICY procedure_template_slot_bindings_insert ON procedure_template_slot_bindings FOR INSERT TO app
+CREATE POLICY procedure_template_slot_bindings_insert ON procedure_template_slot_bindings FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (child_template_namespace_id, child_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
         AND (parent_asset_model_namespace_id, parent_asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY procedure_template_slot_bindings_delete ON procedure_template_slot_bindings FOR DELETE TO app
+CREATE POLICY procedure_template_slot_bindings_delete ON procedure_template_slot_bindings FOR DELETE TO authenticated, bot_installation, delegated
     USING ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY procedure_template_slot_bindings_archived_insert ON procedure_template_slot_bindings AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY procedure_template_slot_bindings_archived_insert ON procedure_template_slot_bindings AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
-CREATE POLICY procedure_template_slot_bindings_archived_delete ON procedure_template_slot_bindings AS RESTRICTIVE FOR DELETE TO app
+CREATE POLICY procedure_template_slot_bindings_archived_delete ON procedure_template_slot_bindings AS RESTRICTIVE FOR DELETE TO authenticated, bot_installation, delegated
     USING (NOT archived);
-CREATE POLICY procedure_template_slot_bindings_blocked ON procedure_template_slot_bindings AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY procedure_template_slot_bindings_blocked ON procedure_template_slot_bindings AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, UPDATE (name, description, value_kind_id, quantity_kind_id, required, default_number, minimum_number, maximum_number, default_text, default_boolean), DELETE
-    ON procedure_template_parameters TO app;
+    ON procedure_template_parameters TO authenticated, bot_installation, delegated;
 ALTER TABLE procedure_template_parameters ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_parameters FORCE ROW LEVEL SECURITY;
-CREATE POLICY procedure_template_parameters_select ON procedure_template_parameters FOR SELECT TO app
+CREATE POLICY procedure_template_parameters_select ON procedure_template_parameters FOR SELECT TO authenticated, bot_installation, delegated
     USING ((procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM public.readable_templates()));
-CREATE POLICY procedure_template_parameters_insert ON procedure_template_parameters FOR INSERT TO app
+CREATE POLICY procedure_template_parameters_insert ON procedure_template_parameters FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY procedure_template_parameters_update ON procedure_template_parameters FOR UPDATE TO app
+CREATE POLICY procedure_template_parameters_update ON procedure_template_parameters FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY procedure_template_parameters_delete ON procedure_template_parameters FOR DELETE TO app
+CREATE POLICY procedure_template_parameters_delete ON procedure_template_parameters FOR DELETE TO authenticated, bot_installation, delegated
     USING ((procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY procedure_template_parameters_archived_insert ON procedure_template_parameters AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY procedure_template_parameters_archived_insert ON procedure_template_parameters AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
-CREATE POLICY procedure_template_parameters_archived_update ON procedure_template_parameters AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY procedure_template_parameters_archived_update ON procedure_template_parameters AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY procedure_template_parameters_archived_delete ON procedure_template_parameters AS RESTRICTIVE FOR DELETE TO app
+CREATE POLICY procedure_template_parameters_archived_delete ON procedure_template_parameters AS RESTRICTIVE FOR DELETE TO authenticated, bot_installation, delegated
     USING (NOT archived);
-CREATE POLICY procedure_template_parameters_blocked ON procedure_template_parameters AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY procedure_template_parameters_blocked ON procedure_template_parameters AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, UPDATE (number_value, text_value, boolean_value), DELETE ON procedure_template_step_parameters TO app;
+GRANT SELECT, INSERT, UPDATE (number_value, text_value, boolean_value), DELETE ON procedure_template_step_parameters TO authenticated, bot_installation, delegated;
 ALTER TABLE procedure_template_step_parameters ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_step_parameters FORCE ROW LEVEL SECURITY;
-CREATE POLICY procedure_template_step_parameters_select ON procedure_template_step_parameters FOR SELECT TO app
+CREATE POLICY procedure_template_step_parameters_select ON procedure_template_step_parameters FOR SELECT TO authenticated, bot_installation, delegated
     USING ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM public.readable_templates()));
-CREATE POLICY procedure_template_step_parameters_insert ON procedure_template_step_parameters FOR INSERT TO app
+CREATE POLICY procedure_template_step_parameters_insert ON procedure_template_step_parameters FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (child_template_namespace_id, child_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY procedure_template_step_parameters_update ON procedure_template_step_parameters FOR UPDATE TO app
+CREATE POLICY procedure_template_step_parameters_update ON procedure_template_step_parameters FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY procedure_template_step_parameters_delete ON procedure_template_step_parameters FOR DELETE TO app
+CREATE POLICY procedure_template_step_parameters_delete ON procedure_template_step_parameters FOR DELETE TO authenticated, bot_installation, delegated
     USING ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY procedure_template_step_parameters_archived_insert ON procedure_template_step_parameters AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY procedure_template_step_parameters_archived_insert ON procedure_template_step_parameters AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
-CREATE POLICY procedure_template_step_parameters_archived_update ON procedure_template_step_parameters AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY procedure_template_step_parameters_archived_update ON procedure_template_step_parameters AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY procedure_template_step_parameters_archived_delete ON procedure_template_step_parameters AS RESTRICTIVE FOR DELETE TO app
+CREATE POLICY procedure_template_step_parameters_archived_delete ON procedure_template_step_parameters AS RESTRICTIVE FOR DELETE TO authenticated, bot_installation, delegated
     USING (NOT archived);
-CREATE POLICY procedure_template_step_parameters_blocked ON procedure_template_step_parameters AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY procedure_template_step_parameters_blocked ON procedure_template_step_parameters AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 

@@ -52,7 +52,7 @@ SELECT 'bead_count'::text FROM public.ball_mill_procedures measured JOIN public.
 $$;
 ALTER FUNCTION procedure_deviations(UUID, UUID) OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION procedure_deviations(UUID, UUID) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION procedure_deviations(UUID, UUID) TO app;
+GRANT EXECUTE ON FUNCTION procedure_deviations(UUID, UUID) TO authenticated, bot_installation, delegated;
 
 -- Requires a reason for a completed run's measured deviations.
 CREATE FUNCTION check_procedure_deviations() RETURNS TRIGGER

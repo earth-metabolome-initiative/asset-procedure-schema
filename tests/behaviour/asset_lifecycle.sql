@@ -10,7 +10,7 @@ INSERT INTO user_grants (organization_namespace_id, organization_id, resource_na
 VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'a9000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002', 'reader');
 RESET ROLE;
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
-SET ROLE app;
+SET ROLE authenticated;
 INSERT INTO organizations (namespace_id, id, created_by_id) VALUES ('30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', authz.caller_id());
 INSERT INTO resources (namespace_id, id, kind, organization_namespace_id, organization_id)
 VALUES ('30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', 'organization', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002');
@@ -29,7 +29,7 @@ INSERT INTO user_grants (organization_namespace_id, organization_id, resource_na
 VALUES ('30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', 'b9000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000001', 'writer');
 RESET ROLE;
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
-SET ROLE app;
+SET ROLE authenticated;
 SELECT pg_temp.new_template('c9000000-0000-7000-8000-000000000001', 'produce');
 SELECT pg_temp.new_slot('d9000000-0000-7000-8000-000000000001', 'c9000000-0000-7000-8000-000000000001', 'product', 'a9000000-0000-7000-8000-000000000001', 'produced', 0, 1);
 UPDATE procedure_templates SET state_id = 'published' WHERE id = 'c9000000-0000-7000-8000-000000000001';
@@ -43,15 +43,15 @@ RESET ROLE;
 INSERT INTO user_blocks (organization_namespace_id, organization_id, user_id)
 VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002');
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
-SET ROLE app;
+SET ROLE authenticated;
 SELECT isnt_empty($$SELECT 1 FROM assets WHERE id = 'b9000000-0000-7000-8000-000000000001'$$, 'the blocked reader still reads the shared asset');
 SELECT results_eq($$SELECT produces FROM asset_lifecycle_facts WHERE asset_namespace_id = '30000000-0000-7000-8000-000000000002' AND asset_id = 'b9000000-0000-7000-8000-000000000001'$$, $$VALUES (true)$$, 'the blocked asset reader sees its production fact');
 SELECT is_empty($$SELECT 1 FROM procedures WHERE id = 'f9000000-0000-7000-8000-000000000001'$$, 'the lifecycle fact reveals no producing run');
 SELECT is_empty($$SELECT 1 FROM procedure_assets WHERE id = '99000000-0000-7000-8000-000000000001'$$, 'the lifecycle fact reveals no binding');
-SELECT throws_ok($$INSERT INTO asset_lifecycle_facts VALUES ('30000000-0000-7000-8000-000000000002', 'b9000000-0000-7000-8000-000000000001', false)$$, '42501', NULL, 'app cannot insert lifecycle facts');
+SELECT throws_ok($$INSERT INTO asset_lifecycle_facts VALUES ('30000000-0000-7000-8000-000000000002', 'b9000000-0000-7000-8000-000000000001', false)$$, '42501', NULL, 'authenticated cannot insert lifecycle facts');
 RESET ROLE;
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
-SET ROLE app;
+SET ROLE authenticated;
 UPDATE procedures SET status_id = 'aborted', started_at = now(), ended_at = now() WHERE id = 'f9000000-0000-7000-8000-000000000001';
 SELECT is_empty($$SELECT 1 FROM asset_lifecycle_facts WHERE asset_id = 'b9000000-0000-7000-8000-000000000001'$$, 'aborting production releases its lifecycle fact');
 SELECT lives_ok($$SELECT pg_temp.bind('99000000-0000-7000-8000-000000000002', 'f9000000-0000-7000-8000-000000000002', 'd9000000-0000-7000-8000-000000000001', 'b9000000-0000-7000-8000-000000000001')$$, 'an aborted production frees the asset for another production');

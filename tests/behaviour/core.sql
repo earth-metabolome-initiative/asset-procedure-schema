@@ -24,7 +24,7 @@ SELECT results_eq($$SELECT ancestor_model_id FROM asset_model_ancestors WHERE de
 SELECT results_eq($$SELECT ancestor_model_id FROM asset_model_ancestors WHERE descendant_model_namespace_id = '30000000-0000-7000-8000-000000000001' AND descendant_model_id = 'a0000000-0000-7000-8000-000000000002' ORDER BY ancestor_model_id$$,
     $$VALUES ('a0000000-0000-7000-8000-000000000001'::uuid), ('a0000000-0000-7000-8000-000000000002'::uuid)$$, 'inserting a child model inherits its parent closure');
 SELECT throws_ok($$INSERT INTO asset_model_ancestors SELECT * FROM asset_model_ancestors WHERE descendant_model_id = 'a0000000-0000-7000-8000-000000000001'$$,
-    '42501', 'permission denied for table asset_model_ancestors', 'app cannot insert model closure rows');
+    '42501', 'permission denied for table asset_model_ancestors', 'authenticated cannot insert model closure rows');
 SELECT throws_ok($statement$UPDATE asset_models SET parent_model_namespace_id = NULL, parent_model_id = NULL WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'a0000000-0000-7000-8000-000000000002'; SET CONSTRAINTS ALL IMMEDIATE$statement$, '42501', 'permission denied for table asset_models', 'parent model cannot change');
 SELECT throws_ok($statement$DELETE FROM resources WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'a0000000-0000-7000-8000-000000000003'; SET CONSTRAINTS ALL IMMEDIATE$statement$, '23503', NULL, 'model with assets cannot be deleted');
 

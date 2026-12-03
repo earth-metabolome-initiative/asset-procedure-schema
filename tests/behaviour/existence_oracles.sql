@@ -13,8 +13,8 @@ EXCEPTION WHEN OTHERS THEN
   RETURN SQLSTATE;
 END
 $$;
-GRANT EXECUTE ON FUNCTION pg_temp.refusal(TEXT) TO app;
-SET ROLE app;
+GRANT EXECUTE ON FUNCTION pg_temp.refusal(TEXT) TO authenticated, bot_installation, delegated;
+SET ROLE authenticated;
 
 -- Rows of a second organization the founder of the first cannot read.
 SELECT set_config('app.user_id', '10000000-0000-7000-8000-000000000002', false);
@@ -92,7 +92,7 @@ SELECT is(pg_temp.refusal($$INSERT INTO procedures (namespace_id, id, organizati
   '42501', 'G15 a procedure cannot name a performer its writer cannot read');
 SELECT is(pg_temp.refusal($$INSERT INTO asset_model_ancestors (descendant_model_namespace_id, descendant_model_id, ancestor_model_namespace_id, ancestor_model_id, organization_namespace_id, organization_id, parent_model_namespace_id, parent_model_id)
   VALUES ('30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000050', '30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000001')$$),
-  '42501', 'app cannot write model closure rows');
+  '42501', 'authenticated cannot write model closure rows');
 SELECT lives_ok($$INSERT INTO procedures (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, procedure_template_namespace_id, procedure_template_id, status_id, root_procedure_namespace_id, root_procedure_id, started_at, performed_by_id)
   VALUES ('30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000042', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'procedures', '30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000032', 'in_progress', '30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000042', now(), authz.caller_id())$$, 'G15 a procedure still names its writer as performer');
 SELECT * FROM finish();

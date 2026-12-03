@@ -114,26 +114,26 @@ CREATE CONSTRAINT TRIGGER storage_procedure_templates_row AFTER INSERT ON proced
 CREATE CONSTRAINT TRIGGER storage_procedure_templates_kept AFTER DELETE ON storage_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_storage_procedure_templates_row();
 
-REVOKE ALL ON storage_procedure_templates FROM PUBLIC, app, identity_writer;
-GRANT SELECT, INSERT, UPDATE (temperature_k, temperature_tolerance_percentage) ON storage_procedure_templates TO app;
+REVOKE ALL ON storage_procedure_templates FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+GRANT SELECT, INSERT, UPDATE (temperature_k, temperature_tolerance_percentage) ON storage_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE storage_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE storage_procedure_templates FORCE ROW LEVEL SECURITY;
-CREATE POLICY storage_procedure_templates_select ON storage_procedure_templates FOR SELECT TO app
+CREATE POLICY storage_procedure_templates_select ON storage_procedure_templates FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY storage_procedure_templates_insert ON storage_procedure_templates FOR INSERT TO app
+CREATE POLICY storage_procedure_templates_insert ON storage_procedure_templates FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (stored_into_model_namespace_id, stored_into_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (stored_asset_model_namespace_id, stored_asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY storage_procedure_templates_update ON storage_procedure_templates FOR UPDATE TO app
+CREATE POLICY storage_procedure_templates_update ON storage_procedure_templates FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY storage_procedure_templates_archived_insert ON storage_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY storage_procedure_templates_archived_insert ON storage_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT stored_into_model_archived AND NOT stored_asset_model_archived);
-CREATE POLICY storage_procedure_templates_archived_update ON storage_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY storage_procedure_templates_archived_update ON storage_procedure_templates AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY storage_procedure_templates_blocked_select ON storage_procedure_templates AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY storage_procedure_templates_blocked_select ON storage_procedure_templates AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY storage_procedure_templates_blocked_insert ON storage_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY storage_procedure_templates_blocked_insert ON storage_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY storage_procedure_templates_blocked_update ON storage_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY storage_procedure_templates_blocked_update ON storage_procedure_templates AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
@@ -197,7 +197,7 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON storage_procedures FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON storage_procedures FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT UPDATE (status_id) ON storage_procedures TO aps_writer;
 ALTER FUNCTION copy_storage_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_storage_procedures_status() FROM PUBLIC;
@@ -250,20 +250,20 @@ REVOKE EXECUTE ON FUNCTION initialize_storage_procedures_status() FROM PUBLIC;
 CREATE TRIGGER storage_procedures_status_initialize BEFORE INSERT ON storage_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_storage_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, storage_procedure_template_namespace_id, storage_procedure_template_id, temperature_k, archived, storage_procedure_template_archived), UPDATE (temperature_k) ON storage_procedures TO app;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, storage_procedure_template_namespace_id, storage_procedure_template_id, temperature_k, archived, storage_procedure_template_archived), UPDATE (temperature_k) ON storage_procedures TO authenticated, bot_installation, delegated;
 ALTER TABLE storage_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE storage_procedures FORCE ROW LEVEL SECURITY;
-CREATE POLICY storage_procedures_select ON storage_procedures FOR SELECT TO app
+CREATE POLICY storage_procedures_select ON storage_procedures FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY storage_procedures_insert ON storage_procedures FOR INSERT TO app
+CREATE POLICY storage_procedures_insert ON storage_procedures FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (storage_procedure_template_namespace_id, storage_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY storage_procedures_archived_insert ON storage_procedures AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY storage_procedures_archived_insert ON storage_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT storage_procedure_template_archived);
-CREATE POLICY storage_procedures_blocked_select ON storage_procedures AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY storage_procedures_blocked_select ON storage_procedures AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY storage_procedures_blocked_insert ON storage_procedures AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY storage_procedures_blocked_insert ON storage_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY storage_procedures_blocked_update ON storage_procedures AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY storage_procedures_blocked_update ON storage_procedures AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
@@ -276,10 +276,10 @@ CREATE TRIGGER storage_procedures_audit AFTER INSERT OR DELETE ON storage_proced
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
 CREATE TRIGGER storage_procedures_update_audit AFTER UPDATE ON storage_procedures
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
-CREATE POLICY storage_procedures_update ON storage_procedures FOR UPDATE TO app
+CREATE POLICY storage_procedures_update ON storage_procedures FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY storage_procedures_archived_update ON storage_procedures AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY storage_procedures_archived_update ON storage_procedures AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
 
 -- Keeps the storage destination slot singular.

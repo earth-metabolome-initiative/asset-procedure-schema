@@ -52,7 +52,7 @@ END;
 $$;
 ALTER FUNCTION require_bead_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_bead_models_row() FROM PUBLIC;
-REVOKE ALL ON bead_models FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON bead_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON bead_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER bead_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'bead_models')
@@ -60,26 +60,26 @@ CREATE CONSTRAINT TRIGGER bead_models_row AFTER INSERT ON asset_models
 CREATE CONSTRAINT TRIGGER bead_models_kept AFTER DELETE ON bead_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_bead_models_row();
 
-GRANT SELECT, INSERT, UPDATE (diameter_m) ON bead_models TO app;
+GRANT SELECT, INSERT, UPDATE (diameter_m) ON bead_models TO authenticated, bot_installation, delegated;
 ALTER TABLE bead_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE bead_models FORCE ROW LEVEL SECURITY;
-CREATE POLICY bead_models_select ON bead_models FOR SELECT TO app
+CREATE POLICY bead_models_select ON bead_models FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY bead_models_insert ON bead_models FOR INSERT TO app
+CREATE POLICY bead_models_insert ON bead_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY bead_models_update ON bead_models FOR UPDATE TO app
+CREATE POLICY bead_models_update ON bead_models FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY bead_models_archived_insert ON bead_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY bead_models_archived_insert ON bead_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
-CREATE POLICY bead_models_archived_update ON bead_models AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY bead_models_archived_update ON bead_models AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY bead_models_blocked_select ON bead_models AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY bead_models_blocked_select ON bead_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY bead_models_blocked_insert ON bead_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY bead_models_blocked_insert ON bead_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY bead_models_blocked_update ON bead_models AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY bead_models_blocked_update ON bead_models AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
