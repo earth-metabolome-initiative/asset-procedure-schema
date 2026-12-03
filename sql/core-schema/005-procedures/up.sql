@@ -669,8 +669,6 @@ DECLARE
     bound_parent_slot UUID;
     repeat_slot_namespace_id UUID;
     repeat_slot UUID;
-    parent_namespace_id UUID;
-    parent_id UUID;
     repeat_row_namespace_id UUID;
     repeat_row UUID;
 BEGIN
@@ -721,15 +719,17 @@ BEGIN
         RAISE EXCEPTION 'procedure % binds more assets than slot % admits', NEW.procedure_id, NEW.slot_id
             USING ERRCODE = 'check_violation';
     END IF;
-    SELECT binding.parent_slot_namespace_id, binding.parent_slot_id, step.repeat_slot_namespace_id, step.repeat_slot_id, child.parent_procedure_namespace_id, child.parent_procedure_id, child.repeat_procedure_asset_namespace_id, child.repeat_procedure_asset_id
-        INTO bound_parent_slot_namespace_id, bound_parent_slot, repeat_slot_namespace_id, repeat_slot, parent_namespace_id, parent_id, repeat_row_namespace_id, repeat_row
+    SELECT binding.parent_slot_namespace_id, binding.parent_slot_id, step.repeat_slot_namespace_id, step.repeat_slot_id, child.repeat_procedure_asset_namespace_id, child.repeat_procedure_asset_id
+        INTO bound_parent_slot_namespace_id, bound_parent_slot, repeat_slot_namespace_id, repeat_slot, repeat_row_namespace_id, repeat_row
         FROM public.procedures child
         JOIN public.procedure_template_slot_bindings binding
             ON (binding.step_namespace_id, binding.step_id) = (child.step_namespace_id, child.step_id) AND (binding.child_slot_namespace_id, binding.child_slot_id) = (NEW.slot_namespace_id, NEW.slot_id)
         JOIN public.procedure_template_steps step ON (step.namespace_id, step.id) = (child.step_namespace_id, child.step_id)
         WHERE (child.namespace_id, child.id, child.organization_namespace_id, child.organization_id) = (NEW.procedure_namespace_id, NEW.procedure_id, NEW.organization_namespace_id, NEW.organization_id) AND child.step_id IS NOT NULL;
-    IF bound_parent_slot IS NOT NULL THEN
-        PERFORM public.lock_procedure(NEW.organization_namespace_id, NEW.organization_id, parent_namespace_id, parent_id);
+    -- The run's key holds a named parent equal to the run's own parent, and the
+    -- write policies check the writer's access to it.
+    IF bound_parent_slot IS NOT NULL AND NEW.parent_procedure_id IS NOT NULL THEN
+        PERFORM public.lock_procedure(NEW.organization_namespace_id, NEW.organization_id, NEW.parent_procedure_namespace_id, NEW.parent_procedure_id);
     END IF;
     IF bound_parent_slot IS NULL THEN
         IF NEW.parent_procedure_asset_id IS NOT NULL THEN
@@ -739,7 +739,7 @@ BEGIN
     ELSIF NOT EXISTS (
         SELECT 1 FROM public.procedure_assets parent_asset
         WHERE (parent_asset.namespace_id, parent_asset.id) = (NEW.parent_procedure_asset_namespace_id, NEW.parent_procedure_asset_id)
-          AND (parent_asset.procedure_namespace_id, parent_asset.procedure_id, parent_asset.organization_namespace_id, parent_asset.organization_id) = (parent_namespace_id, parent_id, NEW.organization_namespace_id, NEW.organization_id)
+          AND (parent_asset.procedure_namespace_id, parent_asset.procedure_id, parent_asset.organization_namespace_id, parent_asset.organization_id) = (NEW.parent_procedure_namespace_id, NEW.parent_procedure_id, NEW.organization_namespace_id, NEW.organization_id)
           AND (parent_asset.slot_namespace_id, parent_asset.slot_id) = (bound_parent_slot_namespace_id, bound_parent_slot)
           AND (parent_asset.asset_namespace_id, parent_asset.asset_id) IS NOT DISTINCT FROM (NEW.asset_namespace_id, NEW.asset_id)
     ) OR ((bound_parent_slot_namespace_id, bound_parent_slot) = (repeat_slot_namespace_id, repeat_slot) AND (NEW.parent_procedure_asset_namespace_id, NEW.parent_procedure_asset_id) IS DISTINCT FROM (repeat_row_namespace_id, repeat_row)) THEN
@@ -1173,7 +1173,8 @@ CREATE POLICY procedure_assets_update ON procedure_assets FOR UPDATE TO app
         AND (asset_id IS NULL OR (asset_namespace_id, asset_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))))
     WITH CHECK ((procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (asset_model_namespace_id, asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
-        AND (asset_id IS NULL OR (asset_namespace_id, asset_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))));
+        AND (asset_id IS NULL OR (asset_namespace_id, asset_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+        AND (parent_procedure_id IS NULL OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))));
 CREATE POLICY procedure_assets_delete ON procedure_assets FOR DELETE TO app
     USING ((procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (asset_id IS NULL OR (asset_namespace_id, asset_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))));
