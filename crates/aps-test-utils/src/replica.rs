@@ -90,12 +90,16 @@ fn jsonb_functions() -> JsonbFunctions {
 }
 
 /// The requests connetto-schema declares, with every resource a role
-/// administers also one it may write and read.
+/// administers also one it may write and read, and every resource it reads
+/// a template it reads, since `public.readable_templates()` starts from
+/// `authz.resources_with('reader')`.
 fn deployment() -> Deployment {
     connetto_schema_lint::requests()
         .with_set_within("authz.resources_with('admin')", "authz.resources_with('writer')")
         .expect("a set expression")
         .with_set_within("authz.resources_with('writer')", "authz.resources_with('reader')")
+        .expect("a set expression")
+        .with_set_within("authz.resources_with('reader')", "public.readable_templates()")
         .expect("a set expression")
 }
 

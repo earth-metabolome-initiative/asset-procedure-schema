@@ -71,6 +71,8 @@ impl Schema {
             .with_set_within("authz.resources_with('admin')", "authz.resources_with('writer')")
             .expect("a set expression")
             .with_set_within("authz.resources_with('writer')", "authz.resources_with('reader')")
+            .expect("a set expression")
+            .with_set_within("authz.resources_with('reader')", "public.readable_templates()")
             .expect("a set expression");
         let shared = SHARED
             .iter()
