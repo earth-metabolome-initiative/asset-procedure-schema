@@ -232,7 +232,7 @@ END;
 $$;
 ALTER FUNCTION require_physical_asset_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_physical_asset_models_row() FROM PUBLIC;
-REVOKE ALL ON physical_asset_models FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON physical_asset_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON physical_asset_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER physical_asset_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'physical_asset_models')
@@ -284,7 +284,7 @@ END;
 $$;
 ALTER FUNCTION require_digital_asset_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_digital_asset_models_row() FROM PUBLIC;
-REVOKE ALL ON digital_asset_models FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON digital_asset_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON digital_asset_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER digital_asset_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'digital_asset_models')
@@ -384,11 +384,11 @@ END;
 $$;
 GRANT USAGE ON SCHEMA authz TO aps_writer;
 GRANT EXECUTE ON FUNCTION authz.resources_with(authz.role), authz.caller_id(), authz.blocking_organizations() TO aps_writer;
-REVOKE ALL ON asset_model_ancestors FROM PUBLIC, app, identity_writer;
-REVOKE ALL ON asset_models FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON asset_model_ancestors FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON asset_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON asset_models, asset_model_ancestors TO aps_writer;
 GRANT INSERT ON asset_model_ancestors TO aps_writer;
-REVOKE ALL ON assets FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON assets FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT, UPDATE (id) ON assets TO aps_writer;
 ALTER FUNCTION lock_asset(UUID, UUID) OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION lock_asset(UUID, UUID) FROM PUBLIC;
@@ -442,7 +442,7 @@ END;
 $$;
 ALTER FUNCTION require_physical_assets_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_physical_assets_row() FROM PUBLIC;
-REVOKE ALL ON physical_assets FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON physical_assets FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON physical_assets TO aps_writer;
 CREATE CONSTRAINT TRIGGER physical_assets_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'physical_assets')
@@ -499,7 +499,7 @@ END;
 $$;
 ALTER FUNCTION require_digital_assets_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_digital_assets_row() FROM PUBLIC;
-REVOKE ALL ON digital_assets FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON digital_assets FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON digital_assets TO aps_writer;
 CREATE CONSTRAINT TRIGGER digital_assets_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'digital_assets')
@@ -507,131 +507,131 @@ CREATE CONSTRAINT TRIGGER digital_assets_row AFTER INSERT ON assets
 CREATE CONSTRAINT TRIGGER digital_assets_kept AFTER DELETE ON digital_assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_digital_assets_row();
 
-GRANT SELECT, INSERT, UPDATE (name, description) ON asset_models TO app;
+GRANT SELECT, INSERT, UPDATE (name, description) ON asset_models TO authenticated, bot_installation, delegated;
 ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE asset_models FORCE ROW LEVEL SECURITY;
-CREATE POLICY asset_models_insert ON asset_models FOR INSERT TO app
+CREATE POLICY asset_models_insert ON asset_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (parent_model_id IS NULL OR (parent_model_namespace_id, parent_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))));
-CREATE POLICY asset_models_update ON asset_models FOR UPDATE TO app
+CREATE POLICY asset_models_update ON asset_models FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY asset_models_archived_insert ON asset_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY asset_models_archived_insert ON asset_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT parent_model_archived);
-CREATE POLICY asset_models_archived_update ON asset_models AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY asset_models_archived_update ON asset_models AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY asset_models_blocked_select ON asset_models AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY asset_models_blocked_select ON asset_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY asset_models_blocked_insert ON asset_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY asset_models_blocked_insert ON asset_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY asset_models_blocked_update ON asset_models AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY asset_models_blocked_update ON asset_models AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT ON asset_model_ancestors TO app;
+GRANT SELECT ON asset_model_ancestors TO authenticated, bot_installation, delegated;
 ALTER TABLE asset_model_ancestors ENABLE ROW LEVEL SECURITY;
 ALTER TABLE asset_model_ancestors FORCE ROW LEVEL SECURITY;
-CREATE POLICY asset_model_ancestors_blocked_select ON asset_model_ancestors AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY asset_model_ancestors_blocked_select ON asset_model_ancestors AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON physical_asset_models TO app;
+GRANT SELECT, INSERT ON physical_asset_models TO authenticated, bot_installation, delegated;
 ALTER TABLE physical_asset_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE physical_asset_models FORCE ROW LEVEL SECURITY;
-CREATE POLICY physical_asset_models_select ON physical_asset_models FOR SELECT TO app
+CREATE POLICY physical_asset_models_select ON physical_asset_models FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY physical_asset_models_insert ON physical_asset_models FOR INSERT TO app
+CREATE POLICY physical_asset_models_insert ON physical_asset_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY physical_asset_models_archived_insert ON physical_asset_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY physical_asset_models_archived_insert ON physical_asset_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
-CREATE POLICY physical_asset_models_blocked_select ON physical_asset_models AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY physical_asset_models_blocked_select ON physical_asset_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY physical_asset_models_blocked_insert ON physical_asset_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY physical_asset_models_blocked_insert ON physical_asset_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, UPDATE (mime_type) ON digital_asset_models TO app;
+GRANT SELECT, INSERT, UPDATE (mime_type) ON digital_asset_models TO authenticated, bot_installation, delegated;
 ALTER TABLE digital_asset_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE digital_asset_models FORCE ROW LEVEL SECURITY;
-CREATE POLICY digital_asset_models_select ON digital_asset_models FOR SELECT TO app
+CREATE POLICY digital_asset_models_select ON digital_asset_models FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY digital_asset_models_insert ON digital_asset_models FOR INSERT TO app
+CREATE POLICY digital_asset_models_insert ON digital_asset_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY digital_asset_models_update ON digital_asset_models FOR UPDATE TO app
+CREATE POLICY digital_asset_models_update ON digital_asset_models FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY digital_asset_models_archived_insert ON digital_asset_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY digital_asset_models_archived_insert ON digital_asset_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
-CREATE POLICY digital_asset_models_archived_update ON digital_asset_models AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY digital_asset_models_archived_update ON digital_asset_models AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY digital_asset_models_blocked_select ON digital_asset_models AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY digital_asset_models_blocked_select ON digital_asset_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY digital_asset_models_blocked_insert ON digital_asset_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY digital_asset_models_blocked_insert ON digital_asset_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY digital_asset_models_blocked_update ON digital_asset_models AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY digital_asset_models_blocked_update ON digital_asset_models AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, UPDATE (name, description) ON assets TO app;
+GRANT SELECT, INSERT, UPDATE (name, description) ON assets TO authenticated, bot_installation, delegated;
 ALTER TABLE assets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE assets FORCE ROW LEVEL SECURITY;
-CREATE POLICY assets_select ON assets FOR SELECT TO app
+CREATE POLICY assets_select ON assets FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
         OR (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY assets_insert ON assets FOR INSERT TO app
+CREATE POLICY assets_insert ON assets FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (model_namespace_id, model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY assets_update ON assets FOR UPDATE TO app
+CREATE POLICY assets_update ON assets FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY assets_archived_insert ON assets AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY assets_archived_insert ON assets AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT model_archived);
-CREATE POLICY assets_archived_update ON assets AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY assets_archived_update ON assets AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY assets_blocked_select ON assets AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY assets_blocked_select ON assets AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY assets_blocked_insert ON assets AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY assets_blocked_insert ON assets AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY assets_blocked_update ON assets AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY assets_blocked_update ON assets AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON physical_assets TO app;
+GRANT SELECT, INSERT ON physical_assets TO authenticated, bot_installation, delegated;
 ALTER TABLE physical_assets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE physical_assets FORCE ROW LEVEL SECURITY;
-CREATE POLICY physical_assets_select ON physical_assets FOR SELECT TO app
+CREATE POLICY physical_assets_select ON physical_assets FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY physical_assets_insert ON physical_assets FOR INSERT TO app
+CREATE POLICY physical_assets_insert ON physical_assets FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (physical_asset_model_namespace_id, physical_asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY physical_assets_archived_insert ON physical_assets AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY physical_assets_archived_insert ON physical_assets AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
-CREATE POLICY physical_assets_blocked_select ON physical_assets AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY physical_assets_blocked_select ON physical_assets AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY physical_assets_blocked_insert ON physical_assets AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY physical_assets_blocked_insert ON physical_assets AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON digital_assets TO app;
+GRANT SELECT, INSERT ON digital_assets TO authenticated, bot_installation, delegated;
 ALTER TABLE digital_assets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE digital_assets FORCE ROW LEVEL SECURITY;
-CREATE POLICY digital_assets_select ON digital_assets FOR SELECT TO app
+CREATE POLICY digital_assets_select ON digital_assets FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY digital_assets_insert ON digital_assets FOR INSERT TO app
+CREATE POLICY digital_assets_insert ON digital_assets FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (digital_asset_model_namespace_id, digital_asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY digital_assets_archived_insert ON digital_assets AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY digital_assets_archived_insert ON digital_assets AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
-CREATE POLICY digital_assets_blocked_select ON digital_assets AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY digital_assets_blocked_select ON digital_assets AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY digital_assets_blocked_insert ON digital_assets AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY digital_assets_blocked_insert ON digital_assets AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

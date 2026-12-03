@@ -53,7 +53,7 @@ END;
 $$;
 ALTER FUNCTION require_panel_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_panel_models_row() FROM PUBLIC;
-REVOKE ALL ON panel_models FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON panel_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON panel_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER panel_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'panel_models')
@@ -115,7 +115,7 @@ END;
 $$;
 ALTER FUNCTION require_panels_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_panels_row() FROM PUBLIC;
-REVOKE ALL ON panels FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON panels FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON panels TO aps_writer;
 CREATE CONSTRAINT TRIGGER panels_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'panels')
@@ -123,35 +123,35 @@ CREATE CONSTRAINT TRIGGER panels_row AFTER INSERT ON assets
 CREATE CONSTRAINT TRIGGER panels_kept AFTER DELETE ON panels
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_panels_row();
 
-GRANT SELECT, INSERT ON panel_models TO app;
+GRANT SELECT, INSERT ON panel_models TO authenticated, bot_installation, delegated;
 ALTER TABLE panel_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE panel_models FORCE ROW LEVEL SECURITY;
-CREATE POLICY panel_models_select ON panel_models FOR SELECT TO app
+CREATE POLICY panel_models_select ON panel_models FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY panel_models_insert ON panel_models FOR INSERT TO app
+CREATE POLICY panel_models_insert ON panel_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY panel_models_archived_insert ON panel_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY panel_models_archived_insert ON panel_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
-CREATE POLICY panel_models_blocked_select ON panel_models AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY panel_models_blocked_select ON panel_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY panel_models_blocked_insert ON panel_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY panel_models_blocked_insert ON panel_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON panels TO app;
+GRANT SELECT, INSERT ON panels TO authenticated, bot_installation, delegated;
 ALTER TABLE panels ENABLE ROW LEVEL SECURITY;
 ALTER TABLE panels FORCE ROW LEVEL SECURITY;
-CREATE POLICY panels_select ON panels FOR SELECT TO app
+CREATE POLICY panels_select ON panels FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY panels_insert ON panels FOR INSERT TO app
+CREATE POLICY panels_insert ON panels FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (panel_model_namespace_id, panel_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY panels_archived_insert ON panels AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY panels_archived_insert ON panels AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT panel_model_archived);
-CREATE POLICY panels_blocked_select ON panels AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY panels_blocked_select ON panels AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY panels_blocked_insert ON panels AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY panels_blocked_insert ON panels AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

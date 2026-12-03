@@ -56,7 +56,7 @@ END;
 $$;
 ALTER FUNCTION require_volume_measuring_device_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_volume_measuring_device_models_row() FROM PUBLIC;
-REVOKE ALL ON volume_measuring_device_models FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON volume_measuring_device_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON volume_measuring_device_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER volume_measuring_device_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'volume_measuring_device_models')
@@ -118,7 +118,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_volume_measuring_device_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_volume_measuring_device_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_volume_measuring_device_models FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON commercial_volume_measuring_device_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_volume_measuring_device_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_volume_measuring_device_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_volume_measuring_device_models')
@@ -181,7 +181,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_volume_measuring_device_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_volume_measuring_device_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_volume_measuring_device_lots FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON commercial_volume_measuring_device_lots FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_volume_measuring_device_lots TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_volume_measuring_device_lots_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_volume_measuring_device_lots')
@@ -243,7 +243,7 @@ END;
 $$;
 ALTER FUNCTION require_volume_measuring_devices_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_volume_measuring_devices_row() FROM PUBLIC;
-REVOKE ALL ON volume_measuring_devices FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON volume_measuring_devices FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON volume_measuring_devices TO aps_writer;
 CREATE CONSTRAINT TRIGGER volume_measuring_devices_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'volume_measuring_devices')
@@ -251,67 +251,67 @@ CREATE CONSTRAINT TRIGGER volume_measuring_devices_row AFTER INSERT ON assets
 CREATE CONSTRAINT TRIGGER volume_measuring_devices_kept AFTER DELETE ON volume_measuring_devices
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_volume_measuring_devices_row();
 
-GRANT SELECT, INSERT ON volume_measuring_device_models TO app;
+GRANT SELECT, INSERT ON volume_measuring_device_models TO authenticated, bot_installation, delegated;
 ALTER TABLE volume_measuring_device_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE volume_measuring_device_models FORCE ROW LEVEL SECURITY;
-CREATE POLICY volume_measuring_device_models_select ON volume_measuring_device_models FOR SELECT TO app
+CREATE POLICY volume_measuring_device_models_select ON volume_measuring_device_models FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY volume_measuring_device_models_insert ON volume_measuring_device_models FOR INSERT TO app
+CREATE POLICY volume_measuring_device_models_insert ON volume_measuring_device_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY volume_measuring_device_models_archived_insert ON volume_measuring_device_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY volume_measuring_device_models_archived_insert ON volume_measuring_device_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
-CREATE POLICY volume_measuring_device_models_blocked_select ON volume_measuring_device_models AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY volume_measuring_device_models_blocked_select ON volume_measuring_device_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY volume_measuring_device_models_blocked_insert ON volume_measuring_device_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY volume_measuring_device_models_blocked_insert ON volume_measuring_device_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON commercial_volume_measuring_device_models TO app;
+GRANT SELECT, INSERT ON commercial_volume_measuring_device_models TO authenticated, bot_installation, delegated;
 ALTER TABLE commercial_volume_measuring_device_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_volume_measuring_device_models FORCE ROW LEVEL SECURITY;
-CREATE POLICY commercial_volume_measuring_device_models_select ON commercial_volume_measuring_device_models FOR SELECT TO app
+CREATE POLICY commercial_volume_measuring_device_models_select ON commercial_volume_measuring_device_models FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_volume_measuring_device_models_insert ON commercial_volume_measuring_device_models FOR INSERT TO app
+CREATE POLICY commercial_volume_measuring_device_models_insert ON commercial_volume_measuring_device_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (volume_measuring_device_model_namespace_id, volume_measuring_device_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_volume_measuring_device_models_archived_insert ON commercial_volume_measuring_device_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_volume_measuring_device_models_archived_insert ON commercial_volume_measuring_device_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT volume_measuring_device_model_archived);
-CREATE POLICY commercial_volume_measuring_device_models_blocked_select ON commercial_volume_measuring_device_models AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY commercial_volume_measuring_device_models_blocked_select ON commercial_volume_measuring_device_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY commercial_volume_measuring_device_models_blocked_insert ON commercial_volume_measuring_device_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_volume_measuring_device_models_blocked_insert ON commercial_volume_measuring_device_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON commercial_volume_measuring_device_lots TO app;
+GRANT SELECT, INSERT ON commercial_volume_measuring_device_lots TO authenticated, bot_installation, delegated;
 ALTER TABLE commercial_volume_measuring_device_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_volume_measuring_device_lots FORCE ROW LEVEL SECURITY;
-CREATE POLICY commercial_volume_measuring_device_lots_select ON commercial_volume_measuring_device_lots FOR SELECT TO app
+CREATE POLICY commercial_volume_measuring_device_lots_select ON commercial_volume_measuring_device_lots FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_volume_measuring_device_lots_insert ON commercial_volume_measuring_device_lots FOR INSERT TO app
+CREATE POLICY commercial_volume_measuring_device_lots_insert ON commercial_volume_measuring_device_lots FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (commercial_volume_measuring_device_model_namespace_id, commercial_volume_measuring_device_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_volume_measuring_device_lots_archived_insert ON commercial_volume_measuring_device_lots AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_volume_measuring_device_lots_archived_insert ON commercial_volume_measuring_device_lots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT commercial_volume_measuring_device_model_archived);
-CREATE POLICY commercial_volume_measuring_device_lots_blocked_select ON commercial_volume_measuring_device_lots AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY commercial_volume_measuring_device_lots_blocked_select ON commercial_volume_measuring_device_lots AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY commercial_volume_measuring_device_lots_blocked_insert ON commercial_volume_measuring_device_lots AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_volume_measuring_device_lots_blocked_insert ON commercial_volume_measuring_device_lots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON volume_measuring_devices TO app;
+GRANT SELECT, INSERT ON volume_measuring_devices TO authenticated, bot_installation, delegated;
 ALTER TABLE volume_measuring_devices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE volume_measuring_devices FORCE ROW LEVEL SECURITY;
-CREATE POLICY volume_measuring_devices_select ON volume_measuring_devices FOR SELECT TO app
+CREATE POLICY volume_measuring_devices_select ON volume_measuring_devices FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY volume_measuring_devices_insert ON volume_measuring_devices FOR INSERT TO app
+CREATE POLICY volume_measuring_devices_insert ON volume_measuring_devices FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (volume_measuring_device_model_namespace_id, volume_measuring_device_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY volume_measuring_devices_archived_insert ON volume_measuring_devices AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY volume_measuring_devices_archived_insert ON volume_measuring_devices AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT volume_measuring_device_model_archived);
-CREATE POLICY volume_measuring_devices_blocked_select ON volume_measuring_devices AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY volume_measuring_devices_blocked_select ON volume_measuring_devices AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY volume_measuring_devices_blocked_insert ON volume_measuring_devices AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY volume_measuring_devices_blocked_insert ON volume_measuring_devices AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

@@ -56,7 +56,7 @@ END;
 $$;
 ALTER FUNCTION require_weighing_device_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_weighing_device_models_row() FROM PUBLIC;
-REVOKE ALL ON weighing_device_models FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON weighing_device_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON weighing_device_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER weighing_device_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'weighing_device_models')
@@ -118,7 +118,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_weighing_device_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_weighing_device_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_weighing_device_models FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON commercial_weighing_device_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_weighing_device_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_weighing_device_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_weighing_device_models')
@@ -181,7 +181,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_weighing_device_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_weighing_device_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_weighing_device_lots FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON commercial_weighing_device_lots FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_weighing_device_lots TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_weighing_device_lots_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_weighing_device_lots')
@@ -243,7 +243,7 @@ END;
 $$;
 ALTER FUNCTION require_weighing_devices_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_weighing_devices_row() FROM PUBLIC;
-REVOKE ALL ON weighing_devices FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON weighing_devices FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON weighing_devices TO aps_writer;
 CREATE CONSTRAINT TRIGGER weighing_devices_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'weighing_devices')
@@ -251,67 +251,67 @@ CREATE CONSTRAINT TRIGGER weighing_devices_row AFTER INSERT ON assets
 CREATE CONSTRAINT TRIGGER weighing_devices_kept AFTER DELETE ON weighing_devices
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_weighing_devices_row();
 
-GRANT SELECT, INSERT ON weighing_device_models TO app;
+GRANT SELECT, INSERT ON weighing_device_models TO authenticated, bot_installation, delegated;
 ALTER TABLE weighing_device_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE weighing_device_models FORCE ROW LEVEL SECURITY;
-CREATE POLICY weighing_device_models_select ON weighing_device_models FOR SELECT TO app
+CREATE POLICY weighing_device_models_select ON weighing_device_models FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY weighing_device_models_insert ON weighing_device_models FOR INSERT TO app
+CREATE POLICY weighing_device_models_insert ON weighing_device_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY weighing_device_models_archived_insert ON weighing_device_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY weighing_device_models_archived_insert ON weighing_device_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
-CREATE POLICY weighing_device_models_blocked_select ON weighing_device_models AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY weighing_device_models_blocked_select ON weighing_device_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY weighing_device_models_blocked_insert ON weighing_device_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY weighing_device_models_blocked_insert ON weighing_device_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON commercial_weighing_device_models TO app;
+GRANT SELECT, INSERT ON commercial_weighing_device_models TO authenticated, bot_installation, delegated;
 ALTER TABLE commercial_weighing_device_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_weighing_device_models FORCE ROW LEVEL SECURITY;
-CREATE POLICY commercial_weighing_device_models_select ON commercial_weighing_device_models FOR SELECT TO app
+CREATE POLICY commercial_weighing_device_models_select ON commercial_weighing_device_models FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_weighing_device_models_insert ON commercial_weighing_device_models FOR INSERT TO app
+CREATE POLICY commercial_weighing_device_models_insert ON commercial_weighing_device_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (weighing_device_model_namespace_id, weighing_device_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_weighing_device_models_archived_insert ON commercial_weighing_device_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_weighing_device_models_archived_insert ON commercial_weighing_device_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT weighing_device_model_archived);
-CREATE POLICY commercial_weighing_device_models_blocked_select ON commercial_weighing_device_models AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY commercial_weighing_device_models_blocked_select ON commercial_weighing_device_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY commercial_weighing_device_models_blocked_insert ON commercial_weighing_device_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_weighing_device_models_blocked_insert ON commercial_weighing_device_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON commercial_weighing_device_lots TO app;
+GRANT SELECT, INSERT ON commercial_weighing_device_lots TO authenticated, bot_installation, delegated;
 ALTER TABLE commercial_weighing_device_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_weighing_device_lots FORCE ROW LEVEL SECURITY;
-CREATE POLICY commercial_weighing_device_lots_select ON commercial_weighing_device_lots FOR SELECT TO app
+CREATE POLICY commercial_weighing_device_lots_select ON commercial_weighing_device_lots FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_weighing_device_lots_insert ON commercial_weighing_device_lots FOR INSERT TO app
+CREATE POLICY commercial_weighing_device_lots_insert ON commercial_weighing_device_lots FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (commercial_weighing_device_model_namespace_id, commercial_weighing_device_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_weighing_device_lots_archived_insert ON commercial_weighing_device_lots AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_weighing_device_lots_archived_insert ON commercial_weighing_device_lots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT commercial_weighing_device_model_archived);
-CREATE POLICY commercial_weighing_device_lots_blocked_select ON commercial_weighing_device_lots AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY commercial_weighing_device_lots_blocked_select ON commercial_weighing_device_lots AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY commercial_weighing_device_lots_blocked_insert ON commercial_weighing_device_lots AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_weighing_device_lots_blocked_insert ON commercial_weighing_device_lots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON weighing_devices TO app;
+GRANT SELECT, INSERT ON weighing_devices TO authenticated, bot_installation, delegated;
 ALTER TABLE weighing_devices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE weighing_devices FORCE ROW LEVEL SECURITY;
-CREATE POLICY weighing_devices_select ON weighing_devices FOR SELECT TO app
+CREATE POLICY weighing_devices_select ON weighing_devices FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY weighing_devices_insert ON weighing_devices FOR INSERT TO app
+CREATE POLICY weighing_devices_insert ON weighing_devices FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (weighing_device_model_namespace_id, weighing_device_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY weighing_devices_archived_insert ON weighing_devices AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY weighing_devices_archived_insert ON weighing_devices AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT weighing_device_model_archived);
-CREATE POLICY weighing_devices_blocked_select ON weighing_devices AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY weighing_devices_blocked_select ON weighing_devices AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY weighing_devices_blocked_insert ON weighing_devices AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY weighing_devices_blocked_insert ON weighing_devices AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

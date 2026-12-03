@@ -106,19 +106,19 @@ CREATE CONSTRAINT TRIGGER container_sealing_procedure_templates_row AFTER INSERT
 CREATE CONSTRAINT TRIGGER container_sealing_procedure_templates_kept AFTER DELETE ON container_sealing_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_container_sealing_procedure_templates_row();
 
-REVOKE ALL ON container_sealing_procedure_templates FROM PUBLIC, app, identity_writer;
-GRANT SELECT, INSERT ON container_sealing_procedure_templates TO app;
+REVOKE ALL ON container_sealing_procedure_templates FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+GRANT SELECT, INSERT ON container_sealing_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE container_sealing_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE container_sealing_procedure_templates FORCE ROW LEVEL SECURITY;
-CREATE POLICY container_sealing_procedure_templates_select ON container_sealing_procedure_templates FOR SELECT TO app
+CREATE POLICY container_sealing_procedure_templates_select ON container_sealing_procedure_templates FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY container_sealing_procedure_templates_insert ON container_sealing_procedure_templates FOR INSERT TO app
+CREATE POLICY container_sealing_procedure_templates_insert ON container_sealing_procedure_templates FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (sealable_container_model_namespace_id, sealable_container_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (sealed_with_model_namespace_id, sealed_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY container_sealing_procedure_templates_archived_insert ON container_sealing_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY container_sealing_procedure_templates_archived_insert ON container_sealing_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT sealable_container_model_archived AND NOT sealed_with_model_archived);
-CREATE POLICY container_sealing_procedure_templates_blocked_select ON container_sealing_procedure_templates AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY container_sealing_procedure_templates_blocked_select ON container_sealing_procedure_templates AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY container_sealing_procedure_templates_blocked_insert ON container_sealing_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY container_sealing_procedure_templates_blocked_insert ON container_sealing_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Recorded execution of a container sealing template.
@@ -177,7 +177,7 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON container_sealing_procedures FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON container_sealing_procedures FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT UPDATE (status_id) ON container_sealing_procedures TO aps_writer;
 ALTER FUNCTION copy_container_sealing_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_container_sealing_procedures_status() FROM PUBLIC;
@@ -230,18 +230,18 @@ REVOKE EXECUTE ON FUNCTION initialize_container_sealing_procedures_status() FROM
 CREATE TRIGGER container_sealing_procedures_status_initialize BEFORE INSERT ON container_sealing_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_container_sealing_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, container_sealing_procedure_template_namespace_id, container_sealing_procedure_template_id, archived, container_sealing_procedure_template_archived) ON container_sealing_procedures TO app;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, container_sealing_procedure_template_namespace_id, container_sealing_procedure_template_id, archived, container_sealing_procedure_template_archived) ON container_sealing_procedures TO authenticated, bot_installation, delegated;
 ALTER TABLE container_sealing_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE container_sealing_procedures FORCE ROW LEVEL SECURITY;
-CREATE POLICY container_sealing_procedures_select ON container_sealing_procedures FOR SELECT TO app
+CREATE POLICY container_sealing_procedures_select ON container_sealing_procedures FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY container_sealing_procedures_insert ON container_sealing_procedures FOR INSERT TO app
+CREATE POLICY container_sealing_procedures_insert ON container_sealing_procedures FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (container_sealing_procedure_template_namespace_id, container_sealing_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY container_sealing_procedures_archived_insert ON container_sealing_procedures AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY container_sealing_procedures_archived_insert ON container_sealing_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT container_sealing_procedure_template_archived);
-CREATE POLICY container_sealing_procedures_blocked_select ON container_sealing_procedures AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY container_sealing_procedures_blocked_select ON container_sealing_procedures AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY container_sealing_procedures_blocked_insert ON container_sealing_procedures AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY container_sealing_procedures_blocked_insert ON container_sealing_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

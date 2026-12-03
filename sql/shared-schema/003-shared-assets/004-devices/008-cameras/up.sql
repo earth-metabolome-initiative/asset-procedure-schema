@@ -56,7 +56,7 @@ END;
 $$;
 ALTER FUNCTION require_camera_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_camera_models_row() FROM PUBLIC;
-REVOKE ALL ON camera_models FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON camera_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON camera_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER camera_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'camera_models')
@@ -118,7 +118,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_camera_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_camera_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_camera_models FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON commercial_camera_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_camera_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_camera_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_camera_models')
@@ -182,7 +182,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_camera_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_camera_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_camera_lots FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON commercial_camera_lots FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_camera_lots TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_camera_lots_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_camera_lots')
@@ -244,7 +244,7 @@ END;
 $$;
 ALTER FUNCTION require_cameras_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_cameras_row() FROM PUBLIC;
-REVOKE ALL ON cameras FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON cameras FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON cameras TO aps_writer;
 CREATE CONSTRAINT TRIGGER cameras_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'cameras')
@@ -252,67 +252,67 @@ CREATE CONSTRAINT TRIGGER cameras_row AFTER INSERT ON assets
 CREATE CONSTRAINT TRIGGER cameras_kept AFTER DELETE ON cameras
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_cameras_row();
 
-GRANT SELECT, INSERT ON camera_models TO app;
+GRANT SELECT, INSERT ON camera_models TO authenticated, bot_installation, delegated;
 ALTER TABLE camera_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE camera_models FORCE ROW LEVEL SECURITY;
-CREATE POLICY camera_models_select ON camera_models FOR SELECT TO app
+CREATE POLICY camera_models_select ON camera_models FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY camera_models_insert ON camera_models FOR INSERT TO app
+CREATE POLICY camera_models_insert ON camera_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY camera_models_archived_insert ON camera_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY camera_models_archived_insert ON camera_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
-CREATE POLICY camera_models_blocked_select ON camera_models AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY camera_models_blocked_select ON camera_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY camera_models_blocked_insert ON camera_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY camera_models_blocked_insert ON camera_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON commercial_camera_models TO app;
+GRANT SELECT, INSERT ON commercial_camera_models TO authenticated, bot_installation, delegated;
 ALTER TABLE commercial_camera_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_camera_models FORCE ROW LEVEL SECURITY;
-CREATE POLICY commercial_camera_models_select ON commercial_camera_models FOR SELECT TO app
+CREATE POLICY commercial_camera_models_select ON commercial_camera_models FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_camera_models_insert ON commercial_camera_models FOR INSERT TO app
+CREATE POLICY commercial_camera_models_insert ON commercial_camera_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (camera_model_namespace_id, camera_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_camera_models_archived_insert ON commercial_camera_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_camera_models_archived_insert ON commercial_camera_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT camera_model_archived);
-CREATE POLICY commercial_camera_models_blocked_select ON commercial_camera_models AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY commercial_camera_models_blocked_select ON commercial_camera_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY commercial_camera_models_blocked_insert ON commercial_camera_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_camera_models_blocked_insert ON commercial_camera_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON commercial_camera_lots TO app;
+GRANT SELECT, INSERT ON commercial_camera_lots TO authenticated, bot_installation, delegated;
 ALTER TABLE commercial_camera_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_camera_lots FORCE ROW LEVEL SECURITY;
-CREATE POLICY commercial_camera_lots_select ON commercial_camera_lots FOR SELECT TO app
+CREATE POLICY commercial_camera_lots_select ON commercial_camera_lots FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_camera_lots_insert ON commercial_camera_lots FOR INSERT TO app
+CREATE POLICY commercial_camera_lots_insert ON commercial_camera_lots FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (commercial_camera_model_namespace_id, commercial_camera_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_camera_lots_archived_insert ON commercial_camera_lots AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_camera_lots_archived_insert ON commercial_camera_lots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT commercial_camera_model_archived);
-CREATE POLICY commercial_camera_lots_blocked_select ON commercial_camera_lots AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY commercial_camera_lots_blocked_select ON commercial_camera_lots AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY commercial_camera_lots_blocked_insert ON commercial_camera_lots AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_camera_lots_blocked_insert ON commercial_camera_lots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON cameras TO app;
+GRANT SELECT, INSERT ON cameras TO authenticated, bot_installation, delegated;
 ALTER TABLE cameras ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cameras FORCE ROW LEVEL SECURITY;
-CREATE POLICY cameras_select ON cameras FOR SELECT TO app
+CREATE POLICY cameras_select ON cameras FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY cameras_insert ON cameras FOR INSERT TO app
+CREATE POLICY cameras_insert ON cameras FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (commercial_camera_lot_namespace_id, commercial_camera_lot_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY cameras_archived_insert ON cameras AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY cameras_archived_insert ON cameras AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT commercial_camera_lot_archived);
-CREATE POLICY cameras_blocked_select ON cameras AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY cameras_blocked_select ON cameras AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY cameras_blocked_insert ON cameras AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY cameras_blocked_insert ON cameras AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

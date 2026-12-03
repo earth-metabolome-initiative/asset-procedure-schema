@@ -143,26 +143,26 @@ CREATE CONSTRAINT TRIGGER ball_mill_procedure_templates_row AFTER INSERT ON proc
 CREATE CONSTRAINT TRIGGER ball_mill_procedure_templates_kept AFTER DELETE ON ball_mill_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_ball_mill_procedure_templates_row();
 
-REVOKE ALL ON ball_mill_procedure_templates FROM PUBLIC, app, identity_writer;
-GRANT SELECT, INSERT, UPDATE (temperature_k, temperature_tolerance_percentage, duration_s, duration_tolerance_percentage, frequency_hz, frequency_hz_tolerance_percentage, bead_count) ON ball_mill_procedure_templates TO app;
+REVOKE ALL ON ball_mill_procedure_templates FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+GRANT SELECT, INSERT, UPDATE (temperature_k, temperature_tolerance_percentage, duration_s, duration_tolerance_percentage, frequency_hz, frequency_hz_tolerance_percentage, bead_count) ON ball_mill_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE ball_mill_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ball_mill_procedure_templates FORCE ROW LEVEL SECURITY;
-CREATE POLICY ball_mill_procedure_templates_select ON ball_mill_procedure_templates FOR SELECT TO app
+CREATE POLICY ball_mill_procedure_templates_select ON ball_mill_procedure_templates FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY ball_mill_procedure_templates_insert ON ball_mill_procedure_templates FOR INSERT TO app
+CREATE POLICY ball_mill_procedure_templates_insert ON ball_mill_procedure_templates FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (bead_model_namespace_id, bead_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (milled_with_model_namespace_id, milled_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (milled_container_model_namespace_id, milled_container_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY ball_mill_procedure_templates_update ON ball_mill_procedure_templates FOR UPDATE TO app
+CREATE POLICY ball_mill_procedure_templates_update ON ball_mill_procedure_templates FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY ball_mill_procedure_templates_archived_insert ON ball_mill_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY ball_mill_procedure_templates_archived_insert ON ball_mill_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT bead_model_archived AND NOT milled_with_model_archived AND NOT milled_container_model_archived);
-CREATE POLICY ball_mill_procedure_templates_archived_update ON ball_mill_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY ball_mill_procedure_templates_archived_update ON ball_mill_procedure_templates AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY ball_mill_procedure_templates_blocked_select ON ball_mill_procedure_templates AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY ball_mill_procedure_templates_blocked_select ON ball_mill_procedure_templates AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY ball_mill_procedure_templates_blocked_insert ON ball_mill_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY ball_mill_procedure_templates_blocked_insert ON ball_mill_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY ball_mill_procedure_templates_blocked_update ON ball_mill_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY ball_mill_procedure_templates_blocked_update ON ball_mill_procedure_templates AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
@@ -228,7 +228,7 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON ball_mill_procedures FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON ball_mill_procedures FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT UPDATE (status_id) ON ball_mill_procedures TO aps_writer;
 ALTER FUNCTION copy_ball_mill_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_ball_mill_procedures_status() FROM PUBLIC;
@@ -281,20 +281,20 @@ REVOKE EXECUTE ON FUNCTION initialize_ball_mill_procedures_status() FROM PUBLIC;
 CREATE TRIGGER ball_mill_procedures_status_initialize BEFORE INSERT ON ball_mill_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_ball_mill_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id, temperature_k, frequency_hz, archived, ball_mill_procedure_template_archived), UPDATE (temperature_k, frequency_hz) ON ball_mill_procedures TO app;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id, temperature_k, frequency_hz, archived, ball_mill_procedure_template_archived), UPDATE (temperature_k, frequency_hz) ON ball_mill_procedures TO authenticated, bot_installation, delegated;
 ALTER TABLE ball_mill_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ball_mill_procedures FORCE ROW LEVEL SECURITY;
-CREATE POLICY ball_mill_procedures_select ON ball_mill_procedures FOR SELECT TO app
+CREATE POLICY ball_mill_procedures_select ON ball_mill_procedures FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY ball_mill_procedures_insert ON ball_mill_procedures FOR INSERT TO app
+CREATE POLICY ball_mill_procedures_insert ON ball_mill_procedures FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY ball_mill_procedures_archived_insert ON ball_mill_procedures AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY ball_mill_procedures_archived_insert ON ball_mill_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT ball_mill_procedure_template_archived);
-CREATE POLICY ball_mill_procedures_blocked_select ON ball_mill_procedures AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY ball_mill_procedures_blocked_select ON ball_mill_procedures AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY ball_mill_procedures_blocked_insert ON ball_mill_procedures AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY ball_mill_procedures_blocked_insert ON ball_mill_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY ball_mill_procedures_blocked_update ON ball_mill_procedures AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY ball_mill_procedures_blocked_update ON ball_mill_procedures AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
@@ -307,8 +307,8 @@ CREATE TRIGGER ball_mill_procedures_audit AFTER INSERT OR DELETE ON ball_mill_pr
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
 CREATE TRIGGER ball_mill_procedures_update_audit AFTER UPDATE ON ball_mill_procedures
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
-CREATE POLICY ball_mill_procedures_update ON ball_mill_procedures FOR UPDATE TO app
+CREATE POLICY ball_mill_procedures_update ON ball_mill_procedures FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY ball_mill_procedures_archived_update ON ball_mill_procedures AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY ball_mill_procedures_archived_update ON ball_mill_procedures AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);

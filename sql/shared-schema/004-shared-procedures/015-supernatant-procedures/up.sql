@@ -173,26 +173,26 @@ CREATE CONSTRAINT TRIGGER supernatant_procedure_templates_row AFTER INSERT ON pr
 CREATE CONSTRAINT TRIGGER supernatant_procedure_templates_kept AFTER DELETE ON supernatant_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_supernatant_procedure_templates_row();
 
-REVOKE ALL ON supernatant_procedure_templates FROM PUBLIC, app, identity_writer;
-GRANT SELECT, INSERT, UPDATE (volume_l, volume_l_tolerance_percentage) ON supernatant_procedure_templates TO app;
+REVOKE ALL ON supernatant_procedure_templates FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+GRANT SELECT, INSERT, UPDATE (volume_l, volume_l_tolerance_percentage) ON supernatant_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE supernatant_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE supernatant_procedure_templates FORCE ROW LEVEL SECURITY;
-CREATE POLICY supernatant_procedure_templates_select ON supernatant_procedure_templates FOR SELECT TO app
+CREATE POLICY supernatant_procedure_templates_select ON supernatant_procedure_templates FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY supernatant_procedure_templates_insert ON supernatant_procedure_templates FOR INSERT TO app
+CREATE POLICY supernatant_procedure_templates_insert ON supernatant_procedure_templates FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (stratified_source_model_namespace_id, stratified_source_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (supernatant_destination_model_namespace_id, supernatant_destination_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (supernatant_model_namespace_id, supernatant_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (transferred_with_model_namespace_id, transferred_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (source_sample_model_namespace_id, source_sample_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY supernatant_procedure_templates_update ON supernatant_procedure_templates FOR UPDATE TO app
+CREATE POLICY supernatant_procedure_templates_update ON supernatant_procedure_templates FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (supernatant_destination_model_namespace_id, supernatant_destination_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY supernatant_procedure_templates_archived_insert ON supernatant_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY supernatant_procedure_templates_archived_insert ON supernatant_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT stratified_source_model_archived AND NOT supernatant_destination_model_archived AND NOT supernatant_model_archived AND NOT transferred_with_model_archived AND NOT source_sample_model_archived);
-CREATE POLICY supernatant_procedure_templates_archived_update ON supernatant_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY supernatant_procedure_templates_archived_update ON supernatant_procedure_templates AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY supernatant_procedure_templates_blocked_select ON supernatant_procedure_templates AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY supernatant_procedure_templates_blocked_select ON supernatant_procedure_templates AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY supernatant_procedure_templates_blocked_insert ON supernatant_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY supernatant_procedure_templates_blocked_insert ON supernatant_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY supernatant_procedure_templates_blocked_update ON supernatant_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY supernatant_procedure_templates_blocked_update ON supernatant_procedure_templates AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
@@ -254,7 +254,7 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON supernatant_procedures FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON supernatant_procedures FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT UPDATE (status_id) ON supernatant_procedures TO aps_writer;
 ALTER FUNCTION copy_supernatant_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_supernatant_procedures_status() FROM PUBLIC;
@@ -307,20 +307,20 @@ REVOKE EXECUTE ON FUNCTION initialize_supernatant_procedures_status() FROM PUBLI
 CREATE TRIGGER supernatant_procedures_status_initialize BEFORE INSERT ON supernatant_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_supernatant_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, supernatant_procedure_template_namespace_id, supernatant_procedure_template_id, volume_l, archived, supernatant_procedure_template_archived), UPDATE (volume_l) ON supernatant_procedures TO app;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, supernatant_procedure_template_namespace_id, supernatant_procedure_template_id, volume_l, archived, supernatant_procedure_template_archived), UPDATE (volume_l) ON supernatant_procedures TO authenticated, bot_installation, delegated;
 ALTER TABLE supernatant_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE supernatant_procedures FORCE ROW LEVEL SECURITY;
-CREATE POLICY supernatant_procedures_select ON supernatant_procedures FOR SELECT TO app
+CREATE POLICY supernatant_procedures_select ON supernatant_procedures FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY supernatant_procedures_insert ON supernatant_procedures FOR INSERT TO app
+CREATE POLICY supernatant_procedures_insert ON supernatant_procedures FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (supernatant_procedure_template_namespace_id, supernatant_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY supernatant_procedures_archived_insert ON supernatant_procedures AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY supernatant_procedures_archived_insert ON supernatant_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT supernatant_procedure_template_archived);
-CREATE POLICY supernatant_procedures_blocked_select ON supernatant_procedures AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY supernatant_procedures_blocked_select ON supernatant_procedures AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY supernatant_procedures_blocked_insert ON supernatant_procedures AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY supernatant_procedures_blocked_insert ON supernatant_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY supernatant_procedures_blocked_update ON supernatant_procedures AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY supernatant_procedures_blocked_update ON supernatant_procedures AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
@@ -333,10 +333,10 @@ CREATE TRIGGER supernatant_procedures_audit AFTER INSERT OR DELETE ON supernatan
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
 CREATE TRIGGER supernatant_procedures_update_audit AFTER UPDATE ON supernatant_procedures
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
-CREATE POLICY supernatant_procedures_update ON supernatant_procedures FOR UPDATE TO app
+CREATE POLICY supernatant_procedures_update ON supernatant_procedures FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY supernatant_procedures_archived_update ON supernatant_procedures AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY supernatant_procedures_archived_update ON supernatant_procedures AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
 
 CREATE INDEX ON public.supernatant_procedure_templates (source_sample_model_namespace_id, source_sample_model_id);

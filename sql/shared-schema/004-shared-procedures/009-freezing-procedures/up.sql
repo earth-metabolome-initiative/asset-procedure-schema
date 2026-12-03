@@ -118,26 +118,26 @@ CREATE CONSTRAINT TRIGGER freezing_procedure_templates_row AFTER INSERT ON proce
 CREATE CONSTRAINT TRIGGER freezing_procedure_templates_kept AFTER DELETE ON freezing_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_freezing_procedure_templates_row();
 
-REVOKE ALL ON freezing_procedure_templates FROM PUBLIC, app, identity_writer;
-GRANT SELECT, INSERT, UPDATE (temperature_k, temperature_tolerance_percentage, duration_s, duration_tolerance_percentage) ON freezing_procedure_templates TO app;
+REVOKE ALL ON freezing_procedure_templates FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+GRANT SELECT, INSERT, UPDATE (temperature_k, temperature_tolerance_percentage, duration_s, duration_tolerance_percentage) ON freezing_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE freezing_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE freezing_procedure_templates FORCE ROW LEVEL SECURITY;
-CREATE POLICY freezing_procedure_templates_select ON freezing_procedure_templates FOR SELECT TO app
+CREATE POLICY freezing_procedure_templates_select ON freezing_procedure_templates FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY freezing_procedure_templates_insert ON freezing_procedure_templates FOR INSERT TO app
+CREATE POLICY freezing_procedure_templates_insert ON freezing_procedure_templates FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (frozen_with_model_namespace_id, frozen_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (frozen_container_model_namespace_id, frozen_container_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY freezing_procedure_templates_update ON freezing_procedure_templates FOR UPDATE TO app
+CREATE POLICY freezing_procedure_templates_update ON freezing_procedure_templates FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY freezing_procedure_templates_archived_insert ON freezing_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY freezing_procedure_templates_archived_insert ON freezing_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT frozen_with_model_archived AND NOT frozen_container_model_archived);
-CREATE POLICY freezing_procedure_templates_archived_update ON freezing_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY freezing_procedure_templates_archived_update ON freezing_procedure_templates AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY freezing_procedure_templates_blocked_select ON freezing_procedure_templates AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY freezing_procedure_templates_blocked_select ON freezing_procedure_templates AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY freezing_procedure_templates_blocked_insert ON freezing_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY freezing_procedure_templates_blocked_insert ON freezing_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY freezing_procedure_templates_blocked_update ON freezing_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY freezing_procedure_templates_blocked_update ON freezing_procedure_templates AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
@@ -201,7 +201,7 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON freezing_procedures FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON freezing_procedures FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT UPDATE (status_id) ON freezing_procedures TO aps_writer;
 ALTER FUNCTION copy_freezing_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_freezing_procedures_status() FROM PUBLIC;
@@ -254,20 +254,20 @@ REVOKE EXECUTE ON FUNCTION initialize_freezing_procedures_status() FROM PUBLIC;
 CREATE TRIGGER freezing_procedures_status_initialize BEFORE INSERT ON freezing_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_freezing_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, freezing_procedure_template_namespace_id, freezing_procedure_template_id, temperature_k, archived, freezing_procedure_template_archived), UPDATE (temperature_k) ON freezing_procedures TO app;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, freezing_procedure_template_namespace_id, freezing_procedure_template_id, temperature_k, archived, freezing_procedure_template_archived), UPDATE (temperature_k) ON freezing_procedures TO authenticated, bot_installation, delegated;
 ALTER TABLE freezing_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE freezing_procedures FORCE ROW LEVEL SECURITY;
-CREATE POLICY freezing_procedures_select ON freezing_procedures FOR SELECT TO app
+CREATE POLICY freezing_procedures_select ON freezing_procedures FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY freezing_procedures_insert ON freezing_procedures FOR INSERT TO app
+CREATE POLICY freezing_procedures_insert ON freezing_procedures FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (freezing_procedure_template_namespace_id, freezing_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY freezing_procedures_archived_insert ON freezing_procedures AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY freezing_procedures_archived_insert ON freezing_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT freezing_procedure_template_archived);
-CREATE POLICY freezing_procedures_blocked_select ON freezing_procedures AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY freezing_procedures_blocked_select ON freezing_procedures AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY freezing_procedures_blocked_insert ON freezing_procedures AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY freezing_procedures_blocked_insert ON freezing_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY freezing_procedures_blocked_update ON freezing_procedures AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY freezing_procedures_blocked_update ON freezing_procedures AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
@@ -280,8 +280,8 @@ CREATE TRIGGER freezing_procedures_audit AFTER INSERT OR DELETE ON freezing_proc
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
 CREATE TRIGGER freezing_procedures_update_audit AFTER UPDATE ON freezing_procedures
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
-CREATE POLICY freezing_procedures_update ON freezing_procedures FOR UPDATE TO app
+CREATE POLICY freezing_procedures_update ON freezing_procedures FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY freezing_procedures_archived_update ON freezing_procedures AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY freezing_procedures_archived_update ON freezing_procedures AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);

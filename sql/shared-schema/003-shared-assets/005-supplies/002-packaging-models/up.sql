@@ -50,7 +50,7 @@ END;
 $$;
 ALTER FUNCTION require_packaging_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_packaging_models_row() FROM PUBLIC;
-REVOKE ALL ON packaging_models FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON packaging_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON packaging_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER packaging_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'packaging_models')
@@ -58,19 +58,19 @@ CREATE CONSTRAINT TRIGGER packaging_models_row AFTER INSERT ON asset_models
 CREATE CONSTRAINT TRIGGER packaging_models_kept AFTER DELETE ON packaging_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_packaging_models_row();
 
-GRANT SELECT, INSERT ON packaging_models TO app;
+GRANT SELECT, INSERT ON packaging_models TO authenticated, bot_installation, delegated;
 ALTER TABLE packaging_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE packaging_models FORCE ROW LEVEL SECURITY;
-CREATE POLICY packaging_models_select ON packaging_models FOR SELECT TO app
+CREATE POLICY packaging_models_select ON packaging_models FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY packaging_models_insert ON packaging_models FOR INSERT TO app
+CREATE POLICY packaging_models_insert ON packaging_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY packaging_models_archived_insert ON packaging_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY packaging_models_archived_insert ON packaging_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
-CREATE POLICY packaging_models_blocked_select ON packaging_models AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY packaging_models_blocked_select ON packaging_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY packaging_models_blocked_insert ON packaging_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY packaging_models_blocked_insert ON packaging_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

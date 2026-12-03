@@ -56,7 +56,7 @@ END;
 $$;
 ALTER FUNCTION require_freeze_dryer_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_freeze_dryer_models_row() FROM PUBLIC;
-REVOKE ALL ON freeze_dryer_models FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON freeze_dryer_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON freeze_dryer_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER freeze_dryer_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'freeze_dryer_models')
@@ -118,7 +118,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_freeze_dryer_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_freeze_dryer_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_freeze_dryer_models FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON commercial_freeze_dryer_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_freeze_dryer_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_freeze_dryer_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_freeze_dryer_models')
@@ -182,7 +182,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_freeze_dryer_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_freeze_dryer_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_freeze_dryer_lots FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON commercial_freeze_dryer_lots FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_freeze_dryer_lots TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_freeze_dryer_lots_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_freeze_dryer_lots')
@@ -244,7 +244,7 @@ END;
 $$;
 ALTER FUNCTION require_freeze_dryers_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_freeze_dryers_row() FROM PUBLIC;
-REVOKE ALL ON freeze_dryers FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON freeze_dryers FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON freeze_dryers TO aps_writer;
 CREATE CONSTRAINT TRIGGER freeze_dryers_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'freeze_dryers')
@@ -252,67 +252,67 @@ CREATE CONSTRAINT TRIGGER freeze_dryers_row AFTER INSERT ON assets
 CREATE CONSTRAINT TRIGGER freeze_dryers_kept AFTER DELETE ON freeze_dryers
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_freeze_dryers_row();
 
-GRANT SELECT, INSERT ON freeze_dryer_models TO app;
+GRANT SELECT, INSERT ON freeze_dryer_models TO authenticated, bot_installation, delegated;
 ALTER TABLE freeze_dryer_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE freeze_dryer_models FORCE ROW LEVEL SECURITY;
-CREATE POLICY freeze_dryer_models_select ON freeze_dryer_models FOR SELECT TO app
+CREATE POLICY freeze_dryer_models_select ON freeze_dryer_models FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY freeze_dryer_models_insert ON freeze_dryer_models FOR INSERT TO app
+CREATE POLICY freeze_dryer_models_insert ON freeze_dryer_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY freeze_dryer_models_archived_insert ON freeze_dryer_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY freeze_dryer_models_archived_insert ON freeze_dryer_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
-CREATE POLICY freeze_dryer_models_blocked_select ON freeze_dryer_models AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY freeze_dryer_models_blocked_select ON freeze_dryer_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY freeze_dryer_models_blocked_insert ON freeze_dryer_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY freeze_dryer_models_blocked_insert ON freeze_dryer_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON commercial_freeze_dryer_models TO app;
+GRANT SELECT, INSERT ON commercial_freeze_dryer_models TO authenticated, bot_installation, delegated;
 ALTER TABLE commercial_freeze_dryer_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_freeze_dryer_models FORCE ROW LEVEL SECURITY;
-CREATE POLICY commercial_freeze_dryer_models_select ON commercial_freeze_dryer_models FOR SELECT TO app
+CREATE POLICY commercial_freeze_dryer_models_select ON commercial_freeze_dryer_models FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_freeze_dryer_models_insert ON commercial_freeze_dryer_models FOR INSERT TO app
+CREATE POLICY commercial_freeze_dryer_models_insert ON commercial_freeze_dryer_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (freeze_dryer_model_namespace_id, freeze_dryer_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_freeze_dryer_models_archived_insert ON commercial_freeze_dryer_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_freeze_dryer_models_archived_insert ON commercial_freeze_dryer_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT freeze_dryer_model_archived);
-CREATE POLICY commercial_freeze_dryer_models_blocked_select ON commercial_freeze_dryer_models AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY commercial_freeze_dryer_models_blocked_select ON commercial_freeze_dryer_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY commercial_freeze_dryer_models_blocked_insert ON commercial_freeze_dryer_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_freeze_dryer_models_blocked_insert ON commercial_freeze_dryer_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON commercial_freeze_dryer_lots TO app;
+GRANT SELECT, INSERT ON commercial_freeze_dryer_lots TO authenticated, bot_installation, delegated;
 ALTER TABLE commercial_freeze_dryer_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_freeze_dryer_lots FORCE ROW LEVEL SECURITY;
-CREATE POLICY commercial_freeze_dryer_lots_select ON commercial_freeze_dryer_lots FOR SELECT TO app
+CREATE POLICY commercial_freeze_dryer_lots_select ON commercial_freeze_dryer_lots FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_freeze_dryer_lots_insert ON commercial_freeze_dryer_lots FOR INSERT TO app
+CREATE POLICY commercial_freeze_dryer_lots_insert ON commercial_freeze_dryer_lots FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (commercial_freeze_dryer_model_namespace_id, commercial_freeze_dryer_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_freeze_dryer_lots_archived_insert ON commercial_freeze_dryer_lots AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_freeze_dryer_lots_archived_insert ON commercial_freeze_dryer_lots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT commercial_freeze_dryer_model_archived);
-CREATE POLICY commercial_freeze_dryer_lots_blocked_select ON commercial_freeze_dryer_lots AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY commercial_freeze_dryer_lots_blocked_select ON commercial_freeze_dryer_lots AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY commercial_freeze_dryer_lots_blocked_insert ON commercial_freeze_dryer_lots AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_freeze_dryer_lots_blocked_insert ON commercial_freeze_dryer_lots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON freeze_dryers TO app;
+GRANT SELECT, INSERT ON freeze_dryers TO authenticated, bot_installation, delegated;
 ALTER TABLE freeze_dryers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE freeze_dryers FORCE ROW LEVEL SECURITY;
-CREATE POLICY freeze_dryers_select ON freeze_dryers FOR SELECT TO app
+CREATE POLICY freeze_dryers_select ON freeze_dryers FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY freeze_dryers_insert ON freeze_dryers FOR INSERT TO app
+CREATE POLICY freeze_dryers_insert ON freeze_dryers FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (commercial_freeze_dryer_lot_namespace_id, commercial_freeze_dryer_lot_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY freeze_dryers_archived_insert ON freeze_dryers AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY freeze_dryers_archived_insert ON freeze_dryers AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT commercial_freeze_dryer_lot_archived);
-CREATE POLICY freeze_dryers_blocked_select ON freeze_dryers AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY freeze_dryers_blocked_select ON freeze_dryers AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY freeze_dryers_blocked_insert ON freeze_dryers AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY freeze_dryers_blocked_insert ON freeze_dryers AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

@@ -7,7 +7,7 @@ SELECT plan(24);
 -- A second organization, founded by the second user, holding a model and an asset of its own.
 RESET ROLE;
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
-SET ROLE app;
+SET ROLE authenticated;
 INSERT INTO organizations (namespace_id, id, created_by_id) VALUES ('30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', authz.caller_id());
 INSERT INTO resources (namespace_id, id, kind, organization_namespace_id, organization_id)
   VALUES ('30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', 'organization', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002');
@@ -31,7 +31,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
 RESET ROLE;
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
-SET ROLE app;
+SET ROLE authenticated;
 
 -- A second project of the first organization.
 INSERT INTO resources (organization_namespace_id, organization_id, namespace_id, id, kind, parent_namespace_id, parent_id, parent_kind)
@@ -163,8 +163,8 @@ SELECT throws_ok($statement$SELECT pg_temp.create_ownable('c7000000-0000-7000-80
         2, '30000000-0000-7000-8000-000000000001', 'c7000000-0000-7000-8000-000000000050', 1); SET CONSTRAINTS ALL IMMEDIATE$statement$,
   '23503', NULL, 'a version cannot follow a version of another project');
 
-SELECT throws_ok($statement$SELECT lock_procedure('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', pg_temp.ns('f7000000-0000-7000-8000-000000000001'), 'f7000000-0000-7000-8000-000000000001')$statement$, '42501', NULL, 'app cannot lock a procedure directly');
-SELECT throws_ok($statement$SELECT lock_asset(pg_temp.ns('b7000000-0000-7000-8000-000000000090'), 'b7000000-0000-7000-8000-000000000090')$statement$, '42501', NULL, 'app cannot lock an asset directly');
+SELECT throws_ok($statement$SELECT lock_procedure('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', pg_temp.ns('f7000000-0000-7000-8000-000000000001'), 'f7000000-0000-7000-8000-000000000001')$statement$, '42501', NULL, 'authenticated cannot lock a procedure directly');
+SELECT throws_ok($statement$SELECT lock_asset(pg_temp.ns('b7000000-0000-7000-8000-000000000090'), 'b7000000-0000-7000-8000-000000000090')$statement$, '42501', NULL, 'authenticated cannot lock an asset directly');
 
 SELECT throws_ok($statement$SELECT pg_temp.create_ownable('a7000000-0000-7000-8000-000000000060');
     SELECT pg_temp.create_ownable('a7000000-0000-7000-8000-000000000061');

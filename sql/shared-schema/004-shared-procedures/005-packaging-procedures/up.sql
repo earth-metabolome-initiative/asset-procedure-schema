@@ -106,19 +106,19 @@ CREATE CONSTRAINT TRIGGER packaging_procedure_templates_row AFTER INSERT ON proc
 CREATE CONSTRAINT TRIGGER packaging_procedure_templates_kept AFTER DELETE ON packaging_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_packaging_procedure_templates_row();
 
-REVOKE ALL ON packaging_procedure_templates FROM PUBLIC, app, identity_writer;
-GRANT SELECT, INSERT ON packaging_procedure_templates TO app;
+REVOKE ALL ON packaging_procedure_templates FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+GRANT SELECT, INSERT ON packaging_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE packaging_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE packaging_procedure_templates FORCE ROW LEVEL SECURITY;
-CREATE POLICY packaging_procedure_templates_select ON packaging_procedure_templates FOR SELECT TO app
+CREATE POLICY packaging_procedure_templates_select ON packaging_procedure_templates FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY packaging_procedure_templates_insert ON packaging_procedure_templates FOR INSERT TO app
+CREATE POLICY packaging_procedure_templates_insert ON packaging_procedure_templates FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (packaged_with_model_namespace_id, packaged_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (sample_model_namespace_id, sample_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY packaging_procedure_templates_archived_insert ON packaging_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY packaging_procedure_templates_archived_insert ON packaging_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT packaged_with_model_archived AND NOT sample_model_archived);
-CREATE POLICY packaging_procedure_templates_blocked_select ON packaging_procedure_templates AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY packaging_procedure_templates_blocked_select ON packaging_procedure_templates AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY packaging_procedure_templates_blocked_insert ON packaging_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY packaging_procedure_templates_blocked_insert ON packaging_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Recorded execution of a packaging template.
@@ -177,7 +177,7 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON packaging_procedures FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON packaging_procedures FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT UPDATE (status_id) ON packaging_procedures TO aps_writer;
 ALTER FUNCTION copy_packaging_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_packaging_procedures_status() FROM PUBLIC;
@@ -230,18 +230,18 @@ REVOKE EXECUTE ON FUNCTION initialize_packaging_procedures_status() FROM PUBLIC;
 CREATE TRIGGER packaging_procedures_status_initialize BEFORE INSERT ON packaging_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_packaging_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, packaging_procedure_template_namespace_id, packaging_procedure_template_id, archived, packaging_procedure_template_archived) ON packaging_procedures TO app;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, packaging_procedure_template_namespace_id, packaging_procedure_template_id, archived, packaging_procedure_template_archived) ON packaging_procedures TO authenticated, bot_installation, delegated;
 ALTER TABLE packaging_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE packaging_procedures FORCE ROW LEVEL SECURITY;
-CREATE POLICY packaging_procedures_select ON packaging_procedures FOR SELECT TO app
+CREATE POLICY packaging_procedures_select ON packaging_procedures FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY packaging_procedures_insert ON packaging_procedures FOR INSERT TO app
+CREATE POLICY packaging_procedures_insert ON packaging_procedures FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (packaging_procedure_template_namespace_id, packaging_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY packaging_procedures_archived_insert ON packaging_procedures AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY packaging_procedures_archived_insert ON packaging_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT packaging_procedure_template_archived);
-CREATE POLICY packaging_procedures_blocked_select ON packaging_procedures AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY packaging_procedures_blocked_select ON packaging_procedures AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY packaging_procedures_blocked_insert ON packaging_procedures AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY packaging_procedures_blocked_insert ON packaging_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

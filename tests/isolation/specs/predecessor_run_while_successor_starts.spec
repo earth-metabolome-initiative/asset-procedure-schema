@@ -30,19 +30,19 @@ setup
 }
 
 session first
-setup { SET statement_timeout = '20s'; SET app.user_id = '10000000-0000-7000-8000-000000000001'; SET ROLE app; }
+setup { SET statement_timeout = '20s'; SET app.user_id = '10000000-0000-7000-8000-000000000001'; SET ROLE authenticated; }
 step first_begin { BEGIN ISOLATION LEVEL READ COMMITTED; }
 step first_write { INSERT INTO procedures (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, procedure_template_namespace_id, procedure_template_id, status_id, root_procedure_namespace_id, root_procedure_id, parent_procedure_namespace_id, parent_procedure_id, parent_template_namespace_id, parent_template_id, step_namespace_id, step_id, repeat_procedure_asset_namespace_id, repeat_procedure_asset_id, started_at, performed_by_id) VALUES ('30000000-0000-7000-8000-000000000001', 'f0000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'procedures', '30000000-0000-7000-8000-000000000001', 'c0000000-0000-7000-8000-000000000002', 'in_progress', '30000000-0000-7000-8000-000000000001', 'f0000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'f0000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'c0000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '90000000-0000-7000-8000-000000000001', NULL, NULL, '2026-01-01 10:00+00', '10000000-0000-7000-8000-000000000001'); SET CONSTRAINTS ALL IMMEDIATE; }
 step first_finish { COMMIT; }
 
 session second
-setup { SET statement_timeout = '20s'; SET app.user_id = '10000000-0000-7000-8000-000000000001'; SET ROLE app; }
+setup { SET statement_timeout = '20s'; SET app.user_id = '10000000-0000-7000-8000-000000000001'; SET ROLE authenticated; }
 step second_begin { BEGIN ISOLATION LEVEL READ COMMITTED; }
 step second_write { UPDATE procedures SET status_id = 'in_progress', started_at = '2026-01-01 10:00+00', performed_by_id = '10000000-0000-7000-8000-000000000001' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'f0000000-0000-7000-8000-000000000003'; SET CONSTRAINTS ALL IMMEDIATE; }
 step second_finish { COMMIT; }
 
 session observer
-setup { SET statement_timeout = '20s'; SET app.user_id = '10000000-0000-7000-8000-000000000001'; SET ROLE app; }
+setup { SET statement_timeout = '20s'; SET app.user_id = '10000000-0000-7000-8000-000000000001'; SET ROLE authenticated; }
 step invariant { SELECT predecessor.status_id AS predecessor_status, successor.status_id AS successor_status FROM procedures predecessor JOIN procedures successor ON (successor.parent_procedure_namespace_id, successor.parent_procedure_id) = (predecessor.parent_procedure_namespace_id, predecessor.parent_procedure_id) WHERE predecessor.namespace_id = '30000000-0000-7000-8000-000000000001' AND predecessor.id = 'f0000000-0000-7000-8000-000000000002' AND successor.namespace_id = '30000000-0000-7000-8000-000000000001' AND successor.id = 'f0000000-0000-7000-8000-000000000003'; }
 
 permutation first_begin first_write second_begin second_write first_finish second_finish invariant

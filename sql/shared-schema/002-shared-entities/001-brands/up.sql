@@ -40,30 +40,30 @@ CREATE TABLE brands (
 CREATE INDEX ON brands (table_name_id);
 INSERT INTO table_names (id) VALUES ('brands');
 
-REVOKE ALL ON brands FROM PUBLIC, app, identity_writer;
-GRANT SELECT, INSERT, UPDATE (name) ON brands TO app;
+REVOKE ALL ON brands FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+GRANT SELECT, INSERT, UPDATE (name) ON brands TO authenticated, bot_installation, delegated;
 ALTER TABLE brands ENABLE ROW LEVEL SECURITY;
 ALTER TABLE brands FORCE ROW LEVEL SECURITY;
-CREATE POLICY brands_select ON brands FOR SELECT TO app
+CREATE POLICY brands_select ON brands FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
         OR (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY brands_insert ON brands FOR INSERT TO app
+CREATE POLICY brands_insert ON brands FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY brands_update ON brands FOR UPDATE TO app
+CREATE POLICY brands_update ON brands FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY brands_archived_insert ON brands AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY brands_archived_insert ON brands AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
-CREATE POLICY brands_archived_update ON brands AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY brands_archived_update ON brands AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY brands_blocked_select ON brands AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY brands_blocked_select ON brands AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY brands_blocked_insert ON brands AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY brands_blocked_insert ON brands AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY brands_blocked_update ON brands AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY brands_blocked_update ON brands AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 -- Records every change in connetto's `audit_events`.

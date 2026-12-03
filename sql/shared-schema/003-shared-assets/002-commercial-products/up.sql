@@ -60,7 +60,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_products_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_products_row() FROM PUBLIC;
-REVOKE ALL ON commercial_products FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON commercial_products FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_products TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_products_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_products')
@@ -132,7 +132,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_product_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_product_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_product_lots FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON commercial_product_lots FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_product_lots TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_product_lots_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_product_lots')
@@ -140,55 +140,55 @@ CREATE CONSTRAINT TRIGGER commercial_product_lots_row AFTER INSERT ON asset_mode
 CREATE CONSTRAINT TRIGGER commercial_product_lots_kept AFTER DELETE ON commercial_product_lots
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_product_lots_row();
 
-GRANT SELECT, INSERT, UPDATE (brand_namespace_id, brand_id) ON commercial_products TO app;
+GRANT SELECT, INSERT, UPDATE (brand_namespace_id, brand_id) ON commercial_products TO authenticated, bot_installation, delegated;
 ALTER TABLE commercial_products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_products FORCE ROW LEVEL SECURITY;
-CREATE POLICY commercial_products_select ON commercial_products FOR SELECT TO app
+CREATE POLICY commercial_products_select ON commercial_products FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_products_insert ON commercial_products FOR INSERT TO app
+CREATE POLICY commercial_products_insert ON commercial_products FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (brand_namespace_id, brand_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_products_update ON commercial_products FOR UPDATE TO app
+CREATE POLICY commercial_products_update ON commercial_products FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (brand_namespace_id, brand_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_products_archived_insert ON commercial_products AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_products_archived_insert ON commercial_products AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT brand_archived);
-CREATE POLICY commercial_products_archived_update ON commercial_products AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY commercial_products_archived_update ON commercial_products AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived AND NOT brand_archived);
-CREATE POLICY commercial_products_blocked_select ON commercial_products AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY commercial_products_blocked_select ON commercial_products AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY commercial_products_blocked_insert ON commercial_products AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_products_blocked_insert ON commercial_products AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY commercial_products_blocked_update ON commercial_products AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY commercial_products_blocked_update ON commercial_products AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, UPDATE (lot) ON commercial_product_lots TO app;
+GRANT SELECT, INSERT, UPDATE (lot) ON commercial_product_lots TO authenticated, bot_installation, delegated;
 ALTER TABLE commercial_product_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_product_lots FORCE ROW LEVEL SECURITY;
-CREATE POLICY commercial_product_lots_select ON commercial_product_lots FOR SELECT TO app
+CREATE POLICY commercial_product_lots_select ON commercial_product_lots FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
         OR (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_product_lots_insert ON commercial_product_lots FOR INSERT TO app
+CREATE POLICY commercial_product_lots_insert ON commercial_product_lots FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (product_model_namespace_id, product_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_product_lots_update ON commercial_product_lots FOR UPDATE TO app
+CREATE POLICY commercial_product_lots_update ON commercial_product_lots FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY commercial_product_lots_archived_insert ON commercial_product_lots AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_product_lots_archived_insert ON commercial_product_lots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT product_model_archived);
-CREATE POLICY commercial_product_lots_archived_update ON commercial_product_lots AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY commercial_product_lots_archived_update ON commercial_product_lots AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY commercial_product_lots_blocked_select ON commercial_product_lots AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY commercial_product_lots_blocked_select ON commercial_product_lots AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY commercial_product_lots_blocked_insert ON commercial_product_lots AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_product_lots_blocked_insert ON commercial_product_lots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY commercial_product_lots_blocked_update ON commercial_product_lots AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY commercial_product_lots_blocked_update ON commercial_product_lots AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 

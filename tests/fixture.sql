@@ -1,6 +1,6 @@
 -- One organization with one project, founded by the first of two users, and helpers that author
 -- templates and run procedures in that project. Each behaviour file includes it inside its own
--- transaction and continues as the founder under the `app` role. The users are inserted with fixed
+-- transaction and continues as the founder under the `authenticated` role. The users are inserted with fixed
 -- owned namespaces, `30000000-0000-7000-8000-000000000001` for the founder and
 -- `30000000-0000-7000-8000-000000000002` for the second user, so files can name rows by literal pairs.
 INSERT INTO users (id, owned_namespace_id) VALUES
@@ -172,10 +172,10 @@ GRANT EXECUTE ON FUNCTION pg_temp.ns(UUID), pg_temp.create_ownable(UUID), pg_tem
   pg_temp.new_template(UUID, TEXT, public.table_kind), pg_temp.new_slot(UUID, UUID, TEXT, UUID, TEXT, INTEGER, INTEGER),
   pg_temp.new_step(UUID, UUID, UUID, TEXT, INTEGER), pg_temp.new_edge(UUID, UUID), pg_temp.new_binding(UUID, UUID, UUID),
   pg_temp.new_procedure(UUID, UUID, TEXT, UUID, UUID, UUID, public.table_kind), pg_temp.bind_model(UUID, UUID, UUID, UUID, UUID),
-  pg_temp.bind(UUID, UUID, UUID, UUID), pg_temp.record_number(UUID, UUID, DOUBLE PRECISION) TO app;
+  pg_temp.bind(UUID, UUID, UUID, UUID), pg_temp.record_number(UUID, UUID, DOUBLE PRECISION) TO authenticated, bot_installation, delegated;
 
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
-SET ROLE app;
+SET ROLE authenticated;
 INSERT INTO organizations (namespace_id, id, created_by_id)
   VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', authz.caller_id());
 INSERT INTO resources (namespace_id, id, kind, organization_namespace_id, organization_id)

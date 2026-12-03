@@ -56,7 +56,7 @@ END;
 $$;
 ALTER FUNCTION require_mass_spectrometer_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_mass_spectrometer_models_row() FROM PUBLIC;
-REVOKE ALL ON mass_spectrometer_models FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON mass_spectrometer_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON mass_spectrometer_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER mass_spectrometer_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'mass_spectrometer_models')
@@ -118,7 +118,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_mass_spectrometer_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_mass_spectrometer_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_mass_spectrometer_models FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON commercial_mass_spectrometer_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_mass_spectrometer_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_mass_spectrometer_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_mass_spectrometer_models')
@@ -182,7 +182,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_mass_spectrometer_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_mass_spectrometer_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_mass_spectrometer_lots FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON commercial_mass_spectrometer_lots FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_mass_spectrometer_lots TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_mass_spectrometer_lots_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_mass_spectrometer_lots')
@@ -244,7 +244,7 @@ END;
 $$;
 ALTER FUNCTION require_mass_spectrometers_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_mass_spectrometers_row() FROM PUBLIC;
-REVOKE ALL ON mass_spectrometers FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON mass_spectrometers FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON mass_spectrometers TO aps_writer;
 CREATE CONSTRAINT TRIGGER mass_spectrometers_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'mass_spectrometers')
@@ -252,67 +252,67 @@ CREATE CONSTRAINT TRIGGER mass_spectrometers_row AFTER INSERT ON assets
 CREATE CONSTRAINT TRIGGER mass_spectrometers_kept AFTER DELETE ON mass_spectrometers
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_mass_spectrometers_row();
 
-GRANT SELECT, INSERT ON mass_spectrometer_models TO app;
+GRANT SELECT, INSERT ON mass_spectrometer_models TO authenticated, bot_installation, delegated;
 ALTER TABLE mass_spectrometer_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mass_spectrometer_models FORCE ROW LEVEL SECURITY;
-CREATE POLICY mass_spectrometer_models_select ON mass_spectrometer_models FOR SELECT TO app
+CREATE POLICY mass_spectrometer_models_select ON mass_spectrometer_models FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY mass_spectrometer_models_insert ON mass_spectrometer_models FOR INSERT TO app
+CREATE POLICY mass_spectrometer_models_insert ON mass_spectrometer_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY mass_spectrometer_models_archived_insert ON mass_spectrometer_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY mass_spectrometer_models_archived_insert ON mass_spectrometer_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
-CREATE POLICY mass_spectrometer_models_blocked_select ON mass_spectrometer_models AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY mass_spectrometer_models_blocked_select ON mass_spectrometer_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY mass_spectrometer_models_blocked_insert ON mass_spectrometer_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY mass_spectrometer_models_blocked_insert ON mass_spectrometer_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON commercial_mass_spectrometer_models TO app;
+GRANT SELECT, INSERT ON commercial_mass_spectrometer_models TO authenticated, bot_installation, delegated;
 ALTER TABLE commercial_mass_spectrometer_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_mass_spectrometer_models FORCE ROW LEVEL SECURITY;
-CREATE POLICY commercial_mass_spectrometer_models_select ON commercial_mass_spectrometer_models FOR SELECT TO app
+CREATE POLICY commercial_mass_spectrometer_models_select ON commercial_mass_spectrometer_models FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_mass_spectrometer_models_insert ON commercial_mass_spectrometer_models FOR INSERT TO app
+CREATE POLICY commercial_mass_spectrometer_models_insert ON commercial_mass_spectrometer_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (mass_spectrometer_model_namespace_id, mass_spectrometer_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_mass_spectrometer_models_archived_insert ON commercial_mass_spectrometer_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_mass_spectrometer_models_archived_insert ON commercial_mass_spectrometer_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT mass_spectrometer_model_archived);
-CREATE POLICY commercial_mass_spectrometer_models_blocked_select ON commercial_mass_spectrometer_models AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY commercial_mass_spectrometer_models_blocked_select ON commercial_mass_spectrometer_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY commercial_mass_spectrometer_models_blocked_insert ON commercial_mass_spectrometer_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_mass_spectrometer_models_blocked_insert ON commercial_mass_spectrometer_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON commercial_mass_spectrometer_lots TO app;
+GRANT SELECT, INSERT ON commercial_mass_spectrometer_lots TO authenticated, bot_installation, delegated;
 ALTER TABLE commercial_mass_spectrometer_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_mass_spectrometer_lots FORCE ROW LEVEL SECURITY;
-CREATE POLICY commercial_mass_spectrometer_lots_select ON commercial_mass_spectrometer_lots FOR SELECT TO app
+CREATE POLICY commercial_mass_spectrometer_lots_select ON commercial_mass_spectrometer_lots FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_mass_spectrometer_lots_insert ON commercial_mass_spectrometer_lots FOR INSERT TO app
+CREATE POLICY commercial_mass_spectrometer_lots_insert ON commercial_mass_spectrometer_lots FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (commercial_mass_spectrometer_model_namespace_id, commercial_mass_spectrometer_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_mass_spectrometer_lots_archived_insert ON commercial_mass_spectrometer_lots AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_mass_spectrometer_lots_archived_insert ON commercial_mass_spectrometer_lots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT commercial_mass_spectrometer_model_archived);
-CREATE POLICY commercial_mass_spectrometer_lots_blocked_select ON commercial_mass_spectrometer_lots AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY commercial_mass_spectrometer_lots_blocked_select ON commercial_mass_spectrometer_lots AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY commercial_mass_spectrometer_lots_blocked_insert ON commercial_mass_spectrometer_lots AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_mass_spectrometer_lots_blocked_insert ON commercial_mass_spectrometer_lots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON mass_spectrometers TO app;
+GRANT SELECT, INSERT ON mass_spectrometers TO authenticated, bot_installation, delegated;
 ALTER TABLE mass_spectrometers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mass_spectrometers FORCE ROW LEVEL SECURITY;
-CREATE POLICY mass_spectrometers_select ON mass_spectrometers FOR SELECT TO app
+CREATE POLICY mass_spectrometers_select ON mass_spectrometers FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY mass_spectrometers_insert ON mass_spectrometers FOR INSERT TO app
+CREATE POLICY mass_spectrometers_insert ON mass_spectrometers FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (commercial_mass_spectrometer_lot_namespace_id, commercial_mass_spectrometer_lot_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY mass_spectrometers_archived_insert ON mass_spectrometers AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY mass_spectrometers_archived_insert ON mass_spectrometers AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT commercial_mass_spectrometer_lot_archived);
-CREATE POLICY mass_spectrometers_blocked_select ON mass_spectrometers AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY mass_spectrometers_blocked_select ON mass_spectrometers AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY mass_spectrometers_blocked_insert ON mass_spectrometers AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY mass_spectrometers_blocked_insert ON mass_spectrometers AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

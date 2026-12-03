@@ -56,7 +56,7 @@ END;
 $$;
 ALTER FUNCTION require_freezer_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_freezer_models_row() FROM PUBLIC;
-REVOKE ALL ON freezer_models FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON freezer_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON freezer_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER freezer_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'freezer_models')
@@ -118,7 +118,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_freezer_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_freezer_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_freezer_models FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON commercial_freezer_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_freezer_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_freezer_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_freezer_models')
@@ -182,7 +182,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_freezer_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_freezer_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_freezer_lots FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON commercial_freezer_lots FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_freezer_lots TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_freezer_lots_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_freezer_lots')
@@ -244,7 +244,7 @@ END;
 $$;
 ALTER FUNCTION require_freezers_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_freezers_row() FROM PUBLIC;
-REVOKE ALL ON freezers FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON freezers FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON freezers TO aps_writer;
 CREATE CONSTRAINT TRIGGER freezers_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'freezers')
@@ -252,67 +252,67 @@ CREATE CONSTRAINT TRIGGER freezers_row AFTER INSERT ON assets
 CREATE CONSTRAINT TRIGGER freezers_kept AFTER DELETE ON freezers
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_freezers_row();
 
-GRANT SELECT, INSERT ON freezer_models TO app;
+GRANT SELECT, INSERT ON freezer_models TO authenticated, bot_installation, delegated;
 ALTER TABLE freezer_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE freezer_models FORCE ROW LEVEL SECURITY;
-CREATE POLICY freezer_models_select ON freezer_models FOR SELECT TO app
+CREATE POLICY freezer_models_select ON freezer_models FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY freezer_models_insert ON freezer_models FOR INSERT TO app
+CREATE POLICY freezer_models_insert ON freezer_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY freezer_models_archived_insert ON freezer_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY freezer_models_archived_insert ON freezer_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
-CREATE POLICY freezer_models_blocked_select ON freezer_models AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY freezer_models_blocked_select ON freezer_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY freezer_models_blocked_insert ON freezer_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY freezer_models_blocked_insert ON freezer_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON commercial_freezer_models TO app;
+GRANT SELECT, INSERT ON commercial_freezer_models TO authenticated, bot_installation, delegated;
 ALTER TABLE commercial_freezer_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_freezer_models FORCE ROW LEVEL SECURITY;
-CREATE POLICY commercial_freezer_models_select ON commercial_freezer_models FOR SELECT TO app
+CREATE POLICY commercial_freezer_models_select ON commercial_freezer_models FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_freezer_models_insert ON commercial_freezer_models FOR INSERT TO app
+CREATE POLICY commercial_freezer_models_insert ON commercial_freezer_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (freezer_model_namespace_id, freezer_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_freezer_models_archived_insert ON commercial_freezer_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_freezer_models_archived_insert ON commercial_freezer_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT freezer_model_archived);
-CREATE POLICY commercial_freezer_models_blocked_select ON commercial_freezer_models AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY commercial_freezer_models_blocked_select ON commercial_freezer_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY commercial_freezer_models_blocked_insert ON commercial_freezer_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_freezer_models_blocked_insert ON commercial_freezer_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON commercial_freezer_lots TO app;
+GRANT SELECT, INSERT ON commercial_freezer_lots TO authenticated, bot_installation, delegated;
 ALTER TABLE commercial_freezer_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_freezer_lots FORCE ROW LEVEL SECURITY;
-CREATE POLICY commercial_freezer_lots_select ON commercial_freezer_lots FOR SELECT TO app
+CREATE POLICY commercial_freezer_lots_select ON commercial_freezer_lots FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_freezer_lots_insert ON commercial_freezer_lots FOR INSERT TO app
+CREATE POLICY commercial_freezer_lots_insert ON commercial_freezer_lots FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (commercial_freezer_model_namespace_id, commercial_freezer_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_freezer_lots_archived_insert ON commercial_freezer_lots AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_freezer_lots_archived_insert ON commercial_freezer_lots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT commercial_freezer_model_archived);
-CREATE POLICY commercial_freezer_lots_blocked_select ON commercial_freezer_lots AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY commercial_freezer_lots_blocked_select ON commercial_freezer_lots AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY commercial_freezer_lots_blocked_insert ON commercial_freezer_lots AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY commercial_freezer_lots_blocked_insert ON commercial_freezer_lots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON freezers TO app;
+GRANT SELECT, INSERT ON freezers TO authenticated, bot_installation, delegated;
 ALTER TABLE freezers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE freezers FORCE ROW LEVEL SECURITY;
-CREATE POLICY freezers_select ON freezers FOR SELECT TO app
+CREATE POLICY freezers_select ON freezers FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY freezers_insert ON freezers FOR INSERT TO app
+CREATE POLICY freezers_insert ON freezers FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (commercial_freezer_lot_namespace_id, commercial_freezer_lot_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY freezers_archived_insert ON freezers AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY freezers_archived_insert ON freezers AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT commercial_freezer_lot_archived);
-CREATE POLICY freezers_blocked_select ON freezers AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY freezers_blocked_select ON freezers AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY freezers_blocked_insert ON freezers AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY freezers_blocked_insert ON freezers AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

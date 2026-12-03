@@ -53,7 +53,7 @@ END;
 $$;
 ALTER FUNCTION require_photograph_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_photograph_models_row() FROM PUBLIC;
-REVOKE ALL ON photograph_models FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON photograph_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON photograph_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER photograph_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'photograph_models')
@@ -115,7 +115,7 @@ END;
 $$;
 ALTER FUNCTION require_photographs_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_photographs_row() FROM PUBLIC;
-REVOKE ALL ON photographs FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON photographs FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON photographs TO aps_writer;
 CREATE CONSTRAINT TRIGGER photographs_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'photographs')
@@ -123,35 +123,35 @@ CREATE CONSTRAINT TRIGGER photographs_row AFTER INSERT ON assets
 CREATE CONSTRAINT TRIGGER photographs_kept AFTER DELETE ON photographs
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_photographs_row();
 
-GRANT SELECT, INSERT ON photographs TO app;
+GRANT SELECT, INSERT ON photographs TO authenticated, bot_installation, delegated;
 ALTER TABLE photographs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE photographs FORCE ROW LEVEL SECURITY;
-CREATE POLICY photographs_select ON photographs FOR SELECT TO app
+CREATE POLICY photographs_select ON photographs FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY photographs_insert ON photographs FOR INSERT TO app
+CREATE POLICY photographs_insert ON photographs FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (photograph_model_namespace_id, photograph_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY photographs_archived_insert ON photographs AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY photographs_archived_insert ON photographs AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT photograph_model_archived);
-CREATE POLICY photographs_blocked_select ON photographs AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY photographs_blocked_select ON photographs AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY photographs_blocked_insert ON photographs AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY photographs_blocked_insert ON photographs AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON photograph_models TO app;
+GRANT SELECT, INSERT ON photograph_models TO authenticated, bot_installation, delegated;
 ALTER TABLE photograph_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE photograph_models FORCE ROW LEVEL SECURITY;
-CREATE POLICY photograph_models_select ON photograph_models FOR SELECT TO app
+CREATE POLICY photograph_models_select ON photograph_models FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY photograph_models_insert ON photograph_models FOR INSERT TO app
+CREATE POLICY photograph_models_insert ON photograph_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY photograph_models_archived_insert ON photograph_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY photograph_models_archived_insert ON photograph_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
-CREATE POLICY photograph_models_blocked_select ON photograph_models AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY photograph_models_blocked_select ON photograph_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY photograph_models_blocked_insert ON photograph_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY photograph_models_blocked_insert ON photograph_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

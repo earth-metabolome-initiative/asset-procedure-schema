@@ -124,26 +124,26 @@ CREATE CONSTRAINT TRIGGER freeze_drying_procedure_templates_row AFTER INSERT ON 
 CREATE CONSTRAINT TRIGGER freeze_drying_procedure_templates_kept AFTER DELETE ON freeze_drying_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_freeze_drying_procedure_templates_row();
 
-REVOKE ALL ON freeze_drying_procedure_templates FROM PUBLIC, app, identity_writer;
-GRANT SELECT, INSERT, UPDATE (temperature_k, temperature_tolerance_percentage, pressure_pa, pressure_pa_tolerance_percentage, duration_s, duration_tolerance_percentage) ON freeze_drying_procedure_templates TO app;
+REVOKE ALL ON freeze_drying_procedure_templates FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+GRANT SELECT, INSERT, UPDATE (temperature_k, temperature_tolerance_percentage, pressure_pa, pressure_pa_tolerance_percentage, duration_s, duration_tolerance_percentage) ON freeze_drying_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE freeze_drying_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE freeze_drying_procedure_templates FORCE ROW LEVEL SECURITY;
-CREATE POLICY freeze_drying_procedure_templates_select ON freeze_drying_procedure_templates FOR SELECT TO app
+CREATE POLICY freeze_drying_procedure_templates_select ON freeze_drying_procedure_templates FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY freeze_drying_procedure_templates_insert ON freeze_drying_procedure_templates FOR INSERT TO app
+CREATE POLICY freeze_drying_procedure_templates_insert ON freeze_drying_procedure_templates FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (freeze_dried_with_model_namespace_id, freeze_dried_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (freeze_dried_container_model_namespace_id, freeze_dried_container_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY freeze_drying_procedure_templates_update ON freeze_drying_procedure_templates FOR UPDATE TO app
+CREATE POLICY freeze_drying_procedure_templates_update ON freeze_drying_procedure_templates FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY freeze_drying_procedure_templates_archived_insert ON freeze_drying_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY freeze_drying_procedure_templates_archived_insert ON freeze_drying_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT freeze_dried_with_model_archived AND NOT freeze_dried_container_model_archived);
-CREATE POLICY freeze_drying_procedure_templates_archived_update ON freeze_drying_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY freeze_drying_procedure_templates_archived_update ON freeze_drying_procedure_templates AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY freeze_drying_procedure_templates_blocked_select ON freeze_drying_procedure_templates AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY freeze_drying_procedure_templates_blocked_select ON freeze_drying_procedure_templates AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY freeze_drying_procedure_templates_blocked_insert ON freeze_drying_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY freeze_drying_procedure_templates_blocked_insert ON freeze_drying_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY freeze_drying_procedure_templates_blocked_update ON freeze_drying_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY freeze_drying_procedure_templates_blocked_update ON freeze_drying_procedure_templates AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
@@ -211,7 +211,7 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON freeze_drying_procedures FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON freeze_drying_procedures FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT UPDATE (status_id) ON freeze_drying_procedures TO aps_writer;
 ALTER FUNCTION copy_freeze_drying_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_freeze_drying_procedures_status() FROM PUBLIC;
@@ -264,20 +264,20 @@ REVOKE EXECUTE ON FUNCTION initialize_freeze_drying_procedures_status() FROM PUB
 CREATE TRIGGER freeze_drying_procedures_status_initialize BEFORE INSERT ON freeze_drying_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_freeze_drying_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, freeze_drying_procedure_template_namespace_id, freeze_drying_procedure_template_id, temperature_k, pressure_pa, archived, freeze_drying_procedure_template_archived), UPDATE (temperature_k, pressure_pa) ON freeze_drying_procedures TO app;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, freeze_drying_procedure_template_namespace_id, freeze_drying_procedure_template_id, temperature_k, pressure_pa, archived, freeze_drying_procedure_template_archived), UPDATE (temperature_k, pressure_pa) ON freeze_drying_procedures TO authenticated, bot_installation, delegated;
 ALTER TABLE freeze_drying_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE freeze_drying_procedures FORCE ROW LEVEL SECURITY;
-CREATE POLICY freeze_drying_procedures_select ON freeze_drying_procedures FOR SELECT TO app
+CREATE POLICY freeze_drying_procedures_select ON freeze_drying_procedures FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY freeze_drying_procedures_insert ON freeze_drying_procedures FOR INSERT TO app
+CREATE POLICY freeze_drying_procedures_insert ON freeze_drying_procedures FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (freeze_drying_procedure_template_namespace_id, freeze_drying_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY freeze_drying_procedures_archived_insert ON freeze_drying_procedures AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY freeze_drying_procedures_archived_insert ON freeze_drying_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT freeze_drying_procedure_template_archived);
-CREATE POLICY freeze_drying_procedures_blocked_select ON freeze_drying_procedures AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY freeze_drying_procedures_blocked_select ON freeze_drying_procedures AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY freeze_drying_procedures_blocked_insert ON freeze_drying_procedures AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY freeze_drying_procedures_blocked_insert ON freeze_drying_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY freeze_drying_procedures_blocked_update ON freeze_drying_procedures AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY freeze_drying_procedures_blocked_update ON freeze_drying_procedures AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
@@ -290,8 +290,8 @@ CREATE TRIGGER freeze_drying_procedures_audit AFTER INSERT OR DELETE ON freeze_d
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
 CREATE TRIGGER freeze_drying_procedures_update_audit AFTER UPDATE ON freeze_drying_procedures
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
-CREATE POLICY freeze_drying_procedures_update ON freeze_drying_procedures FOR UPDATE TO app
+CREATE POLICY freeze_drying_procedures_update ON freeze_drying_procedures FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY freeze_drying_procedures_archived_update ON freeze_drying_procedures AS RESTRICTIVE FOR UPDATE TO app
+CREATE POLICY freeze_drying_procedures_archived_update ON freeze_drying_procedures AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);

@@ -29,19 +29,19 @@ setup
 }
 
 session first
-setup { SET statement_timeout = '20s'; SET app.user_id = '10000000-0000-7000-8000-000000000001'; SET ROLE app; }
+setup { SET statement_timeout = '20s'; SET app.user_id = '10000000-0000-7000-8000-000000000001'; SET ROLE authenticated; }
 step first_begin { BEGIN ISOLATION LEVEL READ COMMITTED; }
 step first_write { DELETE FROM resources WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'f0000000-0000-7000-8000-000000000002'; SET CONSTRAINTS ALL IMMEDIATE; }
 step first_finish { COMMIT; }
 
 session second
-setup { SET statement_timeout = '20s'; SET app.user_id = '10000000-0000-7000-8000-000000000001'; SET ROLE app; }
+setup { SET statement_timeout = '20s'; SET app.user_id = '10000000-0000-7000-8000-000000000001'; SET ROLE authenticated; }
 step second_begin { BEGIN ISOLATION LEVEL READ COMMITTED; }
 step second_write { UPDATE procedures SET status_id = 'completed', ended_at = '2026-01-01 11:00+00' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'f0000000-0000-7000-8000-000000000001'; SET CONSTRAINTS ALL IMMEDIATE; }
 step second_finish { COMMIT; }
 
 session observer
-setup { SET statement_timeout = '20s'; SET app.user_id = '10000000-0000-7000-8000-000000000001'; SET ROLE app; }
+setup { SET statement_timeout = '20s'; SET app.user_id = '10000000-0000-7000-8000-000000000001'; SET ROLE authenticated; }
 step invariant { SELECT parent.status_id, count(child.id) AS required_runs FROM procedures parent LEFT JOIN procedures child ON (child.parent_procedure_namespace_id, child.parent_procedure_id) = (parent.namespace_id, parent.id) WHERE parent.namespace_id = '30000000-0000-7000-8000-000000000001' AND parent.id = 'f0000000-0000-7000-8000-000000000001' GROUP BY parent.status_id; }
 
 permutation first_begin first_write second_begin second_write first_finish second_finish invariant

@@ -55,7 +55,7 @@ END;
 $$;
 ALTER FUNCTION require_sample_source_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_sample_source_models_row() FROM PUBLIC;
-REVOKE ALL ON sample_source_models FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON sample_source_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON sample_source_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER sample_source_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'sample_source_models')
@@ -117,7 +117,7 @@ END;
 $$;
 ALTER FUNCTION require_sample_sources_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_sample_sources_row() FROM PUBLIC;
-REVOKE ALL ON sample_sources FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON sample_sources FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON sample_sources TO aps_writer;
 CREATE CONSTRAINT TRIGGER sample_sources_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'sample_sources')
@@ -178,7 +178,7 @@ END;
 $$;
 ALTER FUNCTION require_sample_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_sample_models_row() FROM PUBLIC;
-REVOKE ALL ON sample_models FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON sample_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON sample_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER sample_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'sample_models')
@@ -277,7 +277,7 @@ END;
 $$;
 ALTER FUNCTION require_samples_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_samples_row() FROM PUBLIC;
-REVOKE ALL ON samples FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON samples FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON samples TO aps_writer;
 CREATE CONSTRAINT TRIGGER samples_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'samples')
@@ -285,68 +285,68 @@ CREATE CONSTRAINT TRIGGER samples_row AFTER INSERT ON assets
 CREATE CONSTRAINT TRIGGER samples_kept AFTER DELETE ON samples
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_samples_row();
 
-GRANT SELECT, INSERT ON sample_source_models TO app;
+GRANT SELECT, INSERT ON sample_source_models TO authenticated, bot_installation, delegated;
 ALTER TABLE sample_source_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sample_source_models FORCE ROW LEVEL SECURITY;
-CREATE POLICY sample_source_models_select ON sample_source_models FOR SELECT TO app
+CREATE POLICY sample_source_models_select ON sample_source_models FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY sample_source_models_insert ON sample_source_models FOR INSERT TO app
+CREATE POLICY sample_source_models_insert ON sample_source_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY sample_source_models_archived_insert ON sample_source_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY sample_source_models_archived_insert ON sample_source_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
-CREATE POLICY sample_source_models_blocked_select ON sample_source_models AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY sample_source_models_blocked_select ON sample_source_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY sample_source_models_blocked_insert ON sample_source_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY sample_source_models_blocked_insert ON sample_source_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON sample_sources TO app;
+GRANT SELECT, INSERT ON sample_sources TO authenticated, bot_installation, delegated;
 ALTER TABLE sample_sources ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sample_sources FORCE ROW LEVEL SECURITY;
-CREATE POLICY sample_sources_select ON sample_sources FOR SELECT TO app
+CREATE POLICY sample_sources_select ON sample_sources FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY sample_sources_insert ON sample_sources FOR INSERT TO app
+CREATE POLICY sample_sources_insert ON sample_sources FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (sample_source_model_namespace_id, sample_source_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY sample_sources_archived_insert ON sample_sources AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY sample_sources_archived_insert ON sample_sources AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT sample_source_model_archived);
-CREATE POLICY sample_sources_blocked_select ON sample_sources AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY sample_sources_blocked_select ON sample_sources AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY sample_sources_blocked_insert ON sample_sources AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY sample_sources_blocked_insert ON sample_sources AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON sample_models TO app;
+GRANT SELECT, INSERT ON sample_models TO authenticated, bot_installation, delegated;
 ALTER TABLE sample_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sample_models FORCE ROW LEVEL SECURITY;
-CREATE POLICY sample_models_select ON sample_models FOR SELECT TO app
+CREATE POLICY sample_models_select ON sample_models FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY sample_models_insert ON sample_models FOR INSERT TO app
+CREATE POLICY sample_models_insert ON sample_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (sample_source_model_namespace_id, sample_source_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY sample_models_archived_insert ON sample_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY sample_models_archived_insert ON sample_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT sample_source_model_archived);
-CREATE POLICY sample_models_blocked_select ON sample_models AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY sample_models_blocked_select ON sample_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY sample_models_blocked_insert ON sample_models AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY sample_models_blocked_insert ON sample_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON samples TO app;
+GRANT SELECT, INSERT ON samples TO authenticated, bot_installation, delegated;
 ALTER TABLE samples ENABLE ROW LEVEL SECURITY;
 ALTER TABLE samples FORCE ROW LEVEL SECURITY;
-CREATE POLICY samples_select ON samples FOR SELECT TO app
+CREATE POLICY samples_select ON samples FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY samples_insert ON samples FOR INSERT TO app
+CREATE POLICY samples_insert ON samples FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (sample_model_namespace_id, sample_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
         AND (sample_source_model_namespace_id, sample_source_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY samples_archived_insert ON samples AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY samples_archived_insert ON samples AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT sample_model_archived AND NOT sample_source_model_archived);
-CREATE POLICY samples_blocked_select ON samples AS RESTRICTIVE FOR SELECT TO app
+CREATE POLICY samples_blocked_select ON samples AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-CREATE POLICY samples_blocked_insert ON samples AS RESTRICTIVE FOR INSERT TO app
+CREATE POLICY samples_blocked_insert ON samples AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

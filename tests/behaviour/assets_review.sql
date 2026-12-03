@@ -4,11 +4,11 @@ BEGIN;
 \ir ../fixture.sql
 SELECT plan(19);
 SELECT lives_ok($$SELECT 'SRID=4326;POINT(11 46)'::geography(Point, 4326)$$, 'app casts a geographic point literal');
-SELECT ok(NOT has_function_privilege('app', 'st_astext(geography)', 'EXECUTE'), 'unneeded PostGIS functions remain private');
+SELECT ok(NOT has_function_privilege('authenticated', 'st_astext(geography)', 'EXECUTE'), 'unneeded PostGIS functions remain private');
 SELECT pg_temp.new_model('a0000000-0000-7000-8000-000000000001', 'Disposable model', NULL);
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
-SELECT throws_ok($$DELETE FROM asset_model_ancestors WHERE descendant_model_namespace_id = '30000000-0000-7000-8000-000000000001' AND descendant_model_id = 'a0000000-0000-7000-8000-000000000001'$$, '42501', 'permission denied for table asset_model_ancestors', 'app cannot delete model closure rows');
+SELECT throws_ok($$DELETE FROM asset_model_ancestors WHERE descendant_model_namespace_id = '30000000-0000-7000-8000-000000000001' AND descendant_model_id = 'a0000000-0000-7000-8000-000000000001'$$, '42501', 'permission denied for table asset_model_ancestors', 'authenticated cannot delete model closure rows');
 SELECT lives_ok($$DELETE FROM resources WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'a0000000-0000-7000-8000-000000000001'$$, 'model deletion cascades through closure');
 SELECT is_empty($$SELECT 1 FROM asset_model_ancestors WHERE descendant_model_namespace_id = '30000000-0000-7000-8000-000000000001' AND descendant_model_id = 'a0000000-0000-7000-8000-000000000001'$$, 'deleted model has no closure rows');
 SELECT pg_temp.create_ownable('a0000000-0000-7000-8000-000000000002');
@@ -48,7 +48,7 @@ INSERT INTO user_grants (organization_namespace_id, organization_id, resource_na
 RESET ROLE;
 INSERT INTO resources (namespace_id, id, organization_namespace_id, organization_id, parent_namespace_id, parent_id, created_by_id, kind, parent_kind)
 VALUES ('30000000-0000-7000-8000-000000000002', 'a0000000-0000-7000-8000-000000000011', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002', 'ownable', 'project');
-SET ROLE app;
+SET ROLE authenticated;
 INSERT INTO user_grants (organization_namespace_id, organization_id, resource_namespace_id, resource_id, user_id, role)
 VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000002', 'a0000000-0000-7000-8000-000000000011', '10000000-0000-7000-8000-000000000002', 'admin');
 SET CONSTRAINTS ALL IMMEDIATE;
