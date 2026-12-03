@@ -7541,7 +7541,7 @@ pub mod commercial_product_lots_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         commercial_product_lots,
-        ::aps_geopositioning_device_models::geopositioning_device_models
+        ::aps_resources::geopositioning_device_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         commercial_product_lots,
@@ -7996,7 +7996,7 @@ pub mod commercial_products_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         commercial_products,
-        ::aps_geopositioning_device_models::geopositioning_device_models
+        ::aps_resources::geopositioning_device_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         commercial_products,

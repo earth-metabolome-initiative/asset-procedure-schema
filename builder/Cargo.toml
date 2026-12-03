@@ -7,7 +7,7 @@ edition = "2024"
 synql = { git = "https://github.com/connetto-rs/synql", branch = "main" }
 sql-traits = { git = "https://github.com/connetto-rs/sql-traits", branch = "main" }
 sqlippy = { git = "https://github.com/connetto-rs/SQLippy", branch = "main" }
-connetto-schema-lint = { git = "https://github.com/connetto-rs/connetto-schema", rev = "08d5fab09f74cf08b4ab8a2fc1b41a1be38df36d" }
+connetto-schema-lint = { git = "https://github.com/connetto-rs/connetto-schema", rev = "02f0e75af939e52bb02a8a110566b8b4362d4d67" }
 time_requirements = "0.1.0"
 sql-procedure-rules = { path = "../crates/sql-procedure-rules" }
 mermaid-builder = "0.1.1"

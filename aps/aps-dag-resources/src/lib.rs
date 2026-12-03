@@ -297,20 +297,6 @@ pub use aps_freeze_drying_procedure_templates::freeze_drying_procedure_templates
 #[doc(no_inline)]
 pub use aps_freeze_drying_procedure_templates::freeze_drying_procedures;
 #[doc(no_inline)]
-pub use aps_geopositioning_device_models;
-#[doc(no_inline)]
-pub use aps_geopositioning_device_models::GeopositioningDeviceModel;
-#[doc(no_inline)]
-pub use aps_geopositioning_device_models::GeopositioningProcedure;
-#[doc(no_inline)]
-pub use aps_geopositioning_device_models::GeopositioningProcedureTemplate;
-#[doc(no_inline)]
-pub use aps_geopositioning_device_models::geopositioning_device_models;
-#[doc(no_inline)]
-pub use aps_geopositioning_device_models::geopositioning_procedure_templates;
-#[doc(no_inline)]
-pub use aps_geopositioning_device_models::geopositioning_procedures;
-#[doc(no_inline)]
 pub use aps_resources;
 #[doc(no_inline)]
 pub use aps_resources::AssetModel;
@@ -340,6 +326,12 @@ pub use aps_resources::FreezerModel;
 pub use aps_resources::FreezingProcedure;
 #[doc(no_inline)]
 pub use aps_resources::FreezingProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_resources::GeopositioningDeviceModel;
+#[doc(no_inline)]
+pub use aps_resources::GeopositioningProcedure;
+#[doc(no_inline)]
+pub use aps_resources::GeopositioningProcedureTemplate;
 #[doc(no_inline)]
 pub use aps_resources::Grant;
 #[doc(no_inline)]
@@ -410,6 +402,12 @@ pub use aps_resources::freezer_models;
 pub use aps_resources::freezing_procedure_templates;
 #[doc(no_inline)]
 pub use aps_resources::freezing_procedures;
+#[doc(no_inline)]
+pub use aps_resources::geopositioning_device_models;
+#[doc(no_inline)]
+pub use aps_resources::geopositioning_procedure_templates;
+#[doc(no_inline)]
+pub use aps_resources::geopositioning_procedures;
 #[doc(no_inline)]
 pub use aps_resources::grants;
 #[doc(no_inline)]

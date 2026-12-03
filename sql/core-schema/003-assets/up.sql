@@ -32,6 +32,7 @@ CREATE TABLE asset_models (
     CHECK ((parent_model_namespace_id, parent_model_id) <> (namespace_id, id)),
     UNIQUE (project_namespace_id, project_id, name),
     UNIQUE (namespace_id, id, project_namespace_id, project_id),
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, parent_model_namespace_id, parent_model_id),
     UNIQUE (namespace_id, id, parent_model_namespace_id, parent_model_id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, project_namespace_id, project_id) REFERENCES resources (namespace_id, id, parent_namespace_id, parent_id) ON UPDATE CASCADE ON DELETE CASCADE,
@@ -56,7 +57,8 @@ CREATE TABLE asset_model_ancestors (
     descendant_model_namespace_id UUID NOT NULL,
     -- Model whose ancestors the row lists.
     descendant_model_id UUID NOT NULL,
-    FOREIGN KEY (descendant_model_namespace_id, descendant_model_id) REFERENCES asset_models (namespace_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (descendant_model_namespace_id, descendant_model_id, organization_namespace_id, organization_id)
+        REFERENCES asset_models (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     -- Namespace of `ancestor_model_id`.
     ancestor_model_namespace_id UUID NOT NULL,
     -- Ancestor of the descendant, or the descendant itself.
@@ -74,9 +76,6 @@ CREATE TABLE asset_model_ancestors (
     CHECK ((parent_model_namespace_id IS NULL) = (parent_model_id IS NULL)),
     PRIMARY KEY (descendant_model_namespace_id, descendant_model_id, ancestor_model_namespace_id, ancestor_model_id),
     CHECK ((parent_model_id IS NULL) = ((descendant_model_namespace_id, descendant_model_id) = (ancestor_model_namespace_id, ancestor_model_id))),
-    -- Archive state inherited from this resource.
-    archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (organization_namespace_id, organization_id, descendant_model_namespace_id, descendant_model_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (descendant_model_namespace_id, descendant_model_id, parent_model_namespace_id, parent_model_id, organization_namespace_id, organization_id)
         REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     FOREIGN KEY (parent_model_namespace_id, parent_model_id, ancestor_model_namespace_id, ancestor_model_id)
@@ -91,14 +90,14 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     INSERT INTO public.asset_model_ancestors
         (descendant_model_namespace_id, descendant_model_id, ancestor_model_namespace_id, ancestor_model_id,
-         organization_namespace_id, organization_id, archived)
+         organization_namespace_id, organization_id)
     VALUES (NEW.namespace_id, NEW.id, NEW.namespace_id, NEW.id,
-        NEW.organization_namespace_id, NEW.organization_id, NEW.archived);
+        NEW.organization_namespace_id, NEW.organization_id);
     INSERT INTO public.asset_model_ancestors
         (descendant_model_namespace_id, descendant_model_id, ancestor_model_namespace_id, ancestor_model_id,
-         organization_namespace_id, organization_id, parent_model_namespace_id, parent_model_id, archived)
+         organization_namespace_id, organization_id, parent_model_namespace_id, parent_model_id)
     SELECT NEW.namespace_id, NEW.id, ancestor.ancestor_model_namespace_id, ancestor.ancestor_model_id,
-        NEW.organization_namespace_id, NEW.organization_id, NEW.parent_model_namespace_id, NEW.parent_model_id, NEW.archived
+        NEW.organization_namespace_id, NEW.organization_id, NEW.parent_model_namespace_id, NEW.parent_model_id
     FROM public.asset_model_ancestors ancestor
     WHERE (ancestor.descendant_model_namespace_id, ancestor.descendant_model_id) = (NEW.parent_model_namespace_id, NEW.parent_model_id);
     RETURN NULL;

@@ -12,7 +12,6 @@ validation-errors.workspace = true
 aps-authz-resource_kind.workspace = true
 rosetta-uuid.workspace = true
 aps-resources.workspace = true
-aps-geopositioning_device_models.workspace = true
 aps-sample_models.workspace = true
 aps-weighing_device_models.workspace = true
 aps-assets.workspace = true

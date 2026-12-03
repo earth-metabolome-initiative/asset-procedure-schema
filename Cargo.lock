@@ -54,7 +54,6 @@ dependencies = [
  "aps-commercial_freezer_models",
  "aps-commercial_products",
  "aps-freeze_drying_procedure_templates",
- "aps-geopositioning_device_models",
  "aps-organizations",
  "aps-platform_audit_events",
  "aps-public-table_kind",
@@ -171,7 +170,6 @@ dependencies = [
  "aps-assets",
  "aps-authz-resource_kind",
  "aps-commercial_products",
- "aps-geopositioning_device_models",
  "aps-resources",
  "diesel",
  "diesel-builders",
@@ -219,7 +217,6 @@ version = "0.1.0"
 dependencies = [
  "aps-assets",
  "aps-authz-resource_kind",
- "aps-geopositioning_device_models",
  "aps-resources",
  "aps-sample_models",
  "aps-weighing_device_models",
@@ -255,7 +252,6 @@ dependencies = [
  "aps-commercial_freezer_models",
  "aps-commercial_products",
  "aps-freeze_drying_procedure_templates",
- "aps-geopositioning_device_models",
  "aps-organizations",
  "aps-resources",
  "aps-sample_models",
@@ -273,7 +269,6 @@ dependencies = [
  "aps-commercial_freezer_models",
  "aps-commercial_products",
  "aps-freeze_drying_procedure_templates",
- "aps-geopositioning_device_models",
  "aps-resources",
  "aps-sample_models",
  "aps-weighing_device_models",
@@ -290,7 +285,6 @@ dependencies = [
  "aps-commercial_freezer_models",
  "aps-commercial_products",
  "aps-freeze_drying_procedure_templates",
- "aps-geopositioning_device_models",
  "aps-organizations",
  "aps-resources",
  "aps-sample_models",
@@ -309,21 +303,6 @@ dependencies = [
  "procedure-like",
  "rosetta-uuid",
  "serde",
- "validation-errors",
-]
-
-[[package]]
-name = "aps-geopositioning_device_models"
-version = "0.1.0"
-dependencies = [
- "aps-authz-resource_kind",
- "aps-resources",
- "diesel",
- "diesel-builders",
- "procedure-like",
- "rosetta-uuid",
- "serde",
- "sqlitegis",
  "validation-errors",
 ]
 
@@ -381,6 +360,7 @@ dependencies = [
  "rosetta-utc",
  "rosetta-uuid",
  "serde",
+ "sqlitegis",
  "validation-errors",
 ]
 
@@ -812,7 +792,7 @@ dependencies = [
 [[package]]
 name = "connetto-schema-lint"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-schema?rev=08d5fab09f74cf08b4ab8a2fc1b41a1be38df36d#08d5fab09f74cf08b4ab8a2fc1b41a1be38df36d"
+source = "git+https://github.com/connetto-rs/connetto-schema?rev=02f0e75af939e52bb02a8a110566b8b4362d4d67#02f0e75af939e52bb02a8a110566b8b4362d4d67"
 dependencies = [
  "connetto-schema-source",
  "rls2fga",
@@ -824,7 +804,7 @@ dependencies = [
 [[package]]
 name = "connetto-schema-source"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-schema?rev=08d5fab09f74cf08b4ab8a2fc1b41a1be38df36d#08d5fab09f74cf08b4ab8a2fc1b41a1be38df36d"
+source = "git+https://github.com/connetto-rs/connetto-schema?rev=02f0e75af939e52bb02a8a110566b8b4362d4d67#02f0e75af939e52bb02a8a110566b8b4362d4d67"
 
 [[package]]
 name = "constant_time_eq"
@@ -1159,7 +1139,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2203,11 +2183,11 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 [[package]]
 name = "pg2sqlite"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?rev=71f66c153cc0793f77f65aa8c70782b02b7cce5c#71f66c153cc0793f77f65aa8c70782b02b7cce5c"
+source = "git+https://github.com/connetto-rs/pg2sqlite?rev=eb4c8c1b7de2df30b2b68dccedbee9e6278f6fd4#eb4c8c1b7de2df30b2b68dccedbee9e6278f6fd4"
 dependencies = [
  "diesel",
  "libsqlite3-sys",
- "pg2sqlite-runtime 0.1.0 (git+https://github.com/connetto-rs/pg2sqlite?rev=71f66c153cc0793f77f65aa8c70782b02b7cce5c)",
+ "pg2sqlite-runtime 0.1.0 (git+https://github.com/connetto-rs/pg2sqlite?rev=eb4c8c1b7de2df30b2b68dccedbee9e6278f6fd4)",
  "recursive",
  "sql-traits",
  "sql-values 0.8.0",
@@ -2232,7 +2212,7 @@ dependencies = [
 [[package]]
 name = "pg2sqlite-runtime"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?rev=71f66c153cc0793f77f65aa8c70782b02b7cce5c#71f66c153cc0793f77f65aa8c70782b02b7cce5c"
+source = "git+https://github.com/connetto-rs/pg2sqlite?rev=eb4c8c1b7de2df30b2b68dccedbee9e6278f6fd4#eb4c8c1b7de2df30b2b68dccedbee9e6278f6fd4"
 dependencies = [
  "diesel",
  "diesel-dynamic-schema",
@@ -2609,7 +2589,7 @@ dependencies = [
 [[package]]
 name = "rls2fga"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/rls2fga?branch=main#3c97ee115163ca1a83f5ad2b05a5f62bdef10aa4"
+source = "git+https://github.com/connetto-rs/rls2fga?branch=main#7b737dc0e875761d3fe369c17ae5ea285e6b8989"
 dependencies = [
  "rls2fga-types",
  "serde",
@@ -2625,7 +2605,7 @@ dependencies = [
 [[package]]
 name = "rls2fga-types"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/rls2fga?branch=main#3c97ee115163ca1a83f5ad2b05a5f62bdef10aa4"
+source = "git+https://github.com/connetto-rs/rls2fga?branch=main#7b737dc0e875761d3fe369c17ae5ea285e6b8989"
 dependencies = [
  "serde",
  "sql-values 0.8.0",
@@ -2815,7 +2795,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2871,7 +2851,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -3139,7 +3119,7 @@ dependencies = [
 [[package]]
 name = "sql-traits"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/sql-traits?branch=main#d8b9726431f3bee992c9cd0672cb0c62d4e7fcee"
+source = "git+https://github.com/connetto-rs/sql-traits?branch=main#d2f41f61f98950e9675651d6bb2e450b88b03856"
 dependencies = [
  "geometric-traits",
  "once_cell",
@@ -3198,7 +3178,7 @@ checksum = "fd6b5280ed2593d07b2816ec531821c15c306903bcca224716f1fbcc2bbfedfe"
 [[package]]
 name = "sqlippy"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/SQLippy?branch=main#24078c4b90a65ce5d36397b123362597586c5a53"
+source = "git+https://github.com/connetto-rs/SQLippy?branch=main#9e116c1770d453a886f5b6a39d66780a6d5f2b51"
 dependencies = [
  "heck",
  "inflection-rs",
@@ -3985,7 +3965,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]

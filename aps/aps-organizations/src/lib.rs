@@ -949,17 +949,15 @@ pub mod installation_blocks_model {
     ))]
     #[table_model(
         foreign_key(
-            (organization_namespace_id, organization_id),
             (
-                ::aps_organizations::organizations::namespace_id,
-                ::aps_organizations::organizations::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
-            (installation_namespace_id, installation_id),
+                organization_namespace_id,
+                organization_id,
+                installation_namespace_id,
+                installation_id
+            ),
             (
+                ::aps_organizations::app_installations::organization_namespace_id,
+                ::aps_organizations::app_installations::organization_id,
                 ::aps_organizations::app_installations::namespace_id,
                 ::aps_organizations::app_installations::id
             )
@@ -988,28 +986,6 @@ pub mod installation_blocks_model {
                 organization_id: self.organization_id,
                 installation_namespace_id: self.installation_namespace_id,
                 installation_id: self.installation_id,
-            }
-        }
-        /// Returns the key of the `organizations` row that foreign key
-        /// `installation_blocks (organization_namespace_id, organization_id)
-        /// REFERENCES organizations (namespace_id, id)` references.
-        #[inline]
-        #[must_use]
-        pub fn organization_key(&self) -> ::aps_organizations::OrganizationKey {
-            ::aps_organizations::OrganizationKey {
-                namespace_id: self.organization_namespace_id,
-                id: self.organization_id,
-            }
-        }
-        /// Returns the key of the `app_installations` row that foreign key
-        /// `installation_blocks (installation_namespace_id, installation_id)
-        /// REFERENCES app_installations (namespace_id, id)` references.
-        #[inline]
-        #[must_use]
-        pub fn installation_key(&self) -> ::aps_organizations::AppInstallationKey {
-            ::aps_organizations::AppInstallationKey {
-                namespace_id: self.installation_namespace_id,
-                id: self.installation_id,
             }
         }
     }
@@ -1108,77 +1084,9 @@ pub mod installation_blocks_model {
             )
         }
     }
-    /// Sets the `organization_namespace_id, organization_id` columns of a
-    /// `installation_blocks` row from one key on its builder.
-    pub trait SetInstallationBlockOrganizationKey: Sized {
-        /// Sets `organization_namespace_id`, `organization_id` from `key`.
-        fn organization_key_ref(&mut self, key: ::aps_organizations::OrganizationKey) -> &mut Self;
-        /// Sets `organization_namespace_id`, `organization_id` from `key`.
-        #[inline]
-        #[must_use]
-        fn organization_key(mut self, key: ::aps_organizations::OrganizationKey) -> Self {
-            self.organization_key_ref(key);
-            self
-        }
-    }
-    impl<T> SetInstallationBlockOrganizationKey for T
-    where
-        T: ::diesel_builders::SetColumn<installation_blocks::organization_namespace_id>
-            + ::diesel_builders::SetColumn<installation_blocks::organization_id>,
-    {
-        #[inline]
-        fn organization_key_ref(&mut self, key: ::aps_organizations::OrganizationKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                installation_blocks::organization_namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<installation_blocks::organization_id>::set_column(
-                self, key.id,
-            );
-            self
-        }
-    }
-    /// Sets the `installation_namespace_id, installation_id` columns of a
-    /// `installation_blocks` row from one key on its builder.
-    pub trait SetInstallationBlockInstallationKey: Sized {
-        /// Sets `installation_namespace_id`, `installation_id` from `key`.
-        fn installation_key_ref(
-            &mut self,
-            key: ::aps_organizations::AppInstallationKey,
-        ) -> &mut Self;
-        /// Sets `installation_namespace_id`, `installation_id` from `key`.
-        #[inline]
-        #[must_use]
-        fn installation_key(mut self, key: ::aps_organizations::AppInstallationKey) -> Self {
-            self.installation_key_ref(key);
-            self
-        }
-    }
-    impl<T> SetInstallationBlockInstallationKey for T
-    where
-        T: ::diesel_builders::SetColumn<installation_blocks::installation_namespace_id>
-            + ::diesel_builders::SetColumn<installation_blocks::installation_id>,
-    {
-        #[inline]
-        fn installation_key_ref(
-            &mut self,
-            key: ::aps_organizations::AppInstallationKey,
-        ) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                installation_blocks::installation_namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<installation_blocks::installation_id>::set_column(
-                self, key.id,
-            );
-            self
-        }
-    }
     ::diesel::allow_tables_to_appear_in_same_query!(
         installation_blocks,
         ::aps_organizations::app_installations
-    );
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        installation_blocks,
-        ::aps_organizations::organizations
     );
 }
 pub use installation_blocks_model::*;

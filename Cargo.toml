@@ -22,7 +22,6 @@ members = [
   "aps/aps-commercial_freezer_models",
   "aps/aps-weighing_device_models",
   "aps/aps-freeze_drying_procedure_templates",
-  "aps/aps-geopositioning_device_models",
   "aps/aps-platform_audit_events",
   "aps/aps-authz-audit_operation",
   "aps/aps-authz-grantee_kind",
@@ -57,7 +56,6 @@ aps-commercial_products = { version = "=0.1.0", path = "aps/aps-commercial_produ
 aps-commercial_freezer_models = { version = "=0.1.0", path = "aps/aps-commercial_freezer_models" }
 aps-weighing_device_models = { version = "=0.1.0", path = "aps/aps-weighing_device_models" }
 aps-freeze_drying_procedure_templates = { version = "=0.1.0", path = "aps/aps-freeze_drying_procedure_templates" }
-aps-geopositioning_device_models = { version = "=0.1.0", path = "aps/aps-geopositioning_device_models" }
 aps-platform_audit_events = { version = "=0.1.0", path = "aps/aps-platform_audit_events" }
 aps-authz-audit_operation = { version = "=0.1.0", path = "aps/aps-authz-audit_operation", features = [
   "sqlite",

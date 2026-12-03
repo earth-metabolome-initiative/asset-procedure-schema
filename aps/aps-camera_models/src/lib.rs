@@ -386,7 +386,7 @@ pub mod camera_models_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         camera_models,
-        ::aps_geopositioning_device_models::geopositioning_device_models
+        ::aps_resources::geopositioning_device_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         camera_models,
@@ -1526,7 +1526,7 @@ pub mod commercial_camera_lots_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         commercial_camera_lots,
-        ::aps_geopositioning_device_models::geopositioning_device_models
+        ::aps_resources::geopositioning_device_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         commercial_camera_lots,
@@ -2182,7 +2182,7 @@ pub mod commercial_camera_models_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         commercial_camera_models,
-        ::aps_geopositioning_device_models::geopositioning_device_models
+        ::aps_resources::geopositioning_device_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         commercial_camera_models,
@@ -2216,7 +2216,7 @@ pub mod commercial_geopositioning_device_lots_model {
         aps_resources::resources,
         aps_resources::asset_models,
         aps_resources::physical_asset_models,
-        aps_geopositioning_device_models::geopositioning_device_models,
+        aps_resources::geopositioning_device_models,
         aps_commercial_products::commercial_product_lots
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
@@ -2234,8 +2234,8 @@ pub mod commercial_geopositioning_device_lots_model {
         foreign_key(
             (namespace_id, id),
             (
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
-                ::aps_geopositioning_device_models::geopositioning_device_models::id
+                ::aps_resources::geopositioning_device_models::namespace_id,
+                ::aps_resources::geopositioning_device_models::id
             )
         )
     )]
@@ -2281,15 +2281,13 @@ pub mod commercial_geopositioning_device_lots_model {
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
         #[same_as(aps_commercial_products::commercial_product_lots::organization_namespace_id)]
-        #[same_as(
-            aps_geopositioning_device_models::geopositioning_device_models::organization_namespace_id
-        )]
+        #[same_as(aps_resources::geopositioning_device_models::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing this resource.
         #[same_as(aps_commercial_products::commercial_product_lots::organization_id)]
-        #[same_as(aps_geopositioning_device_models::geopositioning_device_models::organization_id)]
+        #[same_as(aps_resources::geopositioning_device_models::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
@@ -2305,7 +2303,7 @@ pub mod commercial_geopositioning_device_lots_model {
         commercial_geopositioning_device_model_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::commercial_product_lots::archived)]
-        #[same_as(aps_geopositioning_device_models::geopositioning_device_models::archived)]
+        #[same_as(aps_resources::geopositioning_device_models::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -2357,10 +2355,8 @@ pub mod commercial_geopositioning_device_lots_model {
             &self.id
         }
     }
-    impl
-        ::diesel_builders::GetColumn<
-            aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
-        > for CommercialGeopositioningDeviceLot
+    impl ::diesel_builders::GetColumn<aps_resources::geopositioning_device_models::namespace_id>
+        for CommercialGeopositioningDeviceLot
     {
         fn get_column_ref(
             &self,
@@ -2368,10 +2364,8 @@ pub mod commercial_geopositioning_device_lots_model {
             &self.namespace_id
         }
     }
-    impl
-        ::diesel_builders::GetColumn<
-            aps_geopositioning_device_models::geopositioning_device_models::id,
-        > for CommercialGeopositioningDeviceLot
+    impl ::diesel_builders::GetColumn<aps_resources::geopositioning_device_models::id>
+        for CommercialGeopositioningDeviceLot
     {
         fn get_column_ref(
             &self,
@@ -2482,10 +2476,9 @@ pub mod commercial_geopositioning_device_lots_model {
                 ::aps_commercial_products::commercial_product_lots::namespace_id,
             > + ::diesel_builders::SetColumn<::aps_commercial_products::commercial_product_lots::id>
             + ::diesel_builders::SetColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
-            > + ::diesel_builders::SetColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::id,
-            > + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::namespace_id>
+                ::aps_resources::geopositioning_device_models::namespace_id,
+            > + ::diesel_builders::SetColumn<::aps_resources::geopositioning_device_models::id>
+            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
@@ -2512,10 +2505,10 @@ pub mod commercial_geopositioning_device_lots_model {
                 ::aps_commercial_products::commercial_product_lots::id,
             >::set_column(self, key.id);
             ::diesel_builders::SetColumn::<
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
+                ::aps_resources::geopositioning_device_models::namespace_id,
             >::set_column(self, key.namespace_id);
             ::diesel_builders::SetColumn::<
-                ::aps_geopositioning_device_models::geopositioning_device_models::id,
+                ::aps_resources::geopositioning_device_models::id,
             >::set_column(self, key.id);
             ::diesel_builders::SetColumn::<
                 ::aps_resources::physical_asset_models::namespace_id,
@@ -2572,10 +2565,9 @@ pub mod commercial_geopositioning_device_lots_model {
                 ::aps_commercial_products::commercial_product_lots::namespace_id,
             > + ::diesel_builders::TrySetColumn<::aps_commercial_products::commercial_product_lots::id>
             + ::diesel_builders::TrySetColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
-            > + ::diesel_builders::TrySetColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::id,
-            > + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::namespace_id>
+                ::aps_resources::geopositioning_device_models::namespace_id,
+            > + ::diesel_builders::TrySetColumn<::aps_resources::geopositioning_device_models::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
@@ -2611,12 +2603,12 @@ pub mod commercial_geopositioning_device_lots_model {
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
+                ::aps_resources::geopositioning_device_models::namespace_id,
             >>::Error,
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::id,
+                ::aps_resources::geopositioning_device_models::id,
             >>::Error,
         >,
         ::validation_errors::ValidationError: From<
@@ -2663,10 +2655,10 @@ pub mod commercial_geopositioning_device_lots_model {
                 ::aps_commercial_products::commercial_product_lots::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
+                ::aps_resources::geopositioning_device_models::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_geopositioning_device_models::geopositioning_device_models::id,
+                ::aps_resources::geopositioning_device_models::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::physical_asset_models::namespace_id,
@@ -2697,9 +2689,7 @@ pub mod commercial_geopositioning_device_lots_model {
             Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
-    impl From<CommercialGeopositioningDeviceLotKey>
-        for ::aps_geopositioning_device_models::GeopositioningDeviceModelKey
-    {
+    impl From<CommercialGeopositioningDeviceLotKey> for ::aps_resources::GeopositioningDeviceModelKey {
         #[inline]
         fn from(key: CommercialGeopositioningDeviceLotKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -2906,7 +2896,7 @@ pub mod commercial_geopositioning_device_lots_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         commercial_geopositioning_device_lots,
-        ::aps_geopositioning_device_models::geopositioning_device_models
+        ::aps_resources::geopositioning_device_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         commercial_geopositioning_device_lots,
@@ -2941,7 +2931,7 @@ pub mod commercial_geopositioning_device_models_model {
         aps_resources::asset_models,
         aps_resources::physical_asset_models,
         aps_commercial_products::commercial_products,
-        aps_geopositioning_device_models::geopositioning_device_models
+        aps_resources::geopositioning_device_models
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
@@ -2949,8 +2939,8 @@ pub mod commercial_geopositioning_device_models_model {
         foreign_key(
             (namespace_id, id),
             (
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
-                ::aps_geopositioning_device_models::geopositioning_device_models::id
+                ::aps_resources::geopositioning_device_models::namespace_id,
+                ::aps_resources::geopositioning_device_models::id
             )
         )
     )]
@@ -2958,8 +2948,8 @@ pub mod commercial_geopositioning_device_models_model {
         foreign_key(
             (geopositioning_device_model_namespace_id, geopositioning_device_model_id),
             (
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
-                ::aps_geopositioning_device_models::geopositioning_device_models::id
+                ::aps_resources::geopositioning_device_models::namespace_id,
+                ::aps_resources::geopositioning_device_models::id
             )
         )
     )]
@@ -2980,9 +2970,9 @@ pub mod commercial_geopositioning_device_models_model {
                 geopositioning_device_model_archived
             ),
             (
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
-                ::aps_geopositioning_device_models::geopositioning_device_models::id,
-                ::aps_geopositioning_device_models::geopositioning_device_models::archived
+                ::aps_resources::geopositioning_device_models::namespace_id,
+                ::aps_resources::geopositioning_device_models::id,
+                ::aps_resources::geopositioning_device_models::archived
             )
         )
     )]
@@ -3002,15 +2992,13 @@ pub mod commercial_geopositioning_device_models_model {
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
         #[same_as(aps_commercial_products::commercial_products::organization_namespace_id)]
-        #[same_as(
-            aps_geopositioning_device_models::geopositioning_device_models::organization_namespace_id
-        )]
+        #[same_as(aps_resources::geopositioning_device_models::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing this resource.
         #[same_as(aps_commercial_products::commercial_products::organization_id)]
-        #[same_as(aps_geopositioning_device_models::geopositioning_device_models::organization_id)]
+        #[same_as(aps_resources::geopositioning_device_models::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
@@ -3027,7 +3015,7 @@ pub mod commercial_geopositioning_device_models_model {
         geopositioning_device_model_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::commercial_products::archived)]
-        #[same_as(aps_geopositioning_device_models::geopositioning_device_models::archived)]
+        #[same_as(aps_resources::geopositioning_device_models::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -3077,10 +3065,8 @@ pub mod commercial_geopositioning_device_models_model {
             &self.id
         }
     }
-    impl
-        ::diesel_builders::GetColumn<
-            aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
-        > for CommercialGeopositioningDeviceModel
+    impl ::diesel_builders::GetColumn<aps_resources::geopositioning_device_models::namespace_id>
+        for CommercialGeopositioningDeviceModel
     {
         fn get_column_ref(
             &self,
@@ -3088,10 +3074,8 @@ pub mod commercial_geopositioning_device_models_model {
             &self.namespace_id
         }
     }
-    impl
-        ::diesel_builders::GetColumn<
-            aps_geopositioning_device_models::geopositioning_device_models::id,
-        > for CommercialGeopositioningDeviceModel
+    impl ::diesel_builders::GetColumn<aps_resources::geopositioning_device_models::id>
+        for CommercialGeopositioningDeviceModel
     {
         fn get_column_ref(
             &self,
@@ -3151,8 +3135,8 @@ pub mod commercial_geopositioning_device_models_model {
         #[must_use]
         pub fn geopositioning_device_model_key(
             &self,
-        ) -> ::aps_geopositioning_device_models::GeopositioningDeviceModelKey {
-            ::aps_geopositioning_device_models::GeopositioningDeviceModelKey {
+        ) -> ::aps_resources::GeopositioningDeviceModelKey {
+            ::aps_resources::GeopositioningDeviceModelKey {
                 namespace_id: self.geopositioning_device_model_namespace_id,
                 id: self.geopositioning_device_model_id,
             }
@@ -3201,10 +3185,9 @@ pub mod commercial_geopositioning_device_models_model {
                 ::aps_commercial_products::commercial_products::namespace_id,
             > + ::diesel_builders::SetColumn<::aps_commercial_products::commercial_products::id>
             + ::diesel_builders::SetColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
-            > + ::diesel_builders::SetColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::id,
-            > + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::namespace_id>
+                ::aps_resources::geopositioning_device_models::namespace_id,
+            > + ::diesel_builders::SetColumn<::aps_resources::geopositioning_device_models::id>
+            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
@@ -3231,10 +3214,10 @@ pub mod commercial_geopositioning_device_models_model {
                 ::aps_commercial_products::commercial_products::id,
             >::set_column(self, key.id);
             ::diesel_builders::SetColumn::<
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
+                ::aps_resources::geopositioning_device_models::namespace_id,
             >::set_column(self, key.namespace_id);
             ::diesel_builders::SetColumn::<
-                ::aps_geopositioning_device_models::geopositioning_device_models::id,
+                ::aps_resources::geopositioning_device_models::id,
             >::set_column(self, key.id);
             ::diesel_builders::SetColumn::<
                 ::aps_resources::physical_asset_models::namespace_id,
@@ -3292,10 +3275,9 @@ pub mod commercial_geopositioning_device_models_model {
                 ::aps_commercial_products::commercial_products::namespace_id,
             > + ::diesel_builders::TrySetColumn<::aps_commercial_products::commercial_products::id>
             + ::diesel_builders::TrySetColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
-            > + ::diesel_builders::TrySetColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::id,
-            > + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::namespace_id>
+                ::aps_resources::geopositioning_device_models::namespace_id,
+            > + ::diesel_builders::TrySetColumn<::aps_resources::geopositioning_device_models::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
@@ -3331,12 +3313,12 @@ pub mod commercial_geopositioning_device_models_model {
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
+                ::aps_resources::geopositioning_device_models::namespace_id,
             >>::Error,
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::id,
+                ::aps_resources::geopositioning_device_models::id,
             >>::Error,
         >,
         ::validation_errors::ValidationError: From<
@@ -3383,10 +3365,10 @@ pub mod commercial_geopositioning_device_models_model {
                 ::aps_commercial_products::commercial_products::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
+                ::aps_resources::geopositioning_device_models::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_geopositioning_device_models::geopositioning_device_models::id,
+                ::aps_resources::geopositioning_device_models::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::physical_asset_models::namespace_id,
@@ -3418,7 +3400,7 @@ pub mod commercial_geopositioning_device_models_model {
         }
     }
     impl From<CommercialGeopositioningDeviceModelKey>
-        for ::aps_geopositioning_device_models::GeopositioningDeviceModelKey
+        for ::aps_resources::GeopositioningDeviceModelKey
     {
         #[inline]
         fn from(key: CommercialGeopositioningDeviceModelKey) -> Self {
@@ -3465,7 +3447,7 @@ pub mod commercial_geopositioning_device_models_model {
         /// `geopositioning_device_model_id` from `key`.
         fn geopositioning_device_model_key_ref(
             &mut self,
-            key: ::aps_geopositioning_device_models::GeopositioningDeviceModelKey,
+            key: ::aps_resources::GeopositioningDeviceModelKey,
         ) -> &mut Self;
         /// Sets `geopositioning_device_model_namespace_id`,
         /// `geopositioning_device_model_id` from `key`.
@@ -3473,7 +3455,7 @@ pub mod commercial_geopositioning_device_models_model {
         #[must_use]
         fn geopositioning_device_model_key(
             mut self,
-            key: ::aps_geopositioning_device_models::GeopositioningDeviceModelKey,
+            key: ::aps_resources::GeopositioningDeviceModelKey,
         ) -> Self {
             self.geopositioning_device_model_key_ref(key);
             self
@@ -3490,7 +3472,7 @@ pub mod commercial_geopositioning_device_models_model {
         #[inline]
         fn geopositioning_device_model_key_ref(
             &mut self,
-            key: ::aps_geopositioning_device_models::GeopositioningDeviceModelKey,
+            key: ::aps_resources::GeopositioningDeviceModelKey,
         ) -> &mut Self {
             ::diesel_builders::SetColumn::<
                 commercial_geopositioning_device_models::geopositioning_device_model_namespace_id,
@@ -3515,7 +3497,7 @@ pub mod commercial_geopositioning_device_models_model {
         /// rejected.
         fn try_geopositioning_device_model_key_ref(
             &mut self,
-            key: ::aps_geopositioning_device_models::GeopositioningDeviceModelKey,
+            key: ::aps_resources::GeopositioningDeviceModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
         /// Checks and sets `geopositioning_device_model_namespace_id`,
         /// `geopositioning_device_model_id` from `key`.
@@ -3527,7 +3509,7 @@ pub mod commercial_geopositioning_device_models_model {
         #[inline]
         fn try_geopositioning_device_model_key(
             mut self,
-            key: ::aps_geopositioning_device_models::GeopositioningDeviceModelKey,
+            key: ::aps_resources::GeopositioningDeviceModelKey,
         ) -> Result<Self, ::validation_errors::ValidationError> {
             self.try_geopositioning_device_model_key_ref(key)?;
             Ok(self)
@@ -3554,7 +3536,7 @@ pub mod commercial_geopositioning_device_models_model {
         #[inline]
         fn try_geopositioning_device_model_key_ref(
             &mut self,
-            key: ::aps_geopositioning_device_models::GeopositioningDeviceModelKey,
+            key: ::aps_resources::GeopositioningDeviceModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError> {
             ::diesel_builders::TrySetColumn::<
                 commercial_geopositioning_device_models::geopositioning_device_model_namespace_id,
@@ -3613,7 +3595,7 @@ pub mod commercial_geopositioning_device_models_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         commercial_geopositioning_device_models,
-        ::aps_geopositioning_device_models::geopositioning_device_models
+        ::aps_resources::geopositioning_device_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         commercial_geopositioning_device_models,
@@ -3650,7 +3632,7 @@ pub mod commercial_phone_device_lots_model {
         aps_resources::asset_models,
         aps_resources::physical_asset_models,
         aps_camera_models::camera_models,
-        aps_geopositioning_device_models::geopositioning_device_models,
+        aps_resources::geopositioning_device_models,
         aps_commercial_products::commercial_product_lots,
         aps_camera_models::commercial_camera_lots,
         aps_camera_models::commercial_geopositioning_device_lots
@@ -3811,10 +3793,8 @@ pub mod commercial_phone_device_lots_model {
             &self.id
         }
     }
-    impl
-        ::diesel_builders::GetColumn<
-            aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
-        > for CommercialPhoneDeviceLot
+    impl ::diesel_builders::GetColumn<aps_resources::geopositioning_device_models::namespace_id>
+        for CommercialPhoneDeviceLot
     {
         fn get_column_ref(
             &self,
@@ -3822,10 +3802,8 @@ pub mod commercial_phone_device_lots_model {
             &self.namespace_id
         }
     }
-    impl
-        ::diesel_builders::GetColumn<
-            aps_geopositioning_device_models::geopositioning_device_models::id,
-        > for CommercialPhoneDeviceLot
+    impl ::diesel_builders::GetColumn<aps_resources::geopositioning_device_models::id>
+        for CommercialPhoneDeviceLot
     {
         fn get_column_ref(
             &self,
@@ -3929,10 +3907,9 @@ pub mod commercial_phone_device_lots_model {
                 ::aps_commercial_products::commercial_product_lots::namespace_id,
             > + ::diesel_builders::SetColumn<::aps_commercial_products::commercial_product_lots::id>
             + ::diesel_builders::SetColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
-            > + ::diesel_builders::SetColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::id,
-            > + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::namespace_id>
+                ::aps_resources::geopositioning_device_models::namespace_id,
+            > + ::diesel_builders::SetColumn<::aps_resources::geopositioning_device_models::id>
+            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
@@ -3978,10 +3955,10 @@ pub mod commercial_phone_device_lots_model {
                 ::aps_commercial_products::commercial_product_lots::id,
             >::set_column(self, key.id);
             ::diesel_builders::SetColumn::<
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
+                ::aps_resources::geopositioning_device_models::namespace_id,
             >::set_column(self, key.namespace_id);
             ::diesel_builders::SetColumn::<
-                ::aps_geopositioning_device_models::geopositioning_device_models::id,
+                ::aps_resources::geopositioning_device_models::id,
             >::set_column(self, key.id);
             ::diesel_builders::SetColumn::<
                 ::aps_resources::physical_asset_models::namespace_id,
@@ -4047,10 +4024,9 @@ pub mod commercial_phone_device_lots_model {
                 ::aps_commercial_products::commercial_product_lots::namespace_id,
             > + ::diesel_builders::TrySetColumn<::aps_commercial_products::commercial_product_lots::id>
             + ::diesel_builders::TrySetColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
-            > + ::diesel_builders::TrySetColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::id,
-            > + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::namespace_id>
+                ::aps_resources::geopositioning_device_models::namespace_id,
+            > + ::diesel_builders::TrySetColumn<::aps_resources::geopositioning_device_models::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
@@ -4111,12 +4087,12 @@ pub mod commercial_phone_device_lots_model {
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
+                ::aps_resources::geopositioning_device_models::namespace_id,
             >>::Error,
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::id,
+                ::aps_resources::geopositioning_device_models::id,
             >>::Error,
         >,
         ::validation_errors::ValidationError: From<
@@ -4181,10 +4157,10 @@ pub mod commercial_phone_device_lots_model {
                 ::aps_commercial_products::commercial_product_lots::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
+                ::aps_resources::geopositioning_device_models::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_geopositioning_device_models::geopositioning_device_models::id,
+                ::aps_resources::geopositioning_device_models::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::physical_asset_models::namespace_id,
@@ -4233,9 +4209,7 @@ pub mod commercial_phone_device_lots_model {
             Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
-    impl From<CommercialPhoneDeviceLotKey>
-        for ::aps_geopositioning_device_models::GeopositioningDeviceModelKey
-    {
+    impl From<CommercialPhoneDeviceLotKey> for ::aps_resources::GeopositioningDeviceModelKey {
         #[inline]
         fn from(key: CommercialPhoneDeviceLotKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -4326,7 +4300,7 @@ pub mod commercial_phone_device_lots_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         commercial_phone_device_lots,
-        ::aps_geopositioning_device_models::geopositioning_device_models
+        ::aps_resources::geopositioning_device_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         commercial_phone_device_lots,
@@ -4364,7 +4338,7 @@ pub mod commercial_phone_device_models_model {
         aps_resources::physical_asset_models,
         aps_commercial_products::commercial_products,
         aps_camera_models::camera_models,
-        aps_geopositioning_device_models::geopositioning_device_models,
+        aps_resources::geopositioning_device_models,
         aps_camera_models::commercial_camera_models,
         aps_camera_models::commercial_geopositioning_device_models
     ))]
@@ -4520,10 +4494,8 @@ pub mod commercial_phone_device_models_model {
             &self.id
         }
     }
-    impl
-        ::diesel_builders::GetColumn<
-            aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
-        > for CommercialPhoneDeviceModel
+    impl ::diesel_builders::GetColumn<aps_resources::geopositioning_device_models::namespace_id>
+        for CommercialPhoneDeviceModel
     {
         fn get_column_ref(
             &self,
@@ -4531,10 +4503,8 @@ pub mod commercial_phone_device_models_model {
             &self.namespace_id
         }
     }
-    impl
-        ::diesel_builders::GetColumn<
-            aps_geopositioning_device_models::geopositioning_device_models::id,
-        > for CommercialPhoneDeviceModel
+    impl ::diesel_builders::GetColumn<aps_resources::geopositioning_device_models::id>
+        for CommercialPhoneDeviceModel
     {
         fn get_column_ref(
             &self,
@@ -4639,10 +4609,9 @@ pub mod commercial_phone_device_models_model {
                 ::aps_commercial_products::commercial_products::namespace_id,
             > + ::diesel_builders::SetColumn<::aps_commercial_products::commercial_products::id>
             + ::diesel_builders::SetColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
-            > + ::diesel_builders::SetColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::id,
-            > + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::namespace_id>
+                ::aps_resources::geopositioning_device_models::namespace_id,
+            > + ::diesel_builders::SetColumn<::aps_resources::geopositioning_device_models::id>
+            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
@@ -4687,10 +4656,10 @@ pub mod commercial_phone_device_models_model {
                 ::aps_commercial_products::commercial_products::id,
             >::set_column(self, key.id);
             ::diesel_builders::SetColumn::<
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
+                ::aps_resources::geopositioning_device_models::namespace_id,
             >::set_column(self, key.namespace_id);
             ::diesel_builders::SetColumn::<
-                ::aps_geopositioning_device_models::geopositioning_device_models::id,
+                ::aps_resources::geopositioning_device_models::id,
             >::set_column(self, key.id);
             ::diesel_builders::SetColumn::<
                 ::aps_resources::physical_asset_models::namespace_id,
@@ -4756,10 +4725,9 @@ pub mod commercial_phone_device_models_model {
                 ::aps_commercial_products::commercial_products::namespace_id,
             > + ::diesel_builders::TrySetColumn<::aps_commercial_products::commercial_products::id>
             + ::diesel_builders::TrySetColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
-            > + ::diesel_builders::TrySetColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::id,
-            > + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::namespace_id>
+                ::aps_resources::geopositioning_device_models::namespace_id,
+            > + ::diesel_builders::TrySetColumn<::aps_resources::geopositioning_device_models::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
@@ -4820,12 +4788,12 @@ pub mod commercial_phone_device_models_model {
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
+                ::aps_resources::geopositioning_device_models::namespace_id,
             >>::Error,
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::id,
+                ::aps_resources::geopositioning_device_models::id,
             >>::Error,
         >,
         ::validation_errors::ValidationError: From<
@@ -4890,10 +4858,10 @@ pub mod commercial_phone_device_models_model {
                 ::aps_commercial_products::commercial_products::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
+                ::aps_resources::geopositioning_device_models::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_geopositioning_device_models::geopositioning_device_models::id,
+                ::aps_resources::geopositioning_device_models::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::physical_asset_models::namespace_id,
@@ -4942,9 +4910,7 @@ pub mod commercial_phone_device_models_model {
             Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
-    impl From<CommercialPhoneDeviceModelKey>
-        for ::aps_geopositioning_device_models::GeopositioningDeviceModelKey
-    {
+    impl From<CommercialPhoneDeviceModelKey> for ::aps_resources::GeopositioningDeviceModelKey {
         #[inline]
         fn from(key: CommercialPhoneDeviceModelKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -5035,7 +5001,7 @@ pub mod commercial_phone_device_models_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         commercial_phone_device_models,
-        ::aps_geopositioning_device_models::geopositioning_device_models
+        ::aps_resources::geopositioning_device_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         commercial_phone_device_models,
@@ -5575,7 +5541,7 @@ pub mod phone_device_models_model {
         aps_resources::asset_models,
         aps_resources::physical_asset_models,
         aps_camera_models::camera_models,
-        aps_geopositioning_device_models::geopositioning_device_models
+        aps_resources::geopositioning_device_models
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
@@ -5592,8 +5558,8 @@ pub mod phone_device_models_model {
         foreign_key(
             (namespace_id, id),
             (
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
-                ::aps_geopositioning_device_models::geopositioning_device_models::id
+                ::aps_resources::geopositioning_device_models::namespace_id,
+                ::aps_resources::geopositioning_device_models::id
             )
         )
     )]
@@ -5614,21 +5580,19 @@ pub mod phone_device_models_model {
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
         #[same_as(aps_camera_models::camera_models::organization_namespace_id)]
-        #[same_as(
-            aps_geopositioning_device_models::geopositioning_device_models::organization_namespace_id
-        )]
+        #[same_as(aps_resources::geopositioning_device_models::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing this resource.
         #[same_as(aps_camera_models::camera_models::organization_id)]
-        #[same_as(aps_geopositioning_device_models::geopositioning_device_models::organization_id)]
+        #[same_as(aps_resources::geopositioning_device_models::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_camera_models::camera_models::archived)]
-        #[same_as(aps_geopositioning_device_models::geopositioning_device_models::archived)]
+        #[same_as(aps_resources::geopositioning_device_models::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -5665,10 +5629,8 @@ pub mod phone_device_models_model {
             &self.id
         }
     }
-    impl
-        ::diesel_builders::GetColumn<
-            aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
-        > for PhoneDeviceModel
+    impl ::diesel_builders::GetColumn<aps_resources::geopositioning_device_models::namespace_id>
+        for PhoneDeviceModel
     {
         fn get_column_ref(
             &self,
@@ -5677,10 +5639,8 @@ pub mod phone_device_models_model {
             &self.namespace_id
         }
     }
-    impl
-        ::diesel_builders::GetColumn<
-            aps_geopositioning_device_models::geopositioning_device_models::id,
-        > for PhoneDeviceModel
+    impl ::diesel_builders::GetColumn<aps_resources::geopositioning_device_models::id>
+        for PhoneDeviceModel
     {
         fn get_column_ref(
             &self,
@@ -5770,10 +5730,9 @@ pub mod phone_device_models_model {
             + ::diesel_builders::SetColumn<::aps_camera_models::camera_models::namespace_id>
             + ::diesel_builders::SetColumn<::aps_camera_models::camera_models::id>
             + ::diesel_builders::SetColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
-            > + ::diesel_builders::SetColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::id,
-            > + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::namespace_id>
+                ::aps_resources::geopositioning_device_models::namespace_id,
+            > + ::diesel_builders::SetColumn<::aps_resources::geopositioning_device_models::id>
+            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
@@ -5799,10 +5758,10 @@ pub mod phone_device_models_model {
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
+                ::aps_resources::geopositioning_device_models::namespace_id,
             >::set_column(self, key.namespace_id);
             ::diesel_builders::SetColumn::<
-                ::aps_geopositioning_device_models::geopositioning_device_models::id,
+                ::aps_resources::geopositioning_device_models::id,
             >::set_column(self, key.id);
             ::diesel_builders::SetColumn::<
                 ::aps_resources::physical_asset_models::namespace_id,
@@ -5858,10 +5817,9 @@ pub mod phone_device_models_model {
             + ::diesel_builders::TrySetColumn<::aps_camera_models::camera_models::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_camera_models::camera_models::id>
             + ::diesel_builders::TrySetColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
-            > + ::diesel_builders::TrySetColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::id,
-            > + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::namespace_id>
+                ::aps_resources::geopositioning_device_models::namespace_id,
+            > + ::diesel_builders::TrySetColumn<::aps_resources::geopositioning_device_models::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
@@ -5889,12 +5847,12 @@ pub mod phone_device_models_model {
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
+                ::aps_resources::geopositioning_device_models::namespace_id,
             >>::Error,
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_geopositioning_device_models::geopositioning_device_models::id,
+                ::aps_resources::geopositioning_device_models::id,
             >>::Error,
         >,
         ::validation_errors::ValidationError: From<
@@ -5942,10 +5900,10 @@ pub mod phone_device_models_model {
                 ::aps_camera_models::camera_models::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_geopositioning_device_models::geopositioning_device_models::namespace_id,
+                ::aps_resources::geopositioning_device_models::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_geopositioning_device_models::geopositioning_device_models::id,
+                ::aps_resources::geopositioning_device_models::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::physical_asset_models::namespace_id,
@@ -5974,9 +5932,7 @@ pub mod phone_device_models_model {
             Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
-    impl From<PhoneDeviceModelKey>
-        for ::aps_geopositioning_device_models::GeopositioningDeviceModelKey
-    {
+    impl From<PhoneDeviceModelKey> for ::aps_resources::GeopositioningDeviceModelKey {
         #[inline]
         fn from(key: PhoneDeviceModelKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -6055,7 +6011,7 @@ pub mod phone_device_models_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         phone_device_models,
-        ::aps_geopositioning_device_models::geopositioning_device_models
+        ::aps_resources::geopositioning_device_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         phone_device_models,
