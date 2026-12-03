@@ -1,70 +1,215 @@
--- ============================================================================
 -- Migration: Shared Assets / Commercial Products
--- Purpose:
---   Introduces commercial product models and lot-level model specializations so
---   APS can represent branded products and manufacturer lot groupings.
---
--- APS placement (inheritance and specialization):
---
---   entities
---     +-- ownables
---         +-- namespaced_ownables
---             +-- asset_models
---             |   +-- commercial_products
---             |   +-- physical_asset_models
---             |       +-- commercial_product_lots
---
--- Metadata registration:
---   All tables created by this migration are registered in `table_names`.
---
--- Security context (local, inherited through ancestor PK extension):
---   This migration defines no table-local RLS policies. Access is inherited
---   from ancestor ownables through PK/FK identity.
---
---   PK-extension chains used for inherited access checks:
---   - `commercial_products`:
---       id -> asset_models.id -> namespaced_ownables.id -> ownables.id
---   - `commercial_product_lots`:
---       id -> physical_asset_models.id -> asset_models.id
---          -> namespaced_ownables.id -> ownables.id
---
---   SQL/RLS semantics for these specific commercial product tables:
---   - `SELECT`: viewer-or-higher on ancestor owner (role >= 2).
---   - `INSERT`: editor-or-higher on ancestor owner (role >= 3).
---   - `UPDATE`: editor-or-higher on ancestor owner (role >= 3).
---   - `DELETE`: admin on ancestor owner (role >= 4).
---   - Roles are resolved through `get_owner_role(...)`.
---
---   Zanzibar semantics for these specific commercial product tables:
---   - Equivalent authorization can be modeled as relation checks on
---     `ownable:{id}` (`viewer`, `editor`, `admin`).
---   - Membership and grants are relation traversals
---     (user -> team -> owner, plus explicit grants).
---   - Zanzibar syntax captures relation intent; SQL/RLS enforces DB behavior.
--- ============================================================================
+-- Purpose: Commercial Products for project inventories.
+-- APS placement
+--   `resources` of kind `'ownable'`
+--       +-- asset_models
+--           +-- commercial_products
+--           +-- physical_asset_models
+--               +-- commercial_product_lots
+-- Commercial tables decision: Vendor models and lots provide purchase traceability.
 
 -- Catalog of branded product models that extend APS asset models.
 CREATE TABLE commercial_products (
-	-- Stable model identifier inherited from `asset_models`.
-	id UUID PRIMARY KEY REFERENCES asset_models(id) ON DELETE CASCADE,
-	-- Brand responsible for manufacturing or distributing this product model.
-	brand_id UUID NOT NULL REFERENCES brands(id)
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
+    -- Stable model identifier inherited from `asset_models`.
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES asset_models (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
+    -- Organization containing this resource.
+    organization_id UUID NOT NULL,
+    -- Namespace of `brand_id`.
+    brand_namespace_id UUID NOT NULL,
+    -- Brand responsible for manufacturing or distributing this product model.
+    brand_id UUID NOT NULL,
+    FOREIGN KEY (brand_namespace_id, brand_id) REFERENCES brands (namespace_id, id),
+    -- Archive state inherited from this resource.
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    -- Archive state of the row named by `brand_id`.
+    brand_archived BOOLEAN NOT NULL DEFAULT FALSE,
+    UNIQUE (namespace_id, id, archived),
+    FOREIGN KEY (brand_namespace_id, brand_id, brand_archived) REFERENCES brands (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
--- Registers the `commercial_products` table name for APS type lookup.
-INSERT INTO table_names (id) VALUES ('commercial_products') ON CONFLICT DO NOTHING;
+CREATE INDEX ON commercial_products (brand_namespace_id, brand_id);
+INSERT INTO table_names (id) VALUES ('commercial_products');
+INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
+    SELECT 'commercial_products'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('asset_models')
+    UNION SELECT 'commercial_products', 'commercial_products';
+CREATE TRIGGER commercial_products_path AFTER INSERT ON commercial_products
+    FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
+
+CREATE FUNCTION require_commercial_products_row() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
+    row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.asset_models root
+        JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_products'::public.table_kind
+    ) AND NOT EXISTS (SELECT 1 FROM public.commercial_products subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
+        RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_products'
+            USING ERRCODE = 'foreign_key_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION require_commercial_products_row() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION require_commercial_products_row() FROM PUBLIC;
+REVOKE ALL ON commercial_products FROM PUBLIC, app, identity_writer;
+GRANT SELECT ON commercial_products TO aps_writer;
+CREATE CONSTRAINT TRIGGER commercial_products_row AFTER INSERT ON asset_models
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_products')
+    EXECUTE FUNCTION require_commercial_products_row();
+CREATE CONSTRAINT TRIGGER commercial_products_kept AFTER DELETE ON commercial_products
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_products_row();
 
 -- Catalog of lot-level model variants under a commercial product model.
 CREATE TABLE commercial_product_lots (
-	-- Stable lot-model identifier inherited from `physical_asset_models`.
-	id UUID PRIMARY KEY REFERENCES physical_asset_models(id) ON DELETE CASCADE,
-	-- Manufacturer or supplier lot label.
-	lot TEXT NOT NULL CHECK (lot <> '' AND length(lot) <= 255),
-	-- Commercial product model associated with this lot.
-	product_model_id UUID NOT NULL REFERENCES commercial_products(id) ON DELETE CASCADE,
-	-- A lot label must be unique within its product model scope.
-	UNIQUE (lot, product_model_id),
-	-- Ensures the lot model is a direct child of the product model in `asset_models`.
-	FOREIGN KEY (id, product_model_id) REFERENCES asset_models(id, parent_model_id)
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
+    -- Stable lot-model identifier inherited from `physical_asset_models`.
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES physical_asset_models (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
+    -- Organization containing this resource.
+    organization_id UUID NOT NULL,
+    -- Namespace of `project_id`.
+    project_namespace_id UUID NOT NULL,
+    -- connetto project holding the lot, kept equal to its ownable's.
+    project_id UUID NOT NULL,
+    -- Manufacturer or supplier lot label.
+    lot TEXT NOT NULL CHECK (lot <> '' AND length(lot) <= 255),
+    -- Namespace of `product_model_id`.
+    product_model_namespace_id UUID NOT NULL,
+    -- Commercial product model associated with this lot.
+    product_model_id UUID NOT NULL,
+    FOREIGN KEY (product_model_namespace_id, product_model_id) REFERENCES commercial_products (namespace_id, id) ON DELETE RESTRICT,
+    UNIQUE (project_namespace_id, project_id, lot, product_model_namespace_id, product_model_id),
+    FOREIGN KEY (namespace_id, id, product_model_namespace_id, product_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
+    FOREIGN KEY (namespace_id, id, project_namespace_id, project_id) REFERENCES resources (namespace_id, id, parent_namespace_id, parent_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    -- Archive state inherited from this resource.
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    -- Resource kind fixed to `'ownable'`.
+    kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'::authz.resource_kind),
+    -- Archive state of the row named by `product_model_id`.
+    product_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
+    FOREIGN KEY (product_model_namespace_id, product_model_id, product_model_archived) REFERENCES commercial_products (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, kind, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
--- Registers the `commercial_product_lots` table name for APS type lookup.
-INSERT INTO table_names (id) VALUES ('commercial_product_lots') ON CONFLICT DO NOTHING;
+CREATE INDEX ON commercial_product_lots (product_model_namespace_id, product_model_id);
+INSERT INTO table_names (id) VALUES ('commercial_product_lots');
+INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
+    SELECT 'commercial_product_lots'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
+    UNION SELECT 'commercial_product_lots', 'commercial_product_lots';
+INSERT INTO table_name_admitted_parents (table_name_id, parent_table_name_id)
+    VALUES ('commercial_product_lots', 'commercial_products');
+CREATE TRIGGER commercial_product_lots_path AFTER INSERT ON commercial_product_lots
+    FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
+
+CREATE FUNCTION require_commercial_product_lots_row() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
+    row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.asset_models root
+        JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_product_lots'::public.table_kind
+    ) AND NOT EXISTS (SELECT 1 FROM public.commercial_product_lots subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
+        RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_product_lots'
+            USING ERRCODE = 'foreign_key_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION require_commercial_product_lots_row() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION require_commercial_product_lots_row() FROM PUBLIC;
+REVOKE ALL ON commercial_product_lots FROM PUBLIC, app, identity_writer;
+GRANT SELECT ON commercial_product_lots TO aps_writer;
+CREATE CONSTRAINT TRIGGER commercial_product_lots_row AFTER INSERT ON asset_models
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_product_lots')
+    EXECUTE FUNCTION require_commercial_product_lots_row();
+CREATE CONSTRAINT TRIGGER commercial_product_lots_kept AFTER DELETE ON commercial_product_lots
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_product_lots_row();
+
+GRANT SELECT, INSERT, UPDATE (brand_namespace_id, brand_id) ON commercial_products TO app;
+ALTER TABLE commercial_products ENABLE ROW LEVEL SECURITY;
+ALTER TABLE commercial_products FORCE ROW LEVEL SECURITY;
+CREATE POLICY commercial_products_select ON commercial_products FOR SELECT TO app
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+CREATE POLICY commercial_products_insert ON commercial_products FOR INSERT TO app
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (brand_namespace_id, brand_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+CREATE POLICY commercial_products_update ON commercial_products FOR UPDATE TO app
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (brand_namespace_id, brand_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+CREATE POLICY commercial_products_archived_insert ON commercial_products AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT archived AND NOT brand_archived);
+CREATE POLICY commercial_products_archived_update ON commercial_products AS RESTRICTIVE FOR UPDATE TO app
+    USING (NOT archived) WITH CHECK (NOT archived AND NOT brand_archived);
+CREATE POLICY commercial_products_blocked_select ON commercial_products AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY commercial_products_blocked_insert ON commercial_products AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY commercial_products_blocked_update ON commercial_products AS RESTRICTIVE FOR UPDATE TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT, INSERT, UPDATE (lot) ON commercial_product_lots TO app;
+ALTER TABLE commercial_product_lots ENABLE ROW LEVEL SECURITY;
+ALTER TABLE commercial_product_lots FORCE ROW LEVEL SECURITY;
+CREATE POLICY commercial_product_lots_select ON commercial_product_lots FOR SELECT TO app
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+        OR (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+CREATE POLICY commercial_product_lots_insert ON commercial_product_lots FOR INSERT TO app
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (product_model_namespace_id, product_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+CREATE POLICY commercial_product_lots_update ON commercial_product_lots FOR UPDATE TO app
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+CREATE POLICY commercial_product_lots_archived_insert ON commercial_product_lots AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT archived AND NOT product_model_archived);
+CREATE POLICY commercial_product_lots_archived_update ON commercial_product_lots AS RESTRICTIVE FOR UPDATE TO app
+    USING (NOT archived) WITH CHECK (NOT archived);
+CREATE POLICY commercial_product_lots_blocked_select ON commercial_product_lots AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY commercial_product_lots_blocked_insert ON commercial_product_lots AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY commercial_product_lots_blocked_update ON commercial_product_lots AS RESTRICTIVE FOR UPDATE TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+-- Records every change in connetto's `audit_events`.
+CREATE TRIGGER commercial_products_audit AFTER INSERT OR DELETE ON commercial_products
+    FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+CREATE TRIGGER commercial_products_update_audit AFTER UPDATE ON commercial_products
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+CREATE TRIGGER commercial_product_lots_audit AFTER INSERT OR DELETE ON commercial_product_lots
+    FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+CREATE TRIGGER commercial_product_lots_update_audit AFTER UPDATE ON commercial_product_lots
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+
+CREATE FUNCTION reset_brand_archived() RETURNS TRIGGER
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    NEW.brand_archived := FALSE;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION reset_brand_archived() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION reset_brand_archived() FROM PUBLIC;
+CREATE TRIGGER commercial_products_brand_archive_reset BEFORE UPDATE OF brand_namespace_id, brand_id ON commercial_products
+    FOR EACH ROW WHEN (OLD.brand_namespace_id IS DISTINCT FROM NEW.brand_namespace_id OR OLD.brand_id IS DISTINCT FROM NEW.brand_id) EXECUTE FUNCTION reset_brand_archived();

@@ -1,225 +1,5600 @@
-//! Auto-generated sink crate `aps` which re-exports all table crates.
-pub use aps_aliquoting_procedure_templates::{
-    self, AliquotingProcedureTemplate, aliquoting_procedure_templates,
-};
-pub use aps_aliquoting_procedures::{self, AliquotingProcedure, aliquoting_procedures};
-pub use aps_asset_compatibility_rules::{self, AssetCompatibilityRule, asset_compatibility_rules};
-pub use aps_asset_model_ancestors::{self, AssetModelAncestor, asset_model_ancestors};
-pub use aps_asset_models::{self, AssetModel, asset_models};
-pub use aps_assets::{self, Asset, assets};
-pub use aps_ball_mill_machine_models::{self, BallMillMachineModel, ball_mill_machine_models};
-pub use aps_ball_mill_machines::{self, BallMillMachine, ball_mill_machines};
-pub use aps_ball_mill_procedure_templates::{
-    self, BallMillProcedureTemplate, ball_mill_procedure_templates,
-};
-pub use aps_ball_mill_procedures::{self, BallMillProcedure, ball_mill_procedures};
-pub use aps_bead_models::{self, BeadModel, bead_models};
-pub use aps_brands::{self, Brand, brands};
-pub use aps_camera_models::{self, CameraModel, camera_models};
-pub use aps_cameras::{self, Camera, cameras};
-pub use aps_centrifuge_models::{self, CentrifugeModel, centrifuge_models};
-pub use aps_centrifuge_procedure_templates::{
-    self, CentrifugeProcedureTemplate, centrifuge_procedure_templates,
-};
-pub use aps_centrifuge_procedures::{self, CentrifugeProcedure, centrifuge_procedures};
-pub use aps_centrifuges::{self, Centrifuge, centrifuges};
-pub use aps_commercial_ball_mill_machine_lots::{
-    self, CommercialBallMillMachineLot, commercial_ball_mill_machine_lots,
-};
-pub use aps_commercial_ball_mill_machine_models::{
-    self, CommercialBallMillMachineModel, commercial_ball_mill_machine_models,
-};
-pub use aps_commercial_camera_lots::{self, CommercialCameraLot, commercial_camera_lots};
-pub use aps_commercial_camera_models::{self, CommercialCameraModel, commercial_camera_models};
-pub use aps_commercial_centrifuge_lots::{
-    self, CommercialCentrifugeLot, commercial_centrifuge_lots,
-};
-pub use aps_commercial_centrifuge_models::{
-    self, CommercialCentrifugeModel, commercial_centrifuge_models,
-};
-pub use aps_commercial_freeze_dryer_lots::{
-    self, CommercialFreezeDryerLot, commercial_freeze_dryer_lots,
-};
-pub use aps_commercial_freeze_dryer_models::{
-    self, CommercialFreezeDryerModel, commercial_freeze_dryer_models,
-};
-pub use aps_commercial_freezer_lots::{self, CommercialFreezerLot, commercial_freezer_lots};
-pub use aps_commercial_freezer_models::{self, CommercialFreezerModel, commercial_freezer_models};
-pub use aps_commercial_geopositioning_device_lots::{
-    self, CommercialGeopositioningDeviceLot, commercial_geopositioning_device_lots,
-};
-pub use aps_commercial_geopositioning_device_models::{
-    self, CommercialGeopositioningDeviceModel, commercial_geopositioning_device_models,
-};
-pub use aps_commercial_marker_lots::{self, CommercialMarkerLot, commercial_marker_lots};
-pub use aps_commercial_marker_models::{self, CommercialMarkerModel, commercial_marker_models};
-pub use aps_commercial_mass_spectrometer_lots::{
-    self, CommercialMassSpectrometerLot, commercial_mass_spectrometer_lots,
-};
-pub use aps_commercial_mass_spectrometer_models::{
-    self, CommercialMassSpectrometerModel, commercial_mass_spectrometer_models,
-};
-pub use aps_commercial_personal_protective_equipment_lots::{
-    self, CommercialPersonalProtectiveEquipmentLot, commercial_personal_protective_equipment_lots,
-};
-pub use aps_commercial_personal_protective_equipment_models::{
-    self, CommercialPersonalProtectiveEquipmentModel,
-    commercial_personal_protective_equipment_models,
-};
-pub use aps_commercial_phone_device_lots::{
-    self, CommercialPhoneDeviceLot, commercial_phone_device_lots,
-};
-pub use aps_commercial_phone_device_models::{
-    self, CommercialPhoneDeviceModel, commercial_phone_device_models,
-};
-pub use aps_commercial_pipette_tip_lots::{
-    self, CommercialPipetteTipLot, commercial_pipette_tip_lots,
-};
-pub use aps_commercial_pipette_tip_models::{
-    self, CommercialPipetteTipModel, commercial_pipette_tip_models,
-};
-pub use aps_commercial_product_lots::{self, CommercialProductLot, commercial_product_lots};
-pub use aps_commercial_products::{self, CommercialProduct, commercial_products};
-pub use aps_commercial_volume_measuring_device_lots::{
-    self, CommercialVolumeMeasuringDeviceLot, commercial_volume_measuring_device_lots,
-};
-pub use aps_commercial_volume_measuring_device_models::{
-    self, CommercialVolumeMeasuringDeviceModel, commercial_volume_measuring_device_models,
-};
-pub use aps_commercial_weighing_device_lots::{
-    self, CommercialWeighingDeviceLot, commercial_weighing_device_lots,
-};
-pub use aps_commercial_weighing_device_models::{
-    self, CommercialWeighingDeviceModel, commercial_weighing_device_models,
-};
-pub use aps_container_compatibility_rules::{
-    self, ContainerCompatibilityRule, container_compatibility_rules,
-};
-pub use aps_container_models::{self, ContainerModel, container_models};
-pub use aps_container_sealer_models::{self, ContainerSealerModel, container_sealer_models};
-pub use aps_container_sealing_procedure_templates::{
-    self, ContainerSealingProcedureTemplate, container_sealing_procedure_templates,
-};
-pub use aps_container_sealing_procedures::{
-    self, ContainerSealingProcedure, container_sealing_procedures,
-};
-pub use aps_containers::{self, Container, containers};
-pub use aps_digital_asset_models::{self, DigitalAssetModel, digital_asset_models};
-pub use aps_digital_assets::{self, DigitalAsset, digital_assets};
-pub use aps_disposal_procedure_templates::{
-    self, DisposalProcedureTemplate, disposal_procedure_templates,
-};
-pub use aps_disposal_procedures::{self, DisposalProcedure, disposal_procedures};
-pub use aps_entities::{self, Entity, entities};
-pub use aps_fractioning_procedure_templates::{
-    self, FractioningProcedureTemplate, fractioning_procedure_templates,
-};
-pub use aps_fractioning_procedures::{self, FractioningProcedure, fractioning_procedures};
-pub use aps_freeze_dryer_models::{self, FreezeDryerModel, freeze_dryer_models};
-pub use aps_freeze_dryers::{self, FreezeDryer, freeze_dryers};
-pub use aps_freeze_drying_procedure_templates::{
-    self, FreezeDryingProcedureTemplate, freeze_drying_procedure_templates,
-};
-pub use aps_freeze_drying_procedures::{self, FreezeDryingProcedure, freeze_drying_procedures};
-pub use aps_freezer_models::{self, FreezerModel, freezer_models};
-pub use aps_freezers::{self, Freezer, freezers};
-pub use aps_freezing_procedure_templates::{
-    self, FreezingProcedureTemplate, freezing_procedure_templates,
-};
-pub use aps_freezing_procedures::{self, FreezingProcedure, freezing_procedures};
-pub use aps_geopositioning_device_models::{
-    self, GeopositioningDeviceModel, geopositioning_device_models,
-};
-pub use aps_geopositioning_devices::{self, GeopositioningDevice, geopositioning_devices};
-pub use aps_geopositioning_procedure_templates::{
-    self, GeopositioningProcedureTemplate, geopositioning_procedure_templates,
-};
-pub use aps_geopositioning_procedures::{self, GeopositioningProcedure, geopositioning_procedures};
-pub use aps_harvesting_procedure_templates::{
-    self, HarvestingProcedureTemplate, harvesting_procedure_templates,
-};
-pub use aps_harvesting_procedures::{self, HarvestingProcedure, harvesting_procedures};
-pub use aps_marker_models::{self, MarkerModel, marker_models};
-pub use aps_markers::{self, Marker, markers};
-pub use aps_mass_spectrometer_models::{self, MassSpectrometerModel, mass_spectrometer_models};
-pub use aps_mass_spectrometers::{self, MassSpectrometer, mass_spectrometers};
-pub use aps_namespaced_ownables::{self, NamespacedOwnable, namespaced_ownables};
-pub use aps_namespaces::{self, Namespace, namespaces};
-pub use aps_next_procedure_templates::{self, NextProcedureTemplate, next_procedure_templates};
-pub use aps_ownables::{self, Ownable, ownables};
-pub use aps_owner_grants::{self, OwnerGrant, owner_grants};
-pub use aps_owners::{self, Owner, owners};
-pub use aps_packaging_models::{self, PackagingModel, packaging_models};
-pub use aps_packaging_procedure_templates::{
-    self, PackagingProcedureTemplate, packaging_procedure_templates,
-};
-pub use aps_packaging_procedures::{self, PackagingProcedure, packaging_procedures};
-pub use aps_panel_models::{self, PanelModel, panel_models};
-pub use aps_panels::{self, Panel, panels};
-pub use aps_parent_procedure_templates::{
-    self, ParentProcedureTemplate, parent_procedure_templates,
-};
-pub use aps_personal_protective_equipment_models::{
-    self, PersonalProtectiveEquipmentModel, personal_protective_equipment_models,
-};
-pub use aps_personal_protective_equipments::{
-    self, PersonalProtectiveEquipment, personal_protective_equipments,
-};
-pub use aps_phone_device_models::{self, PhoneDeviceModel, phone_device_models};
-pub use aps_phone_devices::{self, PhoneDevice, phone_devices};
-pub use aps_photograph_procedure_templates::{
-    self, PhotographProcedureTemplate, photograph_procedure_templates,
-};
-pub use aps_photograph_procedures::{self, PhotographProcedure, photograph_procedures};
-pub use aps_photographs::{self, Photograph, photographs};
-pub use aps_physical_asset_models::{self, PhysicalAssetModel, physical_asset_models};
-pub use aps_physical_assets::{self, PhysicalAsset, physical_assets};
-pub use aps_pipette_tip_models::{self, PipetteTipModel, pipette_tip_models};
-pub use aps_pipette_tips::{self, PipetteTip, pipette_tips};
-pub use aps_pouring_procedure_templates::{
-    self, PouringProcedureTemplate, pouring_procedure_templates,
-};
-pub use aps_pouring_procedures::{self, PouringProcedure, pouring_procedures};
-pub use aps_privacy_dependencies::{self, PrivacyDependency, privacy_dependencies};
-pub use aps_procedure_asset_models::{self, ProcedureAssetModel, procedure_asset_models};
-pub use aps_procedure_template_asset_models::{
-    self, ProcedureTemplateAssetModel, procedure_template_asset_models,
-};
-pub use aps_procedure_templates::{self, ProcedureTemplate, procedure_templates};
-pub use aps_procedures::{self, Procedure, procedures};
-pub use aps_reused_procedure_template_asset_models::{
-    self, ReusedProcedureTemplateAssetModel, reused_procedure_template_asset_models,
-};
-pub use aps_roles::{self, Role, roles};
-pub use aps_sample_models::{self, SampleModel, sample_models};
-pub use aps_sample_source_models::{self, SampleSourceModel, sample_source_models};
-pub use aps_sample_sources::{self, SampleSource, sample_sources};
-pub use aps_samples::{self, Sample, samples};
-pub use aps_storage_procedure_templates::{
-    self, StorageProcedureTemplate, storage_procedure_templates,
-};
-pub use aps_storage_procedures::{self, StorageProcedure, storage_procedures};
-pub use aps_supernatant_procedure_templates::{
-    self, SupernatantProcedureTemplate, supernatant_procedure_templates,
-};
-pub use aps_supernatant_procedures::{self, SupernatantProcedure, supernatant_procedures};
-pub use aps_table_names::{self, TableName, table_names};
-pub use aps_team_members::{self, TeamMember, team_members};
-pub use aps_teams::{self, Team, teams};
-pub use aps_tombstones::{self, Tombstone, tombstones};
-pub use aps_users::{self, User, users};
-pub use aps_volume_measuring_device_models::{
-    self, VolumeMeasuringDeviceModel, volume_measuring_device_models,
-};
-pub use aps_volume_measuring_devices::{self, VolumeMeasuringDevice, volume_measuring_devices};
-pub use aps_volumetric_container_models::{
-    self, VolumetricContainerModel, volumetric_container_models,
-};
-pub use aps_volumetric_containers::{self, VolumetricContainer, volumetric_containers};
-pub use aps_weighed_container_models::{self, WeighedContainerModel, weighed_container_models};
-pub use aps_weighing_device_models::{self, WeighingDeviceModel, weighing_device_models};
-pub use aps_weighing_devices::{self, WeighingDevice, weighing_devices};
-pub use aps_weighing_procedure_templates::{
-    self, WeighingProcedureTemplate, weighing_procedure_templates,
-};
-pub use aps_weighing_procedures::{self, WeighingProcedure, weighing_procedures};
+#[doc(no_inline)]
+pub use aps_assets;
+#[doc(no_inline)]
+pub use aps_assets::Asset;
+#[doc(no_inline)]
+pub use aps_assets::AssetLifecycleFact;
+#[doc(no_inline)]
+pub use aps_assets::AssetMove;
+#[doc(no_inline)]
+pub use aps_assets::AssetMoveKind;
+#[doc(no_inline)]
+pub use aps_assets::AssetUse;
+#[doc(no_inline)]
+pub use aps_assets::Container;
+#[doc(no_inline)]
+pub use aps_assets::ContainerOccupancy;
+#[doc(no_inline)]
+pub use aps_assets::DigitalAsset;
+#[doc(no_inline)]
+pub use aps_assets::MoveExit;
+#[doc(no_inline)]
+pub use aps_assets::Panel;
+#[doc(no_inline)]
+pub use aps_assets::PanelModel;
+#[doc(no_inline)]
+pub use aps_assets::Photograph;
+#[doc(no_inline)]
+pub use aps_assets::PhysicalAsset;
+#[doc(no_inline)]
+pub use aps_assets::ProcedureAsset;
+#[doc(no_inline)]
+pub use aps_assets::VolumetricContainer;
+#[doc(no_inline)]
+pub use aps_assets::asset_lifecycle_facts;
+#[doc(no_inline)]
+pub use aps_assets::asset_move_kinds;
+#[doc(no_inline)]
+pub use aps_assets::asset_moves;
+#[doc(no_inline)]
+pub use aps_assets::asset_uses;
+#[doc(no_inline)]
+pub use aps_assets::assets;
+#[doc(no_inline)]
+pub use aps_assets::container_occupancies;
+#[doc(no_inline)]
+pub use aps_assets::containers;
+#[doc(no_inline)]
+pub use aps_assets::digital_assets;
+#[doc(no_inline)]
+pub use aps_assets::move_exits;
+#[doc(no_inline)]
+pub use aps_assets::panel_models;
+#[doc(no_inline)]
+pub use aps_assets::panels;
+#[doc(no_inline)]
+pub use aps_assets::photographs;
+#[doc(no_inline)]
+pub use aps_assets::physical_assets;
+#[doc(no_inline)]
+pub use aps_assets::procedure_assets;
+#[doc(no_inline)]
+pub use aps_assets::volumetric_containers;
+#[doc(no_inline)]
+pub use aps_audit_events;
+#[doc(no_inline)]
+pub use aps_audit_events::AuditEvent;
+#[doc(no_inline)]
+pub use aps_audit_events::audit_events;
+#[doc(no_inline)]
+pub use aps_ball_mill_machine_models;
+#[doc(no_inline)]
+pub use aps_ball_mill_machine_models::BallMillMachine;
+#[doc(no_inline)]
+pub use aps_ball_mill_machine_models::BallMillMachineModel;
+#[doc(no_inline)]
+pub use aps_ball_mill_machine_models::BallMillProcedure;
+#[doc(no_inline)]
+pub use aps_ball_mill_machine_models::BallMillProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_ball_mill_machine_models::BeadModel;
+#[doc(no_inline)]
+pub use aps_ball_mill_machine_models::CommercialBallMillMachineLot;
+#[doc(no_inline)]
+pub use aps_ball_mill_machine_models::CommercialBallMillMachineModel;
+#[doc(no_inline)]
+pub use aps_ball_mill_machine_models::ball_mill_machine_models;
+#[doc(no_inline)]
+pub use aps_ball_mill_machine_models::ball_mill_machines;
+#[doc(no_inline)]
+pub use aps_ball_mill_machine_models::ball_mill_procedure_templates;
+#[doc(no_inline)]
+pub use aps_ball_mill_machine_models::ball_mill_procedures;
+#[doc(no_inline)]
+pub use aps_ball_mill_machine_models::bead_models;
+#[doc(no_inline)]
+pub use aps_ball_mill_machine_models::commercial_ball_mill_machine_lots;
+#[doc(no_inline)]
+pub use aps_ball_mill_machine_models::commercial_ball_mill_machine_models;
+#[doc(no_inline)]
+pub use aps_camera_models;
+#[doc(no_inline)]
+pub use aps_camera_models::Camera;
+#[doc(no_inline)]
+pub use aps_camera_models::CameraModel;
+#[doc(no_inline)]
+pub use aps_camera_models::CommercialCameraLot;
+#[doc(no_inline)]
+pub use aps_camera_models::CommercialCameraModel;
+#[doc(no_inline)]
+pub use aps_camera_models::CommercialGeopositioningDeviceLot;
+#[doc(no_inline)]
+pub use aps_camera_models::CommercialGeopositioningDeviceModel;
+#[doc(no_inline)]
+pub use aps_camera_models::CommercialPhoneDeviceLot;
+#[doc(no_inline)]
+pub use aps_camera_models::CommercialPhoneDeviceModel;
+#[doc(no_inline)]
+pub use aps_camera_models::GeopositioningDevice;
+#[doc(no_inline)]
+pub use aps_camera_models::PhoneDevice;
+#[doc(no_inline)]
+pub use aps_camera_models::PhoneDeviceModel;
+#[doc(no_inline)]
+pub use aps_camera_models::PhotographProcedure;
+#[doc(no_inline)]
+pub use aps_camera_models::PhotographProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_camera_models::camera_models;
+#[doc(no_inline)]
+pub use aps_camera_models::cameras;
+#[doc(no_inline)]
+pub use aps_camera_models::commercial_camera_lots;
+#[doc(no_inline)]
+pub use aps_camera_models::commercial_camera_models;
+#[doc(no_inline)]
+pub use aps_camera_models::commercial_geopositioning_device_lots;
+#[doc(no_inline)]
+pub use aps_camera_models::commercial_geopositioning_device_models;
+#[doc(no_inline)]
+pub use aps_camera_models::commercial_phone_device_lots;
+#[doc(no_inline)]
+pub use aps_camera_models::commercial_phone_device_models;
+#[doc(no_inline)]
+pub use aps_camera_models::geopositioning_devices;
+#[doc(no_inline)]
+pub use aps_camera_models::phone_device_models;
+#[doc(no_inline)]
+pub use aps_camera_models::phone_devices;
+#[doc(no_inline)]
+pub use aps_camera_models::photograph_procedure_templates;
+#[doc(no_inline)]
+pub use aps_camera_models::photograph_procedures;
+#[doc(no_inline)]
+pub use aps_centrifuge_models;
+#[doc(no_inline)]
+pub use aps_centrifuge_models::Centrifuge;
+#[doc(no_inline)]
+pub use aps_centrifuge_models::CentrifugeModel;
+#[doc(no_inline)]
+pub use aps_centrifuge_models::CentrifugeProcedure;
+#[doc(no_inline)]
+pub use aps_centrifuge_models::CentrifugeProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_centrifuge_models::CommercialCentrifugeLot;
+#[doc(no_inline)]
+pub use aps_centrifuge_models::CommercialCentrifugeModel;
+#[doc(no_inline)]
+pub use aps_centrifuge_models::centrifuge_models;
+#[doc(no_inline)]
+pub use aps_centrifuge_models::centrifuge_procedure_templates;
+#[doc(no_inline)]
+pub use aps_centrifuge_models::centrifuge_procedures;
+#[doc(no_inline)]
+pub use aps_centrifuge_models::centrifuges;
+#[doc(no_inline)]
+pub use aps_centrifuge_models::commercial_centrifuge_lots;
+#[doc(no_inline)]
+pub use aps_centrifuge_models::commercial_centrifuge_models;
+#[doc(no_inline)]
+pub use aps_commercial_freezer_models;
+#[doc(no_inline)]
+pub use aps_commercial_freezer_models::CommercialFreezerLot;
+#[doc(no_inline)]
+pub use aps_commercial_freezer_models::CommercialFreezerModel;
+#[doc(no_inline)]
+pub use aps_commercial_freezer_models::Freezer;
+#[doc(no_inline)]
+pub use aps_commercial_freezer_models::commercial_freezer_lots;
+#[doc(no_inline)]
+pub use aps_commercial_freezer_models::commercial_freezer_models;
+#[doc(no_inline)]
+pub use aps_commercial_freezer_models::freezers;
+#[doc(no_inline)]
+pub use aps_commercial_products;
+#[doc(no_inline)]
+pub use aps_commercial_products::CommercialFreezeDryerLot;
+#[doc(no_inline)]
+pub use aps_commercial_products::CommercialFreezeDryerModel;
+#[doc(no_inline)]
+pub use aps_commercial_products::CommercialMarkerLot;
+#[doc(no_inline)]
+pub use aps_commercial_products::CommercialMarkerModel;
+#[doc(no_inline)]
+pub use aps_commercial_products::CommercialMassSpectrometerLot;
+#[doc(no_inline)]
+pub use aps_commercial_products::CommercialMassSpectrometerModel;
+#[doc(no_inline)]
+pub use aps_commercial_products::CommercialPersonalProtectiveEquipmentLot;
+#[doc(no_inline)]
+pub use aps_commercial_products::CommercialPersonalProtectiveEquipmentModel;
+#[doc(no_inline)]
+pub use aps_commercial_products::CommercialPipetteTipLot;
+#[doc(no_inline)]
+pub use aps_commercial_products::CommercialPipetteTipModel;
+#[doc(no_inline)]
+pub use aps_commercial_products::CommercialProduct;
+#[doc(no_inline)]
+pub use aps_commercial_products::CommercialProductLot;
+#[doc(no_inline)]
+pub use aps_commercial_products::CommercialVolumeMeasuringDeviceLot;
+#[doc(no_inline)]
+pub use aps_commercial_products::CommercialVolumeMeasuringDeviceModel;
+#[doc(no_inline)]
+pub use aps_commercial_products::CommercialWeighingDeviceLot;
+#[doc(no_inline)]
+pub use aps_commercial_products::CommercialWeighingDeviceModel;
+#[doc(no_inline)]
+pub use aps_commercial_products::FreezeDryer;
+#[doc(no_inline)]
+pub use aps_commercial_products::FreezeDryerModel;
+#[doc(no_inline)]
+pub use aps_commercial_products::Marker;
+#[doc(no_inline)]
+pub use aps_commercial_products::MarkerModel;
+#[doc(no_inline)]
+pub use aps_commercial_products::MassSpectrometer;
+#[doc(no_inline)]
+pub use aps_commercial_products::MassSpectrometerModel;
+#[doc(no_inline)]
+pub use aps_commercial_products::PersonalProtectiveEquipment;
+#[doc(no_inline)]
+pub use aps_commercial_products::PersonalProtectiveEquipmentModel;
+#[doc(no_inline)]
+pub use aps_commercial_products::PipetteTip;
+#[doc(no_inline)]
+pub use aps_commercial_products::PipetteTipModel;
+#[doc(no_inline)]
+pub use aps_commercial_products::commercial_freeze_dryer_lots;
+#[doc(no_inline)]
+pub use aps_commercial_products::commercial_freeze_dryer_models;
+#[doc(no_inline)]
+pub use aps_commercial_products::commercial_marker_lots;
+#[doc(no_inline)]
+pub use aps_commercial_products::commercial_marker_models;
+#[doc(no_inline)]
+pub use aps_commercial_products::commercial_mass_spectrometer_lots;
+#[doc(no_inline)]
+pub use aps_commercial_products::commercial_mass_spectrometer_models;
+#[doc(no_inline)]
+pub use aps_commercial_products::commercial_personal_protective_equipment_lots;
+#[doc(no_inline)]
+pub use aps_commercial_products::commercial_personal_protective_equipment_models;
+#[doc(no_inline)]
+pub use aps_commercial_products::commercial_pipette_tip_lots;
+#[doc(no_inline)]
+pub use aps_commercial_products::commercial_pipette_tip_models;
+#[doc(no_inline)]
+pub use aps_commercial_products::commercial_product_lots;
+#[doc(no_inline)]
+pub use aps_commercial_products::commercial_products;
+#[doc(no_inline)]
+pub use aps_commercial_products::commercial_volume_measuring_device_lots;
+#[doc(no_inline)]
+pub use aps_commercial_products::commercial_volume_measuring_device_models;
+#[doc(no_inline)]
+pub use aps_commercial_products::commercial_weighing_device_lots;
+#[doc(no_inline)]
+pub use aps_commercial_products::commercial_weighing_device_models;
+#[doc(no_inline)]
+pub use aps_commercial_products::freeze_dryer_models;
+#[doc(no_inline)]
+pub use aps_commercial_products::freeze_dryers;
+#[doc(no_inline)]
+pub use aps_commercial_products::marker_models;
+#[doc(no_inline)]
+pub use aps_commercial_products::markers;
+#[doc(no_inline)]
+pub use aps_commercial_products::mass_spectrometer_models;
+#[doc(no_inline)]
+pub use aps_commercial_products::mass_spectrometers;
+#[doc(no_inline)]
+pub use aps_commercial_products::personal_protective_equipment_models;
+#[doc(no_inline)]
+pub use aps_commercial_products::personal_protective_equipments;
+#[doc(no_inline)]
+pub use aps_commercial_products::pipette_tip_models;
+#[doc(no_inline)]
+pub use aps_commercial_products::pipette_tips;
+#[doc(no_inline)]
+pub use aps_freeze_drying_procedure_templates;
+#[doc(no_inline)]
+pub use aps_freeze_drying_procedure_templates::FreezeDryingProcedure;
+#[doc(no_inline)]
+pub use aps_freeze_drying_procedure_templates::FreezeDryingProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_freeze_drying_procedure_templates::freeze_drying_procedure_templates;
+#[doc(no_inline)]
+pub use aps_freeze_drying_procedure_templates::freeze_drying_procedures;
+#[doc(no_inline)]
+pub use aps_organizations;
+#[doc(no_inline)]
+pub use aps_organizations::App;
+#[doc(no_inline)]
+pub use aps_organizations::AppInstallation;
+#[doc(no_inline)]
+pub use aps_organizations::Grantee;
+#[doc(no_inline)]
+pub use aps_organizations::InstallationBlock;
+#[doc(no_inline)]
+pub use aps_organizations::InstallationPermission;
+#[doc(no_inline)]
+pub use aps_organizations::Invitation;
+#[doc(no_inline)]
+pub use aps_organizations::Membership;
+#[doc(no_inline)]
+pub use aps_organizations::Namespace;
+#[doc(no_inline)]
+pub use aps_organizations::Organization;
+#[doc(no_inline)]
+pub use aps_organizations::PlatformOperator;
+#[doc(no_inline)]
+pub use aps_organizations::ShareLink;
+#[doc(no_inline)]
+pub use aps_organizations::Team;
+#[doc(no_inline)]
+pub use aps_organizations::TeamMember;
+#[doc(no_inline)]
+pub use aps_organizations::User;
+#[doc(no_inline)]
+pub use aps_organizations::UserBlock;
+#[doc(no_inline)]
+pub use aps_organizations::app_installations;
+#[doc(no_inline)]
+pub use aps_organizations::apps;
+#[doc(no_inline)]
+pub use aps_organizations::grantees;
+#[doc(no_inline)]
+pub use aps_organizations::installation_blocks;
+#[doc(no_inline)]
+pub use aps_organizations::installation_permissions;
+#[doc(no_inline)]
+pub use aps_organizations::invitations;
+#[doc(no_inline)]
+pub use aps_organizations::memberships;
+#[doc(no_inline)]
+pub use aps_organizations::namespaces;
+#[doc(no_inline)]
+pub use aps_organizations::organizations;
+#[doc(no_inline)]
+pub use aps_organizations::platform_operators;
+#[doc(no_inline)]
+pub use aps_organizations::share_links;
+#[doc(no_inline)]
+pub use aps_organizations::team_members;
+#[doc(no_inline)]
+pub use aps_organizations::teams;
+#[doc(no_inline)]
+pub use aps_organizations::user_blocks;
+#[doc(no_inline)]
+pub use aps_organizations::users;
+#[doc(no_inline)]
+pub use aps_platform_audit_events;
+#[doc(no_inline)]
+pub use aps_platform_audit_events::PlatformAuditEvent;
+#[doc(no_inline)]
+pub use aps_platform_audit_events::platform_audit_events;
+#[doc(no_inline)]
+pub use aps_resources;
+#[doc(no_inline)]
+pub use aps_resources::AssetModel;
+#[doc(no_inline)]
+pub use aps_resources::AssetModelAncestor;
+#[doc(no_inline)]
+pub use aps_resources::Brand;
+#[doc(no_inline)]
+pub use aps_resources::ContainerCompatibilityRule;
+#[doc(no_inline)]
+pub use aps_resources::ContainerModel;
+#[doc(no_inline)]
+pub use aps_resources::ContainerSealerModel;
+#[doc(no_inline)]
+pub use aps_resources::ContainerSealingProcedure;
+#[doc(no_inline)]
+pub use aps_resources::ContainerSealingProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_resources::DigitalAssetModel;
+#[doc(no_inline)]
+pub use aps_resources::DisposalProcedure;
+#[doc(no_inline)]
+pub use aps_resources::DisposalProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_resources::FreezerModel;
+#[doc(no_inline)]
+pub use aps_resources::FreezingProcedure;
+#[doc(no_inline)]
+pub use aps_resources::FreezingProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_resources::GeopositioningDeviceModel;
+#[doc(no_inline)]
+pub use aps_resources::GeopositioningProcedure;
+#[doc(no_inline)]
+pub use aps_resources::GeopositioningProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_resources::Grant;
+#[doc(no_inline)]
+pub use aps_resources::ParameterValueKind;
+#[doc(no_inline)]
+pub use aps_resources::PhotographModel;
+#[doc(no_inline)]
+pub use aps_resources::PhysicalAssetModel;
+#[doc(no_inline)]
+pub use aps_resources::Procedure;
+#[doc(no_inline)]
+pub use aps_resources::ProcedureParameterValue;
+#[doc(no_inline)]
+pub use aps_resources::ProcedureStatus;
+#[doc(no_inline)]
+pub use aps_resources::ProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_resources::ProcedureTemplateParameter;
+#[doc(no_inline)]
+pub use aps_resources::ProcedureTemplateSlot;
+#[doc(no_inline)]
+pub use aps_resources::ProcedureTemplateSlotBinding;
+#[doc(no_inline)]
+pub use aps_resources::ProcedureTemplateState;
+#[doc(no_inline)]
+pub use aps_resources::ProcedureTemplateStep;
+#[doc(no_inline)]
+pub use aps_resources::ProcedureTemplateStepEdge;
+#[doc(no_inline)]
+pub use aps_resources::ProcedureTemplateStepParameter;
+#[doc(no_inline)]
+pub use aps_resources::QuantityKind;
+#[doc(no_inline)]
+pub use aps_resources::Resource;
+#[doc(no_inline)]
+pub use aps_resources::RetrievalProcedure;
+#[doc(no_inline)]
+pub use aps_resources::RetrievalProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_resources::SlotRole;
+#[doc(no_inline)]
+pub use aps_resources::SlotRolePair;
+#[doc(no_inline)]
+pub use aps_resources::StorageProcedure;
+#[doc(no_inline)]
+pub use aps_resources::StorageProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_resources::TableName;
+#[doc(no_inline)]
+pub use aps_resources::TableNameAdmittedParent;
+#[doc(no_inline)]
+pub use aps_resources::TableNameAncestor;
+#[doc(no_inline)]
+pub use aps_resources::UserGrant;
+#[doc(no_inline)]
+pub use aps_resources::VolumetricContainerModel;
+#[doc(no_inline)]
+pub use aps_resources::WeighedContainerModel;
+#[doc(no_inline)]
+pub use aps_resources::WeighedVolumetricContainerModel;
+#[doc(no_inline)]
+pub use aps_resources::asset_model_ancestors;
+#[doc(no_inline)]
+pub use aps_resources::asset_models;
+#[doc(no_inline)]
+pub use aps_resources::brands;
+#[doc(no_inline)]
+pub use aps_resources::container_compatibility_rules;
+#[doc(no_inline)]
+pub use aps_resources::container_models;
+#[doc(no_inline)]
+pub use aps_resources::container_sealer_models;
+#[doc(no_inline)]
+pub use aps_resources::container_sealing_procedure_templates;
+#[doc(no_inline)]
+pub use aps_resources::container_sealing_procedures;
+#[doc(no_inline)]
+pub use aps_resources::digital_asset_models;
+#[doc(no_inline)]
+pub use aps_resources::disposal_procedure_templates;
+#[doc(no_inline)]
+pub use aps_resources::disposal_procedures;
+#[doc(no_inline)]
+pub use aps_resources::freezer_models;
+#[doc(no_inline)]
+pub use aps_resources::freezing_procedure_templates;
+#[doc(no_inline)]
+pub use aps_resources::freezing_procedures;
+#[doc(no_inline)]
+pub use aps_resources::geopositioning_device_models;
+#[doc(no_inline)]
+pub use aps_resources::geopositioning_procedure_templates;
+#[doc(no_inline)]
+pub use aps_resources::geopositioning_procedures;
+#[doc(no_inline)]
+pub use aps_resources::grants;
+#[doc(no_inline)]
+pub use aps_resources::parameter_value_kinds;
+#[doc(no_inline)]
+pub use aps_resources::photograph_models;
+#[doc(no_inline)]
+pub use aps_resources::physical_asset_models;
+#[doc(no_inline)]
+pub use aps_resources::procedure_parameter_values;
+#[doc(no_inline)]
+pub use aps_resources::procedure_statuses;
+#[doc(no_inline)]
+pub use aps_resources::procedure_template_parameters;
+#[doc(no_inline)]
+pub use aps_resources::procedure_template_slot_bindings;
+#[doc(no_inline)]
+pub use aps_resources::procedure_template_slots;
+#[doc(no_inline)]
+pub use aps_resources::procedure_template_states;
+#[doc(no_inline)]
+pub use aps_resources::procedure_template_step_edges;
+#[doc(no_inline)]
+pub use aps_resources::procedure_template_step_parameters;
+#[doc(no_inline)]
+pub use aps_resources::procedure_template_steps;
+#[doc(no_inline)]
+pub use aps_resources::procedure_templates;
+#[doc(no_inline)]
+pub use aps_resources::procedures;
+#[doc(no_inline)]
+pub use aps_resources::quantity_kinds;
+#[doc(no_inline)]
+pub use aps_resources::resources;
+#[doc(no_inline)]
+pub use aps_resources::retrieval_procedure_templates;
+#[doc(no_inline)]
+pub use aps_resources::retrieval_procedures;
+#[doc(no_inline)]
+pub use aps_resources::slot_role_pairs;
+#[doc(no_inline)]
+pub use aps_resources::slot_roles;
+#[doc(no_inline)]
+pub use aps_resources::storage_procedure_templates;
+#[doc(no_inline)]
+pub use aps_resources::storage_procedures;
+#[doc(no_inline)]
+pub use aps_resources::table_name_admitted_parents;
+#[doc(no_inline)]
+pub use aps_resources::table_name_ancestors;
+#[doc(no_inline)]
+pub use aps_resources::table_names;
+#[doc(no_inline)]
+pub use aps_resources::user_grants;
+#[doc(no_inline)]
+pub use aps_resources::volumetric_container_models;
+#[doc(no_inline)]
+pub use aps_resources::weighed_container_models;
+#[doc(no_inline)]
+pub use aps_resources::weighed_volumetric_container_models;
+#[doc(no_inline)]
+pub use aps_sample_models;
+#[doc(no_inline)]
+pub use aps_sample_models::AliquotingProcedure;
+#[doc(no_inline)]
+pub use aps_sample_models::AliquotingProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_sample_models::HarvestingProcedure;
+#[doc(no_inline)]
+pub use aps_sample_models::HarvestingProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_sample_models::PackagingModel;
+#[doc(no_inline)]
+pub use aps_sample_models::PackagingProcedure;
+#[doc(no_inline)]
+pub use aps_sample_models::PackagingProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_sample_models::PouringProcedure;
+#[doc(no_inline)]
+pub use aps_sample_models::PouringProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_sample_models::Sample;
+#[doc(no_inline)]
+pub use aps_sample_models::SampleModel;
+#[doc(no_inline)]
+pub use aps_sample_models::SampleSource;
+#[doc(no_inline)]
+pub use aps_sample_models::SampleSourceModel;
+#[doc(no_inline)]
+pub use aps_sample_models::SupernatantProcedure;
+#[doc(no_inline)]
+pub use aps_sample_models::SupernatantProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_sample_models::VolumeMeasuringDevice;
+#[doc(no_inline)]
+pub use aps_sample_models::VolumeMeasuringDeviceModel;
+#[doc(no_inline)]
+pub use aps_sample_models::aliquoting_procedure_templates;
+#[doc(no_inline)]
+pub use aps_sample_models::aliquoting_procedures;
+#[doc(no_inline)]
+pub use aps_sample_models::harvesting_procedure_templates;
+#[doc(no_inline)]
+pub use aps_sample_models::harvesting_procedures;
+#[doc(no_inline)]
+pub use aps_sample_models::packaging_models;
+#[doc(no_inline)]
+pub use aps_sample_models::packaging_procedure_templates;
+#[doc(no_inline)]
+pub use aps_sample_models::packaging_procedures;
+#[doc(no_inline)]
+pub use aps_sample_models::pouring_procedure_templates;
+#[doc(no_inline)]
+pub use aps_sample_models::pouring_procedures;
+#[doc(no_inline)]
+pub use aps_sample_models::sample_models;
+#[doc(no_inline)]
+pub use aps_sample_models::sample_source_models;
+#[doc(no_inline)]
+pub use aps_sample_models::sample_sources;
+#[doc(no_inline)]
+pub use aps_sample_models::samples;
+#[doc(no_inline)]
+pub use aps_sample_models::supernatant_procedure_templates;
+#[doc(no_inline)]
+pub use aps_sample_models::supernatant_procedures;
+#[doc(no_inline)]
+pub use aps_sample_models::volume_measuring_device_models;
+#[doc(no_inline)]
+pub use aps_sample_models::volume_measuring_devices;
+#[doc(no_inline)]
+pub use aps_weighing_device_models;
+#[doc(no_inline)]
+pub use aps_weighing_device_models::FractioningProcedure;
+#[doc(no_inline)]
+pub use aps_weighing_device_models::FractioningProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_weighing_device_models::WeighingDevice;
+#[doc(no_inline)]
+pub use aps_weighing_device_models::WeighingDeviceModel;
+#[doc(no_inline)]
+pub use aps_weighing_device_models::WeighingProcedure;
+#[doc(no_inline)]
+pub use aps_weighing_device_models::WeighingProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_weighing_device_models::fractioning_procedure_templates;
+#[doc(no_inline)]
+pub use aps_weighing_device_models::fractioning_procedures;
+#[doc(no_inline)]
+pub use aps_weighing_device_models::weighing_device_models;
+#[doc(no_inline)]
+pub use aps_weighing_device_models::weighing_devices;
+#[doc(no_inline)]
+pub use aps_weighing_device_models::weighing_procedure_templates;
+#[doc(no_inline)]
+pub use aps_weighing_device_models::weighing_procedures;
+/// The shape of the typed procedure table named `table_name_id`.
+#[must_use]
+pub fn procedure_shape(
+    table_name_id: &str,
+) -> Option<&'static procedure_like::shape::ProcedureShape> {
+    match aps_traits::table_kind_from_label(table_name_id)? {
+        crate::TableKind::AliquotingProcedures => {
+            Some(&aps_sample_models::ALIQUOTING_PROCEDURES_SHAPE)
+        }
+        crate::TableKind::BallMillProcedures => {
+            Some(&aps_ball_mill_machine_models::BALL_MILL_PROCEDURES_SHAPE)
+        }
+        crate::TableKind::CentrifugeProcedures => {
+            Some(&aps_centrifuge_models::CENTRIFUGE_PROCEDURES_SHAPE)
+        }
+        crate::TableKind::ContainerSealingProcedures => {
+            Some(&aps_resources::CONTAINER_SEALING_PROCEDURES_SHAPE)
+        }
+        crate::TableKind::DisposalProcedures => Some(&aps_resources::DISPOSAL_PROCEDURES_SHAPE),
+        crate::TableKind::FractioningProcedures => {
+            Some(&aps_weighing_device_models::FRACTIONING_PROCEDURES_SHAPE)
+        }
+        crate::TableKind::FreezeDryingProcedures => {
+            Some(&aps_freeze_drying_procedure_templates::FREEZE_DRYING_PROCEDURES_SHAPE)
+        }
+        crate::TableKind::FreezingProcedures => Some(&aps_resources::FREEZING_PROCEDURES_SHAPE),
+        crate::TableKind::GeopositioningProcedures => {
+            Some(&aps_resources::GEOPOSITIONING_PROCEDURES_SHAPE)
+        }
+        crate::TableKind::HarvestingProcedures => {
+            Some(&aps_sample_models::HARVESTING_PROCEDURES_SHAPE)
+        }
+        crate::TableKind::PackagingProcedures => {
+            Some(&aps_sample_models::PACKAGING_PROCEDURES_SHAPE)
+        }
+        crate::TableKind::PhotographProcedures => {
+            Some(&aps_camera_models::PHOTOGRAPH_PROCEDURES_SHAPE)
+        }
+        crate::TableKind::PouringProcedures => Some(&aps_sample_models::POURING_PROCEDURES_SHAPE),
+        crate::TableKind::RetrievalProcedures => Some(&aps_resources::RETRIEVAL_PROCEDURES_SHAPE),
+        crate::TableKind::StorageProcedures => Some(&aps_resources::STORAGE_PROCEDURES_SHAPE),
+        crate::TableKind::SupernatantProcedures => {
+            Some(&aps_sample_models::SUPERNATANT_PROCEDURES_SHAPE)
+        }
+        crate::TableKind::WeighingProcedures => {
+            Some(&aps_weighing_device_models::WEIGHING_PROCEDURES_SHAPE)
+        }
+        _ => None,
+    }
+}
+/// The shape of the typed template table named `table_name_id`.
+#[must_use]
+pub fn template_shape(
+    table_name_id: &str,
+) -> Option<&'static procedure_like::shape::TemplateShape> {
+    match aps_traits::table_kind_from_label(table_name_id)? {
+        crate::TableKind::AliquotingProcedureTemplates => {
+            Some(&aps_sample_models::ALIQUOTING_PROCEDURE_TEMPLATES_SHAPE)
+        }
+        crate::TableKind::BallMillProcedureTemplates => {
+            Some(&aps_ball_mill_machine_models::BALL_MILL_PROCEDURE_TEMPLATES_SHAPE)
+        }
+        crate::TableKind::CentrifugeProcedureTemplates => {
+            Some(&aps_centrifuge_models::CENTRIFUGE_PROCEDURE_TEMPLATES_SHAPE)
+        }
+        crate::TableKind::ContainerSealingProcedureTemplates => {
+            Some(&aps_resources::CONTAINER_SEALING_PROCEDURE_TEMPLATES_SHAPE)
+        }
+        crate::TableKind::DisposalProcedureTemplates => {
+            Some(&aps_resources::DISPOSAL_PROCEDURE_TEMPLATES_SHAPE)
+        }
+        crate::TableKind::FractioningProcedureTemplates => {
+            Some(&aps_weighing_device_models::FRACTIONING_PROCEDURE_TEMPLATES_SHAPE)
+        }
+        crate::TableKind::FreezeDryingProcedureTemplates => {
+            Some(&aps_freeze_drying_procedure_templates::FREEZE_DRYING_PROCEDURE_TEMPLATES_SHAPE)
+        }
+        crate::TableKind::FreezingProcedureTemplates => {
+            Some(&aps_resources::FREEZING_PROCEDURE_TEMPLATES_SHAPE)
+        }
+        crate::TableKind::GeopositioningProcedureTemplates => {
+            Some(&aps_resources::GEOPOSITIONING_PROCEDURE_TEMPLATES_SHAPE)
+        }
+        crate::TableKind::HarvestingProcedureTemplates => {
+            Some(&aps_sample_models::HARVESTING_PROCEDURE_TEMPLATES_SHAPE)
+        }
+        crate::TableKind::PackagingProcedureTemplates => {
+            Some(&aps_sample_models::PACKAGING_PROCEDURE_TEMPLATES_SHAPE)
+        }
+        crate::TableKind::PhotographProcedureTemplates => {
+            Some(&aps_camera_models::PHOTOGRAPH_PROCEDURE_TEMPLATES_SHAPE)
+        }
+        crate::TableKind::PouringProcedureTemplates => {
+            Some(&aps_sample_models::POURING_PROCEDURE_TEMPLATES_SHAPE)
+        }
+        crate::TableKind::RetrievalProcedureTemplates => {
+            Some(&aps_resources::RETRIEVAL_PROCEDURE_TEMPLATES_SHAPE)
+        }
+        crate::TableKind::StorageProcedureTemplates => {
+            Some(&aps_resources::STORAGE_PROCEDURE_TEMPLATES_SHAPE)
+        }
+        crate::TableKind::SupernatantProcedureTemplates => {
+            Some(&aps_sample_models::SUPERNATANT_PROCEDURE_TEMPLATES_SHAPE)
+        }
+        crate::TableKind::WeighingProcedureTemplates => {
+            Some(&aps_weighing_device_models::WEIGHING_PROCEDURE_TEMPLATES_SHAPE)
+        }
+        _ => None,
+    }
+}
+/// The shape of the asset model table named `table_name_id`.
+#[must_use]
+pub fn asset_model_shape(
+    table_name_id: &str,
+) -> Option<&'static procedure_like::shape::AssetModelShape> {
+    match aps_traits::table_kind_from_label(table_name_id)? {
+        crate::TableKind::BallMillMachineModels => {
+            Some(&aps_ball_mill_machine_models::BALL_MILL_MACHINE_MODELS_SHAPE)
+        }
+        crate::TableKind::BeadModels => Some(&aps_ball_mill_machine_models::BEAD_MODELS_SHAPE),
+        crate::TableKind::CameraModels => Some(&aps_camera_models::CAMERA_MODELS_SHAPE),
+        crate::TableKind::CentrifugeModels => Some(&aps_centrifuge_models::CENTRIFUGE_MODELS_SHAPE),
+        crate::TableKind::CommercialBallMillMachineLots => {
+            Some(&aps_ball_mill_machine_models::COMMERCIAL_BALL_MILL_MACHINE_LOTS_SHAPE)
+        }
+        crate::TableKind::CommercialBallMillMachineModels => {
+            Some(&aps_ball_mill_machine_models::COMMERCIAL_BALL_MILL_MACHINE_MODELS_SHAPE)
+        }
+        crate::TableKind::CommercialCameraLots => {
+            Some(&aps_camera_models::COMMERCIAL_CAMERA_LOTS_SHAPE)
+        }
+        crate::TableKind::CommercialCameraModels => {
+            Some(&aps_camera_models::COMMERCIAL_CAMERA_MODELS_SHAPE)
+        }
+        crate::TableKind::CommercialCentrifugeLots => {
+            Some(&aps_centrifuge_models::COMMERCIAL_CENTRIFUGE_LOTS_SHAPE)
+        }
+        crate::TableKind::CommercialCentrifugeModels => {
+            Some(&aps_centrifuge_models::COMMERCIAL_CENTRIFUGE_MODELS_SHAPE)
+        }
+        crate::TableKind::CommercialFreezeDryerLots => {
+            Some(&aps_commercial_products::COMMERCIAL_FREEZE_DRYER_LOTS_SHAPE)
+        }
+        crate::TableKind::CommercialFreezeDryerModels => {
+            Some(&aps_commercial_products::COMMERCIAL_FREEZE_DRYER_MODELS_SHAPE)
+        }
+        crate::TableKind::CommercialFreezerLots => {
+            Some(&aps_commercial_freezer_models::COMMERCIAL_FREEZER_LOTS_SHAPE)
+        }
+        crate::TableKind::CommercialFreezerModels => {
+            Some(&aps_commercial_freezer_models::COMMERCIAL_FREEZER_MODELS_SHAPE)
+        }
+        crate::TableKind::CommercialGeopositioningDeviceLots => {
+            Some(&aps_camera_models::COMMERCIAL_GEOPOSITIONING_DEVICE_LOTS_SHAPE)
+        }
+        crate::TableKind::CommercialGeopositioningDeviceModels => {
+            Some(&aps_camera_models::COMMERCIAL_GEOPOSITIONING_DEVICE_MODELS_SHAPE)
+        }
+        crate::TableKind::CommercialMarkerLots => {
+            Some(&aps_commercial_products::COMMERCIAL_MARKER_LOTS_SHAPE)
+        }
+        crate::TableKind::CommercialMarkerModels => {
+            Some(&aps_commercial_products::COMMERCIAL_MARKER_MODELS_SHAPE)
+        }
+        crate::TableKind::CommercialMassSpectrometerLots => {
+            Some(&aps_commercial_products::COMMERCIAL_MASS_SPECTROMETER_LOTS_SHAPE)
+        }
+        crate::TableKind::CommercialMassSpectrometerModels => {
+            Some(&aps_commercial_products::COMMERCIAL_MASS_SPECTROMETER_MODELS_SHAPE)
+        }
+        crate::TableKind::CommercialPersonalProtectiveEquipmentLots => {
+            Some(&aps_commercial_products::COMMERCIAL_PERSONAL_PROTECTIVE_EQUIPMENT_LOTS_SHAPE)
+        }
+        crate::TableKind::CommercialPersonalProtectiveEquipmentModels => {
+            Some(&aps_commercial_products::COMMERCIAL_PERSONAL_PROTECTIVE_EQUIPMENT_MODELS_SHAPE)
+        }
+        crate::TableKind::CommercialPhoneDeviceLots => {
+            Some(&aps_camera_models::COMMERCIAL_PHONE_DEVICE_LOTS_SHAPE)
+        }
+        crate::TableKind::CommercialPhoneDeviceModels => {
+            Some(&aps_camera_models::COMMERCIAL_PHONE_DEVICE_MODELS_SHAPE)
+        }
+        crate::TableKind::CommercialPipetteTipLots => {
+            Some(&aps_commercial_products::COMMERCIAL_PIPETTE_TIP_LOTS_SHAPE)
+        }
+        crate::TableKind::CommercialPipetteTipModels => {
+            Some(&aps_commercial_products::COMMERCIAL_PIPETTE_TIP_MODELS_SHAPE)
+        }
+        crate::TableKind::CommercialProductLots => {
+            Some(&aps_commercial_products::COMMERCIAL_PRODUCT_LOTS_SHAPE)
+        }
+        crate::TableKind::CommercialVolumeMeasuringDeviceLots => {
+            Some(&aps_commercial_products::COMMERCIAL_VOLUME_MEASURING_DEVICE_LOTS_SHAPE)
+        }
+        crate::TableKind::CommercialVolumeMeasuringDeviceModels => {
+            Some(&aps_commercial_products::COMMERCIAL_VOLUME_MEASURING_DEVICE_MODELS_SHAPE)
+        }
+        crate::TableKind::CommercialWeighingDeviceLots => {
+            Some(&aps_commercial_products::COMMERCIAL_WEIGHING_DEVICE_LOTS_SHAPE)
+        }
+        crate::TableKind::CommercialWeighingDeviceModels => {
+            Some(&aps_commercial_products::COMMERCIAL_WEIGHING_DEVICE_MODELS_SHAPE)
+        }
+        crate::TableKind::ContainerModels => Some(&aps_resources::CONTAINER_MODELS_SHAPE),
+        crate::TableKind::ContainerSealerModels => {
+            Some(&aps_resources::CONTAINER_SEALER_MODELS_SHAPE)
+        }
+        crate::TableKind::DigitalAssetModels => Some(&aps_resources::DIGITAL_ASSET_MODELS_SHAPE),
+        crate::TableKind::FreezeDryerModels => {
+            Some(&aps_commercial_products::FREEZE_DRYER_MODELS_SHAPE)
+        }
+        crate::TableKind::FreezerModels => Some(&aps_resources::FREEZER_MODELS_SHAPE),
+        crate::TableKind::GeopositioningDeviceModels => {
+            Some(&aps_resources::GEOPOSITIONING_DEVICE_MODELS_SHAPE)
+        }
+        crate::TableKind::MarkerModels => Some(&aps_commercial_products::MARKER_MODELS_SHAPE),
+        crate::TableKind::MassSpectrometerModels => {
+            Some(&aps_commercial_products::MASS_SPECTROMETER_MODELS_SHAPE)
+        }
+        crate::TableKind::PackagingModels => Some(&aps_sample_models::PACKAGING_MODELS_SHAPE),
+        crate::TableKind::PanelModels => Some(&aps_assets::PANEL_MODELS_SHAPE),
+        crate::TableKind::PersonalProtectiveEquipmentModels => {
+            Some(&aps_commercial_products::PERSONAL_PROTECTIVE_EQUIPMENT_MODELS_SHAPE)
+        }
+        crate::TableKind::PhoneDeviceModels => Some(&aps_camera_models::PHONE_DEVICE_MODELS_SHAPE),
+        crate::TableKind::PhotographModels => Some(&aps_resources::PHOTOGRAPH_MODELS_SHAPE),
+        crate::TableKind::PhysicalAssetModels => Some(&aps_resources::PHYSICAL_ASSET_MODELS_SHAPE),
+        crate::TableKind::PipetteTipModels => {
+            Some(&aps_commercial_products::PIPETTE_TIP_MODELS_SHAPE)
+        }
+        crate::TableKind::SampleModels => Some(&aps_sample_models::SAMPLE_MODELS_SHAPE),
+        crate::TableKind::SampleSourceModels => {
+            Some(&aps_sample_models::SAMPLE_SOURCE_MODELS_SHAPE)
+        }
+        crate::TableKind::VolumeMeasuringDeviceModels => {
+            Some(&aps_sample_models::VOLUME_MEASURING_DEVICE_MODELS_SHAPE)
+        }
+        crate::TableKind::VolumetricContainerModels => {
+            Some(&aps_resources::VOLUMETRIC_CONTAINER_MODELS_SHAPE)
+        }
+        crate::TableKind::WeighedContainerModels => {
+            Some(&aps_resources::WEIGHED_CONTAINER_MODELS_SHAPE)
+        }
+        crate::TableKind::WeighedVolumetricContainerModels => {
+            Some(&aps_resources::WEIGHED_VOLUMETRIC_CONTAINER_MODELS_SHAPE)
+        }
+        crate::TableKind::WeighingDeviceModels => {
+            Some(&aps_weighing_device_models::WEIGHING_DEVICE_MODELS_SHAPE)
+        }
+        _ => None,
+    }
+}
+/// The columns of `procedures` a typed procedure row is inserted with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProcedureColumns {
+    /// Key of the procedure.
+    pub key: crate::aps_resources::ProcedureKey,
+    /// Organization holding the procedure.
+    pub organization: crate::aps_organizations::OrganizationKey,
+    /// Project holding the procedure.
+    pub project: crate::aps_resources::ResourceKey,
+    /// User creating the procedure.
+    pub created_by_id: ::rosetta_uuid::Uuid,
+    /// Template the procedure executes.
+    pub procedure_template: crate::aps_resources::ProcedureTemplateKey,
+    /// Status of the procedure.
+    pub status_id: String,
+    /// Procedure running the step this procedure executes.
+    pub parent_procedure: Option<crate::aps_resources::ProcedureKey>,
+    /// Template of the parent procedure.
+    pub parent_template: Option<crate::aps_resources::ProcedureTemplateKey>,
+    /// Step of the parent template this procedure executes.
+    pub step: Option<crate::aps_resources::ProcedureTemplateStepKey>,
+    /// Root of the procedure tree.
+    pub root_procedure: crate::aps_resources::ProcedureKey,
+    /// Procedure asset this procedure repeats the step for.
+    pub repeat_procedure_asset: Option<crate::aps_assets::ProcedureAssetKey>,
+    /// When the procedure is planned for.
+    pub planned_for: Option<::rosetta_utc::TimestampUTC>,
+    /// When the procedure started.
+    pub started_at: Option<::rosetta_utc::TimestampUTC>,
+    /// When the procedure ended.
+    pub ended_at: Option<::rosetta_utc::TimestampUTC>,
+    /// User performing the procedure.
+    pub performed_by_id: Option<::rosetta_uuid::Uuid>,
+    /// Note on the procedure.
+    pub note: Option<String>,
+}
+/// The columns of `assets` a produced asset row is inserted with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AssetColumns {
+    /// Key of the asset.
+    pub key: crate::aps_assets::AssetKey,
+    /// Organization holding the asset.
+    pub organization: crate::aps_organizations::OrganizationKey,
+    /// Project holding the asset.
+    pub project: crate::aps_resources::ResourceKey,
+    /// User creating the asset.
+    pub created_by_id: ::rosetta_uuid::Uuid,
+    /// Model the asset instantiates.
+    pub model: crate::aps_resources::AssetModelKey,
+    /// Name of the asset, unique in its project.
+    pub name: String,
+    /// Description of the asset.
+    pub description: Option<String>,
+}
+/// Writes and reads the rows of the typed procedure, template and asset
+/// tables a runner knows only by `table_name_id`.
+pub trait TypedRows {
+    /// Inserts a procedure of the typed procedure table `table_name_id`
+    /// with its `resources` and `procedures` rows.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no typed procedure table has that name, a
+    /// builder refuses a value or the connection refuses a row.
+    fn insert_typed_procedure(
+        &mut self,
+        table_name_id: &str,
+        columns: &ProcedureColumns,
+    ) -> Result<(), ::procedure_like::rows::TypedRowError>;
+    /// Sets or clears the measurements of procedure `key` of the typed
+    /// procedure table `table_name_id`, keyed by
+    /// `ColumnShape::name`. A procedure takes them while
+    /// `in_progress`, before it is set `completed`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no typed procedure table has that name, it
+    /// has no measurement of a given name, a value does not fit its
+    /// column or the connection refuses the update.
+    fn set_measurements(
+        &mut self,
+        table_name_id: &str,
+        key: crate::aps_resources::ProcedureKey,
+        values: &[(&str, Option<::procedure_like::rows::ColumnValue>)],
+    ) -> Result<(), ::procedure_like::rows::TypedRowError>;
+    /// The measurements of procedure `key` of the typed procedure table
+    /// `table_name_id`, or the setpoints of template `key` of the typed
+    /// template table `table_name_id`, keyed by `ColumnShape::name`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no typed procedure or template table has
+    /// that name or the connection finds no row.
+    fn typed_values(
+        &mut self,
+        table_name_id: &str,
+        key: crate::aps_resources::ResourceKey,
+    ) -> Result<
+        Vec<(&'static str, Option<::procedure_like::rows::ColumnValue>)>,
+        ::procedure_like::rows::TypedRowError,
+    >;
+    /// Inserts an asset of the asset table `asset_table_name_id` with
+    /// its ancestor rows, filling the required columns `columns` does
+    /// not cover from `values`, keyed by `ColumnShape::name`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no asset table has that name, a required
+    /// column has no value, a value names no required column or does
+    /// not fit it, a builder refuses a value or the connection refuses
+    /// a row.
+    fn insert_produced_asset(
+        &mut self,
+        asset_table_name_id: &str,
+        columns: &AssetColumns,
+        values: &[(&str, ::procedure_like::rows::ColumnValue)],
+    ) -> Result<(), ::procedure_like::rows::TypedRowError>;
+}
+impl<C> TypedRows for C
+where
+    C: ::diesel::Connection,
+    ::diesel_builders::TableBuilder<crate::aliquoting_procedures::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel::dsl::Update<
+        ::diesel::dsl::Filter<
+            crate::aliquoting_procedures::table,
+            ::diesel::dsl::And<
+                ::diesel::dsl::Eq<crate::aliquoting_procedures::namespace_id, ::rosetta_uuid::Uuid>,
+                ::diesel::dsl::Eq<crate::aliquoting_procedures::id, ::rosetta_uuid::Uuid>,
+            >,
+        >,
+        ::diesel::dsl::Eq<crate::aliquoting_procedures::volume_l, Option<f64>>,
+    >: ::diesel::query_dsl::methods::ExecuteDsl<C>,
+    ::diesel_builders::TableBuilder<crate::ball_mill_procedures::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel::dsl::Update<
+        ::diesel::dsl::Filter<
+            crate::ball_mill_procedures::table,
+            ::diesel::dsl::And<
+                ::diesel::dsl::Eq<crate::ball_mill_procedures::namespace_id, ::rosetta_uuid::Uuid>,
+                ::diesel::dsl::Eq<crate::ball_mill_procedures::id, ::rosetta_uuid::Uuid>,
+            >,
+        >,
+        ::diesel::dsl::Eq<crate::ball_mill_procedures::temperature_k, Option<f64>>,
+    >: ::diesel::query_dsl::methods::ExecuteDsl<C>,
+    ::diesel::dsl::Update<
+        ::diesel::dsl::Filter<
+            crate::ball_mill_procedures::table,
+            ::diesel::dsl::And<
+                ::diesel::dsl::Eq<crate::ball_mill_procedures::namespace_id, ::rosetta_uuid::Uuid>,
+                ::diesel::dsl::Eq<crate::ball_mill_procedures::id, ::rosetta_uuid::Uuid>,
+            >,
+        >,
+        ::diesel::dsl::Eq<crate::ball_mill_procedures::frequency_hz, Option<f64>>,
+    >: ::diesel::query_dsl::methods::ExecuteDsl<C>,
+    ::diesel_builders::TableBuilder<crate::centrifuge_procedures::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel::dsl::Update<
+        ::diesel::dsl::Filter<
+            crate::centrifuge_procedures::table,
+            ::diesel::dsl::And<
+                ::diesel::dsl::Eq<crate::centrifuge_procedures::namespace_id, ::rosetta_uuid::Uuid>,
+                ::diesel::dsl::Eq<crate::centrifuge_procedures::id, ::rosetta_uuid::Uuid>,
+            >,
+        >,
+        ::diesel::dsl::Eq<crate::centrifuge_procedures::temperature_k, Option<f64>>,
+    >: ::diesel::query_dsl::methods::ExecuteDsl<C>,
+    ::diesel::dsl::Update<
+        ::diesel::dsl::Filter<
+            crate::centrifuge_procedures::table,
+            ::diesel::dsl::And<
+                ::diesel::dsl::Eq<crate::centrifuge_procedures::namespace_id, ::rosetta_uuid::Uuid>,
+                ::diesel::dsl::Eq<crate::centrifuge_procedures::id, ::rosetta_uuid::Uuid>,
+            >,
+        >,
+        ::diesel::dsl::Eq<crate::centrifuge_procedures::speed_rpm, Option<f64>>,
+    >: ::diesel::query_dsl::methods::ExecuteDsl<C>,
+    ::diesel_builders::TableBuilder<crate::container_sealing_procedures::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel_builders::TableBuilder<crate::disposal_procedures::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel_builders::TableBuilder<crate::fractioning_procedures::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel::dsl::Update<
+        ::diesel::dsl::Filter<
+            crate::fractioning_procedures::table,
+            ::diesel::dsl::And<
+                ::diesel::dsl::Eq<
+                    crate::fractioning_procedures::namespace_id,
+                    ::rosetta_uuid::Uuid,
+                >,
+                ::diesel::dsl::Eq<crate::fractioning_procedures::id, ::rosetta_uuid::Uuid>,
+            >,
+        >,
+        ::diesel::dsl::Eq<crate::fractioning_procedures::mass_kg, Option<f64>>,
+    >: ::diesel::query_dsl::methods::ExecuteDsl<C>,
+    ::diesel_builders::TableBuilder<crate::freeze_drying_procedures::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel::dsl::Update<
+        ::diesel::dsl::Filter<
+            crate::freeze_drying_procedures::table,
+            ::diesel::dsl::And<
+                ::diesel::dsl::Eq<
+                    crate::freeze_drying_procedures::namespace_id,
+                    ::rosetta_uuid::Uuid,
+                >,
+                ::diesel::dsl::Eq<crate::freeze_drying_procedures::id, ::rosetta_uuid::Uuid>,
+            >,
+        >,
+        ::diesel::dsl::Eq<crate::freeze_drying_procedures::temperature_k, Option<f64>>,
+    >: ::diesel::query_dsl::methods::ExecuteDsl<C>,
+    ::diesel::dsl::Update<
+        ::diesel::dsl::Filter<
+            crate::freeze_drying_procedures::table,
+            ::diesel::dsl::And<
+                ::diesel::dsl::Eq<
+                    crate::freeze_drying_procedures::namespace_id,
+                    ::rosetta_uuid::Uuid,
+                >,
+                ::diesel::dsl::Eq<crate::freeze_drying_procedures::id, ::rosetta_uuid::Uuid>,
+            >,
+        >,
+        ::diesel::dsl::Eq<crate::freeze_drying_procedures::pressure_pa, Option<f64>>,
+    >: ::diesel::query_dsl::methods::ExecuteDsl<C>,
+    ::diesel_builders::TableBuilder<crate::freezing_procedures::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel::dsl::Update<
+        ::diesel::dsl::Filter<
+            crate::freezing_procedures::table,
+            ::diesel::dsl::And<
+                ::diesel::dsl::Eq<crate::freezing_procedures::namespace_id, ::rosetta_uuid::Uuid>,
+                ::diesel::dsl::Eq<crate::freezing_procedures::id, ::rosetta_uuid::Uuid>,
+            >,
+        >,
+        ::diesel::dsl::Eq<crate::freezing_procedures::temperature_k, Option<f64>>,
+    >: ::diesel::query_dsl::methods::ExecuteDsl<C>,
+    ::diesel_builders::TableBuilder<crate::geopositioning_procedures::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel::dsl::Update<
+        ::diesel::dsl::Filter<
+            crate::geopositioning_procedures::table,
+            ::diesel::dsl::And<
+                ::diesel::dsl::Eq<
+                    crate::geopositioning_procedures::namespace_id,
+                    ::rosetta_uuid::Uuid,
+                >,
+                ::diesel::dsl::Eq<crate::geopositioning_procedures::id, ::rosetta_uuid::Uuid>,
+            >,
+        >,
+        ::diesel::dsl::Eq<
+            crate::geopositioning_procedures::location,
+            Option<::sqlitegis::diesel::GeographyValue>,
+        >,
+    >: ::diesel::query_dsl::methods::ExecuteDsl<C>,
+    ::diesel_builders::TableBuilder<crate::harvesting_procedures::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel_builders::TableBuilder<crate::packaging_procedures::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel_builders::TableBuilder<crate::photograph_procedures::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel_builders::TableBuilder<crate::pouring_procedures::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel::dsl::Update<
+        ::diesel::dsl::Filter<
+            crate::pouring_procedures::table,
+            ::diesel::dsl::And<
+                ::diesel::dsl::Eq<crate::pouring_procedures::namespace_id, ::rosetta_uuid::Uuid>,
+                ::diesel::dsl::Eq<crate::pouring_procedures::id, ::rosetta_uuid::Uuid>,
+            >,
+        >,
+        ::diesel::dsl::Eq<crate::pouring_procedures::volume_l, Option<f64>>,
+    >: ::diesel::query_dsl::methods::ExecuteDsl<C>,
+    ::diesel_builders::TableBuilder<crate::retrieval_procedures::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel_builders::TableBuilder<crate::storage_procedures::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel::dsl::Update<
+        ::diesel::dsl::Filter<
+            crate::storage_procedures::table,
+            ::diesel::dsl::And<
+                ::diesel::dsl::Eq<crate::storage_procedures::namespace_id, ::rosetta_uuid::Uuid>,
+                ::diesel::dsl::Eq<crate::storage_procedures::id, ::rosetta_uuid::Uuid>,
+            >,
+        >,
+        ::diesel::dsl::Eq<crate::storage_procedures::temperature_k, Option<f64>>,
+    >: ::diesel::query_dsl::methods::ExecuteDsl<C>,
+    ::diesel_builders::TableBuilder<crate::supernatant_procedures::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel::dsl::Update<
+        ::diesel::dsl::Filter<
+            crate::supernatant_procedures::table,
+            ::diesel::dsl::And<
+                ::diesel::dsl::Eq<
+                    crate::supernatant_procedures::namespace_id,
+                    ::rosetta_uuid::Uuid,
+                >,
+                ::diesel::dsl::Eq<crate::supernatant_procedures::id, ::rosetta_uuid::Uuid>,
+            >,
+        >,
+        ::diesel::dsl::Eq<crate::supernatant_procedures::volume_l, Option<f64>>,
+    >: ::diesel::query_dsl::methods::ExecuteDsl<C>,
+    ::diesel_builders::TableBuilder<crate::weighing_procedures::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel::dsl::Update<
+        ::diesel::dsl::Filter<
+            crate::weighing_procedures::table,
+            ::diesel::dsl::And<
+                ::diesel::dsl::Eq<crate::weighing_procedures::namespace_id, ::rosetta_uuid::Uuid>,
+                ::diesel::dsl::Eq<crate::weighing_procedures::id, ::rosetta_uuid::Uuid>,
+            >,
+        >,
+        ::diesel::dsl::Eq<crate::weighing_procedures::mass_kg, Option<f64>>,
+    >: ::diesel::query_dsl::methods::ExecuteDsl<C>,
+    (crate::aliquoting_procedures::namespace_id, (crate::aliquoting_procedures::id,)):
+        ::diesel_builders::LoadFirst<C>,
+    (crate::ball_mill_procedures::namespace_id, (crate::ball_mill_procedures::id,)):
+        ::diesel_builders::LoadFirst<C>,
+    (crate::centrifuge_procedures::namespace_id, (crate::centrifuge_procedures::id,)):
+        ::diesel_builders::LoadFirst<C>,
+    (crate::container_sealing_procedures::namespace_id, (crate::container_sealing_procedures::id,)):
+        ::diesel_builders::LoadFirst<C>,
+    (crate::disposal_procedures::namespace_id, (crate::disposal_procedures::id,)):
+        ::diesel_builders::LoadFirst<C>,
+    (crate::fractioning_procedures::namespace_id, (crate::fractioning_procedures::id,)):
+        ::diesel_builders::LoadFirst<C>,
+    (crate::freeze_drying_procedures::namespace_id, (crate::freeze_drying_procedures::id,)):
+        ::diesel_builders::LoadFirst<C>,
+    (crate::freezing_procedures::namespace_id, (crate::freezing_procedures::id,)):
+        ::diesel_builders::LoadFirst<C>,
+    (crate::geopositioning_procedures::namespace_id, (crate::geopositioning_procedures::id,)):
+        ::diesel_builders::LoadFirst<C>,
+    (crate::harvesting_procedures::namespace_id, (crate::harvesting_procedures::id,)):
+        ::diesel_builders::LoadFirst<C>,
+    (crate::packaging_procedures::namespace_id, (crate::packaging_procedures::id,)):
+        ::diesel_builders::LoadFirst<C>,
+    (crate::photograph_procedures::namespace_id, (crate::photograph_procedures::id,)):
+        ::diesel_builders::LoadFirst<C>,
+    (crate::pouring_procedures::namespace_id, (crate::pouring_procedures::id,)):
+        ::diesel_builders::LoadFirst<C>,
+    (crate::retrieval_procedures::namespace_id, (crate::retrieval_procedures::id,)):
+        ::diesel_builders::LoadFirst<C>,
+    (crate::storage_procedures::namespace_id, (crate::storage_procedures::id,)):
+        ::diesel_builders::LoadFirst<C>,
+    (crate::supernatant_procedures::namespace_id, (crate::supernatant_procedures::id,)):
+        ::diesel_builders::LoadFirst<C>,
+    (crate::weighing_procedures::namespace_id, (crate::weighing_procedures::id,)):
+        ::diesel_builders::LoadFirst<C>,
+    (
+        crate::aliquoting_procedure_templates::namespace_id,
+        (crate::aliquoting_procedure_templates::id,),
+    ): ::diesel_builders::LoadFirst<C>,
+    (
+        crate::ball_mill_procedure_templates::namespace_id,
+        (crate::ball_mill_procedure_templates::id,),
+    ): ::diesel_builders::LoadFirst<C>,
+    (
+        crate::centrifuge_procedure_templates::namespace_id,
+        (crate::centrifuge_procedure_templates::id,),
+    ): ::diesel_builders::LoadFirst<C>,
+    (
+        crate::container_sealing_procedure_templates::namespace_id,
+        (crate::container_sealing_procedure_templates::id,),
+    ): ::diesel_builders::LoadFirst<C>,
+    (crate::disposal_procedure_templates::namespace_id, (crate::disposal_procedure_templates::id,)):
+        ::diesel_builders::LoadFirst<C>,
+    (
+        crate::fractioning_procedure_templates::namespace_id,
+        (crate::fractioning_procedure_templates::id,),
+    ): ::diesel_builders::LoadFirst<C>,
+    (
+        crate::freeze_drying_procedure_templates::namespace_id,
+        (crate::freeze_drying_procedure_templates::id,),
+    ): ::diesel_builders::LoadFirst<C>,
+    (crate::freezing_procedure_templates::namespace_id, (crate::freezing_procedure_templates::id,)):
+        ::diesel_builders::LoadFirst<C>,
+    (
+        crate::geopositioning_procedure_templates::namespace_id,
+        (crate::geopositioning_procedure_templates::id,),
+    ): ::diesel_builders::LoadFirst<C>,
+    (
+        crate::harvesting_procedure_templates::namespace_id,
+        (crate::harvesting_procedure_templates::id,),
+    ): ::diesel_builders::LoadFirst<C>,
+    (
+        crate::packaging_procedure_templates::namespace_id,
+        (crate::packaging_procedure_templates::id,),
+    ): ::diesel_builders::LoadFirst<C>,
+    (
+        crate::photograph_procedure_templates::namespace_id,
+        (crate::photograph_procedure_templates::id,),
+    ): ::diesel_builders::LoadFirst<C>,
+    (crate::pouring_procedure_templates::namespace_id, (crate::pouring_procedure_templates::id,)):
+        ::diesel_builders::LoadFirst<C>,
+    (
+        crate::retrieval_procedure_templates::namespace_id,
+        (crate::retrieval_procedure_templates::id,),
+    ): ::diesel_builders::LoadFirst<C>,
+    (crate::storage_procedure_templates::namespace_id, (crate::storage_procedure_templates::id,)):
+        ::diesel_builders::LoadFirst<C>,
+    (
+        crate::supernatant_procedure_templates::namespace_id,
+        (crate::supernatant_procedure_templates::id,),
+    ): ::diesel_builders::LoadFirst<C>,
+    (crate::weighing_procedure_templates::namespace_id, (crate::weighing_procedure_templates::id,)):
+        ::diesel_builders::LoadFirst<C>,
+    ::diesel_builders::TableBuilder<crate::physical_assets::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel_builders::TableBuilder<crate::ball_mill_machines::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel_builders::TableBuilder<crate::cameras::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel_builders::TableBuilder<crate::centrifuges::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel_builders::TableBuilder<crate::freeze_dryers::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel_builders::TableBuilder<crate::freezers::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel_builders::TableBuilder<crate::geopositioning_devices::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel_builders::TableBuilder<crate::markers::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel_builders::TableBuilder<crate::mass_spectrometers::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel_builders::TableBuilder<crate::personal_protective_equipments::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel_builders::TableBuilder<crate::phone_devices::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel_builders::TableBuilder<crate::pipette_tips::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel_builders::TableBuilder<crate::volume_measuring_devices::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel_builders::TableBuilder<crate::weighing_devices::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel_builders::TableBuilder<crate::containers::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel_builders::TableBuilder<crate::digital_assets::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel_builders::TableBuilder<crate::panels::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel_builders::TableBuilder<crate::photographs::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel_builders::TableBuilder<crate::samples::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel_builders::TableBuilder<crate::sample_sources::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+    ::diesel_builders::TableBuilder<crate::volumetric_containers::table>:
+        ::diesel_builders::Insert<C, ValidationError: Into<::procedure_like::rows::TypedRowError>>,
+{
+    fn insert_typed_procedure(
+        &mut self,
+        table_name_id: &str,
+        columns: &ProcedureColumns,
+    ) -> Result<(), ::procedure_like::rows::TypedRowError> {
+        use ::diesel_builders::prelude::*;
+        match table_name_id {
+            "aliquoting_procedures" => {
+                let builder = <crate::aliquoting_procedures::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::procedures::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::procedures::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::procedures::procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::procedures::procedure_template_id,
+                    >(columns.procedure_template.id)
+                    .set_column::<
+                        crate::procedures::parent_procedure_namespace_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_procedure_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::parent_template_namespace_id,
+                    >(columns.parent_template.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_template_id,
+                    >(columns.parent_template.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::step_namespace_id,
+                    >(columns.step.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::step_id,
+                    >(columns.step.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::root_procedure_namespace_id,
+                    >(columns.root_procedure.namespace_id)
+                    .set_column::<
+                        crate::procedures::root_procedure_id,
+                    >(columns.root_procedure.id)
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_namespace_id,
+                    >(
+                        columns
+                            .repeat_procedure_asset
+                            .as_ref()
+                            .map(|key| key.namespace_id),
+                    )
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_id,
+                    >(columns.repeat_procedure_asset.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::procedures::table_name_id,
+                    >(crate::TableKind::AliquotingProcedures)
+                    .set_column::<
+                        crate::procedures::status_id,
+                    >(columns.status_id.clone())
+                    .set_column::<crate::procedures::planned_for>(columns.planned_for)
+                    .set_column::<
+                        crate::procedures::performed_by_id,
+                    >(columns.performed_by_id)
+                    .try_set_column::<crate::procedures::started_at>(columns.started_at)?
+                    .try_set_column::<crate::procedures::ended_at>(columns.ended_at)?
+                    .try_set_column::<crate::procedures::note>(columns.note.clone())?
+                    .set_column::<
+                        crate::aliquoting_procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::aliquoting_procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::aliquoting_procedures::aliquoting_procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::aliquoting_procedures::aliquoting_procedure_template_id,
+                    >(columns.procedure_template.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "ball_mill_procedures" => {
+                let builder = <crate::ball_mill_procedures::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::procedures::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::procedures::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::procedures::procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::procedures::procedure_template_id,
+                    >(columns.procedure_template.id)
+                    .set_column::<
+                        crate::procedures::parent_procedure_namespace_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_procedure_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::parent_template_namespace_id,
+                    >(columns.parent_template.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_template_id,
+                    >(columns.parent_template.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::step_namespace_id,
+                    >(columns.step.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::step_id,
+                    >(columns.step.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::root_procedure_namespace_id,
+                    >(columns.root_procedure.namespace_id)
+                    .set_column::<
+                        crate::procedures::root_procedure_id,
+                    >(columns.root_procedure.id)
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_namespace_id,
+                    >(
+                        columns
+                            .repeat_procedure_asset
+                            .as_ref()
+                            .map(|key| key.namespace_id),
+                    )
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_id,
+                    >(columns.repeat_procedure_asset.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::procedures::table_name_id,
+                    >(crate::TableKind::BallMillProcedures)
+                    .set_column::<
+                        crate::procedures::status_id,
+                    >(columns.status_id.clone())
+                    .set_column::<crate::procedures::planned_for>(columns.planned_for)
+                    .set_column::<
+                        crate::procedures::performed_by_id,
+                    >(columns.performed_by_id)
+                    .try_set_column::<crate::procedures::started_at>(columns.started_at)?
+                    .try_set_column::<crate::procedures::ended_at>(columns.ended_at)?
+                    .try_set_column::<crate::procedures::note>(columns.note.clone())?
+                    .set_column::<
+                        crate::ball_mill_procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::ball_mill_procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::ball_mill_procedures::ball_mill_procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::ball_mill_procedures::ball_mill_procedure_template_id,
+                    >(columns.procedure_template.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "centrifuge_procedures" => {
+                let builder = <crate::centrifuge_procedures::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::procedures::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::procedures::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::procedures::procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::procedures::procedure_template_id,
+                    >(columns.procedure_template.id)
+                    .set_column::<
+                        crate::procedures::parent_procedure_namespace_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_procedure_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::parent_template_namespace_id,
+                    >(columns.parent_template.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_template_id,
+                    >(columns.parent_template.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::step_namespace_id,
+                    >(columns.step.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::step_id,
+                    >(columns.step.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::root_procedure_namespace_id,
+                    >(columns.root_procedure.namespace_id)
+                    .set_column::<
+                        crate::procedures::root_procedure_id,
+                    >(columns.root_procedure.id)
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_namespace_id,
+                    >(
+                        columns
+                            .repeat_procedure_asset
+                            .as_ref()
+                            .map(|key| key.namespace_id),
+                    )
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_id,
+                    >(columns.repeat_procedure_asset.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::procedures::table_name_id,
+                    >(crate::TableKind::CentrifugeProcedures)
+                    .set_column::<
+                        crate::procedures::status_id,
+                    >(columns.status_id.clone())
+                    .set_column::<crate::procedures::planned_for>(columns.planned_for)
+                    .set_column::<
+                        crate::procedures::performed_by_id,
+                    >(columns.performed_by_id)
+                    .try_set_column::<crate::procedures::started_at>(columns.started_at)?
+                    .try_set_column::<crate::procedures::ended_at>(columns.ended_at)?
+                    .try_set_column::<crate::procedures::note>(columns.note.clone())?
+                    .set_column::<
+                        crate::centrifuge_procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::centrifuge_procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::centrifuge_procedures::centrifuge_procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::centrifuge_procedures::centrifuge_procedure_template_id,
+                    >(columns.procedure_template.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "container_sealing_procedures" => {
+                let builder = <crate::container_sealing_procedures::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::procedures::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::procedures::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::procedures::procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::procedures::procedure_template_id,
+                    >(columns.procedure_template.id)
+                    .set_column::<
+                        crate::procedures::parent_procedure_namespace_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_procedure_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::parent_template_namespace_id,
+                    >(columns.parent_template.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_template_id,
+                    >(columns.parent_template.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::step_namespace_id,
+                    >(columns.step.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::step_id,
+                    >(columns.step.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::root_procedure_namespace_id,
+                    >(columns.root_procedure.namespace_id)
+                    .set_column::<
+                        crate::procedures::root_procedure_id,
+                    >(columns.root_procedure.id)
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_namespace_id,
+                    >(
+                        columns
+                            .repeat_procedure_asset
+                            .as_ref()
+                            .map(|key| key.namespace_id),
+                    )
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_id,
+                    >(columns.repeat_procedure_asset.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::procedures::table_name_id,
+                    >(crate::TableKind::ContainerSealingProcedures)
+                    .set_column::<
+                        crate::procedures::status_id,
+                    >(columns.status_id.clone())
+                    .set_column::<crate::procedures::planned_for>(columns.planned_for)
+                    .set_column::<
+                        crate::procedures::performed_by_id,
+                    >(columns.performed_by_id)
+                    .try_set_column::<crate::procedures::started_at>(columns.started_at)?
+                    .try_set_column::<crate::procedures::ended_at>(columns.ended_at)?
+                    .try_set_column::<crate::procedures::note>(columns.note.clone())?
+                    .set_column::<
+                        crate::container_sealing_procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::container_sealing_procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::container_sealing_procedures::container_sealing_procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::container_sealing_procedures::container_sealing_procedure_template_id,
+                    >(columns.procedure_template.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "disposal_procedures" => {
+                let builder = <crate::disposal_procedures::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::procedures::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::procedures::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::procedures::procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::procedures::procedure_template_id,
+                    >(columns.procedure_template.id)
+                    .set_column::<
+                        crate::procedures::parent_procedure_namespace_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_procedure_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::parent_template_namespace_id,
+                    >(columns.parent_template.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_template_id,
+                    >(columns.parent_template.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::step_namespace_id,
+                    >(columns.step.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::step_id,
+                    >(columns.step.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::root_procedure_namespace_id,
+                    >(columns.root_procedure.namespace_id)
+                    .set_column::<
+                        crate::procedures::root_procedure_id,
+                    >(columns.root_procedure.id)
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_namespace_id,
+                    >(
+                        columns
+                            .repeat_procedure_asset
+                            .as_ref()
+                            .map(|key| key.namespace_id),
+                    )
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_id,
+                    >(columns.repeat_procedure_asset.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::procedures::table_name_id,
+                    >(crate::TableKind::DisposalProcedures)
+                    .set_column::<
+                        crate::procedures::status_id,
+                    >(columns.status_id.clone())
+                    .set_column::<crate::procedures::planned_for>(columns.planned_for)
+                    .set_column::<
+                        crate::procedures::performed_by_id,
+                    >(columns.performed_by_id)
+                    .try_set_column::<crate::procedures::started_at>(columns.started_at)?
+                    .try_set_column::<crate::procedures::ended_at>(columns.ended_at)?
+                    .try_set_column::<crate::procedures::note>(columns.note.clone())?
+                    .set_column::<
+                        crate::disposal_procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::disposal_procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::disposal_procedures::disposal_procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::disposal_procedures::disposal_procedure_template_id,
+                    >(columns.procedure_template.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "fractioning_procedures" => {
+                let builder = <crate::fractioning_procedures::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::procedures::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::procedures::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::procedures::procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::procedures::procedure_template_id,
+                    >(columns.procedure_template.id)
+                    .set_column::<
+                        crate::procedures::parent_procedure_namespace_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_procedure_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::parent_template_namespace_id,
+                    >(columns.parent_template.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_template_id,
+                    >(columns.parent_template.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::step_namespace_id,
+                    >(columns.step.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::step_id,
+                    >(columns.step.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::root_procedure_namespace_id,
+                    >(columns.root_procedure.namespace_id)
+                    .set_column::<
+                        crate::procedures::root_procedure_id,
+                    >(columns.root_procedure.id)
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_namespace_id,
+                    >(
+                        columns
+                            .repeat_procedure_asset
+                            .as_ref()
+                            .map(|key| key.namespace_id),
+                    )
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_id,
+                    >(columns.repeat_procedure_asset.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::procedures::table_name_id,
+                    >(crate::TableKind::FractioningProcedures)
+                    .set_column::<
+                        crate::procedures::status_id,
+                    >(columns.status_id.clone())
+                    .set_column::<crate::procedures::planned_for>(columns.planned_for)
+                    .set_column::<
+                        crate::procedures::performed_by_id,
+                    >(columns.performed_by_id)
+                    .try_set_column::<crate::procedures::started_at>(columns.started_at)?
+                    .try_set_column::<crate::procedures::ended_at>(columns.ended_at)?
+                    .try_set_column::<crate::procedures::note>(columns.note.clone())?
+                    .set_column::<
+                        crate::fractioning_procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::fractioning_procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::fractioning_procedures::fractioning_procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::fractioning_procedures::fractioning_procedure_template_id,
+                    >(columns.procedure_template.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "freeze_drying_procedures" => {
+                let builder = <crate::freeze_drying_procedures::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::procedures::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::procedures::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::procedures::procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::procedures::procedure_template_id,
+                    >(columns.procedure_template.id)
+                    .set_column::<
+                        crate::procedures::parent_procedure_namespace_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_procedure_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::parent_template_namespace_id,
+                    >(columns.parent_template.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_template_id,
+                    >(columns.parent_template.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::step_namespace_id,
+                    >(columns.step.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::step_id,
+                    >(columns.step.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::root_procedure_namespace_id,
+                    >(columns.root_procedure.namespace_id)
+                    .set_column::<
+                        crate::procedures::root_procedure_id,
+                    >(columns.root_procedure.id)
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_namespace_id,
+                    >(
+                        columns
+                            .repeat_procedure_asset
+                            .as_ref()
+                            .map(|key| key.namespace_id),
+                    )
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_id,
+                    >(columns.repeat_procedure_asset.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::procedures::table_name_id,
+                    >(crate::TableKind::FreezeDryingProcedures)
+                    .set_column::<
+                        crate::procedures::status_id,
+                    >(columns.status_id.clone())
+                    .set_column::<crate::procedures::planned_for>(columns.planned_for)
+                    .set_column::<
+                        crate::procedures::performed_by_id,
+                    >(columns.performed_by_id)
+                    .try_set_column::<crate::procedures::started_at>(columns.started_at)?
+                    .try_set_column::<crate::procedures::ended_at>(columns.ended_at)?
+                    .try_set_column::<crate::procedures::note>(columns.note.clone())?
+                    .set_column::<
+                        crate::freeze_drying_procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::freeze_drying_procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::freeze_drying_procedures::freeze_drying_procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::freeze_drying_procedures::freeze_drying_procedure_template_id,
+                    >(columns.procedure_template.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "freezing_procedures" => {
+                let builder = <crate::freezing_procedures::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::procedures::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::procedures::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::procedures::procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::procedures::procedure_template_id,
+                    >(columns.procedure_template.id)
+                    .set_column::<
+                        crate::procedures::parent_procedure_namespace_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_procedure_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::parent_template_namespace_id,
+                    >(columns.parent_template.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_template_id,
+                    >(columns.parent_template.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::step_namespace_id,
+                    >(columns.step.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::step_id,
+                    >(columns.step.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::root_procedure_namespace_id,
+                    >(columns.root_procedure.namespace_id)
+                    .set_column::<
+                        crate::procedures::root_procedure_id,
+                    >(columns.root_procedure.id)
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_namespace_id,
+                    >(
+                        columns
+                            .repeat_procedure_asset
+                            .as_ref()
+                            .map(|key| key.namespace_id),
+                    )
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_id,
+                    >(columns.repeat_procedure_asset.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::procedures::table_name_id,
+                    >(crate::TableKind::FreezingProcedures)
+                    .set_column::<
+                        crate::procedures::status_id,
+                    >(columns.status_id.clone())
+                    .set_column::<crate::procedures::planned_for>(columns.planned_for)
+                    .set_column::<
+                        crate::procedures::performed_by_id,
+                    >(columns.performed_by_id)
+                    .try_set_column::<crate::procedures::started_at>(columns.started_at)?
+                    .try_set_column::<crate::procedures::ended_at>(columns.ended_at)?
+                    .try_set_column::<crate::procedures::note>(columns.note.clone())?
+                    .set_column::<
+                        crate::freezing_procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::freezing_procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::freezing_procedures::freezing_procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::freezing_procedures::freezing_procedure_template_id,
+                    >(columns.procedure_template.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "geopositioning_procedures" => {
+                let builder = <crate::geopositioning_procedures::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::procedures::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::procedures::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::procedures::procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::procedures::procedure_template_id,
+                    >(columns.procedure_template.id)
+                    .set_column::<
+                        crate::procedures::parent_procedure_namespace_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_procedure_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::parent_template_namespace_id,
+                    >(columns.parent_template.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_template_id,
+                    >(columns.parent_template.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::step_namespace_id,
+                    >(columns.step.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::step_id,
+                    >(columns.step.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::root_procedure_namespace_id,
+                    >(columns.root_procedure.namespace_id)
+                    .set_column::<
+                        crate::procedures::root_procedure_id,
+                    >(columns.root_procedure.id)
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_namespace_id,
+                    >(
+                        columns
+                            .repeat_procedure_asset
+                            .as_ref()
+                            .map(|key| key.namespace_id),
+                    )
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_id,
+                    >(columns.repeat_procedure_asset.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::procedures::table_name_id,
+                    >(crate::TableKind::GeopositioningProcedures)
+                    .set_column::<
+                        crate::procedures::status_id,
+                    >(columns.status_id.clone())
+                    .set_column::<crate::procedures::planned_for>(columns.planned_for)
+                    .set_column::<
+                        crate::procedures::performed_by_id,
+                    >(columns.performed_by_id)
+                    .try_set_column::<crate::procedures::started_at>(columns.started_at)?
+                    .try_set_column::<crate::procedures::ended_at>(columns.ended_at)?
+                    .try_set_column::<crate::procedures::note>(columns.note.clone())?
+                    .set_column::<
+                        crate::geopositioning_procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::geopositioning_procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::geopositioning_procedures::geopositioning_procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::geopositioning_procedures::geopositioning_procedure_template_id,
+                    >(columns.procedure_template.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "harvesting_procedures" => {
+                let builder = <crate::harvesting_procedures::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::procedures::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::procedures::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::procedures::procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::procedures::procedure_template_id,
+                    >(columns.procedure_template.id)
+                    .set_column::<
+                        crate::procedures::parent_procedure_namespace_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_procedure_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::parent_template_namespace_id,
+                    >(columns.parent_template.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_template_id,
+                    >(columns.parent_template.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::step_namespace_id,
+                    >(columns.step.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::step_id,
+                    >(columns.step.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::root_procedure_namespace_id,
+                    >(columns.root_procedure.namespace_id)
+                    .set_column::<
+                        crate::procedures::root_procedure_id,
+                    >(columns.root_procedure.id)
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_namespace_id,
+                    >(
+                        columns
+                            .repeat_procedure_asset
+                            .as_ref()
+                            .map(|key| key.namespace_id),
+                    )
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_id,
+                    >(columns.repeat_procedure_asset.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::procedures::table_name_id,
+                    >(crate::TableKind::HarvestingProcedures)
+                    .set_column::<
+                        crate::procedures::status_id,
+                    >(columns.status_id.clone())
+                    .set_column::<crate::procedures::planned_for>(columns.planned_for)
+                    .set_column::<
+                        crate::procedures::performed_by_id,
+                    >(columns.performed_by_id)
+                    .try_set_column::<crate::procedures::started_at>(columns.started_at)?
+                    .try_set_column::<crate::procedures::ended_at>(columns.ended_at)?
+                    .try_set_column::<crate::procedures::note>(columns.note.clone())?
+                    .set_column::<
+                        crate::harvesting_procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::harvesting_procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::harvesting_procedures::harvesting_procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::harvesting_procedures::harvesting_procedure_template_id,
+                    >(columns.procedure_template.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "packaging_procedures" => {
+                let builder = <crate::packaging_procedures::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::procedures::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::procedures::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::procedures::procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::procedures::procedure_template_id,
+                    >(columns.procedure_template.id)
+                    .set_column::<
+                        crate::procedures::parent_procedure_namespace_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_procedure_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::parent_template_namespace_id,
+                    >(columns.parent_template.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_template_id,
+                    >(columns.parent_template.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::step_namespace_id,
+                    >(columns.step.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::step_id,
+                    >(columns.step.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::root_procedure_namespace_id,
+                    >(columns.root_procedure.namespace_id)
+                    .set_column::<
+                        crate::procedures::root_procedure_id,
+                    >(columns.root_procedure.id)
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_namespace_id,
+                    >(
+                        columns
+                            .repeat_procedure_asset
+                            .as_ref()
+                            .map(|key| key.namespace_id),
+                    )
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_id,
+                    >(columns.repeat_procedure_asset.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::procedures::table_name_id,
+                    >(crate::TableKind::PackagingProcedures)
+                    .set_column::<
+                        crate::procedures::status_id,
+                    >(columns.status_id.clone())
+                    .set_column::<crate::procedures::planned_for>(columns.planned_for)
+                    .set_column::<
+                        crate::procedures::performed_by_id,
+                    >(columns.performed_by_id)
+                    .try_set_column::<crate::procedures::started_at>(columns.started_at)?
+                    .try_set_column::<crate::procedures::ended_at>(columns.ended_at)?
+                    .try_set_column::<crate::procedures::note>(columns.note.clone())?
+                    .set_column::<
+                        crate::packaging_procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::packaging_procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::packaging_procedures::packaging_procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::packaging_procedures::packaging_procedure_template_id,
+                    >(columns.procedure_template.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "photograph_procedures" => {
+                let builder = <crate::photograph_procedures::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::procedures::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::procedures::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::procedures::procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::procedures::procedure_template_id,
+                    >(columns.procedure_template.id)
+                    .set_column::<
+                        crate::procedures::parent_procedure_namespace_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_procedure_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::parent_template_namespace_id,
+                    >(columns.parent_template.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_template_id,
+                    >(columns.parent_template.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::step_namespace_id,
+                    >(columns.step.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::step_id,
+                    >(columns.step.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::root_procedure_namespace_id,
+                    >(columns.root_procedure.namespace_id)
+                    .set_column::<
+                        crate::procedures::root_procedure_id,
+                    >(columns.root_procedure.id)
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_namespace_id,
+                    >(
+                        columns
+                            .repeat_procedure_asset
+                            .as_ref()
+                            .map(|key| key.namespace_id),
+                    )
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_id,
+                    >(columns.repeat_procedure_asset.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::procedures::table_name_id,
+                    >(crate::TableKind::PhotographProcedures)
+                    .set_column::<
+                        crate::procedures::status_id,
+                    >(columns.status_id.clone())
+                    .set_column::<crate::procedures::planned_for>(columns.planned_for)
+                    .set_column::<
+                        crate::procedures::performed_by_id,
+                    >(columns.performed_by_id)
+                    .try_set_column::<crate::procedures::started_at>(columns.started_at)?
+                    .try_set_column::<crate::procedures::ended_at>(columns.ended_at)?
+                    .try_set_column::<crate::procedures::note>(columns.note.clone())?
+                    .set_column::<
+                        crate::photograph_procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::photograph_procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::photograph_procedures::photograph_procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::photograph_procedures::photograph_procedure_template_id,
+                    >(columns.procedure_template.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "pouring_procedures" => {
+                let builder = <crate::pouring_procedures::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::procedures::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::procedures::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::procedures::procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::procedures::procedure_template_id,
+                    >(columns.procedure_template.id)
+                    .set_column::<
+                        crate::procedures::parent_procedure_namespace_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_procedure_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::parent_template_namespace_id,
+                    >(columns.parent_template.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_template_id,
+                    >(columns.parent_template.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::step_namespace_id,
+                    >(columns.step.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::step_id,
+                    >(columns.step.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::root_procedure_namespace_id,
+                    >(columns.root_procedure.namespace_id)
+                    .set_column::<
+                        crate::procedures::root_procedure_id,
+                    >(columns.root_procedure.id)
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_namespace_id,
+                    >(
+                        columns
+                            .repeat_procedure_asset
+                            .as_ref()
+                            .map(|key| key.namespace_id),
+                    )
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_id,
+                    >(columns.repeat_procedure_asset.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::procedures::table_name_id,
+                    >(crate::TableKind::PouringProcedures)
+                    .set_column::<
+                        crate::procedures::status_id,
+                    >(columns.status_id.clone())
+                    .set_column::<crate::procedures::planned_for>(columns.planned_for)
+                    .set_column::<
+                        crate::procedures::performed_by_id,
+                    >(columns.performed_by_id)
+                    .try_set_column::<crate::procedures::started_at>(columns.started_at)?
+                    .try_set_column::<crate::procedures::ended_at>(columns.ended_at)?
+                    .try_set_column::<crate::procedures::note>(columns.note.clone())?
+                    .set_column::<
+                        crate::pouring_procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::pouring_procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::pouring_procedures::pouring_procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::pouring_procedures::pouring_procedure_template_id,
+                    >(columns.procedure_template.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "retrieval_procedures" => {
+                let builder = <crate::retrieval_procedures::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::procedures::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::procedures::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::procedures::procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::procedures::procedure_template_id,
+                    >(columns.procedure_template.id)
+                    .set_column::<
+                        crate::procedures::parent_procedure_namespace_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_procedure_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::parent_template_namespace_id,
+                    >(columns.parent_template.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_template_id,
+                    >(columns.parent_template.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::step_namespace_id,
+                    >(columns.step.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::step_id,
+                    >(columns.step.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::root_procedure_namespace_id,
+                    >(columns.root_procedure.namespace_id)
+                    .set_column::<
+                        crate::procedures::root_procedure_id,
+                    >(columns.root_procedure.id)
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_namespace_id,
+                    >(
+                        columns
+                            .repeat_procedure_asset
+                            .as_ref()
+                            .map(|key| key.namespace_id),
+                    )
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_id,
+                    >(columns.repeat_procedure_asset.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::procedures::table_name_id,
+                    >(crate::TableKind::RetrievalProcedures)
+                    .set_column::<
+                        crate::procedures::status_id,
+                    >(columns.status_id.clone())
+                    .set_column::<crate::procedures::planned_for>(columns.planned_for)
+                    .set_column::<
+                        crate::procedures::performed_by_id,
+                    >(columns.performed_by_id)
+                    .try_set_column::<crate::procedures::started_at>(columns.started_at)?
+                    .try_set_column::<crate::procedures::ended_at>(columns.ended_at)?
+                    .try_set_column::<crate::procedures::note>(columns.note.clone())?
+                    .set_column::<
+                        crate::retrieval_procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::retrieval_procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::retrieval_procedures::retrieval_procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::retrieval_procedures::retrieval_procedure_template_id,
+                    >(columns.procedure_template.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "storage_procedures" => {
+                let builder = <crate::storage_procedures::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::procedures::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::procedures::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::procedures::procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::procedures::procedure_template_id,
+                    >(columns.procedure_template.id)
+                    .set_column::<
+                        crate::procedures::parent_procedure_namespace_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_procedure_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::parent_template_namespace_id,
+                    >(columns.parent_template.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_template_id,
+                    >(columns.parent_template.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::step_namespace_id,
+                    >(columns.step.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::step_id,
+                    >(columns.step.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::root_procedure_namespace_id,
+                    >(columns.root_procedure.namespace_id)
+                    .set_column::<
+                        crate::procedures::root_procedure_id,
+                    >(columns.root_procedure.id)
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_namespace_id,
+                    >(
+                        columns
+                            .repeat_procedure_asset
+                            .as_ref()
+                            .map(|key| key.namespace_id),
+                    )
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_id,
+                    >(columns.repeat_procedure_asset.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::procedures::table_name_id,
+                    >(crate::TableKind::StorageProcedures)
+                    .set_column::<
+                        crate::procedures::status_id,
+                    >(columns.status_id.clone())
+                    .set_column::<crate::procedures::planned_for>(columns.planned_for)
+                    .set_column::<
+                        crate::procedures::performed_by_id,
+                    >(columns.performed_by_id)
+                    .try_set_column::<crate::procedures::started_at>(columns.started_at)?
+                    .try_set_column::<crate::procedures::ended_at>(columns.ended_at)?
+                    .try_set_column::<crate::procedures::note>(columns.note.clone())?
+                    .set_column::<
+                        crate::storage_procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::storage_procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::storage_procedures::storage_procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::storage_procedures::storage_procedure_template_id,
+                    >(columns.procedure_template.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "supernatant_procedures" => {
+                let builder = <crate::supernatant_procedures::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::procedures::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::procedures::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::procedures::procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::procedures::procedure_template_id,
+                    >(columns.procedure_template.id)
+                    .set_column::<
+                        crate::procedures::parent_procedure_namespace_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_procedure_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::parent_template_namespace_id,
+                    >(columns.parent_template.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_template_id,
+                    >(columns.parent_template.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::step_namespace_id,
+                    >(columns.step.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::step_id,
+                    >(columns.step.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::root_procedure_namespace_id,
+                    >(columns.root_procedure.namespace_id)
+                    .set_column::<
+                        crate::procedures::root_procedure_id,
+                    >(columns.root_procedure.id)
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_namespace_id,
+                    >(
+                        columns
+                            .repeat_procedure_asset
+                            .as_ref()
+                            .map(|key| key.namespace_id),
+                    )
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_id,
+                    >(columns.repeat_procedure_asset.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::procedures::table_name_id,
+                    >(crate::TableKind::SupernatantProcedures)
+                    .set_column::<
+                        crate::procedures::status_id,
+                    >(columns.status_id.clone())
+                    .set_column::<crate::procedures::planned_for>(columns.planned_for)
+                    .set_column::<
+                        crate::procedures::performed_by_id,
+                    >(columns.performed_by_id)
+                    .try_set_column::<crate::procedures::started_at>(columns.started_at)?
+                    .try_set_column::<crate::procedures::ended_at>(columns.ended_at)?
+                    .try_set_column::<crate::procedures::note>(columns.note.clone())?
+                    .set_column::<
+                        crate::supernatant_procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::supernatant_procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::supernatant_procedures::supernatant_procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::supernatant_procedures::supernatant_procedure_template_id,
+                    >(columns.procedure_template.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "weighing_procedures" => {
+                let builder = <crate::weighing_procedures::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::procedures::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::procedures::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::procedures::procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::procedures::procedure_template_id,
+                    >(columns.procedure_template.id)
+                    .set_column::<
+                        crate::procedures::parent_procedure_namespace_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_procedure_id,
+                    >(columns.parent_procedure.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::parent_template_namespace_id,
+                    >(columns.parent_template.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::parent_template_id,
+                    >(columns.parent_template.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::step_namespace_id,
+                    >(columns.step.as_ref().map(|key| key.namespace_id))
+                    .set_column::<
+                        crate::procedures::step_id,
+                    >(columns.step.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::procedures::root_procedure_namespace_id,
+                    >(columns.root_procedure.namespace_id)
+                    .set_column::<
+                        crate::procedures::root_procedure_id,
+                    >(columns.root_procedure.id)
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_namespace_id,
+                    >(
+                        columns
+                            .repeat_procedure_asset
+                            .as_ref()
+                            .map(|key| key.namespace_id),
+                    )
+                    .set_column::<
+                        crate::procedures::repeat_procedure_asset_id,
+                    >(columns.repeat_procedure_asset.as_ref().map(|key| key.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::procedures::table_name_id,
+                    >(crate::TableKind::WeighingProcedures)
+                    .set_column::<
+                        crate::procedures::status_id,
+                    >(columns.status_id.clone())
+                    .set_column::<crate::procedures::planned_for>(columns.planned_for)
+                    .set_column::<
+                        crate::procedures::performed_by_id,
+                    >(columns.performed_by_id)
+                    .try_set_column::<crate::procedures::started_at>(columns.started_at)?
+                    .try_set_column::<crate::procedures::ended_at>(columns.ended_at)?
+                    .try_set_column::<crate::procedures::note>(columns.note.clone())?
+                    .set_column::<
+                        crate::weighing_procedures::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::weighing_procedures::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::weighing_procedures::weighing_procedure_template_namespace_id,
+                    >(columns.procedure_template.namespace_id)
+                    .set_column::<
+                        crate::weighing_procedures::weighing_procedure_template_id,
+                    >(columns.procedure_template.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            other => Err(::procedure_like::rows::TypedRowError::UnknownTable(other.to_owned())),
+        }
+    }
+    fn set_measurements(
+        &mut self,
+        table_name_id: &str,
+        key: crate::aps_resources::ProcedureKey,
+        values: &[(&str, Option<::procedure_like::rows::ColumnValue>)],
+    ) -> Result<(), ::procedure_like::rows::TypedRowError> {
+        use ::diesel::{BoolExpressionMethods, ExpressionMethods, QueryDsl};
+        match table_name_id {
+            "aliquoting_procedures" => {
+                for (column, value) in values {
+                    match *column {
+                        "volume_l" => {
+                            let value = value.clone();
+                            let value = value
+                                .map(|value| {
+                                    ::procedure_like::rows::column_value::<f64>(
+                                        "aliquoting_procedures",
+                                        "volume_l",
+                                        value,
+                                    )
+                                })
+                                .transpose()?;
+                            ::diesel::RunQueryDsl::execute(
+                                ::diesel::update(
+                                    crate::aliquoting_procedures::table.filter(
+                                        crate::aliquoting_procedures::namespace_id
+                                            .eq(key.namespace_id)
+                                            .and(crate::aliquoting_procedures::id.eq(key.id)),
+                                    ),
+                                )
+                                .set(crate::aliquoting_procedures::volume_l.eq(value)),
+                                self,
+                            )?;
+                        }
+                        other => {
+                            return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                                table: "aliquoting_procedures",
+                                column: other.to_owned(),
+                            });
+                        }
+                    }
+                }
+                Ok(())
+            }
+            "ball_mill_procedures" => {
+                for (column, value) in values {
+                    match *column {
+                        "temperature_k" => {
+                            let value = value.clone();
+                            let value = value
+                                .map(|value| {
+                                    ::procedure_like::rows::column_value::<f64>(
+                                        "ball_mill_procedures",
+                                        "temperature_k",
+                                        value,
+                                    )
+                                })
+                                .transpose()?;
+                            ::diesel::RunQueryDsl::execute(
+                                ::diesel::update(
+                                    crate::ball_mill_procedures::table.filter(
+                                        crate::ball_mill_procedures::namespace_id
+                                            .eq(key.namespace_id)
+                                            .and(crate::ball_mill_procedures::id.eq(key.id)),
+                                    ),
+                                )
+                                .set(crate::ball_mill_procedures::temperature_k.eq(value)),
+                                self,
+                            )?;
+                        }
+                        "frequency_hz" => {
+                            let value = value.clone();
+                            let value = value
+                                .map(|value| {
+                                    ::procedure_like::rows::column_value::<f64>(
+                                        "ball_mill_procedures",
+                                        "frequency_hz",
+                                        value,
+                                    )
+                                })
+                                .transpose()?;
+                            ::diesel::RunQueryDsl::execute(
+                                ::diesel::update(
+                                    crate::ball_mill_procedures::table.filter(
+                                        crate::ball_mill_procedures::namespace_id
+                                            .eq(key.namespace_id)
+                                            .and(crate::ball_mill_procedures::id.eq(key.id)),
+                                    ),
+                                )
+                                .set(crate::ball_mill_procedures::frequency_hz.eq(value)),
+                                self,
+                            )?;
+                        }
+                        other => {
+                            return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                                table: "ball_mill_procedures",
+                                column: other.to_owned(),
+                            });
+                        }
+                    }
+                }
+                Ok(())
+            }
+            "centrifuge_procedures" => {
+                for (column, value) in values {
+                    match *column {
+                        "temperature_k" => {
+                            let value = value.clone();
+                            let value = value
+                                .map(|value| {
+                                    ::procedure_like::rows::column_value::<f64>(
+                                        "centrifuge_procedures",
+                                        "temperature_k",
+                                        value,
+                                    )
+                                })
+                                .transpose()?;
+                            ::diesel::RunQueryDsl::execute(
+                                ::diesel::update(
+                                    crate::centrifuge_procedures::table.filter(
+                                        crate::centrifuge_procedures::namespace_id
+                                            .eq(key.namespace_id)
+                                            .and(crate::centrifuge_procedures::id.eq(key.id)),
+                                    ),
+                                )
+                                .set(crate::centrifuge_procedures::temperature_k.eq(value)),
+                                self,
+                            )?;
+                        }
+                        "speed_rpm" => {
+                            let value = value.clone();
+                            let value = value
+                                .map(|value| {
+                                    ::procedure_like::rows::column_value::<f64>(
+                                        "centrifuge_procedures",
+                                        "speed_rpm",
+                                        value,
+                                    )
+                                })
+                                .transpose()?;
+                            ::diesel::RunQueryDsl::execute(
+                                ::diesel::update(
+                                    crate::centrifuge_procedures::table.filter(
+                                        crate::centrifuge_procedures::namespace_id
+                                            .eq(key.namespace_id)
+                                            .and(crate::centrifuge_procedures::id.eq(key.id)),
+                                    ),
+                                )
+                                .set(crate::centrifuge_procedures::speed_rpm.eq(value)),
+                                self,
+                            )?;
+                        }
+                        other => {
+                            return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                                table: "centrifuge_procedures",
+                                column: other.to_owned(),
+                            });
+                        }
+                    }
+                }
+                Ok(())
+            }
+            "container_sealing_procedures" => {
+                if let Some((column, _)) = values.first() {
+                    return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                        table: "container_sealing_procedures",
+                        column: (*column).to_owned(),
+                    });
+                }
+                Ok(())
+            }
+            "disposal_procedures" => {
+                if let Some((column, _)) = values.first() {
+                    return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                        table: "disposal_procedures",
+                        column: (*column).to_owned(),
+                    });
+                }
+                Ok(())
+            }
+            "fractioning_procedures" => {
+                for (column, value) in values {
+                    match *column {
+                        "mass_kg" => {
+                            let value = value.clone();
+                            let value = value
+                                .map(|value| {
+                                    ::procedure_like::rows::column_value::<f64>(
+                                        "fractioning_procedures",
+                                        "mass_kg",
+                                        value,
+                                    )
+                                })
+                                .transpose()?;
+                            ::diesel::RunQueryDsl::execute(
+                                ::diesel::update(
+                                    crate::fractioning_procedures::table.filter(
+                                        crate::fractioning_procedures::namespace_id
+                                            .eq(key.namespace_id)
+                                            .and(crate::fractioning_procedures::id.eq(key.id)),
+                                    ),
+                                )
+                                .set(crate::fractioning_procedures::mass_kg.eq(value)),
+                                self,
+                            )?;
+                        }
+                        other => {
+                            return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                                table: "fractioning_procedures",
+                                column: other.to_owned(),
+                            });
+                        }
+                    }
+                }
+                Ok(())
+            }
+            "freeze_drying_procedures" => {
+                for (column, value) in values {
+                    match *column {
+                        "temperature_k" => {
+                            let value = value.clone();
+                            let value = value
+                                .map(|value| {
+                                    ::procedure_like::rows::column_value::<f64>(
+                                        "freeze_drying_procedures",
+                                        "temperature_k",
+                                        value,
+                                    )
+                                })
+                                .transpose()?;
+                            ::diesel::RunQueryDsl::execute(
+                                ::diesel::update(
+                                    crate::freeze_drying_procedures::table.filter(
+                                        crate::freeze_drying_procedures::namespace_id
+                                            .eq(key.namespace_id)
+                                            .and(crate::freeze_drying_procedures::id.eq(key.id)),
+                                    ),
+                                )
+                                .set(crate::freeze_drying_procedures::temperature_k.eq(value)),
+                                self,
+                            )?;
+                        }
+                        "pressure_pa" => {
+                            let value = value.clone();
+                            let value = value
+                                .map(|value| {
+                                    ::procedure_like::rows::column_value::<f64>(
+                                        "freeze_drying_procedures",
+                                        "pressure_pa",
+                                        value,
+                                    )
+                                })
+                                .transpose()?;
+                            ::diesel::RunQueryDsl::execute(
+                                ::diesel::update(
+                                    crate::freeze_drying_procedures::table.filter(
+                                        crate::freeze_drying_procedures::namespace_id
+                                            .eq(key.namespace_id)
+                                            .and(crate::freeze_drying_procedures::id.eq(key.id)),
+                                    ),
+                                )
+                                .set(crate::freeze_drying_procedures::pressure_pa.eq(value)),
+                                self,
+                            )?;
+                        }
+                        other => {
+                            return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                                table: "freeze_drying_procedures",
+                                column: other.to_owned(),
+                            });
+                        }
+                    }
+                }
+                Ok(())
+            }
+            "freezing_procedures" => {
+                for (column, value) in values {
+                    match *column {
+                        "temperature_k" => {
+                            let value = value.clone();
+                            let value = value
+                                .map(|value| {
+                                    ::procedure_like::rows::column_value::<f64>(
+                                        "freezing_procedures",
+                                        "temperature_k",
+                                        value,
+                                    )
+                                })
+                                .transpose()?;
+                            ::diesel::RunQueryDsl::execute(
+                                ::diesel::update(
+                                    crate::freezing_procedures::table.filter(
+                                        crate::freezing_procedures::namespace_id
+                                            .eq(key.namespace_id)
+                                            .and(crate::freezing_procedures::id.eq(key.id)),
+                                    ),
+                                )
+                                .set(crate::freezing_procedures::temperature_k.eq(value)),
+                                self,
+                            )?;
+                        }
+                        other => {
+                            return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                                table: "freezing_procedures",
+                                column: other.to_owned(),
+                            });
+                        }
+                    }
+                }
+                Ok(())
+            }
+            "geopositioning_procedures" => {
+                for (column, value) in values {
+                    match *column {
+                        "location" => {
+                            let value = value.clone();
+                            let value = value
+                                .map(|value| {
+                                    ::procedure_like::rows::column_value::<
+                                        ::sqlitegis::diesel::GeographyValue,
+                                    >(
+                                        "geopositioning_procedures", "location", value
+                                    )
+                                })
+                                .transpose()?;
+                            ::diesel::RunQueryDsl::execute(
+                                ::diesel::update(
+                                    crate::geopositioning_procedures::table.filter(
+                                        crate::geopositioning_procedures::namespace_id
+                                            .eq(key.namespace_id)
+                                            .and(crate::geopositioning_procedures::id.eq(key.id)),
+                                    ),
+                                )
+                                .set(crate::geopositioning_procedures::location.eq(value)),
+                                self,
+                            )?;
+                        }
+                        other => {
+                            return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                                table: "geopositioning_procedures",
+                                column: other.to_owned(),
+                            });
+                        }
+                    }
+                }
+                Ok(())
+            }
+            "harvesting_procedures" => {
+                if let Some((column, _)) = values.first() {
+                    return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                        table: "harvesting_procedures",
+                        column: (*column).to_owned(),
+                    });
+                }
+                Ok(())
+            }
+            "packaging_procedures" => {
+                if let Some((column, _)) = values.first() {
+                    return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                        table: "packaging_procedures",
+                        column: (*column).to_owned(),
+                    });
+                }
+                Ok(())
+            }
+            "photograph_procedures" => {
+                if let Some((column, _)) = values.first() {
+                    return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                        table: "photograph_procedures",
+                        column: (*column).to_owned(),
+                    });
+                }
+                Ok(())
+            }
+            "pouring_procedures" => {
+                for (column, value) in values {
+                    match *column {
+                        "volume_l" => {
+                            let value = value.clone();
+                            let value = value
+                                .map(|value| {
+                                    ::procedure_like::rows::column_value::<f64>(
+                                        "pouring_procedures",
+                                        "volume_l",
+                                        value,
+                                    )
+                                })
+                                .transpose()?;
+                            ::diesel::RunQueryDsl::execute(
+                                ::diesel::update(
+                                    crate::pouring_procedures::table.filter(
+                                        crate::pouring_procedures::namespace_id
+                                            .eq(key.namespace_id)
+                                            .and(crate::pouring_procedures::id.eq(key.id)),
+                                    ),
+                                )
+                                .set(crate::pouring_procedures::volume_l.eq(value)),
+                                self,
+                            )?;
+                        }
+                        other => {
+                            return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                                table: "pouring_procedures",
+                                column: other.to_owned(),
+                            });
+                        }
+                    }
+                }
+                Ok(())
+            }
+            "retrieval_procedures" => {
+                if let Some((column, _)) = values.first() {
+                    return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                        table: "retrieval_procedures",
+                        column: (*column).to_owned(),
+                    });
+                }
+                Ok(())
+            }
+            "storage_procedures" => {
+                for (column, value) in values {
+                    match *column {
+                        "temperature_k" => {
+                            let value = value.clone();
+                            let value = value
+                                .map(|value| {
+                                    ::procedure_like::rows::column_value::<f64>(
+                                        "storage_procedures",
+                                        "temperature_k",
+                                        value,
+                                    )
+                                })
+                                .transpose()?;
+                            ::diesel::RunQueryDsl::execute(
+                                ::diesel::update(
+                                    crate::storage_procedures::table.filter(
+                                        crate::storage_procedures::namespace_id
+                                            .eq(key.namespace_id)
+                                            .and(crate::storage_procedures::id.eq(key.id)),
+                                    ),
+                                )
+                                .set(crate::storage_procedures::temperature_k.eq(value)),
+                                self,
+                            )?;
+                        }
+                        other => {
+                            return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                                table: "storage_procedures",
+                                column: other.to_owned(),
+                            });
+                        }
+                    }
+                }
+                Ok(())
+            }
+            "supernatant_procedures" => {
+                for (column, value) in values {
+                    match *column {
+                        "volume_l" => {
+                            let value = value.clone();
+                            let value = value
+                                .map(|value| {
+                                    ::procedure_like::rows::column_value::<f64>(
+                                        "supernatant_procedures",
+                                        "volume_l",
+                                        value,
+                                    )
+                                })
+                                .transpose()?;
+                            ::diesel::RunQueryDsl::execute(
+                                ::diesel::update(
+                                    crate::supernatant_procedures::table.filter(
+                                        crate::supernatant_procedures::namespace_id
+                                            .eq(key.namespace_id)
+                                            .and(crate::supernatant_procedures::id.eq(key.id)),
+                                    ),
+                                )
+                                .set(crate::supernatant_procedures::volume_l.eq(value)),
+                                self,
+                            )?;
+                        }
+                        other => {
+                            return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                                table: "supernatant_procedures",
+                                column: other.to_owned(),
+                            });
+                        }
+                    }
+                }
+                Ok(())
+            }
+            "weighing_procedures" => {
+                for (column, value) in values {
+                    match *column {
+                        "mass_kg" => {
+                            let value = value.clone();
+                            let value = value
+                                .map(|value| {
+                                    ::procedure_like::rows::column_value::<f64>(
+                                        "weighing_procedures",
+                                        "mass_kg",
+                                        value,
+                                    )
+                                })
+                                .transpose()?;
+                            ::diesel::RunQueryDsl::execute(
+                                ::diesel::update(
+                                    crate::weighing_procedures::table.filter(
+                                        crate::weighing_procedures::namespace_id
+                                            .eq(key.namespace_id)
+                                            .and(crate::weighing_procedures::id.eq(key.id)),
+                                    ),
+                                )
+                                .set(crate::weighing_procedures::mass_kg.eq(value)),
+                                self,
+                            )?;
+                        }
+                        other => {
+                            return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                                table: "weighing_procedures",
+                                column: other.to_owned(),
+                            });
+                        }
+                    }
+                }
+                Ok(())
+            }
+            other => Err(::procedure_like::rows::TypedRowError::UnknownTable(other.to_owned())),
+        }
+    }
+    fn typed_values(
+        &mut self,
+        table_name_id: &str,
+        key: crate::aps_resources::ResourceKey,
+    ) -> Result<
+        Vec<(&'static str, Option<::procedure_like::rows::ColumnValue>)>,
+        ::procedure_like::rows::TypedRowError,
+    > {
+        match table_name_id {
+            "aliquoting_procedures" => {
+                let row = <(
+                    crate::aliquoting_procedures::namespace_id,
+                    (crate::aliquoting_procedures::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(vec![(
+                    "volume_l",
+                    ::diesel_builders::GetColumnExt::get_column::<
+                        crate::aliquoting_procedures::volume_l,
+                    >(&row)
+                    .map(::procedure_like::rows::ColumnValue::from),
+                )])
+            }
+            "ball_mill_procedures" => {
+                let row = <(
+                    crate::ball_mill_procedures::namespace_id,
+                    (crate::ball_mill_procedures::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(vec![
+                    (
+                        "temperature_k",
+                        ::diesel_builders::GetColumnExt::get_column::<
+                            crate::ball_mill_procedures::temperature_k,
+                        >(&row)
+                        .map(::procedure_like::rows::ColumnValue::from),
+                    ),
+                    (
+                        "frequency_hz",
+                        ::diesel_builders::GetColumnExt::get_column::<
+                            crate::ball_mill_procedures::frequency_hz,
+                        >(&row)
+                        .map(::procedure_like::rows::ColumnValue::from),
+                    ),
+                ])
+            }
+            "centrifuge_procedures" => {
+                let row = <(
+                    crate::centrifuge_procedures::namespace_id,
+                    (crate::centrifuge_procedures::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(vec![
+                    (
+                        "temperature_k",
+                        ::diesel_builders::GetColumnExt::get_column::<
+                            crate::centrifuge_procedures::temperature_k,
+                        >(&row)
+                        .map(::procedure_like::rows::ColumnValue::from),
+                    ),
+                    (
+                        "speed_rpm",
+                        ::diesel_builders::GetColumnExt::get_column::<
+                            crate::centrifuge_procedures::speed_rpm,
+                        >(&row)
+                        .map(::procedure_like::rows::ColumnValue::from),
+                    ),
+                ])
+            }
+            "container_sealing_procedures" => {
+                <(
+                    crate::container_sealing_procedures::namespace_id,
+                    (crate::container_sealing_procedures::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(Vec::new())
+            }
+            "disposal_procedures" => {
+                <(
+                    crate::disposal_procedures::namespace_id,
+                    (crate::disposal_procedures::id,),
+                ) as ::diesel_builders::LoadFirst<
+                    C,
+                >>::load_first((key.namespace_id, (key.id,)), self)?;
+                Ok(Vec::new())
+            }
+            "fractioning_procedures" => {
+                let row = <(
+                    crate::fractioning_procedures::namespace_id,
+                    (crate::fractioning_procedures::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(vec![(
+                    "mass_kg",
+                    ::diesel_builders::GetColumnExt::get_column::<
+                        crate::fractioning_procedures::mass_kg,
+                    >(&row)
+                    .map(::procedure_like::rows::ColumnValue::from),
+                )])
+            }
+            "freeze_drying_procedures" => {
+                let row = <(
+                    crate::freeze_drying_procedures::namespace_id,
+                    (crate::freeze_drying_procedures::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(vec![
+                    (
+                        "temperature_k",
+                        ::diesel_builders::GetColumnExt::get_column::<
+                            crate::freeze_drying_procedures::temperature_k,
+                        >(&row)
+                        .map(::procedure_like::rows::ColumnValue::from),
+                    ),
+                    (
+                        "pressure_pa",
+                        ::diesel_builders::GetColumnExt::get_column::<
+                            crate::freeze_drying_procedures::pressure_pa,
+                        >(&row)
+                        .map(::procedure_like::rows::ColumnValue::from),
+                    ),
+                ])
+            }
+            "freezing_procedures" => {
+                let row = <(
+                    crate::freezing_procedures::namespace_id,
+                    (crate::freezing_procedures::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(vec![(
+                    "temperature_k",
+                    ::diesel_builders::GetColumnExt::get_column::<
+                        crate::freezing_procedures::temperature_k,
+                    >(&row)
+                    .map(::procedure_like::rows::ColumnValue::from),
+                )])
+            }
+            "geopositioning_procedures" => {
+                let row = <(
+                    crate::geopositioning_procedures::namespace_id,
+                    (crate::geopositioning_procedures::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(vec![(
+                    "location",
+                    ::diesel_builders::GetColumnExt::get_column::<
+                        crate::geopositioning_procedures::location,
+                    >(&row)
+                    .map(::procedure_like::rows::ColumnValue::from),
+                )])
+            }
+            "harvesting_procedures" => {
+                <(
+                    crate::harvesting_procedures::namespace_id,
+                    (crate::harvesting_procedures::id,),
+                ) as ::diesel_builders::LoadFirst<
+                    C,
+                >>::load_first((key.namespace_id, (key.id,)), self)?;
+                Ok(Vec::new())
+            }
+            "packaging_procedures" => {
+                <(
+                    crate::packaging_procedures::namespace_id,
+                    (crate::packaging_procedures::id,),
+                ) as ::diesel_builders::LoadFirst<
+                    C,
+                >>::load_first((key.namespace_id, (key.id,)), self)?;
+                Ok(Vec::new())
+            }
+            "photograph_procedures" => {
+                <(
+                    crate::photograph_procedures::namespace_id,
+                    (crate::photograph_procedures::id,),
+                ) as ::diesel_builders::LoadFirst<
+                    C,
+                >>::load_first((key.namespace_id, (key.id,)), self)?;
+                Ok(Vec::new())
+            }
+            "pouring_procedures" => {
+                let row = <(
+                    crate::pouring_procedures::namespace_id,
+                    (crate::pouring_procedures::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(vec![(
+                    "volume_l",
+                    ::diesel_builders::GetColumnExt::get_column::<
+                        crate::pouring_procedures::volume_l,
+                    >(&row)
+                    .map(::procedure_like::rows::ColumnValue::from),
+                )])
+            }
+            "retrieval_procedures" => {
+                <(
+                    crate::retrieval_procedures::namespace_id,
+                    (crate::retrieval_procedures::id,),
+                ) as ::diesel_builders::LoadFirst<
+                    C,
+                >>::load_first((key.namespace_id, (key.id,)), self)?;
+                Ok(Vec::new())
+            }
+            "storage_procedures" => {
+                let row = <(
+                    crate::storage_procedures::namespace_id,
+                    (crate::storage_procedures::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(vec![(
+                    "temperature_k",
+                    ::diesel_builders::GetColumnExt::get_column::<
+                        crate::storage_procedures::temperature_k,
+                    >(&row)
+                    .map(::procedure_like::rows::ColumnValue::from),
+                )])
+            }
+            "supernatant_procedures" => {
+                let row = <(
+                    crate::supernatant_procedures::namespace_id,
+                    (crate::supernatant_procedures::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(vec![(
+                    "volume_l",
+                    ::diesel_builders::GetColumnExt::get_column::<
+                        crate::supernatant_procedures::volume_l,
+                    >(&row)
+                    .map(::procedure_like::rows::ColumnValue::from),
+                )])
+            }
+            "weighing_procedures" => {
+                let row = <(
+                    crate::weighing_procedures::namespace_id,
+                    (crate::weighing_procedures::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(vec![(
+                    "mass_kg",
+                    ::diesel_builders::GetColumnExt::get_column::<
+                        crate::weighing_procedures::mass_kg,
+                    >(&row)
+                    .map(::procedure_like::rows::ColumnValue::from),
+                )])
+            }
+            "aliquoting_procedure_templates" => {
+                let row = <(
+                    crate::aliquoting_procedure_templates::namespace_id,
+                    (crate::aliquoting_procedure_templates::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(
+                    vec![
+                        ("volume_l",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate ::aliquoting_procedure_templates::volume_l > (& row)))),
+                        ("volume_l_tolerance_percentage",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate
+                        ::aliquoting_procedure_templates::volume_l_tolerance_percentage >
+                        (& row))))
+                    ],
+                )
+            }
+            "ball_mill_procedure_templates" => {
+                let row = <(
+                    crate::ball_mill_procedure_templates::namespace_id,
+                    (crate::ball_mill_procedure_templates::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(
+                    vec![
+                        ("temperature_k",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate ::ball_mill_procedure_templates::temperature_k > (&
+                        row)))), ("temperature_tolerance_percentage",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate
+                        ::ball_mill_procedure_templates::temperature_tolerance_percentage
+                        > (& row)))), ("duration_s",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate ::ball_mill_procedure_templates::duration_s > (& row)))),
+                        ("duration_tolerance_percentage",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate
+                        ::ball_mill_procedure_templates::duration_tolerance_percentage >
+                        (& row)))), ("frequency_hz",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate ::ball_mill_procedure_templates::frequency_hz > (&
+                        row)))), ("frequency_hz_tolerance_percentage",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate
+                        ::ball_mill_procedure_templates::frequency_hz_tolerance_percentage
+                        > (& row)))), ("bead_count",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate ::ball_mill_procedure_templates::bead_count > (& row))))
+                    ],
+                )
+            }
+            "centrifuge_procedure_templates" => {
+                let row = <(
+                    crate::centrifuge_procedure_templates::namespace_id,
+                    (crate::centrifuge_procedure_templates::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(
+                    vec![
+                        ("temperature_k",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate ::centrifuge_procedure_templates::temperature_k > (&
+                        row)))), ("temperature_tolerance_percentage",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate
+                        ::centrifuge_procedure_templates::temperature_tolerance_percentage
+                        > (& row)))), ("duration_s",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate ::centrifuge_procedure_templates::duration_s > (&
+                        row)))), ("duration_tolerance_percentage",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate
+                        ::centrifuge_procedure_templates::duration_tolerance_percentage >
+                        (& row)))), ("speed_rpm",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate ::centrifuge_procedure_templates::speed_rpm > (& row)))),
+                        ("speed_rpm_tolerance_percentage",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate
+                        ::centrifuge_procedure_templates::speed_rpm_tolerance_percentage
+                        > (& row))))
+                    ],
+                )
+            }
+            "container_sealing_procedure_templates" => {
+                <(
+                    crate::container_sealing_procedure_templates::namespace_id,
+                    (crate::container_sealing_procedure_templates::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(Vec::new())
+            }
+            "disposal_procedure_templates" => {
+                <(
+                    crate::disposal_procedure_templates::namespace_id,
+                    (crate::disposal_procedure_templates::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(Vec::new())
+            }
+            "fractioning_procedure_templates" => {
+                let row = <(
+                    crate::fractioning_procedure_templates::namespace_id,
+                    (crate::fractioning_procedure_templates::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(vec![
+                    (
+                        "mass_kg",
+                        Some(::procedure_like::rows::ColumnValue::from(
+                            ::diesel_builders::GetColumnExt::get_column::<
+                                crate::fractioning_procedure_templates::mass_kg,
+                            >(&row),
+                        )),
+                    ),
+                    (
+                        "tolerance_percentage",
+                        Some(::procedure_like::rows::ColumnValue::from(
+                            ::diesel_builders::GetColumnExt::get_column::<
+                                crate::fractioning_procedure_templates::tolerance_percentage,
+                            >(&row),
+                        )),
+                    ),
+                ])
+            }
+            "freeze_drying_procedure_templates" => {
+                let row = <(
+                    crate::freeze_drying_procedure_templates::namespace_id,
+                    (crate::freeze_drying_procedure_templates::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(
+                    vec![
+                        ("temperature_k",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate ::freeze_drying_procedure_templates::temperature_k > (&
+                        row)))), ("temperature_tolerance_percentage",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate
+                        ::freeze_drying_procedure_templates::temperature_tolerance_percentage
+                        > (& row)))), ("pressure_pa",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate ::freeze_drying_procedure_templates::pressure_pa > (&
+                        row)))), ("pressure_pa_tolerance_percentage",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate
+                        ::freeze_drying_procedure_templates::pressure_pa_tolerance_percentage
+                        > (& row)))), ("duration_s",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate ::freeze_drying_procedure_templates::duration_s > (&
+                        row)))), ("duration_tolerance_percentage",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate
+                        ::freeze_drying_procedure_templates::duration_tolerance_percentage
+                        > (& row))))
+                    ],
+                )
+            }
+            "freezing_procedure_templates" => {
+                let row = <(
+                    crate::freezing_procedure_templates::namespace_id,
+                    (crate::freezing_procedure_templates::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(
+                    vec![
+                        ("temperature_k",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate ::freezing_procedure_templates::temperature_k > (&
+                        row)))), ("temperature_tolerance_percentage",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate
+                        ::freezing_procedure_templates::temperature_tolerance_percentage
+                        > (& row)))), ("duration_s",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate ::freezing_procedure_templates::duration_s > (& row)))),
+                        ("duration_tolerance_percentage",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate
+                        ::freezing_procedure_templates::duration_tolerance_percentage >
+                        (& row))))
+                    ],
+                )
+            }
+            "geopositioning_procedure_templates" => {
+                <(
+                    crate::geopositioning_procedure_templates::namespace_id,
+                    (crate::geopositioning_procedure_templates::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(Vec::new())
+            }
+            "harvesting_procedure_templates" => {
+                <(
+                    crate::harvesting_procedure_templates::namespace_id,
+                    (crate::harvesting_procedure_templates::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(Vec::new())
+            }
+            "packaging_procedure_templates" => {
+                <(
+                    crate::packaging_procedure_templates::namespace_id,
+                    (crate::packaging_procedure_templates::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(Vec::new())
+            }
+            "photograph_procedure_templates" => {
+                <(
+                    crate::photograph_procedure_templates::namespace_id,
+                    (crate::photograph_procedure_templates::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(Vec::new())
+            }
+            "pouring_procedure_templates" => {
+                let row = <(
+                    crate::pouring_procedure_templates::namespace_id,
+                    (crate::pouring_procedure_templates::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(vec![
+                    (
+                        "volume_l",
+                        Some(::procedure_like::rows::ColumnValue::from(
+                            ::diesel_builders::GetColumnExt::get_column::<
+                                crate::pouring_procedure_templates::volume_l,
+                            >(&row),
+                        )),
+                    ),
+                    (
+                        "volume_l_tolerance_percentage",
+                        Some(::procedure_like::rows::ColumnValue::from(
+                            ::diesel_builders::GetColumnExt::get_column::<
+                                crate::pouring_procedure_templates::volume_l_tolerance_percentage,
+                            >(&row),
+                        )),
+                    ),
+                ])
+            }
+            "retrieval_procedure_templates" => {
+                <(
+                    crate::retrieval_procedure_templates::namespace_id,
+                    (crate::retrieval_procedure_templates::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(Vec::new())
+            }
+            "storage_procedure_templates" => {
+                let row = <(
+                    crate::storage_procedure_templates::namespace_id,
+                    (crate::storage_procedure_templates::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(
+                    vec![
+                        ("temperature_k",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate ::storage_procedure_templates::temperature_k > (&
+                        row)))), ("temperature_tolerance_percentage",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate
+                        ::storage_procedure_templates::temperature_tolerance_percentage >
+                        (& row))))
+                    ],
+                )
+            }
+            "supernatant_procedure_templates" => {
+                let row = <(
+                    crate::supernatant_procedure_templates::namespace_id,
+                    (crate::supernatant_procedure_templates::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(
+                    vec![
+                        ("volume_l",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate ::supernatant_procedure_templates::volume_l > (& row)))),
+                        ("volume_l_tolerance_percentage",
+                        Some(::procedure_like::rows::ColumnValue::from(::diesel_builders::GetColumnExt::get_column::
+                        < crate
+                        ::supernatant_procedure_templates::volume_l_tolerance_percentage
+                        > (& row))))
+                    ],
+                )
+            }
+            "weighing_procedure_templates" => {
+                <(
+                    crate::weighing_procedure_templates::namespace_id,
+                    (crate::weighing_procedure_templates::id,),
+                ) as ::diesel_builders::LoadFirst<C>>::load_first(
+                    (key.namespace_id, (key.id,)),
+                    self,
+                )?;
+                Ok(Vec::new())
+            }
+            other => Err(::procedure_like::rows::TypedRowError::UnknownTable(other.to_owned())),
+        }
+    }
+    fn insert_produced_asset(
+        &mut self,
+        asset_table_name_id: &str,
+        columns: &AssetColumns,
+        values: &[(&str, ::procedure_like::rows::ColumnValue)],
+    ) -> Result<(), ::procedure_like::rows::TypedRowError> {
+        use ::diesel_builders::prelude::*;
+        match asset_table_name_id {
+            "physical_assets" => {
+                if let Some((column, _)) = values.first() {
+                    return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                        table: "physical_assets",
+                        column: (*column).to_owned(),
+                    });
+                }
+                let builder = <crate::physical_assets::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::assets::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::assets::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::assets::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::assets::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::assets::table_name_id,
+                    >(crate::TableKind::PhysicalAssets)
+                    .set_column::<
+                        crate::assets::model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<crate::assets::model_id>(columns.model.id)
+                    .try_set_column::<crate::assets::name>(columns.name.clone())?
+                    .try_set_column::<
+                        crate::assets::description,
+                    >(columns.description.clone())?
+                    .set_column::<
+                        crate::physical_assets::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::physical_assets::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::physical_assets::physical_asset_model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<
+                        crate::physical_assets::physical_asset_model_id,
+                    >(columns.model.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "ball_mill_machines" => {
+                if let Some((column, _)) = values.first() {
+                    return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                        table: "ball_mill_machines",
+                        column: (*column).to_owned(),
+                    });
+                }
+                let builder = <crate::ball_mill_machines::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::assets::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::assets::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::assets::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::assets::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::assets::table_name_id,
+                    >(crate::TableKind::BallMillMachines)
+                    .set_column::<
+                        crate::assets::model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<crate::assets::model_id>(columns.model.id)
+                    .try_set_column::<crate::assets::name>(columns.name.clone())?
+                    .try_set_column::<
+                        crate::assets::description,
+                    >(columns.description.clone())?
+                    .set_column::<
+                        crate::physical_assets::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::physical_assets::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::physical_assets::physical_asset_model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<
+                        crate::physical_assets::physical_asset_model_id,
+                    >(columns.model.id)
+                    .set_column::<
+                        crate::ball_mill_machines::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::ball_mill_machines::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::ball_mill_machines::commercial_ball_mill_machine_lot_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<
+                        crate::ball_mill_machines::commercial_ball_mill_machine_lot_id,
+                    >(columns.model.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "cameras" => {
+                if let Some((column, _)) = values.first() {
+                    return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                        table: "cameras",
+                        column: (*column).to_owned(),
+                    });
+                }
+                let builder =
+                    <crate::cameras::table as ::diesel_builders::BuildableTable>::try_builder()?
+                        .set_column::<crate::resources::namespace_id>(columns.key.namespace_id)
+                        .set_column::<crate::resources::id>(columns.key.id)
+                        .set_column::<crate::resources::organization_namespace_id>(
+                            columns.organization.namespace_id,
+                        )
+                        .set_column::<crate::resources::organization_id>(columns.organization.id)
+                        .set_column::<crate::resources::parent_namespace_id>(Some(
+                            columns.project.namespace_id,
+                        ))
+                        .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                        .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id))
+                        .set_column::<crate::assets::organization_namespace_id>(
+                            columns.organization.namespace_id,
+                        )
+                        .set_column::<crate::assets::organization_id>(columns.organization.id)
+                        .set_column::<crate::assets::project_namespace_id>(
+                            columns.project.namespace_id,
+                        )
+                        .set_column::<crate::assets::project_id>(columns.project.id)
+                        .set_column::<crate::assets::table_name_id>(crate::TableKind::Cameras)
+                        .set_column::<crate::assets::model_namespace_id>(columns.model.namespace_id)
+                        .set_column::<crate::assets::model_id>(columns.model.id)
+                        .try_set_column::<crate::assets::name>(columns.name.clone())?
+                        .try_set_column::<crate::assets::description>(columns.description.clone())?
+                        .set_column::<crate::physical_assets::organization_namespace_id>(
+                            columns.organization.namespace_id,
+                        )
+                        .set_column::<crate::physical_assets::organization_id>(
+                            columns.organization.id,
+                        )
+                        .set_column::<crate::physical_assets::physical_asset_model_namespace_id>(
+                            columns.model.namespace_id,
+                        )
+                        .set_column::<crate::physical_assets::physical_asset_model_id>(
+                            columns.model.id,
+                        )
+                        .set_column::<crate::cameras::organization_namespace_id>(
+                            columns.organization.namespace_id,
+                        )
+                        .set_column::<crate::cameras::organization_id>(columns.organization.id)
+                        .set_column::<crate::cameras::commercial_camera_lot_namespace_id>(
+                            columns.model.namespace_id,
+                        )
+                        .set_column::<crate::cameras::commercial_camera_lot_id>(columns.model.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "centrifuges" => {
+                if let Some((column, _)) = values.first() {
+                    return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                        table: "centrifuges",
+                        column: (*column).to_owned(),
+                    });
+                }
+                let builder =
+                    <crate::centrifuges::table as ::diesel_builders::BuildableTable>::try_builder(
+                    )?
+                    .set_column::<crate::resources::namespace_id>(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<crate::resources::organization_namespace_id>(
+                        columns.organization.namespace_id,
+                    )
+                    .set_column::<crate::resources::organization_id>(columns.organization.id)
+                    .set_column::<crate::resources::parent_namespace_id>(Some(
+                        columns.project.namespace_id,
+                    ))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id))
+                    .set_column::<crate::assets::organization_namespace_id>(
+                        columns.organization.namespace_id,
+                    )
+                    .set_column::<crate::assets::organization_id>(columns.organization.id)
+                    .set_column::<crate::assets::project_namespace_id>(columns.project.namespace_id)
+                    .set_column::<crate::assets::project_id>(columns.project.id)
+                    .set_column::<crate::assets::table_name_id>(crate::TableKind::Centrifuges)
+                    .set_column::<crate::assets::model_namespace_id>(columns.model.namespace_id)
+                    .set_column::<crate::assets::model_id>(columns.model.id)
+                    .try_set_column::<crate::assets::name>(columns.name.clone())?
+                    .try_set_column::<crate::assets::description>(columns.description.clone())?
+                    .set_column::<crate::physical_assets::organization_namespace_id>(
+                        columns.organization.namespace_id,
+                    )
+                    .set_column::<crate::physical_assets::organization_id>(columns.organization.id)
+                    .set_column::<crate::physical_assets::physical_asset_model_namespace_id>(
+                        columns.model.namespace_id,
+                    )
+                    .set_column::<crate::physical_assets::physical_asset_model_id>(columns.model.id)
+                    .set_column::<crate::centrifuges::organization_namespace_id>(
+                        columns.organization.namespace_id,
+                    )
+                    .set_column::<crate::centrifuges::organization_id>(columns.organization.id)
+                    .set_column::<crate::centrifuges::commercial_centrifuge_lot_namespace_id>(
+                        columns.model.namespace_id,
+                    )
+                    .set_column::<crate::centrifuges::commercial_centrifuge_lot_id>(
+                        columns.model.id,
+                    );
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "freeze_dryers" => {
+                if let Some((column, _)) = values.first() {
+                    return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                        table: "freeze_dryers",
+                        column: (*column).to_owned(),
+                    });
+                }
+                let builder = <crate::freeze_dryers::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::assets::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::assets::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::assets::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::assets::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::assets::table_name_id,
+                    >(crate::TableKind::FreezeDryers)
+                    .set_column::<
+                        crate::assets::model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<crate::assets::model_id>(columns.model.id)
+                    .try_set_column::<crate::assets::name>(columns.name.clone())?
+                    .try_set_column::<
+                        crate::assets::description,
+                    >(columns.description.clone())?
+                    .set_column::<
+                        crate::physical_assets::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::physical_assets::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::physical_assets::physical_asset_model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<
+                        crate::physical_assets::physical_asset_model_id,
+                    >(columns.model.id)
+                    .set_column::<
+                        crate::freeze_dryers::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::freeze_dryers::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::freeze_dryers::commercial_freeze_dryer_lot_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<
+                        crate::freeze_dryers::commercial_freeze_dryer_lot_id,
+                    >(columns.model.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "freezers" => {
+                if let Some((column, _)) = values.first() {
+                    return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                        table: "freezers",
+                        column: (*column).to_owned(),
+                    });
+                }
+                let builder =
+                    <crate::freezers::table as ::diesel_builders::BuildableTable>::try_builder()?
+                        .set_column::<crate::resources::namespace_id>(columns.key.namespace_id)
+                        .set_column::<crate::resources::id>(columns.key.id)
+                        .set_column::<crate::resources::organization_namespace_id>(
+                            columns.organization.namespace_id,
+                        )
+                        .set_column::<crate::resources::organization_id>(columns.organization.id)
+                        .set_column::<crate::resources::parent_namespace_id>(Some(
+                            columns.project.namespace_id,
+                        ))
+                        .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                        .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id))
+                        .set_column::<crate::assets::organization_namespace_id>(
+                            columns.organization.namespace_id,
+                        )
+                        .set_column::<crate::assets::organization_id>(columns.organization.id)
+                        .set_column::<crate::assets::project_namespace_id>(
+                            columns.project.namespace_id,
+                        )
+                        .set_column::<crate::assets::project_id>(columns.project.id)
+                        .set_column::<crate::assets::table_name_id>(crate::TableKind::Freezers)
+                        .set_column::<crate::assets::model_namespace_id>(columns.model.namespace_id)
+                        .set_column::<crate::assets::model_id>(columns.model.id)
+                        .try_set_column::<crate::assets::name>(columns.name.clone())?
+                        .try_set_column::<crate::assets::description>(columns.description.clone())?
+                        .set_column::<crate::physical_assets::organization_namespace_id>(
+                            columns.organization.namespace_id,
+                        )
+                        .set_column::<crate::physical_assets::organization_id>(
+                            columns.organization.id,
+                        )
+                        .set_column::<crate::physical_assets::physical_asset_model_namespace_id>(
+                            columns.model.namespace_id,
+                        )
+                        .set_column::<crate::physical_assets::physical_asset_model_id>(
+                            columns.model.id,
+                        )
+                        .set_column::<crate::freezers::organization_namespace_id>(
+                            columns.organization.namespace_id,
+                        )
+                        .set_column::<crate::freezers::organization_id>(columns.organization.id)
+                        .set_column::<crate::freezers::commercial_freezer_lot_namespace_id>(
+                            columns.model.namespace_id,
+                        )
+                        .set_column::<crate::freezers::commercial_freezer_lot_id>(columns.model.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "geopositioning_devices" => {
+                if let Some((column, _)) = values.first() {
+                    return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                        table: "geopositioning_devices",
+                        column: (*column).to_owned(),
+                    });
+                }
+                let builder = <crate::geopositioning_devices::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::assets::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::assets::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::assets::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::assets::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::assets::table_name_id,
+                    >(crate::TableKind::GeopositioningDevices)
+                    .set_column::<
+                        crate::assets::model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<crate::assets::model_id>(columns.model.id)
+                    .try_set_column::<crate::assets::name>(columns.name.clone())?
+                    .try_set_column::<
+                        crate::assets::description,
+                    >(columns.description.clone())?
+                    .set_column::<
+                        crate::physical_assets::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::physical_assets::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::physical_assets::physical_asset_model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<
+                        crate::physical_assets::physical_asset_model_id,
+                    >(columns.model.id)
+                    .set_column::<
+                        crate::geopositioning_devices::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::geopositioning_devices::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::geopositioning_devices::commercial_geopositioning_device_lot_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<
+                        crate::geopositioning_devices::commercial_geopositioning_device_lot_id,
+                    >(columns.model.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "markers" => {
+                if let Some((column, _)) = values.first() {
+                    return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                        table: "markers",
+                        column: (*column).to_owned(),
+                    });
+                }
+                let builder =
+                    <crate::markers::table as ::diesel_builders::BuildableTable>::try_builder()?
+                        .set_column::<crate::resources::namespace_id>(columns.key.namespace_id)
+                        .set_column::<crate::resources::id>(columns.key.id)
+                        .set_column::<crate::resources::organization_namespace_id>(
+                            columns.organization.namespace_id,
+                        )
+                        .set_column::<crate::resources::organization_id>(columns.organization.id)
+                        .set_column::<crate::resources::parent_namespace_id>(Some(
+                            columns.project.namespace_id,
+                        ))
+                        .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                        .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id))
+                        .set_column::<crate::assets::organization_namespace_id>(
+                            columns.organization.namespace_id,
+                        )
+                        .set_column::<crate::assets::organization_id>(columns.organization.id)
+                        .set_column::<crate::assets::project_namespace_id>(
+                            columns.project.namespace_id,
+                        )
+                        .set_column::<crate::assets::project_id>(columns.project.id)
+                        .set_column::<crate::assets::table_name_id>(crate::TableKind::Markers)
+                        .set_column::<crate::assets::model_namespace_id>(columns.model.namespace_id)
+                        .set_column::<crate::assets::model_id>(columns.model.id)
+                        .try_set_column::<crate::assets::name>(columns.name.clone())?
+                        .try_set_column::<crate::assets::description>(columns.description.clone())?
+                        .set_column::<crate::physical_assets::organization_namespace_id>(
+                            columns.organization.namespace_id,
+                        )
+                        .set_column::<crate::physical_assets::organization_id>(
+                            columns.organization.id,
+                        )
+                        .set_column::<crate::physical_assets::physical_asset_model_namespace_id>(
+                            columns.model.namespace_id,
+                        )
+                        .set_column::<crate::physical_assets::physical_asset_model_id>(
+                            columns.model.id,
+                        )
+                        .set_column::<crate::markers::organization_namespace_id>(
+                            columns.organization.namespace_id,
+                        )
+                        .set_column::<crate::markers::organization_id>(columns.organization.id)
+                        .set_column::<crate::markers::marker_model_namespace_id>(
+                            columns.model.namespace_id,
+                        )
+                        .set_column::<crate::markers::marker_model_id>(columns.model.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "mass_spectrometers" => {
+                if let Some((column, _)) = values.first() {
+                    return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                        table: "mass_spectrometers",
+                        column: (*column).to_owned(),
+                    });
+                }
+                let builder = <crate::mass_spectrometers::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::assets::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::assets::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::assets::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::assets::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::assets::table_name_id,
+                    >(crate::TableKind::MassSpectrometers)
+                    .set_column::<
+                        crate::assets::model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<crate::assets::model_id>(columns.model.id)
+                    .try_set_column::<crate::assets::name>(columns.name.clone())?
+                    .try_set_column::<
+                        crate::assets::description,
+                    >(columns.description.clone())?
+                    .set_column::<
+                        crate::physical_assets::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::physical_assets::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::physical_assets::physical_asset_model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<
+                        crate::physical_assets::physical_asset_model_id,
+                    >(columns.model.id)
+                    .set_column::<
+                        crate::mass_spectrometers::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::mass_spectrometers::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::mass_spectrometers::commercial_mass_spectrometer_lot_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<
+                        crate::mass_spectrometers::commercial_mass_spectrometer_lot_id,
+                    >(columns.model.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "personal_protective_equipments" => {
+                if let Some((column, _)) = values.first() {
+                    return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                        table: "personal_protective_equipments",
+                        column: (*column).to_owned(),
+                    });
+                }
+                let builder = <crate::personal_protective_equipments::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::assets::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::assets::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::assets::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::assets::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::assets::table_name_id,
+                    >(crate::TableKind::PersonalProtectiveEquipments)
+                    .set_column::<
+                        crate::assets::model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<crate::assets::model_id>(columns.model.id)
+                    .try_set_column::<crate::assets::name>(columns.name.clone())?
+                    .try_set_column::<
+                        crate::assets::description,
+                    >(columns.description.clone())?
+                    .set_column::<
+                        crate::physical_assets::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::physical_assets::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::physical_assets::physical_asset_model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<
+                        crate::physical_assets::physical_asset_model_id,
+                    >(columns.model.id)
+                    .set_column::<
+                        crate::personal_protective_equipments::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::personal_protective_equipments::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::personal_protective_equipments::personal_protective_equipment_model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<
+                        crate::personal_protective_equipments::personal_protective_equipment_model_id,
+                    >(columns.model.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "phone_devices" => {
+                if let Some((column, _)) = values.first() {
+                    return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                        table: "phone_devices",
+                        column: (*column).to_owned(),
+                    });
+                }
+                let builder = <crate::phone_devices::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::assets::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::assets::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::assets::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::assets::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::assets::table_name_id,
+                    >(crate::TableKind::PhoneDevices)
+                    .set_column::<
+                        crate::assets::model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<crate::assets::model_id>(columns.model.id)
+                    .try_set_column::<crate::assets::name>(columns.name.clone())?
+                    .try_set_column::<
+                        crate::assets::description,
+                    >(columns.description.clone())?
+                    .set_column::<
+                        crate::physical_assets::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::physical_assets::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::physical_assets::physical_asset_model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<
+                        crate::physical_assets::physical_asset_model_id,
+                    >(columns.model.id)
+                    .set_column::<
+                        crate::cameras::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::cameras::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::cameras::commercial_camera_lot_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<
+                        crate::cameras::commercial_camera_lot_id,
+                    >(columns.model.id)
+                    .set_column::<
+                        crate::geopositioning_devices::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::geopositioning_devices::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::geopositioning_devices::commercial_geopositioning_device_lot_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<
+                        crate::geopositioning_devices::commercial_geopositioning_device_lot_id,
+                    >(columns.model.id)
+                    .set_column::<
+                        crate::phone_devices::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::phone_devices::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::phone_devices::commercial_phone_device_lot_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<
+                        crate::phone_devices::commercial_phone_device_lot_id,
+                    >(columns.model.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "pipette_tips" => {
+                if let Some((column, _)) = values.first() {
+                    return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                        table: "pipette_tips",
+                        column: (*column).to_owned(),
+                    });
+                }
+                let builder =
+                    <crate::pipette_tips::table as ::diesel_builders::BuildableTable>::try_builder(
+                    )?
+                    .set_column::<crate::resources::namespace_id>(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<crate::resources::organization_namespace_id>(
+                        columns.organization.namespace_id,
+                    )
+                    .set_column::<crate::resources::organization_id>(columns.organization.id)
+                    .set_column::<crate::resources::parent_namespace_id>(Some(
+                        columns.project.namespace_id,
+                    ))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id))
+                    .set_column::<crate::assets::organization_namespace_id>(
+                        columns.organization.namespace_id,
+                    )
+                    .set_column::<crate::assets::organization_id>(columns.organization.id)
+                    .set_column::<crate::assets::project_namespace_id>(columns.project.namespace_id)
+                    .set_column::<crate::assets::project_id>(columns.project.id)
+                    .set_column::<crate::assets::table_name_id>(crate::TableKind::PipetteTips)
+                    .set_column::<crate::assets::model_namespace_id>(columns.model.namespace_id)
+                    .set_column::<crate::assets::model_id>(columns.model.id)
+                    .try_set_column::<crate::assets::name>(columns.name.clone())?
+                    .try_set_column::<crate::assets::description>(columns.description.clone())?
+                    .set_column::<crate::physical_assets::organization_namespace_id>(
+                        columns.organization.namespace_id,
+                    )
+                    .set_column::<crate::physical_assets::organization_id>(columns.organization.id)
+                    .set_column::<crate::physical_assets::physical_asset_model_namespace_id>(
+                        columns.model.namespace_id,
+                    )
+                    .set_column::<crate::physical_assets::physical_asset_model_id>(columns.model.id)
+                    .set_column::<crate::pipette_tips::organization_namespace_id>(
+                        columns.organization.namespace_id,
+                    )
+                    .set_column::<crate::pipette_tips::organization_id>(columns.organization.id)
+                    .set_column::<crate::pipette_tips::pipette_tip_model_namespace_id>(
+                        columns.model.namespace_id,
+                    )
+                    .set_column::<crate::pipette_tips::pipette_tip_model_id>(columns.model.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "volume_measuring_devices" => {
+                if let Some((column, _)) = values.first() {
+                    return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                        table: "volume_measuring_devices",
+                        column: (*column).to_owned(),
+                    });
+                }
+                let builder = <crate::volume_measuring_devices::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::assets::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::assets::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::assets::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::assets::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::assets::table_name_id,
+                    >(crate::TableKind::VolumeMeasuringDevices)
+                    .set_column::<
+                        crate::assets::model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<crate::assets::model_id>(columns.model.id)
+                    .try_set_column::<crate::assets::name>(columns.name.clone())?
+                    .try_set_column::<
+                        crate::assets::description,
+                    >(columns.description.clone())?
+                    .set_column::<
+                        crate::physical_assets::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::physical_assets::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::physical_assets::physical_asset_model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<
+                        crate::physical_assets::physical_asset_model_id,
+                    >(columns.model.id)
+                    .set_column::<
+                        crate::volume_measuring_devices::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::volume_measuring_devices::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::volume_measuring_devices::volume_measuring_device_model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<
+                        crate::volume_measuring_devices::volume_measuring_device_model_id,
+                    >(columns.model.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "weighing_devices" => {
+                if let Some((column, _)) = values.first() {
+                    return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                        table: "weighing_devices",
+                        column: (*column).to_owned(),
+                    });
+                }
+                let builder = <crate::weighing_devices::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::assets::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::assets::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::assets::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::assets::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::assets::table_name_id,
+                    >(crate::TableKind::WeighingDevices)
+                    .set_column::<
+                        crate::assets::model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<crate::assets::model_id>(columns.model.id)
+                    .try_set_column::<crate::assets::name>(columns.name.clone())?
+                    .try_set_column::<
+                        crate::assets::description,
+                    >(columns.description.clone())?
+                    .set_column::<
+                        crate::physical_assets::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::physical_assets::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::physical_assets::physical_asset_model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<
+                        crate::physical_assets::physical_asset_model_id,
+                    >(columns.model.id)
+                    .set_column::<
+                        crate::weighing_devices::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::weighing_devices::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::weighing_devices::weighing_device_model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<
+                        crate::weighing_devices::weighing_device_model_id,
+                    >(columns.model.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "containers" => {
+                if let Some((column, _)) = values.first() {
+                    return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                        table: "containers",
+                        column: (*column).to_owned(),
+                    });
+                }
+                let builder =
+                    <crate::containers::table as ::diesel_builders::BuildableTable>::try_builder()?
+                        .set_column::<crate::resources::namespace_id>(columns.key.namespace_id)
+                        .set_column::<crate::resources::id>(columns.key.id)
+                        .set_column::<crate::resources::organization_namespace_id>(
+                            columns.organization.namespace_id,
+                        )
+                        .set_column::<crate::resources::organization_id>(columns.organization.id)
+                        .set_column::<crate::resources::parent_namespace_id>(Some(
+                            columns.project.namespace_id,
+                        ))
+                        .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                        .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id))
+                        .set_column::<crate::assets::organization_namespace_id>(
+                            columns.organization.namespace_id,
+                        )
+                        .set_column::<crate::assets::organization_id>(columns.organization.id)
+                        .set_column::<crate::assets::project_namespace_id>(
+                            columns.project.namespace_id,
+                        )
+                        .set_column::<crate::assets::project_id>(columns.project.id)
+                        .set_column::<crate::assets::table_name_id>(crate::TableKind::Containers)
+                        .set_column::<crate::assets::model_namespace_id>(columns.model.namespace_id)
+                        .set_column::<crate::assets::model_id>(columns.model.id)
+                        .try_set_column::<crate::assets::name>(columns.name.clone())?
+                        .try_set_column::<crate::assets::description>(columns.description.clone())?
+                        .set_column::<crate::physical_assets::organization_namespace_id>(
+                            columns.organization.namespace_id,
+                        )
+                        .set_column::<crate::physical_assets::organization_id>(
+                            columns.organization.id,
+                        )
+                        .set_column::<crate::physical_assets::physical_asset_model_namespace_id>(
+                            columns.model.namespace_id,
+                        )
+                        .set_column::<crate::physical_assets::physical_asset_model_id>(
+                            columns.model.id,
+                        )
+                        .set_column::<crate::containers::organization_namespace_id>(
+                            columns.organization.namespace_id,
+                        )
+                        .set_column::<crate::containers::organization_id>(columns.organization.id)
+                        .set_column::<crate::containers::container_model_namespace_id>(
+                            columns.model.namespace_id,
+                        )
+                        .set_column::<crate::containers::container_model_id>(columns.model.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "digital_assets" => {
+                if let Some((column, _)) = values.first() {
+                    return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                        table: "digital_assets",
+                        column: (*column).to_owned(),
+                    });
+                }
+                let builder = <crate::digital_assets::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::assets::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::assets::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::assets::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::assets::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::assets::table_name_id,
+                    >(crate::TableKind::DigitalAssets)
+                    .set_column::<
+                        crate::assets::model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<crate::assets::model_id>(columns.model.id)
+                    .try_set_column::<crate::assets::name>(columns.name.clone())?
+                    .try_set_column::<
+                        crate::assets::description,
+                    >(columns.description.clone())?
+                    .set_column::<
+                        crate::digital_assets::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::digital_assets::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::digital_assets::digital_asset_model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<
+                        crate::digital_assets::digital_asset_model_id,
+                    >(columns.model.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "panels" => {
+                if let Some((column, _)) = values.first() {
+                    return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                        table: "panels",
+                        column: (*column).to_owned(),
+                    });
+                }
+                let builder =
+                    <crate::panels::table as ::diesel_builders::BuildableTable>::try_builder()?
+                        .set_column::<crate::resources::namespace_id>(columns.key.namespace_id)
+                        .set_column::<crate::resources::id>(columns.key.id)
+                        .set_column::<crate::resources::organization_namespace_id>(
+                            columns.organization.namespace_id,
+                        )
+                        .set_column::<crate::resources::organization_id>(columns.organization.id)
+                        .set_column::<crate::resources::parent_namespace_id>(Some(
+                            columns.project.namespace_id,
+                        ))
+                        .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                        .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id))
+                        .set_column::<crate::assets::organization_namespace_id>(
+                            columns.organization.namespace_id,
+                        )
+                        .set_column::<crate::assets::organization_id>(columns.organization.id)
+                        .set_column::<crate::assets::project_namespace_id>(
+                            columns.project.namespace_id,
+                        )
+                        .set_column::<crate::assets::project_id>(columns.project.id)
+                        .set_column::<crate::assets::table_name_id>(crate::TableKind::Panels)
+                        .set_column::<crate::assets::model_namespace_id>(columns.model.namespace_id)
+                        .set_column::<crate::assets::model_id>(columns.model.id)
+                        .try_set_column::<crate::assets::name>(columns.name.clone())?
+                        .try_set_column::<crate::assets::description>(columns.description.clone())?
+                        .set_column::<crate::physical_assets::organization_namespace_id>(
+                            columns.organization.namespace_id,
+                        )
+                        .set_column::<crate::physical_assets::organization_id>(
+                            columns.organization.id,
+                        )
+                        .set_column::<crate::physical_assets::physical_asset_model_namespace_id>(
+                            columns.model.namespace_id,
+                        )
+                        .set_column::<crate::physical_assets::physical_asset_model_id>(
+                            columns.model.id,
+                        )
+                        .set_column::<crate::panels::organization_namespace_id>(
+                            columns.organization.namespace_id,
+                        )
+                        .set_column::<crate::panels::organization_id>(columns.organization.id)
+                        .set_column::<crate::panels::panel_model_namespace_id>(
+                            columns.model.namespace_id,
+                        )
+                        .set_column::<crate::panels::panel_model_id>(columns.model.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "photographs" => {
+                if let Some((column, _)) = values.first() {
+                    return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                        table: "photographs",
+                        column: (*column).to_owned(),
+                    });
+                }
+                let builder =
+                    <crate::photographs::table as ::diesel_builders::BuildableTable>::try_builder(
+                    )?
+                    .set_column::<crate::resources::namespace_id>(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<crate::resources::organization_namespace_id>(
+                        columns.organization.namespace_id,
+                    )
+                    .set_column::<crate::resources::organization_id>(columns.organization.id)
+                    .set_column::<crate::resources::parent_namespace_id>(Some(
+                        columns.project.namespace_id,
+                    ))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id))
+                    .set_column::<crate::assets::organization_namespace_id>(
+                        columns.organization.namespace_id,
+                    )
+                    .set_column::<crate::assets::organization_id>(columns.organization.id)
+                    .set_column::<crate::assets::project_namespace_id>(columns.project.namespace_id)
+                    .set_column::<crate::assets::project_id>(columns.project.id)
+                    .set_column::<crate::assets::table_name_id>(crate::TableKind::Photographs)
+                    .set_column::<crate::assets::model_namespace_id>(columns.model.namespace_id)
+                    .set_column::<crate::assets::model_id>(columns.model.id)
+                    .try_set_column::<crate::assets::name>(columns.name.clone())?
+                    .try_set_column::<crate::assets::description>(columns.description.clone())?
+                    .set_column::<crate::digital_assets::organization_namespace_id>(
+                        columns.organization.namespace_id,
+                    )
+                    .set_column::<crate::digital_assets::organization_id>(columns.organization.id)
+                    .set_column::<crate::digital_assets::digital_asset_model_namespace_id>(
+                        columns.model.namespace_id,
+                    )
+                    .set_column::<crate::digital_assets::digital_asset_model_id>(columns.model.id)
+                    .set_column::<crate::photographs::organization_namespace_id>(
+                        columns.organization.namespace_id,
+                    )
+                    .set_column::<crate::photographs::organization_id>(columns.organization.id)
+                    .set_column::<crate::photographs::photograph_model_namespace_id>(
+                        columns.model.namespace_id,
+                    )
+                    .set_column::<crate::photographs::photograph_model_id>(columns.model.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "samples" => {
+                let mut sample_source_model_namespace_id_value = None;
+                let mut sample_source_model_id_value = None;
+                for (column, value) in values {
+                    match *column {
+                        "sample_source_model_namespace_id" => {
+                            sample_source_model_namespace_id_value =
+                                Some(::procedure_like::rows::column_value::<::rosetta_uuid::Uuid>(
+                                    "samples",
+                                    "sample_source_model_namespace_id",
+                                    value.clone(),
+                                )?);
+                        }
+                        "sample_source_model_id" => {
+                            sample_source_model_id_value =
+                                Some(::procedure_like::rows::column_value::<::rosetta_uuid::Uuid>(
+                                    "samples",
+                                    "sample_source_model_id",
+                                    value.clone(),
+                                )?);
+                        }
+                        other => {
+                            return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                                table: "samples",
+                                column: other.to_owned(),
+                            });
+                        }
+                    }
+                }
+                let builder =
+                    <crate::samples::table as ::diesel_builders::BuildableTable>::try_builder()?
+                        .set_column::<crate::resources::namespace_id>(columns.key.namespace_id)
+                        .set_column::<crate::resources::id>(columns.key.id)
+                        .set_column::<crate::resources::organization_namespace_id>(
+                            columns.organization.namespace_id,
+                        )
+                        .set_column::<crate::resources::organization_id>(columns.organization.id)
+                        .set_column::<crate::resources::parent_namespace_id>(Some(
+                            columns.project.namespace_id,
+                        ))
+                        .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                        .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id))
+                        .set_column::<crate::assets::organization_namespace_id>(
+                            columns.organization.namespace_id,
+                        )
+                        .set_column::<crate::assets::organization_id>(columns.organization.id)
+                        .set_column::<crate::assets::project_namespace_id>(
+                            columns.project.namespace_id,
+                        )
+                        .set_column::<crate::assets::project_id>(columns.project.id)
+                        .set_column::<crate::assets::table_name_id>(crate::TableKind::Samples)
+                        .set_column::<crate::assets::model_namespace_id>(columns.model.namespace_id)
+                        .set_column::<crate::assets::model_id>(columns.model.id)
+                        .try_set_column::<crate::assets::name>(columns.name.clone())?
+                        .try_set_column::<crate::assets::description>(columns.description.clone())?
+                        .set_column::<crate::physical_assets::organization_namespace_id>(
+                            columns.organization.namespace_id,
+                        )
+                        .set_column::<crate::physical_assets::organization_id>(
+                            columns.organization.id,
+                        )
+                        .set_column::<crate::physical_assets::physical_asset_model_namespace_id>(
+                            columns.model.namespace_id,
+                        )
+                        .set_column::<crate::physical_assets::physical_asset_model_id>(
+                            columns.model.id,
+                        )
+                        .set_column::<crate::samples::organization_namespace_id>(
+                            columns.organization.namespace_id,
+                        )
+                        .set_column::<crate::samples::organization_id>(columns.organization.id)
+                        .set_column::<crate::samples::sample_model_namespace_id>(
+                            columns.model.namespace_id,
+                        )
+                        .set_column::<crate::samples::sample_model_id>(columns.model.id)
+                        .try_set_column::<crate::samples::sample_source_model_namespace_id>(
+                            sample_source_model_namespace_id_value.ok_or(
+                                ::procedure_like::rows::TypedRowError::MissingValue {
+                                    table: "samples",
+                                    column: "sample_source_model_namespace_id",
+                                },
+                            )?,
+                        )?
+                        .try_set_column::<crate::samples::sample_source_model_id>(
+                            sample_source_model_id_value.ok_or(
+                                ::procedure_like::rows::TypedRowError::MissingValue {
+                                    table: "samples",
+                                    column: "sample_source_model_id",
+                                },
+                            )?,
+                        )?;
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "sample_sources" => {
+                if let Some((column, _)) = values.first() {
+                    return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                        table: "sample_sources",
+                        column: (*column).to_owned(),
+                    });
+                }
+                let builder = <crate::sample_sources::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::assets::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::assets::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::assets::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::assets::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::assets::table_name_id,
+                    >(crate::TableKind::SampleSources)
+                    .set_column::<
+                        crate::assets::model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<crate::assets::model_id>(columns.model.id)
+                    .try_set_column::<crate::assets::name>(columns.name.clone())?
+                    .try_set_column::<
+                        crate::assets::description,
+                    >(columns.description.clone())?
+                    .set_column::<
+                        crate::physical_assets::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::physical_assets::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::physical_assets::physical_asset_model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<
+                        crate::physical_assets::physical_asset_model_id,
+                    >(columns.model.id)
+                    .set_column::<
+                        crate::sample_sources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::sample_sources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::sample_sources::sample_source_model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<
+                        crate::sample_sources::sample_source_model_id,
+                    >(columns.model.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            "volumetric_containers" => {
+                if let Some((column, _)) = values.first() {
+                    return Err(::procedure_like::rows::TypedRowError::UnknownColumn {
+                        table: "volumetric_containers",
+                        column: (*column).to_owned(),
+                    });
+                }
+                let builder = <crate::volumetric_containers::table as ::diesel_builders::BuildableTable>::try_builder()?
+                    .set_column::<
+                        crate::resources::namespace_id,
+                    >(columns.key.namespace_id)
+                    .set_column::<crate::resources::id>(columns.key.id)
+                    .set_column::<
+                        crate::resources::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::resources::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::resources::parent_namespace_id,
+                    >(Some(columns.project.namespace_id))
+                    .set_column::<crate::resources::parent_id>(Some(columns.project.id))
+                    .set_column::<
+                        crate::resources::created_by_id,
+                    >(Some(columns.created_by_id))
+                    .set_column::<
+                        crate::assets::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::assets::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::assets::project_namespace_id,
+                    >(columns.project.namespace_id)
+                    .set_column::<crate::assets::project_id>(columns.project.id)
+                    .set_column::<
+                        crate::assets::table_name_id,
+                    >(crate::TableKind::VolumetricContainers)
+                    .set_column::<
+                        crate::assets::model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<crate::assets::model_id>(columns.model.id)
+                    .try_set_column::<crate::assets::name>(columns.name.clone())?
+                    .try_set_column::<
+                        crate::assets::description,
+                    >(columns.description.clone())?
+                    .set_column::<
+                        crate::physical_assets::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::physical_assets::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::physical_assets::physical_asset_model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<
+                        crate::physical_assets::physical_asset_model_id,
+                    >(columns.model.id)
+                    .set_column::<
+                        crate::containers::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::containers::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::containers::container_model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<
+                        crate::containers::container_model_id,
+                    >(columns.model.id)
+                    .set_column::<
+                        crate::volumetric_containers::organization_namespace_id,
+                    >(columns.organization.namespace_id)
+                    .set_column::<
+                        crate::volumetric_containers::organization_id,
+                    >(columns.organization.id)
+                    .set_column::<
+                        crate::volumetric_containers::volumetric_container_model_namespace_id,
+                    >(columns.model.namespace_id)
+                    .set_column::<
+                        crate::volumetric_containers::volumetric_container_model_id,
+                    >(columns.model.id);
+                ::diesel_builders::Insert::insert(builder, self)?;
+                Ok(())
+            }
+            other => Err(::procedure_like::rows::TypedRowError::UnknownTable(other.to_owned())),
+        }
+    }
+}
+pub use aps_public_table_kind::TableKind;

@@ -1,181 +1,314 @@
-CREATE TABLE ball_mill_procedure_templates (
-	id UUID PRIMARY KEY REFERENCES procedure_templates(id) ON DELETE CASCADE,
-	-- The storage temperature in Kelvin.
-	kelvin REAL NOT NULL DEFAULT 293.15 CHECK (kelvin > 0.0),
-	-- Tolerance percentage for the storage temperature.
-	kelvin_tolerance_percentage REAL NOT NULL DEFAULT 1.0 CHECK (
-		kelvin_tolerance_percentage > 0.0
-		AND kelvin_tolerance_percentage <= 100.0
-	),
-	-- Duration in seconds. By default, we set it to 150 seconds (2.5 minutes).
-	duration REAL NOT NULL DEFAULT 150.0 CHECK (
-		duration <= 900.0
-		AND duration >= 30.0
-	),
-	-- The frequency in hertz at which the ball mill should operate during the procedure.
-	hertz REAL NOT NULL DEFAULT 25.0 CHECK (
-		hertz <= 50.0
-		AND hertz >= 15.0
-	),
-	-- The beads model used for the procedure.
-	bead_model_id UUID NOT NULL REFERENCES bead_models(id),
-	procedure_template_bead_model_id UUID NOT NULL REFERENCES procedure_template_asset_models(id) ON DELETE CASCADE,
-	--- The count of beads used in the procedure.
-	bead_count SMALLINT NOT NULL DEFAULT 3 CHECK (bead_count > 0),
-	-- The device used for the ball mill procedure.
-	milled_with_model_id UUID NOT NULL REFERENCES ball_mill_machine_models(id),
-	procedure_template_milled_with_model_id UUID NOT NULL REFERENCES procedure_template_asset_models(id) ON DELETE CASCADE,
-	-- The container that is being milled.
-	milled_container_model_id UUID NOT NULL REFERENCES volumetric_container_models(id),
-	procedure_template_milled_container_model_id UUID NOT NULL REFERENCES procedure_template_asset_models(id),
-	FOREIGN KEY (procedure_template_bead_model_id, bead_model_id) REFERENCES procedure_template_asset_models(id, asset_model_id),
-	-- We check that the `milled_with` is indeed a container that is compatible with the procedure_id template.
-	FOREIGN KEY (
-		procedure_template_milled_with_model_id,
-		milled_with_model_id
-	) REFERENCES procedure_template_asset_models(id, asset_model_id),
-	-- We check that the `milled_container_model` is indeed a container that is compatible with the procedure_id template.
-	FOREIGN KEY (
-		procedure_template_milled_container_model_id,
-		milled_container_model_id
-	) REFERENCES procedure_template_asset_models(id, asset_model_id),
-	-- We check that the `milled_with` is indeed a ball mill machine that can hold the `milled_container_model`.
-	FOREIGN KEY (milled_with_model_id, milled_container_model_id) REFERENCES asset_compatibility_rules(left_asset_model_id, right_asset_model_id),
-	FOREIGN KEY (
-		id,
-		procedure_template_bead_model_id
-	) REFERENCES reused_procedure_template_asset_models(procedure_template_id, procedure_template_asset_model_id),
-	FOREIGN KEY (
-		id,
-		procedure_template_milled_with_model_id
-	) REFERENCES reused_procedure_template_asset_models(procedure_template_id, procedure_template_asset_model_id),
-	FOREIGN KEY (
-		id,
-		procedure_template_milled_container_model_id
-	) REFERENCES reused_procedure_template_asset_models(procedure_template_id, procedure_template_asset_model_id),
-	-- We check that the `milled_with` is indeed a ball mill machine that can use the `bead_model`.
-	FOREIGN KEY (milled_with_model_id, bead_model_id) REFERENCES asset_compatibility_rules(left_asset_model_id, right_asset_model_id),
-	-- We check that the `bead_model` is indeed a beads model that can be used with the `milled_container_model`.
-	FOREIGN KEY (bead_model_id, milled_container_model_id) REFERENCES asset_compatibility_rules(left_asset_model_id, right_asset_model_id),
-	-- We create a unique index to allow for foreign keys checking that there exist a `procedure_template_bead_model`
-	-- for the current `procedure_template`.
-	UNIQUE (
-		id,
-		procedure_template_bead_model_id
-	),
-	-- We create a unique index to allow for foreign keys checking that there exist a `procedure_template_milled_with_model`
-	-- for the current `procedure_template`.
-	UNIQUE (
-		id,
-		procedure_template_milled_with_model_id
-	),
-	-- We create a unique index to allow for foreign keys checking that there exist a `procedure_template_milled_container_model`
-	-- for the current `procedure_template`.
-	UNIQUE (
-		id,
-		procedure_template_milled_container_model_id
-	)
-);
-CREATE OR REPLACE FUNCTION ball_mill_procedure_templates_rptam_insert_fn() RETURNS TRIGGER AS $$
-BEGIN
-	INSERT INTO reused_procedure_template_asset_models (procedure_template_id, procedure_template_asset_model_id) VALUES (NEW.id, NEW.procedure_template_bead_model_id) ON CONFLICT DO NOTHING;
-	INSERT INTO reused_procedure_template_asset_models (procedure_template_id, procedure_template_asset_model_id) VALUES (NEW.id, NEW.procedure_template_milled_with_model_id) ON CONFLICT DO NOTHING;
-	INSERT INTO reused_procedure_template_asset_models (procedure_template_id, procedure_template_asset_model_id) VALUES (NEW.id, NEW.procedure_template_milled_container_model_id) ON CONFLICT DO NOTHING;
-RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
+-- Migration: 012-ball-mill-procedures
+-- Purpose: Typed ball mill slots and execution records.
+-- APS placement
+-- `resources` of kind `'ownable'`
+-- +-- procedure_templates -- ball_mill_procedure_templates
+-- +-- procedures -- ball_mill_procedures
+-- Slot | Role | Meaning
+-- `bead` | `instrument` | The beads grind the contents.
+-- `milled_with` | `instrument` | The mill drives grinding.
+-- `milled_container` | `input` | The container remains after milling.
 
-CREATE TRIGGER ball_mill_procedure_templates_rptam_insert_trigger
-AFTER INSERT ON ball_mill_procedure_templates
-FOR EACH ROW EXECUTE FUNCTION ball_mill_procedure_templates_rptam_insert_fn();
-CREATE TABLE ball_mill_procedures (
-	id UUID PRIMARY KEY REFERENCES procedures(id) ON DELETE CASCADE,
-	ball_mill_procedure_template_id UUID NOT NULL REFERENCES ball_mill_procedure_templates(id),
-	-- The beads model used for the procedure.
-	bead_model_id UUID NOT NULL REFERENCES bead_models(id),
-	-- The procedure_id template asset model associated to the `bead_model`.
-	procedure_template_bead_model_id UUID NOT NULL REFERENCES procedure_template_asset_models(id),
-	-- The procedure_id asset associated to the `bead_model`.
-	procedure_bead_id UUID NOT NULL REFERENCES procedure_asset_models(id) ON DELETE CASCADE,
-	-- The device used for the ball mill procedure.
-	milled_with_model_id UUID NOT NULL REFERENCES ball_mill_machine_models(id),
-	-- The procedure_id template asset model associated to the `milled_with_model`.
-	procedure_template_milled_with_model_id UUID NOT NULL REFERENCES procedure_template_asset_models(id),
-	-- The procedure_id asset associated to the `milled_with_model`.
-	procedure_milled_with_id UUID NOT NULL REFERENCES procedure_asset_models(id) ON DELETE CASCADE,
-	-- The ball mill machine used for the procedure. This field is optional because the ball mill
-	-- machine might not have been recorded at the time of performing the procedure.
-	milled_with_id UUID REFERENCES ball_mill_machines(id),
-	-- The container that is being milled.
-	milled_container_id UUID NOT NULL REFERENCES volumetric_containers(id),
-	-- The container model that is being milled.
-	milled_container_model_id UUID NOT NULL REFERENCES volumetric_container_models(id),
-	-- The procedure_id template asset model associated to the `milled_container`.
-	procedure_template_milled_container_model_id UUID NOT NULL REFERENCES procedure_template_asset_models(id),
-	-- The procedure_id asset associated to the `milled_container`.
-	procedure_milled_container_id UUID NOT NULL REFERENCES procedure_asset_models(id) ON DELETE CASCADE,
-	-- We enforce that the extended `procedure` has indeed the same `procedure_template`, making
-	-- sure that the procedure_id is a ball mill procedure_id without the possibility of a mistake.
-	FOREIGN KEY (id, ball_mill_procedure_template_id) REFERENCES procedures(id, procedure_template_id),
-	-- The procedure_id template asset model describing the `bead_model` must be the same one
-	-- as the one in the procedure_id template.
-	FOREIGN KEY (
-		ball_mill_procedure_template_id,
-		procedure_template_bead_model_id
-	) REFERENCES ball_mill_procedure_templates(
-		id,
-		procedure_template_bead_model_id
-	),
-	-- The procedure_id template asset model describing the `milled_with_model` must be the same one
-	-- as the one in the procedure_id template.
-	FOREIGN KEY (
-		ball_mill_procedure_template_id,
-		procedure_template_milled_with_model_id
-	) REFERENCES ball_mill_procedure_templates(
-		id,
-		procedure_template_milled_with_model_id
-	),
-	-- The procedure_id template asset model describing the `milled_container_model` must be the same one
-	-- as the one in the procedure_id template.
-	FOREIGN KEY (
-		ball_mill_procedure_template_id,
-		procedure_template_milled_container_model_id
-	) REFERENCES ball_mill_procedure_templates(
-		id,
-		procedure_template_milled_container_model_id
-	),
-	-- We enforce that the procedure_id template asset model reported in the procedure_id is indeed
-	-- the same one associated to the procedure_id asset for the asset model `bead_model`.
-	FOREIGN KEY (procedure_bead_id, procedure_template_bead_model_id) REFERENCES procedure_asset_models(id, procedure_template_asset_model_id),
-	-- We enforce that the procedure_id template asset model reported in the procedure_id is indeed
-	-- the same one associated to the procedure_id asset for the asset model `milled_with_model`.
-	FOREIGN KEY (
-		procedure_milled_with_id,
-		procedure_template_milled_with_model_id
-	) REFERENCES procedure_asset_models(id, procedure_template_asset_model_id),
-	-- We enforce that the procedure_id template asset model reported in the procedure_id is indeed
-	-- the same one associated to the procedure_id asset for the asset model `milled_container_model`.
-	FOREIGN KEY (
-		procedure_milled_container_id,
-		procedure_template_milled_container_model_id
-	) REFERENCES procedure_asset_models(id, procedure_template_asset_model_id),
-	-- We enforce that the `procedure_milled_container` procedure_id asset is indeed associated to the `milled_container_model`.
-	FOREIGN KEY (
-		procedure_milled_container_id,
-		milled_container_model_id
-	) REFERENCES procedure_asset_models(id, asset_model_id),
-	-- We enforce that the `procedure_milled_with` procedure_id asset is indeed associated to the `milled_with_model`.
-	FOREIGN KEY (procedure_milled_with_id, milled_with_model_id) REFERENCES procedure_asset_models(id, asset_model_id),
-	-- We enforce that the `procedure_milled_with` procedure_id asset is indeed associated to the `milled_with`.
-	FOREIGN KEY (milled_with_id, milled_with_model_id) REFERENCES assets(id, model_id),
-	-- We enforce that the `procedure_bead_id` procedure_id asset is indeed associated to the `bead_model`.
-	FOREIGN KEY (procedure_bead_id, bead_model_id) REFERENCES procedure_asset_models(id, asset_model_id),
-	-- We enforce that the `procedure_milled_container` procedure_id asset is indeed associated to the `milled_container`.
-	FOREIGN KEY (milled_container_id, milled_container_model_id) REFERENCES assets(id, model_id),
-	-- We check that the `milled_with` is indeed a ball mill machine that can hold the `milled_container_model`.
-	FOREIGN KEY (milled_with_model_id, milled_container_model_id) REFERENCES asset_compatibility_rules(left_asset_model_id, right_asset_model_id),
-	-- We check that the `milled_with` is indeed a ball mill machine that can use the `bead_model`.
-	FOREIGN KEY (milled_with_model_id, bead_model_id) REFERENCES asset_compatibility_rules(left_asset_model_id, right_asset_model_id),
-	-- We check that the `bead_model` is indeed a beads model that can be used with the `milled_container_model`.
-	FOREIGN KEY (bead_model_id, milled_container_model_id) REFERENCES asset_compatibility_rules(left_asset_model_id, right_asset_model_id)
+-- Typed slots and parameters for ball mill.
+CREATE TABLE ball_mill_procedure_templates (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
+    -- Identity shared with the parent template.
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
+    -- Organization containing the parent resource.
+    organization_id UUID NOT NULL,
+    -- Namespace of `bead_slot_id`.
+    bead_slot_namespace_id UUID NOT NULL,
+    -- Slot declaring the `bead` assets.
+    bead_slot_id UUID NOT NULL,
+    -- Namespace of `bead_model_id`.
+    bead_model_namespace_id UUID NOT NULL,
+    -- Admissible model for the `bead` slot.
+    bead_model_id UUID NOT NULL,
+    FOREIGN KEY (bead_model_namespace_id, bead_model_id) REFERENCES bead_models (namespace_id, id),
+    -- Required role of the `bead` slot.
+    bead_slot_role_id TEXT GENERATED ALWAYS AS ('instrument') STORED NOT NULL,
+    -- Namespace of `milled_with_slot_id`.
+    milled_with_slot_namespace_id UUID NOT NULL,
+    -- Slot declaring the `milled_with` assets.
+    milled_with_slot_id UUID NOT NULL,
+    -- Namespace of `milled_with_model_id`.
+    milled_with_model_namespace_id UUID NOT NULL,
+    -- Admissible model for the `milled_with` slot.
+    milled_with_model_id UUID NOT NULL,
+    FOREIGN KEY (milled_with_model_namespace_id, milled_with_model_id) REFERENCES ball_mill_machine_models (namespace_id, id),
+    -- Required role of the `milled_with` slot.
+    milled_with_slot_role_id TEXT GENERATED ALWAYS AS ('instrument') STORED NOT NULL,
+    -- Namespace of `milled_container_slot_id`.
+    milled_container_slot_namespace_id UUID NOT NULL,
+    -- Slot declaring the `milled_container` assets.
+    milled_container_slot_id UUID NOT NULL,
+    -- Namespace of `milled_container_model_id`.
+    milled_container_model_namespace_id UUID NOT NULL,
+    -- Admissible model for the `milled_container` slot.
+    milled_container_model_id UUID NOT NULL,
+    FOREIGN KEY (milled_container_model_namespace_id, milled_container_model_id) REFERENCES volumetric_container_models (namespace_id, id),
+    -- Required role of the `milled_container` slot.
+    milled_container_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
+    -- Target temperature in kelvin.
+    temperature_k DOUBLE PRECISION NOT NULL DEFAULT 293.15 CHECK (temperature_k > 0.0 AND temperature_k < 'Infinity'::double precision),
+    -- Allowed temperature deviation as a percentage of the target.
+    temperature_tolerance_percentage DOUBLE PRECISION NOT NULL DEFAULT 1.0 CHECK ( temperature_tolerance_percentage > 0.0 AND temperature_tolerance_percentage <= 100.0 ),
+    -- Treatment duration in seconds.
+    duration_s DOUBLE PRECISION NOT NULL DEFAULT 150.0 CHECK ( duration_s <= 900.0 AND duration_s >= 30.0 ),
+    -- Allowed duration deviation as a percentage of the target.
+    duration_tolerance_percentage DOUBLE PRECISION NOT NULL DEFAULT 5.0 CHECK (duration_tolerance_percentage > 0.0 AND duration_tolerance_percentage <= 100.0),
+    -- Oscillation frequency in hertz.
+    frequency_hz DOUBLE PRECISION NOT NULL DEFAULT 25.0 CHECK ( frequency_hz <= 50.0 AND frequency_hz >= 15.0 ),
+    -- Allowed frequency deviation as a percentage of the target.
+    frequency_hz_tolerance_percentage DOUBLE PRECISION NOT NULL DEFAULT 5.0 CHECK (frequency_hz_tolerance_percentage > 0.0 AND frequency_hz_tolerance_percentage <= 100.0),
+    -- Number of grinding beads.
+    bead_count SMALLINT NOT NULL DEFAULT 3 CHECK (bead_count > 0),
+    FOREIGN KEY (bead_slot_namespace_id, bead_slot_id, namespace_id, id, bead_model_namespace_id, bead_model_id, bead_slot_role_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (milled_with_slot_namespace_id, milled_with_slot_id, namespace_id, id, milled_with_model_namespace_id, milled_with_model_id, milled_with_slot_role_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (milled_container_slot_namespace_id, milled_container_slot_id, namespace_id, id, milled_container_model_namespace_id, milled_container_model_id, milled_container_slot_role_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
+    -- Archive state inherited from this resource.
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    -- Archive state of the row named by `bead_model_id`.
+    bead_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
+    -- Archive state of the row named by `milled_with_model_id`.
+    milled_with_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
+    -- Archive state of the row named by `milled_container_model_id`.
+    milled_container_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
+    UNIQUE (namespace_id, id, archived),
+    FOREIGN KEY (bead_model_namespace_id, bead_model_id, bead_model_archived) REFERENCES bead_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (milled_with_model_namespace_id, milled_with_model_id, milled_with_model_archived) REFERENCES ball_mill_machine_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (milled_container_model_namespace_id, milled_container_model_id, milled_container_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+CREATE INDEX ON ball_mill_procedure_templates (bead_model_namespace_id, bead_model_id);
+CREATE INDEX ON ball_mill_procedure_templates (milled_container_model_namespace_id, milled_container_model_id);
+CREATE INDEX ON ball_mill_procedure_templates (milled_with_model_namespace_id, milled_with_model_id);
+INSERT INTO table_names (id) VALUES ('ball_mill_procedure_templates');
+INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
+    SELECT 'ball_mill_procedure_templates'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
+    UNION SELECT 'ball_mill_procedure_templates', 'ball_mill_procedure_templates';
+CREATE TRIGGER ball_mill_procedure_templates_guard AFTER INSERT ON ball_mill_procedure_templates
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
+CREATE TRIGGER ball_mill_procedure_templates_guard_update AFTER UPDATE OF namespace_id, id, bead_slot_namespace_id, bead_slot_id, bead_model_namespace_id, bead_model_id, bead_slot_role_id, milled_with_slot_namespace_id, milled_with_slot_id, milled_with_model_namespace_id, milled_with_model_id, milled_with_slot_role_id, milled_container_slot_namespace_id, milled_container_slot_id, milled_container_model_namespace_id, milled_container_model_id, milled_container_slot_role_id, temperature_k, temperature_tolerance_percentage, duration_s, duration_tolerance_percentage, frequency_hz, frequency_hz_tolerance_percentage, bead_count ON ball_mill_procedure_templates
+    FOR EACH ROW WHEN ((OLD.namespace_id, OLD.id) IS DISTINCT FROM (NEW.namespace_id, NEW.id)
+        OR (OLD.bead_slot_namespace_id, OLD.bead_slot_id) IS DISTINCT FROM (NEW.bead_slot_namespace_id, NEW.bead_slot_id)
+        OR (OLD.bead_model_namespace_id, OLD.bead_model_id) IS DISTINCT FROM (NEW.bead_model_namespace_id, NEW.bead_model_id)
+        OR OLD.bead_slot_role_id IS DISTINCT FROM NEW.bead_slot_role_id
+        OR (OLD.milled_with_slot_namespace_id, OLD.milled_with_slot_id) IS DISTINCT FROM (NEW.milled_with_slot_namespace_id, NEW.milled_with_slot_id)
+        OR (OLD.milled_with_model_namespace_id, OLD.milled_with_model_id) IS DISTINCT FROM (NEW.milled_with_model_namespace_id, NEW.milled_with_model_id)
+        OR OLD.milled_with_slot_role_id IS DISTINCT FROM NEW.milled_with_slot_role_id
+        OR (OLD.milled_container_slot_namespace_id, OLD.milled_container_slot_id) IS DISTINCT FROM (NEW.milled_container_slot_namespace_id, NEW.milled_container_slot_id)
+        OR (OLD.milled_container_model_namespace_id, OLD.milled_container_model_id) IS DISTINCT FROM (NEW.milled_container_model_namespace_id, NEW.milled_container_model_id)
+        OR OLD.milled_container_slot_role_id IS DISTINCT FROM NEW.milled_container_slot_role_id
+        OR OLD.temperature_k IS DISTINCT FROM NEW.temperature_k
+        OR OLD.temperature_tolerance_percentage IS DISTINCT FROM NEW.temperature_tolerance_percentage
+        OR OLD.duration_s IS DISTINCT FROM NEW.duration_s
+        OR OLD.duration_tolerance_percentage IS DISTINCT FROM NEW.duration_tolerance_percentage
+        OR OLD.frequency_hz IS DISTINCT FROM NEW.frequency_hz
+        OR OLD.frequency_hz_tolerance_percentage IS DISTINCT FROM NEW.frequency_hz_tolerance_percentage
+        OR OLD.bead_count IS DISTINCT FROM NEW.bead_count) EXECUTE FUNCTION guard_procedure_template_subtype();
+CREATE TRIGGER ball_mill_procedure_templates_delete_guard BEFORE DELETE ON ball_mill_procedure_templates
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
+
+CREATE FUNCTION require_ball_mill_procedure_templates_row() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
+    row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_templates root
+        JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
+        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'ball_mill_procedure_templates'::public.table_kind
+    ) AND NOT EXISTS (SELECT 1 FROM public.ball_mill_procedure_templates row WHERE (row.namespace_id, row.id) = (row_namespace_id, row_id)) THEN
+        RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'ball_mill_procedure_templates'
+            USING ERRCODE = 'foreign_key_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION require_ball_mill_procedure_templates_row() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION require_ball_mill_procedure_templates_row() FROM PUBLIC;
+CREATE CONSTRAINT TRIGGER ball_mill_procedure_templates_row AFTER INSERT ON procedure_templates
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'ball_mill_procedure_templates')
+    EXECUTE FUNCTION require_ball_mill_procedure_templates_row();
+CREATE CONSTRAINT TRIGGER ball_mill_procedure_templates_kept AFTER DELETE ON ball_mill_procedure_templates
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_ball_mill_procedure_templates_row();
+
+REVOKE ALL ON ball_mill_procedure_templates FROM PUBLIC, app, identity_writer;
+GRANT SELECT, INSERT, UPDATE (temperature_k, temperature_tolerance_percentage, duration_s, duration_tolerance_percentage, frequency_hz, frequency_hz_tolerance_percentage, bead_count) ON ball_mill_procedure_templates TO app;
+ALTER TABLE ball_mill_procedure_templates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ball_mill_procedure_templates FORCE ROW LEVEL SECURITY;
+CREATE POLICY ball_mill_procedure_templates_select ON ball_mill_procedure_templates FOR SELECT TO app
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+CREATE POLICY ball_mill_procedure_templates_insert ON ball_mill_procedure_templates FOR INSERT TO app
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (bead_model_namespace_id, bead_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (milled_with_model_namespace_id, milled_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (milled_container_model_namespace_id, milled_container_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+CREATE POLICY ball_mill_procedure_templates_update ON ball_mill_procedure_templates FOR UPDATE TO app
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+CREATE POLICY ball_mill_procedure_templates_archived_insert ON ball_mill_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT archived AND NOT bead_model_archived AND NOT milled_with_model_archived AND NOT milled_container_model_archived);
+CREATE POLICY ball_mill_procedure_templates_archived_update ON ball_mill_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
+    USING (NOT archived) WITH CHECK (NOT archived);
+CREATE POLICY ball_mill_procedure_templates_blocked_select ON ball_mill_procedure_templates AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY ball_mill_procedure_templates_blocked_insert ON ball_mill_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY ball_mill_procedure_templates_blocked_update ON ball_mill_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+-- Recorded execution of a ball mill template.
+CREATE TABLE ball_mill_procedures (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
+    -- Identity shared with the parent procedure.
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES procedures (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
+    -- Organization containing the parent resource.
+    organization_id UUID NOT NULL,
+    -- Namespace of `ball_mill_procedure_template_id`.
+    ball_mill_procedure_template_namespace_id UUID NOT NULL,
+    -- Typed template executed by this procedure.
+    ball_mill_procedure_template_id UUID NOT NULL,
+    FOREIGN KEY (ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id) REFERENCES ball_mill_procedure_templates (namespace_id, id),
+    -- Execution status copied from the parent procedure.
+    status_id TEXT NOT NULL DEFAULT 'planned',
+    -- Measured temperature k.
+    temperature_k DOUBLE PRECISION CHECK (temperature_k > 0.0 AND temperature_k < 'Infinity'::double precision),
+    CHECK (status_id <> 'completed' OR temperature_k IS NOT NULL),
+    -- Measured frequency hz.
+    frequency_hz DOUBLE PRECISION CHECK (frequency_hz >= 0.0 AND frequency_hz < 'Infinity'::double precision),
+    CHECK (status_id <> 'completed' OR frequency_hz IS NOT NULL),
+    FOREIGN KEY (namespace_id, id, ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id, status_id, organization_namespace_id, organization_id)
+        REFERENCES procedures (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) ON DELETE CASCADE
+        DEFERRABLE INITIALLY DEFERRED,
+    -- Archive state inherited from this resource.
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    -- Archive state of the row named by `ball_mill_procedure_template_id`.
+    ball_mill_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
+    FOREIGN KEY (ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id, ball_mill_procedure_template_archived) REFERENCES ball_mill_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
+);
+CREATE INDEX ON ball_mill_procedures (ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id);
+INSERT INTO table_names (id) VALUES ('ball_mill_procedures');
+UPDATE table_names SET instance_table_name_id = 'ball_mill_procedures'
+    WHERE id = 'ball_mill_procedure_templates';
+INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
+    SELECT 'ball_mill_procedures'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedures'
+    UNION SELECT 'ball_mill_procedures', 'ball_mill_procedures';
+CREATE TRIGGER ball_mill_procedures_guard AFTER INSERT ON ball_mill_procedures
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
+CREATE TRIGGER ball_mill_procedures_guard_update AFTER UPDATE OF namespace_id, id, ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id, status_id, temperature_k, frequency_hz ON ball_mill_procedures
+    FOR EACH ROW WHEN ((OLD.namespace_id, OLD.id) IS DISTINCT FROM (NEW.namespace_id, NEW.id)
+        OR (OLD.ball_mill_procedure_template_namespace_id, OLD.ball_mill_procedure_template_id) IS DISTINCT FROM (NEW.ball_mill_procedure_template_namespace_id, NEW.ball_mill_procedure_template_id)
+        OR OLD.status_id IS DISTINCT FROM NEW.status_id
+        OR OLD.temperature_k IS DISTINCT FROM NEW.temperature_k
+        OR OLD.frequency_hz IS DISTINCT FROM NEW.frequency_hz) EXECUTE FUNCTION guard_procedure_subtype();
+CREATE TRIGGER ball_mill_procedures_delete_guard BEFORE DELETE ON ball_mill_procedures
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
+
+-- Writes a procedure's new status into its `ball_mill_procedures` row, whose deferred
+-- foreign key holds it equal to the procedure at commit.
+CREATE FUNCTION copy_ball_mill_procedures_status() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    UPDATE public.ball_mill_procedures SET status_id = NEW.status_id WHERE (namespace_id, id) = (NEW.namespace_id, NEW.id);
+    RETURN NULL;
+END;
+$$;
+REVOKE ALL ON ball_mill_procedures FROM PUBLIC, app, identity_writer;
+GRANT UPDATE (status_id) ON ball_mill_procedures TO aps_writer;
+ALTER FUNCTION copy_ball_mill_procedures_status() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION copy_ball_mill_procedures_status() FROM PUBLIC;
+CREATE TRIGGER procedures_status_copy_ball_mill_procedures AFTER UPDATE OF status_id ON procedures
+    FOR EACH ROW WHEN (OLD.status_id IS DISTINCT FROM NEW.status_id) EXECUTE FUNCTION copy_ball_mill_procedures_status();
+
+CREATE FUNCTION require_ball_mill_procedures_row() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
+    row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.procedures root
+        JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
+        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'ball_mill_procedures'::public.table_kind
+    ) AND NOT EXISTS (SELECT 1 FROM public.ball_mill_procedures row WHERE (row.namespace_id, row.id) = (row_namespace_id, row_id)) THEN
+        RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'ball_mill_procedures'
+            USING ERRCODE = 'foreign_key_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION require_ball_mill_procedures_row() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION require_ball_mill_procedures_row() FROM PUBLIC;
+CREATE CONSTRAINT TRIGGER ball_mill_procedures_row AFTER INSERT ON procedures
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'ball_mill_procedures')
+    EXECUTE FUNCTION require_ball_mill_procedures_row();
+CREATE CONSTRAINT TRIGGER ball_mill_procedures_kept AFTER DELETE ON ball_mill_procedures
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_ball_mill_procedures_row();
+
+CREATE FUNCTION initialize_ball_mill_procedures_status() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    parent_status TEXT;
+BEGIN
+    SELECT procedure.status_id INTO parent_status
+    FROM public.procedures procedure
+    WHERE (procedure.namespace_id, procedure.id) = (NEW.namespace_id, NEW.id)
+        AND (procedure.procedure_template_namespace_id, procedure.procedure_template_id) = (NEW.ball_mill_procedure_template_namespace_id, NEW.ball_mill_procedure_template_id)
+        AND (procedure.organization_namespace_id, procedure.organization_id) = (NEW.organization_namespace_id, NEW.organization_id);
+    IF FOUND THEN
+        NEW.status_id := parent_status;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION initialize_ball_mill_procedures_status() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION initialize_ball_mill_procedures_status() FROM PUBLIC;
+CREATE TRIGGER ball_mill_procedures_status_initialize BEFORE INSERT ON ball_mill_procedures
+    FOR EACH ROW EXECUTE FUNCTION initialize_ball_mill_procedures_status();
+
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id, temperature_k, frequency_hz, archived, ball_mill_procedure_template_archived), UPDATE (temperature_k, frequency_hz) ON ball_mill_procedures TO app;
+ALTER TABLE ball_mill_procedures ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ball_mill_procedures FORCE ROW LEVEL SECURITY;
+CREATE POLICY ball_mill_procedures_select ON ball_mill_procedures FOR SELECT TO app
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+CREATE POLICY ball_mill_procedures_insert ON ball_mill_procedures FOR INSERT TO app
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+CREATE POLICY ball_mill_procedures_archived_insert ON ball_mill_procedures AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT archived AND NOT ball_mill_procedure_template_archived);
+CREATE POLICY ball_mill_procedures_blocked_select ON ball_mill_procedures AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY ball_mill_procedures_blocked_insert ON ball_mill_procedures AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY ball_mill_procedures_blocked_update ON ball_mill_procedures AS RESTRICTIVE FOR UPDATE TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+-- Records every change in connetto's `audit_events`.
+CREATE TRIGGER ball_mill_procedure_templates_audit AFTER INSERT OR DELETE ON ball_mill_procedure_templates
+    FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+CREATE TRIGGER ball_mill_procedure_templates_update_audit AFTER UPDATE ON ball_mill_procedure_templates
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+CREATE TRIGGER ball_mill_procedures_audit AFTER INSERT OR DELETE ON ball_mill_procedures
+    FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+CREATE TRIGGER ball_mill_procedures_update_audit AFTER UPDATE ON ball_mill_procedures
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+CREATE POLICY ball_mill_procedures_update ON ball_mill_procedures FOR UPDATE TO app
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+CREATE POLICY ball_mill_procedures_archived_update ON ball_mill_procedures AS RESTRICTIVE FOR UPDATE TO app
+    USING (NOT archived) WITH CHECK (NOT archived);

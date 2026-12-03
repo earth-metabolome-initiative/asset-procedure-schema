@@ -7,6 +7,15 @@ use std::{
     process::ExitCode,
 };
 
+use sqlparser::{
+    ast::{
+        Expr, Ident, Insert, ObjectName, SetExpr, Statement, TableObject,
+        UserDefinedTypeRepresentation, Value,
+    },
+    dialect::PostgreSqlDialect,
+    parser::{Parser, ParserError},
+};
+
 /// Relative path to the device migrations root.
 const DEVICES_RELATIVE_PATH: &str = "sql/shared-schema/003-shared-assets/004-devices";
 /// Relative path to the shared-assets migration root.
@@ -115,6 +124,15 @@ fn lint_devices(root: &Path, options: DeviceLintOptions) -> Result<(), String> {
     let mut warnings = Vec::new();
 
     validate_incremental_prefixes(&migrations, &mut errors);
+    let mut catalog = TableCatalog::default();
+    for migration_path in load_up_sql_files_recursive(&root.join("sql"))? {
+        let sql = fs::read_to_string(&migration_path)
+            .map_err(|error| format!("Failed to read {}: {error}", migration_path.display()))?;
+        catalog
+            .collect(&sql)
+            .map_err(|error| format!("Failed to parse {}: {error}", migration_path.display()))?;
+    }
+    errors.extend(catalog.errors());
 
     for migration in &migrations {
         validate_migration(migration, &mut errors, &mut warnings, options)?;
@@ -278,7 +296,8 @@ fn validate_migration(
         .map_err(|error| format!("Failed to read {}: {error}", migration.up_sql_path.display()))?;
 
     let created_tables = extract_created_tables(&sql);
-    let registered_tables = extract_registered_tables(&sql);
+    let registered_tables = extract_registered_tables(&sql)
+        .map_err(|error| format!("Failed to parse {}: {error}", migration.up_sql_path.display()))?;
 
     if created_tables.is_empty() {
         return Ok(());
@@ -456,32 +475,140 @@ fn extract_created_tables(sql: &str) -> Vec<String> {
     tables
 }
 
-/// Extracts table ids registered in `table_names` inserts.
-fn extract_registered_tables(sql: &str) -> BTreeSet<String> {
-    let mut tables = BTreeSet::new();
+/// Catalog categories and their physical tables.
+#[derive(Default)]
+struct TableCatalog {
+    labels: BTreeSet<String>,
+    registrations: BTreeSet<String>,
+    tables: BTreeSet<String>,
+}
 
-    for line in sql.lines() {
-        let trimmed = line.trim_start();
-        if !trimmed.starts_with("INSERT INTO table_names") {
-            continue;
+impl TableCatalog {
+    /// Collects catalog declarations from one migration.
+    fn collect(&mut self, sql: &str) -> Result<(), ParserError> {
+        for statement in Parser::parse_sql(&PostgreSqlDialect {}, sql)? {
+            match statement {
+                Statement::CreateTable(table) => {
+                    if let Some(name) = public_name(&table.name) {
+                        self.tables.insert(if name.quote_style.is_some() {
+                            name.value.clone()
+                        } else {
+                            name.value.to_ascii_lowercase()
+                        });
+                    }
+                }
+                Statement::CreateType {
+                    name,
+                    representation: Some(UserDefinedTypeRepresentation::Enum { labels }),
+                } if public_name(&name).is_some_and(|name| identifier_is(name, "table_kind")) => {
+                    self.labels.extend(labels.into_iter().map(|label| label.value));
+                }
+                Statement::Insert(insert) => {
+                    collect_registrations(&insert, &mut self.registrations)?;
+                }
+                _ => {}
+            }
         }
-
-        let Some(values_start) = trimmed.find("VALUES ('") else {
-            continue;
-        };
-
-        let value_tail = &trimmed[(values_start + "VALUES ('".len())..];
-        let Some(value_end) = value_tail.find("')") else {
-            continue;
-        };
-
-        let table_name = &value_tail[..value_end];
-        if !table_name.is_empty() {
-            tables.insert(table_name.to_string());
-        }
+        Ok(())
     }
 
-    tables
+    /// Reports unmatched enum labels, registrations and tables.
+    fn errors(&self) -> Vec<String> {
+        let mut errors = Vec::new();
+        for label in self.registrations.difference(&self.labels) {
+            errors.push(format!("Registration '{label}' is missing from public.table_kind"));
+        }
+        for label in self.labels.difference(&self.registrations) {
+            errors
+                .push(format!("public.table_kind label '{label}' has no table_names registration"));
+        }
+        for label in self.registrations.difference(&self.tables) {
+            errors.push(format!("Registration '{label}' names no public CREATE TABLE"));
+        }
+        errors
+    }
+}
+
+/// Matches PostgreSQL identifiers with their quoting semantics.
+fn identifier_is(identifier: &Ident, expected: &str) -> bool {
+    if identifier.quote_style.is_some() {
+        identifier.value == expected
+    } else {
+        identifier.value.eq_ignore_ascii_case(expected)
+    }
+}
+
+/// Resolves an unqualified or explicitly public object name.
+fn public_name(name: &ObjectName) -> Option<&Ident> {
+    match name.0.as_slice() {
+        [name] => name.as_ident(),
+        [schema, name]
+            if schema.as_ident().is_some_and(|schema| identifier_is(schema, "public")) =>
+        {
+            name.as_ident()
+        }
+        _ => None,
+    }
+}
+
+/// Collects every literal category in a registry insert.
+fn collect_registrations(
+    insert: &Insert,
+    tables: &mut BTreeSet<String>,
+) -> Result<(), ParserError> {
+    let TableObject::TableName(name) = &insert.table else {
+        return Ok(());
+    };
+    if !public_name(name).is_some_and(|name| identifier_is(name, "table_names")) {
+        return Ok(());
+    }
+    let column = if insert.columns.is_empty() {
+        0
+    } else {
+        insert
+            .columns
+            .iter()
+            .position(|column| {
+                column.0.len() == 1
+                    && column.0[0].as_ident().is_some_and(|name| identifier_is(name, "id"))
+            })
+            .ok_or_else(|| {
+                ParserError::ParserError(
+                    "table_names registration requires an id column".to_string(),
+                )
+            })?
+    };
+    let Some(SetExpr::Values(values)) = insert.source.as_ref().map(|source| source.body.as_ref())
+    else {
+        return Err(ParserError::ParserError(
+            "table_names registration requires literal VALUES".to_string(),
+        ));
+    };
+    for row in &values.rows {
+        let Some(Expr::Value(value)) = row.get(column) else {
+            return Err(ParserError::ParserError(
+                "table_names registration requires a literal id".to_string(),
+            ));
+        };
+        let Value::SingleQuotedString(label) = &value.value else {
+            return Err(ParserError::ParserError(
+                "table_names registration requires a string id".to_string(),
+            ));
+        };
+        tables.insert(label.clone());
+    }
+    Ok(())
+}
+
+/// Extracts table ids registered in `table_names` inserts.
+fn extract_registered_tables(sql: &str) -> Result<BTreeSet<String>, ParserError> {
+    let mut tables = BTreeSet::new();
+    for statement in Parser::parse_sql(&PostgreSqlDialect {}, sql)? {
+        if let Statement::Insert(insert) = statement {
+            collect_registrations(&insert, &mut tables)?;
+        }
+    }
+    Ok(tables)
 }
 
 /// Validates documentation completeness for one shared-assets migration file.
@@ -491,20 +618,13 @@ fn validate_shared_assets_documentation(
     errors: &mut Vec<String>,
 ) {
     validate_required_doc_sections(migration_label, sql, errors);
-    validate_statement_comments(migration_label, sql, errors);
+    validate_table_comments(migration_label, sql, errors);
     validate_column_comments(migration_label, sql, errors);
 }
 
 /// Validates required top-level documentation sections and ASCII placement art.
 fn validate_required_doc_sections(migration_label: &str, sql: &str, errors: &mut Vec<String>) {
-    let required_markers = [
-        "Migration:",
-        "Purpose:",
-        "APS placement",
-        "Security context",
-        "SQL/RLS semantics",
-        "Zanzibar semantics",
-    ];
+    let required_markers = ["Migration:", "Purpose:", "APS placement"];
 
     for marker in required_markers {
         if !sql.contains(marker) {
@@ -523,20 +643,19 @@ fn validate_required_doc_sections(migration_label: &str, sql: &str, errors: &mut
     }
 }
 
-/// Validates that each top-level SQL statement has a preceding comment.
-fn validate_statement_comments(migration_label: &str, sql: &str, errors: &mut Vec<String>) {
+/// Validates that each `CREATE TABLE` has a preceding comment, which becomes
+/// the documentation of the generated table struct.
+fn validate_table_comments(migration_label: &str, sql: &str, errors: &mut Vec<String>) {
     let lines = sql.lines().collect::<Vec<_>>();
 
     for (index, line) in lines.iter().enumerate() {
-        let trimmed = line.trim_start();
-        if !is_supported_statement_start(trimmed) {
+        let Some(table_name) = parse_create_table_name(line.trim_start()) else {
             continue;
-        }
+        };
 
         if !has_preceding_comment(&lines, index) {
             errors.push(format!(
-                "[{}] SQL statement '{}' is missing a preceding '--' comment",
-                migration_label, trimmed
+                "[{migration_label}] table '{table_name}' is missing a preceding '--' comment"
             ));
         }
     }
@@ -578,24 +697,6 @@ fn validate_column_comments(migration_label: &str, sql: &str, errors: &mut Vec<S
             ));
         }
     }
-}
-
-/// Returns true when the line starts one of the supported statement forms.
-fn is_supported_statement_start(trimmed_line: &str) -> bool {
-    [
-        "CREATE TABLE ",
-        "INSERT INTO ",
-        "ALTER TABLE ",
-        "CREATE UNIQUE INDEX ",
-        "CREATE INDEX ",
-        "CREATE POLICY ",
-        "CREATE OR REPLACE ",
-        "DROP TABLE ",
-        "UPDATE ",
-        "DELETE FROM ",
-    ]
-    .iter()
-    .any(|prefix| trimmed_line.starts_with(prefix))
 }
 
 /// Returns true when a table definition line terminates `CREATE TABLE (...)`.
@@ -877,10 +978,78 @@ INSERT INTO table_names (id) VALUES ('camera_models') ON CONFLICT DO NOTHING;
 "#;
 
         let created = extract_created_tables(sql);
-        let registered = extract_registered_tables(sql);
+        let registered = extract_registered_tables(sql).unwrap();
 
         assert_eq!(created, vec!["camera_models"]);
         assert!(registered.contains("camera_models"));
+    }
+
+    #[test]
+    fn catalog_rejects_registration_missing_enum_label() {
+        let mut catalog = TableCatalog::default();
+        catalog
+            .collect(
+                "CREATE TYPE public.table_kind AS ENUM ('cameras');
+             CREATE TABLE cameras (id UUID);
+             CREATE TABLE lenses (id UUID);
+             INSERT INTO table_names (id) VALUES ('cameras'), ('lenses');",
+            )
+            .unwrap();
+        assert_eq!(
+            catalog.errors(),
+            vec!["Registration 'lenses' is missing from public.table_kind"]
+        );
+    }
+
+    #[test]
+    fn catalog_rejects_enum_label_without_registration() {
+        let mut catalog = TableCatalog::default();
+        catalog
+            .collect(
+                "CREATE TYPE public.table_kind AS ENUM ('cameras', 'lenses');
+             CREATE TABLE cameras (id UUID);
+             CREATE TABLE lenses (id UUID);
+             INSERT INTO table_names (id) VALUES ('cameras');",
+            )
+            .unwrap();
+        assert_eq!(
+            catalog.errors(),
+            vec!["public.table_kind label 'lenses' has no table_names registration"]
+        );
+    }
+
+    #[test]
+    fn catalog_rejects_registration_without_public_table() {
+        let mut catalog = TableCatalog::default();
+        catalog
+            .collect(
+                "CREATE TYPE public.table_kind AS ENUM ('cameras', 'lenses');
+             CREATE TABLE cameras (id UUID);
+             CREATE TABLE other.lenses (id UUID);
+             INSERT INTO table_names (id) VALUES ('cameras'), ('lenses');",
+            )
+            .unwrap();
+        assert_eq!(catalog.errors(), vec!["Registration 'lenses' names no public CREATE TABLE"]);
+    }
+
+    #[test]
+    fn catalog_collects_every_registration_across_migrations() {
+        let mut catalog = TableCatalog::default();
+        catalog.collect("CREATE TYPE public.table_kind AS ENUM ('cameras', 'lenses');").unwrap();
+        let sql = r#"
+            create table public."cameras" (id UUID);
+            CREATE TABLE lenses (id UUID);
+            -- INSERT INTO table_names (id) VALUES ('ignored');
+            insert into public."table_names" (instance_table_name_id, "id")
+            values (NULL, 'cameras'), ('cameras', 'lenses')
+            ON CONFLICT DO NOTHING;
+        "#;
+        catalog.collect(sql).unwrap();
+        assert!(catalog.errors().is_empty());
+        assert_eq!(
+            extract_registered_tables(sql).unwrap(),
+            BTreeSet::from(["cameras".to_string(), "lenses".to_string()])
+        );
     }
 
     #[test]
@@ -936,11 +1105,8 @@ INSERT INTO table_names (id) VALUES ('camera_models') ON CONFLICT DO NOTHING;
 -- Purpose:
 --   Example purpose.
 -- APS placement:
---   entities
---     +-- ownables
--- Security context:
--- SQL/RLS semantics:
--- Zanzibar semantics:
+--   ownables
+--     +-- examples
 -- Creates example table.
 CREATE TABLE examples (
     -- Stable identifier.
@@ -963,22 +1129,19 @@ INSERT INTO table_names (id) VALUES ('examples') ON CONFLICT DO NOTHING;
 -- Migration: Shared Assets / Example
 -- Purpose:
 --   Example purpose.
--- APS placement:
+INSERT INTO table_names (id) VALUES ('examples');
 CREATE TABLE examples (
     id UUID PRIMARY KEY
 );
-INSERT INTO table_names (id) VALUES ('examples') ON CONFLICT DO NOTHING;
 "#;
 
         let mut errors = Vec::new();
         validate_shared_assets_documentation("example/up.sql", sql, &mut errors);
 
         assert!(!errors.is_empty());
-        assert!(errors.iter().any(|error| error.contains("Security context")));
+        assert!(errors.iter().any(|error| error.contains("APS placement")));
         assert!(errors.iter().any(|error| error.contains("ASCII placement diagram")));
-        assert!(
-            errors.iter().any(|error| error.contains("SQL statement 'INSERT INTO table_names"))
-        );
+        assert!(errors.iter().any(|error| error.contains("table 'examples' is missing")));
         assert!(errors.iter().any(|error| error.contains("column line 'id UUID PRIMARY KEY'")));
     }
 

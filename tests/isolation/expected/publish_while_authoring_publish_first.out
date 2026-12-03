@@ -1,0 +1,17 @@
+Parsed test spec with 3 sessions
+
+starting permutation: second_begin second_write first_begin first_write second_finish first_finish invariant
+step second_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step second_write: UPDATE procedure_templates SET state_id = 'published' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'c0000000-0000-7000-8000-000000000001'; SET CONSTRAINTS ALL IMMEDIATE;
+step first_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step first_write: INSERT INTO procedure_template_slots (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id, name, asset_model_namespace_id, asset_model_id, role_id, minimum_count, maximum_count) VALUES ('30000000-0000-7000-8000-000000000001', 'd0000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'c0000000-0000-7000-8000-000000000001', 'intermediate sample', '30000000-0000-7000-8000-000000000001', 'a0000000-0000-7000-8000-000000000001', 'intermediate', 1, 1); SET CONSTRAINTS ALL IMMEDIATE; <waiting ...>
+step second_finish: COMMIT;
+step first_write: <... completed>
+ERROR:  procedure template c0000000-0000-7000-8000-000000000001 is not a draft, so its definition cannot change
+step first_finish: COMMIT;
+step invariant: SELECT template.state_id, count(slot.id) AS slots FROM procedure_templates template JOIN procedure_template_slots slot ON (slot.procedure_template_namespace_id, slot.procedure_template_id) = (template.namespace_id, template.id) WHERE template.namespace_id = '30000000-0000-7000-8000-000000000001' AND template.id = 'c0000000-0000-7000-8000-000000000001' GROUP BY template.state_id;
+state_id |slots
+---------+-----
+published|    1
+(1 row)
+

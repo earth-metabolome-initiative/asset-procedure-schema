@@ -4,23 +4,42 @@ version = "0.1.0"
 edition.workspace = true
 
 [dependencies]
-pg2sqlite = { git = "https://github.com/LucaCappelletti94/pg2sqlite", branch = "main" }
-aps-users.workspace = true
-diesel-builders.workspace = true
-aps-asset_models.workspace = true
-aps-container_models.workspace = true
-aps-physical_asset_models.workspace = true
-aps-ownables.workspace = true
-aps-namespaces.workspace = true
-aps-namespaced_ownables.workspace = true
+pg2sqlite = { git = "https://github.com/connetto-rs/pg2sqlite", rev = "eb4c8c1b7de2df30b2b68dccedbee9e6278f6fd4", default-features = false, features = [
+  "std",
+  "diesel",
+  "sqlitegis",
+] }
+connetto-schema-lint = { git = "https://github.com/connetto-rs/connetto-schema", rev = "109573b446876463bf9cbb1b7564242b81a3238f" }
+sqlitegis = { workspace = true, features = ["diesel-sqlite", "bundled-sqlite"] }
+serde.workspace = true
+serde_json.workspace = true
 rosetta-uuid.workspace = true
-aps-traits.workspace = true
-aps-procedure_templates.workspace = true
+diesel-builders.workspace = true
 diesel = { workspace = true, features = [
   "sqlite",
   "returning_clauses_for_sqlite_3_35",
-  "extras",
 ] }
+aps-organizations.workspace = true
+aps-resources.workspace = true
+aps-public-table_kind.workspace = true
+aps-authz-membership_state.workspace = true
+aps-authz-resource_kind.workspace = true
+aps-authz-role.workspace = true
+aps-traits.workspace = true
+
+[dev-dependencies]
+aps = { path = "../../aps/aps" }
+procedure-like.workspace = true
+rosetta-utc.workspace = true
+
+[features]
+# The PostgreSQL connection the `postgres` test writes the fixtures through,
+# against the database `tests/run.sh` prepares.
+postgres = ["diesel/postgres"]
+
+[[test]]
+name = "postgres"
+required-features = ["postgres"]
 
 [lints]
 workspace = true

@@ -1,65 +1,232 @@
-CREATE TABLE disposal_procedure_templates (
-	id UUID PRIMARY KEY REFERENCES procedure_templates(id) ON DELETE CASCADE,
-	-- The disposed asset asset model being disposed of.
-	disposed_asset_model_id UUID NOT NULL REFERENCES physical_asset_models(id),
-	-- The associated procedure_id asset model for the disposed asset.
-	procedure_template_disposed_asset_model_id UUID NOT NULL REFERENCES procedure_template_asset_models(id),
-	-- The disposed asset model must match the procedure_id template of the procedure.
-	FOREIGN KEY (
-		procedure_template_disposed_asset_model_id,
-		disposed_asset_model_id
-	) REFERENCES procedure_template_asset_models(id, asset_model_id),
-	FOREIGN KEY (
-		id,
-		procedure_template_disposed_asset_model_id
-	) REFERENCES reused_procedure_template_asset_models(procedure_template_id, procedure_template_asset_model_id),
-	-- We create a unique index to allow for foreign keys checking that there exist a `procedure_template_disposed_asset_model`
-	-- for the current `procedure_template`.
-	UNIQUE (
-		id,
-		procedure_template_disposed_asset_model_id
-	)
-);
-CREATE OR REPLACE FUNCTION disposal_procedure_templates_rptam_insert_fn() RETURNS TRIGGER AS $$
-BEGIN
-	INSERT INTO reused_procedure_template_asset_models (procedure_template_id, procedure_template_asset_model_id) VALUES (NEW.id, NEW.procedure_template_disposed_asset_model_id) ON CONFLICT DO NOTHING;
-RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
+-- Migration: 004-disposal-procedures
+-- Purpose: Typed disposal slots and execution records.
+-- APS placement
+-- `resources` of kind `'ownable'`
+-- +-- procedure_templates -- disposal_procedure_templates
+-- +-- procedures -- disposal_procedures
+-- Slot | Role | Meaning
+-- `disposed_asset` | `consumed` | Disposal removes the asset from inventory.
 
-CREATE TRIGGER disposal_procedure_templates_rptam_insert_trigger
-AFTER INSERT ON disposal_procedure_templates
-FOR EACH ROW EXECUTE FUNCTION disposal_procedure_templates_rptam_insert_fn();
-CREATE TABLE disposal_procedures (
-	id UUID PRIMARY KEY REFERENCES procedures(id) ON DELETE CASCADE,
-	-- The model of the procedure.
-	disposal_procedure_template_id UUID NOT NULL REFERENCES disposal_procedure_templates(id) ON DELETE CASCADE,
-	-- The disposed asset is the one that is being disposed_asset_id of.
-	disposed_asset_id UUID REFERENCES physical_assets(id),
-	-- The model of the disposed asset.
-	disposed_asset_model_id UUID NOT NULL REFERENCES physical_asset_models(id),
-	-- The procedure_id template asset model associated to the `disposed_asset`.
-	procedure_template_disposed_asset_model_id UUID NOT NULL REFERENCES procedure_template_asset_models(id),
-	-- The procedure_id asset associated to the `disposed_asset`.
-	procedure_disposed_asset_id UUID NOT NULL REFERENCES procedure_asset_models(id) ON DELETE CASCADE,
-	-- We ensure that the parent_id table's procedure_template_id is indeed a disposal_procedure_template.
-	FOREIGN KEY (id, disposal_procedure_template_id) REFERENCES procedures(id, procedure_template_id),
-	-- The procedure_id template asset model describing the `disposed_asset` must be the same one
-	-- as the one in the procedure_id template.
-	FOREIGN KEY (
-		disposal_procedure_template_id,
-		procedure_template_disposed_asset_model_id
-	) REFERENCES disposal_procedure_templates(
-		id,
-		procedure_template_disposed_asset_model_id
-	),
-	-- We enforce that the `procedure_disposed_asset` is associated with the `procedure_template_disposed_asset_model`.
-	FOREIGN KEY (
-		procedure_disposed_asset_id,
-		procedure_template_disposed_asset_model_id
-	) REFERENCES procedure_asset_models(id, procedure_template_asset_model_id),
-	-- We enforce that the `procedure_disposed_asset` is associated with the `disposed_asset_model`.
-	FOREIGN KEY (procedure_disposed_asset_id, disposed_asset_model_id) REFERENCES procedure_asset_models(id, asset_model_id),
-	-- We enforce that the `procedure_disposed_asset` is associated with the `disposed_asset`.
-	FOREIGN KEY (disposed_asset_id, disposed_asset_model_id) REFERENCES assets(id, model_id)
+-- Typed slots and parameters for disposal.
+CREATE TABLE disposal_procedure_templates (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
+    -- Identity shared with the parent template.
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
+    -- Organization containing the parent resource.
+    organization_id UUID NOT NULL,
+    -- Namespace of `disposed_asset_slot_id`.
+    disposed_asset_slot_namespace_id UUID NOT NULL,
+    -- Slot declaring the `disposed_asset` assets.
+    disposed_asset_slot_id UUID NOT NULL,
+    -- Namespace of `disposed_asset_model_id`.
+    disposed_asset_model_namespace_id UUID NOT NULL,
+    -- Admissible model for the `disposed_asset` slot.
+    disposed_asset_model_id UUID NOT NULL,
+    FOREIGN KEY (disposed_asset_model_namespace_id, disposed_asset_model_id) REFERENCES physical_asset_models (namespace_id, id),
+    -- Required role of the `disposed_asset` slot.
+    disposed_asset_slot_role_id TEXT GENERATED ALWAYS AS ('consumed') STORED NOT NULL,
+    FOREIGN KEY (disposed_asset_slot_namespace_id, disposed_asset_slot_id, namespace_id, id, disposed_asset_model_namespace_id, disposed_asset_model_id, disposed_asset_slot_role_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
+    -- Archive state inherited from this resource.
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    -- Archive state of the row named by `disposed_asset_model_id`.
+    disposed_asset_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
+    UNIQUE (namespace_id, id, archived),
+    FOREIGN KEY (disposed_asset_model_namespace_id, disposed_asset_model_id, disposed_asset_model_archived) REFERENCES physical_asset_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+CREATE INDEX ON disposal_procedure_templates (disposed_asset_model_namespace_id, disposed_asset_model_id);
+INSERT INTO table_names (id) VALUES ('disposal_procedure_templates');
+INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
+    SELECT 'disposal_procedure_templates'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
+    UNION SELECT 'disposal_procedure_templates', 'disposal_procedure_templates';
+CREATE TRIGGER disposal_procedure_templates_guard AFTER INSERT ON disposal_procedure_templates
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
+CREATE TRIGGER disposal_procedure_templates_guard_update AFTER UPDATE OF namespace_id, id, disposed_asset_slot_namespace_id, disposed_asset_slot_id, disposed_asset_model_namespace_id, disposed_asset_model_id, disposed_asset_slot_role_id ON disposal_procedure_templates
+    FOR EACH ROW WHEN (OLD.namespace_id IS DISTINCT FROM NEW.namespace_id
+        OR OLD.id IS DISTINCT FROM NEW.id
+        OR OLD.disposed_asset_slot_namespace_id IS DISTINCT FROM NEW.disposed_asset_slot_namespace_id
+        OR OLD.disposed_asset_slot_id IS DISTINCT FROM NEW.disposed_asset_slot_id
+        OR OLD.disposed_asset_model_namespace_id IS DISTINCT FROM NEW.disposed_asset_model_namespace_id
+        OR OLD.disposed_asset_model_id IS DISTINCT FROM NEW.disposed_asset_model_id
+        OR OLD.disposed_asset_slot_role_id IS DISTINCT FROM NEW.disposed_asset_slot_role_id) EXECUTE FUNCTION guard_procedure_template_subtype();
+CREATE TRIGGER disposal_procedure_templates_delete_guard BEFORE DELETE ON disposal_procedure_templates
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
+
+CREATE FUNCTION require_disposal_procedure_templates_row() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
+    row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_templates root
+        JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'disposal_procedure_templates'::public.table_kind
+    ) AND NOT EXISTS (SELECT 1 FROM public.disposal_procedure_templates row WHERE row.namespace_id = row_namespace_id AND row.id = row_id) THEN
+        RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'disposal_procedure_templates'
+            USING ERRCODE = 'foreign_key_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION require_disposal_procedure_templates_row() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION require_disposal_procedure_templates_row() FROM PUBLIC;
+CREATE CONSTRAINT TRIGGER disposal_procedure_templates_row AFTER INSERT ON procedure_templates
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'disposal_procedure_templates')
+    EXECUTE FUNCTION require_disposal_procedure_templates_row();
+CREATE CONSTRAINT TRIGGER disposal_procedure_templates_kept AFTER DELETE ON disposal_procedure_templates
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_disposal_procedure_templates_row();
+
+REVOKE ALL ON disposal_procedure_templates FROM PUBLIC, app, identity_writer;
+GRANT SELECT, INSERT ON disposal_procedure_templates TO app;
+ALTER TABLE disposal_procedure_templates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE disposal_procedure_templates FORCE ROW LEVEL SECURITY;
+CREATE POLICY disposal_procedure_templates_select ON disposal_procedure_templates FOR SELECT TO app
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+CREATE POLICY disposal_procedure_templates_insert ON disposal_procedure_templates FOR INSERT TO app
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (disposed_asset_model_namespace_id, disposed_asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+CREATE POLICY disposal_procedure_templates_archived_insert ON disposal_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT archived AND NOT disposed_asset_model_archived);
+CREATE POLICY disposal_procedure_templates_blocked_select ON disposal_procedure_templates AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY disposal_procedure_templates_blocked_insert ON disposal_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+-- Recorded execution of a disposal template.
+CREATE TABLE disposal_procedures (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
+    -- Identity shared with the parent procedure.
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES procedures (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
+    -- Organization containing the parent resource.
+    organization_id UUID NOT NULL,
+    -- Namespace of `disposal_procedure_template_id`.
+    disposal_procedure_template_namespace_id UUID NOT NULL,
+    -- Typed template executed by this procedure.
+    disposal_procedure_template_id UUID NOT NULL,
+    FOREIGN KEY (disposal_procedure_template_namespace_id, disposal_procedure_template_id) REFERENCES disposal_procedure_templates (namespace_id, id),
+    -- Execution status copied from the parent procedure.
+    status_id TEXT NOT NULL DEFAULT 'planned',
+    FOREIGN KEY (namespace_id, id, disposal_procedure_template_namespace_id, disposal_procedure_template_id, status_id, organization_namespace_id, organization_id)
+        REFERENCES procedures (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) ON DELETE CASCADE
+        DEFERRABLE INITIALLY DEFERRED,
+    -- Archive state inherited from this resource.
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    -- Archive state of the row named by `disposal_procedure_template_id`.
+    disposal_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
+    FOREIGN KEY (disposal_procedure_template_namespace_id, disposal_procedure_template_id, disposal_procedure_template_archived) REFERENCES disposal_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
+);
+CREATE INDEX ON disposal_procedures (disposal_procedure_template_namespace_id, disposal_procedure_template_id);
+INSERT INTO table_names (id) VALUES ('disposal_procedures');
+UPDATE table_names SET instance_table_name_id = 'disposal_procedures'
+    WHERE id = 'disposal_procedure_templates';
+INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
+    SELECT 'disposal_procedures'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedures'
+    UNION SELECT 'disposal_procedures', 'disposal_procedures';
+CREATE TRIGGER disposal_procedures_guard AFTER INSERT ON disposal_procedures
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
+CREATE TRIGGER disposal_procedures_guard_update AFTER UPDATE OF namespace_id, id, disposal_procedure_template_namespace_id, disposal_procedure_template_id, status_id ON disposal_procedures
+    FOR EACH ROW WHEN (OLD.namespace_id IS DISTINCT FROM NEW.namespace_id
+        OR OLD.id IS DISTINCT FROM NEW.id
+        OR OLD.disposal_procedure_template_namespace_id IS DISTINCT FROM NEW.disposal_procedure_template_namespace_id
+        OR OLD.disposal_procedure_template_id IS DISTINCT FROM NEW.disposal_procedure_template_id
+        OR OLD.status_id IS DISTINCT FROM NEW.status_id) EXECUTE FUNCTION guard_procedure_subtype();
+CREATE TRIGGER disposal_procedures_delete_guard BEFORE DELETE ON disposal_procedures
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
+
+-- Writes a procedure's new status into its `disposal_procedures` row, whose deferred
+-- foreign key holds it equal to the procedure at commit.
+CREATE FUNCTION copy_disposal_procedures_status() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    UPDATE public.disposal_procedures SET status_id = NEW.status_id WHERE namespace_id = NEW.namespace_id AND id = NEW.id;
+    RETURN NULL;
+END;
+$$;
+REVOKE ALL ON disposal_procedures FROM PUBLIC, app, identity_writer;
+GRANT UPDATE (status_id) ON disposal_procedures TO aps_writer;
+ALTER FUNCTION copy_disposal_procedures_status() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION copy_disposal_procedures_status() FROM PUBLIC;
+CREATE TRIGGER procedures_status_copy_disposal_procedures AFTER UPDATE OF status_id ON procedures
+    FOR EACH ROW WHEN (OLD.status_id IS DISTINCT FROM NEW.status_id) EXECUTE FUNCTION copy_disposal_procedures_status();
+
+CREATE FUNCTION require_disposal_procedures_row() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
+    row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.procedures root
+        JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'disposal_procedures'::public.table_kind
+    ) AND NOT EXISTS (SELECT 1 FROM public.disposal_procedures row WHERE row.namespace_id = row_namespace_id AND row.id = row_id) THEN
+        RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'disposal_procedures'
+            USING ERRCODE = 'foreign_key_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION require_disposal_procedures_row() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION require_disposal_procedures_row() FROM PUBLIC;
+CREATE CONSTRAINT TRIGGER disposal_procedures_row AFTER INSERT ON procedures
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'disposal_procedures')
+    EXECUTE FUNCTION require_disposal_procedures_row();
+CREATE CONSTRAINT TRIGGER disposal_procedures_kept AFTER DELETE ON disposal_procedures
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_disposal_procedures_row();
+
+CREATE FUNCTION initialize_disposal_procedures_status() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    parent_status TEXT;
+BEGIN
+    SELECT procedure.status_id INTO parent_status
+    FROM public.procedures procedure
+    WHERE procedure.namespace_id = NEW.namespace_id AND procedure.id = NEW.id
+        AND procedure.procedure_template_namespace_id = NEW.disposal_procedure_template_namespace_id AND procedure.procedure_template_id = NEW.disposal_procedure_template_id
+        AND procedure.organization_namespace_id = NEW.organization_namespace_id AND procedure.organization_id = NEW.organization_id;
+    IF FOUND THEN
+        NEW.status_id := parent_status;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION initialize_disposal_procedures_status() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION initialize_disposal_procedures_status() FROM PUBLIC;
+CREATE TRIGGER disposal_procedures_status_initialize BEFORE INSERT ON disposal_procedures
+    FOR EACH ROW EXECUTE FUNCTION initialize_disposal_procedures_status();
+
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, disposal_procedure_template_namespace_id, disposal_procedure_template_id, archived, disposal_procedure_template_archived) ON disposal_procedures TO app;
+ALTER TABLE disposal_procedures ENABLE ROW LEVEL SECURITY;
+ALTER TABLE disposal_procedures FORCE ROW LEVEL SECURITY;
+CREATE POLICY disposal_procedures_select ON disposal_procedures FOR SELECT TO app
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+CREATE POLICY disposal_procedures_insert ON disposal_procedures FOR INSERT TO app
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (disposal_procedure_template_namespace_id, disposal_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+CREATE POLICY disposal_procedures_archived_insert ON disposal_procedures AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT archived AND NOT disposal_procedure_template_archived);
+CREATE POLICY disposal_procedures_blocked_select ON disposal_procedures AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY disposal_procedures_blocked_insert ON disposal_procedures AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+-- Records every change in connetto's `audit_events`.
+CREATE TRIGGER disposal_procedure_templates_audit AFTER INSERT OR DELETE ON disposal_procedure_templates
+    FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+CREATE TRIGGER disposal_procedure_templates_update_audit AFTER UPDATE ON disposal_procedure_templates
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+CREATE TRIGGER disposal_procedures_audit AFTER INSERT OR DELETE ON disposal_procedures
+    FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+CREATE TRIGGER disposal_procedures_update_audit AFTER UPDATE ON disposal_procedures
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();

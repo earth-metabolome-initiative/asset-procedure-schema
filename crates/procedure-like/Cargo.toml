@@ -7,6 +7,9 @@ edition.workspace = true
 diesel.workspace = true
 diesel-builders.workspace = true
 rosetta-uuid.workspace = true
+sqlitegis.workspace = true
+thiserror = "2.0"
+validation-errors.workspace = true
 
 [lints]
 workspace = true

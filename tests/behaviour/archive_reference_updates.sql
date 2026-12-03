@@ -1,0 +1,127 @@
+\set ON_ERROR_STOP 1
+SELECT current_database() AS source_database, current_database() || '_review4' AS review_database \gset
+CREATE DATABASE :"review_database" TEMPLATE :"source_database";
+\connect :review_database
+SET search_path = public, test_tools;
+CREATE EXTENSION dblink;
+BEGIN;
+\ir ../fixture.sql
+SELECT no_plan();
+SELECT pg_temp.new_model('94000000-0000-7000-8000-000000000001', 'model 1', NULL);
+SELECT pg_temp.new_model('94000000-0000-7000-8000-000000000002', 'model 2', '94000000-0000-7000-8000-000000000001');
+SELECT pg_temp.new_model('94000000-0000-7000-8000-000000000003', 'model 3', '94000000-0000-7000-8000-000000000001');
+SELECT pg_temp.new_model('94000000-0000-7000-8000-000000000004', 'model 4', '94000000-0000-7000-8000-000000000001');
+SELECT pg_temp.new_template('94000000-0000-7000-8000-000000000010', 'mutable slots');
+SELECT pg_temp.new_slot('94000000-0000-7000-8000-000000000011', '94000000-0000-7000-8000-000000000010', 'slot', '94000000-0000-7000-8000-000000000002', 'input', 0, 1);
+SELECT pg_temp.new_template('94000000-0000-7000-8000-000000000020', 'binding template');
+SELECT pg_temp.new_slot('94000000-0000-7000-8000-000000000021', '94000000-0000-7000-8000-000000000020', 'slot', '94000000-0000-7000-8000-000000000001', 'input', 0, 4);
+UPDATE procedure_templates SET state_id = 'published' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000020';
+SELECT pg_temp.new_asset('94000000-0000-7000-8000-000000000031', 'asset 31', '94000000-0000-7000-8000-000000000001');
+SELECT pg_temp.new_asset('94000000-0000-7000-8000-000000000032', 'asset 32', '94000000-0000-7000-8000-000000000001');
+SELECT pg_temp.new_asset('94000000-0000-7000-8000-000000000033', 'asset 33', '94000000-0000-7000-8000-000000000001');
+SELECT pg_temp.new_asset('94000000-0000-7000-8000-000000000034', 'asset 34', '94000000-0000-7000-8000-000000000001');
+SELECT pg_temp.new_procedure('94000000-0000-7000-8000-000000000040', '94000000-0000-7000-8000-000000000020', 'planned', NULL, NULL);
+SELECT pg_temp.bind('94000000-0000-7000-8000-000000000041', '94000000-0000-7000-8000-000000000040', '94000000-0000-7000-8000-000000000021', '94000000-0000-7000-8000-000000000031');
+SELECT pg_temp.bind('94000000-0000-7000-8000-000000000042', '94000000-0000-7000-8000-000000000040', '94000000-0000-7000-8000-000000000021', '94000000-0000-7000-8000-000000000034');
+SELECT pg_temp.bind_model('94000000-0000-7000-8000-000000000043', '94000000-0000-7000-8000-000000000040', '94000000-0000-7000-8000-000000000021', NULL, '94000000-0000-7000-8000-000000000002');
+SELECT pg_temp.create_ownable('94000000-0000-7000-8000-000000000051');
+INSERT INTO brands (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name) VALUES ('30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000051', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'brands', 'brand 51');
+SELECT pg_temp.create_ownable('94000000-0000-7000-8000-000000000052');
+INSERT INTO brands (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name) VALUES ('30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000052', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'brands', 'brand 52');
+SELECT pg_temp.create_ownable('94000000-0000-7000-8000-000000000053');
+INSERT INTO brands (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name) VALUES ('30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000053', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'brands', 'brand 53');
+SELECT pg_temp.new_model('94000000-0000-7000-8000-000000000054', 'product', NULL, 'commercial_products');
+INSERT INTO commercial_products (namespace_id, id, organization_namespace_id, organization_id, brand_namespace_id, brand_id) VALUES ('30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000054', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000051');
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+COMMIT;
+BEGIN;
+SELECT pg_temp.create_ownable('94000000-0000-7000-8000-000000000060');
+SELECT lives_ok($$INSERT INTO procedure_assets (namespace_id, id, organization_namespace_id, organization_id, procedure_namespace_id, procedure_id, procedure_template_namespace_id, procedure_template_id, slot_namespace_id, slot_id, slot_asset_model_namespace_id, slot_asset_model_id, slot_role_id, asset_model_namespace_id, asset_model_id) VALUES ('30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000061', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000060', '30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000020', '30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000021', '30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000001', 'input', '30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000001')$$, 'binding may precede its procedure');
+INSERT INTO procedures (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, procedure_template_namespace_id, procedure_template_id, root_procedure_namespace_id, root_procedure_id) VALUES ('30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000060', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'procedures', '30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000020', '30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000060');
+COMMIT;
+SELECT is((SELECT status_id FROM procedure_assets WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000061'), 'planned', 'binding commits with matching parent status');
+RESET ROLE;
+GRANT EXECUTE ON FUNCTION pg_temp.act(TEXT) TO app;
+SELECT dblink_connect('review4_lock', 'dbname=' || current_database() || ' application_name=review4_lock connect_timeout=5');
+SELECT dblink_exec('review4_lock', $$BEGIN; SET LOCAL idle_in_transaction_session_timeout = '15s'; SET LOCAL statement_timeout = '5s'$$);
+SELECT * FROM dblink('review4_lock', $$SELECT id FROM procedures WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000040' FOR NO KEY UPDATE$$) AS locked(id UUID);
+SET ROLE app;
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
+SET lock_timeout = '150ms';
+SELECT throws_ok($$INSERT INTO procedure_assets (namespace_id, id, organization_namespace_id, organization_id, procedure_namespace_id, procedure_id, procedure_template_namespace_id, procedure_template_id, slot_namespace_id, slot_id, slot_asset_model_namespace_id, slot_asset_model_id, slot_role_id, asset_model_namespace_id, asset_model_id) VALUES ('30000000-0000-7000-8000-000000000002', '94000000-0000-7000-8000-000000000062', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000040', '30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000020', '30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000021', '30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000001', 'input', '30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000001')$$, '42501', NULL, 'foreign binding refuses RLS without waiting for parent lock');
+SELECT throws_ok($$INSERT INTO weighing_procedures (namespace_id, id, organization_namespace_id, organization_id, weighing_procedure_template_namespace_id, weighing_procedure_template_id) VALUES ('30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000040', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000020')$$, '42501', NULL, 'foreign subtype refuses RLS without waiting for parent lock');
+RESET lock_timeout;
+RESET ROLE;
+SELECT dblink_exec('review4_lock', 'ROLLBACK');
+SELECT dblink_disconnect('review4_lock');
+SET ROLE app;
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
+BEGIN;
+UPDATE resources SET archived_at = now() WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000002';
+UPDATE resources SET archived_at = now() WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000004';
+UPDATE resources SET archived_at = now() WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000031';
+UPDATE resources SET archived_at = now() WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000033';
+UPDATE resources SET archived_at = now() WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000034';
+UPDATE resources SET archived_at = now() WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000051';
+UPDATE resources SET archived_at = now() WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000053';
+SELECT lives_ok($$UPDATE procedure_template_slots SET asset_model_namespace_id = '30000000-0000-7000-8000-000000000001', asset_model_id = '94000000-0000-7000-8000-000000000003' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000011'; SET CONSTRAINTS ALL IMMEDIATE$$, 'procedure_template_slots.asset_model_id leaves an archived target');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$UPDATE procedure_assets SET asset_namespace_id = '30000000-0000-7000-8000-000000000001', asset_id = '94000000-0000-7000-8000-000000000032' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000041'; SET CONSTRAINTS ALL IMMEDIATE$$, 'procedure_assets.asset_id leaves an archived target');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$UPDATE procedure_assets SET asset_namespace_id = NULL, asset_id = NULL WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000042'; SET CONSTRAINTS ALL IMMEDIATE$$, 'procedure_assets.asset_id leaves an archived target');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$UPDATE procedure_assets SET asset_model_namespace_id = '30000000-0000-7000-8000-000000000001', asset_model_id = '94000000-0000-7000-8000-000000000003' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000043'; SET CONSTRAINTS ALL IMMEDIATE$$, 'procedure_assets.asset_model_id leaves an archived target');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$UPDATE commercial_products SET brand_namespace_id = '30000000-0000-7000-8000-000000000001', brand_id = '94000000-0000-7000-8000-000000000052' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000054'; SET CONSTRAINTS ALL IMMEDIATE$$, 'commercial_products.brand_id leaves an archived target');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$UPDATE procedure_template_slots SET asset_model_namespace_id = '30000000-0000-7000-8000-000000000001', asset_model_id = '94000000-0000-7000-8000-000000000004' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000011'; SET CONSTRAINTS ALL IMMEDIATE$$, '23503', NULL, 'procedure_template_slots.asset_model_id refuses an archived target');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$UPDATE procedure_assets SET asset_namespace_id = '30000000-0000-7000-8000-000000000001', asset_id = '94000000-0000-7000-8000-000000000033' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000041'; SET CONSTRAINTS ALL IMMEDIATE$$, '23503', NULL, 'procedure_assets.asset_id refuses an archived target');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$UPDATE procedure_assets SET asset_model_namespace_id = '30000000-0000-7000-8000-000000000001', asset_model_id = '94000000-0000-7000-8000-000000000004' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000043'; SET CONSTRAINTS ALL IMMEDIATE$$, '23503', NULL, 'procedure_assets.asset_model_id refuses an archived target');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$UPDATE commercial_products SET brand_namespace_id = '30000000-0000-7000-8000-000000000001', brand_id = '94000000-0000-7000-8000-000000000053' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000054'; SET CONSTRAINTS ALL IMMEDIATE$$, '23503', NULL, 'commercial_products.brand_id refuses an archived target');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.new_model('94000000-0000-7000-8000-000000000070', 'container', NULL, 'container_models');
+SELECT pg_temp.new_model('94000000-0000-7000-8000-000000000071', 'contained', NULL, 'physical_asset_models');
+INSERT INTO physical_asset_models (namespace_id, id, organization_namespace_id, organization_id) VALUES ('30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000070', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001'), ('30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000071', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001');
+INSERT INTO container_models (namespace_id, id, organization_namespace_id, organization_id) VALUES ('30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000070', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001');
+SELECT pg_temp.new_model('94000000-0000-7000-8000-000000000077', 'specific container', '94000000-0000-7000-8000-000000000070', 'container_models');
+INSERT INTO physical_asset_models (namespace_id, id, organization_namespace_id, organization_id) VALUES ('30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000077', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001');
+INSERT INTO container_models (namespace_id, id, organization_namespace_id, organization_id) VALUES ('30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000077', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001');
+SELECT pg_temp.create_ownable('94000000-0000-7000-8000-000000000072');
+INSERT INTO container_compatibility_rules (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, container_model_namespace_id, container_model_id, contained_asset_model_namespace_id, contained_asset_model_id) VALUES ('30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000072', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'container_compatibility_rules', '30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000077', '30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000071');
+SELECT pg_temp.new_template('94000000-0000-7000-8000-000000000073', 'holder template');
+SELECT pg_temp.new_slot('94000000-0000-7000-8000-000000000074','94000000-0000-7000-8000-000000000073','holder','94000000-0000-7000-8000-000000000077','input',0,1);
+SELECT pg_temp.new_slot('94000000-0000-7000-8000-000000000075','94000000-0000-7000-8000-000000000073','held','94000000-0000-7000-8000-000000000071','input',0,1);
+UPDATE procedure_template_slots SET placed_into_slot_namespace_id = '30000000-0000-7000-8000-000000000001', placed_into_slot_id = '94000000-0000-7000-8000-000000000074' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000075';
+UPDATE procedure_templates SET state_id = 'published' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000073';
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.create_ownable('94000000-0000-7000-8000-000000000076');
+INSERT INTO container_compatibility_rules (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, container_model_namespace_id, container_model_id, contained_asset_model_namespace_id, contained_asset_model_id) VALUES ('30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000076', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'container_compatibility_rules', '30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000070', '30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000071');
+SELECT is((SELECT in_use FROM container_compatibility_rules WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000076'), FALSE, 'new compatibility rule is unused');
+UPDATE resources SET archived_at = now() WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000073';
+SET CONSTRAINTS ALL IMMEDIATE;
+SELECT is((SELECT in_use FROM container_compatibility_rules WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000076'), FALSE, 'archiving a template leaves unused compatibility rules mutable');
+-- The run's resource row is stored before its template's, so the project archive cascades into the run before into its template.
+SELECT pg_temp.create_ownable('94000000-0000-7000-8000-000000000081');
+SELECT pg_temp.new_template('94000000-0000-7000-8000-000000000080', 'archived with its run');
+SELECT pg_temp.new_slot('94000000-0000-7000-8000-000000000082', '94000000-0000-7000-8000-000000000080', 'slot', '94000000-0000-7000-8000-000000000001', 'input', 0, 1);
+UPDATE procedure_templates SET state_id = 'published' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000080';
+INSERT INTO procedures (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id,
+    procedure_template_namespace_id, procedure_template_id, status_id, root_procedure_namespace_id, root_procedure_id, performed_by_id)
+  VALUES ('30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000081', '30000000-0000-7000-8000-000000000001',
+    '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'procedures',
+    '30000000-0000-7000-8000-000000000001', '94000000-0000-7000-8000-000000000080', 'planned', '30000000-0000-7000-8000-000000000001',
+    '94000000-0000-7000-8000-000000000081', authz.caller_id());
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($statement$UPDATE resources SET archived_at = now() WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '50000000-0000-7000-8000-000000000001'; SET CONSTRAINTS ALL IMMEDIATE$statement$, 'archiving a project archives a run written in the same transaction whatever its rows are stored in');
+SELECT is((SELECT (archived, procedure_template_archived) FROM procedures WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '94000000-0000-7000-8000-000000000081'), (TRUE, TRUE), 'the archived run copies its archived template');
+SELECT * FROM finish();
+ROLLBACK;
+RESET ROLE;
+\connect :source_database
+DROP DATABASE :"review_database";
