@@ -10,7 +10,7 @@ workspace = true
 synql = { git = "https://github.com/connetto-rs/synql", branch = "main" }
 sql-traits = { git = "https://github.com/connetto-rs/sql-traits", branch = "main" }
 sqlippy = { git = "https://github.com/connetto-rs/SQLippy", branch = "main" }
-connetto-schema-lint = { git = "https://github.com/connetto-rs/connetto-schema", rev = "fb0fae41ded4a7f239dd9176fd6f5ef2a29e21e7" }
+connetto-schema-lint = { git = "https://github.com/connetto-rs/connetto-schema", rev = "109573b446876463bf9cbb1b7564242b81a3238f" }
 time_requirements = "0.1.0"
 sql-procedure-rules = { path = "../crates/sql-procedure-rules" }
 mermaid-builder = "0.1.1"

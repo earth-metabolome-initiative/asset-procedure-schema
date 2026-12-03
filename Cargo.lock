@@ -792,7 +792,7 @@ dependencies = [
 [[package]]
 name = "connetto-schema-lint"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-schema?rev=fb0fae41ded4a7f239dd9176fd6f5ef2a29e21e7#fb0fae41ded4a7f239dd9176fd6f5ef2a29e21e7"
+source = "git+https://github.com/connetto-rs/connetto-schema?rev=109573b446876463bf9cbb1b7564242b81a3238f#109573b446876463bf9cbb1b7564242b81a3238f"
 dependencies = [
  "connetto-schema-source",
  "sql-traits",
@@ -803,7 +803,7 @@ dependencies = [
 [[package]]
 name = "connetto-schema-source"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-schema?rev=fb0fae41ded4a7f239dd9176fd6f5ef2a29e21e7#fb0fae41ded4a7f239dd9176fd6f5ef2a29e21e7"
+source = "git+https://github.com/connetto-rs/connetto-schema?rev=109573b446876463bf9cbb1b7564242b81a3238f#109573b446876463bf9cbb1b7564242b81a3238f"
 
 [[package]]
 name = "constant_time_eq"
@@ -3118,7 +3118,7 @@ dependencies = [
 [[package]]
 name = "sql-traits"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/sql-traits?branch=main#0b4a01f8a4a0e1cbafd3bdc5d00f02b3533106d2"
+source = "git+https://github.com/connetto-rs/sql-traits?branch=main#ed547745459398443cad798bfc8e5a1ee07fe45e"
 dependencies = [
  "geometric-traits",
  "once_cell",
@@ -3153,7 +3153,7 @@ dependencies = [
 [[package]]
 name = "sql-values"
 version = "0.8.0"
-source = "git+https://github.com/connetto-rs/sql-values?branch=main#4d65d2241db2f2d7a6a4bf04426eb3ae196ee974"
+source = "git+https://github.com/connetto-rs/sql-values?branch=main#b858b06d914f15d3c2e4ac4d8cce4570186d36b1"
 dependencies = [
  "jiff 0.2.46",
  "thiserror 2.0.21",
@@ -3259,7 +3259,7 @@ dependencies = [
 [[package]]
 name = "sqlparser-expr-eval"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/sqlparser-expr-eval?branch=main#6c1937adbf77f824518d2ca7b8864a9879ffbc7f"
+source = "git+https://github.com/connetto-rs/sqlparser-expr-eval?branch=main#d314ee2652befc1bc5e102cffeaecf516e461307"
 dependencies = [
  "quine-mc_cluskey",
  "recursive",
