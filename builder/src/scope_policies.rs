@@ -64,12 +64,17 @@ pub(crate) fn update(root: &Path, write: bool) -> io::Result<()> {
         if !connetto_tables.contains(table.table_name())
             && table.has_row_level_security(&database).map_err(io::Error::other)?
         {
-            tables.push(table.table_name());
+            tables.push(table);
         }
     }
-    tables.sort_unstable();
+    tables.sort_unstable_by_key(|table| table.table_name());
     let mut policies = String::new();
     for table in tables {
+        let bot = database.role("bot_installation").ok_or_else(|| io::Error::other("missing bot_installation role"))?;
+        let delegated = database.role("delegated").ok_or_else(|| io::Error::other("missing delegated role"))?;
+        let bot_privileges = table.privileges(bot, &database).map_err(io::Error::other)?;
+        let delegated_privileges = table.privileges(delegated, &database).map_err(io::Error::other)?;
+        let table = table.table_name();
         let prefix = policy_prefix(table);
         if !policies.is_empty() {
             policies.push('\n');
@@ -96,13 +101,20 @@ CREATE POLICY {prefix}_bot_update ON {table} AS RESTRICTIVE FOR UPDATE TO bot_in
     AND (SELECT authz.list_allows('{table}', 'read'::authz.list_verb)))
   WITH CHECK ((SELECT authz.list_allows('{table}', 'update'::authz.list_verb))
     AND (SELECT authz.list_allows('{table}', 'read'::authz.list_verb)));
-
+"
+        )
+        .expect("writing a string succeeds");
+        if bot_privileges.delete || delegated_privileges.delete {
+            write!(
+                policies,
+                "
 CREATE POLICY {prefix}_bot_delete ON {table} AS RESTRICTIVE FOR DELETE TO bot_installation, delegated
   USING ((SELECT authz.list_allows('{table}', 'delete'::authz.list_verb))
     AND (SELECT authz.list_allows('{table}', 'read'::authz.list_verb)));
 "
         )
         .expect("writing a string succeeds");
+        }
     }
     if write {
         fs::create_dir_all(root.join("sql/zz-scope-policies"))?;
