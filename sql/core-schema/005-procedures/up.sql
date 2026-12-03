@@ -257,13 +257,15 @@ CREATE TABLE procedure_parameter_values (
 CREATE INDEX ON procedure_parameter_values (parameter_namespace_id, parameter_id);
 INSERT INTO table_names (id) VALUES ('procedure_parameter_values');
 
--- Locks a procedure row, so the checks that read the procedure's bindings,
--- values or children run one after the writes to them.
-CREATE FUNCTION lock_procedure(locked_procedure_namespace_id UUID, locked_procedure_id UUID) RETURNS VOID
+-- Locks a procedure row of an organization, so the checks that read the
+-- procedure's bindings, values or children run one after the writes to them.
+CREATE FUNCTION lock_procedure(locked_organization_namespace_id UUID, locked_organization_id UUID, locked_procedure_namespace_id UUID, locked_procedure_id UUID) RETURNS VOID
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     PERFORM authz.refuse_repeatable_read();
-    PERFORM procedure.id FROM public.procedures procedure WHERE (procedure.namespace_id, procedure.id) = (locked_procedure_namespace_id, locked_procedure_id) FOR NO KEY UPDATE;
+    PERFORM procedure.id FROM public.procedures procedure
+        WHERE (procedure.namespace_id, procedure.id, procedure.organization_namespace_id, procedure.organization_id) = (locked_procedure_namespace_id, locked_procedure_id, locked_organization_namespace_id, locked_organization_id)
+        FOR NO KEY UPDATE;
 END;
 $$;
 REVOKE ALL ON procedures FROM PUBLIC, app, identity_writer;
@@ -271,8 +273,8 @@ GRANT SELECT, UPDATE (id) ON procedures TO aps_writer;
 REVOKE ALL ON procedure_assets FROM PUBLIC, app, identity_writer;
 REVOKE ALL ON procedure_parameter_values FROM PUBLIC, app, identity_writer;
 GRANT SELECT ON procedure_assets, procedure_parameter_values, memberships TO aps_writer;
-ALTER FUNCTION lock_procedure(UUID, UUID) OWNER TO aps_writer;
-REVOKE EXECUTE ON FUNCTION lock_procedure(UUID, UUID) FROM PUBLIC;
+ALTER FUNCTION lock_procedure(UUID, UUID, UUID, UUID) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION lock_procedure(UUID, UUID, UUID, UUID) FROM PUBLIC;
 
 -- Whether every required run of a step under a parent has closed as completed
 -- or skipped, one run or one per parent binding of the step's repeat slot.
@@ -395,8 +397,8 @@ DECLARE
 BEGIN
     IF TG_OP = 'DELETE' THEN
         IF OLD.parent_procedure_id IS NOT NULL THEN
-            PERFORM public.lock_procedure(OLD.parent_procedure_namespace_id, OLD.parent_procedure_id);
-            SELECT parent.status_id INTO parent_status FROM public.procedures parent WHERE (parent.namespace_id, parent.id) = (OLD.parent_procedure_namespace_id, OLD.parent_procedure_id);
+            PERFORM public.lock_procedure(OLD.organization_namespace_id, OLD.organization_id, OLD.parent_procedure_namespace_id, OLD.parent_procedure_id);
+            SELECT parent.status_id INTO parent_status FROM public.procedures parent WHERE (parent.namespace_id, parent.id, parent.organization_namespace_id, parent.organization_id) = (OLD.parent_procedure_namespace_id, OLD.parent_procedure_id, OLD.organization_namespace_id, OLD.organization_id);
             IF parent_status IN ('completed', 'aborted', 'skipped') THEN
                 RAISE EXCEPTION 'parent procedure % is %, so its step runs cannot be deleted', OLD.parent_procedure_id, parent_status
                     USING ERRCODE = 'check_violation';
@@ -418,8 +420,8 @@ BEGIN
         END IF;
         PERFORM public.require_executable_template(NEW.id, NEW.procedure_template_namespace_id, NEW.procedure_template_id, NEW.parent_procedure_id IS NOT NULL);
         IF NEW.parent_procedure_id IS NOT NULL THEN
-            PERFORM public.lock_procedure(NEW.parent_procedure_namespace_id, NEW.parent_procedure_id);
-            SELECT parent.status_id INTO parent_status FROM public.procedures parent WHERE (parent.namespace_id, parent.id) = (NEW.parent_procedure_namespace_id, NEW.parent_procedure_id);
+            PERFORM public.lock_procedure(NEW.organization_namespace_id, NEW.organization_id, NEW.parent_procedure_namespace_id, NEW.parent_procedure_id);
+            SELECT parent.status_id INTO parent_status FROM public.procedures parent WHERE (parent.namespace_id, parent.id, parent.organization_namespace_id, parent.organization_id) = (NEW.parent_procedure_namespace_id, NEW.parent_procedure_id, NEW.organization_namespace_id, NEW.organization_id);
             IF parent_status IS NULL OR parent_status IN ('completed', 'aborted', 'skipped')
                 OR (parent_status = 'planned' AND NEW.status_id <> 'planned') THEN
                 RAISE EXCEPTION 'procedure % cannot be % under a parent that is %', NEW.id, NEW.status_id, parent_status
@@ -465,10 +467,10 @@ BEGIN
     IF OLD.status_id = 'planned' AND NEW.status_id = 'in_progress' THEN
         PERFORM public.require_executable_template(NEW.id, NEW.procedure_template_namespace_id, NEW.procedure_template_id, NEW.parent_procedure_id IS NOT NULL);
         IF NEW.parent_procedure_id IS NOT NULL THEN
-            PERFORM public.lock_procedure(NEW.parent_procedure_namespace_id, NEW.parent_procedure_id);
+            PERFORM public.lock_procedure(NEW.organization_namespace_id, NEW.organization_id, NEW.parent_procedure_namespace_id, NEW.parent_procedure_id);
             IF NOT EXISTS (
                 SELECT 1 FROM public.procedures parent
-                WHERE (parent.namespace_id, parent.id) = (NEW.parent_procedure_namespace_id, NEW.parent_procedure_id) AND parent.status_id = 'in_progress'
+                WHERE (parent.namespace_id, parent.id, parent.organization_namespace_id, parent.organization_id) = (NEW.parent_procedure_namespace_id, NEW.parent_procedure_id, NEW.organization_namespace_id, NEW.organization_id) AND parent.status_id = 'in_progress'
             ) THEN
                 RAISE EXCEPTION 'procedure % starts while its parent is not in progress', NEW.id
                     USING ERRCODE = 'check_violation';
@@ -644,7 +646,7 @@ REVOKE EXECUTE ON FUNCTION require_nested_times(UUID, UUID) FROM PUBLIC;
 CREATE FUNCTION check_procedure_times() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     IF NEW.parent_procedure_id IS NOT NULL THEN
-        PERFORM public.lock_procedure(NEW.parent_procedure_namespace_id, NEW.parent_procedure_id);
+        PERFORM public.lock_procedure(NEW.organization_namespace_id, NEW.organization_id, NEW.parent_procedure_namespace_id, NEW.parent_procedure_id);
     END IF;
     PERFORM public.require_nested_times(NEW.namespace_id, NEW.id);
     RETURN NULL;
@@ -673,13 +675,13 @@ DECLARE
     repeat_row UUID;
 BEGIN
     IF TG_OP = 'DELETE' THEN
-        PERFORM public.lock_procedure(OLD.procedure_namespace_id, OLD.procedure_id);
-        IF EXISTS (SELECT 1 FROM public.procedures procedure WHERE (procedure.namespace_id, procedure.id) = (OLD.procedure_namespace_id, OLD.procedure_id)) THEN
+        PERFORM public.lock_procedure(OLD.organization_namespace_id, OLD.organization_id, OLD.procedure_namespace_id, OLD.procedure_id);
+        IF EXISTS (SELECT 1 FROM public.procedures procedure WHERE (procedure.namespace_id, procedure.id, procedure.organization_namespace_id, procedure.organization_id) = (OLD.procedure_namespace_id, OLD.procedure_id, OLD.organization_namespace_id, OLD.organization_id)) THEN
             IF OLD.status_id IN ('completed', 'aborted', 'skipped') THEN
                 RAISE EXCEPTION 'procedure % is %, so its assets cannot change', OLD.procedure_id, OLD.status_id
                     USING ERRCODE = 'check_violation';
             END IF;
-            IF EXISTS (SELECT 1 FROM public.procedures run WHERE (run.repeat_procedure_asset_namespace_id, run.repeat_procedure_asset_id) = (OLD.namespace_id, OLD.id)) THEN
+            IF EXISTS (SELECT 1 FROM public.procedures run WHERE (run.repeat_procedure_asset_namespace_id, run.repeat_procedure_asset_id, run.organization_namespace_id, run.organization_id) = (OLD.namespace_id, OLD.id, OLD.organization_namespace_id, OLD.organization_id)) THEN
                 RAISE EXCEPTION 'binding % has runs of a repeated step', OLD.id USING ERRCODE = 'check_violation';
             END IF;
         ELSIF OLD.asset_id IS NOT NULL AND OLD.status_id IN ('in_progress', 'completed') THEN
@@ -688,7 +690,7 @@ BEGIN
         END IF;
         RETURN OLD;
     END IF;
-    PERFORM public.lock_procedure(NEW.procedure_namespace_id, NEW.procedure_id);
+    PERFORM public.lock_procedure(NEW.organization_namespace_id, NEW.organization_id, NEW.procedure_namespace_id, NEW.procedure_id);
     IF TG_OP = 'UPDATE' THEN
         IF OLD.status_id IN ('completed', 'aborted', 'skipped') THEN
             RAISE EXCEPTION 'procedure % is %, so its assets cannot change', OLD.procedure_id, OLD.status_id
@@ -698,8 +700,8 @@ BEGIN
             RETURN NEW;
         END IF;
         IF (NEW.asset_namespace_id, NEW.asset_id) IS DISTINCT FROM (OLD.asset_namespace_id, OLD.asset_id) AND (
-            EXISTS (SELECT 1 FROM public.procedure_assets inheriting WHERE (inheriting.parent_procedure_asset_namespace_id, inheriting.parent_procedure_asset_id) = (OLD.namespace_id, OLD.id))
-            OR EXISTS (SELECT 1 FROM public.procedures run WHERE (run.repeat_procedure_asset_namespace_id, run.repeat_procedure_asset_id) = (OLD.namespace_id, OLD.id))
+            EXISTS (SELECT 1 FROM public.procedure_assets inheriting WHERE (inheriting.parent_procedure_asset_namespace_id, inheriting.parent_procedure_asset_id, inheriting.organization_namespace_id, inheriting.organization_id) = (OLD.namespace_id, OLD.id, OLD.organization_namespace_id, OLD.organization_id))
+            OR EXISTS (SELECT 1 FROM public.procedures run WHERE (run.repeat_procedure_asset_namespace_id, run.repeat_procedure_asset_id, run.organization_namespace_id, run.organization_id) = (OLD.namespace_id, OLD.id, OLD.organization_namespace_id, OLD.organization_id))
         ) THEN
             RAISE EXCEPTION 'binding % is inherited by a step, so its asset cannot change', OLD.id
                 USING ERRCODE = 'check_violation';
@@ -713,7 +715,7 @@ BEGIN
         WHERE (slot.namespace_id, slot.id) = (NEW.slot_namespace_id, NEW.slot_id)
           AND slot.maximum_count::bigint <= (
               SELECT count(*) FROM public.procedure_assets binding
-              WHERE (binding.procedure_namespace_id, binding.procedure_id) = (NEW.procedure_namespace_id, NEW.procedure_id) AND (binding.slot_namespace_id, binding.slot_id) = (NEW.slot_namespace_id, NEW.slot_id) AND (binding.namespace_id, binding.id) <> (NEW.namespace_id, NEW.id)
+              WHERE (binding.procedure_namespace_id, binding.procedure_id, binding.organization_namespace_id, binding.organization_id) = (NEW.procedure_namespace_id, NEW.procedure_id, NEW.organization_namespace_id, NEW.organization_id) AND (binding.slot_namespace_id, binding.slot_id) = (NEW.slot_namespace_id, NEW.slot_id) AND (binding.namespace_id, binding.id) <> (NEW.namespace_id, NEW.id)
           )
     ) THEN
         RAISE EXCEPTION 'procedure % binds more assets than slot % admits', NEW.procedure_id, NEW.slot_id
@@ -725,9 +727,9 @@ BEGIN
         JOIN public.procedure_template_slot_bindings binding
             ON (binding.step_namespace_id, binding.step_id) = (child.step_namespace_id, child.step_id) AND (binding.child_slot_namespace_id, binding.child_slot_id) = (NEW.slot_namespace_id, NEW.slot_id)
         JOIN public.procedure_template_steps step ON (step.namespace_id, step.id) = (child.step_namespace_id, child.step_id)
-        WHERE (child.namespace_id, child.id) = (NEW.procedure_namespace_id, NEW.procedure_id) AND child.step_id IS NOT NULL;
+        WHERE (child.namespace_id, child.id, child.organization_namespace_id, child.organization_id) = (NEW.procedure_namespace_id, NEW.procedure_id, NEW.organization_namespace_id, NEW.organization_id) AND child.step_id IS NOT NULL;
     IF bound_parent_slot IS NOT NULL THEN
-        PERFORM public.lock_procedure(parent_namespace_id, parent_id);
+        PERFORM public.lock_procedure(NEW.organization_namespace_id, NEW.organization_id, parent_namespace_id, parent_id);
     END IF;
     IF bound_parent_slot IS NULL THEN
         IF NEW.parent_procedure_asset_id IS NOT NULL THEN
@@ -737,7 +739,7 @@ BEGIN
     ELSIF NOT EXISTS (
         SELECT 1 FROM public.procedure_assets parent_asset
         WHERE (parent_asset.namespace_id, parent_asset.id) = (NEW.parent_procedure_asset_namespace_id, NEW.parent_procedure_asset_id)
-          AND (parent_asset.procedure_namespace_id, parent_asset.procedure_id) = (parent_namespace_id, parent_id)
+          AND (parent_asset.procedure_namespace_id, parent_asset.procedure_id, parent_asset.organization_namespace_id, parent_asset.organization_id) = (parent_namespace_id, parent_id, NEW.organization_namespace_id, NEW.organization_id)
           AND (parent_asset.slot_namespace_id, parent_asset.slot_id) = (bound_parent_slot_namespace_id, bound_parent_slot)
           AND (parent_asset.asset_namespace_id, parent_asset.asset_id) IS NOT DISTINCT FROM (NEW.asset_namespace_id, NEW.asset_id)
     ) OR ((bound_parent_slot_namespace_id, bound_parent_slot) = (repeat_slot_namespace_id, repeat_slot) AND (NEW.parent_procedure_asset_namespace_id, NEW.parent_procedure_asset_id) IS DISTINCT FROM (repeat_row_namespace_id, repeat_row)) THEN
@@ -1034,15 +1036,15 @@ REVOKE EXECUTE ON FUNCTION guard_procedure_subtype() FROM PUBLIC;
 CREATE FUNCTION guard_procedure_parameter_value() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     IF TG_OP = 'DELETE' THEN
-        PERFORM public.lock_procedure(OLD.procedure_namespace_id, OLD.procedure_id);
+        PERFORM public.lock_procedure(OLD.organization_namespace_id, OLD.organization_id, OLD.procedure_namespace_id, OLD.procedure_id);
         IF OLD.status_id IN ('completed', 'aborted', 'skipped')
-            AND EXISTS (SELECT 1 FROM public.procedures procedure WHERE (procedure.namespace_id, procedure.id) = (OLD.procedure_namespace_id, OLD.procedure_id)) THEN
+            AND EXISTS (SELECT 1 FROM public.procedures procedure WHERE (procedure.namespace_id, procedure.id, procedure.organization_namespace_id, procedure.organization_id) = (OLD.procedure_namespace_id, OLD.procedure_id, OLD.organization_namespace_id, OLD.organization_id)) THEN
             RAISE EXCEPTION 'procedure % is %, so its parameter values cannot change', OLD.procedure_id, OLD.status_id
                 USING ERRCODE = 'check_violation';
         END IF;
         RETURN OLD;
     END IF;
-    PERFORM public.lock_procedure(NEW.procedure_namespace_id, NEW.procedure_id);
+    PERFORM public.lock_procedure(NEW.organization_namespace_id, NEW.organization_id, NEW.procedure_namespace_id, NEW.procedure_id);
     IF (TG_OP = 'INSERT' AND NEW.status_id IN ('completed', 'aborted', 'skipped'))
         OR (TG_OP = 'UPDATE' AND OLD.status_id IN ('completed', 'aborted', 'skipped')) THEN
         RAISE EXCEPTION 'procedure % is %, so its parameter values cannot change', NEW.procedure_id, NEW.status_id
