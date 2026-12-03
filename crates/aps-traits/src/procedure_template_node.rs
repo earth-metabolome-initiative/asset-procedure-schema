@@ -1,7 +1,7 @@
 //! The slots and steps a procedure template declares.
 
 use aps_procedure_templates::*;
-use aps_table_names::asset_models;
+use aps_resources::asset_models;
 use diesel::{
     Connection, QueryDsl, RunQueryDsl,
     dsl::{Eq, Find, Update},

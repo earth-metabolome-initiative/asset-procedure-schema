@@ -65,10 +65,11 @@ dependencies = [
  "aps-procedure_template_parameters",
  "aps-procedure_templates",
  "aps-public-table_kind",
+ "aps-resources",
  "aps-sample_models",
- "aps-table_names",
  "aps-traits",
  "aps-user_blocks",
+ "aps-users",
  "aps-weighing_procedure_templates",
  "diesel",
  "diesel-builders",
@@ -97,7 +98,8 @@ dependencies = [
  "aps-organizations",
  "aps-procedure_templates",
  "aps-public-table_kind",
- "aps-table_names",
+ "aps-resources",
+ "aps-users",
  "diesel",
  "diesel-builders",
  "procedure-like",
@@ -184,10 +186,9 @@ dependencies = [
  "aps-assets",
  "aps-authz-resource_kind",
  "aps-commercial_products",
- "aps-organizations",
  "aps-physical_asset_models",
  "aps-procedure_templates",
- "aps-table_names",
+ "aps-resources",
  "diesel",
  "diesel-builders",
  "procedure-like",
@@ -204,10 +205,9 @@ dependencies = [
  "aps-authz-resource_kind",
  "aps-commercial_products",
  "aps-geopositioning_device_models",
- "aps-organizations",
  "aps-physical_asset_models",
  "aps-procedure_templates",
- "aps-table_names",
+ "aps-resources",
  "diesel",
  "diesel-builders",
  "procedure-like",
@@ -223,10 +223,9 @@ dependencies = [
  "aps-assets",
  "aps-authz-resource_kind",
  "aps-commercial_products",
- "aps-organizations",
  "aps-physical_asset_models",
  "aps-procedure_templates",
- "aps-table_names",
+ "aps-resources",
  "diesel",
  "diesel-builders",
  "procedure-like",
@@ -243,9 +242,8 @@ dependencies = [
  "aps-authz-resource_kind",
  "aps-commercial_products",
  "aps-freezer_models",
- "aps-organizations",
  "aps-physical_asset_models",
- "aps-table_names",
+ "aps-resources",
  "diesel",
  "diesel-builders",
  "procedure-like",
@@ -262,9 +260,8 @@ dependencies = [
  "aps-authz-resource_kind",
  "aps-freezer_models",
  "aps-geopositioning_device_models",
- "aps-organizations",
  "aps-physical_asset_models",
- "aps-table_names",
+ "aps-resources",
  "diesel",
  "diesel-builders",
  "procedure-like",
@@ -278,10 +275,9 @@ name = "aps-connetto"
 version = "0.1.0"
 dependencies = [
  "aps-assets",
- "aps-organizations",
  "aps-procedure_template_parameters",
  "aps-procedure_templates",
- "aps-table_names",
+ "aps-resources",
  "connetto-client",
  "connetto-core",
  "diesel",
@@ -295,10 +291,9 @@ version = "0.1.0"
 dependencies = [
  "aps-assets",
  "aps-authz-resource_kind",
- "aps-organizations",
  "aps-physical_asset_models",
  "aps-procedure_templates",
- "aps-table_names",
+ "aps-resources",
  "diesel",
  "diesel-builders",
  "procedure-like",
@@ -326,8 +321,9 @@ dependencies = [
  "aps-physical_asset_models",
  "aps-procedure_template_parameters",
  "aps-procedure_templates",
+ "aps-resources",
  "aps-sample_models",
- "aps-table_names",
+ "aps-users",
  "aps-weighing_procedure_templates",
 ]
 
@@ -346,12 +342,12 @@ dependencies = [
  "aps-freeze_drying_procedure_templates",
  "aps-freezer_models",
  "aps-geopositioning_device_models",
- "aps-organizations",
  "aps-physical_asset_models",
  "aps-procedure_template_parameters",
  "aps-procedure_templates",
+ "aps-resources",
  "aps-sample_models",
- "aps-table_names",
+ "aps-users",
  "aps-weighing_procedure_templates",
 ]
 
@@ -368,10 +364,10 @@ dependencies = [
  "aps-freeze_drying_procedure_templates",
  "aps-freezer_models",
  "aps-geopositioning_device_models",
- "aps-organizations",
  "aps-physical_asset_models",
  "aps-procedure_template_parameters",
  "aps-sample_models",
+ "aps-users",
  "aps-weighing_procedure_templates",
 ]
 
@@ -381,9 +377,9 @@ version = "0.1.0"
 dependencies = [
  "aps-assets",
  "aps-authz-resource_kind",
- "aps-organizations",
  "aps-physical_asset_models",
  "aps-procedure_templates",
+ "aps-resources",
  "diesel",
  "diesel-builders",
  "procedure-like",
@@ -399,9 +395,9 @@ dependencies = [
  "aps-assets",
  "aps-authz-resource_kind",
  "aps-commercial_products",
- "aps-organizations",
  "aps-physical_asset_models",
  "aps-procedure_templates",
+ "aps-resources",
  "diesel",
  "diesel-builders",
  "procedure-like",
@@ -416,10 +412,9 @@ version = "0.1.0"
 dependencies = [
  "aps-assets",
  "aps-authz-resource_kind",
- "aps-organizations",
  "aps-physical_asset_models",
  "aps-procedure_templates",
- "aps-table_names",
+ "aps-resources",
  "diesel",
  "diesel-builders",
  "procedure-like",
@@ -434,10 +429,9 @@ version = "0.1.0"
 dependencies = [
  "aps-assets",
  "aps-authz-resource_kind",
- "aps-organizations",
  "aps-physical_asset_models",
  "aps-procedure_templates",
- "aps-table_names",
+ "aps-resources",
  "diesel",
  "diesel-builders",
  "procedure-like",
@@ -453,10 +447,8 @@ version = "0.1.0"
 dependencies = [
  "aps-authz-grantee_kind",
  "aps-authz-list_verb",
- "aps-authz-membership_state",
  "aps-authz-resource_kind",
  "aps-authz-role",
- "aps-authz-team_role",
  "diesel",
  "diesel-builders",
  "regex",
@@ -472,10 +464,9 @@ version = "0.1.0"
 dependencies = [
  "aps-assets",
  "aps-authz-resource_kind",
- "aps-organizations",
  "aps-procedure_templates",
  "aps-public-table_kind",
- "aps-table_names",
+ "aps-resources",
  "diesel",
  "diesel-builders",
  "procedure-like",
@@ -504,8 +495,8 @@ name = "aps-procedure_template_parameters"
 version = "0.1.0"
 dependencies = [
  "aps-assets",
- "aps-organizations",
  "aps-procedure_templates",
+ "aps-resources",
  "diesel",
  "diesel-builders",
  "rosetta-uuid",
@@ -518,9 +509,8 @@ name = "aps-procedure_templates"
 version = "0.1.0"
 dependencies = [
  "aps-authz-resource_kind",
- "aps-organizations",
  "aps-public-table_kind",
- "aps-table_names",
+ "aps-resources",
  "diesel",
  "diesel-builders",
  "rosetta-uuid",
@@ -537,31 +527,33 @@ dependencies = [
 ]
 
 [[package]]
-name = "aps-sample_models"
+name = "aps-resources"
 version = "0.1.0"
 dependencies = [
- "aps-assets",
+ "aps-authz-grantee_kind",
  "aps-authz-resource_kind",
- "aps-commercial_products",
+ "aps-authz-role",
  "aps-organizations",
- "aps-physical_asset_models",
- "aps-procedure_templates",
- "aps-table_names",
+ "aps-public-table_kind",
  "diesel",
  "diesel-builders",
  "procedure-like",
+ "rosetta-utc",
  "rosetta-uuid",
  "serde",
  "validation-errors",
 ]
 
 [[package]]
-name = "aps-table_names"
+name = "aps-sample_models"
 version = "0.1.0"
 dependencies = [
+ "aps-assets",
  "aps-authz-resource_kind",
- "aps-organizations",
- "aps-public-table_kind",
+ "aps-commercial_products",
+ "aps-physical_asset_models",
+ "aps-procedure_templates",
+ "aps-resources",
  "diesel",
  "diesel-builders",
  "procedure-like",
@@ -582,8 +574,9 @@ dependencies = [
  "aps-physical_asset_models",
  "aps-procedure_templates",
  "aps-public-table_kind",
- "aps-table_names",
+ "aps-resources",
  "aps-traits",
+ "aps-users",
  "connetto-schema-lint",
  "diesel",
  "diesel-builders",
@@ -604,7 +597,7 @@ dependencies = [
  "aps-physical_asset_models",
  "aps-procedure_templates",
  "aps-public-table_kind",
- "aps-table_names",
+ "aps-resources",
  "aps-test-utils",
  "diesel",
  "diesel-builders",
@@ -624,15 +617,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "aps-users"
+version = "0.1.0"
+dependencies = [
+ "aps-authz-membership_state",
+ "aps-authz-role",
+ "aps-authz-team_role",
+ "aps-organizations",
+ "aps-resources",
+ "diesel",
+ "diesel-builders",
+ "rosetta-utc",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
 name = "aps-weighing_procedure_templates"
 version = "0.1.0"
 dependencies = [
  "aps-assets",
  "aps-authz-resource_kind",
  "aps-commercial_products",
- "aps-organizations",
  "aps-physical_asset_models",
  "aps-procedure_templates",
+ "aps-resources",
  "diesel",
  "diesel-builders",
  "procedure-like",
@@ -2587,7 +2597,7 @@ dependencies = [
  "aps-organizations",
  "aps-procedure_template_parameters",
  "aps-procedure_templates",
- "aps-table_names",
+ "aps-resources",
  "aps-test-utils",
  "aps-traits",
  "diesel",

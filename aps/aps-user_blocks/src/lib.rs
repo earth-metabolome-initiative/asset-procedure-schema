@@ -1,10 +1,18 @@
-#[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-#[derive(::serde::Serialize, ::serde::Deserialize)]
 #[derive(
+    Copy,
+    Clone,
+    Debug,
+    Hash,
+    Ord,
+    PartialOrd,
+    Eq,
+    PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize,
     ::diesel::Queryable,
     ::diesel::Selectable,
     ::diesel::Identifiable,
-    ::diesel_builders::prelude::TableModel
+    ::diesel_builders::prelude::TableModel,
 )]
 #[diesel(primary_key(organization_namespace_id, organization_id, user_id))]
 #[diesel(table_name = user_blocks)]
@@ -30,22 +38,32 @@ impl UserBlock {
         }
     }
 }
-///The primary key of a row of `user_blocks`.
-#[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-#[derive(::serde::Serialize, ::serde::Deserialize)]
+/// The primary key of a row of `user_blocks`.
+#[derive(
+    Copy,
+    Clone,
+    Debug,
+    Hash,
+    Ord,
+    PartialOrd,
+    Eq,
+    PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize,
+)]
 pub struct UserBlockKey {
-    ///The `organization_namespace_id` column of the key.
+    /// The `organization_namespace_id` column of the key.
     pub organization_namespace_id: ::rosetta_uuid::Uuid,
-    ///The `organization_id` column of the key.
+    /// The `organization_id` column of the key.
     pub organization_id: ::rosetta_uuid::Uuid,
-    ///The `user_id` column of the key.
+    /// The `user_id` column of the key.
     pub user_id: ::rosetta_uuid::Uuid,
 }
-///Sets the primary key of a `user_blocks` row from one key on its builder.
+/// Sets the primary key of a `user_blocks` row from one key on its builder.
 pub trait SetUserBlockKey: Sized {
-    ///Sets every column of the primary key from `key`.
+    /// Sets every column of the primary key from `key`.
     fn key_ref(&mut self, key: UserBlockKey) -> &mut Self;
-    ///Sets every column of the primary key from `key`.
+    /// Sets every column of the primary key from `key`.
     #[inline]
     #[must_use]
     fn key(mut self, key: UserBlockKey) -> Self {
@@ -62,31 +80,30 @@ where
 {
     #[inline]
     fn key_ref(&mut self, key: UserBlockKey) -> &mut Self {
-        ::diesel_builders::SetColumn::<
-            user_blocks::organization_namespace_id,
-        >::set_column(self, key.organization_namespace_id);
-        ::diesel_builders::SetColumn::<
-            user_blocks::organization_id,
-        >::set_column(self, key.organization_id);
-        ::diesel_builders::SetColumn::<
-            user_blocks::user_id,
-        >::set_column(self, key.user_id);
+        ::diesel_builders::SetColumn::<user_blocks::organization_namespace_id>::set_column(
+            self,
+            key.organization_namespace_id,
+        );
+        ::diesel_builders::SetColumn::<user_blocks::organization_id>::set_column(
+            self,
+            key.organization_id,
+        );
+        ::diesel_builders::SetColumn::<user_blocks::user_id>::set_column(self, key.user_id);
         self
     }
 }
 impl ::diesel::expression_methods::EqAll<UserBlockKey>
-for (
-    user_blocks::organization_namespace_id,
-    user_blocks::organization_id,
-    user_blocks::user_id,
-) {
+    for (user_blocks::organization_namespace_id, user_blocks::organization_id, user_blocks::user_id)
+{
     type Output = <(
         user_blocks::organization_namespace_id,
         user_blocks::organization_id,
         user_blocks::user_id,
-    ) as ::diesel::expression_methods::EqAll<
-        (::rosetta_uuid::Uuid, ::rosetta_uuid::Uuid, ::rosetta_uuid::Uuid),
-    >>::Output;
+    ) as ::diesel::expression_methods::EqAll<(
+        ::rosetta_uuid::Uuid,
+        ::rosetta_uuid::Uuid,
+        ::rosetta_uuid::Uuid,
+    )>>::Output;
     #[inline]
     fn eq_all(self, key: UserBlockKey) -> Self::Output {
         ::diesel::expression_methods::EqAll::eq_all(

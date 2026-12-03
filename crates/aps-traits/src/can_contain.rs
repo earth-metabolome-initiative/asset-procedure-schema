@@ -2,7 +2,7 @@
 
 use aps_organizations::*;
 use aps_physical_asset_models::*;
-use aps_table_names::*;
+use aps_resources::*;
 use diesel_builders::{BuildableTable, BuilderResult, GetModel, Insert, TableBuilder};
 use rosetta_uuid::Uuid;
 use validation_errors::ValidationError;

@@ -1,24 +1,26 @@
-#![allow(
-    ambiguous_glob_reexports,
-    reason = "TableModel trait names can collide across tables"
-)]
+#![allow(ambiguous_glob_reexports, reason = "TableModel trait names can collide across tables")]
 extern crate self as aps_weighing_procedure_templates;
 pub mod weighing_procedure_templates_model {
-    #[derive(Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
     #[derive(
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel
+        ::diesel_builders::prelude::TableModel,
     )]
-    ///Typed slots and parameters for weighing.
-    #[table_model(
-        ancestors(
-            aps_organizations::resources,
-            aps_procedure_templates::procedure_templates
-        )
-    )]
+    /// Typed slots and parameters for weighing.
+    #[table_model(ancestors(
+        aps_resources::resources,
+        aps_procedure_templates::procedure_templates
+    ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
@@ -128,120 +130,120 @@ pub mod weighing_procedure_templates_model {
             )
         )
     )]
-    #[table_model(
-        default(
-            aps_organizations::resources::kind,
-            ::aps_authz_resource_kind::ResourceKind::Ownable
-        )
-    )]
+    #[table_model(default(
+        aps_resources::resources::kind,
+        ::aps_authz_resource_kind::ResourceKind::Ownable
+    ))]
     #[diesel(table_name = weighing_procedure_templates)]
     pub struct WeighingProcedureTemplate {
-        ///Namespace this row's identifier lives in.
+        /// Namespace this row's identifier lives in.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         namespace_id: ::rosetta_uuid::Uuid,
-        ///Identity shared with the parent template.
+        /// Identity shared with the parent template.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
-        ///Namespace of `organization_id`.
-        #[same_as(
-            aps_procedure_templates::procedure_templates::organization_namespace_id
-        )]
+        /// Namespace of `organization_id`.
+        #[same_as(aps_procedure_templates::procedure_templates::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
-        ///Organization containing the parent resource.
+        /// Organization containing the parent resource.
         #[same_as(aps_procedure_templates::procedure_templates::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `weighed_asset_slot_id`.
+        /// Namespace of `weighed_asset_slot_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         weighed_asset_slot_namespace_id: ::rosetta_uuid::Uuid,
-        ///Slot declaring the `weighed_asset` assets.
+        /// Slot declaring the `weighed_asset` assets.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         weighed_asset_slot_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `weighed_asset_model_id`.
+        /// Namespace of `weighed_asset_model_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         weighed_asset_model_namespace_id: ::rosetta_uuid::Uuid,
-        ///Admissible model for the `weighed_asset` slot.
+        /// Admissible model for the `weighed_asset` slot.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         weighed_asset_model_id: ::rosetta_uuid::Uuid,
-        ///Required role of the `weighed_asset` slot.
+        /// Required role of the `weighed_asset` slot.
         #[table_model(generated)]
         weighed_asset_slot_role_id: String,
-        ///Namespace of `weighed_with_slot_id`.
+        /// Namespace of `weighed_with_slot_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         weighed_with_slot_namespace_id: ::rosetta_uuid::Uuid,
-        ///Slot declaring the `weighed_with` assets.
+        /// Slot declaring the `weighed_with` assets.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         weighed_with_slot_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `weighed_with_model_id`.
+        /// Namespace of `weighed_with_model_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         weighed_with_model_namespace_id: ::rosetta_uuid::Uuid,
-        ///Admissible model for the `weighed_with` slot.
+        /// Admissible model for the `weighed_with` slot.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         weighed_with_model_id: ::rosetta_uuid::Uuid,
-        ///Required role of the `weighed_with` slot.
+        /// Required role of the `weighed_with` slot.
         #[table_model(generated)]
         weighed_with_slot_role_id: String,
-        ///Archive state inherited from this resource.
+        /// Archive state inherited from this resource.
         #[same_as(aps_procedure_templates::procedure_templates::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
-        ///Archive state of the row named by `weighed_asset_model_id`.
+        /// Archive state of the row named by `weighed_asset_model_id`.
         #[table_model(database_default)]
         #[infallible]
         weighed_asset_model_archived: bool,
-        ///Archive state of the row named by `weighed_with_model_id`.
+        /// Archive state of the row named by `weighed_with_model_id`.
         #[table_model(database_default)]
         #[infallible]
         weighed_with_model_archived: bool,
     }
     ::diesel_builders::prelude::unique_index!(
-        weighing_procedure_templates::namespace_id, weighing_procedure_templates::id,
+        weighing_procedure_templates::namespace_id,
+        weighing_procedure_templates::id,
         weighing_procedure_templates::archived
     );
-    impl ::diesel_builders::GetColumn<
-        aps_procedure_templates::procedure_templates::namespace_id,
-    > for WeighingProcedureTemplate {
+    impl ::diesel_builders::GetColumn<aps_procedure_templates::procedure_templates::namespace_id>
+        for WeighingProcedureTemplate
+    {
         fn get_column_ref(
             &self,
-        ) -> &<weighing_procedure_templates::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<weighing_procedure_templates::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
             &self.namespace_id
         }
     }
     impl ::diesel_builders::GetColumn<aps_procedure_templates::procedure_templates::id>
-    for WeighingProcedureTemplate {
+        for WeighingProcedureTemplate
+    {
         fn get_column_ref(
             &self,
-        ) -> &<weighing_procedure_templates::id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<weighing_procedure_templates::id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_organizations::resources::namespace_id>
-    for WeighingProcedureTemplate {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id>
+        for WeighingProcedureTemplate
+    {
         fn get_column_ref(
             &self,
-        ) -> &<weighing_procedure_templates::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<weighing_procedure_templates::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_organizations::resources::id>
-    for WeighingProcedureTemplate {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::id> for WeighingProcedureTemplate {
         fn get_column_ref(
             &self,
-        ) -> &<weighing_procedure_templates::id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<weighing_procedure_templates::id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.id
         }
     }
@@ -250,12 +252,12 @@ pub mod weighing_procedure_templates_model {
         #[inline]
         #[must_use]
         pub fn key(&self) -> WeighingProcedureTemplateKey {
-            WeighingProcedureTemplateKey {
-                namespace_id: self.namespace_id,
-                id: self.id,
-            }
+            WeighingProcedureTemplateKey { namespace_id: self.namespace_id, id: self.id }
         }
-        ///Returns the key of the `physical_asset_models` row that foreign key `weighing_procedure_templates (weighed_asset_model_namespace_id, weighed_asset_model_id) REFERENCES physical_asset_models (namespace_id, id)` references.
+        /// Returns the key of the `physical_asset_models` row that foreign key
+        /// `weighing_procedure_templates (weighed_asset_model_namespace_id,
+        /// weighed_asset_model_id) REFERENCES physical_asset_models
+        /// (namespace_id, id)` references.
         #[inline]
         #[must_use]
         pub fn weighed_asset_model_key(
@@ -266,32 +268,44 @@ pub mod weighing_procedure_templates_model {
                 id: self.weighed_asset_model_id,
             }
         }
-        ///Returns the key of the `weighing_device_models` row that foreign key `weighing_procedure_templates (weighed_with_model_namespace_id, weighed_with_model_id) REFERENCES weighing_device_models (namespace_id, id)` references.
+        /// Returns the key of the `weighing_device_models` row that foreign key
+        /// `weighing_procedure_templates (weighed_with_model_namespace_id,
+        /// weighed_with_model_id) REFERENCES weighing_device_models
+        /// (namespace_id, id)` references.
         #[inline]
         #[must_use]
-        pub fn weighed_with_model_key(
-            &self,
-        ) -> ::aps_commercial_products::WeighingDeviceModelKey {
+        pub fn weighed_with_model_key(&self) -> ::aps_commercial_products::WeighingDeviceModelKey {
             ::aps_commercial_products::WeighingDeviceModelKey {
                 namespace_id: self.weighed_with_model_namespace_id,
                 id: self.weighed_with_model_id,
             }
         }
     }
-    ///The primary key of a row of `weighing_procedure_templates`.
-    #[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    /// The primary key of a row of `weighing_procedure_templates`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
     pub struct WeighingProcedureTemplateKey {
-        ///The `namespace_id` column of the key.
+        /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
-        ///The `id` column of the key.
+        /// The `id` column of the key.
         pub id: ::rosetta_uuid::Uuid,
     }
-    ///Sets the primary key of a `weighing_procedure_templates` row from one key on its builder.
+    /// Sets the primary key of a `weighing_procedure_templates` row from one
+    /// key on its builder.
     pub trait SetWeighingProcedureTemplateKey: Sized {
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         fn key_ref(&mut self, key: WeighingProcedureTemplateKey) -> &mut Self;
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         #[inline]
         #[must_use]
         fn key(mut self, key: WeighingProcedureTemplateKey) -> Self {
@@ -306,52 +320,54 @@ pub mod weighing_procedure_templates_model {
             + ::diesel_builders::SetColumn<weighing_procedure_templates::id>
             + ::diesel_builders::SetColumn<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
-                ::aps_procedure_templates::procedure_templates::id,
-            >
-            + ::diesel_builders::SetColumn<::aps_organizations::resources::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_organizations::resources::id>,
+            > + ::diesel_builders::SetColumn<::aps_procedure_templates::procedure_templates::id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
         #[inline]
         fn key_ref(&mut self, key: WeighingProcedureTemplateKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                weighing_procedure_templates::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                weighing_procedure_templates::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<weighing_procedure_templates::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<weighing_procedure_templates::id>::set_column(
+                self, key.id,
+            );
             ::diesel_builders::SetColumn::<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
             >::set_column(self, key.namespace_id);
             ::diesel_builders::SetColumn::<
                 ::aps_procedure_templates::procedure_templates::id,
             >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_organizations::resources::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_organizations::resources::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
+                self, key.id,
+            );
             self
         }
     }
-    ///Checks and sets the primary key of a `weighing_procedure_templates` row from one key on its builder.
+    /// Checks and sets the primary key of a `weighing_procedure_templates` row
+    /// from one key on its builder.
     pub trait TrySetWeighingProcedureTemplateKey: Sized {
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_key_ref(
             &mut self,
             key: WeighingProcedureTemplateKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_key(
             mut self,
@@ -368,23 +384,17 @@ pub mod weighing_procedure_templates_model {
             + ::diesel_builders::TrySetColumn<weighing_procedure_templates::id>
             + ::diesel_builders::TrySetColumn<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
-                ::aps_procedure_templates::procedure_templates::id,
-            >
-            + ::diesel_builders::TrySetColumn<
-                ::aps_organizations::resources::namespace_id,
-            > + ::diesel_builders::TrySetColumn<::aps_organizations::resources::id>,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                weighing_procedure_templates::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                weighing_procedure_templates::id,
-            >>::Error,
-        >,
+            > + ::diesel_builders::TrySetColumn<::aps_procedure_templates::procedure_templates::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    weighing_procedure_templates::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<weighing_procedure_templates::id>>::Error>,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
@@ -395,16 +405,14 @@ pub mod weighing_procedure_templates_model {
                 ::aps_procedure_templates::procedure_templates::id,
             >>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_organizations::resources::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_organizations::resources::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::resources::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
     {
         #[inline]
         fn try_key_ref(
@@ -414,9 +422,9 @@ pub mod weighing_procedure_templates_model {
             ::diesel_builders::TrySetColumn::<
                 weighing_procedure_templates::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                weighing_procedure_templates::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<weighing_procedure_templates::id>::try_set_column(
+                self, key.id,
+            )?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
@@ -424,35 +432,29 @@ pub mod weighing_procedure_templates_model {
                 ::aps_procedure_templates::procedure_templates::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_organizations::resources::namespace_id,
+                ::aps_resources::resources::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_organizations::resources::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
+                self, key.id,
+            )?;
             Ok(self)
         }
     }
-    impl From<WeighingProcedureTemplateKey>
-    for ::aps_procedure_templates::ProcedureTemplateKey {
+    impl From<WeighingProcedureTemplateKey> for ::aps_procedure_templates::ProcedureTemplateKey {
         #[inline]
         fn from(key: WeighingProcedureTemplateKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
-    impl From<WeighingProcedureTemplateKey> for ::aps_organizations::ResourceKey {
+    impl From<WeighingProcedureTemplateKey> for ::aps_resources::ResourceKey {
         #[inline]
         fn from(key: WeighingProcedureTemplateKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl ::diesel::expression_methods::EqAll<WeighingProcedureTemplateKey>
-    for (weighing_procedure_templates::namespace_id, weighing_procedure_templates::id) {
+        for (weighing_procedure_templates::namespace_id, weighing_procedure_templates::id)
+    {
         type Output = <(
             weighing_procedure_templates::namespace_id,
             weighing_procedure_templates::id,
@@ -464,14 +466,18 @@ pub mod weighing_procedure_templates_model {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
         }
     }
-    ///Sets the `weighed_asset_model_namespace_id, weighed_asset_model_id` columns of a `weighing_procedure_templates` row from one key on its builder.
+    /// Sets the `weighed_asset_model_namespace_id, weighed_asset_model_id`
+    /// columns of a `weighing_procedure_templates` row from one key on its
+    /// builder.
     pub trait SetWeighingProcedureTemplateWeighedAssetModelKey: Sized {
-        ///Sets `weighed_asset_model_namespace_id`, `weighed_asset_model_id` from `key`.
+        /// Sets `weighed_asset_model_namespace_id`, `weighed_asset_model_id`
+        /// from `key`.
         fn weighed_asset_model_key_ref(
             &mut self,
             key: ::aps_physical_asset_models::PhysicalAssetModelKey,
         ) -> &mut Self;
-        ///Sets `weighed_asset_model_namespace_id`, `weighed_asset_model_id` from `key`.
+        /// Sets `weighed_asset_model_namespace_id`, `weighed_asset_model_id`
+        /// from `key`.
         #[inline]
         #[must_use]
         fn weighed_asset_model_key(
@@ -486,10 +492,7 @@ pub mod weighing_procedure_templates_model {
     where
         T: ::diesel_builders::SetColumn<
                 weighing_procedure_templates::weighed_asset_model_namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
-                weighing_procedure_templates::weighed_asset_model_id,
-            >,
+            > + ::diesel_builders::SetColumn<weighing_procedure_templates::weighed_asset_model_id>,
     {
         #[inline]
         fn weighed_asset_model_key_ref(
@@ -505,22 +508,28 @@ pub mod weighing_procedure_templates_model {
             self
         }
     }
-    ///Checks and sets the `weighed_asset_model_namespace_id, weighed_asset_model_id` columns of a `weighing_procedure_templates` row from one key on its builder.
+    /// Checks and sets the `weighed_asset_model_namespace_id,
+    /// weighed_asset_model_id` columns of a `weighing_procedure_templates` row
+    /// from one key on its builder.
     pub trait TrySetWeighingProcedureTemplateWeighedAssetModelKey: Sized {
-        ///Checks and sets `weighed_asset_model_namespace_id`, `weighed_asset_model_id` from `key`.
+        /// Checks and sets `weighed_asset_model_namespace_id`,
+        /// `weighed_asset_model_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_weighed_asset_model_key_ref(
             &mut self,
             key: ::aps_physical_asset_models::PhysicalAssetModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets `weighed_asset_model_namespace_id`, `weighed_asset_model_id` from `key`.
+        /// Checks and sets `weighed_asset_model_namespace_id`,
+        /// `weighed_asset_model_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_weighed_asset_model_key(
             mut self,
@@ -534,10 +543,7 @@ pub mod weighing_procedure_templates_model {
     where
         T: ::diesel_builders::TrySetColumn<
                 weighing_procedure_templates::weighed_asset_model_namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
-                weighing_procedure_templates::weighed_asset_model_id,
-            >,
+            > + ::diesel_builders::TrySetColumn<weighing_procedure_templates::weighed_asset_model_id>,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 weighing_procedure_templates::weighed_asset_model_namespace_id,
@@ -563,14 +569,18 @@ pub mod weighing_procedure_templates_model {
             Ok(self)
         }
     }
-    ///Sets the `weighed_with_model_namespace_id, weighed_with_model_id` columns of a `weighing_procedure_templates` row from one key on its builder.
+    /// Sets the `weighed_with_model_namespace_id, weighed_with_model_id`
+    /// columns of a `weighing_procedure_templates` row from one key on its
+    /// builder.
     pub trait SetWeighingProcedureTemplateWeighedWithModelKey: Sized {
-        ///Sets `weighed_with_model_namespace_id`, `weighed_with_model_id` from `key`.
+        /// Sets `weighed_with_model_namespace_id`, `weighed_with_model_id` from
+        /// `key`.
         fn weighed_with_model_key_ref(
             &mut self,
             key: ::aps_commercial_products::WeighingDeviceModelKey,
         ) -> &mut Self;
-        ///Sets `weighed_with_model_namespace_id`, `weighed_with_model_id` from `key`.
+        /// Sets `weighed_with_model_namespace_id`, `weighed_with_model_id` from
+        /// `key`.
         #[inline]
         #[must_use]
         fn weighed_with_model_key(
@@ -585,10 +595,7 @@ pub mod weighing_procedure_templates_model {
     where
         T: ::diesel_builders::SetColumn<
                 weighing_procedure_templates::weighed_with_model_namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
-                weighing_procedure_templates::weighed_with_model_id,
-            >,
+            > + ::diesel_builders::SetColumn<weighing_procedure_templates::weighed_with_model_id>,
     {
         #[inline]
         fn weighed_with_model_key_ref(
@@ -604,22 +611,28 @@ pub mod weighing_procedure_templates_model {
             self
         }
     }
-    ///Checks and sets the `weighed_with_model_namespace_id, weighed_with_model_id` columns of a `weighing_procedure_templates` row from one key on its builder.
+    /// Checks and sets the `weighed_with_model_namespace_id,
+    /// weighed_with_model_id` columns of a `weighing_procedure_templates` row
+    /// from one key on its builder.
     pub trait TrySetWeighingProcedureTemplateWeighedWithModelKey: Sized {
-        ///Checks and sets `weighed_with_model_namespace_id`, `weighed_with_model_id` from `key`.
+        /// Checks and sets `weighed_with_model_namespace_id`,
+        /// `weighed_with_model_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_weighed_with_model_key_ref(
             &mut self,
             key: ::aps_commercial_products::WeighingDeviceModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets `weighed_with_model_namespace_id`, `weighed_with_model_id` from `key`.
+        /// Checks and sets `weighed_with_model_namespace_id`,
+        /// `weighed_with_model_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_weighed_with_model_key(
             mut self,
@@ -633,10 +646,7 @@ pub mod weighing_procedure_templates_model {
     where
         T: ::diesel_builders::TrySetColumn<
                 weighing_procedure_templates::weighed_with_model_namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
-                weighing_procedure_templates::weighed_with_model_id,
-            >,
+            > + ::diesel_builders::TrySetColumn<weighing_procedure_templates::weighed_with_model_id>,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 weighing_procedure_templates::weighed_with_model_namespace_id,
@@ -662,59 +672,69 @@ pub mod weighing_procedure_templates_model {
             Ok(self)
         }
     }
-    ///Shape of `weighing_procedure_templates` the procedure runner renders.
-    pub const WEIGHING_PROCEDURE_TEMPLATES_SHAPE: procedure_like::shape::TemplateShape = procedure_like::shape::TemplateShape {
-        table_name: "weighing_procedure_templates",
-        setpoints: &[],
-        slots: &[
-            procedure_like::shape::SlotShape {
-                name: "weighed_asset",
-                role: procedure_like::shape::SlotRole::Input,
-                model_table_name: "physical_asset_models",
-                slot_column: "weighed_asset_slot_id",
-                model_column: "weighed_asset_model_id",
-                placed_into: None,
-                retrieved_from: None,
-            },
-            procedure_like::shape::SlotShape {
-                name: "weighed_with",
-                role: procedure_like::shape::SlotRole::Instrument,
-                model_table_name: "weighing_device_models",
-                slot_column: "weighed_with_slot_id",
-                model_column: "weighed_with_model_id",
-                placed_into: None,
-                retrieved_from: None,
-            },
-        ],
-    };
+    /// Shape of `weighing_procedure_templates` the procedure runner renders.
+    pub const WEIGHING_PROCEDURE_TEMPLATES_SHAPE: procedure_like::shape::TemplateShape =
+        procedure_like::shape::TemplateShape {
+            table_name: "weighing_procedure_templates",
+            setpoints: &[],
+            slots: &[
+                procedure_like::shape::SlotShape {
+                    name: "weighed_asset",
+                    role: procedure_like::shape::SlotRole::Input,
+                    model_table_name: "physical_asset_models",
+                    slot_column: "weighed_asset_slot_id",
+                    model_column: "weighed_asset_model_id",
+                    placed_into: None,
+                    retrieved_from: None,
+                },
+                procedure_like::shape::SlotShape {
+                    name: "weighed_with",
+                    role: procedure_like::shape::SlotRole::Instrument,
+                    model_table_name: "weighing_device_models",
+                    slot_column: "weighed_with_slot_id",
+                    model_column: "weighed_with_model_id",
+                    placed_into: None,
+                    retrieved_from: None,
+                },
+            ],
+        };
     ::diesel::allow_tables_to_appear_in_same_query!(
-        weighing_procedure_templates, ::aps_physical_asset_models::physical_asset_models
+        weighing_procedure_templates,
+        ::aps_physical_asset_models::physical_asset_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        weighing_procedure_templates, ::aps_procedure_templates::procedure_template_slots
+        weighing_procedure_templates,
+        ::aps_procedure_templates::procedure_template_slots
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        weighing_procedure_templates, ::aps_procedure_templates::procedure_templates
+        weighing_procedure_templates,
+        ::aps_procedure_templates::procedure_templates
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        weighing_procedure_templates, ::aps_organizations::resources
+        weighing_procedure_templates,
+        ::aps_resources::resources
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        weighing_procedure_templates, ::aps_commercial_products::weighing_device_models
+        weighing_procedure_templates,
+        ::aps_commercial_products::weighing_device_models
     );
 }
 pub use weighing_procedure_templates_model::*;
 pub mod weighing_procedures_model {
-    #[derive(Clone, Debug, PartialOrd, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
     #[derive(
+        Clone,
+        Debug,
+        PartialOrd,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel
+        ::diesel_builders::prelude::TableModel,
     )]
-    ///Recorded execution of a weighing template.
-    #[table_model(ancestors(aps_organizations::resources, aps_assets::procedures))]
+    /// Recorded execution of a weighing template.
+    #[table_model(ancestors(aps_resources::resources, aps_assets::procedures))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
@@ -747,91 +767,84 @@ pub mod weighing_procedures_model {
             )
         )
     )]
-    #[table_model(
-        default(
-            aps_organizations::resources::kind,
-            ::aps_authz_resource_kind::ResourceKind::Ownable
-        )
-    )]
+    #[table_model(default(
+        aps_resources::resources::kind,
+        ::aps_authz_resource_kind::ResourceKind::Ownable
+    ))]
     #[diesel(table_name = weighing_procedures)]
     pub struct WeighingProcedure {
-        ///Namespace this row's identifier lives in.
+        /// Namespace this row's identifier lives in.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         namespace_id: ::rosetta_uuid::Uuid,
-        ///Identity shared with the parent procedure.
+        /// Identity shared with the parent procedure.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
-        ///Namespace of `organization_id`.
+        /// Namespace of `organization_id`.
         #[same_as(aps_assets::procedures::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
-        ///Organization containing the parent resource.
+        /// Organization containing the parent resource.
         #[same_as(aps_assets::procedures::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `weighing_procedure_template_id`.
+        /// Namespace of `weighing_procedure_template_id`.
         #[same_as(aps_assets::procedures::procedure_template_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         weighing_procedure_template_namespace_id: ::rosetta_uuid::Uuid,
-        ///Typed template executed by this procedure.
+        /// Typed template executed by this procedure.
         #[same_as(aps_assets::procedures::procedure_template_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         weighing_procedure_template_id: ::rosetta_uuid::Uuid,
-        ///Execution status copied from the parent procedure.
+        /// Execution status copied from the parent procedure.
         #[same_as(aps_assets::procedures::status_id)]
         #[table_model(database_default)]
         #[infallible]
         status_id: String,
-        ///Mass in kilograms.
+        /// Mass in kilograms.
         mass_kg: Option<f64>,
-        ///Archive state inherited from this resource.
+        /// Archive state inherited from this resource.
         #[same_as(aps_assets::procedures::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
-        ///Archive state of the row named by `weighing_procedure_template_id`.
+        /// Archive state of the row named by `weighing_procedure_template_id`.
         #[table_model(database_default)]
         #[infallible]
         weighing_procedure_template_archived: bool,
     }
     impl ::diesel_builders::ValidateColumn<weighing_procedures::mass_kg>
-    for <weighing_procedures::table as ::diesel_builders::TableExt>::NewValues {
+        for <weighing_procedures::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(mass_kg: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
             if mass_kg <= &0f64 {
-                return Err(
-                    ::validation_errors::ValidationError::strictly_greater_than_value(
-                        <crate::weighing_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        crate::weighing_procedures::mass_kg::NAME,
-                        0f64,
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::strictly_greater_than_value(
+                    <crate::weighing_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::weighing_procedures::mass_kg::NAME,
+                    0f64,
+                ));
             }
-            if mass_kg
-                .partial_cmp(&f64::INFINITY)
-                .is_none_or(::core::cmp::Ordering::is_ge)
-            {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::weighing_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[crate::weighing_procedures::mass_kg::NAME],
-                        "mass_kg < 'Infinity'::DOUBLE PRECISION",
-                    ),
-                );
+            if mass_kg.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+                return Err(::validation_errors::ValidationError::check_violated(
+                    <crate::weighing_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[crate::weighing_procedures::mass_kg::NAME],
+                    "mass_kg < 'Infinity'::DOUBLE PRECISION",
+                ));
             }
             Ok(())
         }
     }
     impl ::diesel_builders::ValidateRecord<weighing_procedures::table>
-    for <weighing_procedures::table as ::diesel_builders::TableExt>::NewValues {
+        for <weighing_procedures::table as ::diesel_builders::TableExt>::NewValues
+    {
         #[inline]
         fn validate_record(&self) -> Result<(), ::validation_errors::ValidationError> {
             use diesel::Column;
@@ -858,11 +871,11 @@ pub mod weighing_procedures_model {
             Ok(())
         }
     }
-    impl ::diesel_builders::GetColumn<aps_assets::procedures::namespace_id>
-    for WeighingProcedure {
+    impl ::diesel_builders::GetColumn<aps_assets::procedures::namespace_id> for WeighingProcedure {
         fn get_column_ref(
             &self,
-        ) -> &<weighing_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<weighing_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.namespace_id
         }
     }
@@ -873,16 +886,15 @@ pub mod weighing_procedures_model {
             &self.id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_organizations::resources::namespace_id>
-    for WeighingProcedure {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id> for WeighingProcedure {
         fn get_column_ref(
             &self,
-        ) -> &<weighing_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<weighing_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_organizations::resources::id>
-    for WeighingProcedure {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::id> for WeighingProcedure {
         fn get_column_ref(
             &self,
         ) -> &<weighing_procedures::id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -894,12 +906,13 @@ pub mod weighing_procedures_model {
         #[inline]
         #[must_use]
         pub fn key(&self) -> WeighingProcedureKey {
-            WeighingProcedureKey {
-                namespace_id: self.namespace_id,
-                id: self.id,
-            }
+            WeighingProcedureKey { namespace_id: self.namespace_id, id: self.id }
         }
-        ///Returns the key of the `weighing_procedure_templates` row that foreign key `weighing_procedures (weighing_procedure_template_namespace_id, weighing_procedure_template_id) REFERENCES weighing_procedure_templates (namespace_id, id)` references.
+        /// Returns the key of the `weighing_procedure_templates` row that
+        /// foreign key `weighing_procedures
+        /// (weighing_procedure_template_namespace_id,
+        /// weighing_procedure_template_id) REFERENCES
+        /// weighing_procedure_templates (namespace_id, id)` references.
         #[inline]
         #[must_use]
         pub fn weighing_procedure_template_key(
@@ -911,20 +924,31 @@ pub mod weighing_procedures_model {
             }
         }
     }
-    ///The primary key of a row of `weighing_procedures`.
-    #[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    /// The primary key of a row of `weighing_procedures`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
     pub struct WeighingProcedureKey {
-        ///The `namespace_id` column of the key.
+        /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
-        ///The `id` column of the key.
+        /// The `id` column of the key.
         pub id: ::rosetta_uuid::Uuid,
     }
-    ///Sets the primary key of a `weighing_procedures` row from one key on its builder.
+    /// Sets the primary key of a `weighing_procedures` row from one key on its
+    /// builder.
     pub trait SetWeighingProcedureKey: Sized {
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         fn key_ref(&mut self, key: WeighingProcedureKey) -> &mut Self;
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         #[inline]
         #[must_use]
         fn key(mut self, key: WeighingProcedureKey) -> Self {
@@ -939,48 +963,50 @@ pub mod weighing_procedures_model {
             + ::diesel_builders::SetColumn<weighing_procedures::id>
             + ::diesel_builders::SetColumn<::aps_assets::procedures::namespace_id>
             + ::diesel_builders::SetColumn<::aps_assets::procedures::id>
-            + ::diesel_builders::SetColumn<::aps_organizations::resources::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_organizations::resources::id>,
+            + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
         #[inline]
         fn key_ref(&mut self, key: WeighingProcedureKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                weighing_procedures::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                weighing_procedures::id,
-            >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_assets::procedures::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_assets::procedures::id,
-            >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_organizations::resources::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_organizations::resources::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<weighing_procedures::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<weighing_procedures::id>::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_assets::procedures::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_assets::procedures::id>::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
+                self, key.id,
+            );
             self
         }
     }
-    ///Checks and sets the primary key of a `weighing_procedures` row from one key on its builder.
+    /// Checks and sets the primary key of a `weighing_procedures` row from one
+    /// key on its builder.
     pub trait TrySetWeighingProcedureKey: Sized {
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_key_ref(
             &mut self,
             key: WeighingProcedureKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_key(
             mut self,
@@ -997,82 +1023,69 @@ pub mod weighing_procedures_model {
             + ::diesel_builders::TrySetColumn<weighing_procedures::id>
             + ::diesel_builders::TrySetColumn<::aps_assets::procedures::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_assets::procedures::id>
-            + ::diesel_builders::TrySetColumn<
-                ::aps_organizations::resources::namespace_id,
-            > + ::diesel_builders::TrySetColumn<::aps_organizations::resources::id>,
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                weighing_procedures::namespace_id,
-            >>::Error,
+            <T as ::diesel_builders::ValidateColumn<weighing_procedures::namespace_id>>::Error,
         >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<weighing_procedures::id>>::Error>,
         ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<weighing_procedures::id>>::Error,
+            <T as ::diesel_builders::ValidateColumn<::aps_assets::procedures::namespace_id>>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_assets::procedures::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<::aps_assets::procedures::id>>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_organizations::resources::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_organizations::resources::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_assets::procedures::id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::resources::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
     {
         #[inline]
         fn try_key_ref(
             &mut self,
             key: WeighingProcedureKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                weighing_procedures::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                weighing_procedures::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<weighing_procedures::namespace_id>::try_set_column(
+                self,
+                key.namespace_id,
+            )?;
+            ::diesel_builders::TrySetColumn::<weighing_procedures::id>::try_set_column(
+                self, key.id,
+            )?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_assets::procedures::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<::aps_assets::procedures::id>::try_set_column(
+                self, key.id,
+            )?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_assets::procedures::id,
-            >::try_set_column(self, key.id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_organizations::resources::namespace_id,
+                ::aps_resources::resources::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_organizations::resources::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
+                self, key.id,
+            )?;
             Ok(self)
         }
     }
     impl From<WeighingProcedureKey> for ::aps_assets::ProcedureKey {
         #[inline]
         fn from(key: WeighingProcedureKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
-    impl From<WeighingProcedureKey> for ::aps_organizations::ResourceKey {
+    impl From<WeighingProcedureKey> for ::aps_resources::ResourceKey {
         #[inline]
         fn from(key: WeighingProcedureKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl ::diesel::expression_methods::EqAll<WeighingProcedureKey>
-    for (weighing_procedures::namespace_id, weighing_procedures::id) {
+        for (weighing_procedures::namespace_id, weighing_procedures::id)
+    {
         type Output = <(
             weighing_procedures::namespace_id,
             weighing_procedures::id,
@@ -1084,14 +1097,18 @@ pub mod weighing_procedures_model {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
         }
     }
-    ///Sets the `weighing_procedure_template_namespace_id, weighing_procedure_template_id` columns of a `weighing_procedures` row from one key on its builder.
+    /// Sets the `weighing_procedure_template_namespace_id,
+    /// weighing_procedure_template_id` columns of a `weighing_procedures` row
+    /// from one key on its builder.
     pub trait SetWeighingProcedureWeighingProcedureTemplateKey: Sized {
-        ///Sets `weighing_procedure_template_namespace_id`, `weighing_procedure_template_id` from `key`.
+        /// Sets `weighing_procedure_template_namespace_id`,
+        /// `weighing_procedure_template_id` from `key`.
         fn weighing_procedure_template_key_ref(
             &mut self,
             key: ::aps_weighing_procedure_templates::WeighingProcedureTemplateKey,
         ) -> &mut Self;
-        ///Sets `weighing_procedure_template_namespace_id`, `weighing_procedure_template_id` from `key`.
+        /// Sets `weighing_procedure_template_namespace_id`,
+        /// `weighing_procedure_template_id` from `key`.
         #[inline]
         #[must_use]
         fn weighing_procedure_template_key(
@@ -1106,10 +1123,7 @@ pub mod weighing_procedures_model {
     where
         T: ::diesel_builders::SetColumn<
                 weighing_procedures::weighing_procedure_template_namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
-                weighing_procedures::weighing_procedure_template_id,
-            >,
+            > + ::diesel_builders::SetColumn<weighing_procedures::weighing_procedure_template_id>,
     {
         #[inline]
         fn weighing_procedure_template_key_ref(
@@ -1125,22 +1139,28 @@ pub mod weighing_procedures_model {
             self
         }
     }
-    ///Checks and sets the `weighing_procedure_template_namespace_id, weighing_procedure_template_id` columns of a `weighing_procedures` row from one key on its builder.
+    /// Checks and sets the `weighing_procedure_template_namespace_id,
+    /// weighing_procedure_template_id` columns of a `weighing_procedures` row
+    /// from one key on its builder.
     pub trait TrySetWeighingProcedureWeighingProcedureTemplateKey: Sized {
-        ///Checks and sets `weighing_procedure_template_namespace_id`, `weighing_procedure_template_id` from `key`.
+        /// Checks and sets `weighing_procedure_template_namespace_id`,
+        /// `weighing_procedure_template_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_weighing_procedure_template_key_ref(
             &mut self,
             key: ::aps_weighing_procedure_templates::WeighingProcedureTemplateKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets `weighing_procedure_template_namespace_id`, `weighing_procedure_template_id` from `key`.
+        /// Checks and sets `weighing_procedure_template_namespace_id`,
+        /// `weighing_procedure_template_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_weighing_procedure_template_key(
             mut self,
@@ -1154,10 +1174,7 @@ pub mod weighing_procedures_model {
     where
         T: ::diesel_builders::TrySetColumn<
                 weighing_procedures::weighing_procedure_template_namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
-                weighing_procedures::weighing_procedure_template_id,
-            >,
+            > + ::diesel_builders::TrySetColumn<weighing_procedures::weighing_procedure_template_id>,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 weighing_procedures::weighing_procedure_template_namespace_id,
@@ -1184,27 +1201,26 @@ pub mod weighing_procedures_model {
         }
     }
     impl procedure_like::ProcedureTableLike for weighing_procedures::table {
-        type ProcedureTemplateTable = aps_weighing_procedure_templates::weighing_procedure_templates::table;
+        type ProcedureTemplateTable =
+            aps_weighing_procedure_templates::weighing_procedure_templates::table;
     }
-    ///Shape of `weighing_procedures` the procedure runner renders.
-    pub const WEIGHING_PROCEDURES_SHAPE: procedure_like::shape::ProcedureShape = procedure_like::shape::ProcedureShape {
-        table_name: "weighing_procedures",
-        template_table_name: "weighing_procedure_templates",
-        measurements: &[
-            procedure_like::shape::ColumnShape {
+    /// Shape of `weighing_procedures` the procedure runner renders.
+    pub const WEIGHING_PROCEDURES_SHAPE: procedure_like::shape::ProcedureShape =
+        procedure_like::shape::ProcedureShape {
+            table_name: "weighing_procedures",
+            template_table_name: "weighing_procedure_templates",
+            measurements: &[procedure_like::shape::ColumnShape {
                 name: "mass_kg",
                 label: "Mass in kilograms.",
                 sql_type: procedure_like::shape::SqlType::DoublePrecision,
                 unit: Some(procedure_like::shape::Unit::Kilogram),
                 required: true,
-            },
-        ],
-    };
+            }],
+        };
+    ::diesel::allow_tables_to_appear_in_same_query!(weighing_procedures, ::aps_assets::procedures);
     ::diesel::allow_tables_to_appear_in_same_query!(
-        weighing_procedures, ::aps_assets::procedures
-    );
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        weighing_procedures, ::aps_organizations::resources
+        weighing_procedures,
+        ::aps_resources::resources
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         weighing_procedures,

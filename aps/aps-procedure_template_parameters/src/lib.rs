@@ -1,26 +1,32 @@
-#![allow(
-    ambiguous_glob_reexports,
-    reason = "TableModel trait names can collide across tables"
-)]
+#![allow(ambiguous_glob_reexports, reason = "TableModel trait names can collide across tables")]
 extern crate self as aps_procedure_template_parameters;
 pub mod parameter_value_kinds_model {
-    #[derive(Clone, Default, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
     #[derive(
+        Clone,
+        Default,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel
+        ::diesel_builders::prelude::TableModel,
     )]
-    ///Kind of value a procedure template parameter takes.
+    /// Kind of value a procedure template parameter takes.
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(table_name = parameter_value_kinds)]
     pub struct ParameterValueKind {
-        ///Kind name.
+        /// Kind name.
         id: String,
     }
     impl ::diesel_builders::ValidateColumn<parameter_value_kinds::id>
-    for <parameter_value_kinds::table as ::diesel_builders::TableExt>::NewValues {
+        for <parameter_value_kinds::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(id: &String) -> Result<(), Self::Error> {
@@ -48,26 +54,28 @@ pub mod parameter_value_kinds_model {
 }
 pub use parameter_value_kinds_model::*;
 pub mod procedure_parameter_values_model {
-    #[derive(Clone, Debug, PartialOrd, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
     #[derive(
+        Clone,
+        Debug,
+        PartialOrd,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel
+        ::diesel_builders::prelude::TableModel,
     )]
-    /**The value a procedure records for a parameter its template declares. The
-status is a copy of the procedure's, kept by the cascade.*/
+    /// The value a procedure records for a parameter its template declares. The
+    /// status is a copy of the procedure's, kept by the cascade.
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
-    #[diesel(
-        primary_key(
-            procedure_namespace_id,
-            procedure_id,
-            parameter_namespace_id,
-            parameter_id
-        )
-    )]
+    #[diesel(primary_key(
+        procedure_namespace_id,
+        procedure_id,
+        parameter_namespace_id,
+        parameter_id
+    ))]
     #[table_model(
         foreign_key(
             (
@@ -118,76 +126,75 @@ status is a copy of the procedure's, kept by the cascade.*/
                 archived
             ),
             (
-                ::aps_organizations::resources::organization_namespace_id,
-                ::aps_organizations::resources::organization_id,
-                ::aps_organizations::resources::namespace_id,
-                ::aps_organizations::resources::id,
-                ::aps_organizations::resources::archived
+                ::aps_resources::resources::organization_namespace_id,
+                ::aps_resources::resources::organization_id,
+                ::aps_resources::resources::namespace_id,
+                ::aps_resources::resources::id,
+                ::aps_resources::resources::archived
             )
         )
     )]
     #[diesel(table_name = procedure_parameter_values)]
     pub struct ProcedureParameterValue {
-        ///Namespace of `procedure_id`.
+        /// Namespace of `procedure_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         procedure_namespace_id: ::rosetta_uuid::Uuid,
-        ///Procedure recording the value.
+        /// Procedure recording the value.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         procedure_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `parameter_id`.
+        /// Namespace of `parameter_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parameter_namespace_id: ::rosetta_uuid::Uuid,
-        ///Parameter of the procedure's template.
+        /// Parameter of the procedure's template.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parameter_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `procedure_template_id`.
+        /// Namespace of `procedure_template_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         procedure_template_namespace_id: ::rosetta_uuid::Uuid,
-        ///Template of the procedure.
+        /// Template of the procedure.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         procedure_template_id: ::rosetta_uuid::Uuid,
-        ///Status of the procedure, kept equal by the cascade.
+        /// Status of the procedure, kept equal by the cascade.
         #[table_model(database_default)]
         #[infallible]
         status_id: String,
-        ///Kind of the parameter's value.
+        /// Kind of the parameter's value.
         #[infallible]
         value_kind_id: String,
-        ///Namespace of `organization_id`.
+        /// Namespace of `organization_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
-        ///connetto organization owning the procedure.
+        /// connetto organization owning the procedure.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
-        ///Value of a number parameter, in the parameter's unit.
+        /// Value of a number parameter, in the parameter's unit.
         number_value: Option<f64>,
-        ///Value of a text parameter.
+        /// Value of a text parameter.
         text_value: Option<String>,
-        ///Value of a boolean parameter.
+        /// Value of a boolean parameter.
         #[infallible]
         boolean_value: Option<bool>,
-        ///Archive state inherited from this resource.
+        /// Archive state inherited from this resource.
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
     impl ::diesel_builders::ValidateColumn<procedure_parameter_values::number_value>
-    for <procedure_parameter_values::table as ::diesel_builders::TableExt>::NewValues {
+        for <procedure_parameter_values::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(number_value: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if number_value
-                .partial_cmp(&f64::NEG_INFINITY)
-                .is_none_or(::core::cmp::Ordering::is_le)
+            if number_value.partial_cmp(&f64::NEG_INFINITY).is_none_or(::core::cmp::Ordering::is_le)
             {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
@@ -197,10 +204,7 @@ status is a copy of the procedure's, kept by the cascade.*/
                     ),
                 );
             }
-            if number_value
-                .partial_cmp(&f64::INFINITY)
-                .is_none_or(::core::cmp::Ordering::is_ge)
-            {
+            if number_value.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::procedure_parameter_values::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -213,7 +217,8 @@ status is a copy of the procedure's, kept by the cascade.*/
         }
     }
     impl ::diesel_builders::ValidateColumn<procedure_parameter_values::text_value>
-    for <procedure_parameter_values::table as ::diesel_builders::TableExt>::NewValues {
+        for <procedure_parameter_values::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(text_value: &String) -> Result<(), Self::Error> {
@@ -239,18 +244,21 @@ status is a copy of the procedure's, kept by the cascade.*/
         }
     }
     impl ::diesel_builders::ValidateRecord<procedure_parameter_values::table>
-    for <procedure_parameter_values::table as ::diesel_builders::TableExt>::NewValues {
+        for <procedure_parameter_values::table as ::diesel_builders::TableExt>::NewValues
+    {
         #[inline]
         fn validate_record(&self) -> Result<(), ::validation_errors::ValidationError> {
             use diesel::Column;
-            if let (Some(number_value), Some(value_kind_id)) = (
-                <Self as diesel_builders::MayGetColumn<
-                    procedure_parameter_values::number_value,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    procedure_parameter_values::value_kind_id,
-                >>::may_get_column_ref(self),
-            ) && (*number_value).is_some() != (value_kind_id.as_str() == "number")
+            if let (Some(number_value), Some(value_kind_id)) =
+                (
+                    <Self as diesel_builders::MayGetColumn<
+                        procedure_parameter_values::number_value,
+                    >>::may_get_column_ref(self),
+                    <Self as diesel_builders::MayGetColumn<
+                        procedure_parameter_values::value_kind_id,
+                    >>::may_get_column_ref(self),
+                )
+                && (*number_value).is_some() != (value_kind_id.as_str() == "number")
             {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
@@ -263,14 +271,16 @@ status is a copy of the procedure's, kept by the cascade.*/
                     ),
                 );
             }
-            if let (Some(text_value), Some(value_kind_id)) = (
-                <Self as diesel_builders::MayGetColumn<
-                    procedure_parameter_values::text_value,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    procedure_parameter_values::value_kind_id,
-                >>::may_get_column_ref(self),
-            ) && text_value.as_deref().is_some() != (value_kind_id.as_str() == "text")
+            if let (Some(text_value), Some(value_kind_id)) =
+                (
+                    <Self as diesel_builders::MayGetColumn<
+                        procedure_parameter_values::text_value,
+                    >>::may_get_column_ref(self),
+                    <Self as diesel_builders::MayGetColumn<
+                        procedure_parameter_values::value_kind_id,
+                    >>::may_get_column_ref(self),
+                )
+                && text_value.as_deref().is_some() != (value_kind_id.as_str() == "text")
             {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
@@ -319,24 +329,35 @@ status is a copy of the procedure's, kept by the cascade.*/
             }
         }
     }
-    ///The primary key of a row of `procedure_parameter_values`.
-    #[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    /// The primary key of a row of `procedure_parameter_values`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
     pub struct ProcedureParameterValueKey {
-        ///The `procedure_namespace_id` column of the key.
+        /// The `procedure_namespace_id` column of the key.
         pub procedure_namespace_id: ::rosetta_uuid::Uuid,
-        ///The `procedure_id` column of the key.
+        /// The `procedure_id` column of the key.
         pub procedure_id: ::rosetta_uuid::Uuid,
-        ///The `parameter_namespace_id` column of the key.
+        /// The `parameter_namespace_id` column of the key.
         pub parameter_namespace_id: ::rosetta_uuid::Uuid,
-        ///The `parameter_id` column of the key.
+        /// The `parameter_id` column of the key.
         pub parameter_id: ::rosetta_uuid::Uuid,
     }
-    ///Sets the primary key of a `procedure_parameter_values` row from one key on its builder.
+    /// Sets the primary key of a `procedure_parameter_values` row from one key
+    /// on its builder.
     pub trait SetProcedureParameterValueKey: Sized {
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         fn key_ref(&mut self, key: ProcedureParameterValueKey) -> &mut Self;
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         #[inline]
         #[must_use]
         fn key(mut self, key: ProcedureParameterValueKey) -> Self {
@@ -347,46 +368,49 @@ status is a copy of the procedure's, kept by the cascade.*/
     impl<T> SetProcedureParameterValueKey for T
     where
         T: ::diesel::associations::HasTable<Table = procedure_parameter_values::table>
-            + ::diesel_builders::SetColumn<
-                procedure_parameter_values::procedure_namespace_id,
-            > + ::diesel_builders::SetColumn<procedure_parameter_values::procedure_id>
-            + ::diesel_builders::SetColumn<
-                procedure_parameter_values::parameter_namespace_id,
-            > + ::diesel_builders::SetColumn<procedure_parameter_values::parameter_id>,
+            + ::diesel_builders::SetColumn<procedure_parameter_values::procedure_namespace_id>
+            + ::diesel_builders::SetColumn<procedure_parameter_values::procedure_id>
+            + ::diesel_builders::SetColumn<procedure_parameter_values::parameter_namespace_id>
+            + ::diesel_builders::SetColumn<procedure_parameter_values::parameter_id>,
     {
         #[inline]
         fn key_ref(&mut self, key: ProcedureParameterValueKey) -> &mut Self {
             ::diesel_builders::SetColumn::<
                 procedure_parameter_values::procedure_namespace_id,
             >::set_column(self, key.procedure_namespace_id);
-            ::diesel_builders::SetColumn::<
-                procedure_parameter_values::procedure_id,
-            >::set_column(self, key.procedure_id);
+            ::diesel_builders::SetColumn::<procedure_parameter_values::procedure_id>::set_column(
+                self,
+                key.procedure_id,
+            );
             ::diesel_builders::SetColumn::<
                 procedure_parameter_values::parameter_namespace_id,
             >::set_column(self, key.parameter_namespace_id);
-            ::diesel_builders::SetColumn::<
-                procedure_parameter_values::parameter_id,
-            >::set_column(self, key.parameter_id);
+            ::diesel_builders::SetColumn::<procedure_parameter_values::parameter_id>::set_column(
+                self,
+                key.parameter_id,
+            );
             self
         }
     }
-    ///Checks and sets the primary key of a `procedure_parameter_values` row from one key on its builder.
+    /// Checks and sets the primary key of a `procedure_parameter_values` row
+    /// from one key on its builder.
     pub trait TrySetProcedureParameterValueKey: Sized {
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_key_ref(
             &mut self,
             key: ProcedureParameterValueKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_key(
             mut self,
@@ -399,33 +423,32 @@ status is a copy of the procedure's, kept by the cascade.*/
     impl<T> TrySetProcedureParameterValueKey for T
     where
         T: ::diesel::associations::HasTable<Table = procedure_parameter_values::table>
-            + ::diesel_builders::TrySetColumn<
-                procedure_parameter_values::procedure_namespace_id,
-            > + ::diesel_builders::TrySetColumn<procedure_parameter_values::procedure_id>
-            + ::diesel_builders::TrySetColumn<
-                procedure_parameter_values::parameter_namespace_id,
-            >
+            + ::diesel_builders::TrySetColumn<procedure_parameter_values::procedure_namespace_id>
+            + ::diesel_builders::TrySetColumn<procedure_parameter_values::procedure_id>
+            + ::diesel_builders::TrySetColumn<procedure_parameter_values::parameter_namespace_id>
             + ::diesel_builders::TrySetColumn<procedure_parameter_values::parameter_id>,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 procedure_parameter_values::procedure_namespace_id,
             >>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                procedure_parameter_values::procedure_id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    procedure_parameter_values::procedure_id,
+                >>::Error,
+            >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 procedure_parameter_values::parameter_namespace_id,
             >>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                procedure_parameter_values::parameter_id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    procedure_parameter_values::parameter_id,
+                >>::Error,
+            >,
     {
         #[inline]
         fn try_key_ref(
@@ -448,25 +471,24 @@ status is a copy of the procedure's, kept by the cascade.*/
         }
     }
     impl ::diesel::expression_methods::EqAll<ProcedureParameterValueKey>
-    for (
-        procedure_parameter_values::procedure_namespace_id,
-        procedure_parameter_values::procedure_id,
-        procedure_parameter_values::parameter_namespace_id,
-        procedure_parameter_values::parameter_id,
-    ) {
+        for (
+            procedure_parameter_values::procedure_namespace_id,
+            procedure_parameter_values::procedure_id,
+            procedure_parameter_values::parameter_namespace_id,
+            procedure_parameter_values::parameter_id,
+        )
+    {
         type Output = <(
             procedure_parameter_values::procedure_namespace_id,
             procedure_parameter_values::procedure_id,
             procedure_parameter_values::parameter_namespace_id,
             procedure_parameter_values::parameter_id,
-        ) as ::diesel::expression_methods::EqAll<
-            (
-                ::rosetta_uuid::Uuid,
-                ::rosetta_uuid::Uuid,
-                ::rosetta_uuid::Uuid,
-                ::rosetta_uuid::Uuid,
-            ),
-        >>::Output;
+        ) as ::diesel::expression_methods::EqAll<(
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+        )>>::Output;
         #[inline]
         fn eq_all(self, key: ProcedureParameterValueKey) -> Self::Output {
             ::diesel::expression_methods::EqAll::eq_all(
@@ -485,24 +507,31 @@ status is a copy of the procedure's, kept by the cascade.*/
         ::aps_procedure_template_parameters::procedure_template_parameters
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        procedure_parameter_values, ::aps_assets::procedures
+        procedure_parameter_values,
+        ::aps_assets::procedures
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        procedure_parameter_values, ::aps_organizations::resources
+        procedure_parameter_values,
+        ::aps_resources::resources
     );
 }
 pub use procedure_parameter_values_model::*;
 pub mod procedure_template_parameters_model {
-    #[derive(Clone, Debug, PartialOrd, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
     #[derive(
+        Clone,
+        Debug,
+        PartialOrd,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
         ::diesel::Associations,
-        ::diesel_builders::prelude::TableModel
+        ::diesel_builders::prelude::TableModel,
     )]
-    ///A named procedure value with an optional default in its quantity kind's unit.
+    /// A named procedure value with an optional default in its quantity kind's
+    /// unit.
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
     #[diesel(
@@ -556,66 +585,66 @@ pub mod procedure_template_parameters_model {
                 archived
             ),
             (
-                ::aps_organizations::resources::organization_namespace_id,
-                ::aps_organizations::resources::organization_id,
-                ::aps_organizations::resources::namespace_id,
-                ::aps_organizations::resources::id,
-                ::aps_organizations::resources::archived
+                ::aps_resources::resources::organization_namespace_id,
+                ::aps_resources::resources::organization_id,
+                ::aps_resources::resources::namespace_id,
+                ::aps_resources::resources::id,
+                ::aps_resources::resources::archived
             )
         )
     )]
     #[diesel(table_name = procedure_template_parameters)]
     pub struct ProcedureTemplateParameter {
-        ///Namespace this row's identifier lives in.
+        /// Namespace this row's identifier lives in.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         namespace_id: ::rosetta_uuid::Uuid,
-        ///Identifier of the parameter.
+        /// Identifier of the parameter.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
-        ///Namespace of `organization_id`.
+        /// Namespace of `organization_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
-        ///connetto organization owning the template.
+        /// connetto organization owning the template.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `procedure_template_id`.
+        /// Namespace of `procedure_template_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         procedure_template_namespace_id: ::rosetta_uuid::Uuid,
-        ///Template declaring the parameter.
+        /// Template declaring the parameter.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         procedure_template_id: ::rosetta_uuid::Uuid,
-        ///Name, unique within the template.
+        /// Name, unique within the template.
         name: String,
-        ///Free-text description of what the value means.
+        /// Free-text description of what the value means.
         description: Option<String>,
-        ///Kind of the value, `number`, `text` or `boolean`.
+        /// Kind of the value, `number`, `text` or `boolean`.
         #[infallible]
         value_kind_id: String,
-        ///Quantity kind fixing the canonical unit of a number.
+        /// Quantity kind fixing the canonical unit of a number.
         #[infallible]
         quantity_kind_id: Option<String>,
-        ///Whether a procedure completes only with a value recorded.
+        /// Whether a procedure completes only with a value recorded.
         #[table_model(database_default)]
         #[infallible]
         required: bool,
-        ///Default of a number parameter.
+        /// Default of a number parameter.
         default_number: Option<f64>,
-        ///Lowest admissible value before a procedure records a deviation.
+        /// Lowest admissible value before a procedure records a deviation.
         minimum_number: Option<f64>,
-        ///Highest admissible value before a procedure records a deviation.
+        /// Highest admissible value before a procedure records a deviation.
         maximum_number: Option<f64>,
-        ///Default of a text parameter.
+        /// Default of a text parameter.
         default_text: Option<String>,
-        ///Default of a boolean parameter.
+        /// Default of a boolean parameter.
         #[infallible]
         default_boolean: Option<bool>,
-        ///Archive state inherited from this resource.
+        /// Archive state inherited from this resource.
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -626,13 +655,15 @@ pub mod procedure_template_parameters_model {
         procedure_template_parameters::name
     );
     ::diesel_builders::prelude::unique_index!(
-        procedure_template_parameters::namespace_id, procedure_template_parameters::id,
+        procedure_template_parameters::namespace_id,
+        procedure_template_parameters::id,
         procedure_template_parameters::procedure_template_namespace_id,
         procedure_template_parameters::procedure_template_id,
         procedure_template_parameters::value_kind_id
     );
     impl ::diesel_builders::ValidateColumn<procedure_template_parameters::name>
-    for <procedure_template_parameters::table as ::diesel_builders::TableExt>::NewValues {
+        for <procedure_template_parameters::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(name: &String) -> Result<(), Self::Error> {
@@ -658,7 +689,8 @@ pub mod procedure_template_parameters_model {
         }
     }
     impl ::diesel_builders::ValidateColumn<procedure_template_parameters::description>
-    for <procedure_template_parameters::table as ::diesel_builders::TableExt>::NewValues {
+        for <procedure_template_parameters::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(description: &String) -> Result<(), Self::Error> {
@@ -684,7 +716,8 @@ pub mod procedure_template_parameters_model {
         }
     }
     impl ::diesel_builders::ValidateColumn<procedure_template_parameters::default_number>
-    for <procedure_template_parameters::table as ::diesel_builders::TableExt>::NewValues {
+        for <procedure_template_parameters::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(default_number: &f64) -> Result<(), Self::Error> {
@@ -701,10 +734,7 @@ pub mod procedure_template_parameters_model {
                     ),
                 );
             }
-            if default_number
-                .partial_cmp(&f64::INFINITY)
-                .is_none_or(::core::cmp::Ordering::is_ge)
-            {
+            if default_number.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::procedure_template_parameters::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -717,7 +747,8 @@ pub mod procedure_template_parameters_model {
         }
     }
     impl ::diesel_builders::ValidateColumn<procedure_template_parameters::minimum_number>
-    for <procedure_template_parameters::table as ::diesel_builders::TableExt>::NewValues {
+        for <procedure_template_parameters::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(minimum_number: &f64) -> Result<(), Self::Error> {
@@ -734,10 +765,7 @@ pub mod procedure_template_parameters_model {
                     ),
                 );
             }
-            if minimum_number
-                .partial_cmp(&f64::INFINITY)
-                .is_none_or(::core::cmp::Ordering::is_ge)
-            {
+            if minimum_number.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::procedure_template_parameters::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -750,7 +778,8 @@ pub mod procedure_template_parameters_model {
         }
     }
     impl ::diesel_builders::ValidateColumn<procedure_template_parameters::maximum_number>
-    for <procedure_template_parameters::table as ::diesel_builders::TableExt>::NewValues {
+        for <procedure_template_parameters::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(maximum_number: &f64) -> Result<(), Self::Error> {
@@ -767,10 +796,7 @@ pub mod procedure_template_parameters_model {
                     ),
                 );
             }
-            if maximum_number
-                .partial_cmp(&f64::INFINITY)
-                .is_none_or(::core::cmp::Ordering::is_ge)
-            {
+            if maximum_number.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::procedure_template_parameters::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -783,7 +809,8 @@ pub mod procedure_template_parameters_model {
         }
     }
     impl ::diesel_builders::ValidateColumn<procedure_template_parameters::default_text>
-    for <procedure_template_parameters::table as ::diesel_builders::TableExt>::NewValues {
+        for <procedure_template_parameters::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(default_text: &String) -> Result<(), Self::Error> {
@@ -809,7 +836,8 @@ pub mod procedure_template_parameters_model {
         }
     }
     impl ::diesel_builders::ValidateRecord<procedure_template_parameters::table>
-    for <procedure_template_parameters::table as ::diesel_builders::TableExt>::NewValues {
+        for <procedure_template_parameters::table as ::diesel_builders::TableExt>::NewValues
+    {
         #[inline]
         fn validate_record(&self) -> Result<(), ::validation_errors::ValidationError> {
             use diesel::Column;
@@ -820,9 +848,7 @@ pub mod procedure_template_parameters_model {
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_parameters::value_kind_id,
                 >>::may_get_column_ref(self),
-            )
-                && quantity_kind_id.as_deref().is_some()
-                    != (value_kind_id.as_str() == "number")
+            ) && quantity_kind_id.as_deref().is_some() != (value_kind_id.as_str() == "number")
             {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
@@ -845,9 +871,8 @@ pub mod procedure_template_parameters_model {
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_parameters::maximum_number,
                 >>::may_get_column_ref(self),
-            )
-                && !((value_kind_id.as_str() == "number")
-                    || ((*minimum_number).is_none() && (*maximum_number).is_none()))
+            ) && !((value_kind_id.as_str() == "number")
+                || ((*minimum_number).is_none() && (*maximum_number).is_none()))
             {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
@@ -868,17 +893,11 @@ pub mod procedure_template_parameters_model {
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_parameters::maximum_number,
                 >>::may_get_column_ref(self),
-            )
-                && minimum_number
+            ) && minimum_number.as_ref().is_some_and(|minimum_number| {
+                maximum_number
                     .as_ref()
-                    .is_some_and(|minimum_number| {
-                        maximum_number
-                            .as_ref()
-                            .is_some_and(|maximum_number| {
-                                minimum_number > maximum_number
-                            })
-                    })
-            {
+                    .is_some_and(|maximum_number| minimum_number > maximum_number)
+            }) {
                 return Err(
                     ::validation_errors::ValidationError::smaller_than(
                         <crate::procedure_template_parameters::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -898,16 +917,11 @@ pub mod procedure_template_parameters_model {
                     procedure_template_parameters::maximum_number,
                 >>::may_get_column_ref(self),
             ) {
-                if default_number
-                    .as_ref()
-                    .is_some_and(|default_number| {
-                        minimum_number
-                            .as_ref()
-                            .is_some_and(|minimum_number| {
-                                default_number < minimum_number
-                            })
-                    })
-                {
+                if default_number.as_ref().is_some_and(|default_number| {
+                    minimum_number
+                        .as_ref()
+                        .is_some_and(|minimum_number| default_number < minimum_number)
+                }) {
                     return Err(
                         ::validation_errors::ValidationError::greater_than(
                             <crate::procedure_template_parameters::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -916,16 +930,11 @@ pub mod procedure_template_parameters_model {
                         ),
                     );
                 }
-                if default_number
-                    .as_ref()
-                    .is_some_and(|default_number| {
-                        maximum_number
-                            .as_ref()
-                            .is_some_and(|maximum_number| {
-                                default_number > maximum_number
-                            })
-                    })
-                {
+                if default_number.as_ref().is_some_and(|default_number| {
+                    maximum_number
+                        .as_ref()
+                        .is_some_and(|maximum_number| default_number > maximum_number)
+                }) {
                     return Err(
                         ::validation_errors::ValidationError::smaller_than(
                             <crate::procedure_template_parameters::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -962,9 +971,7 @@ pub mod procedure_template_parameters_model {
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_parameters::value_kind_id,
                 >>::may_get_column_ref(self),
-            )
-                && !(default_text.as_deref().is_none()
-                    || (value_kind_id.as_str() == "text"))
+            ) && !(default_text.as_deref().is_none() || (value_kind_id.as_str() == "text"))
             {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
@@ -1005,26 +1012,34 @@ pub mod procedure_template_parameters_model {
         #[inline]
         #[must_use]
         pub fn key(&self) -> ProcedureTemplateParameterKey {
-            ProcedureTemplateParameterKey {
-                namespace_id: self.namespace_id,
-                id: self.id,
-            }
+            ProcedureTemplateParameterKey { namespace_id: self.namespace_id, id: self.id }
         }
     }
-    ///The primary key of a row of `procedure_template_parameters`.
-    #[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    /// The primary key of a row of `procedure_template_parameters`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
     pub struct ProcedureTemplateParameterKey {
-        ///The `namespace_id` column of the key.
+        /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
-        ///The `id` column of the key.
+        /// The `id` column of the key.
         pub id: ::rosetta_uuid::Uuid,
     }
-    ///Sets the primary key of a `procedure_template_parameters` row from one key on its builder.
+    /// Sets the primary key of a `procedure_template_parameters` row from one
+    /// key on its builder.
     pub trait SetProcedureTemplateParameterKey: Sized {
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         fn key_ref(&mut self, key: ProcedureTemplateParameterKey) -> &mut Self;
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         #[inline]
         #[must_use]
         fn key(mut self, key: ProcedureTemplateParameterKey) -> Self {
@@ -1040,31 +1055,35 @@ pub mod procedure_template_parameters_model {
     {
         #[inline]
         fn key_ref(&mut self, key: ProcedureTemplateParameterKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                procedure_template_parameters::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                procedure_template_parameters::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<procedure_template_parameters::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<procedure_template_parameters::id>::set_column(
+                self, key.id,
+            );
             self
         }
     }
-    ///Checks and sets the primary key of a `procedure_template_parameters` row from one key on its builder.
+    /// Checks and sets the primary key of a `procedure_template_parameters` row
+    /// from one key on its builder.
     pub trait TrySetProcedureTemplateParameterKey: Sized {
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_key_ref(
             &mut self,
             key: ProcedureTemplateParameterKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_key(
             mut self,
@@ -1077,18 +1096,16 @@ pub mod procedure_template_parameters_model {
     impl<T> TrySetProcedureTemplateParameterKey for T
     where
         T: ::diesel::associations::HasTable<Table = procedure_template_parameters::table>
-            + ::diesel_builders::TrySetColumn<
-                procedure_template_parameters::namespace_id,
-            > + ::diesel_builders::TrySetColumn<procedure_template_parameters::id>,
+            + ::diesel_builders::TrySetColumn<procedure_template_parameters::namespace_id>
+            + ::diesel_builders::TrySetColumn<procedure_template_parameters::id>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    procedure_template_parameters::namespace_id,
+                >>::Error,
+            >,
         ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                procedure_template_parameters::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                procedure_template_parameters::id,
-            >>::Error,
+            <T as ::diesel_builders::ValidateColumn<procedure_template_parameters::id>>::Error,
         >,
     {
         #[inline]
@@ -1099,17 +1116,15 @@ pub mod procedure_template_parameters_model {
             ::diesel_builders::TrySetColumn::<
                 procedure_template_parameters::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                procedure_template_parameters::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<procedure_template_parameters::id>::try_set_column(
+                self, key.id,
+            )?;
             Ok(self)
         }
     }
     impl ::diesel::expression_methods::EqAll<ProcedureTemplateParameterKey>
-    for (
-        procedure_template_parameters::namespace_id,
-        procedure_template_parameters::id,
-    ) {
+        for (procedure_template_parameters::namespace_id, procedure_template_parameters::id)
+    {
         type Output = <(
             procedure_template_parameters::namespace_id,
             procedure_template_parameters::id,
@@ -1126,40 +1141,44 @@ pub mod procedure_template_parameters_model {
         ::aps_procedure_template_parameters::parameter_value_kinds
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        procedure_template_parameters, ::aps_procedure_templates::procedure_templates
+        procedure_template_parameters,
+        ::aps_procedure_templates::procedure_templates
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_parameters,
         ::aps_procedure_template_parameters::quantity_kinds
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        procedure_template_parameters, ::aps_organizations::resources
+        procedure_template_parameters,
+        ::aps_resources::resources
     );
 }
 pub use procedure_template_parameters_model::*;
 pub mod procedure_template_step_parameters_model {
-    #[derive(Clone, Debug, PartialOrd, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
     #[derive(
+        Clone,
+        Debug,
+        PartialOrd,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel
+        ::diesel_builders::prelude::TableModel,
     )]
-    /**The value a parent template fixes for a parameter of a step's child
-template, replacing the child's default in that step.*/
+    /// The value a parent template fixes for a parameter of a step's child
+    /// template, replacing the child's default in that step.
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
-    #[diesel(
-        primary_key(
-            step_namespace_id,
-            step_id,
-            parent_template_namespace_id,
-            parent_template_id,
-            parameter_namespace_id,
-            parameter_id
-        )
-    )]
+    #[diesel(primary_key(
+        step_namespace_id,
+        step_id,
+        parent_template_namespace_id,
+        parent_template_id,
+        parameter_namespace_id,
+        parameter_id
+    ))]
     #[table_model(
         foreign_key(
             (
@@ -1228,82 +1247,79 @@ template, replacing the child's default in that step.*/
                 archived
             ),
             (
-                ::aps_organizations::resources::organization_namespace_id,
-                ::aps_organizations::resources::organization_id,
-                ::aps_organizations::resources::namespace_id,
-                ::aps_organizations::resources::id,
-                ::aps_organizations::resources::archived
+                ::aps_resources::resources::organization_namespace_id,
+                ::aps_resources::resources::organization_id,
+                ::aps_resources::resources::namespace_id,
+                ::aps_resources::resources::id,
+                ::aps_resources::resources::archived
             )
         )
     )]
     #[diesel(table_name = procedure_template_step_parameters)]
     pub struct ProcedureTemplateStepParameter {
-        ///Namespace of `step_id`.
+        /// Namespace of `step_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         step_namespace_id: ::rosetta_uuid::Uuid,
-        ///Step whose child parameter is fixed.
+        /// Step whose child parameter is fixed.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         step_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `parameter_id`.
+        /// Namespace of `parameter_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parameter_namespace_id: ::rosetta_uuid::Uuid,
-        ///Parameter of the step's child template.
+        /// Parameter of the step's child template.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parameter_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `parent_template_id`.
+        /// Namespace of `parent_template_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_template_namespace_id: ::rosetta_uuid::Uuid,
-        ///Template the step belongs to.
+        /// Template the step belongs to.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_template_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `child_template_id`.
+        /// Namespace of `child_template_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         child_template_namespace_id: ::rosetta_uuid::Uuid,
-        ///Template the step runs.
+        /// Template the step runs.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         child_template_id: ::rosetta_uuid::Uuid,
-        ///Kind of the parameter's value.
+        /// Kind of the parameter's value.
         #[infallible]
         value_kind_id: String,
-        ///Namespace of `organization_id`.
+        /// Namespace of `organization_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
-        ///connetto organization owning the parent template.
+        /// connetto organization owning the parent template.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
-        ///Value of a number parameter.
+        /// Value of a number parameter.
         number_value: Option<f64>,
-        ///Value of a text parameter.
+        /// Value of a text parameter.
         text_value: Option<String>,
-        ///Value of a boolean parameter.
+        /// Value of a boolean parameter.
         #[infallible]
         boolean_value: Option<bool>,
-        ///Archive state inherited from this resource.
+        /// Archive state inherited from this resource.
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
-    impl ::diesel_builders::ValidateColumn<
-        procedure_template_step_parameters::number_value,
-    >
-    for <procedure_template_step_parameters::table as ::diesel_builders::TableExt>::NewValues {
+    impl ::diesel_builders::ValidateColumn<procedure_template_step_parameters::number_value>
+        for <procedure_template_step_parameters::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(number_value: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if number_value
-                .partial_cmp(&f64::NEG_INFINITY)
-                .is_none_or(::core::cmp::Ordering::is_le)
+            if number_value.partial_cmp(&f64::NEG_INFINITY).is_none_or(::core::cmp::Ordering::is_le)
             {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
@@ -1313,10 +1329,7 @@ template, replacing the child's default in that step.*/
                     ),
                 );
             }
-            if number_value
-                .partial_cmp(&f64::INFINITY)
-                .is_none_or(::core::cmp::Ordering::is_ge)
-            {
+            if number_value.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::procedure_template_step_parameters::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -1328,10 +1341,9 @@ template, replacing the child's default in that step.*/
             Ok(())
         }
     }
-    impl ::diesel_builders::ValidateColumn<
-        procedure_template_step_parameters::text_value,
-    >
-    for <procedure_template_step_parameters::table as ::diesel_builders::TableExt>::NewValues {
+    impl ::diesel_builders::ValidateColumn<procedure_template_step_parameters::text_value>
+        for <procedure_template_step_parameters::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(text_value: &String) -> Result<(), Self::Error> {
@@ -1357,7 +1369,8 @@ template, replacing the child's default in that step.*/
         }
     }
     impl ::diesel_builders::ValidateRecord<procedure_template_step_parameters::table>
-    for <procedure_template_step_parameters::table as ::diesel_builders::TableExt>::NewValues {
+        for <procedure_template_step_parameters::table as ::diesel_builders::TableExt>::NewValues
+    {
         #[inline]
         fn validate_record(&self) -> Result<(), ::validation_errors::ValidationError> {
             use diesel::Column;
@@ -1439,28 +1452,39 @@ template, replacing the child's default in that step.*/
             }
         }
     }
-    ///The primary key of a row of `procedure_template_step_parameters`.
-    #[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    /// The primary key of a row of `procedure_template_step_parameters`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
     pub struct ProcedureTemplateStepParameterKey {
-        ///The `step_namespace_id` column of the key.
+        /// The `step_namespace_id` column of the key.
         pub step_namespace_id: ::rosetta_uuid::Uuid,
-        ///The `step_id` column of the key.
+        /// The `step_id` column of the key.
         pub step_id: ::rosetta_uuid::Uuid,
-        ///The `parent_template_namespace_id` column of the key.
+        /// The `parent_template_namespace_id` column of the key.
         pub parent_template_namespace_id: ::rosetta_uuid::Uuid,
-        ///The `parent_template_id` column of the key.
+        /// The `parent_template_id` column of the key.
         pub parent_template_id: ::rosetta_uuid::Uuid,
-        ///The `parameter_namespace_id` column of the key.
+        /// The `parameter_namespace_id` column of the key.
         pub parameter_namespace_id: ::rosetta_uuid::Uuid,
-        ///The `parameter_id` column of the key.
+        /// The `parameter_id` column of the key.
         pub parameter_id: ::rosetta_uuid::Uuid,
     }
-    ///Sets the primary key of a `procedure_template_step_parameters` row from one key on its builder.
+    /// Sets the primary key of a `procedure_template_step_parameters` row from
+    /// one key on its builder.
     pub trait SetProcedureTemplateStepParameterKey: Sized {
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         fn key_ref(&mut self, key: ProcedureTemplateStepParameterKey) -> &mut Self;
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         #[inline]
         #[must_use]
         fn key(mut self, key: ProcedureTemplateStepParameterKey) -> Self {
@@ -1470,33 +1494,24 @@ template, replacing the child's default in that step.*/
     }
     impl<T> SetProcedureTemplateStepParameterKey for T
     where
-        T: ::diesel::associations::HasTable<
-                Table = procedure_template_step_parameters::table,
-            >
-            + ::diesel_builders::SetColumn<
-                procedure_template_step_parameters::step_namespace_id,
-            > + ::diesel_builders::SetColumn<procedure_template_step_parameters::step_id>
+        T: ::diesel::associations::HasTable<Table = procedure_template_step_parameters::table>
+            + ::diesel_builders::SetColumn<procedure_template_step_parameters::step_namespace_id>
+            + ::diesel_builders::SetColumn<procedure_template_step_parameters::step_id>
             + ::diesel_builders::SetColumn<
                 procedure_template_step_parameters::parent_template_namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
-                procedure_template_step_parameters::parent_template_id,
-            >
-            + ::diesel_builders::SetColumn<
-                procedure_template_step_parameters::parameter_namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
-                procedure_template_step_parameters::parameter_id,
-            >,
+            > + ::diesel_builders::SetColumn<procedure_template_step_parameters::parent_template_id>
+            + ::diesel_builders::SetColumn<procedure_template_step_parameters::parameter_namespace_id>
+            + ::diesel_builders::SetColumn<procedure_template_step_parameters::parameter_id>,
     {
         #[inline]
         fn key_ref(&mut self, key: ProcedureTemplateStepParameterKey) -> &mut Self {
             ::diesel_builders::SetColumn::<
                 procedure_template_step_parameters::step_namespace_id,
             >::set_column(self, key.step_namespace_id);
-            ::diesel_builders::SetColumn::<
-                procedure_template_step_parameters::step_id,
-            >::set_column(self, key.step_id);
+            ::diesel_builders::SetColumn::<procedure_template_step_parameters::step_id>::set_column(
+                self,
+                key.step_id,
+            );
             ::diesel_builders::SetColumn::<
                 procedure_template_step_parameters::parent_template_namespace_id,
             >::set_column(self, key.parent_template_namespace_id);
@@ -1512,22 +1527,25 @@ template, replacing the child's default in that step.*/
             self
         }
     }
-    ///Checks and sets the primary key of a `procedure_template_step_parameters` row from one key on its builder.
+    /// Checks and sets the primary key of a
+    /// `procedure_template_step_parameters` row from one key on its builder.
     pub trait TrySetProcedureTemplateStepParameterKey: Sized {
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_key_ref(
             &mut self,
             key: ProcedureTemplateStepParameterKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_key(
             mut self,
@@ -1539,37 +1557,26 @@ template, replacing the child's default in that step.*/
     }
     impl<T> TrySetProcedureTemplateStepParameterKey for T
     where
-        T: ::diesel::associations::HasTable<
-                Table = procedure_template_step_parameters::table,
-            >
-            + ::diesel_builders::TrySetColumn<
-                procedure_template_step_parameters::step_namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
-                procedure_template_step_parameters::step_id,
-            >
+        T: ::diesel::associations::HasTable<Table = procedure_template_step_parameters::table>
+            + ::diesel_builders::TrySetColumn<procedure_template_step_parameters::step_namespace_id>
+            + ::diesel_builders::TrySetColumn<procedure_template_step_parameters::step_id>
             + ::diesel_builders::TrySetColumn<
                 procedure_template_step_parameters::parent_template_namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
-                procedure_template_step_parameters::parent_template_id,
-            >
+            > + ::diesel_builders::TrySetColumn<procedure_template_step_parameters::parent_template_id>
             + ::diesel_builders::TrySetColumn<
                 procedure_template_step_parameters::parameter_namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
-                procedure_template_step_parameters::parameter_id,
-            >,
+            > + ::diesel_builders::TrySetColumn<procedure_template_step_parameters::parameter_id>,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 procedure_template_step_parameters::step_namespace_id,
             >>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                procedure_template_step_parameters::step_id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    procedure_template_step_parameters::step_id,
+                >>::Error,
+            >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 procedure_template_step_parameters::parent_template_namespace_id,
@@ -1618,14 +1625,15 @@ template, replacing the child's default in that step.*/
         }
     }
     impl ::diesel::expression_methods::EqAll<ProcedureTemplateStepParameterKey>
-    for (
-        procedure_template_step_parameters::step_namespace_id,
-        procedure_template_step_parameters::step_id,
-        procedure_template_step_parameters::parent_template_namespace_id,
-        procedure_template_step_parameters::parent_template_id,
-        procedure_template_step_parameters::parameter_namespace_id,
-        procedure_template_step_parameters::parameter_id,
-    ) {
+        for (
+            procedure_template_step_parameters::step_namespace_id,
+            procedure_template_step_parameters::step_id,
+            procedure_template_step_parameters::parent_template_namespace_id,
+            procedure_template_step_parameters::parent_template_id,
+            procedure_template_step_parameters::parameter_namespace_id,
+            procedure_template_step_parameters::parameter_id,
+        )
+    {
         type Output = <(
             procedure_template_step_parameters::step_namespace_id,
             procedure_template_step_parameters::step_id,
@@ -1633,16 +1641,14 @@ template, replacing the child's default in that step.*/
             procedure_template_step_parameters::parent_template_id,
             procedure_template_step_parameters::parameter_namespace_id,
             procedure_template_step_parameters::parameter_id,
-        ) as ::diesel::expression_methods::EqAll<
-            (
-                ::rosetta_uuid::Uuid,
-                ::rosetta_uuid::Uuid,
-                ::rosetta_uuid::Uuid,
-                ::rosetta_uuid::Uuid,
-                ::rosetta_uuid::Uuid,
-                ::rosetta_uuid::Uuid,
-            ),
-        >>::Output;
+        ) as ::diesel::expression_methods::EqAll<(
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+        )>>::Output;
         #[inline]
         fn eq_all(self, key: ProcedureTemplateStepParameterKey) -> Self::Output {
             ::diesel::expression_methods::EqAll::eq_all(
@@ -1671,104 +1677,104 @@ template, replacing the child's default in that step.*/
         ::aps_procedure_templates::procedure_templates
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        procedure_template_step_parameters, ::aps_organizations::resources
+        procedure_template_step_parameters,
+        ::aps_resources::resources
     );
 }
 pub use procedure_template_step_parameters_model::*;
 pub mod quantity_kinds_model {
-    #[derive(Clone, Default, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
     #[derive(
+        Clone,
+        Default,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel
+        ::diesel_builders::prelude::TableModel,
     )]
-    ///Canonical units for generic numeric parameters.
+    /// Canonical units for generic numeric parameters.
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(table_name = quantity_kinds)]
     pub struct QuantityKind {
-        ///Quantity name.
+        /// Quantity name.
         id: String,
-        ///Symbol displayed beside a stored value.
+        /// Symbol displayed beside a stored value.
         unit_symbol: String,
-        ///UCUM code of the stored unit.
+        /// UCUM code of the stored unit.
         ucum_code: String,
     }
     impl ::diesel_builders::ValidateColumn<quantity_kinds::id>
-    for <quantity_kinds::table as ::diesel_builders::TableExt>::NewValues {
+        for <quantity_kinds::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(id: &String) -> Result<(), Self::Error> {
             use diesel::Column;
             if id.is_empty() {
-                return Err(
-                    ::validation_errors::ValidationError::empty(
-                        <crate::quantity_kinds::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        crate::quantity_kinds::id::NAME,
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::empty(
+                    <crate::quantity_kinds::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::quantity_kinds::id::NAME,
+                ));
             }
             if id.chars().count() > 63usize {
-                return Err(
-                    ::validation_errors::ValidationError::exceeds_max_length(
-                        <crate::quantity_kinds::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        crate::quantity_kinds::id::NAME,
-                        63usize,
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::exceeds_max_length(
+                    <crate::quantity_kinds::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::quantity_kinds::id::NAME,
+                    63usize,
+                ));
             }
             Ok(())
         }
     }
     impl ::diesel_builders::ValidateColumn<quantity_kinds::unit_symbol>
-    for <quantity_kinds::table as ::diesel_builders::TableExt>::NewValues {
+        for <quantity_kinds::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(unit_symbol: &String) -> Result<(), Self::Error> {
             use diesel::Column;
             if unit_symbol.is_empty() {
-                return Err(
-                    ::validation_errors::ValidationError::empty(
-                        <crate::quantity_kinds::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        crate::quantity_kinds::unit_symbol::NAME,
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::empty(
+                    <crate::quantity_kinds::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::quantity_kinds::unit_symbol::NAME,
+                ));
             }
             if unit_symbol.chars().count() > 63usize {
-                return Err(
-                    ::validation_errors::ValidationError::exceeds_max_length(
-                        <crate::quantity_kinds::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        crate::quantity_kinds::unit_symbol::NAME,
-                        63usize,
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::exceeds_max_length(
+                    <crate::quantity_kinds::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::quantity_kinds::unit_symbol::NAME,
+                    63usize,
+                ));
             }
             Ok(())
         }
     }
     impl ::diesel_builders::ValidateColumn<quantity_kinds::ucum_code>
-    for <quantity_kinds::table as ::diesel_builders::TableExt>::NewValues {
+        for <quantity_kinds::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(ucum_code: &String) -> Result<(), Self::Error> {
             use diesel::Column;
             if ucum_code.is_empty() {
-                return Err(
-                    ::validation_errors::ValidationError::empty(
-                        <crate::quantity_kinds::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        crate::quantity_kinds::ucum_code::NAME,
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::empty(
+                    <crate::quantity_kinds::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::quantity_kinds::ucum_code::NAME,
+                ));
             }
             if ucum_code.chars().count() > 63usize {
-                return Err(
-                    ::validation_errors::ValidationError::exceeds_max_length(
-                        <crate::quantity_kinds::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        crate::quantity_kinds::ucum_code::NAME,
-                        63usize,
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::exceeds_max_length(
+                    <crate::quantity_kinds::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::quantity_kinds::ucum_code::NAME,
+                    63usize,
+                ));
             }
             Ok(())
         }

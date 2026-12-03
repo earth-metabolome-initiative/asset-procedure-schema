@@ -7,11 +7,11 @@ mod slots;
 use aps_assets::{
     AssetKey, ProcedureAsset, ProcedureAssetKey, ProcedureKey, procedure_assets, procedures,
 };
-use aps_organizations::{OrganizationKey, ResourceKey, resources};
+use aps_organizations::OrganizationKey;
 use aps_procedure_templates::{
     ProcedureTemplateSlot, ProcedureTemplateSlotKey, procedure_template_slots, procedure_templates,
 };
-use aps_table_names::AssetModelKey;
+use aps_resources::{AssetModelKey, ResourceKey, resources};
 use aps_traits::validation::{IntoValidationError, flatten, validated};
 use diesel::{
     Connection, ExpressionMethods, QueryDsl, RunQueryDsl,

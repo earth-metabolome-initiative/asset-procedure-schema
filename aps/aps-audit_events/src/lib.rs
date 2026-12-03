@@ -1,12 +1,18 @@
-#[derive(Clone, Debug, Hash, Eq, PartialEq)]
-#[derive(::serde::Serialize, ::serde::Deserialize)]
 #[derive(
+    Clone,
+    Debug,
+    Hash,
+    Eq,
+    PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize,
     ::diesel::Queryable,
     ::diesel::Selectable,
     ::diesel::Identifiable,
-    ::diesel_builders::prelude::TableModel
+    ::diesel_builders::prelude::TableModel,
 )]
-///No foreign keys, so the record outlives the rows, principals and organizations it names.
+/// No foreign keys, so the record outlives the rows, principals and
+/// organizations it names.
 #[table_model(error = ::validation_errors::ValidationError)]
 #[table_model(record_error = ::validation_errors::ValidationError)]
 #[table_model(surrogate_key)]
@@ -43,33 +49,31 @@ pub struct AuditEvent {
     new_row: Option<::serde_json::Value>,
 }
 impl ::diesel_builders::ValidateColumn<audit_events::table_name>
-for <audit_events::table as ::diesel_builders::TableExt>::NewValues {
+    for <audit_events::table as ::diesel_builders::TableExt>::NewValues
+{
     type Error = ::validation_errors::ValidationError;
     #[inline]
     fn validate_column(table_name: &String) -> Result<(), Self::Error> {
         use diesel::Column;
         if table_name.is_empty() {
-            return Err(
-                ::validation_errors::ValidationError::empty(
-                    <crate::audit_events::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                    crate::audit_events::table_name::NAME,
-                ),
-            );
+            return Err(::validation_errors::ValidationError::empty(
+                <crate::audit_events::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                crate::audit_events::table_name::NAME,
+            ));
         }
         if table_name.chars().count() > 63usize {
-            return Err(
-                ::validation_errors::ValidationError::exceeds_max_length(
-                    <crate::audit_events::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                    crate::audit_events::table_name::NAME,
-                    63usize,
-                ),
-            );
+            return Err(::validation_errors::ValidationError::exceeds_max_length(
+                <crate::audit_events::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                crate::audit_events::table_name::NAME,
+                63usize,
+            ));
         }
         Ok(())
     }
 }
 impl ::diesel_builders::ValidateRecord<audit_events::table>
-for <audit_events::table as ::diesel_builders::TableExt>::NewValues {
+    for <audit_events::table as ::diesel_builders::TableExt>::NewValues
+{
     #[inline]
     fn validate_record(&self) -> Result<(), ::validation_errors::ValidationError> {
         use diesel::Column;
@@ -94,43 +98,33 @@ for <audit_events::table as ::diesel_builders::TableExt>::NewValues {
             );
         }
         if let (Some(operation), Some(old_row), Some(new_row)) = (
-            <Self as diesel_builders::MayGetColumn<
-                audit_events::operation,
-            >>::may_get_column_ref(self),
-            <Self as diesel_builders::MayGetColumn<
-                audit_events::old_row,
-            >>::may_get_column_ref(self),
-            <Self as diesel_builders::MayGetColumn<
-                audit_events::new_row,
-            >>::may_get_column_ref(self),
+            <Self as diesel_builders::MayGetColumn<audit_events::operation>>::may_get_column_ref(
+                self,
+            ),
+            <Self as diesel_builders::MayGetColumn<audit_events::old_row>>::may_get_column_ref(
+                self,
+            ),
+            <Self as diesel_builders::MayGetColumn<audit_events::new_row>>::may_get_column_ref(
+                self,
+            ),
         ) {
             if (*operation == ::aps_authz_audit_operation::AuditOperation::Insert)
                 != old_row.as_ref().is_none()
             {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::audit_events::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[
-                            crate::audit_events::operation::NAME,
-                            crate::audit_events::old_row::NAME,
-                        ],
-                        "(operation = 'INSERT'::authz.audit_operation) = (old_row IS NULL)",
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::check_violated(
+                    <crate::audit_events::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[crate::audit_events::operation::NAME, crate::audit_events::old_row::NAME],
+                    "(operation = 'INSERT'::authz.audit_operation) = (old_row IS NULL)",
+                ));
             }
             if (*operation == ::aps_authz_audit_operation::AuditOperation::Delete)
                 != new_row.as_ref().is_none()
             {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::audit_events::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[
-                            crate::audit_events::operation::NAME,
-                            crate::audit_events::new_row::NAME,
-                        ],
-                        "(operation = 'DELETE'::authz.audit_operation) = (new_row IS NULL)",
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::check_violated(
+                    <crate::audit_events::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[crate::audit_events::operation::NAME, crate::audit_events::new_row::NAME],
+                    "(operation = 'DELETE'::authz.audit_operation) = (new_row IS NULL)",
+                ));
             }
         }
         Ok(())

@@ -12,8 +12,7 @@ validation-errors.workspace = true
 rosetta-uuid.workspace = true
 aps-authz-resource_kind.workspace = true
 aps-public-table_kind.workspace = true
-aps-table_names.workspace = true
-aps-organizations.workspace = true
+aps-resources.workspace = true
 
 [lints]
 workspace = true

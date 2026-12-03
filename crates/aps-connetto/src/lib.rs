@@ -6,14 +6,13 @@ use aps_assets::{
     Asset, AssetKey, Procedure, ProcedureAsset, ProcedureAssetKey, ProcedureKey, assets,
     procedure_assets, procedures,
 };
-use aps_organizations::ResourceKey;
 use aps_procedure_template_parameters::{
     ProcedureParameterValue, ProcedureTemplateParameterKey, procedure_parameter_values,
 };
 use aps_procedure_templates::{
     ProcedureTemplate, ProcedureTemplateKey, asset_model_ancestors, procedure_templates,
 };
-use aps_table_names::AssetModelKey;
+use aps_resources::{AssetModelKey, ResourceKey};
 use connetto_client::{KeyedSpec, LiveQuery, LiveSpec, Watchable};
 use connetto_core::traits::{MaybeSend, Transport};
 use diesel::prelude::*;

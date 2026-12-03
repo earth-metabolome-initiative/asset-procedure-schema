@@ -1,24 +1,26 @@
-#![allow(
-    ambiguous_glob_reexports,
-    reason = "TableModel trait names can collide across tables"
-)]
+#![allow(ambiguous_glob_reexports, reason = "TableModel trait names can collide across tables")]
 extern crate self as aps_disposal_procedure_templates;
 pub mod disposal_procedure_templates_model {
-    #[derive(Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
     #[derive(
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel
+        ::diesel_builders::prelude::TableModel,
     )]
-    ///Typed slots and parameters for disposal.
-    #[table_model(
-        ancestors(
-            aps_organizations::resources,
-            aps_procedure_templates::procedure_templates
-        )
-    )]
+    /// Typed slots and parameters for disposal.
+    #[table_model(ancestors(
+        aps_resources::resources,
+        aps_procedure_templates::procedure_templates
+    ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
@@ -79,97 +81,97 @@ pub mod disposal_procedure_templates_model {
             )
         )
     )]
-    #[table_model(
-        default(
-            aps_organizations::resources::kind,
-            ::aps_authz_resource_kind::ResourceKind::Ownable
-        )
-    )]
+    #[table_model(default(
+        aps_resources::resources::kind,
+        ::aps_authz_resource_kind::ResourceKind::Ownable
+    ))]
     #[diesel(table_name = disposal_procedure_templates)]
     pub struct DisposalProcedureTemplate {
-        ///Namespace this row's identifier lives in.
+        /// Namespace this row's identifier lives in.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         namespace_id: ::rosetta_uuid::Uuid,
-        ///Identity shared with the parent template.
+        /// Identity shared with the parent template.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
-        ///Namespace of `organization_id`.
-        #[same_as(
-            aps_procedure_templates::procedure_templates::organization_namespace_id
-        )]
+        /// Namespace of `organization_id`.
+        #[same_as(aps_procedure_templates::procedure_templates::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
-        ///Organization containing the parent resource.
+        /// Organization containing the parent resource.
         #[same_as(aps_procedure_templates::procedure_templates::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `disposed_asset_slot_id`.
+        /// Namespace of `disposed_asset_slot_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         disposed_asset_slot_namespace_id: ::rosetta_uuid::Uuid,
-        ///Slot declaring the `disposed_asset` assets.
+        /// Slot declaring the `disposed_asset` assets.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         disposed_asset_slot_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `disposed_asset_model_id`.
+        /// Namespace of `disposed_asset_model_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         disposed_asset_model_namespace_id: ::rosetta_uuid::Uuid,
-        ///Admissible model for the `disposed_asset` slot.
+        /// Admissible model for the `disposed_asset` slot.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         disposed_asset_model_id: ::rosetta_uuid::Uuid,
-        ///Required role of the `disposed_asset` slot.
+        /// Required role of the `disposed_asset` slot.
         #[table_model(generated)]
         disposed_asset_slot_role_id: String,
-        ///Archive state inherited from this resource.
+        /// Archive state inherited from this resource.
         #[same_as(aps_procedure_templates::procedure_templates::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
-        ///Archive state of the row named by `disposed_asset_model_id`.
+        /// Archive state of the row named by `disposed_asset_model_id`.
         #[table_model(database_default)]
         #[infallible]
         disposed_asset_model_archived: bool,
     }
     ::diesel_builders::prelude::unique_index!(
-        disposal_procedure_templates::namespace_id, disposal_procedure_templates::id,
+        disposal_procedure_templates::namespace_id,
+        disposal_procedure_templates::id,
         disposal_procedure_templates::archived
     );
-    impl ::diesel_builders::GetColumn<
-        aps_procedure_templates::procedure_templates::namespace_id,
-    > for DisposalProcedureTemplate {
+    impl ::diesel_builders::GetColumn<aps_procedure_templates::procedure_templates::namespace_id>
+        for DisposalProcedureTemplate
+    {
         fn get_column_ref(
             &self,
-        ) -> &<disposal_procedure_templates::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<disposal_procedure_templates::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
             &self.namespace_id
         }
     }
     impl ::diesel_builders::GetColumn<aps_procedure_templates::procedure_templates::id>
-    for DisposalProcedureTemplate {
+        for DisposalProcedureTemplate
+    {
         fn get_column_ref(
             &self,
-        ) -> &<disposal_procedure_templates::id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<disposal_procedure_templates::id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_organizations::resources::namespace_id>
-    for DisposalProcedureTemplate {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id>
+        for DisposalProcedureTemplate
+    {
         fn get_column_ref(
             &self,
-        ) -> &<disposal_procedure_templates::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<disposal_procedure_templates::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_organizations::resources::id>
-    for DisposalProcedureTemplate {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::id> for DisposalProcedureTemplate {
         fn get_column_ref(
             &self,
-        ) -> &<disposal_procedure_templates::id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<disposal_procedure_templates::id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.id
         }
     }
@@ -178,12 +180,12 @@ pub mod disposal_procedure_templates_model {
         #[inline]
         #[must_use]
         pub fn key(&self) -> DisposalProcedureTemplateKey {
-            DisposalProcedureTemplateKey {
-                namespace_id: self.namespace_id,
-                id: self.id,
-            }
+            DisposalProcedureTemplateKey { namespace_id: self.namespace_id, id: self.id }
         }
-        ///Returns the key of the `physical_asset_models` row that foreign key `disposal_procedure_templates (disposed_asset_model_namespace_id, disposed_asset_model_id) REFERENCES physical_asset_models (namespace_id, id)` references.
+        /// Returns the key of the `physical_asset_models` row that foreign key
+        /// `disposal_procedure_templates (disposed_asset_model_namespace_id,
+        /// disposed_asset_model_id) REFERENCES physical_asset_models
+        /// (namespace_id, id)` references.
         #[inline]
         #[must_use]
         pub fn disposed_asset_model_key(
@@ -195,20 +197,31 @@ pub mod disposal_procedure_templates_model {
             }
         }
     }
-    ///The primary key of a row of `disposal_procedure_templates`.
-    #[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    /// The primary key of a row of `disposal_procedure_templates`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
     pub struct DisposalProcedureTemplateKey {
-        ///The `namespace_id` column of the key.
+        /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
-        ///The `id` column of the key.
+        /// The `id` column of the key.
         pub id: ::rosetta_uuid::Uuid,
     }
-    ///Sets the primary key of a `disposal_procedure_templates` row from one key on its builder.
+    /// Sets the primary key of a `disposal_procedure_templates` row from one
+    /// key on its builder.
     pub trait SetDisposalProcedureTemplateKey: Sized {
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         fn key_ref(&mut self, key: DisposalProcedureTemplateKey) -> &mut Self;
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         #[inline]
         #[must_use]
         fn key(mut self, key: DisposalProcedureTemplateKey) -> Self {
@@ -223,52 +236,54 @@ pub mod disposal_procedure_templates_model {
             + ::diesel_builders::SetColumn<disposal_procedure_templates::id>
             + ::diesel_builders::SetColumn<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
-                ::aps_procedure_templates::procedure_templates::id,
-            >
-            + ::diesel_builders::SetColumn<::aps_organizations::resources::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_organizations::resources::id>,
+            > + ::diesel_builders::SetColumn<::aps_procedure_templates::procedure_templates::id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
         #[inline]
         fn key_ref(&mut self, key: DisposalProcedureTemplateKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                disposal_procedure_templates::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                disposal_procedure_templates::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<disposal_procedure_templates::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<disposal_procedure_templates::id>::set_column(
+                self, key.id,
+            );
             ::diesel_builders::SetColumn::<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
             >::set_column(self, key.namespace_id);
             ::diesel_builders::SetColumn::<
                 ::aps_procedure_templates::procedure_templates::id,
             >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_organizations::resources::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_organizations::resources::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
+                self, key.id,
+            );
             self
         }
     }
-    ///Checks and sets the primary key of a `disposal_procedure_templates` row from one key on its builder.
+    /// Checks and sets the primary key of a `disposal_procedure_templates` row
+    /// from one key on its builder.
     pub trait TrySetDisposalProcedureTemplateKey: Sized {
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_key_ref(
             &mut self,
             key: DisposalProcedureTemplateKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_key(
             mut self,
@@ -285,23 +300,17 @@ pub mod disposal_procedure_templates_model {
             + ::diesel_builders::TrySetColumn<disposal_procedure_templates::id>
             + ::diesel_builders::TrySetColumn<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
-                ::aps_procedure_templates::procedure_templates::id,
-            >
-            + ::diesel_builders::TrySetColumn<
-                ::aps_organizations::resources::namespace_id,
-            > + ::diesel_builders::TrySetColumn<::aps_organizations::resources::id>,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                disposal_procedure_templates::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                disposal_procedure_templates::id,
-            >>::Error,
-        >,
+            > + ::diesel_builders::TrySetColumn<::aps_procedure_templates::procedure_templates::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    disposal_procedure_templates::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<disposal_procedure_templates::id>>::Error>,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
@@ -312,16 +321,14 @@ pub mod disposal_procedure_templates_model {
                 ::aps_procedure_templates::procedure_templates::id,
             >>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_organizations::resources::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_organizations::resources::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::resources::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
     {
         #[inline]
         fn try_key_ref(
@@ -331,9 +338,9 @@ pub mod disposal_procedure_templates_model {
             ::diesel_builders::TrySetColumn::<
                 disposal_procedure_templates::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                disposal_procedure_templates::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<disposal_procedure_templates::id>::try_set_column(
+                self, key.id,
+            )?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
@@ -341,35 +348,29 @@ pub mod disposal_procedure_templates_model {
                 ::aps_procedure_templates::procedure_templates::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_organizations::resources::namespace_id,
+                ::aps_resources::resources::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_organizations::resources::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
+                self, key.id,
+            )?;
             Ok(self)
         }
     }
-    impl From<DisposalProcedureTemplateKey>
-    for ::aps_procedure_templates::ProcedureTemplateKey {
+    impl From<DisposalProcedureTemplateKey> for ::aps_procedure_templates::ProcedureTemplateKey {
         #[inline]
         fn from(key: DisposalProcedureTemplateKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
-    impl From<DisposalProcedureTemplateKey> for ::aps_organizations::ResourceKey {
+    impl From<DisposalProcedureTemplateKey> for ::aps_resources::ResourceKey {
         #[inline]
         fn from(key: DisposalProcedureTemplateKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl ::diesel::expression_methods::EqAll<DisposalProcedureTemplateKey>
-    for (disposal_procedure_templates::namespace_id, disposal_procedure_templates::id) {
+        for (disposal_procedure_templates::namespace_id, disposal_procedure_templates::id)
+    {
         type Output = <(
             disposal_procedure_templates::namespace_id,
             disposal_procedure_templates::id,
@@ -381,14 +382,18 @@ pub mod disposal_procedure_templates_model {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
         }
     }
-    ///Sets the `disposed_asset_model_namespace_id, disposed_asset_model_id` columns of a `disposal_procedure_templates` row from one key on its builder.
+    /// Sets the `disposed_asset_model_namespace_id, disposed_asset_model_id`
+    /// columns of a `disposal_procedure_templates` row from one key on its
+    /// builder.
     pub trait SetDisposalProcedureTemplateDisposedAssetModelKey: Sized {
-        ///Sets `disposed_asset_model_namespace_id`, `disposed_asset_model_id` from `key`.
+        /// Sets `disposed_asset_model_namespace_id`, `disposed_asset_model_id`
+        /// from `key`.
         fn disposed_asset_model_key_ref(
             &mut self,
             key: ::aps_physical_asset_models::PhysicalAssetModelKey,
         ) -> &mut Self;
-        ///Sets `disposed_asset_model_namespace_id`, `disposed_asset_model_id` from `key`.
+        /// Sets `disposed_asset_model_namespace_id`, `disposed_asset_model_id`
+        /// from `key`.
         #[inline]
         #[must_use]
         fn disposed_asset_model_key(
@@ -403,10 +408,7 @@ pub mod disposal_procedure_templates_model {
     where
         T: ::diesel_builders::SetColumn<
                 disposal_procedure_templates::disposed_asset_model_namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
-                disposal_procedure_templates::disposed_asset_model_id,
-            >,
+            > + ::diesel_builders::SetColumn<disposal_procedure_templates::disposed_asset_model_id>,
     {
         #[inline]
         fn disposed_asset_model_key_ref(
@@ -422,22 +424,28 @@ pub mod disposal_procedure_templates_model {
             self
         }
     }
-    ///Checks and sets the `disposed_asset_model_namespace_id, disposed_asset_model_id` columns of a `disposal_procedure_templates` row from one key on its builder.
+    /// Checks and sets the `disposed_asset_model_namespace_id,
+    /// disposed_asset_model_id` columns of a `disposal_procedure_templates` row
+    /// from one key on its builder.
     pub trait TrySetDisposalProcedureTemplateDisposedAssetModelKey: Sized {
-        ///Checks and sets `disposed_asset_model_namespace_id`, `disposed_asset_model_id` from `key`.
+        /// Checks and sets `disposed_asset_model_namespace_id`,
+        /// `disposed_asset_model_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_disposed_asset_model_key_ref(
             &mut self,
             key: ::aps_physical_asset_models::PhysicalAssetModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets `disposed_asset_model_namespace_id`, `disposed_asset_model_id` from `key`.
+        /// Checks and sets `disposed_asset_model_namespace_id`,
+        /// `disposed_asset_model_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_disposed_asset_model_key(
             mut self,
@@ -451,10 +459,7 @@ pub mod disposal_procedure_templates_model {
     where
         T: ::diesel_builders::TrySetColumn<
                 disposal_procedure_templates::disposed_asset_model_namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
-                disposal_procedure_templates::disposed_asset_model_id,
-            >,
+            > + ::diesel_builders::TrySetColumn<disposal_procedure_templates::disposed_asset_model_id>,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 disposal_procedure_templates::disposed_asset_model_namespace_id,
@@ -480,12 +485,12 @@ pub mod disposal_procedure_templates_model {
             Ok(self)
         }
     }
-    ///Shape of `disposal_procedure_templates` the procedure runner renders.
-    pub const DISPOSAL_PROCEDURE_TEMPLATES_SHAPE: procedure_like::shape::TemplateShape = procedure_like::shape::TemplateShape {
-        table_name: "disposal_procedure_templates",
-        setpoints: &[],
-        slots: &[
-            procedure_like::shape::SlotShape {
+    /// Shape of `disposal_procedure_templates` the procedure runner renders.
+    pub const DISPOSAL_PROCEDURE_TEMPLATES_SHAPE: procedure_like::shape::TemplateShape =
+        procedure_like::shape::TemplateShape {
+            table_name: "disposal_procedure_templates",
+            setpoints: &[],
+            slots: &[procedure_like::shape::SlotShape {
                 name: "disposed_asset",
                 role: procedure_like::shape::SlotRole::Consumed,
                 model_table_name: "physical_asset_models",
@@ -493,34 +498,44 @@ pub mod disposal_procedure_templates_model {
                 model_column: "disposed_asset_model_id",
                 placed_into: None,
                 retrieved_from: None,
-            },
-        ],
-    };
+            }],
+        };
     ::diesel::allow_tables_to_appear_in_same_query!(
-        disposal_procedure_templates, ::aps_physical_asset_models::physical_asset_models
+        disposal_procedure_templates,
+        ::aps_physical_asset_models::physical_asset_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        disposal_procedure_templates, ::aps_procedure_templates::procedure_template_slots
+        disposal_procedure_templates,
+        ::aps_procedure_templates::procedure_template_slots
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        disposal_procedure_templates, ::aps_procedure_templates::procedure_templates
+        disposal_procedure_templates,
+        ::aps_procedure_templates::procedure_templates
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        disposal_procedure_templates, ::aps_organizations::resources
+        disposal_procedure_templates,
+        ::aps_resources::resources
     );
 }
 pub use disposal_procedure_templates_model::*;
 pub mod disposal_procedures_model {
-    #[derive(Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
     #[derive(
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel
+        ::diesel_builders::prelude::TableModel,
     )]
-    ///Recorded execution of a disposal template.
-    #[table_model(ancestors(aps_organizations::resources, aps_assets::procedures))]
+    /// Recorded execution of a disposal template.
+    #[table_model(ancestors(aps_resources::resources, aps_assets::procedures))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
@@ -552,62 +567,60 @@ pub mod disposal_procedures_model {
             )
         )
     )]
-    #[table_model(
-        default(
-            aps_organizations::resources::kind,
-            ::aps_authz_resource_kind::ResourceKind::Ownable
-        )
-    )]
+    #[table_model(default(
+        aps_resources::resources::kind,
+        ::aps_authz_resource_kind::ResourceKind::Ownable
+    ))]
     #[diesel(table_name = disposal_procedures)]
     pub struct DisposalProcedure {
-        ///Namespace this row's identifier lives in.
+        /// Namespace this row's identifier lives in.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         namespace_id: ::rosetta_uuid::Uuid,
-        ///Identity shared with the parent procedure.
+        /// Identity shared with the parent procedure.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
-        ///Namespace of `organization_id`.
+        /// Namespace of `organization_id`.
         #[same_as(aps_assets::procedures::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
-        ///Organization containing the parent resource.
+        /// Organization containing the parent resource.
         #[same_as(aps_assets::procedures::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `disposal_procedure_template_id`.
+        /// Namespace of `disposal_procedure_template_id`.
         #[same_as(aps_assets::procedures::procedure_template_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         disposal_procedure_template_namespace_id: ::rosetta_uuid::Uuid,
-        ///Typed template executed by this procedure.
+        /// Typed template executed by this procedure.
         #[same_as(aps_assets::procedures::procedure_template_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         disposal_procedure_template_id: ::rosetta_uuid::Uuid,
-        ///Execution status copied from the parent procedure.
+        /// Execution status copied from the parent procedure.
         #[same_as(aps_assets::procedures::status_id)]
         #[table_model(database_default)]
         #[infallible]
         status_id: String,
-        ///Archive state inherited from this resource.
+        /// Archive state inherited from this resource.
         #[same_as(aps_assets::procedures::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
-        ///Archive state of the row named by `disposal_procedure_template_id`.
+        /// Archive state of the row named by `disposal_procedure_template_id`.
         #[table_model(database_default)]
         #[infallible]
         disposal_procedure_template_archived: bool,
     }
-    impl ::diesel_builders::GetColumn<aps_assets::procedures::namespace_id>
-    for DisposalProcedure {
+    impl ::diesel_builders::GetColumn<aps_assets::procedures::namespace_id> for DisposalProcedure {
         fn get_column_ref(
             &self,
-        ) -> &<disposal_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<disposal_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.namespace_id
         }
     }
@@ -618,16 +631,15 @@ pub mod disposal_procedures_model {
             &self.id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_organizations::resources::namespace_id>
-    for DisposalProcedure {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id> for DisposalProcedure {
         fn get_column_ref(
             &self,
-        ) -> &<disposal_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<disposal_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_organizations::resources::id>
-    for DisposalProcedure {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::id> for DisposalProcedure {
         fn get_column_ref(
             &self,
         ) -> &<disposal_procedures::id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -639,12 +651,13 @@ pub mod disposal_procedures_model {
         #[inline]
         #[must_use]
         pub fn key(&self) -> DisposalProcedureKey {
-            DisposalProcedureKey {
-                namespace_id: self.namespace_id,
-                id: self.id,
-            }
+            DisposalProcedureKey { namespace_id: self.namespace_id, id: self.id }
         }
-        ///Returns the key of the `disposal_procedure_templates` row that foreign key `disposal_procedures (disposal_procedure_template_namespace_id, disposal_procedure_template_id) REFERENCES disposal_procedure_templates (namespace_id, id)` references.
+        /// Returns the key of the `disposal_procedure_templates` row that
+        /// foreign key `disposal_procedures
+        /// (disposal_procedure_template_namespace_id,
+        /// disposal_procedure_template_id) REFERENCES
+        /// disposal_procedure_templates (namespace_id, id)` references.
         #[inline]
         #[must_use]
         pub fn disposal_procedure_template_key(
@@ -656,20 +669,31 @@ pub mod disposal_procedures_model {
             }
         }
     }
-    ///The primary key of a row of `disposal_procedures`.
-    #[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    /// The primary key of a row of `disposal_procedures`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
     pub struct DisposalProcedureKey {
-        ///The `namespace_id` column of the key.
+        /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
-        ///The `id` column of the key.
+        /// The `id` column of the key.
         pub id: ::rosetta_uuid::Uuid,
     }
-    ///Sets the primary key of a `disposal_procedures` row from one key on its builder.
+    /// Sets the primary key of a `disposal_procedures` row from one key on its
+    /// builder.
     pub trait SetDisposalProcedureKey: Sized {
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         fn key_ref(&mut self, key: DisposalProcedureKey) -> &mut Self;
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         #[inline]
         #[must_use]
         fn key(mut self, key: DisposalProcedureKey) -> Self {
@@ -684,48 +708,50 @@ pub mod disposal_procedures_model {
             + ::diesel_builders::SetColumn<disposal_procedures::id>
             + ::diesel_builders::SetColumn<::aps_assets::procedures::namespace_id>
             + ::diesel_builders::SetColumn<::aps_assets::procedures::id>
-            + ::diesel_builders::SetColumn<::aps_organizations::resources::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_organizations::resources::id>,
+            + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
         #[inline]
         fn key_ref(&mut self, key: DisposalProcedureKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                disposal_procedures::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                disposal_procedures::id,
-            >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_assets::procedures::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_assets::procedures::id,
-            >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_organizations::resources::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_organizations::resources::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<disposal_procedures::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<disposal_procedures::id>::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_assets::procedures::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_assets::procedures::id>::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
+                self, key.id,
+            );
             self
         }
     }
-    ///Checks and sets the primary key of a `disposal_procedures` row from one key on its builder.
+    /// Checks and sets the primary key of a `disposal_procedures` row from one
+    /// key on its builder.
     pub trait TrySetDisposalProcedureKey: Sized {
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_key_ref(
             &mut self,
             key: DisposalProcedureKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_key(
             mut self,
@@ -742,82 +768,69 @@ pub mod disposal_procedures_model {
             + ::diesel_builders::TrySetColumn<disposal_procedures::id>
             + ::diesel_builders::TrySetColumn<::aps_assets::procedures::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_assets::procedures::id>
-            + ::diesel_builders::TrySetColumn<
-                ::aps_organizations::resources::namespace_id,
-            > + ::diesel_builders::TrySetColumn<::aps_organizations::resources::id>,
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                disposal_procedures::namespace_id,
-            >>::Error,
+            <T as ::diesel_builders::ValidateColumn<disposal_procedures::namespace_id>>::Error,
         >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<disposal_procedures::id>>::Error>,
         ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<disposal_procedures::id>>::Error,
+            <T as ::diesel_builders::ValidateColumn<::aps_assets::procedures::namespace_id>>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_assets::procedures::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<::aps_assets::procedures::id>>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_organizations::resources::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_organizations::resources::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_assets::procedures::id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::resources::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
     {
         #[inline]
         fn try_key_ref(
             &mut self,
             key: DisposalProcedureKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                disposal_procedures::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                disposal_procedures::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<disposal_procedures::namespace_id>::try_set_column(
+                self,
+                key.namespace_id,
+            )?;
+            ::diesel_builders::TrySetColumn::<disposal_procedures::id>::try_set_column(
+                self, key.id,
+            )?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_assets::procedures::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<::aps_assets::procedures::id>::try_set_column(
+                self, key.id,
+            )?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_assets::procedures::id,
-            >::try_set_column(self, key.id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_organizations::resources::namespace_id,
+                ::aps_resources::resources::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_organizations::resources::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
+                self, key.id,
+            )?;
             Ok(self)
         }
     }
     impl From<DisposalProcedureKey> for ::aps_assets::ProcedureKey {
         #[inline]
         fn from(key: DisposalProcedureKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
-    impl From<DisposalProcedureKey> for ::aps_organizations::ResourceKey {
+    impl From<DisposalProcedureKey> for ::aps_resources::ResourceKey {
         #[inline]
         fn from(key: DisposalProcedureKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl ::diesel::expression_methods::EqAll<DisposalProcedureKey>
-    for (disposal_procedures::namespace_id, disposal_procedures::id) {
+        for (disposal_procedures::namespace_id, disposal_procedures::id)
+    {
         type Output = <(
             disposal_procedures::namespace_id,
             disposal_procedures::id,
@@ -829,14 +842,18 @@ pub mod disposal_procedures_model {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
         }
     }
-    ///Sets the `disposal_procedure_template_namespace_id, disposal_procedure_template_id` columns of a `disposal_procedures` row from one key on its builder.
+    /// Sets the `disposal_procedure_template_namespace_id,
+    /// disposal_procedure_template_id` columns of a `disposal_procedures` row
+    /// from one key on its builder.
     pub trait SetDisposalProcedureDisposalProcedureTemplateKey: Sized {
-        ///Sets `disposal_procedure_template_namespace_id`, `disposal_procedure_template_id` from `key`.
+        /// Sets `disposal_procedure_template_namespace_id`,
+        /// `disposal_procedure_template_id` from `key`.
         fn disposal_procedure_template_key_ref(
             &mut self,
             key: ::aps_disposal_procedure_templates::DisposalProcedureTemplateKey,
         ) -> &mut Self;
-        ///Sets `disposal_procedure_template_namespace_id`, `disposal_procedure_template_id` from `key`.
+        /// Sets `disposal_procedure_template_namespace_id`,
+        /// `disposal_procedure_template_id` from `key`.
         #[inline]
         #[must_use]
         fn disposal_procedure_template_key(
@@ -851,10 +868,7 @@ pub mod disposal_procedures_model {
     where
         T: ::diesel_builders::SetColumn<
                 disposal_procedures::disposal_procedure_template_namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
-                disposal_procedures::disposal_procedure_template_id,
-            >,
+            > + ::diesel_builders::SetColumn<disposal_procedures::disposal_procedure_template_id>,
     {
         #[inline]
         fn disposal_procedure_template_key_ref(
@@ -870,22 +884,28 @@ pub mod disposal_procedures_model {
             self
         }
     }
-    ///Checks and sets the `disposal_procedure_template_namespace_id, disposal_procedure_template_id` columns of a `disposal_procedures` row from one key on its builder.
+    /// Checks and sets the `disposal_procedure_template_namespace_id,
+    /// disposal_procedure_template_id` columns of a `disposal_procedures` row
+    /// from one key on its builder.
     pub trait TrySetDisposalProcedureDisposalProcedureTemplateKey: Sized {
-        ///Checks and sets `disposal_procedure_template_namespace_id`, `disposal_procedure_template_id` from `key`.
+        /// Checks and sets `disposal_procedure_template_namespace_id`,
+        /// `disposal_procedure_template_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_disposal_procedure_template_key_ref(
             &mut self,
             key: ::aps_disposal_procedure_templates::DisposalProcedureTemplateKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets `disposal_procedure_template_namespace_id`, `disposal_procedure_template_id` from `key`.
+        /// Checks and sets `disposal_procedure_template_namespace_id`,
+        /// `disposal_procedure_template_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_disposal_procedure_template_key(
             mut self,
@@ -899,10 +919,7 @@ pub mod disposal_procedures_model {
     where
         T: ::diesel_builders::TrySetColumn<
                 disposal_procedures::disposal_procedure_template_namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
-                disposal_procedures::disposal_procedure_template_id,
-            >,
+            > + ::diesel_builders::TrySetColumn<disposal_procedures::disposal_procedure_template_id>,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 disposal_procedures::disposal_procedure_template_namespace_id,
@@ -929,23 +946,24 @@ pub mod disposal_procedures_model {
         }
     }
     impl procedure_like::ProcedureTableLike for disposal_procedures::table {
-        type ProcedureTemplateTable = aps_disposal_procedure_templates::disposal_procedure_templates::table;
+        type ProcedureTemplateTable =
+            aps_disposal_procedure_templates::disposal_procedure_templates::table;
     }
-    ///Shape of `disposal_procedures` the procedure runner renders.
-    pub const DISPOSAL_PROCEDURES_SHAPE: procedure_like::shape::ProcedureShape = procedure_like::shape::ProcedureShape {
-        table_name: "disposal_procedures",
-        template_table_name: "disposal_procedure_templates",
-        measurements: &[],
-    };
+    /// Shape of `disposal_procedures` the procedure runner renders.
+    pub const DISPOSAL_PROCEDURES_SHAPE: procedure_like::shape::ProcedureShape =
+        procedure_like::shape::ProcedureShape {
+            table_name: "disposal_procedures",
+            template_table_name: "disposal_procedure_templates",
+            measurements: &[],
+        };
     ::diesel::allow_tables_to_appear_in_same_query!(
         disposal_procedures,
         ::aps_disposal_procedure_templates::disposal_procedure_templates
     );
+    ::diesel::allow_tables_to_appear_in_same_query!(disposal_procedures, ::aps_assets::procedures);
     ::diesel::allow_tables_to_appear_in_same_query!(
-        disposal_procedures, ::aps_assets::procedures
-    );
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        disposal_procedures, ::aps_organizations::resources
+        disposal_procedures,
+        ::aps_resources::resources
     );
 }
 pub use disposal_procedures_model::*;

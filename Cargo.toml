@@ -10,12 +10,13 @@ members = [
   "crates/procedure-template-visualization",
   "crates/procedure-like",
   "crates/aps-connetto",
-  "aps/aps-organizations",
+  "aps/aps-users",
   "aps/aps-sample_models",
   "aps/aps-app_blocks",
+  "aps/aps-organizations",
   "aps/aps-assets",
   "aps/aps-procedure_templates",
-  "aps/aps-table_names",
+  "aps/aps-resources",
   "aps/aps-audit_events",
   "aps/aps-ball_mill_machine_models",
   "aps/aps-camera_models",
@@ -54,12 +55,13 @@ aps-traits = { path = "crates/aps-traits" }
 aps-test-utils = { path = "crates/aps-test-utils" }
 procedure-template-visitor = { path = "crates/procedure-template-visitor" }
 procedure-like = { path = "crates/procedure-like" }
-aps-organizations = { version = "=0.1.0", path = "aps/aps-organizations" }
+aps-users = { version = "=0.1.0", path = "aps/aps-users" }
 aps-sample_models = { version = "=0.1.0", path = "aps/aps-sample_models" }
 aps-app_blocks = { version = "=0.1.0", path = "aps/aps-app_blocks" }
+aps-organizations = { version = "=0.1.0", path = "aps/aps-organizations" }
 aps-assets = { version = "=0.1.0", path = "aps/aps-assets" }
 aps-procedure_templates = { version = "=0.1.0", path = "aps/aps-procedure_templates" }
-aps-table_names = { version = "=0.1.0", path = "aps/aps-table_names" }
+aps-resources = { version = "=0.1.0", path = "aps/aps-resources" }
 aps-audit_events = { version = "=0.1.0", path = "aps/aps-audit_events" }
 aps-ball_mill_machine_models = { version = "=0.1.0", path = "aps/aps-ball_mill_machine_models" }
 aps-camera_models = { version = "=0.1.0", path = "aps/aps-camera_models" }

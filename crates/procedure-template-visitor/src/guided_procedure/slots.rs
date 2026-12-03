@@ -4,7 +4,7 @@ use aps_assets::{AssetKey, assets};
 use aps_procedure_templates::{
     ProcedureTemplateSlot, procedure_template_slots, procedure_templates,
 };
-use aps_table_names::{AssetModelKey, asset_models};
+use aps_resources::{AssetModelKey, asset_models};
 use diesel_builders::{GetColumnExt, GetModel};
 
 use crate::{StepNode, TemplateNode, guided_procedure::GuidedProcedureError};

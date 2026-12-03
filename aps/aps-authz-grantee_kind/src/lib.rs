@@ -1,18 +1,25 @@
 pub mod sql_types {
     #[derive(
-        Debug,
-        Clone,
-        Copy,
-        ::diesel::query_builder::QueryId,
-        ::diesel::sql_types::SqlType
+        Debug, Clone, Copy, ::diesel::query_builder::QueryId, ::diesel::sql_types::SqlType,
     )]
     #[diesel(postgres_type(name = "grantee_kind", schema = "authz"))]
     #[cfg_attr(feature = "sqlite", diesel(sqlite_type(name = "Text")))]
     pub struct GranteeKind;
 }
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[derive(::serde::Serialize, ::serde::Deserialize)]
-#[derive(::diesel::AsExpression, ::diesel::FromSqlRow)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    ::serde::Serialize,
+    ::serde::Deserialize,
+    ::diesel::AsExpression,
+    ::diesel::FromSqlRow,
+)]
 #[diesel(sql_type = self::sql_types::GranteeKind)]
 pub enum GranteeKind {
     #[serde(rename = "user")]
@@ -30,8 +37,7 @@ pub enum GranteeKind {
     #[serde(rename = "link")]
     Link,
 }
-impl ::diesel::serialize::ToSql<self::sql_types::GranteeKind, ::diesel::pg::Pg>
-for GranteeKind {
+impl ::diesel::serialize::ToSql<self::sql_types::GranteeKind, ::diesel::pg::Pg> for GranteeKind {
     fn to_sql<'b>(
         &'b self,
         out: &mut ::diesel::serialize::Output<'b, '_, ::diesel::pg::Pg>,
@@ -50,10 +56,9 @@ for GranteeKind {
     }
 }
 impl ::diesel::deserialize::FromSql<self::sql_types::GranteeKind, ::diesel::pg::Pg>
-for GranteeKind {
-    fn from_sql(
-        value: ::diesel::pg::PgValue<'_>,
-    ) -> ::diesel::deserialize::Result<Self> {
+    for GranteeKind
+{
+    fn from_sql(value: ::diesel::pg::PgValue<'_>) -> ::diesel::deserialize::Result<Self> {
         match value.as_bytes() {
             b"user" => Ok(Self::User),
             b"installation" => Ok(Self::Installation),
@@ -63,43 +68,40 @@ for GranteeKind {
             b"signed_in" => Ok(Self::SignedIn),
             b"link" => Ok(Self::Link),
             unknown => {
-                Err(
-                    format!(
-                        "Unrecognized label of the `{}` enum type: {}",
-                        "authz.grantee_kind", String::from_utf8_lossy(unknown)
-                    )
-                        .into(),
+                Err(format!(
+                    "Unrecognized label of the `{}` enum type: {}",
+                    "authz.grantee_kind",
+                    String::from_utf8_lossy(unknown)
                 )
+                .into())
             }
         }
     }
 }
 #[cfg(feature = "sqlite")]
 impl ::diesel::serialize::ToSql<self::sql_types::GranteeKind, ::diesel::sqlite::Sqlite>
-for GranteeKind {
+    for GranteeKind
+{
     fn to_sql<'b>(
         &'b self,
         out: &mut ::diesel::serialize::Output<'b, '_, ::diesel::sqlite::Sqlite>,
     ) -> ::diesel::serialize::Result {
-        out.set_value(
-            match *self {
-                Self::User => "user",
-                Self::Installation => "installation",
-                Self::Team => "team",
-                Self::Organization => "organization",
-                Self::Everyone => "everyone",
-                Self::SignedIn => "signed_in",
-                Self::Link => "link",
-            },
-        );
+        out.set_value(match *self {
+            Self::User => "user",
+            Self::Installation => "installation",
+            Self::Team => "team",
+            Self::Organization => "organization",
+            Self::Everyone => "everyone",
+            Self::SignedIn => "signed_in",
+            Self::Link => "link",
+        });
         Ok(::diesel::serialize::IsNull::No)
     }
 }
 #[cfg(feature = "sqlite")]
-impl ::diesel::deserialize::FromSql<
-    self::sql_types::GranteeKind,
-    ::diesel::sqlite::Sqlite,
-> for GranteeKind {
+impl ::diesel::deserialize::FromSql<self::sql_types::GranteeKind, ::diesel::sqlite::Sqlite>
+    for GranteeKind
+{
     fn from_sql(
         mut value: ::diesel::sqlite::SqliteValue<'_, '_, '_>,
     ) -> ::diesel::deserialize::Result<Self> {
@@ -112,13 +114,11 @@ impl ::diesel::deserialize::FromSql<
             "signed_in" => Ok(Self::SignedIn),
             "link" => Ok(Self::Link),
             unknown => {
-                Err(
-                    format!(
-                        "Unrecognized label of the `{}` enum type: {unknown}",
-                        "authz.grantee_kind"
-                    )
-                        .into(),
+                Err(format!(
+                    "Unrecognized label of the `{}` enum type: {unknown}",
+                    "authz.grantee_kind"
                 )
+                .into())
             }
         }
     }

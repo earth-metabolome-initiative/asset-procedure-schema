@@ -1,10 +1,18 @@
-#[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-#[derive(::serde::Serialize, ::serde::Deserialize)]
 #[derive(
+    Copy,
+    Clone,
+    Debug,
+    Hash,
+    Ord,
+    PartialOrd,
+    Eq,
+    PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize,
     ::diesel::Queryable,
     ::diesel::Selectable,
     ::diesel::Identifiable,
-    ::diesel_builders::prelude::TableModel
+    ::diesel_builders::prelude::TableModel,
 )]
 #[diesel(primary_key(app_namespace_id, app_id))]
 #[diesel(table_name = app_blocks)]
@@ -21,26 +29,33 @@ impl AppBlock {
     #[inline]
     #[must_use]
     pub fn key(&self) -> AppBlockKey {
-        AppBlockKey {
-            app_namespace_id: self.app_namespace_id,
-            app_id: self.app_id,
-        }
+        AppBlockKey { app_namespace_id: self.app_namespace_id, app_id: self.app_id }
     }
 }
-///The primary key of a row of `app_blocks`.
-#[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-#[derive(::serde::Serialize, ::serde::Deserialize)]
+/// The primary key of a row of `app_blocks`.
+#[derive(
+    Copy,
+    Clone,
+    Debug,
+    Hash,
+    Ord,
+    PartialOrd,
+    Eq,
+    PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize,
+)]
 pub struct AppBlockKey {
-    ///The `app_namespace_id` column of the key.
+    /// The `app_namespace_id` column of the key.
     pub app_namespace_id: ::rosetta_uuid::Uuid,
-    ///The `app_id` column of the key.
+    /// The `app_id` column of the key.
     pub app_id: ::rosetta_uuid::Uuid,
 }
-///Sets the primary key of a `app_blocks` row from one key on its builder.
+/// Sets the primary key of a `app_blocks` row from one key on its builder.
 pub trait SetAppBlockKey: Sized {
-    ///Sets every column of the primary key from `key`.
+    /// Sets every column of the primary key from `key`.
     fn key_ref(&mut self, key: AppBlockKey) -> &mut Self;
-    ///Sets every column of the primary key from `key`.
+    /// Sets every column of the primary key from `key`.
     #[inline]
     #[must_use]
     fn key(mut self, key: AppBlockKey) -> Self {
@@ -56,15 +71,17 @@ where
 {
     #[inline]
     fn key_ref(&mut self, key: AppBlockKey) -> &mut Self {
-        ::diesel_builders::SetColumn::<
-            app_blocks::app_namespace_id,
-        >::set_column(self, key.app_namespace_id);
+        ::diesel_builders::SetColumn::<app_blocks::app_namespace_id>::set_column(
+            self,
+            key.app_namespace_id,
+        );
         ::diesel_builders::SetColumn::<app_blocks::app_id>::set_column(self, key.app_id);
         self
     }
 }
 impl ::diesel::expression_methods::EqAll<AppBlockKey>
-for (app_blocks::app_namespace_id, app_blocks::app_id) {
+    for (app_blocks::app_namespace_id, app_blocks::app_id)
+{
     type Output = <(
         app_blocks::app_namespace_id,
         app_blocks::app_id,
@@ -73,9 +90,6 @@ for (app_blocks::app_namespace_id, app_blocks::app_id) {
     >>::Output;
     #[inline]
     fn eq_all(self, key: AppBlockKey) -> Self::Output {
-        ::diesel::expression_methods::EqAll::eq_all(
-            self,
-            (key.app_namespace_id, key.app_id),
-        )
+        ::diesel::expression_methods::EqAll::eq_all(self, (key.app_namespace_id, key.app_id))
     }
 }
