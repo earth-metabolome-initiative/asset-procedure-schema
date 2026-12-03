@@ -176,7 +176,12 @@ CREATE TABLE procedure_assets (
     parent_procedure_namespace_id UUID,
     -- Parent of the procedure, set exactly on a row that inherits a parent binding.
     parent_procedure_id UUID,
+    -- Namespace of `parent_template_id`.
+    parent_template_namespace_id UUID,
+    -- Template of the procedure's parent, copied from the procedure on insert.
+    parent_template_id UUID,
     CHECK ((parent_procedure_asset_id IS NULL) = (parent_procedure_id IS NULL)),
+    CHECK ((parent_template_namespace_id IS NULL) = (parent_template_id IS NULL)),
     UNIQUE (procedure_namespace_id, procedure_id, slot_namespace_id, slot_id, asset_namespace_id, asset_id),
     UNIQUE (namespace_id, id, procedure_namespace_id, procedure_id, asset_model_namespace_id, asset_model_id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
@@ -719,13 +724,17 @@ BEGIN
         RAISE EXCEPTION 'procedure % binds more assets than slot % admits', NEW.procedure_id, NEW.slot_id
             USING ERRCODE = 'check_violation';
     END IF;
-    SELECT binding.parent_slot_namespace_id, binding.parent_slot_id, step.repeat_slot_namespace_id, step.repeat_slot_id, child.repeat_procedure_asset_namespace_id, child.repeat_procedure_asset_id
-        INTO bound_parent_slot_namespace_id, bound_parent_slot, repeat_slot_namespace_id, repeat_slot, repeat_row_namespace_id, repeat_row
-        FROM public.procedures child
-        JOIN public.procedure_template_slot_bindings binding
-            ON (binding.step_namespace_id, binding.step_id) = (child.step_namespace_id, child.step_id) AND (binding.child_slot_namespace_id, binding.child_slot_id) = (NEW.slot_namespace_id, NEW.slot_id)
-        JOIN public.procedure_template_steps step ON (step.namespace_id, step.id) = (child.step_namespace_id, child.step_id)
-        WHERE (child.namespace_id, child.id, child.organization_namespace_id, child.organization_id) = (NEW.procedure_namespace_id, NEW.procedure_id, NEW.organization_namespace_id, NEW.organization_id) AND child.step_id IS NOT NULL;
+    IF NEW.parent_template_id IS NOT NULL THEN
+        SELECT binding.parent_slot_namespace_id, binding.parent_slot_id, step.repeat_slot_namespace_id, step.repeat_slot_id, child.repeat_procedure_asset_namespace_id, child.repeat_procedure_asset_id
+            INTO bound_parent_slot_namespace_id, bound_parent_slot, repeat_slot_namespace_id, repeat_slot, repeat_row_namespace_id, repeat_row
+            FROM public.procedures child
+            JOIN public.procedure_template_slot_bindings binding
+                ON (binding.step_namespace_id, binding.step_id) = (child.step_namespace_id, child.step_id) AND (binding.child_slot_namespace_id, binding.child_slot_id) = (NEW.slot_namespace_id, NEW.slot_id)
+                    AND (binding.parent_template_namespace_id, binding.parent_template_id) = (NEW.parent_template_namespace_id, NEW.parent_template_id)
+            JOIN public.procedure_template_steps step ON (step.namespace_id, step.id) = (child.step_namespace_id, child.step_id)
+                AND (step.parent_template_namespace_id, step.parent_template_id) = (NEW.parent_template_namespace_id, NEW.parent_template_id)
+            WHERE (child.namespace_id, child.id, child.organization_namespace_id, child.organization_id) = (NEW.procedure_namespace_id, NEW.procedure_id, NEW.organization_namespace_id, NEW.organization_id) AND child.step_id IS NOT NULL;
+    END IF;
     -- The run's key holds a named parent equal to the run's own parent, and the
     -- write policies check the writer's access to it.
     IF bound_parent_slot IS NOT NULL AND NEW.parent_procedure_id IS NOT NULL THEN
@@ -1132,26 +1141,31 @@ CREATE POLICY procedures_blocked_update ON procedures AS RESTRICTIVE FOR UPDATE 
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-CREATE FUNCTION initialize_procedure_assets_status() RETURNS TRIGGER
+CREATE FUNCTION initialize_procedure_asset() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
-    parent_status TEXT;
+    run_status TEXT;
+    run_parent_template_namespace_id UUID;
+    run_parent_template_id UUID;
 BEGIN
-    SELECT procedure.status_id INTO parent_status
+    SELECT procedure.status_id, procedure.parent_template_namespace_id, procedure.parent_template_id
+    INTO run_status, run_parent_template_namespace_id, run_parent_template_id
     FROM public.procedures procedure
     WHERE (procedure.namespace_id, procedure.id) = (NEW.procedure_namespace_id, NEW.procedure_id)
         AND (procedure.procedure_template_namespace_id, procedure.procedure_template_id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id)
         AND (procedure.organization_namespace_id, procedure.organization_id) = (NEW.organization_namespace_id, NEW.organization_id);
     IF FOUND THEN
-        NEW.status_id := parent_status;
+        NEW.status_id := run_status;
+        NEW.parent_template_namespace_id := run_parent_template_namespace_id;
+        NEW.parent_template_id := run_parent_template_id;
     END IF;
     RETURN NEW;
 END;
 $$;
-ALTER FUNCTION initialize_procedure_assets_status() OWNER TO aps_writer;
-REVOKE EXECUTE ON FUNCTION initialize_procedure_assets_status() FROM PUBLIC;
-CREATE TRIGGER procedure_assets_status_initialize BEFORE INSERT ON procedure_assets
-    FOR EACH ROW EXECUTE FUNCTION initialize_procedure_assets_status();
+ALTER FUNCTION initialize_procedure_asset() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION initialize_procedure_asset() FROM PUBLIC;
+CREATE TRIGGER procedure_assets_initialize BEFORE INSERT ON procedure_assets
+    FOR EACH ROW EXECUTE FUNCTION initialize_procedure_asset();
 
 GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, procedure_namespace_id, procedure_id, procedure_template_namespace_id, procedure_template_id, slot_namespace_id, slot_id, slot_asset_model_namespace_id, slot_asset_model_id, slot_role_id, asset_model_namespace_id, asset_model_id, asset_namespace_id, asset_id, parent_procedure_asset_namespace_id, parent_procedure_asset_id, parent_procedure_namespace_id, parent_procedure_id, archived, asset_archived, asset_model_archived), UPDATE (asset_namespace_id, asset_id, asset_model_namespace_id, asset_model_id), DELETE ON procedure_assets TO app;
 ALTER TABLE procedure_assets ENABLE ROW LEVEL SECURITY;
@@ -1165,11 +1179,15 @@ CREATE POLICY procedure_assets_insert ON procedure_assets FOR INSERT TO app
         AND (asset_id IS NULL OR (asset_namespace_id, asset_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
         AND (procedure_template_namespace_id, procedure_template_id) IN (SELECT template.namespace_id, template.id FROM public.procedure_templates template)
         AND (slot_namespace_id, slot_id) IN (SELECT slot.namespace_id, slot.id FROM public.procedure_template_slots slot)
+        AND (parent_template_id IS NULL OR ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM public.readable_templates())
+            AND (parent_template_namespace_id, parent_template_id) IN (SELECT template.namespace_id, template.id FROM public.procedure_templates template)))
         AND (parent_procedure_id IS NULL OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))));
 CREATE POLICY procedure_assets_update ON procedure_assets FOR UPDATE TO app
     USING ((procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (procedure_template_namespace_id, procedure_template_id) IN (SELECT template.namespace_id, template.id FROM public.procedure_templates template)
         AND (slot_namespace_id, slot_id) IN (SELECT slot.namespace_id, slot.id FROM public.procedure_template_slots slot)
+        AND (parent_template_id IS NULL OR ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM public.readable_templates())
+            AND (parent_template_namespace_id, parent_template_id) IN (SELECT template.namespace_id, template.id FROM public.procedure_templates template)))
         AND (asset_id IS NULL OR (asset_namespace_id, asset_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))))
     WITH CHECK ((procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (asset_model_namespace_id, asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))

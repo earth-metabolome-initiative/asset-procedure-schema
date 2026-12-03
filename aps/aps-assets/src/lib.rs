@@ -4753,6 +4753,15 @@ pub mod procedure_assets_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_procedure_id: Option<::rosetta_uuid::Uuid>,
+        /// Namespace of `parent_template_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_template_namespace_id: Option<::rosetta_uuid::Uuid>,
+        /// Template of the procedure's parent, copied from the procedure on
+        /// insert.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_template_id: Option<::rosetta_uuid::Uuid>,
         /// Archive state inherited from this resource.
         #[table_model(database_default)]
         #[infallible]
@@ -4826,6 +4835,28 @@ pub mod procedure_assets_model {
                     ],
                     "(parent_procedure_asset_id IS NULL) = (parent_procedure_id IS NULL)",
                 ));
+            }
+            if let (Some(parent_template_namespace_id), Some(parent_template_id)) = (
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_assets::parent_template_namespace_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_assets::parent_template_id,
+                >>::may_get_column_ref(self),
+            )
+                && (*parent_template_namespace_id).is_none()
+                    != (*parent_template_id).is_none()
+            {
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::procedure_assets::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[
+                            crate::procedure_assets::parent_template_namespace_id::NAME,
+                            crate::procedure_assets::parent_template_id::NAME,
+                        ],
+                        "(parent_template_namespace_id IS NULL) = (parent_template_id IS NULL)",
+                    ),
+                );
             }
             if let (Some(asset_namespace_id), Some(asset_id)) = (
                 <Self as diesel_builders::MayGetColumn<
