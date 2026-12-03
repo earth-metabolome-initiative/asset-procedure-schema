@@ -56,6 +56,12 @@ CREATE TABLE procedures (
     ended_at TIMESTAMPTZ CHECK (ended_at <= now() + interval '5 minutes'),
     -- connetto user who performed the procedure.
     performed_by_id UUID REFERENCES users (id),
+    performed_by_installation_namespace_id UUID,
+    performed_by_installation_id UUID,
+    FOREIGN KEY (organization_namespace_id, organization_id, performed_by_installation_namespace_id, performed_by_installation_id)
+        REFERENCES app_installations (organization_namespace_id, organization_id, namespace_id, id),
+    CHECK ((performed_by_installation_namespace_id IS NULL) = (performed_by_installation_id IS NULL)),
+    CHECK (performed_by_id IS NULL OR performed_by_installation_id IS NULL),
     -- Free-text note, editable in every status.
     note TEXT CHECK (note <> '' AND length(note) <= 65536),
     CHECK ((parent_procedure_namespace_id, parent_procedure_id) <> (namespace_id, id)),
@@ -69,7 +75,8 @@ CREATE TABLE procedures (
     CHECK (status_id <> 'skipped' OR (step_id IS NOT NULL AND started_at IS NULL AND ended_at IS NOT NULL)),
     CHECK ((parent_procedure_id IS NULL) = ((root_procedure_namespace_id, root_procedure_id) = (namespace_id, id))),
     CHECK (ended_at >= started_at),
-    CHECK (status_id NOT IN ('in_progress', 'completed') OR performed_by_id IS NOT NULL),
+    CHECK (status_id NOT IN ('in_progress', 'completed')
+        OR ((performed_by_id IS NOT NULL) <> (performed_by_installation_id IS NOT NULL))),
     UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, root_procedure_namespace_id, root_procedure_id, organization_namespace_id, organization_id),
@@ -111,6 +118,7 @@ CREATE INDEX ON procedures (procedure_template_namespace_id, procedure_template_
 CREATE INDEX ON procedures (parent_procedure_namespace_id, parent_procedure_id, project_namespace_id, project_id);
 CREATE INDEX ON procedures (root_procedure_namespace_id, root_procedure_id);
 CREATE INDEX ON procedures (performed_by_id);
+CREATE INDEX ON procedures (performed_by_installation_namespace_id, performed_by_installation_id);
 CREATE INDEX ON procedures (repeat_procedure_asset_namespace_id, repeat_procedure_asset_id);
 -- A step runs at most once under a parent, and a repeated step at most once
 -- per bound asset of its repeat slot, aborted attempts aside.
@@ -376,14 +384,19 @@ $$;
 ALTER FUNCTION require_executable_template(UUID, UUID, UUID, BOOLEAN) OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_executable_template(UUID, UUID, UUID, BOOLEAN) FROM PUBLIC;
 
--- Rejects an update naming as performer anyone but the caller, before the
--- users key can tell an existing user from a missing one. The insert policy
--- already confines a new row's performer to the caller.
+-- Rejects performer spoofing before foreign keys reveal whether the identity exists.
 CREATE FUNCTION require_caller_performer() RETURNS TRIGGER
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-    IF NEW.performed_by_id IS DISTINCT FROM authz.caller_id() THEN
-        RAISE EXCEPTION 'procedure % names performer %, who is not the caller', NEW.id, NEW.performed_by_id
+    IF NOT coalesce(
+        (NEW.performed_by_id = authz.user_id()
+            AND NEW.performed_by_installation_namespace_id IS NULL)
+        OR (authz.caller_kind() = 'bot_installation'
+            AND NEW.performed_by_id IS NULL
+            AND NEW.performed_by_installation_namespace_id = authz.acting_installation_namespace_id()
+            AND NEW.performed_by_installation_id = authz.acting_installation_id()),
+        FALSE) THEN
+        RAISE EXCEPTION 'procedure % names performer %, who is not the caller', NEW.id, coalesce(NEW.performed_by_id, NEW.performed_by_installation_id)
             USING ERRCODE = 'check_violation';
     END IF;
     RETURN NEW;
@@ -455,7 +468,8 @@ BEGIN
             OR NEW.planned_for IS DISTINCT FROM OLD.planned_for
             OR NEW.started_at IS DISTINCT FROM OLD.started_at
             OR NEW.ended_at IS DISTINCT FROM OLD.ended_at
-            OR NEW.performed_by_id IS DISTINCT FROM OLD.performed_by_id THEN
+            OR (NEW.performed_by_id, NEW.performed_by_installation_namespace_id, NEW.performed_by_installation_id)
+                IS DISTINCT FROM (OLD.performed_by_id, OLD.performed_by_installation_namespace_id, OLD.performed_by_installation_id) THEN
             RAISE EXCEPTION 'procedure % is %, so only its note can change', NEW.id, OLD.status_id
                 USING ERRCODE = 'check_violation';
         END IF;
@@ -565,11 +579,13 @@ END;
 $$;
 ALTER FUNCTION guard_procedure() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION guard_procedure() FROM PUBLIC;
-CREATE TRIGGER procedures_guard AFTER INSERT OR UPDATE OF namespace_id, id, table_name_id, procedure_template_namespace_id, procedure_template_id, status_id, parent_procedure_namespace_id, parent_procedure_id, parent_template_namespace_id, parent_template_id, step_namespace_id, step_id, root_procedure_namespace_id, root_procedure_id, repeat_procedure_asset_namespace_id, repeat_procedure_asset_id, planned_for, started_at, ended_at, performed_by_id, note OR DELETE ON procedures
+CREATE TRIGGER procedures_guard AFTER INSERT OR UPDATE OF namespace_id, id, table_name_id, procedure_template_namespace_id, procedure_template_id, status_id, parent_procedure_namespace_id, parent_procedure_id, parent_template_namespace_id, parent_template_id, step_namespace_id, step_id, root_procedure_namespace_id, root_procedure_id, repeat_procedure_asset_namespace_id, repeat_procedure_asset_id, planned_for, started_at, ended_at, performed_by_id, performed_by_installation_namespace_id, performed_by_installation_id, note OR DELETE ON procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure();
-CREATE TRIGGER procedures_performer BEFORE UPDATE OF performed_by_id, status_id ON procedures
-    FOR EACH ROW WHEN ((NEW.performed_by_id IS DISTINCT FROM OLD.performed_by_id AND NEW.performed_by_id IS NOT NULL)
-        OR (OLD.status_id = 'planned' AND NEW.status_id = 'in_progress'))
+CREATE TRIGGER procedures_performer BEFORE UPDATE OF performed_by_id, performed_by_installation_namespace_id, performed_by_installation_id, status_id ON procedures
+    FOR EACH ROW WHEN (((NEW.performed_by_id, NEW.performed_by_installation_namespace_id, NEW.performed_by_installation_id)
+            IS DISTINCT FROM (OLD.performed_by_id, OLD.performed_by_installation_namespace_id, OLD.performed_by_installation_id)
+            AND (NEW.performed_by_id IS NOT NULL OR NEW.performed_by_installation_namespace_id IS NOT NULL OR NEW.performed_by_installation_id IS NOT NULL))
+        OR (OLD.status_id IS DISTINCT FROM NEW.status_id AND NEW.status_id IN ('in_progress', 'completed')))
     EXECUTE FUNCTION require_caller_performer();
 
 -- Writes a procedure's new status into its bindings and parameter values,
@@ -1104,10 +1120,10 @@ END;
 $$;
 ALTER FUNCTION check_procedure_parameter_deviations() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION check_procedure_parameter_deviations() FROM PUBLIC;
-CREATE CONSTRAINT TRIGGER procedures_parameter_deviations AFTER INSERT OR UPDATE OF namespace_id, id, table_name_id, procedure_template_namespace_id, procedure_template_id, status_id, parent_procedure_namespace_id, parent_procedure_id, parent_template_namespace_id, parent_template_id, step_namespace_id, step_id, root_procedure_namespace_id, root_procedure_id, repeat_procedure_asset_namespace_id, repeat_procedure_asset_id, planned_for, started_at, ended_at, performed_by_id, note ON procedures
+CREATE CONSTRAINT TRIGGER procedures_parameter_deviations AFTER INSERT OR UPDATE OF namespace_id, id, table_name_id, procedure_template_namespace_id, procedure_template_id, status_id, parent_procedure_namespace_id, parent_procedure_id, parent_template_namespace_id, parent_template_id, step_namespace_id, step_id, root_procedure_namespace_id, root_procedure_id, repeat_procedure_asset_namespace_id, repeat_procedure_asset_id, planned_for, started_at, ended_at, performed_by_id, performed_by_installation_namespace_id, performed_by_installation_id, note ON procedures
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_procedure_parameter_deviations();
 
-GRANT SELECT, INSERT, UPDATE (status_id, planned_for, started_at, ended_at, performed_by_id, note)
+GRANT SELECT, INSERT, UPDATE (status_id, planned_for, started_at, ended_at, performed_by_id, performed_by_installation_namespace_id, performed_by_installation_id, note)
     ON procedures TO authenticated, bot_installation, delegated;
 ALTER TABLE procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedures FORCE ROW LEVEL SECURITY;
@@ -1121,13 +1137,20 @@ CREATE POLICY procedures_insert ON procedures FOR INSERT TO authenticated, bot_i
         AND (procedure_template_namespace_id, procedure_template_id) IN (SELECT template.namespace_id, template.id FROM public.procedure_templates template)
         AND (parent_procedure_id IS NULL OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
         AND (parent_template_id IS NULL OR ((parent_template_namespace_id, parent_template_id) IN (SELECT template.namespace_id, template.id FROM public.procedure_templates template)
-            AND (step_namespace_id, step_id) IN (SELECT step.namespace_id, step.id FROM public.procedure_template_steps step)))
-        AND (performed_by_id IS NULL OR performed_by_id = (SELECT authz.caller_id())));
+            AND (step_namespace_id, step_id) IN (SELECT step.namespace_id, step.id FROM public.procedure_template_steps step))));
 CREATE POLICY procedures_update ON procedures FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (procedure_template_namespace_id, procedure_template_id) IN (SELECT template.namespace_id, template.id FROM public.procedure_templates template))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+CREATE POLICY procedures_user_performer_insert ON procedures AS RESTRICTIVE FOR INSERT TO authenticated, delegated
+    WITH CHECK ((performed_by_id IS NULL OR performed_by_id = (SELECT authz.user_id()))
+        AND performed_by_installation_namespace_id IS NULL);
+CREATE POLICY procedures_installation_performer_insert ON procedures AS RESTRICTIVE FOR INSERT TO bot_installation
+    WITH CHECK (performed_by_id IS NULL
+        AND (performed_by_installation_namespace_id IS NULL
+            OR (performed_by_installation_namespace_id = (SELECT authz.acting_installation_namespace_id())
+                AND performed_by_installation_id = (SELECT authz.acting_installation_id()))));
 CREATE POLICY procedures_archived_insert ON procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT procedure_template_archived
         AND NOT parent_procedure_archived);

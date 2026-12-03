@@ -71,6 +71,49 @@ SET LOCAL app.bot_list = 'resources:read,asset_models:read,asset_models:insert';
 SELECT lives_ok($$INSERT INTO asset_models (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name)
 VALUES ('30000000-0000-7000-8000-000000000001', 'a0000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'asset_models', 'delegated model')$$, 'delegated read and insert scopes authorize a model');
 
+SET ROLE authenticated;
+SELECT pg_temp.new_template('c0000000-0000-7000-8000-000000000001', 'caller performers');
+SELECT pg_temp.new_slot('d0000000-0000-7000-8000-000000000001', 'c0000000-0000-7000-8000-000000000001', 'optional input', 'a0000000-0000-7000-8000-000000000001', 'input', 0, 1);
+UPDATE procedure_templates SET state_id = 'published' WHERE id = 'c0000000-0000-7000-8000-000000000001';
+SELECT lives_ok($$SELECT pg_temp.new_procedure('f0000000-0000-7000-8000-000000000001', 'c0000000-0000-7000-8000-000000000001', 'in_progress', NULL, NULL)$$, 'user starts a procedure as its performer');
+SELECT throws_ok($$UPDATE procedures SET performed_by_id = '10000000-0000-7000-8000-000000000002' WHERE id = 'f0000000-0000-7000-8000-000000000001'$$, '23514', NULL, 'user cannot spoof another performer');
+SELECT pg_temp.new_procedure('f0000000-0000-7000-8000-000000000002', 'c0000000-0000-7000-8000-000000000001', 'planned', NULL, NULL);
+SELECT pg_temp.new_procedure('f0000000-0000-7000-8000-000000000004', 'c0000000-0000-7000-8000-000000000001', 'planned', NULL, NULL);
+SET LOCAL app.bot_list = 'resources:read,resources:insert,procedures:read,procedures:insert,procedures:update,procedure_templates:read';
+SET ROLE delegated;
+SELECT lives_ok($$UPDATE procedures SET status_id = 'in_progress', started_at = now(), performed_by_id = authz.user_id() WHERE id = 'f0000000-0000-7000-8000-000000000002'$$, 'delegated caller starts as the consenting user');
+SELECT is((SELECT performed_by_id FROM procedures WHERE id = 'f0000000-0000-7000-8000-000000000002'), :'founder'::uuid, 'delegated performer is the consenting user');
+SELECT throws_ok($$UPDATE procedures SET performed_by_id = '10000000-0000-7000-8000-000000000002' WHERE id = 'f0000000-0000-7000-8000-000000000002'$$, '23514', NULL, 'delegated caller cannot spoof a user performer');
+RESET ROLE;
+INSERT INTO resources (namespace_id, id, organization_namespace_id, organization_id, parent_namespace_id, parent_id, kind, parent_kind, created_by_installation_namespace_id, created_by_installation_id)
+VALUES ('30000000-0000-7000-8000-000000000003', 'f0000000-0000-7000-8000-000000000003', :'namespace', :'organization', :'namespace', '50000000-0000-7000-8000-000000000001', 'ownable', 'project', :'namespace', :'installation');
+SET ROLE bot_installation;
+SELECT lives_ok($$UPDATE procedures SET status_id = 'in_progress', started_at = now(), performed_by_id = NULL, performed_by_installation_namespace_id = '30000000-0000-7000-8000-000000000001', performed_by_installation_id = '90000000-0000-7000-8000-000000000001' WHERE id = 'f0000000-0000-7000-8000-000000000004'$$, 'installation starts a planned procedure as its performer');
+SELECT is((SELECT status_id FROM procedures WHERE id = 'f0000000-0000-7000-8000-000000000004'), 'in_progress', 'installation start persists');
+SELECT throws_ok($$INSERT INTO procedures (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, procedure_template_namespace_id, procedure_template_id, root_procedure_namespace_id, root_procedure_id, status_id, started_at, performed_by_id)
+VALUES ('30000000-0000-7000-8000-000000000003', 'f0000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'procedures', '30000000-0000-7000-8000-000000000001', 'c0000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000003', 'f0000000-0000-7000-8000-000000000003', 'in_progress', now(), '10000000-0000-7000-8000-000000000001')$$, '42501', NULL, 'installation cannot insert a user performer from app.user_id');
+SELECT lives_ok($$INSERT INTO procedures (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, procedure_template_namespace_id, procedure_template_id, root_procedure_namespace_id, root_procedure_id, status_id, started_at, performed_by_installation_namespace_id, performed_by_installation_id)
+VALUES ('30000000-0000-7000-8000-000000000003', 'f0000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'procedures', '30000000-0000-7000-8000-000000000001', 'c0000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000003', 'f0000000-0000-7000-8000-000000000003', 'in_progress', now(), '30000000-0000-7000-8000-000000000001', '90000000-0000-7000-8000-000000000001')$$, 'installation inserts itself as performer');
+SELECT is((SELECT performed_by_installation_id FROM procedures WHERE id = 'f0000000-0000-7000-8000-000000000003'), :'installation'::uuid, 'installation performer persists');
+SELECT throws_ok($$UPDATE procedures SET performed_by_id = '10000000-0000-7000-8000-000000000001', performed_by_installation_namespace_id = NULL, performed_by_installation_id = NULL WHERE id = 'f0000000-0000-7000-8000-000000000003'$$, '23514', NULL, 'installation cannot replace itself with a user performer');
+SELECT throws_ok($$UPDATE procedures SET performed_by_installation_id = '90000000-0000-7000-8000-000000000099' WHERE id = 'f0000000-0000-7000-8000-000000000003'$$, '23514', NULL, 'installation cannot spoof another installation performer');
+SELECT lives_ok($$UPDATE procedures SET status_id = 'completed', ended_at = now() WHERE id = 'f0000000-0000-7000-8000-000000000003'$$, 'installation completes its procedure');
+SET ROLE authenticated;
+SELECT throws_ok($$UPDATE procedures SET performed_by_id = NULL, performed_by_installation_namespace_id = '30000000-0000-7000-8000-000000000001', performed_by_installation_id = '90000000-0000-7000-8000-000000000001' WHERE id = 'f0000000-0000-7000-8000-000000000001'$$, '23514', NULL, 'user cannot impersonate an installation performer');
+SELECT pg_temp.add_member('20000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002');
+RESET ROLE;
+INSERT INTO user_grants (organization_namespace_id, organization_id, resource_namespace_id, resource_id, user_id, role)
+VALUES (:'namespace', :'organization', :'namespace', '50000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002', 'writer');
+SET ROLE authenticated;
+SELECT set_config('app.user_id', '10000000-0000-7000-8000-000000000002', true);
+SELECT lives_ok($$UPDATE procedures SET note = 'cowriter user note' WHERE id = 'f0000000-0000-7000-8000-000000000001'$$, 'cowriter edits a user performer procedure note');
+SELECT is((SELECT note FROM procedures WHERE id = 'f0000000-0000-7000-8000-000000000001'), 'cowriter user note', 'cowriter user procedure note persists');
+SELECT lives_ok($$UPDATE procedures SET note = 'cowriter installation note' WHERE id = 'f0000000-0000-7000-8000-000000000004'$$, 'cowriter edits an installation performer procedure note');
+SELECT is((SELECT note FROM procedures WHERE id = 'f0000000-0000-7000-8000-000000000004'), 'cowriter installation note', 'cowriter installation procedure note persists');
+SELECT throws_ok($$UPDATE procedures SET status_id = 'completed', ended_at = now() WHERE id = 'f0000000-0000-7000-8000-000000000001'$$, '23514', NULL, 'cowriter cannot complete as another user performer');
+SELECT throws_ok($$UPDATE procedures SET status_id = 'completed', ended_at = now() WHERE id = 'f0000000-0000-7000-8000-000000000004'$$, '23514', NULL, 'cowriter cannot complete as an installation performer');
+SELECT set_config('app.user_id', :'founder', true);
+
 RESET ROLE;
 INSERT INTO app_blocks (app_namespace_id, app_id) VALUES (:'namespace', :'application');
 SET ROLE bot_installation;
