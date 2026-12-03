@@ -175,6 +175,17 @@ fn generate_sink_toml_typed_rows(
     move |_db| Ok(Some(TomlDependency::new(name).workspace(true)?))
 }
 
+/// Re-exports the catalog category type.
+fn generate_table_kind_export(
+    _tables: &[&CreateTable],
+    _database: &ParserDB,
+    _workspace: &Workspace,
+) -> Result<Option<TokenStream>, synql::Error> {
+    Ok(Some(quote! {
+        pub use aps_public_table_kind::TableKind;
+    }))
+}
+
 /// Validates the schema and generates the `aps/` workspace crates, which
 /// follow the schema even while findings remain.
 ///
@@ -248,6 +259,7 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
             .toml_callback(generate_toml_procedure_like)
             .sink_callback(generate_shape_lookups)
             .sink_callback(generate_typed_rows)
+            .sink_callback(generate_table_kind_export)
             .sink_toml_callback(generate_sink_toml_procedure_like)
             .sink_toml_callback(generate_sink_toml_typed_rows("diesel"))
             .sink_toml_callback(generate_sink_toml_typed_rows("diesel-builders"))
@@ -255,6 +267,8 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
             .sink_toml_callback(generate_sink_toml_typed_rows("rosetta-utc"))
             .sink_toml_callback(generate_sink_toml_typed_rows("sqlitegis"))
             .sink_toml_callback(generate_sink_toml_typed_rows("aps-authz-resource_kind"))
+            .sink_toml_callback(generate_sink_toml_typed_rows("aps-public-table_kind"))
+            .sink_toml_callback(generate_sink_toml_typed_rows("aps-traits"))
             .members([
                 TomlDependency::new("builder").path("builder")?,
                 TomlDependency::new("sql-procedure-rules").path("crates/sql-procedure-rules")?,

@@ -18,7 +18,7 @@ CREATE TABLE procedure_templates (
     -- connetto project holding the template.
     project_id UUID NOT NULL,
     -- Most concrete APS table holding this template.
-    table_name_id TEXT NOT NULL REFERENCES table_names (id),
+    table_name_id public.table_kind NOT NULL REFERENCES table_names (id),
     -- Name shared by every version of the template, unique per version within the project.
     name TEXT NOT NULL CHECK (name <> '' AND length(name) <= 255),
     -- Free-text description of what the procedure achieves.
@@ -40,6 +40,7 @@ CREATE TABLE procedure_templates (
     CHECK ((previous_version_id IS NULL) = (previous_version IS NULL)),
     CHECK (version = previous_version + 1),
     UNIQUE (project_namespace_id, project_id, name, version),
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, project_namespace_id, project_id, name, version, organization_namespace_id, organization_id),
     FOREIGN KEY (previous_version_namespace_id, previous_version_id, project_namespace_id, project_id, name, previous_version, organization_namespace_id, organization_id)
         REFERENCES procedure_templates (namespace_id, id, project_namespace_id, project_id, name, version, organization_namespace_id, organization_id),
@@ -78,7 +79,7 @@ CREATE TABLE procedure_template_slots (
     procedure_template_namespace_id UUID NOT NULL,
     -- Template declaring the slot.
     procedure_template_id UUID NOT NULL,
-    FOREIGN KEY (procedure_template_namespace_id, procedure_template_id) REFERENCES procedure_templates (namespace_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id) REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     -- Name, unique within the template.
     name TEXT NOT NULL CHECK (name <> '' AND length(name) <= 255),
     -- Free-text description of what fills the slot.
@@ -120,7 +121,7 @@ CREATE TABLE procedure_template_slots (
     -- Archive state of the row named by `asset_model_id`.
     asset_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (asset_model_namespace_id, asset_model_id, asset_model_archived) REFERENCES asset_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON procedure_template_slots (asset_model_namespace_id, asset_model_id);
 CREATE INDEX ON procedure_template_slots (role_id);
@@ -146,7 +147,7 @@ CREATE TABLE procedure_template_steps (
     parent_template_namespace_id UUID NOT NULL,
     -- Template the step belongs to.
     parent_template_id UUID NOT NULL,
-    FOREIGN KEY (parent_template_namespace_id, parent_template_id) REFERENCES procedure_templates (namespace_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id) REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     -- Namespace of `child_template_id`.
     child_template_namespace_id UUID NOT NULL,
     -- Template the step runs.
@@ -178,7 +179,7 @@ CREATE TABLE procedure_template_steps (
     -- Archive state of the row named by `child_template_id`.
     child_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (child_template_namespace_id, child_template_id, child_template_archived) REFERENCES procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON procedure_template_steps (child_template_namespace_id, child_template_id);
 CREATE INDEX ON procedure_template_steps (repeat_slot_namespace_id, repeat_slot_id, parent_template_namespace_id, parent_template_id);
@@ -200,6 +201,7 @@ CREATE TABLE procedure_template_step_edges (
     parent_template_namespace_id UUID NOT NULL,
     -- Template both steps belong to.
     parent_template_id UUID NOT NULL,
+    FOREIGN KEY (parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id) REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
     -- connetto organization owning the parent template.
@@ -211,15 +213,16 @@ CREATE TABLE procedure_template_step_edges (
     PRIMARY KEY (predecessor_step_namespace_id, predecessor_step_id, parent_template_namespace_id, parent_template_id, successor_step_namespace_id, successor_step_id),
     CHECK (predecessor_position < successor_position),
     FOREIGN KEY (predecessor_step_namespace_id, predecessor_step_id, parent_template_namespace_id, parent_template_id, predecessor_position, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_steps (namespace_id, id, parent_template_namespace_id, parent_template_id, position, organization_namespace_id, organization_id) ON UPDATE CASCADE ON DELETE CASCADE,
+        REFERENCES procedure_template_steps (namespace_id, id, parent_template_namespace_id, parent_template_id, position, organization_namespace_id, organization_id) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (successor_step_namespace_id, successor_step_id, parent_template_namespace_id, parent_template_id, successor_position, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_steps (namespace_id, id, parent_template_namespace_id, parent_template_id, position, organization_namespace_id, organization_id) ON UPDATE CASCADE ON DELETE CASCADE,
+        REFERENCES procedure_template_steps (namespace_id, id, parent_template_namespace_id, parent_template_id, position, organization_namespace_id, organization_id) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON procedure_template_step_edges (successor_step_namespace_id, successor_step_id);
 CREATE INDEX ON procedure_template_step_edges (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id);
+CREATE INDEX ON procedure_template_step_edges (parent_template_namespace_id, parent_template_id);
 INSERT INTO table_names (id) VALUES ('procedure_template_step_edges');
 
 -- Binds a slot of a step's child template to a slot of the parent template,
@@ -241,6 +244,7 @@ CREATE TABLE procedure_template_slot_bindings (
     parent_template_namespace_id UUID NOT NULL,
     -- Template the step belongs to.
     parent_template_id UUID NOT NULL,
+    FOREIGN KEY (parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id) REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     -- Namespace of `child_template_id`.
     child_template_namespace_id UUID NOT NULL,
     -- Template the step runs.
@@ -267,17 +271,17 @@ CREATE TABLE procedure_template_slot_bindings (
     organization_id UUID NOT NULL,
     PRIMARY KEY (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_slot_namespace_id, child_slot_id),
     FOREIGN KEY (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_steps (namespace_id, id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
+        REFERENCES procedure_template_steps (namespace_id, id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (child_slot_namespace_id, child_slot_id, child_template_namespace_id, child_template_id, child_asset_model_namespace_id, child_asset_model_id, child_role_id)
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id),
     FOREIGN KEY (parent_slot_namespace_id, parent_slot_id, parent_template_namespace_id, parent_template_id, parent_asset_model_namespace_id, parent_asset_model_id, parent_role_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (parent_asset_model_namespace_id, parent_asset_model_id, child_asset_model_namespace_id, child_asset_model_id)
         REFERENCES asset_model_ancestors (descendant_model_namespace_id, descendant_model_id, ancestor_model_namespace_id, ancestor_model_id),
     FOREIGN KEY (child_role_id, parent_role_id) REFERENCES slot_role_pairs (child_role_id, parent_role_id),
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON procedure_template_slot_bindings (parent_slot_namespace_id, parent_slot_id);
 CREATE UNIQUE INDEX procedure_template_slot_bindings_produced_once ON procedure_template_slot_bindings (parent_slot_namespace_id, parent_slot_id, parent_template_namespace_id, parent_template_id)
@@ -287,6 +291,7 @@ CREATE UNIQUE INDEX procedure_template_slot_bindings_consumed_once ON procedure_
 CREATE INDEX ON procedure_template_slot_bindings (child_role_id, parent_role_id);
 CREATE INDEX ON procedure_template_slot_bindings (child_slot_namespace_id, child_slot_id, child_template_namespace_id, child_template_id, child_asset_model_namespace_id, child_asset_model_id, child_role_id);
 CREATE INDEX ON procedure_template_slot_bindings (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id);
+CREATE INDEX ON procedure_template_slot_bindings (parent_template_namespace_id, parent_template_id);
 CREATE INDEX ON procedure_template_slot_bindings (parent_asset_model_namespace_id, parent_asset_model_id, child_asset_model_namespace_id, child_asset_model_id);
 INSERT INTO table_names (id) VALUES ('procedure_template_slot_bindings');
 
@@ -324,7 +329,7 @@ CREATE TABLE procedure_template_parameters (
     procedure_template_namespace_id UUID NOT NULL,
     -- Template declaring the parameter.
     procedure_template_id UUID NOT NULL,
-    FOREIGN KEY (procedure_template_namespace_id, procedure_template_id) REFERENCES procedure_templates (namespace_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id) REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     -- Name, unique within the template.
     name TEXT NOT NULL CHECK (name <> '' AND length(name) <= 255),
     -- Free-text description of what the value means.
@@ -358,7 +363,7 @@ CREATE TABLE procedure_template_parameters (
     UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, value_kind_id),
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON procedure_template_parameters (value_kind_id);
 CREATE INDEX ON procedure_template_parameters (quantity_kind_id);
@@ -379,6 +384,7 @@ CREATE TABLE procedure_template_step_parameters (
     parent_template_namespace_id UUID NOT NULL,
     -- Template the step belongs to.
     parent_template_id UUID NOT NULL,
+    FOREIGN KEY (parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id) REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     -- Namespace of `child_template_id`.
     child_template_namespace_id UUID NOT NULL,
     -- Template the step runs.
@@ -400,14 +406,15 @@ CREATE TABLE procedure_template_step_parameters (
     CHECK ((text_value IS NOT NULL) = (value_kind_id = 'text')),
     CHECK ((boolean_value IS NOT NULL) = (value_kind_id = 'boolean')),
     FOREIGN KEY (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_steps (namespace_id, id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
+        REFERENCES procedure_template_steps (namespace_id, id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (parameter_namespace_id, parameter_id, child_template_namespace_id, child_template_id, value_kind_id)
         REFERENCES procedure_template_parameters (namespace_id, id, procedure_template_namespace_id, procedure_template_id, value_kind_id),
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON procedure_template_step_parameters (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id);
+CREATE INDEX ON procedure_template_step_parameters (parent_template_namespace_id, parent_template_id);
 CREATE INDEX ON procedure_template_step_parameters (parameter_namespace_id, parameter_id, child_template_namespace_id, child_template_id, value_kind_id);
 INSERT INTO table_names (id) VALUES ('procedure_template_step_parameters');
 
@@ -494,15 +501,18 @@ BEGIN
             WHERE (edge.parent_template_namespace_id, edge.parent_template_id) = (template_namespace_id, template_id)
         )
         SELECT 1 FROM public.procedure_template_slot_bindings effect
-        JOIN public.procedure_template_slot_bindings other
-          ON (other.parent_slot_namespace_id, other.parent_slot_id) = (effect.parent_slot_namespace_id, effect.parent_slot_id) AND (other.step_namespace_id, other.step_id) <> (effect.step_namespace_id, effect.step_id)
         WHERE (effect.parent_template_namespace_id, effect.parent_template_id) = (template_namespace_id, template_id)
-          AND ((effect.child_role_id = 'produced' AND NOT EXISTS (
-              SELECT 1 FROM paths path
-              WHERE (path.predecessor_step_namespace_id, path.predecessor_step_id) = (effect.step_namespace_id, effect.step_id) AND (path.successor_step_namespace_id, path.successor_step_id) = (other.step_namespace_id, other.step_id)))
-            OR (effect.child_role_id = 'consumed' AND NOT EXISTS (
-              SELECT 1 FROM paths path
-              WHERE (path.predecessor_step_namespace_id, path.predecessor_step_id) = (other.step_namespace_id, other.step_id) AND (path.successor_step_namespace_id, path.successor_step_id) = (effect.step_namespace_id, effect.step_id))))
+          AND EXISTS (
+              SELECT 1 FROM public.procedure_template_slot_bindings other
+              WHERE (other.parent_slot_namespace_id, other.parent_slot_id) = (effect.parent_slot_namespace_id, effect.parent_slot_id)
+                AND (other.step_namespace_id, other.step_id) <> (effect.step_namespace_id, effect.step_id)
+                AND ((effect.child_role_id = 'produced' AND NOT EXISTS (
+                    SELECT 1 FROM paths path
+                    WHERE (path.predecessor_step_namespace_id, path.predecessor_step_id) = (effect.step_namespace_id, effect.step_id) AND (path.successor_step_namespace_id, path.successor_step_id) = (other.step_namespace_id, other.step_id)))
+                  OR (effect.child_role_id = 'consumed' AND NOT EXISTS (
+                    SELECT 1 FROM paths path
+                    WHERE (path.predecessor_step_namespace_id, path.predecessor_step_id) = (other.step_namespace_id, other.step_id) AND (path.successor_step_namespace_id, path.successor_step_id) = (effect.step_namespace_id, effect.step_id))))
+          )
     ) THEN
         RAISE EXCEPTION 'procedure template % has unordered production or consumption', template_id
             USING ERRCODE = 'check_violation';
@@ -515,7 +525,7 @@ REVOKE EXECUTE ON FUNCTION require_publishable_procedure_template(UUID, UUID) FR
 CREATE FUNCTION guard_procedure_template() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     IF TG_OP = 'INSERT' THEN
-        PERFORM public.require_table_path(NEW.table_name_id, NEW.id, TG_TABLE_NAME);
+        PERFORM public.require_table_path(NEW.table_name_id, NEW.id, TG_TABLE_NAME::public.table_kind);
         IF NEW.state_id <> 'draft' THEN
             RAISE EXCEPTION 'procedure template % must be inserted as draft', NEW.id USING ERRCODE = 'check_violation';
         END IF;
@@ -598,7 +608,7 @@ BEGIN
     END IF;
     IF TG_OP = 'INSERT' THEN
         PERFORM public.require_table_path(
-            (SELECT template.table_name_id FROM public.procedure_templates template WHERE (template.namespace_id, template.id) = (NEW.namespace_id, NEW.id)), NEW.id, TG_TABLE_NAME);
+            (SELECT template.table_name_id FROM public.procedure_templates template WHERE (template.namespace_id, template.id) = (NEW.namespace_id, NEW.id)), NEW.id, TG_TABLE_NAME::public.table_kind);
     END IF;
     PERFORM public.require_draft_procedure_template(NEW.namespace_id, NEW.id);
     RETURN NEW;
@@ -745,7 +755,7 @@ ALTER FUNCTION readable_templates() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION readable_templates() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION readable_templates() TO app;
 
-GRANT SELECT, INSERT, UPDATE (name, description, instruction, state_id), DELETE ON procedure_templates TO app;
+GRANT SELECT, INSERT, UPDATE (name, description, instruction, state_id) ON procedure_templates TO app;
 ALTER TABLE procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedure_templates_select ON procedure_templates FOR SELECT TO app
@@ -760,15 +770,15 @@ CREATE POLICY procedure_templates_update ON procedure_templates FOR UPDATE TO ap
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY procedure_templates_delete ON procedure_templates FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY procedure_templates_archived_insert ON procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT previous_version_archived);
 CREATE POLICY procedure_templates_archived_update ON procedure_templates AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY procedure_templates_archived_delete ON procedure_templates AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY procedure_templates_blocked ON procedure_templates AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY procedure_templates_blocked_select ON procedure_templates AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY procedure_templates_blocked_insert ON procedure_templates AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY procedure_templates_blocked_update ON procedure_templates AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
@@ -836,9 +846,12 @@ CREATE POLICY procedure_template_step_edges_archived_insert ON procedure_templat
     WITH CHECK (NOT archived);
 CREATE POLICY procedure_template_step_edges_archived_delete ON procedure_template_step_edges AS RESTRICTIVE FOR DELETE TO app
     USING (NOT archived);
-CREATE POLICY procedure_template_step_edges_blocked ON procedure_template_step_edges AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY procedure_template_step_edges_blocked_select ON procedure_template_step_edges AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY procedure_template_step_edges_blocked_insert ON procedure_template_step_edges AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY procedure_template_step_edges_blocked_delete ON procedure_template_step_edges AS RESTRICTIVE FOR DELETE TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON procedure_template_slot_bindings TO app;
 ALTER TABLE procedure_template_slot_bindings ENABLE ROW LEVEL SECURITY;

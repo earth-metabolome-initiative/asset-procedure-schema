@@ -273,9 +273,9 @@ fn step_node(
     } else {
         format!("{step_name}: {template_name}")
     };
-    if let Some(icon) =
-        template_icon(template.template().get_column_ref::<procedure_templates::table_name_id>())
-    {
+    if let Some(icon) = template_icon(aps_traits::table_kind_label(
+        *template.template().get_column_ref::<procedure_templates::table_name_id>(),
+    )) {
         label = format!("{icon} {label}");
     }
     if let Some(repeat_slot) = step.repeat_slot() {

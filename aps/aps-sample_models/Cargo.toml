@@ -12,8 +12,6 @@ validation-errors.workspace = true
 aps-authz-resource_kind.workspace = true
 rosetta-uuid.workspace = true
 aps-resources.workspace = true
-aps-physical_asset_models.workspace = true
-aps-procedures.workspace = true
 aps-assets.workspace = true
 procedure-like = { path = "../../crates/procedure-like" }
 

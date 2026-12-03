@@ -29,7 +29,7 @@ CREATE TABLE photograph_models (
 );
 INSERT INTO table_names (id) VALUES ('photograph_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'photograph_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('digital_asset_models')
+    SELECT 'photograph_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('digital_asset_models')
     UNION SELECT 'photograph_models', 'photograph_models';
 CREATE TRIGGER photograph_models_path AFTER INSERT ON photograph_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -43,7 +43,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'photograph_models'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'photograph_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.photograph_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'photograph_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -91,7 +91,7 @@ INSERT INTO table_names (id) VALUES ('photographs');
 UPDATE table_names SET instance_table_name_id = 'photographs'
     WHERE id = 'photograph_models';
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'photographs', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('digital_assets')
+    SELECT 'photographs'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('digital_assets')
     UNION SELECT 'photographs', 'photographs';
 CREATE TRIGGER photographs_path AFTER INSERT ON photographs
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
@@ -105,7 +105,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.assets root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'photographs'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'photographs'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.photographs subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'photographs'
             USING ERRCODE = 'foreign_key_violation';
@@ -123,7 +123,7 @@ CREATE CONSTRAINT TRIGGER photographs_row AFTER INSERT ON assets
 CREATE CONSTRAINT TRIGGER photographs_kept AFTER DELETE ON photographs
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_photographs_row();
 
-GRANT SELECT, INSERT, DELETE ON photographs TO app;
+GRANT SELECT, INSERT ON photographs TO app;
 ALTER TABLE photographs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE photographs FORCE ROW LEVEL SECURITY;
 CREATE POLICY photographs_select ON photographs FOR SELECT TO app
@@ -132,17 +132,14 @@ CREATE POLICY photographs_insert ON photographs FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (photograph_model_namespace_id, photograph_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY photographs_delete ON photographs FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY photographs_archived_insert ON photographs AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT photograph_model_archived);
-CREATE POLICY photographs_archived_delete ON photographs AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY photographs_blocked ON photographs AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY photographs_blocked_select ON photographs AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY photographs_blocked_insert ON photographs AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON photograph_models TO app;
+GRANT SELECT, INSERT ON photograph_models TO app;
 ALTER TABLE photograph_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE photograph_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY photograph_models_select ON photograph_models FOR SELECT TO app
@@ -150,14 +147,11 @@ CREATE POLICY photograph_models_select ON photograph_models FOR SELECT TO app
 CREATE POLICY photograph_models_insert ON photograph_models FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY photograph_models_delete ON photograph_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY photograph_models_archived_insert ON photograph_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
-CREATE POLICY photograph_models_archived_delete ON photograph_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY photograph_models_blocked ON photograph_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY photograph_models_blocked_select ON photograph_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY photograph_models_blocked_insert ON photograph_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

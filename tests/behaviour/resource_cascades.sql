@@ -63,5 +63,113 @@ SELECT throws_ok($$UPDATE procedure_template_slots SET name = 'changed' WHERE na
 SELECT throws_ok($$UPDATE container_compatibility_rules SET quantity = 2 WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '8c000000-0000-7000-8000-000000000001'$$, '23514', NULL, 'moved used rule stays frozen');
 SELECT lives_ok($$UPDATE procedures SET note = 'completion note' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'fc000000-0000-7000-8000-000000000001'$$, 'moved completed procedure permits its note update');
 SELECT is((SELECT note FROM procedures WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'fc000000-0000-7000-8000-000000000001'), 'completion note', 'completed procedure stores its note after moving');
+
+SELECT pg_temp.new_model('ac000000-0000-7000-8000-000000000003', 'deletable box', NULL, 'container_models');
+INSERT INTO physical_asset_models (namespace_id, id, organization_namespace_id, organization_id)
+VALUES ('30000000-0000-7000-8000-000000000001', 'ac000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001');
+INSERT INTO container_models (namespace_id, id, organization_namespace_id, organization_id)
+VALUES ('30000000-0000-7000-8000-000000000001', 'ac000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001');
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$DELETE FROM container_models WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'ac000000-0000-7000-8000-000000000003'$$, '42501', NULL, 'app cannot delete a leaf subtype directly');
+SELECT throws_ok($$DELETE FROM physical_asset_models WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'ac000000-0000-7000-8000-000000000003'$$, '42501', NULL, 'app cannot delete an intermediate subtype directly');
+SELECT throws_ok($$DELETE FROM asset_models WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'ac000000-0000-7000-8000-000000000003'$$, '42501', NULL, 'app cannot delete a base subtype directly');
+SELECT lives_ok($$DELETE FROM resources WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'ac000000-0000-7000-8000-000000000003'; SET CONSTRAINTS ALL IMMEDIATE$$, 'resource admin deletes the complete model chain');
+RESET ROLE;
+SELECT is_empty($$
+  SELECT id FROM resources WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'ac000000-0000-7000-8000-000000000003'
+  UNION ALL SELECT id FROM asset_models WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'ac000000-0000-7000-8000-000000000003'
+  UNION ALL SELECT id FROM physical_asset_models WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'ac000000-0000-7000-8000-000000000003'
+  UNION ALL SELECT id FROM container_models WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'ac000000-0000-7000-8000-000000000003'
+$$, 'resource deletion leaves no model subtype rows');
+SET ROLE app;
+SET CONSTRAINTS ALL DEFERRED;
+
+SELECT pg_temp.new_template('cc000000-0000-7000-8000-000000000020', 'cascade child');
+SELECT pg_temp.new_slot('dc000000-0000-7000-8000-000000000020', 'cc000000-0000-7000-8000-000000000020', 'item', 'ac000000-0000-7000-8000-000000000001', 'input', 1, 1);
+INSERT INTO procedure_template_parameters (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id, name, value_kind_id, quantity_kind_id, required)
+VALUES ('30000000-0000-7000-8000-000000000001', '7c000000-0000-7000-8000-000000000020', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'cc000000-0000-7000-8000-000000000020', 'target mass', 'number', 'mass', FALSE);
+UPDATE procedure_templates SET state_id = 'published' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'cc000000-0000-7000-8000-000000000020';
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.new_template('cc000000-0000-7000-8000-000000000021', 'cascade parent');
+SELECT pg_temp.new_slot('dc000000-0000-7000-8000-000000000021', 'cc000000-0000-7000-8000-000000000021', 'item', 'ac000000-0000-7000-8000-000000000001', 'input', 1, 1);
+SELECT pg_temp.new_step('ec000000-0000-7000-8000-000000000020', 'cc000000-0000-7000-8000-000000000021', 'cc000000-0000-7000-8000-000000000020', 'first', 0);
+SELECT pg_temp.new_step('ec000000-0000-7000-8000-000000000021', 'cc000000-0000-7000-8000-000000000021', 'cc000000-0000-7000-8000-000000000020', 'second', 1);
+SELECT pg_temp.new_edge('ec000000-0000-7000-8000-000000000020', 'ec000000-0000-7000-8000-000000000021');
+SELECT pg_temp.new_binding('ec000000-0000-7000-8000-000000000020', 'dc000000-0000-7000-8000-000000000020', 'dc000000-0000-7000-8000-000000000021');
+INSERT INTO procedure_template_step_parameters (step_namespace_id, step_id, parameter_namespace_id, parameter_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, value_kind_id, organization_namespace_id, organization_id, number_value)
+VALUES ('30000000-0000-7000-8000-000000000001', 'ec000000-0000-7000-8000-000000000020', '30000000-0000-7000-8000-000000000001', '7c000000-0000-7000-8000-000000000020', '30000000-0000-7000-8000-000000000001', 'cc000000-0000-7000-8000-000000000021', '30000000-0000-7000-8000-000000000001', 'cc000000-0000-7000-8000-000000000020', 'number', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', 0.5);
+SELECT pg_temp.add_member('20000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002');
+INSERT INTO user_grants (organization_namespace_id, organization_id, resource_namespace_id, resource_id, user_id, role)
+VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'cc000000-0000-7000-8000-000000000021', '10000000-0000-7000-8000-000000000002', 'writer');
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+
+SAVEPOINT writer_step_deletion;
+RESET ROLE;
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
+SET ROLE app;
+SELECT is_empty($$DELETE FROM resources WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'cc000000-0000-7000-8000-000000000021' RETURNING id$$, 'template writer cannot delete its resource');
+SELECT results_eq($$DELETE FROM procedure_template_steps WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'ec000000-0000-7000-8000-000000000021' RETURNING id$$, $$VALUES ('ec000000-0000-7000-8000-000000000021'::uuid)$$, 'writer can delete a draft step before deferred checks');
+SELECT throws_ok($$SET CONSTRAINTS ALL IMMEDIATE$$, '23503', NULL, 'step deletion with an edge fails the deferred check');
+SELECT results_eq($$DELETE FROM procedure_template_step_edges WHERE parent_template_namespace_id = '30000000-0000-7000-8000-000000000001' AND parent_template_id = 'cc000000-0000-7000-8000-000000000021' RETURNING successor_step_id$$, $$VALUES ('ec000000-0000-7000-8000-000000000021'::uuid)$$, 'writer explicitly deletes the dependent edge');
+SELECT lives_ok($$SET CONSTRAINTS ALL IMMEDIATE$$, 'step deletion passes deferred checks after edge deletion');
+ROLLBACK TO writer_step_deletion;
+RESET ROLE;
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
+SET ROLE app;
+SET CONSTRAINTS ALL DEFERRED;
+
+SELECT is((SELECT count(*) FROM procedure_template_step_edges WHERE parent_template_namespace_id = '30000000-0000-7000-8000-000000000001' AND parent_template_id = 'cc000000-0000-7000-8000-000000000021'), 1::bigint, 'template owns an edge before deletion');
+SELECT is((SELECT count(*) FROM procedure_template_slot_bindings WHERE parent_template_namespace_id = '30000000-0000-7000-8000-000000000001' AND parent_template_id = 'cc000000-0000-7000-8000-000000000021'), 1::bigint, 'template owns a binding before deletion');
+SELECT is((SELECT count(*) FROM procedure_template_step_parameters WHERE parent_template_namespace_id = '30000000-0000-7000-8000-000000000001' AND parent_template_id = 'cc000000-0000-7000-8000-000000000021'), 1::bigint, 'template owns a step parameter before deletion');
+SELECT lives_ok($$DELETE FROM resources WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'cc000000-0000-7000-8000-000000000021'; SET CONSTRAINTS ALL IMMEDIATE$$, 'resource admin deletes a template with dependent members');
+RESET ROLE;
+SELECT is_empty($$SELECT id FROM resources WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'cc000000-0000-7000-8000-000000000021'$$, 'template resource is deleted');
+SELECT is_empty($$SELECT id FROM procedure_templates WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'cc000000-0000-7000-8000-000000000021'$$, 'template subtype is deleted');
+SELECT is_empty($$SELECT id FROM procedure_template_steps WHERE parent_template_namespace_id = '30000000-0000-7000-8000-000000000001' AND parent_template_id = 'cc000000-0000-7000-8000-000000000021'$$, 'template deletion removes its steps');
+SELECT is_empty($$SELECT id FROM procedure_template_slots WHERE procedure_template_namespace_id = '30000000-0000-7000-8000-000000000001' AND procedure_template_id = 'cc000000-0000-7000-8000-000000000021'$$, 'template deletion removes its slots');
+SELECT is_empty($$SELECT predecessor_step_id FROM procedure_template_step_edges WHERE parent_template_namespace_id = '30000000-0000-7000-8000-000000000001' AND parent_template_id = 'cc000000-0000-7000-8000-000000000021'$$, 'template deletion removes its edges');
+SELECT is_empty($$SELECT step_id FROM procedure_template_slot_bindings WHERE parent_template_namespace_id = '30000000-0000-7000-8000-000000000001' AND parent_template_id = 'cc000000-0000-7000-8000-000000000021'$$, 'template deletion removes its slot bindings');
+SELECT is_empty($$SELECT step_id FROM procedure_template_step_parameters WHERE parent_template_namespace_id = '30000000-0000-7000-8000-000000000001' AND parent_template_id = 'cc000000-0000-7000-8000-000000000021'$$, 'template deletion removes its step parameters');
+SELECT results_eq($$SELECT id FROM procedure_templates WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'cc000000-0000-7000-8000-000000000020'$$, $$VALUES ('cc000000-0000-7000-8000-000000000020'::uuid)$$, 'template deletion preserves its child template');
+SELECT results_eq($$SELECT id FROM procedure_template_parameters WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '7c000000-0000-7000-8000-000000000020'$$, $$VALUES ('7c000000-0000-7000-8000-000000000020'::uuid)$$, 'template deletion preserves the child parameter definition');
+SET ROLE app;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.new_template('cc000000-0000-7000-8000-000000000022', 'disposal cascade', 'disposal_procedure_templates');
+SELECT pg_temp.new_slot('dc000000-0000-7000-8000-000000000022', 'cc000000-0000-7000-8000-000000000022', 'disposed item', 'ac000000-0000-7000-8000-000000000001', 'consumed', 1, 1);
+INSERT INTO disposal_procedure_templates (namespace_id, id, organization_namespace_id, organization_id, disposed_asset_slot_namespace_id, disposed_asset_slot_id, disposed_asset_model_namespace_id, disposed_asset_model_id)
+VALUES ('30000000-0000-7000-8000-000000000001', 'cc000000-0000-7000-8000-000000000022', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'dc000000-0000-7000-8000-000000000022', '30000000-0000-7000-8000-000000000001', 'ac000000-0000-7000-8000-000000000001');
+INSERT INTO user_grants (organization_namespace_id, organization_id, resource_namespace_id, resource_id, user_id, role)
+VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'cc000000-0000-7000-8000-000000000022', '10000000-0000-7000-8000-000000000002', 'writer');
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$
+  INSERT INTO procedure_template_slots (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id, name, asset_model_namespace_id, asset_model_id, role_id, minimum_count, maximum_count)
+  VALUES ('30000000-0000-7000-8000-000000000001', 'dc000000-0000-7000-8000-000000000023', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000099', '30000000-0000-7000-8000-000000000001', 'cc000000-0000-7000-8000-000000000022', 'wrong organization', '30000000-0000-7000-8000-000000000001', 'ac000000-0000-7000-8000-000000000001', 'input', 1, 1)
+$$, '23503', NULL, 'slot organization must match its template before deferred checks');
+RESET ROLE;
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
+SET ROLE app;
+SELECT throws_ok($$
+  DELETE FROM procedure_template_slots WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'dc000000-0000-7000-8000-000000000022';
+  SET CONSTRAINTS ALL IMMEDIATE
+$$, '23503', NULL, 'writer cannot leave a typed template without its named slot');
+RESET ROLE;
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
+SET ROLE app;
+SELECT lives_ok($$
+  DELETE FROM resources WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'cc000000-0000-7000-8000-000000000022';
+  SET CONSTRAINTS ALL IMMEDIATE
+$$, 'resource deletion removes a typed template and its named slot');
+RESET ROLE;
+SELECT is_empty($$
+  SELECT id FROM resources WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'cc000000-0000-7000-8000-000000000022'
+  UNION ALL SELECT id FROM procedure_templates WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'cc000000-0000-7000-8000-000000000022'
+  UNION ALL SELECT id FROM disposal_procedure_templates WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'cc000000-0000-7000-8000-000000000022'
+  UNION ALL SELECT id FROM procedure_template_slots WHERE procedure_template_namespace_id = '30000000-0000-7000-8000-000000000001' AND procedure_template_id = 'cc000000-0000-7000-8000-000000000022'
+$$, 'typed template deletion leaves no resource, subtype or slot');
+SET ROLE app;
 SELECT * FROM finish();
 ROLLBACK;

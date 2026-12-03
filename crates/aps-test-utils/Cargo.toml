@@ -21,7 +21,7 @@ diesel = { workspace = true, features = [
 ] }
 aps-organizations.workspace = true
 aps-resources.workspace = true
-aps-physical_asset_models.workspace = true
+aps-public-table_kind.workspace = true
 aps-authz-membership_state.workspace = true
 aps-authz-resource_kind.workspace = true
 aps-authz-role.workspace = true

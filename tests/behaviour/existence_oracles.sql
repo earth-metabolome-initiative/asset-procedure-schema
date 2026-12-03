@@ -31,8 +31,6 @@ SELECT '30000000-0000-7000-8000-000000000002', identifier, '30000000-0000-7000-8
 INSERT INTO asset_models (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name)
 VALUES ('30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', '50000000-0000-7000-8000-000000000002', 'physical_asset_models', 'hidden model');
 INSERT INTO physical_asset_models (namespace_id, id, organization_namespace_id, organization_id) VALUES ('30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002');
-INSERT INTO asset_model_ancestors (descendant_model_namespace_id, descendant_model_id, ancestor_model_namespace_id, ancestor_model_id, organization_namespace_id, organization_id, parent_model_namespace_id, parent_model_id)
-VALUES ('30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', NULL, NULL);
 INSERT INTO procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name)
 VALUES ('30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', '50000000-0000-7000-8000-000000000002', 'procedure_templates', 'hidden template');
 
@@ -94,7 +92,7 @@ SELECT is(pg_temp.refusal($$INSERT INTO procedures (namespace_id, id, organizati
   '42501', 'G15 a procedure cannot name a performer its writer cannot read');
 SELECT is(pg_temp.refusal($$INSERT INTO asset_model_ancestors (descendant_model_namespace_id, descendant_model_id, ancestor_model_namespace_id, ancestor_model_id, organization_namespace_id, organization_id, parent_model_namespace_id, parent_model_id)
   VALUES ('30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000050', '30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000001')$$),
-  '42501', 'G15 an ancestor row cannot name a parent model its writer cannot read');
+  '42501', 'app cannot write model closure rows');
 SELECT lives_ok($$INSERT INTO procedures (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, procedure_template_namespace_id, procedure_template_id, status_id, root_procedure_namespace_id, root_procedure_id, started_at, performed_by_id)
   VALUES ('30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000042', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'procedures', '30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000032', 'in_progress', '30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000042', now(), authz.caller_id())$$, 'G15 a procedure still names its writer as performer');
 SELECT * FROM finish();

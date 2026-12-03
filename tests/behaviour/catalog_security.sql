@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(12);
+SELECT plan(13);
 
 -- An INSERT grant alone does not open a catalog table, whose policies only let `app` read it.
 RESET ROLE;
@@ -10,8 +10,10 @@ GRANT INSERT ON table_names, slot_roles, slot_role_pairs, parameter_value_kinds,
 SET ROLE app;
 
 SELECT isnt_empty($query$SELECT id FROM table_names$query$, 'table_names is readable');
-SELECT throws_ok($statement$INSERT INTO table_names (id) VALUES ('forbidden')$statement$, '42501',
+SELECT throws_ok($statement$INSERT INTO table_names (id) VALUES ('assets')$statement$, '42501',
   'new row violates row-level security policy for table "table_names"', 'table_names refuses app inserts');
+SELECT throws_ok($statement$SELECT 'forbidden'::public.table_kind$statement$, '22P02',
+  'invalid input value for enum table_kind: "forbidden"', 'table_kind rejects unknown labels');
 SELECT isnt_empty($query$SELECT id FROM slot_roles$query$, 'slot_roles is readable');
 SELECT throws_ok($statement$INSERT INTO slot_roles (id) VALUES ('forbidden')$statement$, '42501',
   'new row violates row-level security policy for table "slot_roles"', 'slot_roles refuses app inserts');

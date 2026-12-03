@@ -12,6 +12,7 @@ use sql_traits::{
     },
 };
 use sqlparser::ast::{CreateTable, Expr, Value};
+use synql::prelude::EnumVariant;
 
 /// A column of the parsed schema.
 type Column = <ParserDB as DatabaseLike>::Column;
@@ -261,7 +262,9 @@ pub fn shape_lookups(
     for (table, crate_path) in tables {
         let name = table.table_name();
         let const_ident = shape_const_ident(table);
-        let arm = quote! { #name => Some(&#crate_path::#const_ident) };
+        let variants = EnumVariant::from_labels([name]);
+        let category = variants[0].ident();
+        let arm = quote! { crate::TableKind::#category => Some(&#crate_path::#const_ident) };
         if procedure_shape(table, database)?.is_some() {
             procedures.push(arm);
         } else if template_shape(table, database)?.is_some() {
@@ -276,7 +279,7 @@ pub fn shape_lookups(
         pub fn procedure_shape(
             table_name_id: &str,
         ) -> Option<&'static procedure_like::shape::ProcedureShape> {
-            match table_name_id {
+            match aps_traits::table_kind_from_label(table_name_id)? {
                 #(#procedures,)*
                 _ => None,
             }
@@ -287,7 +290,7 @@ pub fn shape_lookups(
         pub fn template_shape(
             table_name_id: &str,
         ) -> Option<&'static procedure_like::shape::TemplateShape> {
-            match table_name_id {
+            match aps_traits::table_kind_from_label(table_name_id)? {
                 #(#templates,)*
                 _ => None,
             }
@@ -298,7 +301,7 @@ pub fn shape_lookups(
         pub fn asset_model_shape(
             table_name_id: &str,
         ) -> Option<&'static procedure_like::shape::AssetModelShape> {
-            match table_name_id {
+            match aps_traits::table_kind_from_label(table_name_id)? {
                 #(#asset_models,)*
                 _ => None,
             }

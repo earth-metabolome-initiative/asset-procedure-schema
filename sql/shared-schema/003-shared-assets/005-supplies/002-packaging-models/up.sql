@@ -26,7 +26,7 @@ CREATE TABLE packaging_models (
 );
 INSERT INTO table_names (id) VALUES ('packaging_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'packaging_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
+    SELECT 'packaging_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
     UNION SELECT 'packaging_models', 'packaging_models';
 CREATE TRIGGER packaging_models_path AFTER INSERT ON packaging_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -40,7 +40,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'packaging_models'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'packaging_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.packaging_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'packaging_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -58,7 +58,7 @@ CREATE CONSTRAINT TRIGGER packaging_models_row AFTER INSERT ON asset_models
 CREATE CONSTRAINT TRIGGER packaging_models_kept AFTER DELETE ON packaging_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_packaging_models_row();
 
-GRANT SELECT, INSERT, DELETE ON packaging_models TO app;
+GRANT SELECT, INSERT ON packaging_models TO app;
 ALTER TABLE packaging_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE packaging_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY packaging_models_select ON packaging_models FOR SELECT TO app
@@ -66,14 +66,11 @@ CREATE POLICY packaging_models_select ON packaging_models FOR SELECT TO app
 CREATE POLICY packaging_models_insert ON packaging_models FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY packaging_models_delete ON packaging_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY packaging_models_archived_insert ON packaging_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
-CREATE POLICY packaging_models_archived_delete ON packaging_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY packaging_models_blocked ON packaging_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY packaging_models_blocked_select ON packaging_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY packaging_models_blocked_insert ON packaging_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

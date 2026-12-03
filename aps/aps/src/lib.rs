@@ -3,6 +3,8 @@ pub use aps_assets;
 #[doc(no_inline)]
 pub use aps_assets::Asset;
 #[doc(no_inline)]
+pub use aps_assets::AssetLifecycleFact;
+#[doc(no_inline)]
 pub use aps_assets::AssetMove;
 #[doc(no_inline)]
 pub use aps_assets::AssetMoveKind;
@@ -29,6 +31,8 @@ pub use aps_assets::ProcedureAsset;
 #[doc(no_inline)]
 pub use aps_assets::VolumetricContainer;
 #[doc(no_inline)]
+pub use aps_assets::asset_lifecycle_facts;
+#[doc(no_inline)]
 pub use aps_assets::asset_move_kinds;
 #[doc(no_inline)]
 pub use aps_assets::asset_moves;
@@ -37,7 +41,7 @@ pub use aps_assets::asset_uses;
 #[doc(no_inline)]
 pub use aps_assets::assets;
 #[doc(no_inline)]
-pub use aps_assets::container_occupancy;
+pub use aps_assets::container_occupancies;
 #[doc(no_inline)]
 pub use aps_assets::containers;
 #[doc(no_inline)]
@@ -173,25 +177,25 @@ pub use aps_centrifuge_models::commercial_centrifuge_lots;
 #[doc(no_inline)]
 pub use aps_centrifuge_models::commercial_centrifuge_models;
 #[doc(no_inline)]
-pub use aps_commercial_freeze_dryer_models;
+pub use aps_commercial_freezer_models;
 #[doc(no_inline)]
-pub use aps_commercial_freeze_dryer_models::CommercialFreezeDryerLot;
+pub use aps_commercial_freezer_models::CommercialFreezerLot;
 #[doc(no_inline)]
-pub use aps_commercial_freeze_dryer_models::CommercialFreezeDryerModel;
+pub use aps_commercial_freezer_models::CommercialFreezerModel;
 #[doc(no_inline)]
-pub use aps_commercial_freeze_dryer_models::FreezeDryer;
+pub use aps_commercial_freezer_models::Freezer;
 #[doc(no_inline)]
-pub use aps_commercial_freeze_dryer_models::commercial_freeze_dryer_lots;
+pub use aps_commercial_freezer_models::commercial_freezer_lots;
 #[doc(no_inline)]
-pub use aps_commercial_freeze_dryer_models::commercial_freeze_dryer_models;
+pub use aps_commercial_freezer_models::commercial_freezer_models;
 #[doc(no_inline)]
-pub use aps_commercial_freeze_dryer_models::freeze_dryers;
+pub use aps_commercial_freezer_models::freezers;
 #[doc(no_inline)]
 pub use aps_commercial_products;
 #[doc(no_inline)]
-pub use aps_commercial_products::CommercialFreezerLot;
+pub use aps_commercial_products::CommercialFreezeDryerLot;
 #[doc(no_inline)]
-pub use aps_commercial_products::CommercialFreezerModel;
+pub use aps_commercial_products::CommercialFreezeDryerModel;
 #[doc(no_inline)]
 pub use aps_commercial_products::CommercialMarkerLot;
 #[doc(no_inline)]
@@ -221,13 +225,9 @@ pub use aps_commercial_products::CommercialWeighingDeviceLot;
 #[doc(no_inline)]
 pub use aps_commercial_products::CommercialWeighingDeviceModel;
 #[doc(no_inline)]
-pub use aps_commercial_products::Freezer;
+pub use aps_commercial_products::FreezeDryer;
 #[doc(no_inline)]
-pub use aps_commercial_products::FreezerModel;
-#[doc(no_inline)]
-pub use aps_commercial_products::FreezingProcedure;
-#[doc(no_inline)]
-pub use aps_commercial_products::FreezingProcedureTemplate;
+pub use aps_commercial_products::FreezeDryerModel;
 #[doc(no_inline)]
 pub use aps_commercial_products::Marker;
 #[doc(no_inline)]
@@ -245,9 +245,9 @@ pub use aps_commercial_products::PipetteTip;
 #[doc(no_inline)]
 pub use aps_commercial_products::PipetteTipModel;
 #[doc(no_inline)]
-pub use aps_commercial_products::commercial_freezer_lots;
+pub use aps_commercial_products::commercial_freeze_dryer_lots;
 #[doc(no_inline)]
-pub use aps_commercial_products::commercial_freezer_models;
+pub use aps_commercial_products::commercial_freeze_dryer_models;
 #[doc(no_inline)]
 pub use aps_commercial_products::commercial_marker_lots;
 #[doc(no_inline)]
@@ -277,13 +277,9 @@ pub use aps_commercial_products::commercial_weighing_device_lots;
 #[doc(no_inline)]
 pub use aps_commercial_products::commercial_weighing_device_models;
 #[doc(no_inline)]
-pub use aps_commercial_products::freezer_models;
+pub use aps_commercial_products::freeze_dryer_models;
 #[doc(no_inline)]
-pub use aps_commercial_products::freezers;
-#[doc(no_inline)]
-pub use aps_commercial_products::freezing_procedure_templates;
-#[doc(no_inline)]
-pub use aps_commercial_products::freezing_procedures;
+pub use aps_commercial_products::freeze_dryers;
 #[doc(no_inline)]
 pub use aps_commercial_products::marker_models;
 #[doc(no_inline)]
@@ -300,6 +296,30 @@ pub use aps_commercial_products::personal_protective_equipments;
 pub use aps_commercial_products::pipette_tip_models;
 #[doc(no_inline)]
 pub use aps_commercial_products::pipette_tips;
+#[doc(no_inline)]
+pub use aps_freeze_drying_procedure_templates;
+#[doc(no_inline)]
+pub use aps_freeze_drying_procedure_templates::FreezeDryingProcedure;
+#[doc(no_inline)]
+pub use aps_freeze_drying_procedure_templates::FreezeDryingProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_freeze_drying_procedure_templates::freeze_drying_procedure_templates;
+#[doc(no_inline)]
+pub use aps_freeze_drying_procedure_templates::freeze_drying_procedures;
+#[doc(no_inline)]
+pub use aps_geopositioning_device_models;
+#[doc(no_inline)]
+pub use aps_geopositioning_device_models::GeopositioningDeviceModel;
+#[doc(no_inline)]
+pub use aps_geopositioning_device_models::GeopositioningProcedure;
+#[doc(no_inline)]
+pub use aps_geopositioning_device_models::GeopositioningProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_geopositioning_device_models::geopositioning_device_models;
+#[doc(no_inline)]
+pub use aps_geopositioning_device_models::geopositioning_procedure_templates;
+#[doc(no_inline)]
+pub use aps_geopositioning_device_models::geopositioning_procedures;
 #[doc(no_inline)]
 pub use aps_organizations;
 #[doc(no_inline)]
@@ -363,129 +383,11 @@ pub use aps_organizations::user_blocks;
 #[doc(no_inline)]
 pub use aps_organizations::users;
 #[doc(no_inline)]
-pub use aps_physical_asset_models;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::ContainerCompatibilityRule;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::ContainerModel;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::PhysicalAssetModel;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::RetrievalProcedureTemplate;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::StorageProcedureTemplate;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::VolumetricContainerModel;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::WeighedContainerModel;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::WeighedVolumetricContainerModel;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::container_compatibility_rules;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::container_models;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::physical_asset_models;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::retrieval_procedure_templates;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::storage_procedure_templates;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::volumetric_container_models;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::weighed_container_models;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::weighed_volumetric_container_models;
-#[doc(no_inline)]
 pub use aps_platform_audit_events;
 #[doc(no_inline)]
 pub use aps_platform_audit_events::PlatformAuditEvent;
 #[doc(no_inline)]
 pub use aps_platform_audit_events::platform_audit_events;
-#[doc(no_inline)]
-pub use aps_procedure_template_parameters;
-#[doc(no_inline)]
-pub use aps_procedure_template_parameters::ParameterValueKind;
-#[doc(no_inline)]
-pub use aps_procedure_template_parameters::ProcedureParameterValue;
-#[doc(no_inline)]
-pub use aps_procedure_template_parameters::ProcedureTemplateParameter;
-#[doc(no_inline)]
-pub use aps_procedure_template_parameters::ProcedureTemplateStepParameter;
-#[doc(no_inline)]
-pub use aps_procedure_template_parameters::QuantityKind;
-#[doc(no_inline)]
-pub use aps_procedure_template_parameters::parameter_value_kinds;
-#[doc(no_inline)]
-pub use aps_procedure_template_parameters::procedure_parameter_values;
-#[doc(no_inline)]
-pub use aps_procedure_template_parameters::procedure_template_parameters;
-#[doc(no_inline)]
-pub use aps_procedure_template_parameters::procedure_template_step_parameters;
-#[doc(no_inline)]
-pub use aps_procedure_template_parameters::quantity_kinds;
-#[doc(no_inline)]
-pub use aps_procedures;
-#[doc(no_inline)]
-pub use aps_procedures::ContainerSealerModel;
-#[doc(no_inline)]
-pub use aps_procedures::ContainerSealingProcedure;
-#[doc(no_inline)]
-pub use aps_procedures::ContainerSealingProcedureTemplate;
-#[doc(no_inline)]
-pub use aps_procedures::DisposalProcedure;
-#[doc(no_inline)]
-pub use aps_procedures::DisposalProcedureTemplate;
-#[doc(no_inline)]
-pub use aps_procedures::FreezeDryerModel;
-#[doc(no_inline)]
-pub use aps_procedures::FreezeDryingProcedure;
-#[doc(no_inline)]
-pub use aps_procedures::FreezeDryingProcedureTemplate;
-#[doc(no_inline)]
-pub use aps_procedures::GeopositioningDeviceModel;
-#[doc(no_inline)]
-pub use aps_procedures::GeopositioningProcedure;
-#[doc(no_inline)]
-pub use aps_procedures::GeopositioningProcedureTemplate;
-#[doc(no_inline)]
-pub use aps_procedures::Procedure;
-#[doc(no_inline)]
-pub use aps_procedures::ProcedureStatus;
-#[doc(no_inline)]
-pub use aps_procedures::RetrievalProcedure;
-#[doc(no_inline)]
-pub use aps_procedures::StorageProcedure;
-#[doc(no_inline)]
-pub use aps_procedures::container_sealer_models;
-#[doc(no_inline)]
-pub use aps_procedures::container_sealing_procedure_templates;
-#[doc(no_inline)]
-pub use aps_procedures::container_sealing_procedures;
-#[doc(no_inline)]
-pub use aps_procedures::disposal_procedure_templates;
-#[doc(no_inline)]
-pub use aps_procedures::disposal_procedures;
-#[doc(no_inline)]
-pub use aps_procedures::freeze_dryer_models;
-#[doc(no_inline)]
-pub use aps_procedures::freeze_drying_procedure_templates;
-#[doc(no_inline)]
-pub use aps_procedures::freeze_drying_procedures;
-#[doc(no_inline)]
-pub use aps_procedures::geopositioning_device_models;
-#[doc(no_inline)]
-pub use aps_procedures::geopositioning_procedure_templates;
-#[doc(no_inline)]
-pub use aps_procedures::geopositioning_procedures;
-#[doc(no_inline)]
-pub use aps_procedures::procedure_statuses;
-#[doc(no_inline)]
-pub use aps_procedures::procedures;
-#[doc(no_inline)]
-pub use aps_procedures::retrieval_procedures;
-#[doc(no_inline)]
-pub use aps_procedures::storage_procedures;
 #[doc(no_inline)]
 pub use aps_resources;
 #[doc(no_inline)]
@@ -495,13 +397,45 @@ pub use aps_resources::AssetModelAncestor;
 #[doc(no_inline)]
 pub use aps_resources::Brand;
 #[doc(no_inline)]
+pub use aps_resources::ContainerCompatibilityRule;
+#[doc(no_inline)]
+pub use aps_resources::ContainerModel;
+#[doc(no_inline)]
+pub use aps_resources::ContainerSealerModel;
+#[doc(no_inline)]
+pub use aps_resources::ContainerSealingProcedure;
+#[doc(no_inline)]
+pub use aps_resources::ContainerSealingProcedureTemplate;
+#[doc(no_inline)]
 pub use aps_resources::DigitalAssetModel;
+#[doc(no_inline)]
+pub use aps_resources::DisposalProcedure;
+#[doc(no_inline)]
+pub use aps_resources::DisposalProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_resources::FreezerModel;
+#[doc(no_inline)]
+pub use aps_resources::FreezingProcedure;
+#[doc(no_inline)]
+pub use aps_resources::FreezingProcedureTemplate;
 #[doc(no_inline)]
 pub use aps_resources::Grant;
 #[doc(no_inline)]
+pub use aps_resources::ParameterValueKind;
+#[doc(no_inline)]
 pub use aps_resources::PhotographModel;
 #[doc(no_inline)]
+pub use aps_resources::PhysicalAssetModel;
+#[doc(no_inline)]
+pub use aps_resources::Procedure;
+#[doc(no_inline)]
+pub use aps_resources::ProcedureParameterValue;
+#[doc(no_inline)]
+pub use aps_resources::ProcedureStatus;
+#[doc(no_inline)]
 pub use aps_resources::ProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_resources::ProcedureTemplateParameter;
 #[doc(no_inline)]
 pub use aps_resources::ProcedureTemplateSlot;
 #[doc(no_inline)]
@@ -513,11 +447,23 @@ pub use aps_resources::ProcedureTemplateStep;
 #[doc(no_inline)]
 pub use aps_resources::ProcedureTemplateStepEdge;
 #[doc(no_inline)]
+pub use aps_resources::ProcedureTemplateStepParameter;
+#[doc(no_inline)]
+pub use aps_resources::QuantityKind;
+#[doc(no_inline)]
 pub use aps_resources::Resource;
+#[doc(no_inline)]
+pub use aps_resources::RetrievalProcedure;
+#[doc(no_inline)]
+pub use aps_resources::RetrievalProcedureTemplate;
 #[doc(no_inline)]
 pub use aps_resources::SlotRole;
 #[doc(no_inline)]
 pub use aps_resources::SlotRolePair;
+#[doc(no_inline)]
+pub use aps_resources::StorageProcedure;
+#[doc(no_inline)]
+pub use aps_resources::StorageProcedureTemplate;
 #[doc(no_inline)]
 pub use aps_resources::TableName;
 #[doc(no_inline)]
@@ -527,17 +473,53 @@ pub use aps_resources::TableNameAncestor;
 #[doc(no_inline)]
 pub use aps_resources::UserGrant;
 #[doc(no_inline)]
+pub use aps_resources::VolumetricContainerModel;
+#[doc(no_inline)]
+pub use aps_resources::WeighedContainerModel;
+#[doc(no_inline)]
+pub use aps_resources::WeighedVolumetricContainerModel;
+#[doc(no_inline)]
 pub use aps_resources::asset_model_ancestors;
 #[doc(no_inline)]
 pub use aps_resources::asset_models;
 #[doc(no_inline)]
 pub use aps_resources::brands;
 #[doc(no_inline)]
+pub use aps_resources::container_compatibility_rules;
+#[doc(no_inline)]
+pub use aps_resources::container_models;
+#[doc(no_inline)]
+pub use aps_resources::container_sealer_models;
+#[doc(no_inline)]
+pub use aps_resources::container_sealing_procedure_templates;
+#[doc(no_inline)]
+pub use aps_resources::container_sealing_procedures;
+#[doc(no_inline)]
 pub use aps_resources::digital_asset_models;
+#[doc(no_inline)]
+pub use aps_resources::disposal_procedure_templates;
+#[doc(no_inline)]
+pub use aps_resources::disposal_procedures;
+#[doc(no_inline)]
+pub use aps_resources::freezer_models;
+#[doc(no_inline)]
+pub use aps_resources::freezing_procedure_templates;
+#[doc(no_inline)]
+pub use aps_resources::freezing_procedures;
 #[doc(no_inline)]
 pub use aps_resources::grants;
 #[doc(no_inline)]
+pub use aps_resources::parameter_value_kinds;
+#[doc(no_inline)]
 pub use aps_resources::photograph_models;
+#[doc(no_inline)]
+pub use aps_resources::physical_asset_models;
+#[doc(no_inline)]
+pub use aps_resources::procedure_parameter_values;
+#[doc(no_inline)]
+pub use aps_resources::procedure_statuses;
+#[doc(no_inline)]
+pub use aps_resources::procedure_template_parameters;
 #[doc(no_inline)]
 pub use aps_resources::procedure_template_slot_bindings;
 #[doc(no_inline)]
@@ -547,15 +529,29 @@ pub use aps_resources::procedure_template_states;
 #[doc(no_inline)]
 pub use aps_resources::procedure_template_step_edges;
 #[doc(no_inline)]
+pub use aps_resources::procedure_template_step_parameters;
+#[doc(no_inline)]
 pub use aps_resources::procedure_template_steps;
 #[doc(no_inline)]
 pub use aps_resources::procedure_templates;
 #[doc(no_inline)]
+pub use aps_resources::procedures;
+#[doc(no_inline)]
+pub use aps_resources::quantity_kinds;
+#[doc(no_inline)]
 pub use aps_resources::resources;
+#[doc(no_inline)]
+pub use aps_resources::retrieval_procedure_templates;
+#[doc(no_inline)]
+pub use aps_resources::retrieval_procedures;
 #[doc(no_inline)]
 pub use aps_resources::slot_role_pairs;
 #[doc(no_inline)]
 pub use aps_resources::slot_roles;
+#[doc(no_inline)]
+pub use aps_resources::storage_procedure_templates;
+#[doc(no_inline)]
+pub use aps_resources::storage_procedures;
 #[doc(no_inline)]
 pub use aps_resources::table_name_admitted_parents;
 #[doc(no_inline)]
@@ -564,6 +560,12 @@ pub use aps_resources::table_name_ancestors;
 pub use aps_resources::table_names;
 #[doc(no_inline)]
 pub use aps_resources::user_grants;
+#[doc(no_inline)]
+pub use aps_resources::volumetric_container_models;
+#[doc(no_inline)]
+pub use aps_resources::weighed_container_models;
+#[doc(no_inline)]
+pub use aps_resources::weighed_volumetric_container_models;
 #[doc(no_inline)]
 pub use aps_sample_models;
 #[doc(no_inline)]
@@ -665,24 +667,48 @@ pub use aps_weighing_device_models::weighing_procedures;
 pub fn procedure_shape(
     table_name_id: &str,
 ) -> Option<&'static procedure_like::shape::ProcedureShape> {
-    match table_name_id {
-        "aliquoting_procedures" => Some(&aps_sample_models::ALIQUOTING_PROCEDURES_SHAPE),
-        "ball_mill_procedures" => Some(&aps_ball_mill_machine_models::BALL_MILL_PROCEDURES_SHAPE),
-        "centrifuge_procedures" => Some(&aps_centrifuge_models::CENTRIFUGE_PROCEDURES_SHAPE),
-        "container_sealing_procedures" => Some(&aps_procedures::CONTAINER_SEALING_PROCEDURES_SHAPE),
-        "disposal_procedures" => Some(&aps_procedures::DISPOSAL_PROCEDURES_SHAPE),
-        "fractioning_procedures" => Some(&aps_weighing_device_models::FRACTIONING_PROCEDURES_SHAPE),
-        "freeze_drying_procedures" => Some(&aps_procedures::FREEZE_DRYING_PROCEDURES_SHAPE),
-        "freezing_procedures" => Some(&aps_commercial_products::FREEZING_PROCEDURES_SHAPE),
-        "geopositioning_procedures" => Some(&aps_procedures::GEOPOSITIONING_PROCEDURES_SHAPE),
-        "harvesting_procedures" => Some(&aps_sample_models::HARVESTING_PROCEDURES_SHAPE),
-        "packaging_procedures" => Some(&aps_sample_models::PACKAGING_PROCEDURES_SHAPE),
-        "photograph_procedures" => Some(&aps_camera_models::PHOTOGRAPH_PROCEDURES_SHAPE),
-        "pouring_procedures" => Some(&aps_sample_models::POURING_PROCEDURES_SHAPE),
-        "retrieval_procedures" => Some(&aps_procedures::RETRIEVAL_PROCEDURES_SHAPE),
-        "storage_procedures" => Some(&aps_procedures::STORAGE_PROCEDURES_SHAPE),
-        "supernatant_procedures" => Some(&aps_sample_models::SUPERNATANT_PROCEDURES_SHAPE),
-        "weighing_procedures" => Some(&aps_weighing_device_models::WEIGHING_PROCEDURES_SHAPE),
+    match aps_traits::table_kind_from_label(table_name_id)? {
+        crate::TableKind::AliquotingProcedures => {
+            Some(&aps_sample_models::ALIQUOTING_PROCEDURES_SHAPE)
+        }
+        crate::TableKind::BallMillProcedures => {
+            Some(&aps_ball_mill_machine_models::BALL_MILL_PROCEDURES_SHAPE)
+        }
+        crate::TableKind::CentrifugeProcedures => {
+            Some(&aps_centrifuge_models::CENTRIFUGE_PROCEDURES_SHAPE)
+        }
+        crate::TableKind::ContainerSealingProcedures => {
+            Some(&aps_resources::CONTAINER_SEALING_PROCEDURES_SHAPE)
+        }
+        crate::TableKind::DisposalProcedures => Some(&aps_resources::DISPOSAL_PROCEDURES_SHAPE),
+        crate::TableKind::FractioningProcedures => {
+            Some(&aps_weighing_device_models::FRACTIONING_PROCEDURES_SHAPE)
+        }
+        crate::TableKind::FreezeDryingProcedures => {
+            Some(&aps_freeze_drying_procedure_templates::FREEZE_DRYING_PROCEDURES_SHAPE)
+        }
+        crate::TableKind::FreezingProcedures => Some(&aps_resources::FREEZING_PROCEDURES_SHAPE),
+        crate::TableKind::GeopositioningProcedures => {
+            Some(&aps_geopositioning_device_models::GEOPOSITIONING_PROCEDURES_SHAPE)
+        }
+        crate::TableKind::HarvestingProcedures => {
+            Some(&aps_sample_models::HARVESTING_PROCEDURES_SHAPE)
+        }
+        crate::TableKind::PackagingProcedures => {
+            Some(&aps_sample_models::PACKAGING_PROCEDURES_SHAPE)
+        }
+        crate::TableKind::PhotographProcedures => {
+            Some(&aps_camera_models::PHOTOGRAPH_PROCEDURES_SHAPE)
+        }
+        crate::TableKind::PouringProcedures => Some(&aps_sample_models::POURING_PROCEDURES_SHAPE),
+        crate::TableKind::RetrievalProcedures => Some(&aps_resources::RETRIEVAL_PROCEDURES_SHAPE),
+        crate::TableKind::StorageProcedures => Some(&aps_resources::STORAGE_PROCEDURES_SHAPE),
+        crate::TableKind::SupernatantProcedures => {
+            Some(&aps_sample_models::SUPERNATANT_PROCEDURES_SHAPE)
+        }
+        crate::TableKind::WeighingProcedures => {
+            Some(&aps_weighing_device_models::WEIGHING_PROCEDURES_SHAPE)
+        }
         _ => None,
     }
 }
@@ -691,54 +717,56 @@ pub fn procedure_shape(
 pub fn template_shape(
     table_name_id: &str,
 ) -> Option<&'static procedure_like::shape::TemplateShape> {
-    match table_name_id {
-        "aliquoting_procedure_templates" => {
+    match aps_traits::table_kind_from_label(table_name_id)? {
+        crate::TableKind::AliquotingProcedureTemplates => {
             Some(&aps_sample_models::ALIQUOTING_PROCEDURE_TEMPLATES_SHAPE)
         }
-        "ball_mill_procedure_templates" => {
+        crate::TableKind::BallMillProcedureTemplates => {
             Some(&aps_ball_mill_machine_models::BALL_MILL_PROCEDURE_TEMPLATES_SHAPE)
         }
-        "centrifuge_procedure_templates" => {
+        crate::TableKind::CentrifugeProcedureTemplates => {
             Some(&aps_centrifuge_models::CENTRIFUGE_PROCEDURE_TEMPLATES_SHAPE)
         }
-        "container_sealing_procedure_templates" => {
-            Some(&aps_procedures::CONTAINER_SEALING_PROCEDURE_TEMPLATES_SHAPE)
+        crate::TableKind::ContainerSealingProcedureTemplates => {
+            Some(&aps_resources::CONTAINER_SEALING_PROCEDURE_TEMPLATES_SHAPE)
         }
-        "disposal_procedure_templates" => Some(&aps_procedures::DISPOSAL_PROCEDURE_TEMPLATES_SHAPE),
-        "fractioning_procedure_templates" => {
+        crate::TableKind::DisposalProcedureTemplates => {
+            Some(&aps_resources::DISPOSAL_PROCEDURE_TEMPLATES_SHAPE)
+        }
+        crate::TableKind::FractioningProcedureTemplates => {
             Some(&aps_weighing_device_models::FRACTIONING_PROCEDURE_TEMPLATES_SHAPE)
         }
-        "freeze_drying_procedure_templates" => {
-            Some(&aps_procedures::FREEZE_DRYING_PROCEDURE_TEMPLATES_SHAPE)
+        crate::TableKind::FreezeDryingProcedureTemplates => {
+            Some(&aps_freeze_drying_procedure_templates::FREEZE_DRYING_PROCEDURE_TEMPLATES_SHAPE)
         }
-        "freezing_procedure_templates" => {
-            Some(&aps_commercial_products::FREEZING_PROCEDURE_TEMPLATES_SHAPE)
+        crate::TableKind::FreezingProcedureTemplates => {
+            Some(&aps_resources::FREEZING_PROCEDURE_TEMPLATES_SHAPE)
         }
-        "geopositioning_procedure_templates" => {
-            Some(&aps_procedures::GEOPOSITIONING_PROCEDURE_TEMPLATES_SHAPE)
+        crate::TableKind::GeopositioningProcedureTemplates => {
+            Some(&aps_geopositioning_device_models::GEOPOSITIONING_PROCEDURE_TEMPLATES_SHAPE)
         }
-        "harvesting_procedure_templates" => {
+        crate::TableKind::HarvestingProcedureTemplates => {
             Some(&aps_sample_models::HARVESTING_PROCEDURE_TEMPLATES_SHAPE)
         }
-        "packaging_procedure_templates" => {
+        crate::TableKind::PackagingProcedureTemplates => {
             Some(&aps_sample_models::PACKAGING_PROCEDURE_TEMPLATES_SHAPE)
         }
-        "photograph_procedure_templates" => {
+        crate::TableKind::PhotographProcedureTemplates => {
             Some(&aps_camera_models::PHOTOGRAPH_PROCEDURE_TEMPLATES_SHAPE)
         }
-        "pouring_procedure_templates" => {
+        crate::TableKind::PouringProcedureTemplates => {
             Some(&aps_sample_models::POURING_PROCEDURE_TEMPLATES_SHAPE)
         }
-        "retrieval_procedure_templates" => {
-            Some(&aps_physical_asset_models::RETRIEVAL_PROCEDURE_TEMPLATES_SHAPE)
+        crate::TableKind::RetrievalProcedureTemplates => {
+            Some(&aps_resources::RETRIEVAL_PROCEDURE_TEMPLATES_SHAPE)
         }
-        "storage_procedure_templates" => {
-            Some(&aps_physical_asset_models::STORAGE_PROCEDURE_TEMPLATES_SHAPE)
+        crate::TableKind::StorageProcedureTemplates => {
+            Some(&aps_resources::STORAGE_PROCEDURE_TEMPLATES_SHAPE)
         }
-        "supernatant_procedure_templates" => {
+        crate::TableKind::SupernatantProcedureTemplates => {
             Some(&aps_sample_models::SUPERNATANT_PROCEDURE_TEMPLATES_SHAPE)
         }
-        "weighing_procedure_templates" => {
+        crate::TableKind::WeighingProcedureTemplates => {
             Some(&aps_weighing_device_models::WEIGHING_PROCEDURE_TEMPLATES_SHAPE)
         }
         _ => None,
@@ -749,118 +777,140 @@ pub fn template_shape(
 pub fn asset_model_shape(
     table_name_id: &str,
 ) -> Option<&'static procedure_like::shape::AssetModelShape> {
-    match table_name_id {
-        "ball_mill_machine_models" => {
+    match aps_traits::table_kind_from_label(table_name_id)? {
+        crate::TableKind::BallMillMachineModels => {
             Some(&aps_ball_mill_machine_models::BALL_MILL_MACHINE_MODELS_SHAPE)
         }
-        "bead_models" => Some(&aps_ball_mill_machine_models::BEAD_MODELS_SHAPE),
-        "camera_models" => Some(&aps_camera_models::CAMERA_MODELS_SHAPE),
-        "centrifuge_models" => Some(&aps_centrifuge_models::CENTRIFUGE_MODELS_SHAPE),
-        "commercial_ball_mill_machine_lots" => {
+        crate::TableKind::BeadModels => Some(&aps_ball_mill_machine_models::BEAD_MODELS_SHAPE),
+        crate::TableKind::CameraModels => Some(&aps_camera_models::CAMERA_MODELS_SHAPE),
+        crate::TableKind::CentrifugeModels => Some(&aps_centrifuge_models::CENTRIFUGE_MODELS_SHAPE),
+        crate::TableKind::CommercialBallMillMachineLots => {
             Some(&aps_ball_mill_machine_models::COMMERCIAL_BALL_MILL_MACHINE_LOTS_SHAPE)
         }
-        "commercial_ball_mill_machine_models" => {
+        crate::TableKind::CommercialBallMillMachineModels => {
             Some(&aps_ball_mill_machine_models::COMMERCIAL_BALL_MILL_MACHINE_MODELS_SHAPE)
         }
-        "commercial_camera_lots" => Some(&aps_camera_models::COMMERCIAL_CAMERA_LOTS_SHAPE),
-        "commercial_camera_models" => Some(&aps_camera_models::COMMERCIAL_CAMERA_MODELS_SHAPE),
-        "commercial_centrifuge_lots" => {
+        crate::TableKind::CommercialCameraLots => {
+            Some(&aps_camera_models::COMMERCIAL_CAMERA_LOTS_SHAPE)
+        }
+        crate::TableKind::CommercialCameraModels => {
+            Some(&aps_camera_models::COMMERCIAL_CAMERA_MODELS_SHAPE)
+        }
+        crate::TableKind::CommercialCentrifugeLots => {
             Some(&aps_centrifuge_models::COMMERCIAL_CENTRIFUGE_LOTS_SHAPE)
         }
-        "commercial_centrifuge_models" => {
+        crate::TableKind::CommercialCentrifugeModels => {
             Some(&aps_centrifuge_models::COMMERCIAL_CENTRIFUGE_MODELS_SHAPE)
         }
-        "commercial_freeze_dryer_lots" => {
-            Some(&aps_commercial_freeze_dryer_models::COMMERCIAL_FREEZE_DRYER_LOTS_SHAPE)
+        crate::TableKind::CommercialFreezeDryerLots => {
+            Some(&aps_commercial_products::COMMERCIAL_FREEZE_DRYER_LOTS_SHAPE)
         }
-        "commercial_freeze_dryer_models" => {
-            Some(&aps_commercial_freeze_dryer_models::COMMERCIAL_FREEZE_DRYER_MODELS_SHAPE)
+        crate::TableKind::CommercialFreezeDryerModels => {
+            Some(&aps_commercial_products::COMMERCIAL_FREEZE_DRYER_MODELS_SHAPE)
         }
-        "commercial_freezer_lots" => Some(&aps_commercial_products::COMMERCIAL_FREEZER_LOTS_SHAPE),
-        "commercial_freezer_models" => {
-            Some(&aps_commercial_products::COMMERCIAL_FREEZER_MODELS_SHAPE)
+        crate::TableKind::CommercialFreezerLots => {
+            Some(&aps_commercial_freezer_models::COMMERCIAL_FREEZER_LOTS_SHAPE)
         }
-        "commercial_geopositioning_device_lots" => {
+        crate::TableKind::CommercialFreezerModels => {
+            Some(&aps_commercial_freezer_models::COMMERCIAL_FREEZER_MODELS_SHAPE)
+        }
+        crate::TableKind::CommercialGeopositioningDeviceLots => {
             Some(&aps_camera_models::COMMERCIAL_GEOPOSITIONING_DEVICE_LOTS_SHAPE)
         }
-        "commercial_geopositioning_device_models" => {
+        crate::TableKind::CommercialGeopositioningDeviceModels => {
             Some(&aps_camera_models::COMMERCIAL_GEOPOSITIONING_DEVICE_MODELS_SHAPE)
         }
-        "commercial_marker_lots" => Some(&aps_commercial_products::COMMERCIAL_MARKER_LOTS_SHAPE),
-        "commercial_marker_models" => {
+        crate::TableKind::CommercialMarkerLots => {
+            Some(&aps_commercial_products::COMMERCIAL_MARKER_LOTS_SHAPE)
+        }
+        crate::TableKind::CommercialMarkerModels => {
             Some(&aps_commercial_products::COMMERCIAL_MARKER_MODELS_SHAPE)
         }
-        "commercial_mass_spectrometer_lots" => {
+        crate::TableKind::CommercialMassSpectrometerLots => {
             Some(&aps_commercial_products::COMMERCIAL_MASS_SPECTROMETER_LOTS_SHAPE)
         }
-        "commercial_mass_spectrometer_models" => {
+        crate::TableKind::CommercialMassSpectrometerModels => {
             Some(&aps_commercial_products::COMMERCIAL_MASS_SPECTROMETER_MODELS_SHAPE)
         }
-        "commercial_personal_protective_equipment_lots" => {
+        crate::TableKind::CommercialPersonalProtectiveEquipmentLots => {
             Some(&aps_commercial_products::COMMERCIAL_PERSONAL_PROTECTIVE_EQUIPMENT_LOTS_SHAPE)
         }
-        "commercial_personal_protective_equipment_models" => {
+        crate::TableKind::CommercialPersonalProtectiveEquipmentModels => {
             Some(&aps_commercial_products::COMMERCIAL_PERSONAL_PROTECTIVE_EQUIPMENT_MODELS_SHAPE)
         }
-        "commercial_phone_device_lots" => {
+        crate::TableKind::CommercialPhoneDeviceLots => {
             Some(&aps_camera_models::COMMERCIAL_PHONE_DEVICE_LOTS_SHAPE)
         }
-        "commercial_phone_device_models" => {
+        crate::TableKind::CommercialPhoneDeviceModels => {
             Some(&aps_camera_models::COMMERCIAL_PHONE_DEVICE_MODELS_SHAPE)
         }
-        "commercial_pipette_tip_lots" => {
+        crate::TableKind::CommercialPipetteTipLots => {
             Some(&aps_commercial_products::COMMERCIAL_PIPETTE_TIP_LOTS_SHAPE)
         }
-        "commercial_pipette_tip_models" => {
+        crate::TableKind::CommercialPipetteTipModels => {
             Some(&aps_commercial_products::COMMERCIAL_PIPETTE_TIP_MODELS_SHAPE)
         }
-        "commercial_product_lots" => Some(&aps_commercial_products::COMMERCIAL_PRODUCT_LOTS_SHAPE),
-        "commercial_volume_measuring_device_lots" => {
+        crate::TableKind::CommercialProductLots => {
+            Some(&aps_commercial_products::COMMERCIAL_PRODUCT_LOTS_SHAPE)
+        }
+        crate::TableKind::CommercialVolumeMeasuringDeviceLots => {
             Some(&aps_commercial_products::COMMERCIAL_VOLUME_MEASURING_DEVICE_LOTS_SHAPE)
         }
-        "commercial_volume_measuring_device_models" => {
+        crate::TableKind::CommercialVolumeMeasuringDeviceModels => {
             Some(&aps_commercial_products::COMMERCIAL_VOLUME_MEASURING_DEVICE_MODELS_SHAPE)
         }
-        "commercial_weighing_device_lots" => {
+        crate::TableKind::CommercialWeighingDeviceLots => {
             Some(&aps_commercial_products::COMMERCIAL_WEIGHING_DEVICE_LOTS_SHAPE)
         }
-        "commercial_weighing_device_models" => {
+        crate::TableKind::CommercialWeighingDeviceModels => {
             Some(&aps_commercial_products::COMMERCIAL_WEIGHING_DEVICE_MODELS_SHAPE)
         }
-        "container_models" => Some(&aps_physical_asset_models::CONTAINER_MODELS_SHAPE),
-        "container_sealer_models" => Some(&aps_procedures::CONTAINER_SEALER_MODELS_SHAPE),
-        "digital_asset_models" => Some(&aps_resources::DIGITAL_ASSET_MODELS_SHAPE),
-        "freeze_dryer_models" => Some(&aps_procedures::FREEZE_DRYER_MODELS_SHAPE),
-        "freezer_models" => Some(&aps_commercial_products::FREEZER_MODELS_SHAPE),
-        "geopositioning_device_models" => Some(&aps_procedures::GEOPOSITIONING_DEVICE_MODELS_SHAPE),
-        "marker_models" => Some(&aps_commercial_products::MARKER_MODELS_SHAPE),
-        "mass_spectrometer_models" => {
+        crate::TableKind::ContainerModels => Some(&aps_resources::CONTAINER_MODELS_SHAPE),
+        crate::TableKind::ContainerSealerModels => {
+            Some(&aps_resources::CONTAINER_SEALER_MODELS_SHAPE)
+        }
+        crate::TableKind::DigitalAssetModels => Some(&aps_resources::DIGITAL_ASSET_MODELS_SHAPE),
+        crate::TableKind::FreezeDryerModels => {
+            Some(&aps_commercial_products::FREEZE_DRYER_MODELS_SHAPE)
+        }
+        crate::TableKind::FreezerModels => Some(&aps_resources::FREEZER_MODELS_SHAPE),
+        crate::TableKind::GeopositioningDeviceModels => {
+            Some(&aps_geopositioning_device_models::GEOPOSITIONING_DEVICE_MODELS_SHAPE)
+        }
+        crate::TableKind::MarkerModels => Some(&aps_commercial_products::MARKER_MODELS_SHAPE),
+        crate::TableKind::MassSpectrometerModels => {
             Some(&aps_commercial_products::MASS_SPECTROMETER_MODELS_SHAPE)
         }
-        "packaging_models" => Some(&aps_sample_models::PACKAGING_MODELS_SHAPE),
-        "panel_models" => Some(&aps_assets::PANEL_MODELS_SHAPE),
-        "personal_protective_equipment_models" => {
+        crate::TableKind::PackagingModels => Some(&aps_sample_models::PACKAGING_MODELS_SHAPE),
+        crate::TableKind::PanelModels => Some(&aps_assets::PANEL_MODELS_SHAPE),
+        crate::TableKind::PersonalProtectiveEquipmentModels => {
             Some(&aps_commercial_products::PERSONAL_PROTECTIVE_EQUIPMENT_MODELS_SHAPE)
         }
-        "phone_device_models" => Some(&aps_camera_models::PHONE_DEVICE_MODELS_SHAPE),
-        "photograph_models" => Some(&aps_resources::PHOTOGRAPH_MODELS_SHAPE),
-        "physical_asset_models" => Some(&aps_physical_asset_models::PHYSICAL_ASSET_MODELS_SHAPE),
-        "pipette_tip_models" => Some(&aps_commercial_products::PIPETTE_TIP_MODELS_SHAPE),
-        "sample_models" => Some(&aps_sample_models::SAMPLE_MODELS_SHAPE),
-        "sample_source_models" => Some(&aps_sample_models::SAMPLE_SOURCE_MODELS_SHAPE),
-        "volume_measuring_device_models" => {
+        crate::TableKind::PhoneDeviceModels => Some(&aps_camera_models::PHONE_DEVICE_MODELS_SHAPE),
+        crate::TableKind::PhotographModels => Some(&aps_resources::PHOTOGRAPH_MODELS_SHAPE),
+        crate::TableKind::PhysicalAssetModels => Some(&aps_resources::PHYSICAL_ASSET_MODELS_SHAPE),
+        crate::TableKind::PipetteTipModels => {
+            Some(&aps_commercial_products::PIPETTE_TIP_MODELS_SHAPE)
+        }
+        crate::TableKind::SampleModels => Some(&aps_sample_models::SAMPLE_MODELS_SHAPE),
+        crate::TableKind::SampleSourceModels => {
+            Some(&aps_sample_models::SAMPLE_SOURCE_MODELS_SHAPE)
+        }
+        crate::TableKind::VolumeMeasuringDeviceModels => {
             Some(&aps_sample_models::VOLUME_MEASURING_DEVICE_MODELS_SHAPE)
         }
-        "volumetric_container_models" => {
-            Some(&aps_physical_asset_models::VOLUMETRIC_CONTAINER_MODELS_SHAPE)
+        crate::TableKind::VolumetricContainerModels => {
+            Some(&aps_resources::VOLUMETRIC_CONTAINER_MODELS_SHAPE)
         }
-        "weighed_container_models" => {
-            Some(&aps_physical_asset_models::WEIGHED_CONTAINER_MODELS_SHAPE)
+        crate::TableKind::WeighedContainerModels => {
+            Some(&aps_resources::WEIGHED_CONTAINER_MODELS_SHAPE)
         }
-        "weighed_volumetric_container_models" => {
-            Some(&aps_physical_asset_models::WEIGHED_VOLUMETRIC_CONTAINER_MODELS_SHAPE)
+        crate::TableKind::WeighedVolumetricContainerModels => {
+            Some(&aps_resources::WEIGHED_VOLUMETRIC_CONTAINER_MODELS_SHAPE)
         }
-        "weighing_device_models" => Some(&aps_weighing_device_models::WEIGHING_DEVICE_MODELS_SHAPE),
+        crate::TableKind::WeighingDeviceModels => {
+            Some(&aps_weighing_device_models::WEIGHING_DEVICE_MODELS_SHAPE)
+        }
         _ => None,
     }
 }
@@ -868,7 +918,7 @@ pub fn asset_model_shape(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProcedureColumns {
     /// Key of the procedure.
-    pub key: crate::aps_procedures::ProcedureKey,
+    pub key: crate::aps_resources::ProcedureKey,
     /// Organization holding the procedure.
     pub organization: crate::aps_organizations::OrganizationKey,
     /// Project holding the procedure.
@@ -880,13 +930,13 @@ pub struct ProcedureColumns {
     /// Status of the procedure.
     pub status_id: String,
     /// Procedure running the step this procedure executes.
-    pub parent_procedure: Option<crate::aps_procedures::ProcedureKey>,
+    pub parent_procedure: Option<crate::aps_resources::ProcedureKey>,
     /// Template of the parent procedure.
     pub parent_template: Option<crate::aps_resources::ProcedureTemplateKey>,
     /// Step of the parent template this procedure executes.
     pub step: Option<crate::aps_resources::ProcedureTemplateStepKey>,
     /// Root of the procedure tree.
-    pub root_procedure: crate::aps_procedures::ProcedureKey,
+    pub root_procedure: crate::aps_resources::ProcedureKey,
     /// Procedure asset this procedure repeats the step for.
     pub repeat_procedure_asset: Option<crate::aps_assets::ProcedureAssetKey>,
     /// When the procedure is planned for.
@@ -946,7 +996,7 @@ pub trait TypedRows {
     fn set_measurements(
         &mut self,
         table_name_id: &str,
-        key: crate::aps_procedures::ProcedureKey,
+        key: crate::aps_resources::ProcedureKey,
         values: &[(&str, Option<::procedure_like::rows::ColumnValue>)],
     ) -> Result<(), ::procedure_like::rows::TypedRowError>;
     /// The measurements of procedure `key` of the typed procedure table
@@ -1391,7 +1441,7 @@ where
                     >(Some(columns.created_by_id))
                     .set_column::<
                         crate::procedures::table_name_id,
-                    >("aliquoting_procedures".to_owned())
+                    >(crate::TableKind::AliquotingProcedures)
                     .set_column::<
                         crate::procedures::status_id,
                     >(columns.status_id.clone())
@@ -1489,7 +1539,7 @@ where
                     >(Some(columns.created_by_id))
                     .set_column::<
                         crate::procedures::table_name_id,
-                    >("ball_mill_procedures".to_owned())
+                    >(crate::TableKind::BallMillProcedures)
                     .set_column::<
                         crate::procedures::status_id,
                     >(columns.status_id.clone())
@@ -1587,7 +1637,7 @@ where
                     >(Some(columns.created_by_id))
                     .set_column::<
                         crate::procedures::table_name_id,
-                    >("centrifuge_procedures".to_owned())
+                    >(crate::TableKind::CentrifugeProcedures)
                     .set_column::<
                         crate::procedures::status_id,
                     >(columns.status_id.clone())
@@ -1685,7 +1735,7 @@ where
                     >(Some(columns.created_by_id))
                     .set_column::<
                         crate::procedures::table_name_id,
-                    >("container_sealing_procedures".to_owned())
+                    >(crate::TableKind::ContainerSealingProcedures)
                     .set_column::<
                         crate::procedures::status_id,
                     >(columns.status_id.clone())
@@ -1783,7 +1833,7 @@ where
                     >(Some(columns.created_by_id))
                     .set_column::<
                         crate::procedures::table_name_id,
-                    >("disposal_procedures".to_owned())
+                    >(crate::TableKind::DisposalProcedures)
                     .set_column::<
                         crate::procedures::status_id,
                     >(columns.status_id.clone())
@@ -1881,7 +1931,7 @@ where
                     >(Some(columns.created_by_id))
                     .set_column::<
                         crate::procedures::table_name_id,
-                    >("fractioning_procedures".to_owned())
+                    >(crate::TableKind::FractioningProcedures)
                     .set_column::<
                         crate::procedures::status_id,
                     >(columns.status_id.clone())
@@ -1979,7 +2029,7 @@ where
                     >(Some(columns.created_by_id))
                     .set_column::<
                         crate::procedures::table_name_id,
-                    >("freeze_drying_procedures".to_owned())
+                    >(crate::TableKind::FreezeDryingProcedures)
                     .set_column::<
                         crate::procedures::status_id,
                     >(columns.status_id.clone())
@@ -2077,7 +2127,7 @@ where
                     >(Some(columns.created_by_id))
                     .set_column::<
                         crate::procedures::table_name_id,
-                    >("freezing_procedures".to_owned())
+                    >(crate::TableKind::FreezingProcedures)
                     .set_column::<
                         crate::procedures::status_id,
                     >(columns.status_id.clone())
@@ -2175,7 +2225,7 @@ where
                     >(Some(columns.created_by_id))
                     .set_column::<
                         crate::procedures::table_name_id,
-                    >("geopositioning_procedures".to_owned())
+                    >(crate::TableKind::GeopositioningProcedures)
                     .set_column::<
                         crate::procedures::status_id,
                     >(columns.status_id.clone())
@@ -2273,7 +2323,7 @@ where
                     >(Some(columns.created_by_id))
                     .set_column::<
                         crate::procedures::table_name_id,
-                    >("harvesting_procedures".to_owned())
+                    >(crate::TableKind::HarvestingProcedures)
                     .set_column::<
                         crate::procedures::status_id,
                     >(columns.status_id.clone())
@@ -2371,7 +2421,7 @@ where
                     >(Some(columns.created_by_id))
                     .set_column::<
                         crate::procedures::table_name_id,
-                    >("packaging_procedures".to_owned())
+                    >(crate::TableKind::PackagingProcedures)
                     .set_column::<
                         crate::procedures::status_id,
                     >(columns.status_id.clone())
@@ -2469,7 +2519,7 @@ where
                     >(Some(columns.created_by_id))
                     .set_column::<
                         crate::procedures::table_name_id,
-                    >("photograph_procedures".to_owned())
+                    >(crate::TableKind::PhotographProcedures)
                     .set_column::<
                         crate::procedures::status_id,
                     >(columns.status_id.clone())
@@ -2567,7 +2617,7 @@ where
                     >(Some(columns.created_by_id))
                     .set_column::<
                         crate::procedures::table_name_id,
-                    >("pouring_procedures".to_owned())
+                    >(crate::TableKind::PouringProcedures)
                     .set_column::<
                         crate::procedures::status_id,
                     >(columns.status_id.clone())
@@ -2665,7 +2715,7 @@ where
                     >(Some(columns.created_by_id))
                     .set_column::<
                         crate::procedures::table_name_id,
-                    >("retrieval_procedures".to_owned())
+                    >(crate::TableKind::RetrievalProcedures)
                     .set_column::<
                         crate::procedures::status_id,
                     >(columns.status_id.clone())
@@ -2763,7 +2813,7 @@ where
                     >(Some(columns.created_by_id))
                     .set_column::<
                         crate::procedures::table_name_id,
-                    >("storage_procedures".to_owned())
+                    >(crate::TableKind::StorageProcedures)
                     .set_column::<
                         crate::procedures::status_id,
                     >(columns.status_id.clone())
@@ -2861,7 +2911,7 @@ where
                     >(Some(columns.created_by_id))
                     .set_column::<
                         crate::procedures::table_name_id,
-                    >("supernatant_procedures".to_owned())
+                    >(crate::TableKind::SupernatantProcedures)
                     .set_column::<
                         crate::procedures::status_id,
                     >(columns.status_id.clone())
@@ -2959,7 +3009,7 @@ where
                     >(Some(columns.created_by_id))
                     .set_column::<
                         crate::procedures::table_name_id,
-                    >("weighing_procedures".to_owned())
+                    >(crate::TableKind::WeighingProcedures)
                     .set_column::<
                         crate::procedures::status_id,
                     >(columns.status_id.clone())
@@ -2991,7 +3041,7 @@ where
     fn set_measurements(
         &mut self,
         table_name_id: &str,
-        key: crate::aps_procedures::ProcedureKey,
+        key: crate::aps_resources::ProcedureKey,
         values: &[(&str, Option<::procedure_like::rows::ColumnValue>)],
     ) -> Result<(), ::procedure_like::rows::TypedRowError> {
         use ::diesel::{BoolExpressionMethods, ExpressionMethods, QueryDsl};
@@ -4165,7 +4215,7 @@ where
                     .set_column::<crate::assets::project_id>(columns.project.id)
                     .set_column::<
                         crate::assets::table_name_id,
-                    >("physical_assets".to_owned())
+                    >(crate::TableKind::PhysicalAssets)
                     .set_column::<
                         crate::assets::model_namespace_id,
                     >(columns.model.namespace_id)
@@ -4226,7 +4276,7 @@ where
                     .set_column::<crate::assets::project_id>(columns.project.id)
                     .set_column::<
                         crate::assets::table_name_id,
-                    >("ball_mill_machines".to_owned())
+                    >(crate::TableKind::BallMillMachines)
                     .set_column::<
                         crate::assets::model_namespace_id,
                     >(columns.model.namespace_id)
@@ -4290,7 +4340,7 @@ where
                             columns.project.namespace_id,
                         )
                         .set_column::<crate::assets::project_id>(columns.project.id)
-                        .set_column::<crate::assets::table_name_id>("cameras".to_owned())
+                        .set_column::<crate::assets::table_name_id>(crate::TableKind::Cameras)
                         .set_column::<crate::assets::model_namespace_id>(columns.model.namespace_id)
                         .set_column::<crate::assets::model_id>(columns.model.id)
                         .try_set_column::<crate::assets::name>(columns.name.clone())?
@@ -4345,7 +4395,7 @@ where
                     .set_column::<crate::assets::organization_id>(columns.organization.id)
                     .set_column::<crate::assets::project_namespace_id>(columns.project.namespace_id)
                     .set_column::<crate::assets::project_id>(columns.project.id)
-                    .set_column::<crate::assets::table_name_id>("centrifuges".to_owned())
+                    .set_column::<crate::assets::table_name_id>(crate::TableKind::Centrifuges)
                     .set_column::<crate::assets::model_namespace_id>(columns.model.namespace_id)
                     .set_column::<crate::assets::model_id>(columns.model.id)
                     .try_set_column::<crate::assets::name>(columns.name.clone())?
@@ -4408,7 +4458,7 @@ where
                     .set_column::<crate::assets::project_id>(columns.project.id)
                     .set_column::<
                         crate::assets::table_name_id,
-                    >("freeze_dryers".to_owned())
+                    >(crate::TableKind::FreezeDryers)
                     .set_column::<
                         crate::assets::model_namespace_id,
                     >(columns.model.namespace_id)
@@ -4472,7 +4522,7 @@ where
                             columns.project.namespace_id,
                         )
                         .set_column::<crate::assets::project_id>(columns.project.id)
-                        .set_column::<crate::assets::table_name_id>("freezers".to_owned())
+                        .set_column::<crate::assets::table_name_id>(crate::TableKind::Freezers)
                         .set_column::<crate::assets::model_namespace_id>(columns.model.namespace_id)
                         .set_column::<crate::assets::model_id>(columns.model.id)
                         .try_set_column::<crate::assets::name>(columns.name.clone())?
@@ -4537,7 +4587,7 @@ where
                     .set_column::<crate::assets::project_id>(columns.project.id)
                     .set_column::<
                         crate::assets::table_name_id,
-                    >("geopositioning_devices".to_owned())
+                    >(crate::TableKind::GeopositioningDevices)
                     .set_column::<
                         crate::assets::model_namespace_id,
                     >(columns.model.namespace_id)
@@ -4601,7 +4651,7 @@ where
                             columns.project.namespace_id,
                         )
                         .set_column::<crate::assets::project_id>(columns.project.id)
-                        .set_column::<crate::assets::table_name_id>("markers".to_owned())
+                        .set_column::<crate::assets::table_name_id>(crate::TableKind::Markers)
                         .set_column::<crate::assets::model_namespace_id>(columns.model.namespace_id)
                         .set_column::<crate::assets::model_id>(columns.model.id)
                         .try_set_column::<crate::assets::name>(columns.name.clone())?
@@ -4666,7 +4716,7 @@ where
                     .set_column::<crate::assets::project_id>(columns.project.id)
                     .set_column::<
                         crate::assets::table_name_id,
-                    >("mass_spectrometers".to_owned())
+                    >(crate::TableKind::MassSpectrometers)
                     .set_column::<
                         crate::assets::model_namespace_id,
                     >(columns.model.namespace_id)
@@ -4739,7 +4789,7 @@ where
                     .set_column::<crate::assets::project_id>(columns.project.id)
                     .set_column::<
                         crate::assets::table_name_id,
-                    >("personal_protective_equipments".to_owned())
+                    >(crate::TableKind::PersonalProtectiveEquipments)
                     .set_column::<
                         crate::assets::model_namespace_id,
                     >(columns.model.namespace_id)
@@ -4812,7 +4862,7 @@ where
                     .set_column::<crate::assets::project_id>(columns.project.id)
                     .set_column::<
                         crate::assets::table_name_id,
-                    >("phone_devices".to_owned())
+                    >(crate::TableKind::PhoneDevices)
                     .set_column::<
                         crate::assets::model_namespace_id,
                     >(columns.model.namespace_id)
@@ -4899,7 +4949,7 @@ where
                     .set_column::<crate::assets::organization_id>(columns.organization.id)
                     .set_column::<crate::assets::project_namespace_id>(columns.project.namespace_id)
                     .set_column::<crate::assets::project_id>(columns.project.id)
-                    .set_column::<crate::assets::table_name_id>("pipette_tips".to_owned())
+                    .set_column::<crate::assets::table_name_id>(crate::TableKind::PipetteTips)
                     .set_column::<crate::assets::model_namespace_id>(columns.model.namespace_id)
                     .set_column::<crate::assets::model_id>(columns.model.id)
                     .try_set_column::<crate::assets::name>(columns.name.clone())?
@@ -4960,7 +5010,7 @@ where
                     .set_column::<crate::assets::project_id>(columns.project.id)
                     .set_column::<
                         crate::assets::table_name_id,
-                    >("volume_measuring_devices".to_owned())
+                    >(crate::TableKind::VolumeMeasuringDevices)
                     .set_column::<
                         crate::assets::model_namespace_id,
                     >(columns.model.namespace_id)
@@ -5033,7 +5083,7 @@ where
                     .set_column::<crate::assets::project_id>(columns.project.id)
                     .set_column::<
                         crate::assets::table_name_id,
-                    >("weighing_devices".to_owned())
+                    >(crate::TableKind::WeighingDevices)
                     .set_column::<
                         crate::assets::model_namespace_id,
                     >(columns.model.namespace_id)
@@ -5097,7 +5147,7 @@ where
                             columns.project.namespace_id,
                         )
                         .set_column::<crate::assets::project_id>(columns.project.id)
-                        .set_column::<crate::assets::table_name_id>("containers".to_owned())
+                        .set_column::<crate::assets::table_name_id>(crate::TableKind::Containers)
                         .set_column::<crate::assets::model_namespace_id>(columns.model.namespace_id)
                         .set_column::<crate::assets::model_id>(columns.model.id)
                         .try_set_column::<crate::assets::name>(columns.name.clone())?
@@ -5162,7 +5212,7 @@ where
                     .set_column::<crate::assets::project_id>(columns.project.id)
                     .set_column::<
                         crate::assets::table_name_id,
-                    >("digital_assets".to_owned())
+                    >(crate::TableKind::DigitalAssets)
                     .set_column::<
                         crate::assets::model_namespace_id,
                     >(columns.model.namespace_id)
@@ -5214,7 +5264,7 @@ where
                             columns.project.namespace_id,
                         )
                         .set_column::<crate::assets::project_id>(columns.project.id)
-                        .set_column::<crate::assets::table_name_id>("panels".to_owned())
+                        .set_column::<crate::assets::table_name_id>(crate::TableKind::Panels)
                         .set_column::<crate::assets::model_namespace_id>(columns.model.namespace_id)
                         .set_column::<crate::assets::model_id>(columns.model.id)
                         .try_set_column::<crate::assets::name>(columns.name.clone())?
@@ -5269,7 +5319,7 @@ where
                     .set_column::<crate::assets::organization_id>(columns.organization.id)
                     .set_column::<crate::assets::project_namespace_id>(columns.project.namespace_id)
                     .set_column::<crate::assets::project_id>(columns.project.id)
-                    .set_column::<crate::assets::table_name_id>("photographs".to_owned())
+                    .set_column::<crate::assets::table_name_id>(crate::TableKind::Photographs)
                     .set_column::<crate::assets::model_namespace_id>(columns.model.namespace_id)
                     .set_column::<crate::assets::model_id>(columns.model.id)
                     .try_set_column::<crate::assets::name>(columns.name.clone())?
@@ -5343,7 +5393,7 @@ where
                             columns.project.namespace_id,
                         )
                         .set_column::<crate::assets::project_id>(columns.project.id)
-                        .set_column::<crate::assets::table_name_id>("samples".to_owned())
+                        .set_column::<crate::assets::table_name_id>(crate::TableKind::Samples)
                         .set_column::<crate::assets::model_namespace_id>(columns.model.namespace_id)
                         .set_column::<crate::assets::model_id>(columns.model.id)
                         .try_set_column::<crate::assets::name>(columns.name.clone())?
@@ -5424,7 +5474,7 @@ where
                     .set_column::<crate::assets::project_id>(columns.project.id)
                     .set_column::<
                         crate::assets::table_name_id,
-                    >("sample_sources".to_owned())
+                    >(crate::TableKind::SampleSources)
                     .set_column::<
                         crate::assets::model_namespace_id,
                     >(columns.model.namespace_id)
@@ -5497,7 +5547,7 @@ where
                     .set_column::<crate::assets::project_id>(columns.project.id)
                     .set_column::<
                         crate::assets::table_name_id,
-                    >("volumetric_containers".to_owned())
+                    >(crate::TableKind::VolumetricContainers)
                     .set_column::<
                         crate::assets::model_namespace_id,
                     >(columns.model.namespace_id)
@@ -5549,3 +5599,4 @@ where
         }
     }
 }
+pub use aps_public_table_kind::TableKind;

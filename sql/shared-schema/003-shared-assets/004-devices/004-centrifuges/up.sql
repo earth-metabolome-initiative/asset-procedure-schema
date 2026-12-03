@@ -32,7 +32,7 @@ CREATE TABLE centrifuge_models (
 );
 INSERT INTO table_names (id) VALUES ('centrifuge_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'centrifuge_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
+    SELECT 'centrifuge_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
     UNION SELECT 'centrifuge_models', 'centrifuge_models';
 CREATE TRIGGER centrifuge_models_path AFTER INSERT ON centrifuge_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -46,7 +46,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'centrifuge_models'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'centrifuge_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.centrifuge_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'centrifuge_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -94,7 +94,7 @@ CREATE TABLE commercial_centrifuge_models (
 CREATE INDEX ON commercial_centrifuge_models (centrifuge_model_namespace_id, centrifuge_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_centrifuge_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'commercial_centrifuge_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('centrifuge_models', 'commercial_products')
+    SELECT 'commercial_centrifuge_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('centrifuge_models', 'commercial_products')
     UNION SELECT 'commercial_centrifuge_models', 'commercial_centrifuge_models';
 CREATE TRIGGER commercial_centrifuge_models_path AFTER INSERT ON commercial_centrifuge_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -108,7 +108,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_centrifuge_models'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_centrifuge_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.commercial_centrifuge_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_centrifuge_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -156,7 +156,7 @@ CREATE TABLE commercial_centrifuge_lots (
 CREATE INDEX ON commercial_centrifuge_lots (commercial_centrifuge_model_namespace_id, commercial_centrifuge_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_centrifuge_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'commercial_centrifuge_lots', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('commercial_product_lots', 'centrifuge_models')
+    SELECT 'commercial_centrifuge_lots'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('commercial_product_lots', 'centrifuge_models')
     UNION SELECT 'commercial_centrifuge_lots', 'commercial_centrifuge_lots';
 INSERT INTO table_name_admitted_parents (table_name_id, parent_table_name_id)
     VALUES ('commercial_centrifuge_lots', 'commercial_centrifuge_models');
@@ -172,7 +172,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_centrifuge_lots'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_centrifuge_lots'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.commercial_centrifuge_lots subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_centrifuge_lots'
             USING ERRCODE = 'foreign_key_violation';
@@ -220,7 +220,7 @@ INSERT INTO table_names (id) VALUES ('centrifuges');
 UPDATE table_names SET instance_table_name_id = 'centrifuges'
     WHERE id = 'commercial_centrifuge_lots';
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'centrifuges', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
+    SELECT 'centrifuges'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
     UNION SELECT 'centrifuges', 'centrifuges';
 CREATE TRIGGER centrifuges_path AFTER INSERT ON centrifuges
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
@@ -234,7 +234,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.assets root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'centrifuges'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'centrifuges'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.centrifuges subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'centrifuges'
             USING ERRCODE = 'foreign_key_violation';
@@ -252,7 +252,7 @@ CREATE CONSTRAINT TRIGGER centrifuges_row AFTER INSERT ON assets
 CREATE CONSTRAINT TRIGGER centrifuges_kept AFTER DELETE ON centrifuges
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_centrifuges_row();
 
-GRANT SELECT, INSERT, DELETE ON centrifuge_models TO app;
+GRANT SELECT, INSERT ON centrifuge_models TO app;
 ALTER TABLE centrifuge_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE centrifuge_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY centrifuge_models_select ON centrifuge_models FOR SELECT TO app
@@ -260,17 +260,14 @@ CREATE POLICY centrifuge_models_select ON centrifuge_models FOR SELECT TO app
 CREATE POLICY centrifuge_models_insert ON centrifuge_models FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY centrifuge_models_delete ON centrifuge_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY centrifuge_models_archived_insert ON centrifuge_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
-CREATE POLICY centrifuge_models_archived_delete ON centrifuge_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY centrifuge_models_blocked ON centrifuge_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY centrifuge_models_blocked_select ON centrifuge_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY centrifuge_models_blocked_insert ON centrifuge_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON commercial_centrifuge_models TO app;
+GRANT SELECT, INSERT ON commercial_centrifuge_models TO app;
 ALTER TABLE commercial_centrifuge_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_centrifuge_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_centrifuge_models_select ON commercial_centrifuge_models FOR SELECT TO app
@@ -279,17 +276,14 @@ CREATE POLICY commercial_centrifuge_models_insert ON commercial_centrifuge_model
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (centrifuge_model_namespace_id, centrifuge_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_centrifuge_models_delete ON commercial_centrifuge_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_centrifuge_models_archived_insert ON commercial_centrifuge_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT centrifuge_model_archived);
-CREATE POLICY commercial_centrifuge_models_archived_delete ON commercial_centrifuge_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY commercial_centrifuge_models_blocked ON commercial_centrifuge_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY commercial_centrifuge_models_blocked_select ON commercial_centrifuge_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY commercial_centrifuge_models_blocked_insert ON commercial_centrifuge_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON commercial_centrifuge_lots TO app;
+GRANT SELECT, INSERT ON commercial_centrifuge_lots TO app;
 ALTER TABLE commercial_centrifuge_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_centrifuge_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_centrifuge_lots_select ON commercial_centrifuge_lots FOR SELECT TO app
@@ -298,17 +292,14 @@ CREATE POLICY commercial_centrifuge_lots_insert ON commercial_centrifuge_lots FO
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (commercial_centrifuge_model_namespace_id, commercial_centrifuge_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_centrifuge_lots_delete ON commercial_centrifuge_lots FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_centrifuge_lots_archived_insert ON commercial_centrifuge_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_centrifuge_model_archived);
-CREATE POLICY commercial_centrifuge_lots_archived_delete ON commercial_centrifuge_lots AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY commercial_centrifuge_lots_blocked ON commercial_centrifuge_lots AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY commercial_centrifuge_lots_blocked_select ON commercial_centrifuge_lots AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY commercial_centrifuge_lots_blocked_insert ON commercial_centrifuge_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON centrifuges TO app;
+GRANT SELECT, INSERT ON centrifuges TO app;
 ALTER TABLE centrifuges ENABLE ROW LEVEL SECURITY;
 ALTER TABLE centrifuges FORCE ROW LEVEL SECURITY;
 CREATE POLICY centrifuges_select ON centrifuges FOR SELECT TO app
@@ -317,14 +308,11 @@ CREATE POLICY centrifuges_insert ON centrifuges FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (commercial_centrifuge_lot_namespace_id, commercial_centrifuge_lot_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY centrifuges_delete ON centrifuges FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY centrifuges_archived_insert ON centrifuges AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_centrifuge_lot_archived);
-CREATE POLICY centrifuges_archived_delete ON centrifuges AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY centrifuges_blocked ON centrifuges AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY centrifuges_blocked_select ON centrifuges AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY centrifuges_blocked_insert ON centrifuges AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

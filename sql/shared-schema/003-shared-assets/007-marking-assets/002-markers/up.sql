@@ -32,7 +32,7 @@ CREATE TABLE marker_models (
 );
 INSERT INTO table_names (id) VALUES ('marker_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'marker_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
+    SELECT 'marker_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
     UNION SELECT 'marker_models', 'marker_models';
 CREATE TRIGGER marker_models_path AFTER INSERT ON marker_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -46,7 +46,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'marker_models'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'marker_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.marker_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'marker_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -94,7 +94,7 @@ CREATE TABLE commercial_marker_models (
 CREATE INDEX ON commercial_marker_models (marker_model_namespace_id, marker_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_marker_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'commercial_marker_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('marker_models', 'commercial_products')
+    SELECT 'commercial_marker_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('marker_models', 'commercial_products')
     UNION SELECT 'commercial_marker_models', 'commercial_marker_models';
 CREATE TRIGGER commercial_marker_models_path AFTER INSERT ON commercial_marker_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -108,7 +108,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_marker_models'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_marker_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.commercial_marker_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_marker_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -155,7 +155,7 @@ CREATE TABLE commercial_marker_lots (
 CREATE INDEX ON commercial_marker_lots (commercial_marker_model_namespace_id, commercial_marker_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_marker_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'commercial_marker_lots', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('commercial_product_lots', 'marker_models')
+    SELECT 'commercial_marker_lots'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('commercial_product_lots', 'marker_models')
     UNION SELECT 'commercial_marker_lots', 'commercial_marker_lots';
 INSERT INTO table_name_admitted_parents (table_name_id, parent_table_name_id)
     VALUES ('commercial_marker_lots', 'commercial_marker_models');
@@ -171,7 +171,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_marker_lots'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_marker_lots'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.commercial_marker_lots subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_marker_lots'
             USING ERRCODE = 'foreign_key_violation';
@@ -219,7 +219,7 @@ INSERT INTO table_names (id) VALUES ('markers');
 UPDATE table_names SET instance_table_name_id = 'markers'
     WHERE id = 'marker_models';
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'markers', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
+    SELECT 'markers'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
     UNION SELECT 'markers', 'markers';
 CREATE TRIGGER markers_path AFTER INSERT ON markers
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
@@ -233,7 +233,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.assets root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'markers'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'markers'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.markers subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'markers'
             USING ERRCODE = 'foreign_key_violation';
@@ -251,7 +251,7 @@ CREATE CONSTRAINT TRIGGER markers_row AFTER INSERT ON assets
 CREATE CONSTRAINT TRIGGER markers_kept AFTER DELETE ON markers
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_markers_row();
 
-GRANT SELECT, INSERT, DELETE ON marker_models TO app;
+GRANT SELECT, INSERT ON marker_models TO app;
 ALTER TABLE marker_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE marker_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY marker_models_select ON marker_models FOR SELECT TO app
@@ -259,17 +259,14 @@ CREATE POLICY marker_models_select ON marker_models FOR SELECT TO app
 CREATE POLICY marker_models_insert ON marker_models FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY marker_models_delete ON marker_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY marker_models_archived_insert ON marker_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
-CREATE POLICY marker_models_archived_delete ON marker_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY marker_models_blocked ON marker_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY marker_models_blocked_select ON marker_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY marker_models_blocked_insert ON marker_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON commercial_marker_models TO app;
+GRANT SELECT, INSERT ON commercial_marker_models TO app;
 ALTER TABLE commercial_marker_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_marker_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_marker_models_select ON commercial_marker_models FOR SELECT TO app
@@ -278,17 +275,14 @@ CREATE POLICY commercial_marker_models_insert ON commercial_marker_models FOR IN
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (marker_model_namespace_id, marker_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_marker_models_delete ON commercial_marker_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_marker_models_archived_insert ON commercial_marker_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT marker_model_archived);
-CREATE POLICY commercial_marker_models_archived_delete ON commercial_marker_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY commercial_marker_models_blocked ON commercial_marker_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY commercial_marker_models_blocked_select ON commercial_marker_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY commercial_marker_models_blocked_insert ON commercial_marker_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON commercial_marker_lots TO app;
+GRANT SELECT, INSERT ON commercial_marker_lots TO app;
 ALTER TABLE commercial_marker_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_marker_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_marker_lots_select ON commercial_marker_lots FOR SELECT TO app
@@ -297,17 +291,14 @@ CREATE POLICY commercial_marker_lots_insert ON commercial_marker_lots FOR INSERT
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (commercial_marker_model_namespace_id, commercial_marker_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_marker_lots_delete ON commercial_marker_lots FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_marker_lots_archived_insert ON commercial_marker_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_marker_model_archived);
-CREATE POLICY commercial_marker_lots_archived_delete ON commercial_marker_lots AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY commercial_marker_lots_blocked ON commercial_marker_lots AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY commercial_marker_lots_blocked_select ON commercial_marker_lots AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY commercial_marker_lots_blocked_insert ON commercial_marker_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON markers TO app;
+GRANT SELECT, INSERT ON markers TO app;
 ALTER TABLE markers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE markers FORCE ROW LEVEL SECURITY;
 CREATE POLICY markers_select ON markers FOR SELECT TO app
@@ -316,14 +307,11 @@ CREATE POLICY markers_insert ON markers FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (marker_model_namespace_id, marker_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY markers_delete ON markers FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY markers_archived_insert ON markers AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT marker_model_archived);
-CREATE POLICY markers_archived_delete ON markers AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY markers_blocked ON markers AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY markers_blocked_select ON markers AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY markers_blocked_insert ON markers AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

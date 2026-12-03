@@ -47,11 +47,11 @@ CREATE TABLE storage_procedure_templates (
     -- Allowed temperature deviation as a percentage of the target.
     temperature_tolerance_percentage DOUBLE PRECISION NOT NULL DEFAULT 1.0 CHECK ( temperature_tolerance_percentage > 0.0 AND temperature_tolerance_percentage <= 100.0 ),
     FOREIGN KEY (stored_into_slot_namespace_id, stored_into_slot_id, namespace_id, id, stored_into_model_namespace_id, stored_into_model_id, stored_into_slot_role_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (stored_asset_slot_namespace_id, stored_asset_slot_id, namespace_id, id, stored_asset_model_namespace_id, stored_asset_model_id, stored_asset_slot_role_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (stored_asset_slot_namespace_id, stored_asset_slot_id, namespace_id, id, stored_into_slot_namespace_id, stored_into_slot_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, placed_into_slot_namespace_id, placed_into_slot_id, organization_namespace_id, organization_id),
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, placed_into_slot_namespace_id, placed_into_slot_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `stored_into_model_id`.
@@ -67,7 +67,7 @@ CREATE INDEX ON storage_procedure_templates (stored_asset_model_namespace_id, st
 CREATE INDEX ON storage_procedure_templates (stored_into_model_namespace_id, stored_into_model_id, stored_asset_model_namespace_id, stored_asset_model_id);
 INSERT INTO table_names (id) VALUES ('storage_procedure_templates');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'storage_procedure_templates', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
+    SELECT 'storage_procedure_templates'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
     UNION SELECT 'storage_procedure_templates', 'storage_procedure_templates';
 CREATE TRIGGER storage_procedure_templates_guard AFTER INSERT ON storage_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
@@ -98,7 +98,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedure_templates root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'storage_procedure_templates'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'storage_procedure_templates'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.storage_procedure_templates row WHERE row.namespace_id = row_namespace_id AND row.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'storage_procedure_templates'
             USING ERRCODE = 'foreign_key_violation';
@@ -115,7 +115,7 @@ CREATE CONSTRAINT TRIGGER storage_procedure_templates_kept AFTER DELETE ON stora
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_storage_procedure_templates_row();
 
 REVOKE ALL ON storage_procedure_templates FROM PUBLIC, app, identity_writer;
-GRANT SELECT, INSERT, UPDATE (temperature_k, temperature_tolerance_percentage), DELETE ON storage_procedure_templates TO app;
+GRANT SELECT, INSERT, UPDATE (temperature_k, temperature_tolerance_percentage) ON storage_procedure_templates TO app;
 ALTER TABLE storage_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE storage_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY storage_procedure_templates_select ON storage_procedure_templates FOR SELECT TO app
@@ -125,15 +125,15 @@ CREATE POLICY storage_procedure_templates_insert ON storage_procedure_templates 
 CREATE POLICY storage_procedure_templates_update ON storage_procedure_templates FOR UPDATE TO app
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY storage_procedure_templates_delete ON storage_procedure_templates FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY storage_procedure_templates_archived_insert ON storage_procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT stored_into_model_archived AND NOT stored_asset_model_archived);
 CREATE POLICY storage_procedure_templates_archived_update ON storage_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY storage_procedure_templates_archived_delete ON storage_procedure_templates AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY storage_procedure_templates_blocked ON storage_procedure_templates AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY storage_procedure_templates_blocked_select ON storage_procedure_templates AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY storage_procedure_templates_blocked_insert ON storage_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY storage_procedure_templates_blocked_update ON storage_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
@@ -174,7 +174,7 @@ INSERT INTO table_names (id) VALUES ('storage_procedures');
 UPDATE table_names SET instance_table_name_id = 'storage_procedures'
     WHERE id = 'storage_procedure_templates';
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'storage_procedures', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedures'
+    SELECT 'storage_procedures'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedures'
     UNION SELECT 'storage_procedures', 'storage_procedures';
 CREATE TRIGGER storage_procedures_guard AFTER INSERT ON storage_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
@@ -213,7 +213,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedures root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'storage_procedures'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'storage_procedures'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.storage_procedures row WHERE row.namespace_id = row_namespace_id AND row.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'storage_procedures'
             USING ERRCODE = 'foreign_key_violation';
@@ -250,20 +250,20 @@ REVOKE EXECUTE ON FUNCTION initialize_storage_procedures_status() FROM PUBLIC;
 CREATE TRIGGER storage_procedures_status_initialize BEFORE INSERT ON storage_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_storage_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, storage_procedure_template_namespace_id, storage_procedure_template_id, temperature_k, archived, storage_procedure_template_archived), UPDATE (temperature_k), DELETE ON storage_procedures TO app;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, storage_procedure_template_namespace_id, storage_procedure_template_id, temperature_k, archived, storage_procedure_template_archived), UPDATE (temperature_k) ON storage_procedures TO app;
 ALTER TABLE storage_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE storage_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY storage_procedures_select ON storage_procedures FOR SELECT TO app
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY storage_procedures_insert ON storage_procedures FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (storage_procedure_template_namespace_id, storage_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY storage_procedures_delete ON storage_procedures FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY storage_procedures_archived_insert ON storage_procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT storage_procedure_template_archived);
-CREATE POLICY storage_procedures_archived_delete ON storage_procedures AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY storage_procedures_blocked ON storage_procedures AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY storage_procedures_blocked_select ON storage_procedures AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY storage_procedures_blocked_insert ON storage_procedures AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY storage_procedures_blocked_update ON storage_procedures AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 

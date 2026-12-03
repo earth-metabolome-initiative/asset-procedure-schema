@@ -74,7 +74,7 @@ SELECT ok((SELECT in_use FROM container_compatibility_rules WHERE namespace_id =
   'a placement marks the rule it counts against as used');
 SELECT throws_ok($$UPDATE container_compatibility_rules SET quantity = 2 WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '88000000-0000-7000-8000-000000000001'$$, '23514',
   'definition 88000000-0000-7000-8000-000000000001 is used, so it is frozen', 'a used rule keeps its quantity');
-SELECT throws_ok($$DELETE FROM container_compatibility_rules WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '88000000-0000-7000-8000-000000000001'$$, '23514',
+SELECT throws_ok($$DELETE FROM resources WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '88000000-0000-7000-8000-000000000001'$$, '23514',
   'definition 88000000-0000-7000-8000-000000000001 is used, so it is frozen', 'a used rule stays');
 SELECT throws_ok($$INSERT INTO container_compatibility_rules (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, container_model_namespace_id, container_model_id, contained_asset_model_namespace_id, contained_asset_model_id, quantity, in_use)
   VALUES ('30000000-0000-7000-8000-000000000001', '88000000-0000-7000-8000-000000000009', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'container_compatibility_rules', '30000000-0000-7000-8000-000000000001', 'a8000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000001', 'a8000000-0000-7000-8000-000000000002', 1, TRUE)$$, '42501', 'permission denied for table container_compatibility_rules',
@@ -93,7 +93,7 @@ SELECT lives_ok($$SELECT pg_temp.place('f8000000-0000-7000-8000-000000000003', '
   'd8000000-0000-7000-8000-000000000002', 'b8000000-0000-7000-8000-000000000002', 'b8000000-0000-7000-8000-000000000010', '2026-03-01 04:00+00', '2026-03-01 05:00+00'); SET CONSTRAINTS ALL IMMEDIATE$$,
   'the box admits a new item after the aborted removal of its last one');
 SET CONSTRAINTS ALL DEFERRED;
-SELECT lives_ok($$DELETE FROM procedures WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'f8000000-0000-7000-8000-000000000002'; SET CONSTRAINTS ALL IMMEDIATE$$,
+SELECT lives_ok($$DELETE FROM resources WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'f8000000-0000-7000-8000-000000000002'; SET CONSTRAINTS ALL IMMEDIATE$$,
   'an aborted removal may be deleted');
 SET CONSTRAINTS ALL DEFERRED;
 SELECT pg_temp.consume('f8000000-0000-7000-8000-000000000004', 'b8000000-0000-7000-8000-000000000002', '2026-03-01 05:15+00');
@@ -116,7 +116,7 @@ SELECT throws_ok($$UPDATE procedures SET started_at = '2026-03-01 07:00+00' WHER
 SELECT lives_ok($$UPDATE procedures SET started_at = '2026-03-01 05:10+00' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'f8000000-0000-7000-8000-000000000004'; SET CONSTRAINTS ALL IMMEDIATE$$,
   'a started removal may move its start earlier');
 SET CONSTRAINTS ALL DEFERRED;
-SELECT throws_ok($$DELETE FROM procedures WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'f8000000-0000-7000-8000-000000000004'$$,
+SELECT throws_ok($$DELETE FROM resources WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'f8000000-0000-7000-8000-000000000004'$$,
   '23514', 'procedure f8000000-0000-7000-8000-000000000004 is in_progress and uses an asset, so it cannot be deleted',
   'a started run using an asset cannot be deleted');
 
@@ -132,7 +132,7 @@ SELECT is((SELECT count(*) FROM asset_uses WHERE asset_namespace_id = '30000000-
   'a run reader reads the uses of the assets the run binds');
 SELECT is((SELECT count(*) FROM asset_uses WHERE asset_namespace_id = '30000000-0000-7000-8000-000000000001' AND asset_id = 'b8000000-0000-7000-8000-000000000002'), 0::bigint,
   'a run reader reads no uses of other assets');
-SELECT is((SELECT count(*) FROM container_occupancy WHERE container_namespace_id = '30000000-0000-7000-8000-000000000001' AND container_id = 'b8000000-0000-7000-8000-000000000010'), 3::bigint,
+SELECT is((SELECT count(*) FROM container_occupancies WHERE container_namespace_id = '30000000-0000-7000-8000-000000000001' AND container_id = 'b8000000-0000-7000-8000-000000000010'), 3::bigint,
   'a run reader reads the occupancy of the container the run binds');
 SELECT is((SELECT count(*) FROM asset_moves WHERE container_namespace_id = '30000000-0000-7000-8000-000000000001' AND container_id = 'b8000000-0000-7000-8000-000000000010'), 1::bigint,
   'a run reader reads the placements of its own assets into a container and no others');
@@ -295,7 +295,7 @@ SELECT throws_ok($$UPDATE procedures SET performed_by_id = '10000000-0000-7000-8
   '23514', 'procedure f8000000-0000-7000-8000-000000000007 names performer 10000000-0000-7000-8000-0000000000ff, who is not the caller',
   'naming a user who does not exist fails as naming a hidden one does');
 
--- Deleting a step run needs reader access to its parent.
+-- Resource admin authority permits step-run deletion.
 SELECT pg_temp.new_procedure('f8000000-0000-7000-8000-000000000020', 'c8000000-0000-7000-8000-000000000010', 'planned', NULL, NULL);
 SELECT pg_temp.new_procedure('f8000000-0000-7000-8000-000000000021', 'c8000000-0000-7000-8000-000000000011', 'planned',
   'f8000000-0000-7000-8000-000000000020', 'e8000000-0000-7000-8000-000000000001');
@@ -304,15 +304,19 @@ VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-0000000
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
-SELECT is_empty($$DELETE FROM procedures WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'f8000000-0000-7000-8000-000000000021' RETURNING id$$,
-  'a step run admin who cannot read the parent cannot delete the step run');
+SAVEPOINT step_run_admin_delete;
+SELECT isnt_empty($$DELETE FROM resources WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'f8000000-0000-7000-8000-000000000021' RETURNING id$$,
+  'a step run admin deletes the step run without parent reader access');
+SET CONSTRAINTS ALL IMMEDIATE;
+ROLLBACK TO step_run_admin_delete;
+RELEASE SAVEPOINT step_run_admin_delete;
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
 INSERT INTO user_grants (organization_namespace_id, organization_id, resource_namespace_id, resource_id, user_id, role)
 VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'f8000000-0000-7000-8000-000000000020', '10000000-0000-7000-8000-000000000002', 'reader');
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
-SELECT isnt_empty($$DELETE FROM procedures WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'f8000000-0000-7000-8000-000000000021' RETURNING id$$,
+SELECT isnt_empty($$DELETE FROM resources WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'f8000000-0000-7000-8000-000000000021' RETURNING id$$,
   'a step run admin who reads the parent deletes the step run');
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
 
@@ -383,11 +387,6 @@ FROM unnest(ARRAY['a8000000-0000-7000-8000-000000000021', 'a8000000-0000-7000-80
 INSERT INTO asset_models (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name, parent_model_namespace_id, parent_model_id)
 VALUES ('30000000-0000-7000-8000-000000000002', 'a8000000-0000-7000-8000-000000000021', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000002', '50000000-0000-7000-8000-000000000003', 'physical_asset_models', 'borrowed item', '30000000-0000-7000-8000-000000000001', 'a8000000-0000-7000-8000-000000000001'),
   ('30000000-0000-7000-8000-000000000002', 'a8000000-0000-7000-8000-000000000023', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000002', '50000000-0000-7000-8000-000000000003', 'container_models', 'borrowed box', '30000000-0000-7000-8000-000000000001', 'a8000000-0000-7000-8000-000000000003');
-INSERT INTO asset_model_ancestors (descendant_model_namespace_id, descendant_model_id, ancestor_model_namespace_id, ancestor_model_id, organization_namespace_id, organization_id, parent_model_namespace_id, parent_model_id)
-VALUES ('30000000-0000-7000-8000-000000000002', 'a8000000-0000-7000-8000-000000000021', '30000000-0000-7000-8000-000000000002', 'a8000000-0000-7000-8000-000000000021', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000003', NULL, NULL),
-  ('30000000-0000-7000-8000-000000000002', 'a8000000-0000-7000-8000-000000000021', '30000000-0000-7000-8000-000000000001', 'a8000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000001', 'a8000000-0000-7000-8000-000000000001'),
-  ('30000000-0000-7000-8000-000000000002', 'a8000000-0000-7000-8000-000000000023', '30000000-0000-7000-8000-000000000002', 'a8000000-0000-7000-8000-000000000023', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000003', NULL, NULL),
-  ('30000000-0000-7000-8000-000000000002', 'a8000000-0000-7000-8000-000000000023', '30000000-0000-7000-8000-000000000001', 'a8000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000001', 'a8000000-0000-7000-8000-000000000003');
 INSERT INTO physical_asset_models (namespace_id, id, organization_namespace_id, organization_id)
 VALUES ('30000000-0000-7000-8000-000000000002', 'a8000000-0000-7000-8000-000000000021', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000003'), ('30000000-0000-7000-8000-000000000002', 'a8000000-0000-7000-8000-000000000023', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000003');
 INSERT INTO container_models (namespace_id, id, organization_namespace_id, organization_id) VALUES ('30000000-0000-7000-8000-000000000002', 'a8000000-0000-7000-8000-000000000023', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000003');
@@ -440,7 +439,7 @@ SELECT lives_ok($$SELECT pg_temp.run_borrowed_step('f8000000-0000-7000-8000-0000
   'a step of one organization''s template runs a template of another organization');
 SET CONSTRAINTS ALL DEFERRED;
 RESET ROLE;
-SELECT isnt_empty($$SELECT 1 FROM container_occupancy
+SELECT isnt_empty($$SELECT 1 FROM container_occupancies
   WHERE contained_binding_namespace_id = '30000000-0000-7000-8000-000000000002' AND contained_binding_id = '98000000-0000-7000-8000-000000000031' AND rule_namespace_id = '30000000-0000-7000-8000-000000000001' AND rule_id = '88000000-0000-7000-8000-000000000001'$$,
   'a placement counts against the rule of another organization admitting it');
 INSERT INTO user_blocks (organization_namespace_id, organization_id, user_id)
@@ -456,7 +455,7 @@ SELECT lives_ok($$SELECT pg_temp.place_elsewhere('f8000000-0000-7000-8000-000000
   'a blocking organization''s rule does not cap a container of the caller it blocks');
 SET CONSTRAINTS ALL DEFERRED;
 RESET ROLE;
-SELECT is_empty($$SELECT 1 FROM container_occupancy WHERE contained_binding_namespace_id = '30000000-0000-7000-8000-000000000002' AND contained_binding_id = '98000000-0000-7000-8000-000000000032'$$,
+SELECT is_empty($$SELECT 1 FROM container_occupancies WHERE contained_binding_namespace_id = '30000000-0000-7000-8000-000000000002' AND contained_binding_id = '98000000-0000-7000-8000-000000000032'$$,
   'a placement by a blocked caller counts against no rule of the blocking organization');
 SET ROLE app;
 SELECT throws_ok($$UPDATE procedure_template_slots SET placed_into_slot_namespace_id = '30000000-0000-7000-8000-000000000002', placed_into_slot_id = 'd8000000-0000-7000-8000-000000000024'

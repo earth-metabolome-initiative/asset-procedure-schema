@@ -55,11 +55,11 @@ CREATE TABLE photograph_procedure_templates (
     -- Required role of the `photograph` slot.
     photograph_slot_role_id TEXT GENERATED ALWAYS AS ('produced') STORED NOT NULL,
     FOREIGN KEY (photographed_with_slot_namespace_id, photographed_with_slot_id, namespace_id, id, photographed_with_model_namespace_id, photographed_with_model_id, photographed_with_slot_role_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (photographed_asset_slot_namespace_id, photographed_asset_slot_id, namespace_id, id, photographed_asset_model_namespace_id, photographed_asset_model_id, photographed_asset_slot_role_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (photograph_slot_namespace_id, photograph_slot_id, namespace_id, id, photograph_model_namespace_id, photograph_model_id, photograph_slot_role_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `photographed_with_model_id`.
@@ -79,7 +79,7 @@ CREATE INDEX ON photograph_procedure_templates (photographed_asset_model_namespa
 CREATE INDEX ON photograph_procedure_templates (photographed_with_model_namespace_id, photographed_with_model_id);
 INSERT INTO table_names (id) VALUES ('photograph_procedure_templates');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'photograph_procedure_templates', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
+    SELECT 'photograph_procedure_templates'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
     UNION SELECT 'photograph_procedure_templates', 'photograph_procedure_templates';
 CREATE TRIGGER photograph_procedure_templates_guard AFTER INSERT ON photograph_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
@@ -113,7 +113,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedure_templates root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'photograph_procedure_templates'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'photograph_procedure_templates'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.photograph_procedure_templates row WHERE row.namespace_id = row_namespace_id AND row.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'photograph_procedure_templates'
             USING ERRCODE = 'foreign_key_violation';
@@ -130,21 +130,18 @@ CREATE CONSTRAINT TRIGGER photograph_procedure_templates_kept AFTER DELETE ON ph
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_photograph_procedure_templates_row();
 
 REVOKE ALL ON photograph_procedure_templates FROM PUBLIC, app, identity_writer;
-GRANT SELECT, INSERT, DELETE ON photograph_procedure_templates TO app;
+GRANT SELECT, INSERT ON photograph_procedure_templates TO app;
 ALTER TABLE photograph_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE photograph_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY photograph_procedure_templates_select ON photograph_procedure_templates FOR SELECT TO app
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY photograph_procedure_templates_insert ON photograph_procedure_templates FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (photographed_with_model_namespace_id, photographed_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (photographed_asset_model_namespace_id, photographed_asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (photograph_model_namespace_id, photograph_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY photograph_procedure_templates_delete ON photograph_procedure_templates FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY photograph_procedure_templates_archived_insert ON photograph_procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT photographed_with_model_archived AND NOT photographed_asset_model_archived AND NOT photograph_model_archived);
-CREATE POLICY photograph_procedure_templates_archived_delete ON photograph_procedure_templates AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY photograph_procedure_templates_blocked ON photograph_procedure_templates AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY photograph_procedure_templates_blocked_select ON photograph_procedure_templates AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY photograph_procedure_templates_blocked_insert ON photograph_procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Recorded execution of a photograph template.
@@ -181,7 +178,7 @@ INSERT INTO table_names (id) VALUES ('photograph_procedures');
 UPDATE table_names SET instance_table_name_id = 'photograph_procedures'
     WHERE id = 'photograph_procedure_templates';
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'photograph_procedures', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedures'
+    SELECT 'photograph_procedures'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedures'
     UNION SELECT 'photograph_procedures', 'photograph_procedures';
 CREATE TRIGGER photograph_procedures_guard AFTER INSERT ON photograph_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
@@ -219,7 +216,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedures root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'photograph_procedures'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'photograph_procedures'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.photograph_procedures row WHERE row.namespace_id = row_namespace_id AND row.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'photograph_procedures'
             USING ERRCODE = 'foreign_key_violation';
@@ -256,21 +253,18 @@ REVOKE EXECUTE ON FUNCTION initialize_photograph_procedures_status() FROM PUBLIC
 CREATE TRIGGER photograph_procedures_status_initialize BEFORE INSERT ON photograph_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_photograph_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, photograph_procedure_template_namespace_id, photograph_procedure_template_id, archived, photograph_procedure_template_archived), DELETE ON photograph_procedures TO app;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, photograph_procedure_template_namespace_id, photograph_procedure_template_id, archived, photograph_procedure_template_archived) ON photograph_procedures TO app;
 ALTER TABLE photograph_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE photograph_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY photograph_procedures_select ON photograph_procedures FOR SELECT TO app
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY photograph_procedures_insert ON photograph_procedures FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (photograph_procedure_template_namespace_id, photograph_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY photograph_procedures_delete ON photograph_procedures FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY photograph_procedures_archived_insert ON photograph_procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT photograph_procedure_template_archived);
-CREATE POLICY photograph_procedures_archived_delete ON photograph_procedures AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY photograph_procedures_blocked ON photograph_procedures AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY photograph_procedures_blocked_select ON photograph_procedures AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY photograph_procedures_blocked_insert ON photograph_procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

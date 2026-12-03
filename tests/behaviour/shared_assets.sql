@@ -115,9 +115,12 @@ SELECT lives_ok($statement$UPDATE digital_asset_models SET mime_type = 'image/jp
 SELECT is((SELECT mime_type FROM photograph_models WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '70000000-0000-7000-8000-000000000022'), 'image/jpeg', 'photograph MIME follows its parent');
 UPDATE weighed_container_models SET mass_kg = mass_kg WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '70000000-0000-7000-8000-000000000005';
 SELECT is((SELECT count(*) FROM audit_events WHERE table_name = 'weighed_container_models' AND operation = 'UPDATE' AND new_row ->> 'id' = '70000000-0000-7000-8000-000000000005'), 1::bigint, 'unchanged subtype update emits no audit event');
-DELETE FROM photographs WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '70000000-0000-7000-8000-000000000023';
+SAVEPOINT photograph_delete;
+DELETE FROM resources WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '70000000-0000-7000-8000-000000000023';
+SET CONSTRAINTS ALL IMMEDIATE;
 SELECT isnt_empty($query$SELECT 1 FROM audit_events WHERE table_name = 'photographs' AND operation = 'DELETE' AND old_row ->> 'id' = '70000000-0000-7000-8000-000000000023'$query$, 'shared subtype deletion is audited');
-INSERT INTO photographs (namespace_id, id, organization_namespace_id, organization_id, photograph_model_namespace_id, photograph_model_id) VALUES ('30000000-0000-7000-8000-000000000001', '70000000-0000-7000-8000-000000000023', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '70000000-0000-7000-8000-000000000022');
+ROLLBACK TO photograph_delete;
+RELEASE SAVEPOINT photograph_delete;
 
 RESET ROLE;
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
@@ -136,8 +139,6 @@ INSERT INTO resources (namespace_id, id, organization_namespace_id, organization
 VALUES ('30000000-0000-7000-8000-000000000002', '70000000-0000-7000-8000-000000000090', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', '50000000-0000-7000-8000-000000000002', authz.caller_id(), 'ownable', 'project');
 INSERT INTO asset_models (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name)
 VALUES ('30000000-0000-7000-8000-000000000002', '70000000-0000-7000-8000-000000000090', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', '50000000-0000-7000-8000-000000000002', 'physical_asset_models', 'Foreign physical model');
-INSERT INTO asset_model_ancestors (descendant_model_namespace_id, descendant_model_id, ancestor_model_namespace_id, ancestor_model_id, organization_namespace_id, organization_id)
-VALUES ('30000000-0000-7000-8000-000000000002', '70000000-0000-7000-8000-000000000090', '30000000-0000-7000-8000-000000000002', '70000000-0000-7000-8000-000000000090', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002');
 INSERT INTO physical_asset_models (namespace_id, id, organization_namespace_id, organization_id) VALUES ('30000000-0000-7000-8000-000000000002', '70000000-0000-7000-8000-000000000090', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002');
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;

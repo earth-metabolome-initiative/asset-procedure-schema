@@ -4,9 +4,9 @@
 use aps::{
     AssetColumns, ProcedureColumns, TypedRows,
     aps_assets::AssetKey,
-    aps_procedures::ProcedureKey,
     aps_resources::{
-        AssetModelKey, ProcedureTemplateKey, ProcedureTemplateSlotKey, ProcedureTemplateStepKey,
+        AssetModelKey, ProcedureKey, ProcedureTemplateKey, ProcedureTemplateSlotKey,
+        ProcedureTemplateStepKey,
     },
     asset_models, containers, procedures, resources, storage_procedures,
 };
@@ -268,7 +268,7 @@ fn insert_root(columns: &ProcedureColumns, conn: &mut SqliteConnection) -> Query
         .set_column::<procedures::organization_id>(organization.id)
         .set_column::<procedures::project_namespace_id>(project.namespace_id)
         .set_column::<procedures::project_id>(project.id)
-        .set_column::<procedures::table_name_id>("procedures".to_owned())
+        .set_column::<procedures::table_name_id>(aps::TableKind::Procedures)
         .set_column::<procedures::procedure_template_namespace_id>(template.namespace_id)
         .set_column::<procedures::procedure_template_id>(template.id)
         .set_column::<procedures::status_id>(columns.status_id.clone())

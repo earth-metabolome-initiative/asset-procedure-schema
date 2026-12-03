@@ -32,7 +32,7 @@ CREATE TABLE camera_models (
 );
 INSERT INTO table_names (id) VALUES ('camera_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'camera_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
+    SELECT 'camera_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
     UNION SELECT 'camera_models', 'camera_models';
 CREATE TRIGGER camera_models_path AFTER INSERT ON camera_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -46,7 +46,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'camera_models'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'camera_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.camera_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'camera_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -94,7 +94,7 @@ CREATE TABLE commercial_camera_models (
 CREATE INDEX ON commercial_camera_models (camera_model_namespace_id, camera_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_camera_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'commercial_camera_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('camera_models', 'commercial_products')
+    SELECT 'commercial_camera_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('camera_models', 'commercial_products')
     UNION SELECT 'commercial_camera_models', 'commercial_camera_models';
 CREATE TRIGGER commercial_camera_models_path AFTER INSERT ON commercial_camera_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -108,7 +108,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_camera_models'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_camera_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.commercial_camera_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_camera_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -156,7 +156,7 @@ CREATE TABLE commercial_camera_lots (
 CREATE INDEX ON commercial_camera_lots (commercial_camera_model_namespace_id, commercial_camera_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_camera_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'commercial_camera_lots', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('commercial_product_lots', 'camera_models')
+    SELECT 'commercial_camera_lots'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('commercial_product_lots', 'camera_models')
     UNION SELECT 'commercial_camera_lots', 'commercial_camera_lots';
 INSERT INTO table_name_admitted_parents (table_name_id, parent_table_name_id)
     VALUES ('commercial_camera_lots', 'commercial_camera_models');
@@ -172,7 +172,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_camera_lots'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_camera_lots'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.commercial_camera_lots subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_camera_lots'
             USING ERRCODE = 'foreign_key_violation';
@@ -220,7 +220,7 @@ INSERT INTO table_names (id) VALUES ('cameras');
 UPDATE table_names SET instance_table_name_id = 'cameras'
     WHERE id = 'commercial_camera_lots';
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'cameras', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
+    SELECT 'cameras'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
     UNION SELECT 'cameras', 'cameras';
 CREATE TRIGGER cameras_path AFTER INSERT ON cameras
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
@@ -234,7 +234,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.assets root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'cameras'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'cameras'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.cameras subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'cameras'
             USING ERRCODE = 'foreign_key_violation';
@@ -252,7 +252,7 @@ CREATE CONSTRAINT TRIGGER cameras_row AFTER INSERT ON assets
 CREATE CONSTRAINT TRIGGER cameras_kept AFTER DELETE ON cameras
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_cameras_row();
 
-GRANT SELECT, INSERT, DELETE ON camera_models TO app;
+GRANT SELECT, INSERT ON camera_models TO app;
 ALTER TABLE camera_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE camera_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY camera_models_select ON camera_models FOR SELECT TO app
@@ -260,17 +260,14 @@ CREATE POLICY camera_models_select ON camera_models FOR SELECT TO app
 CREATE POLICY camera_models_insert ON camera_models FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY camera_models_delete ON camera_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY camera_models_archived_insert ON camera_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
-CREATE POLICY camera_models_archived_delete ON camera_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY camera_models_blocked ON camera_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY camera_models_blocked_select ON camera_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY camera_models_blocked_insert ON camera_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON commercial_camera_models TO app;
+GRANT SELECT, INSERT ON commercial_camera_models TO app;
 ALTER TABLE commercial_camera_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_camera_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_camera_models_select ON commercial_camera_models FOR SELECT TO app
@@ -279,17 +276,14 @@ CREATE POLICY commercial_camera_models_insert ON commercial_camera_models FOR IN
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (camera_model_namespace_id, camera_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_camera_models_delete ON commercial_camera_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_camera_models_archived_insert ON commercial_camera_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT camera_model_archived);
-CREATE POLICY commercial_camera_models_archived_delete ON commercial_camera_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY commercial_camera_models_blocked ON commercial_camera_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY commercial_camera_models_blocked_select ON commercial_camera_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY commercial_camera_models_blocked_insert ON commercial_camera_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON commercial_camera_lots TO app;
+GRANT SELECT, INSERT ON commercial_camera_lots TO app;
 ALTER TABLE commercial_camera_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_camera_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_camera_lots_select ON commercial_camera_lots FOR SELECT TO app
@@ -298,17 +292,14 @@ CREATE POLICY commercial_camera_lots_insert ON commercial_camera_lots FOR INSERT
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (commercial_camera_model_namespace_id, commercial_camera_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_camera_lots_delete ON commercial_camera_lots FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_camera_lots_archived_insert ON commercial_camera_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_camera_model_archived);
-CREATE POLICY commercial_camera_lots_archived_delete ON commercial_camera_lots AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY commercial_camera_lots_blocked ON commercial_camera_lots AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY commercial_camera_lots_blocked_select ON commercial_camera_lots AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY commercial_camera_lots_blocked_insert ON commercial_camera_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON cameras TO app;
+GRANT SELECT, INSERT ON cameras TO app;
 ALTER TABLE cameras ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cameras FORCE ROW LEVEL SECURITY;
 CREATE POLICY cameras_select ON cameras FOR SELECT TO app
@@ -317,14 +308,11 @@ CREATE POLICY cameras_insert ON cameras FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (commercial_camera_lot_namespace_id, commercial_camera_lot_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY cameras_delete ON cameras FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY cameras_archived_insert ON cameras AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_camera_lot_archived);
-CREATE POLICY cameras_archived_delete ON cameras AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY cameras_blocked ON cameras AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY cameras_blocked_select ON cameras AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY cameras_blocked_insert ON cameras AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

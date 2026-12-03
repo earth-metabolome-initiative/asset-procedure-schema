@@ -32,7 +32,7 @@ CREATE TABLE geopositioning_device_models (
 );
 INSERT INTO table_names (id) VALUES ('geopositioning_device_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'geopositioning_device_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
+    SELECT 'geopositioning_device_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
     UNION SELECT 'geopositioning_device_models', 'geopositioning_device_models';
 CREATE TRIGGER geopositioning_device_models_path AFTER INSERT ON geopositioning_device_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -46,7 +46,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'geopositioning_device_models'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'geopositioning_device_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.geopositioning_device_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'geopositioning_device_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -94,7 +94,7 @@ CREATE TABLE commercial_geopositioning_device_models (
 CREATE INDEX ON commercial_geopositioning_device_models (geopositioning_device_model_namespace_id, geopositioning_device_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_geopositioning_device_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'commercial_geopositioning_device_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('geopositioning_device_models', 'commercial_products')
+    SELECT 'commercial_geopositioning_device_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('geopositioning_device_models', 'commercial_products')
     UNION SELECT 'commercial_geopositioning_device_models', 'commercial_geopositioning_device_models';
 CREATE TRIGGER commercial_geopositioning_device_models_path AFTER INSERT ON commercial_geopositioning_device_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -108,7 +108,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_geopositioning_device_models'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_geopositioning_device_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.commercial_geopositioning_device_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_geopositioning_device_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -156,7 +156,7 @@ CREATE TABLE commercial_geopositioning_device_lots (
 CREATE INDEX ON commercial_geopositioning_device_lots (commercial_geopositioning_device_model_namespace_id, commercial_geopositioning_device_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_geopositioning_device_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'commercial_geopositioning_device_lots', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('commercial_product_lots', 'geopositioning_device_models')
+    SELECT 'commercial_geopositioning_device_lots'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('commercial_product_lots', 'geopositioning_device_models')
     UNION SELECT 'commercial_geopositioning_device_lots', 'commercial_geopositioning_device_lots';
 INSERT INTO table_name_admitted_parents (table_name_id, parent_table_name_id)
     VALUES ('commercial_geopositioning_device_lots', 'commercial_geopositioning_device_models');
@@ -172,7 +172,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_geopositioning_device_lots'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_geopositioning_device_lots'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.commercial_geopositioning_device_lots subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_geopositioning_device_lots'
             USING ERRCODE = 'foreign_key_violation';
@@ -220,7 +220,7 @@ INSERT INTO table_names (id) VALUES ('geopositioning_devices');
 UPDATE table_names SET instance_table_name_id = 'geopositioning_devices'
     WHERE id = 'commercial_geopositioning_device_lots';
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'geopositioning_devices', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
+    SELECT 'geopositioning_devices'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
     UNION SELECT 'geopositioning_devices', 'geopositioning_devices';
 CREATE TRIGGER geopositioning_devices_path AFTER INSERT ON geopositioning_devices
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
@@ -234,7 +234,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.assets root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'geopositioning_devices'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'geopositioning_devices'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.geopositioning_devices subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'geopositioning_devices'
             USING ERRCODE = 'foreign_key_violation';
@@ -252,7 +252,7 @@ CREATE CONSTRAINT TRIGGER geopositioning_devices_row AFTER INSERT ON assets
 CREATE CONSTRAINT TRIGGER geopositioning_devices_kept AFTER DELETE ON geopositioning_devices
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_geopositioning_devices_row();
 
-GRANT SELECT, INSERT, DELETE ON geopositioning_device_models TO app;
+GRANT SELECT, INSERT ON geopositioning_device_models TO app;
 ALTER TABLE geopositioning_device_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE geopositioning_device_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY geopositioning_device_models_select ON geopositioning_device_models FOR SELECT TO app
@@ -260,17 +260,14 @@ CREATE POLICY geopositioning_device_models_select ON geopositioning_device_model
 CREATE POLICY geopositioning_device_models_insert ON geopositioning_device_models FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY geopositioning_device_models_delete ON geopositioning_device_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY geopositioning_device_models_archived_insert ON geopositioning_device_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
-CREATE POLICY geopositioning_device_models_archived_delete ON geopositioning_device_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY geopositioning_device_models_blocked ON geopositioning_device_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY geopositioning_device_models_blocked_select ON geopositioning_device_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY geopositioning_device_models_blocked_insert ON geopositioning_device_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON commercial_geopositioning_device_models TO app;
+GRANT SELECT, INSERT ON commercial_geopositioning_device_models TO app;
 ALTER TABLE commercial_geopositioning_device_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_geopositioning_device_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_geopositioning_device_models_select ON commercial_geopositioning_device_models FOR SELECT TO app
@@ -279,17 +276,14 @@ CREATE POLICY commercial_geopositioning_device_models_insert ON commercial_geopo
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (geopositioning_device_model_namespace_id, geopositioning_device_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_geopositioning_device_models_delete ON commercial_geopositioning_device_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_geopositioning_device_models_archived_insert ON commercial_geopositioning_device_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT geopositioning_device_model_archived);
-CREATE POLICY commercial_geopositioning_device_models_archived_delete ON commercial_geopositioning_device_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY commercial_geopositioning_device_models_blocked ON commercial_geopositioning_device_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY commercial_geopositioning_device_models_blocked_select ON commercial_geopositioning_device_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY commercial_geopositioning_device_models_blocked_insert ON commercial_geopositioning_device_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON commercial_geopositioning_device_lots TO app;
+GRANT SELECT, INSERT ON commercial_geopositioning_device_lots TO app;
 ALTER TABLE commercial_geopositioning_device_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_geopositioning_device_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_geopositioning_device_lots_select ON commercial_geopositioning_device_lots FOR SELECT TO app
@@ -298,17 +292,14 @@ CREATE POLICY commercial_geopositioning_device_lots_insert ON commercial_geoposi
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (commercial_geopositioning_device_model_namespace_id, commercial_geopositioning_device_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_geopositioning_device_lots_delete ON commercial_geopositioning_device_lots FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_geopositioning_device_lots_archived_insert ON commercial_geopositioning_device_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_geopositioning_device_model_archived);
-CREATE POLICY commercial_geopositioning_device_lots_archived_delete ON commercial_geopositioning_device_lots AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY commercial_geopositioning_device_lots_blocked ON commercial_geopositioning_device_lots AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY commercial_geopositioning_device_lots_blocked_select ON commercial_geopositioning_device_lots AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY commercial_geopositioning_device_lots_blocked_insert ON commercial_geopositioning_device_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON geopositioning_devices TO app;
+GRANT SELECT, INSERT ON geopositioning_devices TO app;
 ALTER TABLE geopositioning_devices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE geopositioning_devices FORCE ROW LEVEL SECURITY;
 CREATE POLICY geopositioning_devices_select ON geopositioning_devices FOR SELECT TO app
@@ -317,14 +308,11 @@ CREATE POLICY geopositioning_devices_insert ON geopositioning_devices FOR INSERT
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (commercial_geopositioning_device_lot_namespace_id, commercial_geopositioning_device_lot_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY geopositioning_devices_delete ON geopositioning_devices FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY geopositioning_devices_archived_insert ON geopositioning_devices AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_geopositioning_device_lot_archived);
-CREATE POLICY geopositioning_devices_archived_delete ON geopositioning_devices AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY geopositioning_devices_blocked ON geopositioning_devices AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY geopositioning_devices_blocked_select ON geopositioning_devices AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY geopositioning_devices_blocked_insert ON geopositioning_devices AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

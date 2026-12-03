@@ -34,7 +34,7 @@ CREATE TABLE container_models (
 );
 INSERT INTO table_names (id) VALUES ('container_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'container_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
+    SELECT 'container_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
     UNION SELECT 'container_models', 'container_models';
 CREATE TRIGGER container_models_path AFTER INSERT ON container_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -48,7 +48,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'container_models'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'container_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.container_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'container_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -83,7 +83,7 @@ CREATE TABLE container_compatibility_rules (
     -- Project containing this ownable, the container model's project.
     project_id UUID NOT NULL,
     -- Concrete APS table holding this row.
-    table_name_id TEXT NOT NULL REFERENCES table_names (id) CHECK (table_name_id = 'container_compatibility_rules'),
+    table_name_id public.table_kind NOT NULL REFERENCES table_names (id) CHECK (table_name_id = 'container_compatibility_rules'::public.table_kind),
     -- Namespace of `container_model_id`.
     container_model_namespace_id UUID NOT NULL,
     -- Container model that receives contained assets.
@@ -106,7 +106,7 @@ CREATE TABLE container_compatibility_rules (
     FOREIGN KEY (namespace_id, id, project_namespace_id, project_id) REFERENCES resources (namespace_id, id, parent_namespace_id, parent_id) ON UPDATE CASCADE ON DELETE CASCADE,
     -- Moving a container model moves its rules in the same transaction.
     FOREIGN KEY (container_model_namespace_id, container_model_id, project_namespace_id, project_id) REFERENCES asset_models (namespace_id, id, project_namespace_id, project_id) DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (organization_namespace_id, organization_id, container_model_namespace_id, container_model_id, container_model_archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, container_model_namespace_id, container_model_id, container_model_archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Resource kind fixed to `'ownable'`.
@@ -163,7 +163,7 @@ CREATE TABLE weighed_container_models (
 );
 INSERT INTO table_names (id) VALUES ('weighed_container_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'weighed_container_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('container_models')
+    SELECT 'weighed_container_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('container_models')
     UNION SELECT 'weighed_container_models', 'weighed_container_models';
 CREATE TRIGGER weighed_container_models_path AFTER INSERT ON weighed_container_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -177,7 +177,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'weighed_container_models'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'weighed_container_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.weighed_container_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'weighed_container_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -219,7 +219,7 @@ CREATE TABLE volumetric_container_models (
 );
 INSERT INTO table_names (id) VALUES ('volumetric_container_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'volumetric_container_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('container_models')
+    SELECT 'volumetric_container_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('container_models')
     UNION SELECT 'volumetric_container_models', 'volumetric_container_models';
 CREATE TRIGGER volumetric_container_models_path AFTER INSERT ON volumetric_container_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -239,7 +239,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'volumetric_container_models'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'volumetric_container_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.volumetric_container_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'volumetric_container_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -276,7 +276,7 @@ CREATE TABLE weighed_volumetric_container_models (
 );
 INSERT INTO table_names (id) VALUES ('weighed_volumetric_container_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'weighed_volumetric_container_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('weighed_container_models', 'volumetric_container_models')
+    SELECT 'weighed_volumetric_container_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('weighed_container_models', 'volumetric_container_models')
     UNION SELECT 'weighed_volumetric_container_models', 'weighed_volumetric_container_models';
 CREATE TRIGGER weighed_volumetric_container_models_path AFTER INSERT ON weighed_volumetric_container_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -290,7 +290,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'weighed_volumetric_container_models'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'weighed_volumetric_container_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.weighed_volumetric_container_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'weighed_volumetric_container_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -338,7 +338,7 @@ INSERT INTO table_names (id) VALUES ('containers');
 UPDATE table_names SET instance_table_name_id = 'containers'
     WHERE id = 'container_models';
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'containers', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
+    SELECT 'containers'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
     UNION SELECT 'containers', 'containers';
 CREATE TRIGGER containers_path AFTER INSERT ON containers
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
@@ -352,7 +352,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.assets root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'containers'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'containers'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.containers subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'containers'
             USING ERRCODE = 'foreign_key_violation';
@@ -400,7 +400,7 @@ INSERT INTO table_names (id) VALUES ('volumetric_containers');
 UPDATE table_names SET instance_table_name_id = 'volumetric_containers'
     WHERE id = 'volumetric_container_models';
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'volumetric_containers', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('containers')
+    SELECT 'volumetric_containers'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('containers')
     UNION SELECT 'volumetric_containers', 'volumetric_containers';
 CREATE TRIGGER volumetric_containers_path AFTER INSERT ON volumetric_containers
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
@@ -414,7 +414,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.assets root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'volumetric_containers'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'volumetric_containers'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.volumetric_containers subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'volumetric_containers'
             USING ERRCODE = 'foreign_key_violation';
@@ -451,7 +451,7 @@ CREATE TABLE container_sealer_models (
 );
 INSERT INTO table_names (id) VALUES ('container_sealer_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'container_sealer_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
+    SELECT 'container_sealer_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
     UNION SELECT 'container_sealer_models', 'container_sealer_models';
 CREATE TRIGGER container_sealer_models_path AFTER INSERT ON container_sealer_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -465,7 +465,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'container_sealer_models'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'container_sealer_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.container_sealer_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'container_sealer_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -483,7 +483,7 @@ CREATE CONSTRAINT TRIGGER container_sealer_models_row AFTER INSERT ON asset_mode
 CREATE CONSTRAINT TRIGGER container_sealer_models_kept AFTER DELETE ON container_sealer_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_container_sealer_models_row();
 
-GRANT SELECT, INSERT, DELETE ON container_models TO app;
+GRANT SELECT, INSERT ON container_models TO app;
 ALTER TABLE container_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE container_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY container_models_select ON container_models FOR SELECT TO app
@@ -491,18 +491,15 @@ CREATE POLICY container_models_select ON container_models FOR SELECT TO app
 CREATE POLICY container_models_insert ON container_models FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY container_models_delete ON container_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY container_models_archived_insert ON container_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
-CREATE POLICY container_models_archived_delete ON container_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY container_models_blocked ON container_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY container_models_blocked_select ON container_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY container_models_blocked_insert ON container_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 REVOKE ALL ON container_compatibility_rules FROM PUBLIC, app, identity_writer;
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, container_model_namespace_id, container_model_id, contained_asset_model_namespace_id, contained_asset_model_id, quantity), UPDATE (quantity), DELETE
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, container_model_namespace_id, container_model_id, contained_asset_model_namespace_id, contained_asset_model_id, quantity), UPDATE (quantity)
     ON container_compatibility_rules TO app;
 ALTER TABLE container_compatibility_rules ENABLE ROW LEVEL SECURITY;
 ALTER TABLE container_compatibility_rules FORCE ROW LEVEL SECURITY;
@@ -520,20 +517,19 @@ CREATE POLICY container_compatibility_rules_update ON container_compatibility_ru
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (container_model_namespace_id, container_model_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY container_compatibility_rules_delete ON container_compatibility_rules FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role))
-        AND (container_model_namespace_id, container_model_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
 CREATE POLICY container_compatibility_rules_archived_insert ON container_compatibility_rules AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT container_model_archived AND NOT contained_asset_model_archived);
 CREATE POLICY container_compatibility_rules_archived_update ON container_compatibility_rules AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY container_compatibility_rules_archived_delete ON container_compatibility_rules AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY container_compatibility_rules_blocked ON container_compatibility_rules AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY container_compatibility_rules_blocked_select ON container_compatibility_rules AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY container_compatibility_rules_blocked_insert ON container_compatibility_rules AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY container_compatibility_rules_blocked_update ON container_compatibility_rules AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, UPDATE (mass_kg), DELETE ON weighed_container_models TO app;
+GRANT SELECT, INSERT, UPDATE (mass_kg) ON weighed_container_models TO app;
 ALTER TABLE weighed_container_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE weighed_container_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY weighed_container_models_select ON weighed_container_models FOR SELECT TO app
@@ -544,19 +540,19 @@ CREATE POLICY weighed_container_models_insert ON weighed_container_models FOR IN
 CREATE POLICY weighed_container_models_update ON weighed_container_models FOR UPDATE TO app
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY weighed_container_models_delete ON weighed_container_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY weighed_container_models_archived_insert ON weighed_container_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY weighed_container_models_archived_update ON weighed_container_models AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY weighed_container_models_archived_delete ON weighed_container_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY weighed_container_models_blocked ON weighed_container_models AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY weighed_container_models_blocked_select ON weighed_container_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY weighed_container_models_blocked_insert ON weighed_container_models AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY weighed_container_models_blocked_update ON weighed_container_models AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, volume_l), UPDATE (volume_l), DELETE ON volumetric_container_models TO app;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, volume_l), UPDATE (volume_l) ON volumetric_container_models TO app;
 ALTER TABLE volumetric_container_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE volumetric_container_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY volumetric_container_models_select ON volumetric_container_models FOR SELECT TO app
@@ -567,19 +563,19 @@ CREATE POLICY volumetric_container_models_insert ON volumetric_container_models 
 CREATE POLICY volumetric_container_models_update ON volumetric_container_models FOR UPDATE TO app
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY volumetric_container_models_delete ON volumetric_container_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY volumetric_container_models_archived_insert ON volumetric_container_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY volumetric_container_models_archived_update ON volumetric_container_models AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY volumetric_container_models_archived_delete ON volumetric_container_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY volumetric_container_models_blocked ON volumetric_container_models AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY volumetric_container_models_blocked_select ON volumetric_container_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY volumetric_container_models_blocked_insert ON volumetric_container_models AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY volumetric_container_models_blocked_update ON volumetric_container_models AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON containers TO app;
+GRANT SELECT, INSERT ON containers TO app;
 ALTER TABLE containers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE containers FORCE ROW LEVEL SECURITY;
 CREATE POLICY containers_select ON containers FOR SELECT TO app
@@ -588,17 +584,14 @@ CREATE POLICY containers_insert ON containers FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (container_model_namespace_id, container_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY containers_delete ON containers FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY containers_archived_insert ON containers AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT container_model_archived);
-CREATE POLICY containers_archived_delete ON containers AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY containers_blocked ON containers AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY containers_blocked_select ON containers AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY containers_blocked_insert ON containers AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON volumetric_containers TO app;
+GRANT SELECT, INSERT ON volumetric_containers TO app;
 ALTER TABLE volumetric_containers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE volumetric_containers FORCE ROW LEVEL SECURITY;
 CREATE POLICY volumetric_containers_select ON volumetric_containers FOR SELECT TO app
@@ -607,17 +600,14 @@ CREATE POLICY volumetric_containers_insert ON volumetric_containers FOR INSERT T
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (volumetric_container_model_namespace_id, volumetric_container_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY volumetric_containers_delete ON volumetric_containers FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY volumetric_containers_archived_insert ON volumetric_containers AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT volumetric_container_model_archived);
-CREATE POLICY volumetric_containers_archived_delete ON volumetric_containers AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY volumetric_containers_blocked ON volumetric_containers AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY volumetric_containers_blocked_select ON volumetric_containers AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY volumetric_containers_blocked_insert ON volumetric_containers AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON container_sealer_models TO app;
+GRANT SELECT, INSERT ON container_sealer_models TO app;
 ALTER TABLE container_sealer_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE container_sealer_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY container_sealer_models_select ON container_sealer_models FOR SELECT TO app
@@ -625,17 +615,14 @@ CREATE POLICY container_sealer_models_select ON container_sealer_models FOR SELE
 CREATE POLICY container_sealer_models_insert ON container_sealer_models FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY container_sealer_models_delete ON container_sealer_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY container_sealer_models_archived_insert ON container_sealer_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
-CREATE POLICY container_sealer_models_archived_delete ON container_sealer_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY container_sealer_models_blocked ON container_sealer_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY container_sealer_models_blocked_select ON container_sealer_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY container_sealer_models_blocked_insert ON container_sealer_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON weighed_volumetric_container_models TO app;
+GRANT SELECT, INSERT ON weighed_volumetric_container_models TO app;
 ALTER TABLE weighed_volumetric_container_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE weighed_volumetric_container_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY weighed_volumetric_container_models_select ON weighed_volumetric_container_models FOR SELECT TO app
@@ -643,14 +630,11 @@ CREATE POLICY weighed_volumetric_container_models_select ON weighed_volumetric_c
 CREATE POLICY weighed_volumetric_container_models_insert ON weighed_volumetric_container_models FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY weighed_volumetric_container_models_delete ON weighed_volumetric_container_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY weighed_volumetric_container_models_archived_insert ON weighed_volumetric_container_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
-CREATE POLICY weighed_volumetric_container_models_archived_delete ON weighed_volumetric_container_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY weighed_volumetric_container_models_blocked ON weighed_volumetric_container_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY weighed_volumetric_container_models_blocked_select ON weighed_volumetric_container_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY weighed_volumetric_container_models_blocked_insert ON weighed_volumetric_container_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

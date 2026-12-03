@@ -36,7 +36,7 @@ CREATE TABLE commercial_products (
 CREATE INDEX ON commercial_products (brand_namespace_id, brand_id);
 INSERT INTO table_names (id) VALUES ('commercial_products');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'commercial_products', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('asset_models')
+    SELECT 'commercial_products'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('asset_models')
     UNION SELECT 'commercial_products', 'commercial_products';
 CREATE TRIGGER commercial_products_path AFTER INSERT ON commercial_products
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -50,7 +50,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_products'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_products'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.commercial_products subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_products'
             USING ERRCODE = 'foreign_key_violation';
@@ -106,7 +106,7 @@ CREATE TABLE commercial_product_lots (
 CREATE INDEX ON commercial_product_lots (product_model_namespace_id, product_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_product_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'commercial_product_lots', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
+    SELECT 'commercial_product_lots'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
     UNION SELECT 'commercial_product_lots', 'commercial_product_lots';
 INSERT INTO table_name_admitted_parents (table_name_id, parent_table_name_id)
     VALUES ('commercial_product_lots', 'commercial_products');
@@ -122,7 +122,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_product_lots'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_product_lots'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.commercial_product_lots subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_product_lots'
             USING ERRCODE = 'foreign_key_violation';
@@ -140,7 +140,7 @@ CREATE CONSTRAINT TRIGGER commercial_product_lots_row AFTER INSERT ON asset_mode
 CREATE CONSTRAINT TRIGGER commercial_product_lots_kept AFTER DELETE ON commercial_product_lots
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_product_lots_row();
 
-GRANT SELECT, INSERT, UPDATE (brand_namespace_id, brand_id), DELETE ON commercial_products TO app;
+GRANT SELECT, INSERT, UPDATE (brand_namespace_id, brand_id) ON commercial_products TO app;
 ALTER TABLE commercial_products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_products FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_products_select ON commercial_products FOR SELECT TO app
@@ -153,19 +153,19 @@ CREATE POLICY commercial_products_update ON commercial_products FOR UPDATE TO ap
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (brand_namespace_id, brand_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_products_delete ON commercial_products FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_products_archived_insert ON commercial_products AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT brand_archived);
 CREATE POLICY commercial_products_archived_update ON commercial_products AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT archived) WITH CHECK (NOT archived AND NOT brand_archived);
-CREATE POLICY commercial_products_archived_delete ON commercial_products AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY commercial_products_blocked ON commercial_products AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY commercial_products_blocked_select ON commercial_products AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY commercial_products_blocked_insert ON commercial_products AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY commercial_products_blocked_update ON commercial_products AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, UPDATE (lot), DELETE ON commercial_product_lots TO app;
+GRANT SELECT, INSERT, UPDATE (lot) ON commercial_product_lots TO app;
 ALTER TABLE commercial_product_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_product_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_product_lots_select ON commercial_product_lots FOR SELECT TO app
@@ -180,15 +180,15 @@ CREATE POLICY commercial_product_lots_update ON commercial_product_lots FOR UPDA
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY commercial_product_lots_delete ON commercial_product_lots FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_product_lots_archived_insert ON commercial_product_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT product_model_archived);
 CREATE POLICY commercial_product_lots_archived_update ON commercial_product_lots AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY commercial_product_lots_archived_delete ON commercial_product_lots AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY commercial_product_lots_blocked ON commercial_product_lots AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY commercial_product_lots_blocked_select ON commercial_product_lots AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY commercial_product_lots_blocked_insert ON commercial_product_lots AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY commercial_product_lots_blocked_update ON commercial_product_lots AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 

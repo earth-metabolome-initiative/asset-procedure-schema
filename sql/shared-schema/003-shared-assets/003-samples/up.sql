@@ -31,7 +31,7 @@ CREATE TABLE sample_source_models (
 );
 INSERT INTO table_names (id) VALUES ('sample_source_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'sample_source_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
+    SELECT 'sample_source_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
     UNION SELECT 'sample_source_models', 'sample_source_models';
 CREATE TRIGGER sample_source_models_path AFTER INSERT ON sample_source_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -45,7 +45,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'sample_source_models'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'sample_source_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.sample_source_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'sample_source_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -93,7 +93,7 @@ INSERT INTO table_names (id) VALUES ('sample_sources');
 UPDATE table_names SET instance_table_name_id = 'sample_sources'
     WHERE id = 'sample_source_models';
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'sample_sources', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
+    SELECT 'sample_sources'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
     UNION SELECT 'sample_sources', 'sample_sources';
 CREATE TRIGGER sample_sources_path AFTER INSERT ON sample_sources
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
@@ -107,7 +107,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.assets root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'sample_sources'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'sample_sources'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.sample_sources subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'sample_sources'
             USING ERRCODE = 'foreign_key_violation';
@@ -154,7 +154,7 @@ CREATE TABLE sample_models (
 CREATE INDEX ON sample_models (sample_source_model_namespace_id, sample_source_model_id);
 INSERT INTO table_names (id) VALUES ('sample_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'sample_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
+    SELECT 'sample_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
     UNION SELECT 'sample_models', 'sample_models';
 CREATE TRIGGER sample_models_path AFTER INSERT ON sample_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -168,7 +168,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'sample_models'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'sample_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.sample_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'sample_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -253,7 +253,7 @@ INSERT INTO table_names (id) VALUES ('samples');
 UPDATE table_names SET instance_table_name_id = 'samples'
     WHERE id = 'sample_models';
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'samples', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
+    SELECT 'samples'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
     UNION SELECT 'samples', 'samples';
 CREATE TRIGGER samples_path AFTER INSERT ON samples
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
@@ -267,7 +267,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.assets root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'samples'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'samples'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.samples subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'samples'
             USING ERRCODE = 'foreign_key_violation';
@@ -285,7 +285,7 @@ CREATE CONSTRAINT TRIGGER samples_row AFTER INSERT ON assets
 CREATE CONSTRAINT TRIGGER samples_kept AFTER DELETE ON samples
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_samples_row();
 
-GRANT SELECT, INSERT, DELETE ON sample_source_models TO app;
+GRANT SELECT, INSERT ON sample_source_models TO app;
 ALTER TABLE sample_source_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sample_source_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY sample_source_models_select ON sample_source_models FOR SELECT TO app
@@ -293,17 +293,14 @@ CREATE POLICY sample_source_models_select ON sample_source_models FOR SELECT TO 
 CREATE POLICY sample_source_models_insert ON sample_source_models FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY sample_source_models_delete ON sample_source_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY sample_source_models_archived_insert ON sample_source_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
-CREATE POLICY sample_source_models_archived_delete ON sample_source_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY sample_source_models_blocked ON sample_source_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY sample_source_models_blocked_select ON sample_source_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY sample_source_models_blocked_insert ON sample_source_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON sample_sources TO app;
+GRANT SELECT, INSERT ON sample_sources TO app;
 ALTER TABLE sample_sources ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sample_sources FORCE ROW LEVEL SECURITY;
 CREATE POLICY sample_sources_select ON sample_sources FOR SELECT TO app
@@ -312,17 +309,14 @@ CREATE POLICY sample_sources_insert ON sample_sources FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (sample_source_model_namespace_id, sample_source_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY sample_sources_delete ON sample_sources FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY sample_sources_archived_insert ON sample_sources AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT sample_source_model_archived);
-CREATE POLICY sample_sources_archived_delete ON sample_sources AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY sample_sources_blocked ON sample_sources AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY sample_sources_blocked_select ON sample_sources AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY sample_sources_blocked_insert ON sample_sources AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON sample_models TO app;
+GRANT SELECT, INSERT ON sample_models TO app;
 ALTER TABLE sample_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sample_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY sample_models_select ON sample_models FOR SELECT TO app
@@ -331,17 +325,14 @@ CREATE POLICY sample_models_insert ON sample_models FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (sample_source_model_namespace_id, sample_source_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY sample_models_delete ON sample_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY sample_models_archived_insert ON sample_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT sample_source_model_archived);
-CREATE POLICY sample_models_archived_delete ON sample_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY sample_models_blocked ON sample_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY sample_models_blocked_select ON sample_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY sample_models_blocked_insert ON sample_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON samples TO app;
+GRANT SELECT, INSERT ON samples TO app;
 ALTER TABLE samples ENABLE ROW LEVEL SECURITY;
 ALTER TABLE samples FORCE ROW LEVEL SECURITY;
 CREATE POLICY samples_select ON samples FOR SELECT TO app
@@ -351,14 +342,11 @@ CREATE POLICY samples_insert ON samples FOR INSERT TO app
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (sample_model_namespace_id, sample_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
         AND (sample_source_model_namespace_id, sample_source_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY samples_delete ON samples FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY samples_archived_insert ON samples AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT sample_model_archived AND NOT sample_source_model_archived);
-CREATE POLICY samples_archived_delete ON samples AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY samples_blocked ON samples AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY samples_blocked_select ON samples AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY samples_blocked_insert ON samples AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

@@ -85,17 +85,17 @@ CREATE TABLE supernatant_procedure_templates (
         CHECK (volume_l_tolerance_percentage > 0.0 AND volume_l_tolerance_percentage <= 100.0),
     CHECK ((stratified_source_slot_namespace_id, stratified_source_slot_id) <> (supernatant_destination_slot_namespace_id, supernatant_destination_slot_id)),
     FOREIGN KEY (source_sample_slot_namespace_id, source_sample_slot_id, namespace_id, id, source_sample_model_namespace_id, source_sample_model_id, source_sample_slot_role_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (stratified_source_slot_namespace_id, stratified_source_slot_id, namespace_id, id, stratified_source_model_namespace_id, stratified_source_model_id, stratified_source_slot_role_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (supernatant_destination_slot_namespace_id, supernatant_destination_slot_id, namespace_id, id, supernatant_destination_model_namespace_id, supernatant_destination_model_id, supernatant_destination_slot_role_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (transferred_with_slot_namespace_id, transferred_with_slot_id, namespace_id, id, transferred_with_model_namespace_id, transferred_with_model_id, transferred_with_slot_role_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (supernatant_slot_namespace_id, supernatant_slot_id, namespace_id, id, supernatant_model_namespace_id, supernatant_model_id, supernatant_slot_role_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (supernatant_slot_namespace_id, supernatant_slot_id, namespace_id, id, supernatant_destination_slot_namespace_id, supernatant_destination_slot_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, placed_into_slot_namespace_id, placed_into_slot_id, organization_namespace_id, organization_id),
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, placed_into_slot_namespace_id, placed_into_slot_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `stratified_source_model_id`.
@@ -122,7 +122,7 @@ CREATE INDEX ON supernatant_procedure_templates (supernatant_model_namespace_id,
 CREATE INDEX ON supernatant_procedure_templates (transferred_with_model_namespace_id, transferred_with_model_id);
 INSERT INTO table_names (id) VALUES ('supernatant_procedure_templates');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'supernatant_procedure_templates', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
+    SELECT 'supernatant_procedure_templates'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
     UNION SELECT 'supernatant_procedure_templates', 'supernatant_procedure_templates';
 CREATE TRIGGER supernatant_procedure_templates_guard AFTER INSERT ON supernatant_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
@@ -157,7 +157,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedure_templates root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'supernatant_procedure_templates'
+        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'supernatant_procedure_templates'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.supernatant_procedure_templates row WHERE (row.namespace_id, row.id) = (row_namespace_id, row_id)) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'supernatant_procedure_templates'
             USING ERRCODE = 'foreign_key_violation';
@@ -174,7 +174,7 @@ CREATE CONSTRAINT TRIGGER supernatant_procedure_templates_kept AFTER DELETE ON s
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_supernatant_procedure_templates_row();
 
 REVOKE ALL ON supernatant_procedure_templates FROM PUBLIC, app, identity_writer;
-GRANT SELECT, INSERT, UPDATE (volume_l, volume_l_tolerance_percentage), DELETE ON supernatant_procedure_templates TO app;
+GRANT SELECT, INSERT, UPDATE (volume_l, volume_l_tolerance_percentage) ON supernatant_procedure_templates TO app;
 ALTER TABLE supernatant_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE supernatant_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY supernatant_procedure_templates_select ON supernatant_procedure_templates FOR SELECT TO app
@@ -184,15 +184,15 @@ CREATE POLICY supernatant_procedure_templates_insert ON supernatant_procedure_te
 CREATE POLICY supernatant_procedure_templates_update ON supernatant_procedure_templates FOR UPDATE TO app
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (supernatant_destination_model_namespace_id, supernatant_destination_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY supernatant_procedure_templates_delete ON supernatant_procedure_templates FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY supernatant_procedure_templates_archived_insert ON supernatant_procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT stratified_source_model_archived AND NOT supernatant_destination_model_archived AND NOT supernatant_model_archived AND NOT transferred_with_model_archived AND NOT source_sample_model_archived);
 CREATE POLICY supernatant_procedure_templates_archived_update ON supernatant_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY supernatant_procedure_templates_archived_delete ON supernatant_procedure_templates AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY supernatant_procedure_templates_blocked ON supernatant_procedure_templates AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY supernatant_procedure_templates_blocked_select ON supernatant_procedure_templates AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY supernatant_procedure_templates_blocked_insert ON supernatant_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY supernatant_procedure_templates_blocked_update ON supernatant_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
@@ -233,7 +233,7 @@ INSERT INTO table_names (id) VALUES ('supernatant_procedures');
 UPDATE table_names SET instance_table_name_id = 'supernatant_procedures'
     WHERE id = 'supernatant_procedure_templates';
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'supernatant_procedures', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedures'
+    SELECT 'supernatant_procedures'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedures'
     UNION SELECT 'supernatant_procedures', 'supernatant_procedures';
 CREATE TRIGGER supernatant_procedures_guard AFTER INSERT ON supernatant_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
@@ -270,7 +270,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedures root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'supernatant_procedures'
+        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'supernatant_procedures'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.supernatant_procedures row WHERE (row.namespace_id, row.id) = (row_namespace_id, row_id)) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'supernatant_procedures'
             USING ERRCODE = 'foreign_key_violation';
@@ -307,20 +307,20 @@ REVOKE EXECUTE ON FUNCTION initialize_supernatant_procedures_status() FROM PUBLI
 CREATE TRIGGER supernatant_procedures_status_initialize BEFORE INSERT ON supernatant_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_supernatant_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, supernatant_procedure_template_namespace_id, supernatant_procedure_template_id, volume_l, archived, supernatant_procedure_template_archived), UPDATE (volume_l), DELETE ON supernatant_procedures TO app;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, supernatant_procedure_template_namespace_id, supernatant_procedure_template_id, volume_l, archived, supernatant_procedure_template_archived), UPDATE (volume_l) ON supernatant_procedures TO app;
 ALTER TABLE supernatant_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE supernatant_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY supernatant_procedures_select ON supernatant_procedures FOR SELECT TO app
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY supernatant_procedures_insert ON supernatant_procedures FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (supernatant_procedure_template_namespace_id, supernatant_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY supernatant_procedures_delete ON supernatant_procedures FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY supernatant_procedures_archived_insert ON supernatant_procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT supernatant_procedure_template_archived);
-CREATE POLICY supernatant_procedures_archived_delete ON supernatant_procedures AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY supernatant_procedures_blocked ON supernatant_procedures AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY supernatant_procedures_blocked_select ON supernatant_procedures AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY supernatant_procedures_blocked_insert ON supernatant_procedures AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY supernatant_procedures_blocked_update ON supernatant_procedures AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 

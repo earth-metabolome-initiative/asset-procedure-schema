@@ -7,13 +7,12 @@ use aps_authz_membership_state::MembershipState;
 use aps_authz_resource_kind::ResourceKind;
 use aps_authz_role::Role;
 use aps_organizations::*;
-use aps_physical_asset_models::*;
 use aps_resources::*;
 use diesel::{
     Connection, Insertable, RunQueryDsl, query_builder::InsertStatement,
     query_dsl::methods::ExecuteDsl,
 };
-use diesel_builders::{BuildableTable, Insert, LoadFirst, LoadMany, NestedModel, TableBuilder};
+use diesel_builders::{BuildableTable, Insert, LoadFirst, NestedModel, TableBuilder};
 use rosetta_uuid::Uuid;
 
 /// A user who administers an organization holding one project, the rows the
@@ -171,51 +170,6 @@ impl Tenant {
         self.project
     }
 
-    /// Inserts the `asset_model_ancestors` rows of `model`: itself, and every
-    /// ancestor of its parent.
-    fn ancestors<C>(&self, model: AssetModelKey, parent: Option<AssetModelKey>, conn: &mut C)
-    where
-        TableBuilder<asset_model_ancestors::table>: Insert<C, ValidationError: Debug>,
-        (
-            asset_model_ancestors::descendant_model_namespace_id,
-            (asset_model_ancestors::descendant_model_id,),
-        ): LoadMany<C>,
-    {
-        asset_model_ancestors::table::builder()
-            .key(AssetModelAncestorKey {
-                descendant_model_namespace_id: model.namespace_id,
-                descendant_model_id: model.id,
-                ancestor_model_namespace_id: model.namespace_id,
-                ancestor_model_id: model.id,
-            })
-            .organization_namespace_id(self.organization.namespace_id)
-            .organization_id(self.organization.id)
-            .insert(conn)
-            .expect("reflexive ancestor");
-        let Some(parent) = parent else { return };
-        let inherited: Vec<AssetModelAncestor> =
-            <(
-                asset_model_ancestors::descendant_model_namespace_id,
-                (asset_model_ancestors::descendant_model_id,),
-            )>::load_many((parent.namespace_id, (parent.id,)), conn)
-            .expect("ancestors of the parent model");
-        for ancestor in inherited {
-            asset_model_ancestors::table::builder()
-                .key(AssetModelAncestorKey {
-                    descendant_model_namespace_id: model.namespace_id,
-                    descendant_model_id: model.id,
-                    ancestor_model_namespace_id: *ancestor.ancestor_model_namespace_id(),
-                    ancestor_model_id: *ancestor.ancestor_model_id(),
-                })
-                .organization_namespace_id(self.organization.namespace_id)
-                .organization_id(self.organization.id)
-                .parent_model_namespace_id(parent.namespace_id)
-                .parent_model_id(parent.id)
-                .insert(conn)
-                .expect("inherited ancestor");
-        }
-    }
-
     /// Inserts an asset model named `name` in the project, below `parent`.
     ///
     /// # Panics
@@ -229,11 +183,6 @@ impl Tenant {
     ) -> NestedModel<asset_models::table>
     where
         TableBuilder<asset_models::table>: Insert<C, ValidationError: Debug>,
-        TableBuilder<asset_model_ancestors::table>: Insert<C, ValidationError: Debug>,
-        (
-            asset_model_ancestors::descendant_model_namespace_id,
-            (asset_model_ancestors::descendant_model_id,),
-        ): LoadMany<C>,
     {
         let key = AssetModelKey { namespace_id: self.namespace, id: Uuid::new_v4() };
         let builder = SetAssetModelKey::key(
@@ -253,15 +202,13 @@ impl Tenant {
                 .project_namespace_id(self.project.namespace_id)
                 .project_id(self.project.id)
                 .created_by_id(self.user)
-                .table_name_id("asset_models")
+                .table_name_id(aps_public_table_kind::TableKind::AssetModels)
                 .try_name(name)
                 .expect("asset model name");
         if let Some(parent) = parent {
             builder = builder.parent_model_key(parent);
         }
-        let model = builder.insert_nested(conn).expect("asset model");
-        self.ancestors(key, parent, conn);
-        model
+        builder.insert_nested(conn).expect("asset model")
     }
 
     /// Inserts a physical asset model named `name` in the project.
@@ -276,11 +223,6 @@ impl Tenant {
     ) -> NestedModel<physical_asset_models::table>
     where
         TableBuilder<physical_asset_models::table>: Insert<C, ValidationError: Debug>,
-        TableBuilder<asset_model_ancestors::table>: Insert<C, ValidationError: Debug>,
-        (
-            asset_model_ancestors::descendant_model_namespace_id,
-            (asset_model_ancestors::descendant_model_id,),
-        ): LoadMany<C>,
     {
         let key = PhysicalAssetModelKey { namespace_id: self.namespace, id: Uuid::new_v4() };
         let builder = SetPhysicalAssetModelKey::key(
@@ -299,7 +241,10 @@ impl Tenant {
             .created_by_id(self.user)
             .try_name(name)
             .expect("physical asset model name");
-        let builder = SetAssetModelTableNameId::table_name_id(builder, "physical_asset_models");
+        let builder = SetAssetModelTableNameId::table_name_id(
+            builder,
+            aps_public_table_kind::TableKind::PhysicalAssetModels,
+        );
         let builder = SetAssetModelOrganizationNamespaceId::organization_namespace_id(
             builder,
             self.organization.namespace_id,
@@ -309,12 +254,9 @@ impl Tenant {
             builder,
             self.organization.namespace_id,
         );
-        let model =
-            SetPhysicalAssetModelOrganizationId::organization_id(builder, self.organization.id)
-                .insert_nested(conn)
-                .expect("physical asset model");
-        self.ancestors(key.into(), None, conn);
-        model
+        SetPhysicalAssetModelOrganizationId::organization_id(builder, self.organization.id)
+            .insert_nested(conn)
+            .expect("physical asset model")
     }
 
     /// Inserts a container model named `name` in the project.
@@ -329,11 +271,6 @@ impl Tenant {
     ) -> NestedModel<container_models::table>
     where
         TableBuilder<container_models::table>: Insert<C, ValidationError: Debug>,
-        TableBuilder<asset_model_ancestors::table>: Insert<C, ValidationError: Debug>,
-        (
-            asset_model_ancestors::descendant_model_namespace_id,
-            (asset_model_ancestors::descendant_model_id,),
-        ): LoadMany<C>,
     {
         let key = ContainerModelKey { namespace_id: self.namespace, id: Uuid::new_v4() };
         let builder = SetContainerModelKey::key(
@@ -352,7 +289,10 @@ impl Tenant {
             .created_by_id(self.user)
             .try_name(name)
             .expect("container model name");
-        let builder = SetAssetModelTableNameId::table_name_id(builder, "container_models");
+        let builder = SetAssetModelTableNameId::table_name_id(
+            builder,
+            aps_public_table_kind::TableKind::ContainerModels,
+        );
         let builder = SetAssetModelOrganizationNamespaceId::organization_namespace_id(
             builder,
             self.organization.namespace_id,
@@ -368,11 +308,9 @@ impl Tenant {
             builder,
             self.organization.namespace_id,
         );
-        let model = SetContainerModelOrganizationId::organization_id(builder, self.organization.id)
+        SetContainerModelOrganizationId::organization_id(builder, self.organization.id)
             .insert_nested(conn)
-            .expect("container model");
-        self.ancestors(key.into(), None, conn);
-        model
+            .expect("container model")
     }
 
     /// Inserts a draft procedure template named `name` in the project.
@@ -404,7 +342,7 @@ impl Tenant {
             .project_namespace_id(self.project.namespace_id)
             .project_id(self.project.id)
             .created_by_id(self.user)
-            .table_name_id("procedure_templates")
+            .table_name_id(aps_public_table_kind::TableKind::ProcedureTemplates)
             .try_name(name)
             .expect("procedure template name")
             .insert_nested(conn)

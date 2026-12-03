@@ -22,7 +22,7 @@ CREATE TABLE brands (
     -- Project containing this ownable.
     project_id UUID NOT NULL,
     -- Concrete APS table holding this row.
-    table_name_id TEXT NOT NULL REFERENCES table_names (id) CHECK (table_name_id = 'brands'),
+    table_name_id public.table_kind NOT NULL REFERENCES table_names (id) CHECK (table_name_id = 'brands'::public.table_kind),
     -- Brand display name.
     name TEXT NOT NULL CHECK (
     name <> ''
@@ -41,7 +41,7 @@ CREATE INDEX ON brands (table_name_id);
 INSERT INTO table_names (id) VALUES ('brands');
 
 REVOKE ALL ON brands FROM PUBLIC, app, identity_writer;
-GRANT SELECT, INSERT, UPDATE (name), DELETE ON brands TO app;
+GRANT SELECT, INSERT, UPDATE (name) ON brands TO app;
 ALTER TABLE brands ENABLE ROW LEVEL SECURITY;
 ALTER TABLE brands FORCE ROW LEVEL SECURITY;
 CREATE POLICY brands_select ON brands FOR SELECT TO app
@@ -55,15 +55,15 @@ CREATE POLICY brands_update ON brands FOR UPDATE TO app
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY brands_delete ON brands FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY brands_archived_insert ON brands AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY brands_archived_update ON brands AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY brands_archived_delete ON brands AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY brands_blocked ON brands AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY brands_blocked_select ON brands AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY brands_blocked_insert ON brands AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY brands_blocked_update ON brands AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 -- Records every change in connetto's `audit_events`.

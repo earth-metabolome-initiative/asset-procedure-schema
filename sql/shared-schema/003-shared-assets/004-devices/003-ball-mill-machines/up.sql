@@ -32,7 +32,7 @@ CREATE TABLE ball_mill_machine_models (
 );
 INSERT INTO table_names (id) VALUES ('ball_mill_machine_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'ball_mill_machine_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
+    SELECT 'ball_mill_machine_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
     UNION SELECT 'ball_mill_machine_models', 'ball_mill_machine_models';
 CREATE TRIGGER ball_mill_machine_models_path AFTER INSERT ON ball_mill_machine_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -46,7 +46,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'ball_mill_machine_models'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'ball_mill_machine_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.ball_mill_machine_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'ball_mill_machine_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -94,7 +94,7 @@ CREATE TABLE commercial_ball_mill_machine_models (
 CREATE INDEX ON commercial_ball_mill_machine_models (ball_mill_machine_model_namespace_id, ball_mill_machine_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_ball_mill_machine_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'commercial_ball_mill_machine_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('ball_mill_machine_models', 'commercial_products')
+    SELECT 'commercial_ball_mill_machine_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('ball_mill_machine_models', 'commercial_products')
     UNION SELECT 'commercial_ball_mill_machine_models', 'commercial_ball_mill_machine_models';
 CREATE TRIGGER commercial_ball_mill_machine_models_path AFTER INSERT ON commercial_ball_mill_machine_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -108,7 +108,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_ball_mill_machine_models'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_ball_mill_machine_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.commercial_ball_mill_machine_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_ball_mill_machine_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -156,7 +156,7 @@ CREATE TABLE commercial_ball_mill_machine_lots (
 CREATE INDEX ON commercial_ball_mill_machine_lots (commercial_ball_mill_machine_model_namespace_id, commercial_ball_mill_machine_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_ball_mill_machine_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'commercial_ball_mill_machine_lots', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('commercial_product_lots', 'ball_mill_machine_models')
+    SELECT 'commercial_ball_mill_machine_lots'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('commercial_product_lots', 'ball_mill_machine_models')
     UNION SELECT 'commercial_ball_mill_machine_lots', 'commercial_ball_mill_machine_lots';
 INSERT INTO table_name_admitted_parents (table_name_id, parent_table_name_id)
     VALUES ('commercial_ball_mill_machine_lots', 'commercial_ball_mill_machine_models');
@@ -172,7 +172,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_ball_mill_machine_lots'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_ball_mill_machine_lots'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.commercial_ball_mill_machine_lots subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_ball_mill_machine_lots'
             USING ERRCODE = 'foreign_key_violation';
@@ -220,7 +220,7 @@ INSERT INTO table_names (id) VALUES ('ball_mill_machines');
 UPDATE table_names SET instance_table_name_id = 'ball_mill_machines'
     WHERE id = 'commercial_ball_mill_machine_lots';
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'ball_mill_machines', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
+    SELECT 'ball_mill_machines'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
     UNION SELECT 'ball_mill_machines', 'ball_mill_machines';
 CREATE TRIGGER ball_mill_machines_path AFTER INSERT ON ball_mill_machines
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
@@ -234,7 +234,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.assets root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'ball_mill_machines'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'ball_mill_machines'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.ball_mill_machines subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'ball_mill_machines'
             USING ERRCODE = 'foreign_key_violation';
@@ -252,7 +252,7 @@ CREATE CONSTRAINT TRIGGER ball_mill_machines_row AFTER INSERT ON assets
 CREATE CONSTRAINT TRIGGER ball_mill_machines_kept AFTER DELETE ON ball_mill_machines
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_ball_mill_machines_row();
 
-GRANT SELECT, INSERT, DELETE ON ball_mill_machine_models TO app;
+GRANT SELECT, INSERT ON ball_mill_machine_models TO app;
 ALTER TABLE ball_mill_machine_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ball_mill_machine_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY ball_mill_machine_models_select ON ball_mill_machine_models FOR SELECT TO app
@@ -260,17 +260,14 @@ CREATE POLICY ball_mill_machine_models_select ON ball_mill_machine_models FOR SE
 CREATE POLICY ball_mill_machine_models_insert ON ball_mill_machine_models FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY ball_mill_machine_models_delete ON ball_mill_machine_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY ball_mill_machine_models_archived_insert ON ball_mill_machine_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
-CREATE POLICY ball_mill_machine_models_archived_delete ON ball_mill_machine_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY ball_mill_machine_models_blocked ON ball_mill_machine_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY ball_mill_machine_models_blocked_select ON ball_mill_machine_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY ball_mill_machine_models_blocked_insert ON ball_mill_machine_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON commercial_ball_mill_machine_models TO app;
+GRANT SELECT, INSERT ON commercial_ball_mill_machine_models TO app;
 ALTER TABLE commercial_ball_mill_machine_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_ball_mill_machine_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_ball_mill_machine_models_select ON commercial_ball_mill_machine_models FOR SELECT TO app
@@ -279,17 +276,14 @@ CREATE POLICY commercial_ball_mill_machine_models_insert ON commercial_ball_mill
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (ball_mill_machine_model_namespace_id, ball_mill_machine_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_ball_mill_machine_models_delete ON commercial_ball_mill_machine_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_ball_mill_machine_models_archived_insert ON commercial_ball_mill_machine_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT ball_mill_machine_model_archived);
-CREATE POLICY commercial_ball_mill_machine_models_archived_delete ON commercial_ball_mill_machine_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY commercial_ball_mill_machine_models_blocked ON commercial_ball_mill_machine_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY commercial_ball_mill_machine_models_blocked_select ON commercial_ball_mill_machine_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY commercial_ball_mill_machine_models_blocked_insert ON commercial_ball_mill_machine_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON commercial_ball_mill_machine_lots TO app;
+GRANT SELECT, INSERT ON commercial_ball_mill_machine_lots TO app;
 ALTER TABLE commercial_ball_mill_machine_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_ball_mill_machine_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_ball_mill_machine_lots_select ON commercial_ball_mill_machine_lots FOR SELECT TO app
@@ -298,17 +292,14 @@ CREATE POLICY commercial_ball_mill_machine_lots_insert ON commercial_ball_mill_m
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (commercial_ball_mill_machine_model_namespace_id, commercial_ball_mill_machine_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_ball_mill_machine_lots_delete ON commercial_ball_mill_machine_lots FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_ball_mill_machine_lots_archived_insert ON commercial_ball_mill_machine_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_ball_mill_machine_model_archived);
-CREATE POLICY commercial_ball_mill_machine_lots_archived_delete ON commercial_ball_mill_machine_lots AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY commercial_ball_mill_machine_lots_blocked ON commercial_ball_mill_machine_lots AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY commercial_ball_mill_machine_lots_blocked_select ON commercial_ball_mill_machine_lots AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY commercial_ball_mill_machine_lots_blocked_insert ON commercial_ball_mill_machine_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON ball_mill_machines TO app;
+GRANT SELECT, INSERT ON ball_mill_machines TO app;
 ALTER TABLE ball_mill_machines ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ball_mill_machines FORCE ROW LEVEL SECURITY;
 CREATE POLICY ball_mill_machines_select ON ball_mill_machines FOR SELECT TO app
@@ -317,14 +308,11 @@ CREATE POLICY ball_mill_machines_insert ON ball_mill_machines FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (commercial_ball_mill_machine_lot_namespace_id, commercial_ball_mill_machine_lot_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY ball_mill_machines_delete ON ball_mill_machines FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY ball_mill_machines_archived_insert ON ball_mill_machines AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_ball_mill_machine_lot_archived);
-CREATE POLICY ball_mill_machines_archived_delete ON ball_mill_machines AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY ball_mill_machines_blocked ON ball_mill_machines AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY ball_mill_machines_blocked_select ON ball_mill_machines AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY ball_mill_machines_blocked_insert ON ball_mill_machines AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

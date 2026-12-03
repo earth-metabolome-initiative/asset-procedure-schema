@@ -95,9 +95,9 @@ impl<'graph> Visitor<'graph> for Writer<'_> {
         template: &'graph TemplateNode,
     ) -> Result<(), Self::Error> {
         let name = template.template().get_column_ref::<procedure_templates::name>();
-        let procedure_table = procedure_table(
-            template.template().get_column_ref::<procedure_templates::table_name_id>(),
-        );
+        let procedure_table = procedure_table(aps_traits::table_kind_label(
+            *template.template().get_column_ref::<procedure_templates::table_name_id>(),
+        ));
         let own_slots: Vec<&ProcedureTemplateSlot> = template
             .slots()
             .iter()

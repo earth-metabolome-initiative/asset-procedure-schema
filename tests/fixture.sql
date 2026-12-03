@@ -47,25 +47,15 @@ BEGIN
 END
 $$;
 -- A model with its complete ancestor rows, held by `model_table` as its most concrete table.
-CREATE FUNCTION pg_temp.new_model(model UUID, model_name TEXT, parent UUID, model_table TEXT DEFAULT 'asset_models')
+CREATE FUNCTION pg_temp.new_model(model UUID, model_name TEXT, parent UUID, model_table public.table_kind DEFAULT 'asset_models')
 RETURNS VOID LANGUAGE sql AS $$
   SELECT pg_temp.create_ownable(model);
   INSERT INTO public.asset_models (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id,
       table_name_id, name, parent_model_namespace_id, parent_model_id)
     VALUES ((SELECT authz.caller_namespace()), model, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
       '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', model_table, model_name, pg_temp.ns(parent), parent);
-  INSERT INTO public.asset_model_ancestors (descendant_model_namespace_id, descendant_model_id, ancestor_model_namespace_id,
-      ancestor_model_id, organization_namespace_id, organization_id, parent_model_namespace_id, parent_model_id)
-    VALUES ((SELECT authz.caller_namespace()), model, (SELECT authz.caller_namespace()), model, '30000000-0000-7000-8000-000000000001',
-      '20000000-0000-7000-8000-000000000001', NULL, NULL);
-  INSERT INTO public.asset_model_ancestors (descendant_model_namespace_id, descendant_model_id, ancestor_model_namespace_id,
-      ancestor_model_id, organization_namespace_id, organization_id, parent_model_namespace_id, parent_model_id)
-    SELECT (SELECT authz.caller_namespace()), model, ancestor.ancestor_model_namespace_id, ancestor.ancestor_model_id,
-      '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', pg_temp.ns(parent), parent
-    FROM public.asset_model_ancestors ancestor
-    WHERE ancestor.descendant_model_namespace_id = pg_temp.ns(parent) AND ancestor.descendant_model_id = parent;
 $$;
-CREATE FUNCTION pg_temp.new_asset(asset UUID, asset_name TEXT, model UUID, asset_table TEXT DEFAULT 'assets')
+CREATE FUNCTION pg_temp.new_asset(asset UUID, asset_name TEXT, model UUID, asset_table public.table_kind DEFAULT 'assets')
 RETURNS VOID LANGUAGE sql AS $$
   SELECT pg_temp.create_ownable(asset);
   INSERT INTO public.assets (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id,
@@ -73,7 +63,7 @@ RETURNS VOID LANGUAGE sql AS $$
     VALUES ((SELECT authz.caller_namespace()), asset, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
       '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', asset_table, pg_temp.ns(model), model, asset_name);
 $$;
-CREATE FUNCTION pg_temp.new_template(template UUID, template_name TEXT, template_table TEXT DEFAULT 'procedure_templates')
+CREATE FUNCTION pg_temp.new_template(template UUID, template_name TEXT, template_table public.table_kind DEFAULT 'procedure_templates')
 RETURNS VOID LANGUAGE sql AS $$
   SELECT pg_temp.create_ownable(template);
   INSERT INTO public.procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id,
@@ -118,7 +108,7 @@ CREATE FUNCTION pg_temp.new_binding(step UUID, child_slot UUID, parent_slot UUID
     WHERE child.id = child_slot AND parent.id = parent_slot;
 $$;
 CREATE FUNCTION pg_temp.new_procedure(procedure UUID, template UUID, status TEXT, parent UUID, step UUID, repeat UUID DEFAULT NULL,
-    procedure_table TEXT DEFAULT 'procedures')
+    procedure_table public.table_kind DEFAULT 'procedures')
 RETURNS VOID LANGUAGE sql AS $$
   SELECT pg_temp.create_ownable(procedure);
   INSERT INTO public.procedures (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id,
@@ -178,10 +168,10 @@ CREATE FUNCTION pg_temp.record_number(procedure UUID, parameter UUID, recorded D
     FROM public.procedures executed WHERE executed.id = procedure;
 $$;
 GRANT EXECUTE ON FUNCTION pg_temp.ns(UUID), pg_temp.create_ownable(UUID), pg_temp.add_member(UUID, UUID),
-  pg_temp.new_model(UUID, TEXT, UUID, TEXT), pg_temp.new_asset(UUID, TEXT, UUID, TEXT),
-  pg_temp.new_template(UUID, TEXT, TEXT), pg_temp.new_slot(UUID, UUID, TEXT, UUID, TEXT, INTEGER, INTEGER),
+  pg_temp.new_model(UUID, TEXT, UUID, public.table_kind), pg_temp.new_asset(UUID, TEXT, UUID, public.table_kind),
+  pg_temp.new_template(UUID, TEXT, public.table_kind), pg_temp.new_slot(UUID, UUID, TEXT, UUID, TEXT, INTEGER, INTEGER),
   pg_temp.new_step(UUID, UUID, UUID, TEXT, INTEGER), pg_temp.new_edge(UUID, UUID), pg_temp.new_binding(UUID, UUID, UUID),
-  pg_temp.new_procedure(UUID, UUID, TEXT, UUID, UUID, UUID, TEXT), pg_temp.bind_model(UUID, UUID, UUID, UUID, UUID),
+  pg_temp.new_procedure(UUID, UUID, TEXT, UUID, UUID, UUID, public.table_kind), pg_temp.bind_model(UUID, UUID, UUID, UUID, UUID),
   pg_temp.bind(UUID, UUID, UUID, UUID), pg_temp.record_number(UUID, UUID, DOUBLE PRECISION) TO app;
 
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');

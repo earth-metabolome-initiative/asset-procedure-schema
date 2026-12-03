@@ -3,16 +3,15 @@
 
 use std::fmt::Debug;
 
-use aps_physical_asset_models::physical_asset_models;
 use aps_resources::{
-    asset_model_ancestors, procedure_template_slot_bindings, procedure_template_slots,
+    physical_asset_models, procedure_template_slot_bindings, procedure_template_slots,
     procedure_template_step_edges, procedure_template_steps, procedure_templates, resources,
 };
 use aps_traits::{
     IntoValidationError, ProcedureTemplateNode, ProcedureTemplateStepNode, Publish, SlotRole,
 };
 use diesel::{Connection, query_dsl::methods::ExecuteDsl};
-use diesel_builders::{Insert, LoadMany, NestedModel, TableBuilder};
+use diesel_builders::{Insert, NestedModel, TableBuilder};
 
 use crate::Tenant;
 
@@ -81,11 +80,6 @@ impl Tenant {
         Publish: ExecuteDsl<C>,
         TableBuilder<resources::table>: Insert<C, ValidationError: Debug>,
         TableBuilder<physical_asset_models::table>: Insert<C, ValidationError: Debug>,
-        TableBuilder<asset_model_ancestors::table>: Insert<C, ValidationError: Debug>,
-        (
-            asset_model_ancestors::descendant_model_namespace_id,
-            (asset_model_ancestors::descendant_model_id,),
-        ): LoadMany<C>,
         TableBuilder<procedure_templates::table>: Insert<C, ValidationError: Debug>,
         TableBuilder<procedure_template_slots::table>:
             Insert<C, ValidationError: IntoValidationError>,

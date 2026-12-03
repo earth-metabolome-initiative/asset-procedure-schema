@@ -2,16 +2,149 @@
 -- as those the migration role creates do under connetto's default revoke.
 ALTER DEFAULT PRIVILEGES FOR ROLE aps_writer REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 
+CREATE TYPE public.table_kind AS ENUM (
+    'aliquoting_procedure_templates',
+    'aliquoting_procedures',
+    'asset_lifecycle_facts',
+    'asset_model_ancestors',
+    'asset_models',
+    'asset_move_kinds',
+    'asset_moves',
+    'asset_uses',
+    'assets',
+    'ball_mill_machine_models',
+    'ball_mill_machines',
+    'ball_mill_procedure_templates',
+    'ball_mill_procedures',
+    'bead_models',
+    'brands',
+    'camera_models',
+    'cameras',
+    'centrifuge_models',
+    'centrifuge_procedure_templates',
+    'centrifuge_procedures',
+    'centrifuges',
+    'commercial_ball_mill_machine_lots',
+    'commercial_ball_mill_machine_models',
+    'commercial_camera_lots',
+    'commercial_camera_models',
+    'commercial_centrifuge_lots',
+    'commercial_centrifuge_models',
+    'commercial_freeze_dryer_lots',
+    'commercial_freeze_dryer_models',
+    'commercial_freezer_lots',
+    'commercial_freezer_models',
+    'commercial_geopositioning_device_lots',
+    'commercial_geopositioning_device_models',
+    'commercial_marker_lots',
+    'commercial_marker_models',
+    'commercial_mass_spectrometer_lots',
+    'commercial_mass_spectrometer_models',
+    'commercial_personal_protective_equipment_lots',
+    'commercial_personal_protective_equipment_models',
+    'commercial_phone_device_lots',
+    'commercial_phone_device_models',
+    'commercial_pipette_tip_lots',
+    'commercial_pipette_tip_models',
+    'commercial_product_lots',
+    'commercial_products',
+    'commercial_volume_measuring_device_lots',
+    'commercial_volume_measuring_device_models',
+    'commercial_weighing_device_lots',
+    'commercial_weighing_device_models',
+    'container_compatibility_rules',
+    'container_models',
+    'container_occupancies',
+    'container_sealer_models',
+    'container_sealing_procedure_templates',
+    'container_sealing_procedures',
+    'containers',
+    'digital_asset_models',
+    'digital_assets',
+    'disposal_procedure_templates',
+    'disposal_procedures',
+    'fractioning_procedure_templates',
+    'fractioning_procedures',
+    'freeze_dryer_models',
+    'freeze_dryers',
+    'freeze_drying_procedure_templates',
+    'freeze_drying_procedures',
+    'freezer_models',
+    'freezers',
+    'freezing_procedure_templates',
+    'freezing_procedures',
+    'geopositioning_device_models',
+    'geopositioning_devices',
+    'geopositioning_procedure_templates',
+    'geopositioning_procedures',
+    'harvesting_procedure_templates',
+    'harvesting_procedures',
+    'marker_models',
+    'markers',
+    'mass_spectrometer_models',
+    'mass_spectrometers',
+    'move_exits',
+    'packaging_models',
+    'packaging_procedure_templates',
+    'packaging_procedures',
+    'panel_models',
+    'panels',
+    'personal_protective_equipment_models',
+    'personal_protective_equipments',
+    'phone_device_models',
+    'phone_devices',
+    'photograph_models',
+    'photograph_procedure_templates',
+    'photograph_procedures',
+    'photographs',
+    'physical_asset_models',
+    'physical_assets',
+    'pipette_tip_models',
+    'pipette_tips',
+    'pouring_procedure_templates',
+    'pouring_procedures',
+    'procedure_assets',
+    'procedure_parameter_values',
+    'procedure_template_parameters',
+    'procedure_template_slot_bindings',
+    'procedure_template_slots',
+    'procedure_template_step_edges',
+    'procedure_template_step_parameters',
+    'procedure_template_steps',
+    'procedure_templates',
+    'procedures',
+    'retrieval_procedure_templates',
+    'retrieval_procedures',
+    'sample_models',
+    'sample_source_models',
+    'sample_sources',
+    'samples',
+    'storage_procedure_templates',
+    'storage_procedures',
+    'supernatant_procedure_templates',
+    'supernatant_procedures',
+    'volume_measuring_device_models',
+    'volume_measuring_devices',
+    'volumetric_container_models',
+    'volumetric_containers',
+    'weighed_container_models',
+    'weighed_volumetric_container_models',
+    'weighing_device_models',
+    'weighing_devices',
+    'weighing_procedure_templates',
+    'weighing_procedures'
+);
+
 -- Registry of APS tables, named by the `table_name_id` column of every root row
 -- so a client can resolve the most concrete table holding a `resource`.
 CREATE TABLE table_names (
     -- Name of the APS table.
-    id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63),
+    id public.table_kind PRIMARY KEY,
     -- Table holding the instances of an asset model or procedure template
     -- table's rows, the asset table whose model column references the model
     -- table or the procedure table of a procedure template table. NULL for
     -- every other table. The slice creating the instance table seeds it.
-    instance_table_name_id TEXT REFERENCES table_names (id)
+    instance_table_name_id public.table_kind REFERENCES table_names (id)
 );
 CREATE INDEX ON table_names (instance_table_name_id);
 
@@ -21,9 +154,9 @@ CREATE INDEX ON table_names (instance_table_name_id);
 -- tables it creates.
 CREATE TABLE table_name_ancestors (
     -- Table whose ancestors the row lists.
-    descendant_table_name_id TEXT NOT NULL REFERENCES table_names (id),
+    descendant_table_name_id public.table_kind NOT NULL REFERENCES table_names (id),
     -- Table the descendant extends, or the descendant itself.
-    ancestor_table_name_id TEXT NOT NULL REFERENCES table_names (id),
+    ancestor_table_name_id public.table_kind NOT NULL REFERENCES table_names (id),
     PRIMARY KEY (descendant_table_name_id, ancestor_table_name_id)
 );
 CREATE INDEX ON table_name_ancestors (ancestor_table_name_id);
@@ -35,9 +168,9 @@ CREATE INDEX ON table_name_ancestors (ancestor_table_name_id);
 -- seeds the rows of the tables it creates.
 CREATE TABLE table_name_admitted_parents (
     -- Table of the model naming the parent.
-    table_name_id TEXT NOT NULL REFERENCES table_names (id),
+    table_name_id public.table_kind NOT NULL REFERENCES table_names (id),
     -- Table the parent model may sit on.
-    parent_table_name_id TEXT NOT NULL REFERENCES table_names (id),
+    parent_table_name_id public.table_kind NOT NULL REFERENCES table_names (id),
     PRIMARY KEY (table_name_id, parent_table_name_id)
 );
 CREATE INDEX ON table_name_admitted_parents (parent_table_name_id);
@@ -46,11 +179,11 @@ CREATE INDEX ON table_name_admitted_parents (parent_table_name_id);
 -- concrete instance table of `model_table` or a table it extends, since the
 -- foreign key of an instance table admits models of every table extending
 -- its model table. NULL when no such table extends all the others.
-CREATE FUNCTION instance_table_name(model_table TEXT) RETURNS TEXT
+CREATE FUNCTION instance_table_name(model_table public.table_kind) RETURNS public.table_kind
 LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     candidate_count BIGINT;
-    candidate_table TEXT;
+    candidate_table public.table_kind;
 BEGIN
     SELECT count(DISTINCT candidate.instance_table_name_id), min(candidate.instance_table_name_id)
     INTO candidate_count, candidate_table
@@ -70,13 +203,13 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-ALTER FUNCTION instance_table_name(TEXT) OWNER TO aps_writer;
-REVOKE EXECUTE ON FUNCTION instance_table_name(TEXT) FROM PUBLIC;
+ALTER FUNCTION instance_table_name(public.table_kind) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION instance_table_name(public.table_kind) FROM PUBLIC;
 
 -- Rejects a row of `table_name` whose root row names the most concrete table
 -- `root_table_name_id`, unless `table_name` is that table or one it extends.
 -- A missing root row is left to the foreign key.
-CREATE FUNCTION require_table_path(root_table_name_id TEXT, row_id UUID, table_name TEXT) RETURNS VOID
+CREATE FUNCTION require_table_path(root_table_name_id public.table_kind, row_id UUID, table_name public.table_kind) RETURNS VOID
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     IF root_table_name_id IS NOT NULL AND NOT EXISTS (
@@ -88,8 +221,8 @@ BEGIN
     END IF;
 END;
 $$;
-ALTER FUNCTION require_table_path(TEXT, UUID, TEXT) OWNER TO aps_writer;
-REVOKE EXECUTE ON FUNCTION require_table_path(TEXT, UUID, TEXT) FROM PUBLIC;
+ALTER FUNCTION require_table_path(public.table_kind, UUID, public.table_kind) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION require_table_path(public.table_kind, UUID, public.table_kind) FROM PUBLIC;
 
 
 -- How a procedure treats the asset bound to a slot. `input` exists before and

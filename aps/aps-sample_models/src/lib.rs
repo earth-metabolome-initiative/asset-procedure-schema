@@ -40,8 +40,8 @@ pub mod aliquoting_procedure_templates_model {
         foreign_key(
             (aliquoted_from_model_namespace_id, aliquoted_from_model_id),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id
             )
         )
     )]
@@ -49,8 +49,8 @@ pub mod aliquoting_procedure_templates_model {
         foreign_key(
             (aliquoted_into_model_namespace_id, aliquoted_into_model_id),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id
             )
         )
     )]
@@ -234,9 +234,9 @@ pub mod aliquoting_procedure_templates_model {
                 aliquoted_from_model_archived
             ),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id,
-                ::aps_physical_asset_models::volumetric_container_models::archived
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id,
+                ::aps_resources::volumetric_container_models::archived
             )
         )
     )]
@@ -248,9 +248,9 @@ pub mod aliquoting_procedure_templates_model {
                 aliquoted_into_model_archived
             ),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id,
-                ::aps_physical_asset_models::volumetric_container_models::archived
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id,
+                ::aps_resources::volumetric_container_models::archived
             )
         )
     )]
@@ -610,10 +610,8 @@ pub mod aliquoting_procedure_templates_model {
         /// references.
         #[inline]
         #[must_use]
-        pub fn aliquoted_from_model_key(
-            &self,
-        ) -> ::aps_physical_asset_models::VolumetricContainerModelKey {
-            ::aps_physical_asset_models::VolumetricContainerModelKey {
+        pub fn aliquoted_from_model_key(&self) -> ::aps_resources::VolumetricContainerModelKey {
+            ::aps_resources::VolumetricContainerModelKey {
                 namespace_id: self.aliquoted_from_model_namespace_id,
                 id: self.aliquoted_from_model_id,
             }
@@ -625,10 +623,8 @@ pub mod aliquoting_procedure_templates_model {
         /// references.
         #[inline]
         #[must_use]
-        pub fn aliquoted_into_model_key(
-            &self,
-        ) -> ::aps_physical_asset_models::VolumetricContainerModelKey {
-            ::aps_physical_asset_models::VolumetricContainerModelKey {
+        pub fn aliquoted_into_model_key(&self) -> ::aps_resources::VolumetricContainerModelKey {
+            ::aps_resources::VolumetricContainerModelKey {
                 namespace_id: self.aliquoted_into_model_namespace_id,
                 id: self.aliquoted_into_model_id,
             }
@@ -952,7 +948,7 @@ pub mod aliquoting_procedure_templates_model {
         /// from `key`.
         fn aliquoted_from_model_key_ref(
             &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> &mut Self;
         /// Sets `aliquoted_from_model_namespace_id`, `aliquoted_from_model_id`
         /// from `key`.
@@ -960,7 +956,7 @@ pub mod aliquoting_procedure_templates_model {
         #[must_use]
         fn aliquoted_from_model_key(
             mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> Self {
             self.aliquoted_from_model_key_ref(key);
             self
@@ -975,7 +971,7 @@ pub mod aliquoting_procedure_templates_model {
         #[inline]
         fn aliquoted_from_model_key_ref(
             &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> &mut Self {
             ::diesel_builders::SetColumn::<
                 aliquoting_procedure_templates::aliquoted_from_model_namespace_id,
@@ -999,7 +995,7 @@ pub mod aliquoting_procedure_templates_model {
         /// rejected.
         fn try_aliquoted_from_model_key_ref(
             &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
         /// Checks and sets `aliquoted_from_model_namespace_id`,
         /// `aliquoted_from_model_id` from `key`.
@@ -1011,7 +1007,7 @@ pub mod aliquoting_procedure_templates_model {
         #[inline]
         fn try_aliquoted_from_model_key(
             mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> Result<Self, ::validation_errors::ValidationError> {
             self.try_aliquoted_from_model_key_ref(key)?;
             Ok(self)
@@ -1036,7 +1032,7 @@ pub mod aliquoting_procedure_templates_model {
         #[inline]
         fn try_aliquoted_from_model_key_ref(
             &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError> {
             ::diesel_builders::TrySetColumn::<
                 aliquoting_procedure_templates::aliquoted_from_model_namespace_id,
@@ -1055,7 +1051,7 @@ pub mod aliquoting_procedure_templates_model {
         /// from `key`.
         fn aliquoted_into_model_key_ref(
             &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> &mut Self;
         /// Sets `aliquoted_into_model_namespace_id`, `aliquoted_into_model_id`
         /// from `key`.
@@ -1063,7 +1059,7 @@ pub mod aliquoting_procedure_templates_model {
         #[must_use]
         fn aliquoted_into_model_key(
             mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> Self {
             self.aliquoted_into_model_key_ref(key);
             self
@@ -1078,7 +1074,7 @@ pub mod aliquoting_procedure_templates_model {
         #[inline]
         fn aliquoted_into_model_key_ref(
             &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> &mut Self {
             ::diesel_builders::SetColumn::<
                 aliquoting_procedure_templates::aliquoted_into_model_namespace_id,
@@ -1102,7 +1098,7 @@ pub mod aliquoting_procedure_templates_model {
         /// rejected.
         fn try_aliquoted_into_model_key_ref(
             &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
         /// Checks and sets `aliquoted_into_model_namespace_id`,
         /// `aliquoted_into_model_id` from `key`.
@@ -1114,7 +1110,7 @@ pub mod aliquoting_procedure_templates_model {
         #[inline]
         fn try_aliquoted_into_model_key(
             mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> Result<Self, ::validation_errors::ValidationError> {
             self.try_aliquoted_into_model_key_ref(key)?;
             Ok(self)
@@ -1139,7 +1135,7 @@ pub mod aliquoting_procedure_templates_model {
         #[inline]
         fn try_aliquoted_into_model_key_ref(
             &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError> {
             ::diesel_builders::TrySetColumn::<
                 aliquoting_procedure_templates::aliquoted_into_model_namespace_id,
@@ -1433,7 +1429,7 @@ pub mod aliquoting_procedure_templates_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         aliquoting_procedure_templates,
-        ::aps_physical_asset_models::volumetric_container_models
+        ::aps_resources::volumetric_container_models
     );
 }
 pub use aliquoting_procedure_templates_model::*;
@@ -1451,17 +1447,14 @@ pub mod aliquoting_procedures_model {
         ::diesel_builders::prelude::TableModel,
     )]
     /// Recorded execution of a aliquoting template.
-    #[table_model(ancestors(aps_resources::resources, aps_procedures::procedures))]
+    #[table_model(ancestors(aps_resources::resources, aps_resources::procedures))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
             (namespace_id, id),
-            (
-                ::aps_procedures::procedures::namespace_id,
-                ::aps_procedures::procedures::id
-            )
+            (::aps_resources::procedures::namespace_id, ::aps_resources::procedures::id)
         )
     )]
     #[table_model(
@@ -1505,34 +1498,34 @@ pub mod aliquoting_procedures_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
-        #[same_as(aps_procedures::procedures::organization_namespace_id)]
+        #[same_as(aps_resources::procedures::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing the parent resource.
-        #[same_as(aps_procedures::procedures::organization_id)]
+        #[same_as(aps_resources::procedures::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
         /// Namespace of `aliquoting_procedure_template_id`.
-        #[same_as(aps_procedures::procedures::procedure_template_namespace_id)]
+        #[same_as(aps_resources::procedures::procedure_template_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         aliquoting_procedure_template_namespace_id: ::rosetta_uuid::Uuid,
         /// Typed template executed by this procedure.
-        #[same_as(aps_procedures::procedures::procedure_template_id)]
+        #[same_as(aps_resources::procedures::procedure_template_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         aliquoting_procedure_template_id: ::rosetta_uuid::Uuid,
         /// Execution status copied from the parent procedure.
-        #[same_as(aps_procedures::procedures::status_id)]
+        #[same_as(aps_resources::procedures::status_id)]
         #[table_model(database_default)]
         #[infallible]
         status_id: String,
         /// Measured volume l.
         volume_l: Option<f64>,
         /// Archive state inherited from this resource.
-        #[same_as(aps_procedures::procedures::archived)]
+        #[same_as(aps_resources::procedures::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -1599,9 +1592,7 @@ pub mod aliquoting_procedures_model {
             Ok(())
         }
     }
-    impl ::diesel_builders::GetColumn<aps_procedures::procedures::namespace_id>
-        for AliquotingProcedure
-    {
+    impl ::diesel_builders::GetColumn<aps_resources::procedures::namespace_id> for AliquotingProcedure {
         fn get_column_ref(
             &self,
         ) -> &<aliquoting_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
@@ -1609,7 +1600,7 @@ pub mod aliquoting_procedures_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_procedures::procedures::id> for AliquotingProcedure {
+    impl ::diesel_builders::GetColumn<aps_resources::procedures::id> for AliquotingProcedure {
         fn get_column_ref(
             &self,
         ) -> &<aliquoting_procedures::id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -1691,8 +1682,8 @@ pub mod aliquoting_procedures_model {
         T: ::diesel::associations::HasTable<Table = aliquoting_procedures::table>
             + ::diesel_builders::SetColumn<aliquoting_procedures::namespace_id>
             + ::diesel_builders::SetColumn<aliquoting_procedures::id>
-            + ::diesel_builders::SetColumn<::aps_procedures::procedures::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_procedures::procedures::id>
+            + ::diesel_builders::SetColumn<::aps_resources::procedures::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::procedures::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
@@ -1703,11 +1694,11 @@ pub mod aliquoting_procedures_model {
                 key.namespace_id,
             );
             ::diesel_builders::SetColumn::<aliquoting_procedures::id>::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<::aps_procedures::procedures::namespace_id>::set_column(
+            ::diesel_builders::SetColumn::<::aps_resources::procedures::namespace_id>::set_column(
                 self,
                 key.namespace_id,
             );
-            ::diesel_builders::SetColumn::<::aps_procedures::procedures::id>::set_column(
+            ::diesel_builders::SetColumn::<::aps_resources::procedures::id>::set_column(
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
@@ -1753,8 +1744,8 @@ pub mod aliquoting_procedures_model {
         T: ::diesel::associations::HasTable<Table = aliquoting_procedures::table>
             + ::diesel_builders::TrySetColumn<aliquoting_procedures::namespace_id>
             + ::diesel_builders::TrySetColumn<aliquoting_procedures::id>
-            + ::diesel_builders::TrySetColumn<::aps_procedures::procedures::namespace_id>
-            + ::diesel_builders::TrySetColumn<::aps_procedures::procedures::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::procedures::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::procedures::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError: From<
@@ -1765,11 +1756,11 @@ pub mod aliquoting_procedures_model {
         ::validation_errors::ValidationError:
             From<
                 <T as ::diesel_builders::ValidateColumn<
-                    ::aps_procedures::procedures::namespace_id,
+                    ::aps_resources::procedures::namespace_id,
                 >>::Error,
             >,
         ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<::aps_procedures::procedures::id>>::Error>,
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::procedures::id>>::Error>,
         ::validation_errors::ValidationError:
             From<
                 <T as ::diesel_builders::ValidateColumn<
@@ -1792,9 +1783,9 @@ pub mod aliquoting_procedures_model {
                 self, key.id,
             )?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_procedures::procedures::namespace_id,
+                ::aps_resources::procedures::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<::aps_procedures::procedures::id>::try_set_column(
+            ::diesel_builders::TrySetColumn::<::aps_resources::procedures::id>::try_set_column(
                 self, key.id,
             )?;
             ::diesel_builders::TrySetColumn::<
@@ -1806,7 +1797,7 @@ pub mod aliquoting_procedures_model {
             Ok(self)
         }
     }
-    impl From<AliquotingProcedureKey> for ::aps_procedures::ProcedureKey {
+    impl From<AliquotingProcedureKey> for ::aps_resources::ProcedureKey {
         #[inline]
         fn from(key: AliquotingProcedureKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -1957,7 +1948,7 @@ pub mod aliquoting_procedures_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         aliquoting_procedures,
-        ::aps_procedures::procedures
+        ::aps_resources::procedures
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         aliquoting_procedures,
@@ -2778,16 +2769,13 @@ pub mod harvesting_procedures_model {
         ::diesel_builders::prelude::TableModel,
     )]
     /// Recorded execution of a harvesting template.
-    #[table_model(ancestors(aps_resources::resources, aps_procedures::procedures))]
+    #[table_model(ancestors(aps_resources::resources, aps_resources::procedures))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
             (namespace_id, id),
-            (
-                ::aps_procedures::procedures::namespace_id,
-                ::aps_procedures::procedures::id
-            )
+            (::aps_resources::procedures::namespace_id, ::aps_resources::procedures::id)
         )
     )]
     #[table_model(
@@ -2831,32 +2819,32 @@ pub mod harvesting_procedures_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
-        #[same_as(aps_procedures::procedures::organization_namespace_id)]
+        #[same_as(aps_resources::procedures::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing the parent resource.
-        #[same_as(aps_procedures::procedures::organization_id)]
+        #[same_as(aps_resources::procedures::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
         /// Namespace of `harvesting_procedure_template_id`.
-        #[same_as(aps_procedures::procedures::procedure_template_namespace_id)]
+        #[same_as(aps_resources::procedures::procedure_template_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         harvesting_procedure_template_namespace_id: ::rosetta_uuid::Uuid,
         /// Typed template executed by this procedure.
-        #[same_as(aps_procedures::procedures::procedure_template_id)]
+        #[same_as(aps_resources::procedures::procedure_template_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         harvesting_procedure_template_id: ::rosetta_uuid::Uuid,
         /// Execution status copied from the parent procedure.
-        #[same_as(aps_procedures::procedures::status_id)]
+        #[same_as(aps_resources::procedures::status_id)]
         #[table_model(database_default)]
         #[infallible]
         status_id: String,
         /// Archive state inherited from this resource.
-        #[same_as(aps_procedures::procedures::archived)]
+        #[same_as(aps_resources::procedures::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -2866,9 +2854,7 @@ pub mod harvesting_procedures_model {
         #[infallible]
         harvesting_procedure_template_archived: bool,
     }
-    impl ::diesel_builders::GetColumn<aps_procedures::procedures::namespace_id>
-        for HarvestingProcedure
-    {
+    impl ::diesel_builders::GetColumn<aps_resources::procedures::namespace_id> for HarvestingProcedure {
         fn get_column_ref(
             &self,
         ) -> &<harvesting_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
@@ -2876,7 +2862,7 @@ pub mod harvesting_procedures_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_procedures::procedures::id> for HarvestingProcedure {
+    impl ::diesel_builders::GetColumn<aps_resources::procedures::id> for HarvestingProcedure {
         fn get_column_ref(
             &self,
         ) -> &<harvesting_procedures::id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -2958,8 +2944,8 @@ pub mod harvesting_procedures_model {
         T: ::diesel::associations::HasTable<Table = harvesting_procedures::table>
             + ::diesel_builders::SetColumn<harvesting_procedures::namespace_id>
             + ::diesel_builders::SetColumn<harvesting_procedures::id>
-            + ::diesel_builders::SetColumn<::aps_procedures::procedures::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_procedures::procedures::id>
+            + ::diesel_builders::SetColumn<::aps_resources::procedures::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::procedures::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
@@ -2970,11 +2956,11 @@ pub mod harvesting_procedures_model {
                 key.namespace_id,
             );
             ::diesel_builders::SetColumn::<harvesting_procedures::id>::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<::aps_procedures::procedures::namespace_id>::set_column(
+            ::diesel_builders::SetColumn::<::aps_resources::procedures::namespace_id>::set_column(
                 self,
                 key.namespace_id,
             );
-            ::diesel_builders::SetColumn::<::aps_procedures::procedures::id>::set_column(
+            ::diesel_builders::SetColumn::<::aps_resources::procedures::id>::set_column(
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
@@ -3020,8 +3006,8 @@ pub mod harvesting_procedures_model {
         T: ::diesel::associations::HasTable<Table = harvesting_procedures::table>
             + ::diesel_builders::TrySetColumn<harvesting_procedures::namespace_id>
             + ::diesel_builders::TrySetColumn<harvesting_procedures::id>
-            + ::diesel_builders::TrySetColumn<::aps_procedures::procedures::namespace_id>
-            + ::diesel_builders::TrySetColumn<::aps_procedures::procedures::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::procedures::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::procedures::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError: From<
@@ -3032,11 +3018,11 @@ pub mod harvesting_procedures_model {
         ::validation_errors::ValidationError:
             From<
                 <T as ::diesel_builders::ValidateColumn<
-                    ::aps_procedures::procedures::namespace_id,
+                    ::aps_resources::procedures::namespace_id,
                 >>::Error,
             >,
         ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<::aps_procedures::procedures::id>>::Error>,
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::procedures::id>>::Error>,
         ::validation_errors::ValidationError:
             From<
                 <T as ::diesel_builders::ValidateColumn<
@@ -3059,9 +3045,9 @@ pub mod harvesting_procedures_model {
                 self, key.id,
             )?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_procedures::procedures::namespace_id,
+                ::aps_resources::procedures::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<::aps_procedures::procedures::id>::try_set_column(
+            ::diesel_builders::TrySetColumn::<::aps_resources::procedures::id>::try_set_column(
                 self, key.id,
             )?;
             ::diesel_builders::TrySetColumn::<
@@ -3073,7 +3059,7 @@ pub mod harvesting_procedures_model {
             Ok(self)
         }
     }
-    impl From<HarvestingProcedureKey> for ::aps_procedures::ProcedureKey {
+    impl From<HarvestingProcedureKey> for ::aps_resources::ProcedureKey {
         #[inline]
         fn from(key: HarvestingProcedureKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -3218,7 +3204,7 @@ pub mod harvesting_procedures_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         harvesting_procedures,
-        ::aps_procedures::procedures
+        ::aps_resources::procedures
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         harvesting_procedures,
@@ -3247,7 +3233,7 @@ pub mod packaging_models_model {
     #[table_model(ancestors(
         aps_resources::resources,
         aps_resources::asset_models,
-        aps_physical_asset_models::physical_asset_models
+        aps_resources::physical_asset_models
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
@@ -3255,8 +3241,8 @@ pub mod packaging_models_model {
         foreign_key(
             (namespace_id, id),
             (
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-                ::aps_physical_asset_models::physical_asset_models::id
+                ::aps_resources::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::id
             )
         )
     )]
@@ -3275,17 +3261,17 @@ pub mod packaging_models_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
-        #[same_as(aps_physical_asset_models::physical_asset_models::organization_namespace_id)]
+        #[same_as(aps_resources::physical_asset_models::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing this resource.
-        #[same_as(aps_physical_asset_models::physical_asset_models::organization_id)]
+        #[same_as(aps_resources::physical_asset_models::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
-        #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
+        #[same_as(aps_resources::physical_asset_models::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -3310,8 +3296,7 @@ pub mod packaging_models_model {
             &self.id
         }
     }
-    impl
-        ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::namespace_id>
+    impl ::diesel_builders::GetColumn<aps_resources::physical_asset_models::namespace_id>
         for PackagingModel
     {
         fn get_column_ref(
@@ -3321,9 +3306,7 @@ pub mod packaging_models_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::id>
-        for PackagingModel
-    {
+    impl ::diesel_builders::GetColumn<aps_resources::physical_asset_models::id> for PackagingModel {
         fn get_column_ref(
             &self,
         ) -> &<packaging_models::id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -3392,9 +3375,8 @@ pub mod packaging_models_model {
             + ::diesel_builders::SetColumn<packaging_models::id>
             + ::diesel_builders::SetColumn<::aps_resources::asset_models::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::asset_models::id>
-            + ::diesel_builders::SetColumn<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-            > + ::diesel_builders::SetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
@@ -3413,11 +3395,11 @@ pub mod packaging_models_model {
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::namespace_id,
             >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::physical_asset_models::id>::set_column(
+                self, key.id,
+            );
             ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
                 self,
                 key.namespace_id,
@@ -3463,9 +3445,8 @@ pub mod packaging_models_model {
             + ::diesel_builders::TrySetColumn<packaging_models::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::id>
-            + ::diesel_builders::TrySetColumn<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-            > + ::diesel_builders::TrySetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError:
@@ -3483,14 +3464,15 @@ pub mod packaging_models_model {
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::namespace_id,
             >>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_physical_asset_models::physical_asset_models::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::physical_asset_models::id,
+                >>::Error,
+            >,
         ::validation_errors::ValidationError:
             From<
                 <T as ::diesel_builders::ValidateColumn<
@@ -3517,10 +3499,10 @@ pub mod packaging_models_model {
                 self, key.id,
             )?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::id,
+                ::aps_resources::physical_asset_models::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
@@ -3537,7 +3519,7 @@ pub mod packaging_models_model {
             Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
-    impl From<PackagingModelKey> for ::aps_physical_asset_models::PhysicalAssetModelKey {
+    impl From<PackagingModelKey> for ::aps_resources::PhysicalAssetModelKey {
         #[inline]
         fn from(key: PackagingModelKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -3606,7 +3588,7 @@ pub mod packaging_models_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         packaging_models,
-        ::aps_physical_asset_models::physical_asset_models
+        ::aps_resources::physical_asset_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(packaging_models, ::aps_resources::resources);
 }
@@ -4322,16 +4304,13 @@ pub mod packaging_procedures_model {
         ::diesel_builders::prelude::TableModel,
     )]
     /// Recorded execution of a packaging template.
-    #[table_model(ancestors(aps_resources::resources, aps_procedures::procedures))]
+    #[table_model(ancestors(aps_resources::resources, aps_resources::procedures))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
             (namespace_id, id),
-            (
-                ::aps_procedures::procedures::namespace_id,
-                ::aps_procedures::procedures::id
-            )
+            (::aps_resources::procedures::namespace_id, ::aps_resources::procedures::id)
         )
     )]
     #[table_model(
@@ -4372,32 +4351,32 @@ pub mod packaging_procedures_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
-        #[same_as(aps_procedures::procedures::organization_namespace_id)]
+        #[same_as(aps_resources::procedures::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing the parent resource.
-        #[same_as(aps_procedures::procedures::organization_id)]
+        #[same_as(aps_resources::procedures::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
         /// Namespace of `packaging_procedure_template_id`.
-        #[same_as(aps_procedures::procedures::procedure_template_namespace_id)]
+        #[same_as(aps_resources::procedures::procedure_template_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         packaging_procedure_template_namespace_id: ::rosetta_uuid::Uuid,
         /// Typed template executed by this procedure.
-        #[same_as(aps_procedures::procedures::procedure_template_id)]
+        #[same_as(aps_resources::procedures::procedure_template_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         packaging_procedure_template_id: ::rosetta_uuid::Uuid,
         /// Execution status copied from the parent procedure.
-        #[same_as(aps_procedures::procedures::status_id)]
+        #[same_as(aps_resources::procedures::status_id)]
         #[table_model(database_default)]
         #[infallible]
         status_id: String,
         /// Archive state inherited from this resource.
-        #[same_as(aps_procedures::procedures::archived)]
+        #[same_as(aps_resources::procedures::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -4406,7 +4385,7 @@ pub mod packaging_procedures_model {
         #[infallible]
         packaging_procedure_template_archived: bool,
     }
-    impl ::diesel_builders::GetColumn<aps_procedures::procedures::namespace_id> for PackagingProcedure {
+    impl ::diesel_builders::GetColumn<aps_resources::procedures::namespace_id> for PackagingProcedure {
         fn get_column_ref(
             &self,
         ) -> &<packaging_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
@@ -4414,7 +4393,7 @@ pub mod packaging_procedures_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_procedures::procedures::id> for PackagingProcedure {
+    impl ::diesel_builders::GetColumn<aps_resources::procedures::id> for PackagingProcedure {
         fn get_column_ref(
             &self,
         ) -> &<packaging_procedures::id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -4496,8 +4475,8 @@ pub mod packaging_procedures_model {
         T: ::diesel::associations::HasTable<Table = packaging_procedures::table>
             + ::diesel_builders::SetColumn<packaging_procedures::namespace_id>
             + ::diesel_builders::SetColumn<packaging_procedures::id>
-            + ::diesel_builders::SetColumn<::aps_procedures::procedures::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_procedures::procedures::id>
+            + ::diesel_builders::SetColumn<::aps_resources::procedures::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::procedures::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
@@ -4508,11 +4487,11 @@ pub mod packaging_procedures_model {
                 key.namespace_id,
             );
             ::diesel_builders::SetColumn::<packaging_procedures::id>::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<::aps_procedures::procedures::namespace_id>::set_column(
+            ::diesel_builders::SetColumn::<::aps_resources::procedures::namespace_id>::set_column(
                 self,
                 key.namespace_id,
             );
-            ::diesel_builders::SetColumn::<::aps_procedures::procedures::id>::set_column(
+            ::diesel_builders::SetColumn::<::aps_resources::procedures::id>::set_column(
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
@@ -4558,8 +4537,8 @@ pub mod packaging_procedures_model {
         T: ::diesel::associations::HasTable<Table = packaging_procedures::table>
             + ::diesel_builders::TrySetColumn<packaging_procedures::namespace_id>
             + ::diesel_builders::TrySetColumn<packaging_procedures::id>
-            + ::diesel_builders::TrySetColumn<::aps_procedures::procedures::namespace_id>
-            + ::diesel_builders::TrySetColumn<::aps_procedures::procedures::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::procedures::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::procedures::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError: From<
@@ -4570,11 +4549,11 @@ pub mod packaging_procedures_model {
         ::validation_errors::ValidationError:
             From<
                 <T as ::diesel_builders::ValidateColumn<
-                    ::aps_procedures::procedures::namespace_id,
+                    ::aps_resources::procedures::namespace_id,
                 >>::Error,
             >,
         ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<::aps_procedures::procedures::id>>::Error>,
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::procedures::id>>::Error>,
         ::validation_errors::ValidationError:
             From<
                 <T as ::diesel_builders::ValidateColumn<
@@ -4597,9 +4576,9 @@ pub mod packaging_procedures_model {
                 self, key.id,
             )?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_procedures::procedures::namespace_id,
+                ::aps_resources::procedures::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<::aps_procedures::procedures::id>::try_set_column(
+            ::diesel_builders::TrySetColumn::<::aps_resources::procedures::id>::try_set_column(
                 self, key.id,
             )?;
             ::diesel_builders::TrySetColumn::<
@@ -4611,7 +4590,7 @@ pub mod packaging_procedures_model {
             Ok(self)
         }
     }
-    impl From<PackagingProcedureKey> for ::aps_procedures::ProcedureKey {
+    impl From<PackagingProcedureKey> for ::aps_resources::ProcedureKey {
         #[inline]
         fn from(key: PackagingProcedureKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -4756,7 +4735,7 @@ pub mod packaging_procedures_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         packaging_procedures,
-        ::aps_procedures::procedures
+        ::aps_resources::procedures
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         packaging_procedures,
@@ -4813,8 +4792,8 @@ pub mod pouring_procedure_templates_model {
         foreign_key(
             (poured_from_model_namespace_id, poured_from_model_id),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id
             )
         )
     )]
@@ -4822,8 +4801,8 @@ pub mod pouring_procedure_templates_model {
         foreign_key(
             (poured_into_model_namespace_id, poured_into_model_id),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id
             )
         )
     )]
@@ -5012,9 +4991,9 @@ pub mod pouring_procedure_templates_model {
                 poured_from_model_archived
             ),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id,
-                ::aps_physical_asset_models::volumetric_container_models::archived
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id,
+                ::aps_resources::volumetric_container_models::archived
             )
         )
     )]
@@ -5026,9 +5005,9 @@ pub mod pouring_procedure_templates_model {
                 poured_into_model_archived
             ),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id,
-                ::aps_physical_asset_models::volumetric_container_models::archived
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id,
+                ::aps_resources::volumetric_container_models::archived
             )
         )
     )]
@@ -5392,10 +5371,8 @@ pub mod pouring_procedure_templates_model {
         /// volumetric_container_models (namespace_id, id)` references.
         #[inline]
         #[must_use]
-        pub fn poured_from_model_key(
-            &self,
-        ) -> ::aps_physical_asset_models::VolumetricContainerModelKey {
-            ::aps_physical_asset_models::VolumetricContainerModelKey {
+        pub fn poured_from_model_key(&self) -> ::aps_resources::VolumetricContainerModelKey {
+            ::aps_resources::VolumetricContainerModelKey {
                 namespace_id: self.poured_from_model_namespace_id,
                 id: self.poured_from_model_id,
             }
@@ -5406,10 +5383,8 @@ pub mod pouring_procedure_templates_model {
         /// volumetric_container_models (namespace_id, id)` references.
         #[inline]
         #[must_use]
-        pub fn poured_into_model_key(
-            &self,
-        ) -> ::aps_physical_asset_models::VolumetricContainerModelKey {
-            ::aps_physical_asset_models::VolumetricContainerModelKey {
+        pub fn poured_into_model_key(&self) -> ::aps_resources::VolumetricContainerModelKey {
+            ::aps_resources::VolumetricContainerModelKey {
                 namespace_id: self.poured_into_model_namespace_id,
                 id: self.poured_into_model_id,
             }
@@ -5821,7 +5796,7 @@ pub mod pouring_procedure_templates_model {
         /// `key`.
         fn poured_from_model_key_ref(
             &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> &mut Self;
         /// Sets `poured_from_model_namespace_id`, `poured_from_model_id` from
         /// `key`.
@@ -5829,7 +5804,7 @@ pub mod pouring_procedure_templates_model {
         #[must_use]
         fn poured_from_model_key(
             mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> Self {
             self.poured_from_model_key_ref(key);
             self
@@ -5844,7 +5819,7 @@ pub mod pouring_procedure_templates_model {
         #[inline]
         fn poured_from_model_key_ref(
             &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> &mut Self {
             ::diesel_builders::SetColumn::<
                 pouring_procedure_templates::poured_from_model_namespace_id,
@@ -5868,7 +5843,7 @@ pub mod pouring_procedure_templates_model {
         /// rejected.
         fn try_poured_from_model_key_ref(
             &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
         /// Checks and sets `poured_from_model_namespace_id`,
         /// `poured_from_model_id` from `key`.
@@ -5880,7 +5855,7 @@ pub mod pouring_procedure_templates_model {
         #[inline]
         fn try_poured_from_model_key(
             mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> Result<Self, ::validation_errors::ValidationError> {
             self.try_poured_from_model_key_ref(key)?;
             Ok(self)
@@ -5905,7 +5880,7 @@ pub mod pouring_procedure_templates_model {
         #[inline]
         fn try_poured_from_model_key_ref(
             &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError> {
             ::diesel_builders::TrySetColumn::<
                 pouring_procedure_templates::poured_from_model_namespace_id,
@@ -5923,7 +5898,7 @@ pub mod pouring_procedure_templates_model {
         /// `key`.
         fn poured_into_model_key_ref(
             &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> &mut Self;
         /// Sets `poured_into_model_namespace_id`, `poured_into_model_id` from
         /// `key`.
@@ -5931,7 +5906,7 @@ pub mod pouring_procedure_templates_model {
         #[must_use]
         fn poured_into_model_key(
             mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> Self {
             self.poured_into_model_key_ref(key);
             self
@@ -5946,7 +5921,7 @@ pub mod pouring_procedure_templates_model {
         #[inline]
         fn poured_into_model_key_ref(
             &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> &mut Self {
             ::diesel_builders::SetColumn::<
                 pouring_procedure_templates::poured_into_model_namespace_id,
@@ -5970,7 +5945,7 @@ pub mod pouring_procedure_templates_model {
         /// rejected.
         fn try_poured_into_model_key_ref(
             &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
         /// Checks and sets `poured_into_model_namespace_id`,
         /// `poured_into_model_id` from `key`.
@@ -5982,7 +5957,7 @@ pub mod pouring_procedure_templates_model {
         #[inline]
         fn try_poured_into_model_key(
             mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> Result<Self, ::validation_errors::ValidationError> {
             self.try_poured_into_model_key_ref(key)?;
             Ok(self)
@@ -6007,7 +5982,7 @@ pub mod pouring_procedure_templates_model {
         #[inline]
         fn try_poured_into_model_key_ref(
             &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError> {
             ::diesel_builders::TrySetColumn::<
                 pouring_procedure_templates::poured_into_model_namespace_id,
@@ -6208,7 +6183,7 @@ pub mod pouring_procedure_templates_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         pouring_procedure_templates,
-        ::aps_physical_asset_models::volumetric_container_models
+        ::aps_resources::volumetric_container_models
     );
 }
 pub use pouring_procedure_templates_model::*;
@@ -6226,17 +6201,14 @@ pub mod pouring_procedures_model {
         ::diesel_builders::prelude::TableModel,
     )]
     /// Recorded execution of a pouring template.
-    #[table_model(ancestors(aps_resources::resources, aps_procedures::procedures))]
+    #[table_model(ancestors(aps_resources::resources, aps_resources::procedures))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
             (namespace_id, id),
-            (
-                ::aps_procedures::procedures::namespace_id,
-                ::aps_procedures::procedures::id
-            )
+            (::aps_resources::procedures::namespace_id, ::aps_resources::procedures::id)
         )
     )]
     #[table_model(
@@ -6277,34 +6249,34 @@ pub mod pouring_procedures_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
-        #[same_as(aps_procedures::procedures::organization_namespace_id)]
+        #[same_as(aps_resources::procedures::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing the parent resource.
-        #[same_as(aps_procedures::procedures::organization_id)]
+        #[same_as(aps_resources::procedures::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
         /// Namespace of `pouring_procedure_template_id`.
-        #[same_as(aps_procedures::procedures::procedure_template_namespace_id)]
+        #[same_as(aps_resources::procedures::procedure_template_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         pouring_procedure_template_namespace_id: ::rosetta_uuid::Uuid,
         /// Typed template executed by this procedure.
-        #[same_as(aps_procedures::procedures::procedure_template_id)]
+        #[same_as(aps_resources::procedures::procedure_template_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         pouring_procedure_template_id: ::rosetta_uuid::Uuid,
         /// Execution status copied from the parent procedure.
-        #[same_as(aps_procedures::procedures::status_id)]
+        #[same_as(aps_resources::procedures::status_id)]
         #[table_model(database_default)]
         #[infallible]
         status_id: String,
         /// Measured volume l.
         volume_l: Option<f64>,
         /// Archive state inherited from this resource.
-        #[same_as(aps_procedures::procedures::archived)]
+        #[same_as(aps_resources::procedures::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -6366,7 +6338,7 @@ pub mod pouring_procedures_model {
             Ok(())
         }
     }
-    impl ::diesel_builders::GetColumn<aps_procedures::procedures::namespace_id> for PouringProcedure {
+    impl ::diesel_builders::GetColumn<aps_resources::procedures::namespace_id> for PouringProcedure {
         fn get_column_ref(
             &self,
         ) -> &<pouring_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
@@ -6374,7 +6346,7 @@ pub mod pouring_procedures_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_procedures::procedures::id> for PouringProcedure {
+    impl ::diesel_builders::GetColumn<aps_resources::procedures::id> for PouringProcedure {
         fn get_column_ref(
             &self,
         ) -> &<pouring_procedures::id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -6456,8 +6428,8 @@ pub mod pouring_procedures_model {
         T: ::diesel::associations::HasTable<Table = pouring_procedures::table>
             + ::diesel_builders::SetColumn<pouring_procedures::namespace_id>
             + ::diesel_builders::SetColumn<pouring_procedures::id>
-            + ::diesel_builders::SetColumn<::aps_procedures::procedures::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_procedures::procedures::id>
+            + ::diesel_builders::SetColumn<::aps_resources::procedures::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::procedures::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
@@ -6468,11 +6440,11 @@ pub mod pouring_procedures_model {
                 key.namespace_id,
             );
             ::diesel_builders::SetColumn::<pouring_procedures::id>::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<::aps_procedures::procedures::namespace_id>::set_column(
+            ::diesel_builders::SetColumn::<::aps_resources::procedures::namespace_id>::set_column(
                 self,
                 key.namespace_id,
             );
-            ::diesel_builders::SetColumn::<::aps_procedures::procedures::id>::set_column(
+            ::diesel_builders::SetColumn::<::aps_resources::procedures::id>::set_column(
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
@@ -6518,8 +6490,8 @@ pub mod pouring_procedures_model {
         T: ::diesel::associations::HasTable<Table = pouring_procedures::table>
             + ::diesel_builders::TrySetColumn<pouring_procedures::namespace_id>
             + ::diesel_builders::TrySetColumn<pouring_procedures::id>
-            + ::diesel_builders::TrySetColumn<::aps_procedures::procedures::namespace_id>
-            + ::diesel_builders::TrySetColumn<::aps_procedures::procedures::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::procedures::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::procedures::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError:
@@ -6529,11 +6501,11 @@ pub mod pouring_procedures_model {
         ::validation_errors::ValidationError:
             From<
                 <T as ::diesel_builders::ValidateColumn<
-                    ::aps_procedures::procedures::namespace_id,
+                    ::aps_resources::procedures::namespace_id,
                 >>::Error,
             >,
         ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<::aps_procedures::procedures::id>>::Error>,
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::procedures::id>>::Error>,
         ::validation_errors::ValidationError:
             From<
                 <T as ::diesel_builders::ValidateColumn<
@@ -6556,9 +6528,9 @@ pub mod pouring_procedures_model {
                 self, key.id,
             )?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_procedures::procedures::namespace_id,
+                ::aps_resources::procedures::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<::aps_procedures::procedures::id>::try_set_column(
+            ::diesel_builders::TrySetColumn::<::aps_resources::procedures::id>::try_set_column(
                 self, key.id,
             )?;
             ::diesel_builders::TrySetColumn::<
@@ -6570,7 +6542,7 @@ pub mod pouring_procedures_model {
             Ok(self)
         }
     }
-    impl From<PouringProcedureKey> for ::aps_procedures::ProcedureKey {
+    impl From<PouringProcedureKey> for ::aps_resources::ProcedureKey {
         #[inline]
         fn from(key: PouringProcedureKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -6721,7 +6693,7 @@ pub mod pouring_procedures_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         pouring_procedures,
-        ::aps_procedures::procedures
+        ::aps_resources::procedures
     );
     ::diesel::allow_tables_to_appear_in_same_query!(pouring_procedures, ::aps_resources::resources);
 }
@@ -6747,7 +6719,7 @@ pub mod sample_models_model {
     #[table_model(ancestors(
         aps_resources::resources,
         aps_resources::asset_models,
-        aps_physical_asset_models::physical_asset_models
+        aps_resources::physical_asset_models
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
@@ -6755,8 +6727,8 @@ pub mod sample_models_model {
         foreign_key(
             (namespace_id, id),
             (
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-                ::aps_physical_asset_models::physical_asset_models::id
+                ::aps_resources::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::id
             )
         )
     )]
@@ -6798,12 +6770,12 @@ pub mod sample_models_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
-        #[same_as(aps_physical_asset_models::physical_asset_models::organization_namespace_id)]
+        #[same_as(aps_resources::physical_asset_models::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing this resource.
-        #[same_as(aps_physical_asset_models::physical_asset_models::organization_id)]
+        #[same_as(aps_resources::physical_asset_models::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
@@ -6817,7 +6789,7 @@ pub mod sample_models_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         sample_source_model_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
-        #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
+        #[same_as(aps_resources::physical_asset_models::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -6851,8 +6823,7 @@ pub mod sample_models_model {
             &self.id
         }
     }
-    impl
-        ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::namespace_id>
+    impl ::diesel_builders::GetColumn<aps_resources::physical_asset_models::namespace_id>
         for SampleModel
     {
         fn get_column_ref(
@@ -6861,9 +6832,7 @@ pub mod sample_models_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::id>
-        for SampleModel
-    {
+    impl ::diesel_builders::GetColumn<aps_resources::physical_asset_models::id> for SampleModel {
         fn get_column_ref(
             &self,
         ) -> &<sample_models::id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -6943,9 +6912,8 @@ pub mod sample_models_model {
             + ::diesel_builders::SetColumn<sample_models::id>
             + ::diesel_builders::SetColumn<::aps_resources::asset_models::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::asset_models::id>
-            + ::diesel_builders::SetColumn<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-            > + ::diesel_builders::SetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
@@ -6964,11 +6932,11 @@ pub mod sample_models_model {
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::namespace_id,
             >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::physical_asset_models::id>::set_column(
+                self, key.id,
+            );
             ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
                 self,
                 key.namespace_id,
@@ -7014,9 +6982,8 @@ pub mod sample_models_model {
             + ::diesel_builders::TrySetColumn<sample_models::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::id>
-            + ::diesel_builders::TrySetColumn<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-            > + ::diesel_builders::TrySetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError:
@@ -7034,14 +7001,15 @@ pub mod sample_models_model {
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::namespace_id,
             >>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_physical_asset_models::physical_asset_models::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::physical_asset_models::id,
+                >>::Error,
+            >,
         ::validation_errors::ValidationError:
             From<
                 <T as ::diesel_builders::ValidateColumn<
@@ -7068,10 +7036,10 @@ pub mod sample_models_model {
                 self, key.id,
             )?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::id,
+                ::aps_resources::physical_asset_models::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
@@ -7088,7 +7056,7 @@ pub mod sample_models_model {
             Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
-    impl From<SampleModelKey> for ::aps_physical_asset_models::PhysicalAssetModelKey {
+    impl From<SampleModelKey> for ::aps_resources::PhysicalAssetModelKey {
         #[inline]
         fn from(key: SampleModelKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -7266,7 +7234,7 @@ pub mod sample_models_model {
     ::diesel::allow_tables_to_appear_in_same_query!(sample_models, ::aps_resources::asset_models);
     ::diesel::allow_tables_to_appear_in_same_query!(
         sample_models,
-        ::aps_physical_asset_models::physical_asset_models
+        ::aps_resources::physical_asset_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(sample_models, ::aps_resources::resources);
     ::diesel::allow_tables_to_appear_in_same_query!(
@@ -7296,7 +7264,7 @@ pub mod sample_source_models_model {
     #[table_model(ancestors(
         aps_resources::resources,
         aps_resources::asset_models,
-        aps_physical_asset_models::physical_asset_models
+        aps_resources::physical_asset_models
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
@@ -7304,8 +7272,8 @@ pub mod sample_source_models_model {
         foreign_key(
             (namespace_id, id),
             (
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-                ::aps_physical_asset_models::physical_asset_models::id
+                ::aps_resources::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::id
             )
         )
     )]
@@ -7324,17 +7292,17 @@ pub mod sample_source_models_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
-        #[same_as(aps_physical_asset_models::physical_asset_models::organization_namespace_id)]
+        #[same_as(aps_resources::physical_asset_models::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing this resource.
-        #[same_as(aps_physical_asset_models::physical_asset_models::organization_id)]
+        #[same_as(aps_resources::physical_asset_models::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
-        #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
+        #[same_as(aps_resources::physical_asset_models::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -7359,8 +7327,7 @@ pub mod sample_source_models_model {
             &self.id
         }
     }
-    impl
-        ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::namespace_id>
+    impl ::diesel_builders::GetColumn<aps_resources::physical_asset_models::namespace_id>
         for SampleSourceModel
     {
         fn get_column_ref(
@@ -7370,9 +7337,7 @@ pub mod sample_source_models_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::id>
-        for SampleSourceModel
-    {
+    impl ::diesel_builders::GetColumn<aps_resources::physical_asset_models::id> for SampleSourceModel {
         fn get_column_ref(
             &self,
         ) -> &<sample_source_models::id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -7441,9 +7406,8 @@ pub mod sample_source_models_model {
             + ::diesel_builders::SetColumn<sample_source_models::id>
             + ::diesel_builders::SetColumn<::aps_resources::asset_models::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::asset_models::id>
-            + ::diesel_builders::SetColumn<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-            > + ::diesel_builders::SetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
@@ -7462,11 +7426,11 @@ pub mod sample_source_models_model {
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::namespace_id,
             >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::physical_asset_models::id>::set_column(
+                self, key.id,
+            );
             ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
                 self,
                 key.namespace_id,
@@ -7512,9 +7476,8 @@ pub mod sample_source_models_model {
             + ::diesel_builders::TrySetColumn<sample_source_models::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::id>
-            + ::diesel_builders::TrySetColumn<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-            > + ::diesel_builders::TrySetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError: From<
@@ -7533,14 +7496,15 @@ pub mod sample_source_models_model {
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::namespace_id,
             >>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_physical_asset_models::physical_asset_models::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::physical_asset_models::id,
+                >>::Error,
+            >,
         ::validation_errors::ValidationError:
             From<
                 <T as ::diesel_builders::ValidateColumn<
@@ -7569,10 +7533,10 @@ pub mod sample_source_models_model {
                 self, key.id,
             )?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::id,
+                ::aps_resources::physical_asset_models::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
@@ -7589,7 +7553,7 @@ pub mod sample_source_models_model {
             Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
-    impl From<SampleSourceModelKey> for ::aps_physical_asset_models::PhysicalAssetModelKey {
+    impl From<SampleSourceModelKey> for ::aps_resources::PhysicalAssetModelKey {
         #[inline]
         fn from(key: SampleSourceModelKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -7658,7 +7622,7 @@ pub mod sample_source_models_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         sample_source_models,
-        ::aps_physical_asset_models::physical_asset_models
+        ::aps_resources::physical_asset_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         sample_source_models,
@@ -8678,8 +8642,8 @@ pub mod supernatant_procedure_templates_model {
         foreign_key(
             (stratified_source_model_namespace_id, stratified_source_model_id),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id
             )
         )
     )]
@@ -8690,8 +8654,8 @@ pub mod supernatant_procedure_templates_model {
                 supernatant_destination_model_id
             ),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id
             )
         )
     )]
@@ -8875,9 +8839,9 @@ pub mod supernatant_procedure_templates_model {
                 stratified_source_model_archived
             ),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id,
-                ::aps_physical_asset_models::volumetric_container_models::archived
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id,
+                ::aps_resources::volumetric_container_models::archived
             )
         )
     )]
@@ -8889,9 +8853,9 @@ pub mod supernatant_procedure_templates_model {
                 supernatant_destination_model_archived
             ),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id,
-                ::aps_physical_asset_models::volumetric_container_models::archived
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id,
+                ::aps_resources::volumetric_container_models::archived
             )
         )
     )]
@@ -9257,10 +9221,8 @@ pub mod supernatant_procedure_templates_model {
         /// references.
         #[inline]
         #[must_use]
-        pub fn stratified_source_model_key(
-            &self,
-        ) -> ::aps_physical_asset_models::VolumetricContainerModelKey {
-            ::aps_physical_asset_models::VolumetricContainerModelKey {
+        pub fn stratified_source_model_key(&self) -> ::aps_resources::VolumetricContainerModelKey {
+            ::aps_resources::VolumetricContainerModelKey {
                 namespace_id: self.stratified_source_model_namespace_id,
                 id: self.stratified_source_model_id,
             }
@@ -9274,8 +9236,8 @@ pub mod supernatant_procedure_templates_model {
         #[must_use]
         pub fn supernatant_destination_model_key(
             &self,
-        ) -> ::aps_physical_asset_models::VolumetricContainerModelKey {
-            ::aps_physical_asset_models::VolumetricContainerModelKey {
+        ) -> ::aps_resources::VolumetricContainerModelKey {
+            ::aps_resources::VolumetricContainerModelKey {
                 namespace_id: self.supernatant_destination_model_namespace_id,
                 id: self.supernatant_destination_model_id,
             }
@@ -9599,7 +9561,7 @@ pub mod supernatant_procedure_templates_model {
         /// `stratified_source_model_id` from `key`.
         fn stratified_source_model_key_ref(
             &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> &mut Self;
         /// Sets `stratified_source_model_namespace_id`,
         /// `stratified_source_model_id` from `key`.
@@ -9607,7 +9569,7 @@ pub mod supernatant_procedure_templates_model {
         #[must_use]
         fn stratified_source_model_key(
             mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> Self {
             self.stratified_source_model_key_ref(key);
             self
@@ -9624,7 +9586,7 @@ pub mod supernatant_procedure_templates_model {
         #[inline]
         fn stratified_source_model_key_ref(
             &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> &mut Self {
             ::diesel_builders::SetColumn::<
                 supernatant_procedure_templates::stratified_source_model_namespace_id,
@@ -9648,7 +9610,7 @@ pub mod supernatant_procedure_templates_model {
         /// rejected.
         fn try_stratified_source_model_key_ref(
             &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
         /// Checks and sets `stratified_source_model_namespace_id`,
         /// `stratified_source_model_id` from `key`.
@@ -9660,7 +9622,7 @@ pub mod supernatant_procedure_templates_model {
         #[inline]
         fn try_stratified_source_model_key(
             mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> Result<Self, ::validation_errors::ValidationError> {
             self.try_stratified_source_model_key_ref(key)?;
             Ok(self)
@@ -9687,7 +9649,7 @@ pub mod supernatant_procedure_templates_model {
         #[inline]
         fn try_stratified_source_model_key_ref(
             &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError> {
             ::diesel_builders::TrySetColumn::<
                 supernatant_procedure_templates::stratified_source_model_namespace_id,
@@ -9706,7 +9668,7 @@ pub mod supernatant_procedure_templates_model {
         /// `supernatant_destination_model_id` from `key`.
         fn supernatant_destination_model_key_ref(
             &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> &mut Self;
         /// Sets `supernatant_destination_model_namespace_id`,
         /// `supernatant_destination_model_id` from `key`.
@@ -9714,7 +9676,7 @@ pub mod supernatant_procedure_templates_model {
         #[must_use]
         fn supernatant_destination_model_key(
             mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> Self {
             self.supernatant_destination_model_key_ref(key);
             self
@@ -9731,7 +9693,7 @@ pub mod supernatant_procedure_templates_model {
         #[inline]
         fn supernatant_destination_model_key_ref(
             &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> &mut Self {
             ::diesel_builders::SetColumn::<
                 supernatant_procedure_templates::supernatant_destination_model_namespace_id,
@@ -9755,7 +9717,7 @@ pub mod supernatant_procedure_templates_model {
         /// rejected.
         fn try_supernatant_destination_model_key_ref(
             &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
         /// Checks and sets `supernatant_destination_model_namespace_id`,
         /// `supernatant_destination_model_id` from `key`.
@@ -9767,7 +9729,7 @@ pub mod supernatant_procedure_templates_model {
         #[inline]
         fn try_supernatant_destination_model_key(
             mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> Result<Self, ::validation_errors::ValidationError> {
             self.try_supernatant_destination_model_key_ref(key)?;
             Ok(self)
@@ -9794,7 +9756,7 @@ pub mod supernatant_procedure_templates_model {
         #[inline]
         fn try_supernatant_destination_model_key_ref(
             &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
+            key: ::aps_resources::VolumetricContainerModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError> {
             ::diesel_builders::TrySetColumn::<
                 supernatant_procedure_templates::supernatant_destination_model_namespace_id,
@@ -10099,7 +10061,7 @@ pub mod supernatant_procedure_templates_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         supernatant_procedure_templates,
-        ::aps_physical_asset_models::volumetric_container_models
+        ::aps_resources::volumetric_container_models
     );
 }
 pub use supernatant_procedure_templates_model::*;
@@ -10117,17 +10079,14 @@ pub mod supernatant_procedures_model {
         ::diesel_builders::prelude::TableModel,
     )]
     /// Recorded execution of a supernatant template.
-    #[table_model(ancestors(aps_resources::resources, aps_procedures::procedures))]
+    #[table_model(ancestors(aps_resources::resources, aps_resources::procedures))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
             (namespace_id, id),
-            (
-                ::aps_procedures::procedures::namespace_id,
-                ::aps_procedures::procedures::id
-            )
+            (::aps_resources::procedures::namespace_id, ::aps_resources::procedures::id)
         )
     )]
     #[table_model(
@@ -10171,34 +10130,34 @@ pub mod supernatant_procedures_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
-        #[same_as(aps_procedures::procedures::organization_namespace_id)]
+        #[same_as(aps_resources::procedures::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing the parent resource.
-        #[same_as(aps_procedures::procedures::organization_id)]
+        #[same_as(aps_resources::procedures::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
         /// Namespace of `supernatant_procedure_template_id`.
-        #[same_as(aps_procedures::procedures::procedure_template_namespace_id)]
+        #[same_as(aps_resources::procedures::procedure_template_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         supernatant_procedure_template_namespace_id: ::rosetta_uuid::Uuid,
         /// Typed template executed by this procedure.
-        #[same_as(aps_procedures::procedures::procedure_template_id)]
+        #[same_as(aps_resources::procedures::procedure_template_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         supernatant_procedure_template_id: ::rosetta_uuid::Uuid,
         /// Execution status copied from the parent procedure.
-        #[same_as(aps_procedures::procedures::status_id)]
+        #[same_as(aps_resources::procedures::status_id)]
         #[table_model(database_default)]
         #[infallible]
         status_id: String,
         /// Measured volume l.
         volume_l: Option<f64>,
         /// Archive state inherited from this resource.
-        #[same_as(aps_procedures::procedures::archived)]
+        #[same_as(aps_resources::procedures::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -10265,7 +10224,7 @@ pub mod supernatant_procedures_model {
             Ok(())
         }
     }
-    impl ::diesel_builders::GetColumn<aps_procedures::procedures::namespace_id>
+    impl ::diesel_builders::GetColumn<aps_resources::procedures::namespace_id>
         for SupernatantProcedure
     {
         fn get_column_ref(
@@ -10275,7 +10234,7 @@ pub mod supernatant_procedures_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_procedures::procedures::id> for SupernatantProcedure {
+    impl ::diesel_builders::GetColumn<aps_resources::procedures::id> for SupernatantProcedure {
         fn get_column_ref(
             &self,
         ) -> &<supernatant_procedures::id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -10357,8 +10316,8 @@ pub mod supernatant_procedures_model {
         T: ::diesel::associations::HasTable<Table = supernatant_procedures::table>
             + ::diesel_builders::SetColumn<supernatant_procedures::namespace_id>
             + ::diesel_builders::SetColumn<supernatant_procedures::id>
-            + ::diesel_builders::SetColumn<::aps_procedures::procedures::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_procedures::procedures::id>
+            + ::diesel_builders::SetColumn<::aps_resources::procedures::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::procedures::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
@@ -10369,11 +10328,11 @@ pub mod supernatant_procedures_model {
                 key.namespace_id,
             );
             ::diesel_builders::SetColumn::<supernatant_procedures::id>::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<::aps_procedures::procedures::namespace_id>::set_column(
+            ::diesel_builders::SetColumn::<::aps_resources::procedures::namespace_id>::set_column(
                 self,
                 key.namespace_id,
             );
-            ::diesel_builders::SetColumn::<::aps_procedures::procedures::id>::set_column(
+            ::diesel_builders::SetColumn::<::aps_resources::procedures::id>::set_column(
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
@@ -10419,8 +10378,8 @@ pub mod supernatant_procedures_model {
         T: ::diesel::associations::HasTable<Table = supernatant_procedures::table>
             + ::diesel_builders::TrySetColumn<supernatant_procedures::namespace_id>
             + ::diesel_builders::TrySetColumn<supernatant_procedures::id>
-            + ::diesel_builders::TrySetColumn<::aps_procedures::procedures::namespace_id>
-            + ::diesel_builders::TrySetColumn<::aps_procedures::procedures::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::procedures::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::procedures::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError: From<
@@ -10431,11 +10390,11 @@ pub mod supernatant_procedures_model {
         ::validation_errors::ValidationError:
             From<
                 <T as ::diesel_builders::ValidateColumn<
-                    ::aps_procedures::procedures::namespace_id,
+                    ::aps_resources::procedures::namespace_id,
                 >>::Error,
             >,
         ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<::aps_procedures::procedures::id>>::Error>,
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::procedures::id>>::Error>,
         ::validation_errors::ValidationError:
             From<
                 <T as ::diesel_builders::ValidateColumn<
@@ -10457,9 +10416,9 @@ pub mod supernatant_procedures_model {
                 self, key.id,
             )?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_procedures::procedures::namespace_id,
+                ::aps_resources::procedures::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<::aps_procedures::procedures::id>::try_set_column(
+            ::diesel_builders::TrySetColumn::<::aps_resources::procedures::id>::try_set_column(
                 self, key.id,
             )?;
             ::diesel_builders::TrySetColumn::<
@@ -10471,7 +10430,7 @@ pub mod supernatant_procedures_model {
             Ok(self)
         }
     }
-    impl From<SupernatantProcedureKey> for ::aps_procedures::ProcedureKey {
+    impl From<SupernatantProcedureKey> for ::aps_resources::ProcedureKey {
         #[inline]
         fn from(key: SupernatantProcedureKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -10620,7 +10579,7 @@ pub mod supernatant_procedures_model {
         };
     ::diesel::allow_tables_to_appear_in_same_query!(
         supernatant_procedures,
-        ::aps_procedures::procedures
+        ::aps_resources::procedures
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         supernatant_procedures,
@@ -10653,7 +10612,7 @@ pub mod volume_measuring_device_models_model {
     #[table_model(ancestors(
         aps_resources::resources,
         aps_resources::asset_models,
-        aps_physical_asset_models::physical_asset_models
+        aps_resources::physical_asset_models
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
@@ -10661,8 +10620,8 @@ pub mod volume_measuring_device_models_model {
         foreign_key(
             (namespace_id, id),
             (
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-                ::aps_physical_asset_models::physical_asset_models::id
+                ::aps_resources::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::id
             )
         )
     )]
@@ -10681,17 +10640,17 @@ pub mod volume_measuring_device_models_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
-        #[same_as(aps_physical_asset_models::physical_asset_models::organization_namespace_id)]
+        #[same_as(aps_resources::physical_asset_models::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing this resource.
-        #[same_as(aps_physical_asset_models::physical_asset_models::organization_id)]
+        #[same_as(aps_resources::physical_asset_models::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
-        #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
+        #[same_as(aps_resources::physical_asset_models::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -10718,8 +10677,7 @@ pub mod volume_measuring_device_models_model {
             &self.id
         }
     }
-    impl
-        ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::namespace_id>
+    impl ::diesel_builders::GetColumn<aps_resources::physical_asset_models::namespace_id>
         for VolumeMeasuringDeviceModel
     {
         fn get_column_ref(
@@ -10728,7 +10686,7 @@ pub mod volume_measuring_device_models_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::id>
+    impl ::diesel_builders::GetColumn<aps_resources::physical_asset_models::id>
         for VolumeMeasuringDeviceModel
     {
         fn get_column_ref(
@@ -10802,9 +10760,8 @@ pub mod volume_measuring_device_models_model {
             + ::diesel_builders::SetColumn<volume_measuring_device_models::id>
             + ::diesel_builders::SetColumn<::aps_resources::asset_models::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::asset_models::id>
-            + ::diesel_builders::SetColumn<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-            > + ::diesel_builders::SetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
@@ -10824,11 +10781,11 @@ pub mod volume_measuring_device_models_model {
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::namespace_id,
             >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::physical_asset_models::id>::set_column(
+                self, key.id,
+            );
             ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
                 self,
                 key.namespace_id,
@@ -10874,9 +10831,8 @@ pub mod volume_measuring_device_models_model {
             + ::diesel_builders::TrySetColumn<volume_measuring_device_models::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::id>
-            + ::diesel_builders::TrySetColumn<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-            > + ::diesel_builders::TrySetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError: From<
@@ -10898,14 +10854,15 @@ pub mod volume_measuring_device_models_model {
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::namespace_id,
             >>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_physical_asset_models::physical_asset_models::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::physical_asset_models::id,
+                >>::Error,
+            >,
         ::validation_errors::ValidationError:
             From<
                 <T as ::diesel_builders::ValidateColumn<
@@ -10933,10 +10890,10 @@ pub mod volume_measuring_device_models_model {
                 self, key.id,
             )?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::id,
+                ::aps_resources::physical_asset_models::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
@@ -10953,7 +10910,7 @@ pub mod volume_measuring_device_models_model {
             Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
-    impl From<VolumeMeasuringDeviceModelKey> for ::aps_physical_asset_models::PhysicalAssetModelKey {
+    impl From<VolumeMeasuringDeviceModelKey> for ::aps_resources::PhysicalAssetModelKey {
         #[inline]
         fn from(key: VolumeMeasuringDeviceModelKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -11022,7 +10979,7 @@ pub mod volume_measuring_device_models_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         volume_measuring_device_models,
-        ::aps_physical_asset_models::physical_asset_models
+        ::aps_resources::physical_asset_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         volume_measuring_device_models,

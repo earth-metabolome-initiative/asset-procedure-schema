@@ -32,7 +32,7 @@ CREATE TABLE personal_protective_equipment_models (
 );
 INSERT INTO table_names (id) VALUES ('personal_protective_equipment_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'personal_protective_equipment_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
+    SELECT 'personal_protective_equipment_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
     UNION SELECT 'personal_protective_equipment_models', 'personal_protective_equipment_models';
 CREATE TRIGGER personal_protective_equipment_models_path AFTER INSERT ON personal_protective_equipment_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -46,7 +46,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'personal_protective_equipment_models'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'personal_protective_equipment_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.personal_protective_equipment_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'personal_protective_equipment_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -94,7 +94,7 @@ CREATE TABLE commercial_personal_protective_equipment_models (
 CREATE INDEX ON commercial_personal_protective_equipment_models (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_personal_protective_equipment_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'commercial_personal_protective_equipment_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('personal_protective_equipment_models', 'commercial_products')
+    SELECT 'commercial_personal_protective_equipment_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('personal_protective_equipment_models', 'commercial_products')
     UNION SELECT 'commercial_personal_protective_equipment_models', 'commercial_personal_protective_equipment_models';
 CREATE TRIGGER commercial_personal_protective_equipment_models_path AFTER INSERT ON commercial_personal_protective_equipment_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -108,7 +108,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_personal_protective_equipment_models'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_personal_protective_equipment_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.commercial_personal_protective_equipment_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_personal_protective_equipment_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -155,7 +155,7 @@ CREATE TABLE commercial_personal_protective_equipment_lots (
 CREATE INDEX ON commercial_personal_protective_equipment_lots (commercial_personal_protective_equipment_model_namespace_id, commercial_personal_protective_equipment_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_personal_protective_equipment_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'commercial_personal_protective_equipment_lots', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('commercial_product_lots', 'personal_protective_equipment_models')
+    SELECT 'commercial_personal_protective_equipment_lots'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('commercial_product_lots', 'personal_protective_equipment_models')
     UNION SELECT 'commercial_personal_protective_equipment_lots', 'commercial_personal_protective_equipment_lots';
 INSERT INTO table_name_admitted_parents (table_name_id, parent_table_name_id)
     VALUES ('commercial_personal_protective_equipment_lots', 'commercial_personal_protective_equipment_models');
@@ -171,7 +171,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_personal_protective_equipment_lots'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_personal_protective_equipment_lots'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.commercial_personal_protective_equipment_lots subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_personal_protective_equipment_lots'
             USING ERRCODE = 'foreign_key_violation';
@@ -219,7 +219,7 @@ INSERT INTO table_names (id) VALUES ('personal_protective_equipments');
 UPDATE table_names SET instance_table_name_id = 'personal_protective_equipments'
     WHERE id = 'personal_protective_equipment_models';
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'personal_protective_equipments', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
+    SELECT 'personal_protective_equipments'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
     UNION SELECT 'personal_protective_equipments', 'personal_protective_equipments';
 CREATE TRIGGER personal_protective_equipments_path AFTER INSERT ON personal_protective_equipments
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
@@ -233,7 +233,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.assets root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'personal_protective_equipments'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'personal_protective_equipments'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.personal_protective_equipments subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'personal_protective_equipments'
             USING ERRCODE = 'foreign_key_violation';
@@ -251,7 +251,7 @@ CREATE CONSTRAINT TRIGGER personal_protective_equipments_row AFTER INSERT ON ass
 CREATE CONSTRAINT TRIGGER personal_protective_equipments_kept AFTER DELETE ON personal_protective_equipments
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_personal_protective_equipments_row();
 
-GRANT SELECT, INSERT, DELETE ON personal_protective_equipment_models TO app;
+GRANT SELECT, INSERT ON personal_protective_equipment_models TO app;
 ALTER TABLE personal_protective_equipment_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE personal_protective_equipment_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY personal_protective_equipment_models_select ON personal_protective_equipment_models FOR SELECT TO app
@@ -259,17 +259,14 @@ CREATE POLICY personal_protective_equipment_models_select ON personal_protective
 CREATE POLICY personal_protective_equipment_models_insert ON personal_protective_equipment_models FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY personal_protective_equipment_models_delete ON personal_protective_equipment_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY personal_protective_equipment_models_archived_insert ON personal_protective_equipment_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
-CREATE POLICY personal_protective_equipment_models_archived_delete ON personal_protective_equipment_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY personal_protective_equipment_models_blocked ON personal_protective_equipment_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY personal_protective_equipment_models_blocked_select ON personal_protective_equipment_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY personal_protective_equipment_models_blocked_insert ON personal_protective_equipment_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON commercial_personal_protective_equipment_models TO app;
+GRANT SELECT, INSERT ON commercial_personal_protective_equipment_models TO app;
 ALTER TABLE commercial_personal_protective_equipment_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_personal_protective_equipment_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_personal_protective_equipment_models_select ON commercial_personal_protective_equipment_models FOR SELECT TO app
@@ -278,17 +275,14 @@ CREATE POLICY commercial_personal_protective_equipment_models_insert ON commerci
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_personal_protective_equipment_models_delete ON commercial_personal_protective_equipment_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_personal_protective_equipment_models_archived_insert ON commercial_personal_protective_equipment_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT personal_protective_equipment_model_archived);
-CREATE POLICY commercial_personal_protective_equipment_models_archived_delete ON commercial_personal_protective_equipment_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY commercial_personal_protective_equipment_models_blocked ON commercial_personal_protective_equipment_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY commercial_personal_protective_equipment_models_blocked_select ON commercial_personal_protective_equipment_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY commercial_personal_protective_equipment_models_blocked_insert ON commercial_personal_protective_equipment_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON commercial_personal_protective_equipment_lots TO app;
+GRANT SELECT, INSERT ON commercial_personal_protective_equipment_lots TO app;
 ALTER TABLE commercial_personal_protective_equipment_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_personal_protective_equipment_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_personal_protective_equipment_lots_select ON commercial_personal_protective_equipment_lots FOR SELECT TO app
@@ -297,17 +291,14 @@ CREATE POLICY commercial_personal_protective_equipment_lots_insert ON commercial
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (commercial_personal_protective_equipment_model_namespace_id, commercial_personal_protective_equipment_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_personal_protective_equipment_lots_delete ON commercial_personal_protective_equipment_lots FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_personal_protective_equipment_lots_archived_insert ON commercial_personal_protective_equipment_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_personal_protective_equipment_model_archived);
-CREATE POLICY commercial_personal_protective_equipment_lots_archived_delete ON commercial_personal_protective_equipment_lots AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY commercial_personal_protective_equipment_lots_blocked ON commercial_personal_protective_equipment_lots AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY commercial_personal_protective_equipment_lots_blocked_select ON commercial_personal_protective_equipment_lots AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY commercial_personal_protective_equipment_lots_blocked_insert ON commercial_personal_protective_equipment_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON personal_protective_equipments TO app;
+GRANT SELECT, INSERT ON personal_protective_equipments TO app;
 ALTER TABLE personal_protective_equipments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE personal_protective_equipments FORCE ROW LEVEL SECURITY;
 CREATE POLICY personal_protective_equipments_select ON personal_protective_equipments FOR SELECT TO app
@@ -316,14 +307,11 @@ CREATE POLICY personal_protective_equipments_insert ON personal_protective_equip
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY personal_protective_equipments_delete ON personal_protective_equipments FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY personal_protective_equipments_archived_insert ON personal_protective_equipments AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT personal_protective_equipment_model_archived);
-CREATE POLICY personal_protective_equipments_archived_delete ON personal_protective_equipments AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY personal_protective_equipments_blocked ON personal_protective_equipments AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY personal_protective_equipments_blocked_select ON personal_protective_equipments AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY personal_protective_equipments_blocked_insert ON personal_protective_equipments AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

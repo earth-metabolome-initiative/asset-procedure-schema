@@ -57,14 +57,13 @@ impl ProcedureTemplateStepNode for ProcedureTemplateStep {
     {
         let predecessor = self.key();
         let successor_key = successor.key();
-        let parent_template = self.parent_template_key();
         flatten(
             procedure_template_step_edges::table::builder()
                 .key(ProcedureTemplateStepEdgeKey {
                     predecessor_step_namespace_id: predecessor.namespace_id,
                     predecessor_step_id: predecessor.id,
-                    parent_template_namespace_id: parent_template.namespace_id,
-                    parent_template_id: parent_template.id,
+                    parent_template_namespace_id: *self.parent_template_namespace_id(),
+                    parent_template_id: *self.parent_template_id(),
                     successor_step_namespace_id: successor_key.namespace_id,
                     successor_step_id: successor_key.id,
                 })
@@ -87,7 +86,6 @@ impl ProcedureTemplateStepNode for ProcedureTemplateStep {
             Insert<C, ValidationError: IntoValidationError>,
     {
         let step = self.key();
-        let parent_template = self.parent_template_key();
         let child_template = self.child_template_key();
         let child_slot_key = child_slot.key();
         let parent_slot_key = parent_slot.key();
@@ -98,8 +96,8 @@ impl ProcedureTemplateStepNode for ProcedureTemplateStep {
                 .key(ProcedureTemplateSlotBindingKey {
                     step_namespace_id: step.namespace_id,
                     step_id: step.id,
-                    parent_template_namespace_id: parent_template.namespace_id,
-                    parent_template_id: parent_template.id,
+                    parent_template_namespace_id: *self.parent_template_namespace_id(),
+                    parent_template_id: *self.parent_template_id(),
                     child_slot_namespace_id: child_slot_key.namespace_id,
                     child_slot_id: child_slot_key.id,
                 })

@@ -72,11 +72,13 @@ pub trait ProcedureTemplateNode: GetModel<procedure_templates::table> {
             Insert<C, ValidationError: IntoValidationError>,
     {
         let template = self.get_model_ref();
+        let template_key = template.key();
         let builder = validated(procedure_template_slots::table::try_builder())?
             .key(ProcedureTemplateSlotKey { namespace_id: namespace, id: Uuid::new_v4() })
             .organization_namespace_id(*template.organization_namespace_id())
             .organization_id(*template.organization_id())
-            .procedure_template_key(template.key());
+            .procedure_template_namespace_id(template_key.namespace_id)
+            .procedure_template_id(template_key.id);
         let builder = validated(builder.try_name(name))?
             .asset_model_key(asset_model.get_model_ref().key())
             .role_id(role.id());
@@ -130,11 +132,13 @@ pub trait ProcedureTemplateNode: GetModel<procedure_templates::table> {
             Insert<C, ValidationError: IntoValidationError>,
     {
         let template = self.get_model_ref();
+        let template_key = template.key();
         let builder = procedure_template_steps::table::builder()
             .key(ProcedureTemplateStepKey { namespace_id: namespace, id: Uuid::new_v4() })
             .organization_namespace_id(*template.organization_namespace_id())
             .organization_id(*template.organization_id())
-            .parent_template_key(template.key())
+            .parent_template_namespace_id(template_key.namespace_id)
+            .parent_template_id(template_key.id)
             .child_template_key(child.get_model_ref().key());
         let builder = validated(builder.try_name(name))?;
         flatten(validated(builder.try_position(position))?.insert(conn))

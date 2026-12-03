@@ -4,8 +4,9 @@
 use core::convert::Infallible;
 
 use aps_assets::procedure_assets;
-use aps_procedures::{disposal_procedures, procedures};
-use aps_resources::procedure_template_slots;
+use aps_resources::{
+    ProcedureTemplateKey, disposal_procedures, procedure_template_slots, procedures,
+};
 use aps_test_utils::{Pizza, Replica, Tenant};
 use aps_traits::validation::validated;
 use diesel::{
@@ -97,7 +98,16 @@ fn every_step_slot_belongs_to_the_root_slot_of_its_name() {
         for slot in graph.child_of(step).slots() {
             let owner = graph.slot_owner(&[step], slot);
             assert_eq!(owner.depth(), 0);
-            assert_eq!(owner.slot().procedure_template_key(), root);
+            let owner_slot = owner.slot();
+            assert_eq!(
+                ProcedureTemplateKey {
+                    namespace_id: *owner_slot
+                        .get_column_ref::<procedure_template_slots::procedure_template_namespace_id>(
+                        ),
+                    id: *owner_slot.get_column_ref::<procedure_template_slots::procedure_template_id>(),
+                },
+                root
+            );
             assert_eq!(
                 owner.slot().get_column_ref::<procedure_template_slots::name>(),
                 slot.get_column_ref::<procedure_template_slots::name>()

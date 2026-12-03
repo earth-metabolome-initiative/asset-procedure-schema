@@ -6,10 +6,10 @@ use super::*;
 
 declare_rule!(
     OrganizationTenancy,
-    "APS roots and tables referencing them transitively carry `organization_namespace_id` and `organization_id`, enabled and forced RLS and the restrictive `_blocked` policy for `app`.",
+    "APS roots and tables referencing them transitively enable and force RLS. A table `app` may write carries `organization_namespace_id` and `organization_id`, and every command `app` holds on an organization-owned table passes a restrictive `_blocked` policy.",
     "organization_tenancy",
-    "CREATE TABLE asset_models (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id));",
-    "CREATE ROLE app; CREATE TABLE asset_models (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID); ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO app USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations()))) WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));"
+    "CREATE ROLE app; CREATE TABLE asset_models (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id)); GRANT SELECT, INSERT ON asset_models TO app;",
+    "CREATE ROLE app; CREATE TABLE asset_models (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID); GRANT SELECT, INSERT ON asset_models TO app; ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO app USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations()))) WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));"
 );
 
 fn tenant_table<DB: DatabaseLike>(database: &DB, table: &DB::Table) -> Result<bool, LookupError> {
@@ -41,6 +41,67 @@ static BLOCKED_EXPRESSION: LazyLock<Expr> = LazyLock::new(|| {
         .expect("Valid blocked policy expression")
 });
 
+/// The commands a row-level security policy can govern, with the suffix their
+/// `_blocked` policy carries when it is written for that command alone.
+const COMMANDS: [(CreatePolicyCommand, &str); 4] = [
+    (CreatePolicyCommand::Select, "select"),
+    (CreatePolicyCommand::Insert, "insert"),
+    (CreatePolicyCommand::Update, "update"),
+    (CreatePolicyCommand::Delete, "delete"),
+];
+
+/// Which of [`COMMANDS`] `app` holds on `table`, every one when the schema
+/// declares no `app` role.
+fn held_commands<DB: DatabaseLike>(
+    database: &DB,
+    table: &DB::Table,
+) -> Result<[bool; 4], LookupError> {
+    let Some(app) = database.role("app") else {
+        return Ok([true; 4]);
+    };
+    let held = table.privileges(app, database)?;
+    Ok([
+        held.select.on_any_column(),
+        held.insert.on_any_column(),
+        held.update.on_any_column(),
+        held.delete,
+    ])
+}
+
+/// Whether a restrictive policy for `app` named `{table}_blocked` or
+/// `{table}_blocked_{suffix}` applies the blocked expression to `command`.
+fn blocks<DB: DatabaseLike>(
+    database: &DB,
+    table: &DB::Table,
+    command: CreatePolicyCommand,
+    suffix: &str,
+) -> Result<bool, LookupError> {
+    let shared_name = format!("{}_blocked", table.table_name());
+    let command_name = format!("{shared_name}_{suffix}");
+    for policy in table.policies(database)? {
+        let all = policy.command() == CreatePolicyCommand::All;
+        if !((all && policy.name() == shared_name)
+            || (policy.command() == command && policy.name() == command_name))
+            || policy.policy_type() != CreatePolicyType::Restrictive
+            || !policy
+                .roles(database)
+                .any(|role| matches!(role, Owner::Ident(name) if name.value == "app"))
+        {
+            continue;
+        }
+        let using = policy.written_using(database)?;
+        let check = policy.written_check(database)?;
+        let blocked = |clause: Option<&Expr>| clause == Some(&*BLOCKED_EXPRESSION);
+        let filters_rows = command != CreatePolicyCommand::Insert;
+        let checks_rows =
+            matches!(command, CreatePolicyCommand::Insert | CreatePolicyCommand::Update);
+        if (!filters_rows || blocked(using)) && (!checks_rows || blocked(check)) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 impl<DB: DatabaseLike> TableRule for OrganizationTenancy<DB> {
     type Database = DB;
     fn check_table(
@@ -52,13 +113,19 @@ impl<DB: DatabaseLike> TableRule for OrganizationTenancy<DB> {
         if !tenant_table(database, table)? {
             return Ok(());
         }
+        let held = held_commands(database, table)?;
+        let writable = held[1..].iter().any(|held| *held);
+        let mut owned = true;
         for required in ["organization_namespace_id", "organization_id"] {
             if !has_column(database, table, required)? {
-                reporter.table(
-                    table,
-                    format!("Tenant table requires {required}."),
-                    "Add the organization identity pair (organization_namespace_id, organization_id).".into(),
-                )?;
+                owned = false;
+                if writable {
+                    reporter.table(
+                        table,
+                        format!("Tenant table app may write requires {required}."),
+                        "Add the organization identity pair (organization_namespace_id, organization_id).".into(),
+                    )?;
+                }
             }
         }
         if !table.has_row_level_security(database)? {
@@ -70,24 +137,17 @@ impl<DB: DatabaseLike> TableRule for OrganizationTenancy<DB> {
         }
         sqlippy::rules::UnforcedRowLevelSecurity::<DB>::default()
             .check_table(database, table, reporter)?;
-        let policy_name = format!("{}_blocked", table.table_name());
-        let mut blocked = false;
-        for policy in table.policies(database)? {
-            if policy.name() == policy_name
-                && policy.policy_type() == CreatePolicyType::Restrictive
-                && policy.command() == CreatePolicyCommand::All
-                && policy
-                    .roles(database)
-                    .any(|role| matches!(role, Owner::Ident(name) if name.value == "app"))
-                && policy.written_using(database)? == Some(&*BLOCKED_EXPRESSION)
-                && policy.written_check(database)? == Some(&*BLOCKED_EXPRESSION)
-            {
-                blocked = true;
-                break;
-            }
+        if !owned {
+            return Ok(());
         }
-        if !blocked {
-            reporter.table(table, "Tenant table requires the restrictive _blocked policy for all app commands.".into(), "Use NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())) in both USING and WITH CHECK.".into())?;
+        for ((command, suffix), held) in COMMANDS.into_iter().zip(held) {
+            if held && !blocks(database, table, command, suffix)? {
+                reporter.table(
+                    table,
+                    format!("Tenant table requires the restrictive _blocked policy for app {command}."),
+                    format!("Add {table_name}_blocked FOR ALL, or {table_name}_blocked_{suffix} FOR {command}, TO app with NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())) as its USING and WITH CHECK where the command has them.", table_name = table.table_name()),
+                )?;
+            }
         }
         Ok(())
     }

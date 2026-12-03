@@ -17,7 +17,7 @@ CREATE TABLE asset_models (
     -- connetto project holding the model.
     project_id UUID NOT NULL,
     -- Most concrete APS table holding this model.
-    table_name_id TEXT NOT NULL REFERENCES table_names (id),
+    table_name_id public.table_kind NOT NULL REFERENCES table_names (id),
     -- Name, unique within the project.
     name TEXT NOT NULL CHECK (name <> '' AND length(name) <= 255),
     -- Free-text description.
@@ -50,11 +50,7 @@ CREATE INDEX ON asset_models (table_name_id);
 INSERT INTO table_names (id) VALUES ('asset_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id) VALUES ('asset_models', 'asset_models');
 
--- Reflexive transitive closure of `asset_models.parent_model_id`, written by
--- the client together with the model. A non-reflexive row names the
--- descendant's parent, and the two foreign keys through it make every row a
--- true ancestor by induction. `check_asset_model_ancestors` makes the set
--- complete at commit.
+-- Reflexive transitive closure maintained when an asset model is inserted.
 CREATE TABLE asset_model_ancestors (
     -- Namespace of `descendant_model_id`.
     descendant_model_namespace_id UUID NOT NULL,
@@ -89,6 +85,29 @@ CREATE TABLE asset_model_ancestors (
 CREATE INDEX ON asset_model_ancestors (ancestor_model_namespace_id, ancestor_model_id);
 CREATE INDEX ON asset_model_ancestors (parent_model_namespace_id, parent_model_id, ancestor_model_namespace_id, ancestor_model_id);
 INSERT INTO table_names (id) VALUES ('asset_model_ancestors');
+
+CREATE FUNCTION record_asset_model_ancestors() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    INSERT INTO public.asset_model_ancestors
+        (descendant_model_namespace_id, descendant_model_id, ancestor_model_namespace_id, ancestor_model_id,
+         organization_namespace_id, organization_id, archived)
+    VALUES (NEW.namespace_id, NEW.id, NEW.namespace_id, NEW.id,
+        NEW.organization_namespace_id, NEW.organization_id, NEW.archived);
+    INSERT INTO public.asset_model_ancestors
+        (descendant_model_namespace_id, descendant_model_id, ancestor_model_namespace_id, ancestor_model_id,
+         organization_namespace_id, organization_id, parent_model_namespace_id, parent_model_id, archived)
+    SELECT NEW.namespace_id, NEW.id, ancestor.ancestor_model_namespace_id, ancestor.ancestor_model_id,
+        NEW.organization_namespace_id, NEW.organization_id, NEW.parent_model_namespace_id, NEW.parent_model_id, NEW.archived
+    FROM public.asset_model_ancestors ancestor
+    WHERE (ancestor.descendant_model_namespace_id, ancestor.descendant_model_id) = (NEW.parent_model_namespace_id, NEW.parent_model_id);
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION record_asset_model_ancestors() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION record_asset_model_ancestors() FROM PUBLIC;
+CREATE TRIGGER asset_models_ancestors AFTER INSERT ON asset_models
+    FOR EACH ROW EXECUTE FUNCTION record_asset_model_ancestors();
 
 -- Rejects a model whose ancestor rows are incomplete at commit, or whose
 -- parent descends from it, which two models naming each other as parent in
@@ -134,9 +153,9 @@ CREATE CONSTRAINT TRIGGER asset_models_ancestors_complete AFTER INSERT ON asset_
 -- an admitted parent table of those or a table extending it.
 CREATE FUNCTION guard_asset_model() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
-    model_parent_table_name_id TEXT;
+    model_parent_table_name_id public.table_kind;
 BEGIN
-    PERFORM public.require_table_path(NEW.table_name_id, NEW.id, TG_TABLE_NAME);
+    PERFORM public.require_table_path(NEW.table_name_id, NEW.id, TG_TABLE_NAME::public.table_kind);
     SELECT parent.table_name_id INTO model_parent_table_name_id FROM public.asset_models parent WHERE (parent.namespace_id, parent.id) = (NEW.parent_model_namespace_id, NEW.parent_model_id);
     IF model_parent_table_name_id IS NOT NULL AND NOT EXISTS (
         SELECT 1 FROM public.table_name_ancestors path
@@ -164,7 +183,7 @@ CREATE TRIGGER asset_models_guard AFTER INSERT ON asset_models
 CREATE FUNCTION check_asset_model_subtype() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     PERFORM public.require_table_path(
-        (SELECT model.table_name_id FROM public.asset_models model WHERE (model.namespace_id, model.id) = (NEW.namespace_id, NEW.id)), NEW.id, TG_TABLE_NAME);
+        (SELECT model.table_name_id FROM public.asset_models model WHERE (model.namespace_id, model.id) = (NEW.namespace_id, NEW.id)), NEW.id, TG_TABLE_NAME::public.table_kind);
     RETURN NEW;
 END;
 $$;
@@ -190,7 +209,7 @@ CREATE TABLE physical_asset_models (
 );
 INSERT INTO table_names (id) VALUES ('physical_asset_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'physical_asset_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'asset_models'
+    SELECT 'physical_asset_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'asset_models'
     UNION SELECT 'physical_asset_models', 'physical_asset_models';
 CREATE TRIGGER physical_asset_models_path AFTER INSERT ON physical_asset_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -204,7 +223,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'physical_asset_models'
+        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'physical_asset_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.physical_asset_models row WHERE (row.namespace_id, row.id) = (row_namespace_id, row_id)) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'physical_asset_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -242,7 +261,7 @@ CREATE TABLE digital_asset_models (
 );
 INSERT INTO table_names (id) VALUES ('digital_asset_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'digital_asset_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'asset_models'
+    SELECT 'digital_asset_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'asset_models'
     UNION SELECT 'digital_asset_models', 'digital_asset_models';
 CREATE TRIGGER digital_asset_models_path AFTER INSERT ON digital_asset_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -256,7 +275,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'digital_asset_models'
+        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'digital_asset_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.digital_asset_models row WHERE (row.namespace_id, row.id) = (row_namespace_id, row_id)) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'digital_asset_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -290,7 +309,7 @@ CREATE TABLE assets (
     -- connetto project holding the asset.
     project_id UUID NOT NULL,
     -- Most concrete APS table holding this asset.
-    table_name_id TEXT NOT NULL REFERENCES table_names (id),
+    table_name_id public.table_kind NOT NULL REFERENCES table_names (id),
     -- Namespace of `model_id`.
     model_namespace_id UUID NOT NULL,
     -- Model the asset instantiates. Immutable. Deleting a model is refused
@@ -325,10 +344,10 @@ UPDATE table_names SET instance_table_name_id = 'assets' WHERE id = 'asset_model
 -- table of its model's table.
 CREATE FUNCTION guard_asset() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
-    model_table TEXT;
-    instance_table TEXT;
+    model_table public.table_kind;
+    instance_table public.table_kind;
 BEGIN
-    PERFORM public.require_table_path(NEW.table_name_id, NEW.id, TG_TABLE_NAME);
+    PERFORM public.require_table_path(NEW.table_name_id, NEW.id, TG_TABLE_NAME::public.table_kind);
     SELECT model.table_name_id INTO model_table FROM public.asset_models model WHERE (model.namespace_id, model.id) = (NEW.model_namespace_id, NEW.model_id);
     instance_table := public.instance_table_name(model_table);
     IF instance_table IS DISTINCT FROM NEW.table_name_id THEN
@@ -347,7 +366,7 @@ CREATE TRIGGER assets_guard AFTER INSERT ON assets
 CREATE FUNCTION check_asset_subtype() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     PERFORM public.require_table_path(
-        (SELECT asset.table_name_id FROM public.assets asset WHERE (asset.namespace_id, asset.id) = (NEW.namespace_id, NEW.id)), NEW.id, TG_TABLE_NAME);
+        (SELECT asset.table_name_id FROM public.assets asset WHERE (asset.namespace_id, asset.id) = (NEW.namespace_id, NEW.id)), NEW.id, TG_TABLE_NAME::public.table_kind);
     RETURN NEW;
 END;
 $$;
@@ -369,6 +388,7 @@ GRANT EXECUTE ON FUNCTION authz.resources_with(authz.role), authz.caller_id(), a
 REVOKE ALL ON asset_model_ancestors FROM PUBLIC, app, identity_writer;
 REVOKE ALL ON asset_models FROM PUBLIC, app, identity_writer;
 GRANT SELECT ON asset_models, asset_model_ancestors TO aps_writer;
+GRANT INSERT ON asset_model_ancestors TO aps_writer;
 REVOKE ALL ON assets FROM PUBLIC, app, identity_writer;
 GRANT SELECT, UPDATE (id) ON assets TO aps_writer;
 ALTER FUNCTION lock_asset(UUID, UUID) OWNER TO aps_writer;
@@ -398,7 +418,7 @@ CREATE TABLE physical_assets (
 CREATE INDEX ON physical_assets (physical_asset_model_namespace_id, physical_asset_model_id);
 INSERT INTO table_names (id) VALUES ('physical_assets');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'physical_assets', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'assets'
+    SELECT 'physical_assets'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'assets'
     UNION SELECT 'physical_assets', 'physical_assets';
 UPDATE table_names SET instance_table_name_id = 'physical_assets' WHERE id = 'physical_asset_models';
 CREATE TRIGGER physical_assets_path AFTER INSERT ON physical_assets
@@ -413,7 +433,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.assets root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'physical_assets'
+        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'physical_assets'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.physical_assets row WHERE (row.namespace_id, row.id) = (row_namespace_id, row_id)) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'physical_assets'
             USING ERRCODE = 'foreign_key_violation';
@@ -455,7 +475,7 @@ CREATE TABLE digital_assets (
 CREATE INDEX ON digital_assets (digital_asset_model_namespace_id, digital_asset_model_id);
 INSERT INTO table_names (id) VALUES ('digital_assets');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'digital_assets', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'assets'
+    SELECT 'digital_assets'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'assets'
     UNION SELECT 'digital_assets', 'digital_assets';
 UPDATE table_names SET instance_table_name_id = 'digital_assets' WHERE id = 'digital_asset_models';
 CREATE TRIGGER digital_assets_path AFTER INSERT ON digital_assets
@@ -470,7 +490,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.assets root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'digital_assets'
+        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'digital_assets'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.digital_assets row WHERE (row.namespace_id, row.id) = (row_namespace_id, row_id)) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'digital_assets'
             USING ERRCODE = 'foreign_key_violation';
@@ -488,7 +508,7 @@ CREATE CONSTRAINT TRIGGER digital_assets_row AFTER INSERT ON assets
 CREATE CONSTRAINT TRIGGER digital_assets_kept AFTER DELETE ON digital_assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_digital_assets_row();
 
-GRANT SELECT, INSERT, UPDATE (name, description), DELETE ON asset_models TO app;
+GRANT SELECT, INSERT, UPDATE (name, description) ON asset_models TO app;
 ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE asset_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY asset_models_insert ON asset_models FOR INSERT TO app
@@ -500,31 +520,25 @@ CREATE POLICY asset_models_update ON asset_models FOR UPDATE TO app
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY asset_models_delete ON asset_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY asset_models_archived_insert ON asset_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT parent_model_archived);
 CREATE POLICY asset_models_archived_update ON asset_models AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY asset_models_archived_delete ON asset_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY asset_models_blocked_select ON asset_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY asset_models_blocked_insert ON asset_models AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY asset_models_blocked_update ON asset_models AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON asset_model_ancestors TO app;
+GRANT SELECT ON asset_model_ancestors TO app;
 ALTER TABLE asset_model_ancestors ENABLE ROW LEVEL SECURITY;
 ALTER TABLE asset_model_ancestors FORCE ROW LEVEL SECURITY;
-CREATE POLICY asset_model_ancestors_insert ON asset_model_ancestors FOR INSERT TO app
-    WITH CHECK ((descendant_model_namespace_id, descendant_model_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (parent_model_id IS NULL OR (parent_model_namespace_id, parent_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))));
-CREATE POLICY asset_model_ancestors_archived_insert ON asset_model_ancestors AS RESTRICTIVE FOR INSERT TO app
-    WITH CHECK (NOT archived);
-CREATE POLICY asset_model_ancestors_blocked ON asset_model_ancestors AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY asset_model_ancestors_blocked_select ON asset_model_ancestors AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON physical_asset_models TO app;
+GRANT SELECT, INSERT ON physical_asset_models TO app;
 ALTER TABLE physical_asset_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE physical_asset_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY physical_asset_models_select ON physical_asset_models FOR SELECT TO app
@@ -532,17 +546,14 @@ CREATE POLICY physical_asset_models_select ON physical_asset_models FOR SELECT T
 CREATE POLICY physical_asset_models_insert ON physical_asset_models FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY physical_asset_models_delete ON physical_asset_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY physical_asset_models_archived_insert ON physical_asset_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
-CREATE POLICY physical_asset_models_archived_delete ON physical_asset_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY physical_asset_models_blocked ON physical_asset_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY physical_asset_models_blocked_select ON physical_asset_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY physical_asset_models_blocked_insert ON physical_asset_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, UPDATE (mime_type), DELETE ON digital_asset_models TO app;
+GRANT SELECT, INSERT, UPDATE (mime_type) ON digital_asset_models TO app;
 ALTER TABLE digital_asset_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE digital_asset_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY digital_asset_models_select ON digital_asset_models FOR SELECT TO app
@@ -553,19 +564,19 @@ CREATE POLICY digital_asset_models_insert ON digital_asset_models FOR INSERT TO 
 CREATE POLICY digital_asset_models_update ON digital_asset_models FOR UPDATE TO app
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY digital_asset_models_delete ON digital_asset_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY digital_asset_models_archived_insert ON digital_asset_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
 CREATE POLICY digital_asset_models_archived_update ON digital_asset_models AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY digital_asset_models_archived_delete ON digital_asset_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY digital_asset_models_blocked ON digital_asset_models AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY digital_asset_models_blocked_select ON digital_asset_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY digital_asset_models_blocked_insert ON digital_asset_models AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY digital_asset_models_blocked_update ON digital_asset_models AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, UPDATE (name, description), DELETE ON assets TO app;
+GRANT SELECT, INSERT, UPDATE (name, description) ON assets TO app;
 ALTER TABLE assets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE assets FORCE ROW LEVEL SECURITY;
 CREATE POLICY assets_select ON assets FOR SELECT TO app
@@ -580,19 +591,19 @@ CREATE POLICY assets_update ON assets FOR UPDATE TO app
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY assets_delete ON assets FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY assets_archived_insert ON assets AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT model_archived);
 CREATE POLICY assets_archived_update ON assets AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY assets_archived_delete ON assets AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY assets_blocked ON assets AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY assets_blocked_select ON assets AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY assets_blocked_insert ON assets AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY assets_blocked_update ON assets AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON physical_assets TO app;
+GRANT SELECT, INSERT ON physical_assets TO app;
 ALTER TABLE physical_assets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE physical_assets FORCE ROW LEVEL SECURITY;
 CREATE POLICY physical_assets_select ON physical_assets FOR SELECT TO app
@@ -601,17 +612,14 @@ CREATE POLICY physical_assets_insert ON physical_assets FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (physical_asset_model_namespace_id, physical_asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY physical_assets_delete ON physical_assets FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY physical_assets_archived_insert ON physical_assets AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
-CREATE POLICY physical_assets_archived_delete ON physical_assets AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY physical_assets_blocked ON physical_assets AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY physical_assets_blocked_select ON physical_assets AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY physical_assets_blocked_insert ON physical_assets AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON digital_assets TO app;
+GRANT SELECT, INSERT ON digital_assets TO app;
 ALTER TABLE digital_assets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE digital_assets FORCE ROW LEVEL SECURITY;
 CREATE POLICY digital_assets_select ON digital_assets FOR SELECT TO app
@@ -620,14 +628,11 @@ CREATE POLICY digital_assets_insert ON digital_assets FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (digital_asset_model_namespace_id, digital_asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY digital_assets_delete ON digital_assets FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY digital_assets_archived_insert ON digital_assets AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
-CREATE POLICY digital_assets_archived_delete ON digital_assets AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY digital_assets_blocked ON digital_assets AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY digital_assets_blocked_select ON digital_assets AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY digital_assets_blocked_insert ON digital_assets AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

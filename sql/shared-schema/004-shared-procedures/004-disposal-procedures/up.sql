@@ -31,7 +31,7 @@ CREATE TABLE disposal_procedure_templates (
     -- Required role of the `disposed_asset` slot.
     disposed_asset_slot_role_id TEXT GENERATED ALWAYS AS ('consumed') STORED NOT NULL,
     FOREIGN KEY (disposed_asset_slot_namespace_id, disposed_asset_slot_id, namespace_id, id, disposed_asset_model_namespace_id, disposed_asset_model_id, disposed_asset_slot_role_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `disposed_asset_model_id`.
@@ -43,7 +43,7 @@ CREATE TABLE disposal_procedure_templates (
 CREATE INDEX ON disposal_procedure_templates (disposed_asset_model_namespace_id, disposed_asset_model_id);
 INSERT INTO table_names (id) VALUES ('disposal_procedure_templates');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'disposal_procedure_templates', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
+    SELECT 'disposal_procedure_templates'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
     UNION SELECT 'disposal_procedure_templates', 'disposal_procedure_templates';
 CREATE TRIGGER disposal_procedure_templates_guard AFTER INSERT ON disposal_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
@@ -67,7 +67,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedure_templates root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'disposal_procedure_templates'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'disposal_procedure_templates'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.disposal_procedure_templates row WHERE row.namespace_id = row_namespace_id AND row.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'disposal_procedure_templates'
             USING ERRCODE = 'foreign_key_violation';
@@ -84,21 +84,18 @@ CREATE CONSTRAINT TRIGGER disposal_procedure_templates_kept AFTER DELETE ON disp
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_disposal_procedure_templates_row();
 
 REVOKE ALL ON disposal_procedure_templates FROM PUBLIC, app, identity_writer;
-GRANT SELECT, INSERT, DELETE ON disposal_procedure_templates TO app;
+GRANT SELECT, INSERT ON disposal_procedure_templates TO app;
 ALTER TABLE disposal_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE disposal_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY disposal_procedure_templates_select ON disposal_procedure_templates FOR SELECT TO app
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY disposal_procedure_templates_insert ON disposal_procedure_templates FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (disposed_asset_model_namespace_id, disposed_asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY disposal_procedure_templates_delete ON disposal_procedure_templates FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY disposal_procedure_templates_archived_insert ON disposal_procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT disposed_asset_model_archived);
-CREATE POLICY disposal_procedure_templates_archived_delete ON disposal_procedure_templates AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY disposal_procedure_templates_blocked ON disposal_procedure_templates AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY disposal_procedure_templates_blocked_select ON disposal_procedure_templates AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY disposal_procedure_templates_blocked_insert ON disposal_procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Recorded execution of a disposal template.
@@ -135,7 +132,7 @@ INSERT INTO table_names (id) VALUES ('disposal_procedures');
 UPDATE table_names SET instance_table_name_id = 'disposal_procedures'
     WHERE id = 'disposal_procedure_templates';
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'disposal_procedures', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedures'
+    SELECT 'disposal_procedures'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedures'
     UNION SELECT 'disposal_procedures', 'disposal_procedures';
 CREATE TRIGGER disposal_procedures_guard AFTER INSERT ON disposal_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
@@ -173,7 +170,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedures root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'disposal_procedures'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'disposal_procedures'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.disposal_procedures row WHERE row.namespace_id = row_namespace_id AND row.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'disposal_procedures'
             USING ERRCODE = 'foreign_key_violation';
@@ -210,21 +207,18 @@ REVOKE EXECUTE ON FUNCTION initialize_disposal_procedures_status() FROM PUBLIC;
 CREATE TRIGGER disposal_procedures_status_initialize BEFORE INSERT ON disposal_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_disposal_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, disposal_procedure_template_namespace_id, disposal_procedure_template_id, archived, disposal_procedure_template_archived), DELETE ON disposal_procedures TO app;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, disposal_procedure_template_namespace_id, disposal_procedure_template_id, archived, disposal_procedure_template_archived) ON disposal_procedures TO app;
 ALTER TABLE disposal_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE disposal_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY disposal_procedures_select ON disposal_procedures FOR SELECT TO app
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY disposal_procedures_insert ON disposal_procedures FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (disposal_procedure_template_namespace_id, disposal_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY disposal_procedures_delete ON disposal_procedures FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY disposal_procedures_archived_insert ON disposal_procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT disposal_procedure_template_archived);
-CREATE POLICY disposal_procedures_archived_delete ON disposal_procedures AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY disposal_procedures_blocked ON disposal_procedures AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY disposal_procedures_blocked_select ON disposal_procedures AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY disposal_procedures_blocked_insert ON disposal_procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

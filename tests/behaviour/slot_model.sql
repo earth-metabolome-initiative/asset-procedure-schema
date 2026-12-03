@@ -237,7 +237,7 @@ SELECT isnt_empty($query$SELECT 1 FROM procedure_assets WHERE namespace_id = '30
 
 
 SELECT throws_ok($statement$SELECT pg_temp.new_procedure('f1000000-0000-7000-8000-000000000090', 'c1000000-0000-7000-8000-000000000003', 'in_progress', NULL, NULL);
-    SELECT pg_temp.bind('91000000-0000-7000-8000-000000000090', 'f1000000-0000-7000-8000-000000000090', 'd1000000-0000-7000-8000-000000000005', 'b1000000-0000-7000-8000-000000000021'); SET CONSTRAINTS ALL IMMEDIATE$statement$, '23505', 'duplicate key value violates unique constraint "procedure_assets_consumed_once"', 'intermediate extract cannot leave its parent');
+    SELECT pg_temp.bind('91000000-0000-7000-8000-000000000090', 'f1000000-0000-7000-8000-000000000090', 'd1000000-0000-7000-8000-000000000005', 'b1000000-0000-7000-8000-000000000021'); SET CONSTRAINTS ALL IMMEDIATE$statement$, '23505', 'duplicate key value violates unique constraint "asset_lifecycle_facts_pkey"', 'intermediate extract cannot leave its parent');
 
 
 

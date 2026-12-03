@@ -85,17 +85,17 @@ CREATE TABLE pouring_procedure_templates (
         CHECK (volume_l_tolerance_percentage > 0.0 AND volume_l_tolerance_percentage <= 100.0),
     CHECK ((poured_from_slot_namespace_id, poured_from_slot_id) <> (poured_into_slot_namespace_id, poured_into_slot_id)),
     FOREIGN KEY (source_sample_slot_namespace_id, source_sample_slot_id, namespace_id, id, source_sample_model_namespace_id, source_sample_model_id, source_sample_slot_role_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (measured_with_slot_namespace_id, measured_with_slot_id, namespace_id, id, measured_with_model_namespace_id, measured_with_model_id, measured_with_slot_role_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (poured_from_slot_namespace_id, poured_from_slot_id, namespace_id, id, poured_from_model_namespace_id, poured_from_model_id, poured_from_slot_role_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (poured_into_slot_namespace_id, poured_into_slot_id, namespace_id, id, poured_into_model_namespace_id, poured_into_model_id, poured_into_slot_role_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (poured_sample_slot_namespace_id, poured_sample_slot_id, namespace_id, id, poured_sample_model_namespace_id, poured_sample_model_id, poured_sample_slot_role_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (poured_sample_slot_namespace_id, poured_sample_slot_id, namespace_id, id, poured_into_slot_namespace_id, poured_into_slot_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, placed_into_slot_namespace_id, placed_into_slot_id, organization_namespace_id, organization_id),
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, placed_into_slot_namespace_id, placed_into_slot_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `measured_with_model_id`.
@@ -122,7 +122,7 @@ CREATE INDEX ON pouring_procedure_templates (poured_into_model_namespace_id, pou
 CREATE INDEX ON pouring_procedure_templates (poured_sample_model_namespace_id, poured_sample_model_id);
 INSERT INTO table_names (id) VALUES ('pouring_procedure_templates');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'pouring_procedure_templates', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
+    SELECT 'pouring_procedure_templates'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
     UNION SELECT 'pouring_procedure_templates', 'pouring_procedure_templates';
 CREATE TRIGGER pouring_procedure_templates_guard AFTER INSERT ON pouring_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
@@ -157,7 +157,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedure_templates root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'pouring_procedure_templates'
+        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'pouring_procedure_templates'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.pouring_procedure_templates row WHERE (row.namespace_id, row.id) = (row_namespace_id, row_id)) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'pouring_procedure_templates'
             USING ERRCODE = 'foreign_key_violation';
@@ -174,7 +174,7 @@ CREATE CONSTRAINT TRIGGER pouring_procedure_templates_kept AFTER DELETE ON pouri
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_pouring_procedure_templates_row();
 
 REVOKE ALL ON pouring_procedure_templates FROM PUBLIC, app, identity_writer;
-GRANT SELECT, INSERT, UPDATE (volume_l, volume_l_tolerance_percentage), DELETE ON pouring_procedure_templates TO app;
+GRANT SELECT, INSERT, UPDATE (volume_l, volume_l_tolerance_percentage) ON pouring_procedure_templates TO app;
 ALTER TABLE pouring_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pouring_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY pouring_procedure_templates_select ON pouring_procedure_templates FOR SELECT TO app
@@ -184,15 +184,15 @@ CREATE POLICY pouring_procedure_templates_insert ON pouring_procedure_templates 
 CREATE POLICY pouring_procedure_templates_update ON pouring_procedure_templates FOR UPDATE TO app
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (poured_into_model_namespace_id, poured_into_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY pouring_procedure_templates_delete ON pouring_procedure_templates FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY pouring_procedure_templates_archived_insert ON pouring_procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT measured_with_model_archived AND NOT poured_from_model_archived AND NOT poured_into_model_archived AND NOT poured_sample_model_archived AND NOT source_sample_model_archived);
 CREATE POLICY pouring_procedure_templates_archived_update ON pouring_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY pouring_procedure_templates_archived_delete ON pouring_procedure_templates AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY pouring_procedure_templates_blocked ON pouring_procedure_templates AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY pouring_procedure_templates_blocked_select ON pouring_procedure_templates AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY pouring_procedure_templates_blocked_insert ON pouring_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY pouring_procedure_templates_blocked_update ON pouring_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
@@ -233,7 +233,7 @@ INSERT INTO table_names (id) VALUES ('pouring_procedures');
 UPDATE table_names SET instance_table_name_id = 'pouring_procedures'
     WHERE id = 'pouring_procedure_templates';
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'pouring_procedures', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedures'
+    SELECT 'pouring_procedures'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedures'
     UNION SELECT 'pouring_procedures', 'pouring_procedures';
 CREATE TRIGGER pouring_procedures_guard AFTER INSERT ON pouring_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
@@ -270,7 +270,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedures root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'pouring_procedures'
+        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'pouring_procedures'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.pouring_procedures row WHERE (row.namespace_id, row.id) = (row_namespace_id, row_id)) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'pouring_procedures'
             USING ERRCODE = 'foreign_key_violation';
@@ -307,20 +307,20 @@ REVOKE EXECUTE ON FUNCTION initialize_pouring_procedures_status() FROM PUBLIC;
 CREATE TRIGGER pouring_procedures_status_initialize BEFORE INSERT ON pouring_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_pouring_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, pouring_procedure_template_namespace_id, pouring_procedure_template_id, volume_l, archived, pouring_procedure_template_archived), UPDATE (volume_l), DELETE ON pouring_procedures TO app;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, pouring_procedure_template_namespace_id, pouring_procedure_template_id, volume_l, archived, pouring_procedure_template_archived), UPDATE (volume_l) ON pouring_procedures TO app;
 ALTER TABLE pouring_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pouring_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY pouring_procedures_select ON pouring_procedures FOR SELECT TO app
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY pouring_procedures_insert ON pouring_procedures FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (pouring_procedure_template_namespace_id, pouring_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY pouring_procedures_delete ON pouring_procedures FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY pouring_procedures_archived_insert ON pouring_procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT pouring_procedure_template_archived);
-CREATE POLICY pouring_procedures_archived_delete ON pouring_procedures AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY pouring_procedures_blocked ON pouring_procedures AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY pouring_procedures_blocked_select ON pouring_procedures AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY pouring_procedures_blocked_insert ON pouring_procedures AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY pouring_procedures_blocked_update ON pouring_procedures AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 

@@ -258,10 +258,14 @@ fn model_archive_companions() {
     }
 }
 
+const BLOCKED: &str = "NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations()))";
+
 #[test]
 fn tenancy() {
-    let schema = "CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID); ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO app USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations()))) WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));";
-    check(OrganizationTenancy::default(), schema, None);
+    let schema = format!(
+        "CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID); GRANT SELECT, INSERT, UPDATE, DELETE ON asset_models TO app; ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO app USING ({BLOCKED}) WITH CHECK ({BLOCKED});"
+    );
+    check(OrganizationTenancy::default(), &schema, None);
     for (before, after, violation) in [
         (
             "(organization_namespace_id, organization_id) IN",
@@ -271,14 +275,14 @@ fn tenancy() {
         ("ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY;", "", "requires row-level security"),
         ("ALTER TABLE asset_models FORCE ROW LEVEL SECURITY;", "", "without forcing"),
         ("AS RESTRICTIVE", "AS PERMISSIVE", "restrictive _blocked policy"),
-        ("FOR ALL", "FOR SELECT", "restrictive _blocked policy"),
-        ("TO app", "TO unrelated", "restrictive _blocked policy"),
-        ("asset_models_blocked", "different_policy", "restrictive _blocked policy"),
         (
-            "NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations()))",
-            "true",
-            "restrictive _blocked policy",
+            "asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL",
+            "asset_models_blocked_select ON asset_models AS RESTRICTIVE FOR SELECT",
+            "restrictive _blocked policy for app INSERT",
         ),
+        ("TO app USING", "TO unrelated USING", "restrictive _blocked policy"),
+        ("asset_models_blocked", "different_policy", "restrictive _blocked policy"),
+        (BLOCKED, "true", "restrictive _blocked policy"),
     ] {
         assert!(schema.contains(before), "{before}");
         check(OrganizationTenancy::default(), &schema.replace(before, after), Some(violation));
@@ -287,17 +291,12 @@ fn tenancy() {
         ("organization_namespace_id UUID,", "requires organization_namespace_id"),
         (", organization_id UUID", "requires organization_id"),
     ] {
-        let invalid = schema
-            .replace(
-                "NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations()))",
-                "true",
-            )
-            .replace(declaration, "");
+        let invalid = schema.replace(BLOCKED, "true").replace(declaration, "");
         check(OrganizationTenancy::default(), &invalid, Some(violation));
     }
     check(
         OrganizationTenancy::default(),
-        "CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id)); ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY;",
+        "CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id)); GRANT INSERT ON asset_models TO app; ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY;",
         Some("requires organization_namespace_id"),
     );
     check(
@@ -308,9 +307,65 @@ fn tenancy() {
     check(
         OrganizationTenancy::default(),
         &format!(
-            "{schema} CREATE TABLE model_details (model_namespace_id UUID, model_id UUID, FOREIGN KEY (model_namespace_id, model_id) REFERENCES asset_models(namespace_id, id));"
+            "{schema} CREATE TABLE model_details (model_namespace_id UUID, model_id UUID, FOREIGN KEY (model_namespace_id, model_id) REFERENCES asset_models(namespace_id, id)); GRANT SELECT, INSERT ON model_details TO app;"
         ),
         Some("requires organization_namespace_id"),
+    );
+}
+
+/// Blocking holds per command `app` is granted, through `FOR ALL` or through
+/// one restrictive policy per command.
+#[test]
+fn tenancy_blocks_each_granted_command() {
+    let split = format!(
+        "CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID); GRANT SELECT, INSERT, UPDATE ON asset_models TO app; ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked_select ON asset_models AS RESTRICTIVE FOR SELECT TO app USING ({BLOCKED}); CREATE POLICY asset_models_blocked_insert ON asset_models AS RESTRICTIVE FOR INSERT TO app WITH CHECK ({BLOCKED}); CREATE POLICY asset_models_blocked_update ON asset_models AS RESTRICTIVE FOR UPDATE TO app USING ({BLOCKED}) WITH CHECK ({BLOCKED});"
+    );
+    check(OrganizationTenancy::default(), &split, None);
+    for (before, after, violation) in [
+        ("UPDATE ON asset_models", "UPDATE, DELETE ON asset_models", "for app DELETE"),
+        ("FOR INSERT", "FOR DELETE", "for app INSERT"),
+        (
+            &format!("FOR UPDATE TO app USING ({BLOCKED}) WITH CHECK ({BLOCKED})"),
+            &format!("FOR UPDATE TO app USING ({BLOCKED})"),
+            "for app UPDATE",
+        ),
+        (
+            &format!("FOR SELECT TO app USING ({BLOCKED})"),
+            "FOR SELECT TO app USING (true)",
+            "for app SELECT",
+        ),
+        ("asset_models_blocked_insert", "asset_models_insert", "for app INSERT"),
+    ] {
+        assert!(split.contains(before), "{before}");
+        check(OrganizationTenancy::default(), &split.replace(before, after), Some(violation));
+    }
+    check(
+        OrganizationTenancy::default(),
+        &split.replace("GRANT SELECT, INSERT, UPDATE", "GRANT SELECT").replace(
+            &format!("CREATE POLICY asset_models_blocked_insert ON asset_models AS RESTRICTIVE FOR INSERT TO app WITH CHECK ({BLOCKED});"),
+            "",
+        ),
+        None,
+    );
+}
+
+/// A table `app` may only read is maintained by the server, so it needs no
+/// organization of its own, while one `app` may write does.
+#[test]
+fn tenancy_spares_read_only_ledgers() {
+    let ledger = format!(
+        "CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID); GRANT SELECT ON asset_models TO app; ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO app USING ({BLOCKED}) WITH CHECK ({BLOCKED}); CREATE TABLE model_facts (model_namespace_id UUID, model_id UUID, FOREIGN KEY (model_namespace_id, model_id) REFERENCES asset_models(namespace_id, id)); GRANT SELECT ON model_facts TO app; ALTER TABLE model_facts ENABLE ROW LEVEL SECURITY; ALTER TABLE model_facts FORCE ROW LEVEL SECURITY;"
+    );
+    check(OrganizationTenancy::default(), &ledger, None);
+    check(
+        OrganizationTenancy::default(),
+        &ledger.replace("GRANT SELECT ON model_facts", "GRANT SELECT, DELETE ON model_facts"),
+        Some("requires organization_namespace_id"),
+    );
+    check(
+        OrganizationTenancy::default(),
+        &ledger.replace("ALTER TABLE model_facts ENABLE ROW LEVEL SECURITY;", ""),
+        Some("requires row-level security"),
     );
 }
 
@@ -388,7 +443,7 @@ fn status_key_target_columns_are_ordered() {
 
 #[test]
 fn policy_requires_both_clauses() {
-    let schema = "CREATE TABLE assets (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID); ALTER TABLE assets ENABLE ROW LEVEL SECURITY; ALTER TABLE assets FORCE ROW LEVEL SECURITY; CREATE POLICY assets_blocked ON assets AS RESTRICTIVE FOR ALL TO app USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));";
+    let schema = "CREATE TABLE assets (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID); GRANT SELECT, INSERT, UPDATE, DELETE ON assets TO app; ALTER TABLE assets ENABLE ROW LEVEL SECURITY; ALTER TABLE assets FORCE ROW LEVEL SECURITY; CREATE POLICY assets_blocked ON assets AS RESTRICTIVE FOR ALL TO app USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));";
     check(OrganizationTenancy::default(), schema, Some("restrictive _blocked policy"));
     check(
         OrganizationTenancy::default(),

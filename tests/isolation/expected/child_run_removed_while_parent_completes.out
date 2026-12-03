@@ -2,7 +2,7 @@ Parsed test spec with 3 sessions
 
 starting permutation: first_begin first_write second_begin second_write first_finish second_finish invariant
 step first_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
-step first_write: DELETE FROM procedures WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'f0000000-0000-7000-8000-000000000002'; SET CONSTRAINTS ALL IMMEDIATE;
+step first_write: DELETE FROM resources WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'f0000000-0000-7000-8000-000000000002'; SET CONSTRAINTS ALL IMMEDIATE;
 step second_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
 step second_write: UPDATE procedures SET status_id = 'completed', ended_at = '2026-01-01 11:00+00' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'f0000000-0000-7000-8000-000000000001'; SET CONSTRAINTS ALL IMMEDIATE; <waiting ...>
 step first_finish: COMMIT;

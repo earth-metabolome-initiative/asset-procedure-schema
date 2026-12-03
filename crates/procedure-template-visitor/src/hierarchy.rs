@@ -3,13 +3,11 @@
 
 use std::collections::BTreeMap;
 
-use aps_procedure_template_parameters::{
-    ProcedureTemplateParameter, procedure_template_parameters, procedure_template_step_parameters,
-};
 use aps_resources::{
-    ProcedureTemplate, ProcedureTemplateKey, ProcedureTemplateSlot, ProcedureTemplateSlotKey,
-    ProcedureTemplateStep, procedure_template_slot_bindings, procedure_template_slots,
-    procedure_template_step_edges, procedure_template_steps, procedure_templates,
+    ProcedureTemplate, ProcedureTemplateKey, ProcedureTemplateParameter, ProcedureTemplateSlot,
+    ProcedureTemplateSlotKey, ProcedureTemplateStep, procedure_template_parameters,
+    procedure_template_slot_bindings, procedure_template_slots, procedure_template_step_edges,
+    procedure_template_step_parameters, procedure_template_steps, procedure_templates,
 };
 use diesel_builders::{GetColumnExt, GetModel, LoadFirst, LoadMany};
 
@@ -218,7 +216,12 @@ impl ProcedureTemplateGraph {
     /// The template `step` belongs to.
     #[must_use]
     pub fn parent_of(&self, step: &StepNode) -> &TemplateNode {
-        self.template(step.step().parent_template_key())
+        let step = step.step();
+        self.template(ProcedureTemplateKey {
+            namespace_id: *step
+                .get_column_ref::<procedure_template_steps::parent_template_namespace_id>(),
+            id: *step.get_column_ref::<procedure_template_steps::parent_template_id>(),
+        })
     }
 
     /// The templates of the graph, sorted by key.

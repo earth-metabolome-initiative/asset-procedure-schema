@@ -37,7 +37,7 @@ CREATE TABLE phone_device_models (
 );
 INSERT INTO table_names (id) VALUES ('phone_device_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'phone_device_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('camera_models', 'geopositioning_device_models')
+    SELECT 'phone_device_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('camera_models', 'geopositioning_device_models')
     UNION SELECT 'phone_device_models', 'phone_device_models';
 CREATE TRIGGER phone_device_models_path AFTER INSERT ON phone_device_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -51,7 +51,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'phone_device_models'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'phone_device_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.phone_device_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'phone_device_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -88,7 +88,7 @@ CREATE TABLE commercial_phone_device_models (
 );
 INSERT INTO table_names (id) VALUES ('commercial_phone_device_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'commercial_phone_device_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('commercial_camera_models', 'commercial_geopositioning_device_models')
+    SELECT 'commercial_phone_device_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('commercial_camera_models', 'commercial_geopositioning_device_models')
     UNION SELECT 'commercial_phone_device_models', 'commercial_phone_device_models';
 CREATE TRIGGER commercial_phone_device_models_path AFTER INSERT ON commercial_phone_device_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -102,7 +102,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_phone_device_models'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_phone_device_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.commercial_phone_device_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_phone_device_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -141,7 +141,7 @@ CREATE TABLE commercial_phone_device_lots (
 );
 INSERT INTO table_names (id) VALUES ('commercial_phone_device_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'commercial_phone_device_lots', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('commercial_camera_lots', 'commercial_geopositioning_device_lots')
+    SELECT 'commercial_phone_device_lots'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('commercial_camera_lots', 'commercial_geopositioning_device_lots')
     UNION SELECT 'commercial_phone_device_lots', 'commercial_phone_device_lots';
 INSERT INTO table_name_admitted_parents (table_name_id, parent_table_name_id)
     VALUES ('commercial_phone_device_lots', 'commercial_phone_device_models');
@@ -157,7 +157,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_phone_device_lots'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_phone_device_lots'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.commercial_phone_device_lots subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_phone_device_lots'
             USING ERRCODE = 'foreign_key_violation';
@@ -207,7 +207,7 @@ INSERT INTO table_names (id) VALUES ('phone_devices');
 UPDATE table_names SET instance_table_name_id = 'phone_devices'
     WHERE id = 'commercial_phone_device_lots';
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'phone_devices', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('cameras', 'geopositioning_devices')
+    SELECT 'phone_devices'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('cameras', 'geopositioning_devices')
     UNION SELECT 'phone_devices', 'phone_devices';
 CREATE TRIGGER phone_devices_path AFTER INSERT ON phone_devices
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
@@ -221,7 +221,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.assets root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'phone_devices'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'phone_devices'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.phone_devices subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'phone_devices'
             USING ERRCODE = 'foreign_key_violation';
@@ -239,7 +239,7 @@ CREATE CONSTRAINT TRIGGER phone_devices_row AFTER INSERT ON assets
 CREATE CONSTRAINT TRIGGER phone_devices_kept AFTER DELETE ON phone_devices
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_phone_devices_row();
 
-GRANT SELECT, INSERT, DELETE ON phone_device_models TO app;
+GRANT SELECT, INSERT ON phone_device_models TO app;
 ALTER TABLE phone_device_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE phone_device_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY phone_device_models_select ON phone_device_models FOR SELECT TO app
@@ -247,17 +247,14 @@ CREATE POLICY phone_device_models_select ON phone_device_models FOR SELECT TO ap
 CREATE POLICY phone_device_models_insert ON phone_device_models FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY phone_device_models_delete ON phone_device_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY phone_device_models_archived_insert ON phone_device_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
-CREATE POLICY phone_device_models_archived_delete ON phone_device_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY phone_device_models_blocked ON phone_device_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY phone_device_models_blocked_select ON phone_device_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY phone_device_models_blocked_insert ON phone_device_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON commercial_phone_device_models TO app;
+GRANT SELECT, INSERT ON commercial_phone_device_models TO app;
 ALTER TABLE commercial_phone_device_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_phone_device_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_phone_device_models_select ON commercial_phone_device_models FOR SELECT TO app
@@ -265,17 +262,14 @@ CREATE POLICY commercial_phone_device_models_select ON commercial_phone_device_m
 CREATE POLICY commercial_phone_device_models_insert ON commercial_phone_device_models FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY commercial_phone_device_models_delete ON commercial_phone_device_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_phone_device_models_archived_insert ON commercial_phone_device_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
-CREATE POLICY commercial_phone_device_models_archived_delete ON commercial_phone_device_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY commercial_phone_device_models_blocked ON commercial_phone_device_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY commercial_phone_device_models_blocked_select ON commercial_phone_device_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY commercial_phone_device_models_blocked_insert ON commercial_phone_device_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON commercial_phone_device_lots TO app;
+GRANT SELECT, INSERT ON commercial_phone_device_lots TO app;
 ALTER TABLE commercial_phone_device_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_phone_device_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_phone_device_lots_select ON commercial_phone_device_lots FOR SELECT TO app
@@ -283,17 +277,14 @@ CREATE POLICY commercial_phone_device_lots_select ON commercial_phone_device_lot
 CREATE POLICY commercial_phone_device_lots_insert ON commercial_phone_device_lots FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY commercial_phone_device_lots_delete ON commercial_phone_device_lots FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_phone_device_lots_archived_insert ON commercial_phone_device_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
-CREATE POLICY commercial_phone_device_lots_archived_delete ON commercial_phone_device_lots AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY commercial_phone_device_lots_blocked ON commercial_phone_device_lots AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY commercial_phone_device_lots_blocked_select ON commercial_phone_device_lots AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY commercial_phone_device_lots_blocked_insert ON commercial_phone_device_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON phone_devices TO app;
+GRANT SELECT, INSERT ON phone_devices TO app;
 ALTER TABLE phone_devices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE phone_devices FORCE ROW LEVEL SECURITY;
 CREATE POLICY phone_devices_select ON phone_devices FOR SELECT TO app
@@ -302,14 +293,11 @@ CREATE POLICY phone_devices_insert ON phone_devices FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (commercial_phone_device_lot_namespace_id, commercial_phone_device_lot_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY phone_devices_delete ON phone_devices FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY phone_devices_archived_insert ON phone_devices AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_phone_device_lot_archived);
-CREATE POLICY phone_devices_archived_delete ON phone_devices AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY phone_devices_blocked ON phone_devices AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY phone_devices_blocked_select ON phone_devices AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY phone_devices_blocked_insert ON phone_devices AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

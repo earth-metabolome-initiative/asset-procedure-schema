@@ -15,7 +15,7 @@ CREATE TABLE procedures (
     -- connetto project holding the procedure.
     project_id UUID NOT NULL,
     -- Most concrete APS table holding this procedure.
-    table_name_id TEXT NOT NULL REFERENCES table_names (id),
+    table_name_id public.table_kind NOT NULL REFERENCES table_names (id),
     -- Namespace of `procedure_template_id`.
     procedure_template_namespace_id UUID NOT NULL,
     -- Template the procedure executes.
@@ -83,7 +83,7 @@ CREATE TABLE procedures (
     FOREIGN KEY (parent_procedure_namespace_id, parent_procedure_id, project_namespace_id, project_id, organization_namespace_id, organization_id)
         REFERENCES procedures (namespace_id, id, project_namespace_id, project_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, procedure_template_namespace_id, procedure_template_id)
-        REFERENCES procedure_template_steps (namespace_id, id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id),
+        REFERENCES procedure_template_steps (namespace_id, id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (namespace_id, id, project_namespace_id, project_id) REFERENCES resources (namespace_id, id, parent_namespace_id, parent_id) ON UPDATE CASCADE ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
@@ -200,7 +200,7 @@ CREATE TABLE procedure_assets (
     asset_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (asset_namespace_id, asset_id, asset_archived) REFERENCES assets (namespace_id, id, archived) ON UPDATE CASCADE,
     FOREIGN KEY (asset_model_namespace_id, asset_model_id, asset_model_archived) REFERENCES asset_models (namespace_id, id, archived) ON UPDATE CASCADE,
-    FOREIGN KEY (organization_namespace_id, organization_id, procedure_namespace_id, procedure_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE,
+    FOREIGN KEY (organization_namespace_id, organization_id, procedure_namespace_id, procedure_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     PRIMARY KEY (namespace_id, id),
     CHECK ((asset_namespace_id IS NULL) = (asset_id IS NULL)),
     CHECK ((parent_procedure_asset_namespace_id IS NULL) = (parent_procedure_asset_id IS NULL)),
@@ -209,12 +209,6 @@ CREATE TABLE procedure_assets (
 CREATE INDEX ON procedure_assets (asset_namespace_id, asset_id);
 CREATE INDEX ON procedure_assets (slot_namespace_id, slot_id);
 CREATE INDEX ON procedure_assets (parent_procedure_asset_namespace_id, parent_procedure_asset_id);
-CREATE UNIQUE INDEX procedure_assets_produced_once ON procedure_assets (asset_namespace_id, asset_id)
-    WHERE slot_role_id IN ('produced', 'intermediate') AND parent_procedure_asset_id IS NULL
-      AND status_id NOT IN ('aborted', 'skipped');
-CREATE UNIQUE INDEX procedure_assets_consumed_once ON procedure_assets (asset_namespace_id, asset_id)
-    WHERE slot_role_id IN ('consumed', 'intermediate') AND parent_procedure_asset_id IS NULL
-      AND status_id NOT IN ('aborted', 'skipped');
 CREATE INDEX ON procedure_assets (asset_model_namespace_id, asset_model_id, slot_asset_model_namespace_id, slot_asset_model_id);
 INSERT INTO table_names (id) VALUES ('procedure_assets');
 
@@ -258,7 +252,7 @@ CREATE TABLE procedure_parameter_values (
         REFERENCES procedure_template_parameters (namespace_id, id, procedure_template_namespace_id, procedure_template_id, value_kind_id),
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (organization_namespace_id, organization_id, procedure_namespace_id, procedure_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE
+    FOREIGN KEY (organization_namespace_id, organization_id, procedure_namespace_id, procedure_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON procedure_parameter_values (parameter_namespace_id, parameter_id);
 INSERT INTO table_names (id) VALUES ('procedure_parameter_values');
@@ -396,8 +390,8 @@ DECLARE
     parent_status TEXT;
     repeat_slot_namespace_id UUID;
     repeat_slot UUID;
-    template_table TEXT;
-    instance_table TEXT;
+    template_table public.table_kind;
+    instance_table public.table_kind;
 BEGIN
     IF TG_OP = 'DELETE' THEN
         IF OLD.parent_procedure_id IS NOT NULL THEN
@@ -411,7 +405,7 @@ BEGIN
         RETURN OLD;
     END IF;
     IF TG_OP = 'INSERT' THEN
-        PERFORM public.require_table_path(NEW.table_name_id, NEW.id, TG_TABLE_NAME);
+        PERFORM public.require_table_path(NEW.table_name_id, NEW.id, TG_TABLE_NAME::public.table_kind);
         SELECT template.table_name_id INTO template_table FROM public.procedure_templates template
         WHERE (template.namespace_id, template.id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id);
         instance_table := public.instance_table_name(template_table);
@@ -534,20 +528,22 @@ BEGIN
         END IF;
         IF EXISTS (
             SELECT 1 FROM public.procedure_assets parent_binding
-            JOIN public.procedure_template_slot_bindings fulfillment
-                ON (fulfillment.parent_template_namespace_id, fulfillment.parent_template_id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id)
-                AND (fulfillment.parent_slot_namespace_id, fulfillment.parent_slot_id) = (parent_binding.slot_namespace_id, parent_binding.slot_id)
-                AND fulfillment.child_role_id IN ('produced', 'consumed')
             WHERE (parent_binding.procedure_namespace_id, parent_binding.procedure_id) = (NEW.namespace_id, NEW.id)
               AND parent_binding.slot_role_id IN ('produced', 'consumed', 'intermediate')
-              AND NOT EXISTS (
-                  SELECT 1 FROM public.procedure_assets child_binding
-                  JOIN public.procedures child ON (child.namespace_id, child.id) = (child_binding.procedure_namespace_id, child_binding.procedure_id)
-                  WHERE (child_binding.parent_procedure_asset_namespace_id, child_binding.parent_procedure_asset_id) = (parent_binding.namespace_id, parent_binding.id)
-                    AND (child_binding.slot_namespace_id, child_binding.slot_id) = (fulfillment.child_slot_namespace_id, fulfillment.child_slot_id)
-                    AND (child.parent_procedure_namespace_id, child.parent_procedure_id) = (NEW.namespace_id, NEW.id)
-                    AND (child.step_namespace_id, child.step_id) = (fulfillment.step_namespace_id, fulfillment.step_id)
-                    AND child.status_id = 'completed'
+              AND EXISTS (
+                  SELECT 1 FROM public.procedure_template_slot_bindings fulfillment
+                  WHERE (fulfillment.parent_template_namespace_id, fulfillment.parent_template_id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id)
+                    AND (fulfillment.parent_slot_namespace_id, fulfillment.parent_slot_id) = (parent_binding.slot_namespace_id, parent_binding.slot_id)
+                    AND fulfillment.child_role_id IN ('produced', 'consumed')
+                    AND NOT EXISTS (
+                        SELECT 1 FROM public.procedure_assets child_binding
+                        JOIN public.procedures child ON (child.namespace_id, child.id) = (child_binding.procedure_namespace_id, child_binding.procedure_id)
+                        WHERE (child_binding.parent_procedure_asset_namespace_id, child_binding.parent_procedure_asset_id) = (parent_binding.namespace_id, parent_binding.id)
+                          AND (child_binding.slot_namespace_id, child_binding.slot_id) = (fulfillment.child_slot_namespace_id, fulfillment.child_slot_id)
+                          AND (child.parent_procedure_namespace_id, child.parent_procedure_id) = (NEW.namespace_id, NEW.id)
+                          AND (child.step_namespace_id, child.step_id) = (fulfillment.step_namespace_id, fulfillment.step_id)
+                          AND child.status_id = 'completed'
+                    )
               )
         ) THEN
             RAISE EXCEPTION 'procedure % completes with an unfulfilled asset binding', NEW.id
@@ -613,15 +609,25 @@ BEGIN
         RAISE EXCEPTION 'procedure % ends after its parent % ended', inner_id, outer_id
             USING ERRCODE = 'check_violation';
     END IF;
-    SELECT successor.id, predecessor.id INTO inner_id, outer_id
+    SELECT successor.id, violation.id INTO inner_id, outer_id
     FROM public.procedures successor
-    JOIN public.procedure_template_step_edges edge
-        ON (edge.successor_step_namespace_id, edge.successor_step_id) = (successor.step_namespace_id, successor.step_id) AND (edge.parent_template_namespace_id, edge.parent_template_id) = (successor.parent_template_namespace_id, successor.parent_template_id)
-    JOIN public.procedures predecessor
-        ON (predecessor.parent_procedure_namespace_id, predecessor.parent_procedure_id) = (successor.parent_procedure_namespace_id, successor.parent_procedure_id) AND (predecessor.step_namespace_id, predecessor.step_id) = (edge.predecessor_step_namespace_id, edge.predecessor_step_id)
-        AND (predecessor.organization_namespace_id, predecessor.organization_id) = (successor.organization_namespace_id, successor.organization_id)
-    WHERE ((successor.namespace_id, successor.id) = (checked_namespace_id, checked_id) OR (predecessor.namespace_id, predecessor.id) = (checked_namespace_id, checked_id))
-      AND predecessor.status_id <> 'aborted' AND successor.started_at < predecessor.ended_at
+    CROSS JOIN LATERAL (
+        SELECT predecessor.id
+        FROM public.procedures predecessor
+        WHERE (predecessor.parent_procedure_namespace_id, predecessor.parent_procedure_id) = (successor.parent_procedure_namespace_id, successor.parent_procedure_id)
+          AND (predecessor.organization_namespace_id, predecessor.organization_id) = (successor.organization_namespace_id, successor.organization_id)
+          AND ((successor.namespace_id, successor.id) = (checked_namespace_id, checked_id)
+            OR (predecessor.namespace_id, predecessor.id) = (checked_namespace_id, checked_id))
+          AND predecessor.status_id <> 'aborted'
+          AND successor.started_at < predecessor.ended_at
+          AND EXISTS (
+              SELECT 1 FROM public.procedure_template_step_edges edge
+              WHERE (edge.successor_step_namespace_id, edge.successor_step_id) = (successor.step_namespace_id, successor.step_id)
+                AND (edge.parent_template_namespace_id, edge.parent_template_id) = (successor.parent_template_namespace_id, successor.parent_template_id)
+                AND (edge.predecessor_step_namespace_id, edge.predecessor_step_id) = (predecessor.step_namespace_id, predecessor.step_id)
+          )
+        LIMIT 1
+    ) violation
     LIMIT 1;
     IF inner_id IS NOT NULL THEN
         RAISE EXCEPTION 'procedure % starts before its predecessor run % ended', inner_id, outer_id
@@ -829,6 +835,72 @@ $$;
 ALTER FUNCTION lock_ledger_asset(UUID, UUID) OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION lock_ledger_asset(UUID, UUID) FROM PUBLIC;
 
+-- Production and consumption facts visible to the asset's readers.
+CREATE TABLE asset_lifecycle_facts (
+    -- Namespace of `asset_id`.
+    asset_namespace_id UUID NOT NULL,
+    -- Asset produced or consumed.
+    asset_id UUID NOT NULL,
+    -- `true` for production, `false` for consumption.
+    produces BOOLEAN NOT NULL,
+    PRIMARY KEY (asset_namespace_id, asset_id, produces),
+    FOREIGN KEY (asset_namespace_id, asset_id) REFERENCES assets (namespace_id, id) ON DELETE CASCADE
+);
+INSERT INTO table_names (id) VALUES ('asset_lifecycle_facts');
+REVOKE ALL ON asset_lifecycle_facts FROM PUBLIC, app, identity_writer;
+GRANT SELECT, INSERT, DELETE ON asset_lifecycle_facts TO aps_writer;
+GRANT SELECT ON asset_lifecycle_facts TO app;
+ALTER TABLE asset_lifecycle_facts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE asset_lifecycle_facts FORCE ROW LEVEL SECURITY;
+CREATE POLICY asset_lifecycle_facts_select ON asset_lifecycle_facts FOR SELECT TO app
+    USING ((asset_namespace_id, asset_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+
+CREATE FUNCTION record_asset_lifecycle_facts() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    locked_namespace_id UUID;
+    locked_id UUID;
+BEGIN
+    FOR locked_namespace_id, locked_id IN
+        SELECT DISTINCT changed.namespace_id, changed.id
+        FROM (VALUES
+            (CASE WHEN TG_OP <> 'INSERT' THEN OLD.asset_namespace_id END, CASE WHEN TG_OP <> 'INSERT' THEN OLD.asset_id END),
+            (CASE WHEN TG_OP <> 'DELETE' THEN NEW.asset_namespace_id END, CASE WHEN TG_OP <> 'DELETE' THEN NEW.asset_id END)
+        ) changed(namespace_id, id)
+        WHERE changed.id IS NOT NULL
+        ORDER BY changed.namespace_id, changed.id
+    LOOP
+        PERFORM public.lock_ledger_asset(locked_namespace_id, locked_id);
+    END LOOP;
+    IF TG_OP <> 'INSERT' AND OLD.asset_id IS NOT NULL AND OLD.parent_procedure_asset_id IS NULL
+        AND OLD.status_id NOT IN ('aborted', 'skipped') THEN
+        DELETE FROM public.asset_lifecycle_facts fact
+        WHERE (fact.asset_namespace_id, fact.asset_id) = (OLD.asset_namespace_id, OLD.asset_id)
+          AND ((fact.produces AND OLD.slot_role_id IN ('produced', 'intermediate'))
+            OR (NOT fact.produces AND OLD.slot_role_id IN ('consumed', 'intermediate')));
+    END IF;
+    IF TG_OP <> 'DELETE' AND NEW.asset_id IS NOT NULL AND NEW.parent_procedure_asset_id IS NULL
+        AND NEW.status_id NOT IN ('aborted', 'skipped') THEN
+        INSERT INTO public.asset_lifecycle_facts (asset_namespace_id, asset_id, produces)
+        SELECT NEW.asset_namespace_id, NEW.asset_id, fact.produces
+        FROM (VALUES (true), (false)) fact(produces)
+        WHERE (fact.produces AND NEW.slot_role_id IN ('produced', 'intermediate'))
+           OR (NOT fact.produces AND NEW.slot_role_id IN ('consumed', 'intermediate'));
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION record_asset_lifecycle_facts() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION record_asset_lifecycle_facts() FROM PUBLIC;
+CREATE TRIGGER procedure_assets_lifecycle AFTER INSERT OR DELETE ON procedure_assets
+    FOR EACH ROW EXECUTE FUNCTION record_asset_lifecycle_facts();
+CREATE TRIGGER procedure_assets_lifecycle_update
+    AFTER UPDATE OF slot_role_id, status_id, asset_namespace_id, asset_id, parent_procedure_asset_namespace_id, parent_procedure_asset_id ON procedure_assets
+    FOR EACH ROW WHEN (OLD.slot_role_id IS DISTINCT FROM NEW.slot_role_id OR OLD.status_id IS DISTINCT FROM NEW.status_id
+        OR (OLD.asset_namespace_id, OLD.asset_id) IS DISTINCT FROM (NEW.asset_namespace_id, NEW.asset_id)
+        OR (OLD.parent_procedure_asset_namespace_id, OLD.parent_procedure_asset_id) IS DISTINCT FROM (NEW.parent_procedure_asset_namespace_id, NEW.parent_procedure_asset_id))
+    EXECUTE FUNCTION record_asset_lifecycle_facts();
+
 -- The lineage of a procedure, as `asset_uses.lineage` holds it. The walk
 -- stops after 56 procedures, whose 74-character segments already exceed the
 -- 4096 characters `asset_uses.lineage` admits.
@@ -893,14 +965,20 @@ CREATE FUNCTION require_asset_lifetime(checked_asset_namespace_id UUID, checked_
 BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_uses edge
-        JOIN public.asset_uses other ON (other.asset_namespace_id, other.asset_id) = (edge.asset_namespace_id, edge.asset_id) AND (other.procedure_namespace_id, other.procedure_id) <> (edge.procedure_namespace_id, edge.procedure_id)
         WHERE (edge.asset_namespace_id, edge.asset_id) = (checked_asset_namespace_id, checked_asset_id)
-          AND edge.status_id NOT IN ('aborted', 'skipped') AND other.status_id NOT IN ('aborted', 'skipped')
-          AND ((edge.produces AND other.started_at IS NOT NULL
-                    AND (edge.ended_at IS NULL OR other.started_at < edge.ended_at))
-               OR (edge.consumes AND edge.started_at IS NOT NULL AND other.started_at IS NOT NULL
-                    AND (other.ended_at IS NULL OR other.ended_at > edge.started_at)))
-          AND other.lineage NOT LIKE (edge.lineage || '%') AND edge.lineage NOT LIKE (other.lineage || '%')
+          AND edge.status_id NOT IN ('aborted', 'skipped')
+          AND EXISTS (
+              SELECT 1 FROM public.asset_uses other
+              WHERE (other.asset_namespace_id, other.asset_id) = (edge.asset_namespace_id, edge.asset_id)
+                AND (other.procedure_namespace_id, other.procedure_id) <> (edge.procedure_namespace_id, edge.procedure_id)
+                AND other.status_id NOT IN ('aborted', 'skipped')
+                AND ((edge.produces AND other.started_at IS NOT NULL
+                          AND (edge.ended_at IS NULL OR other.started_at < edge.ended_at))
+                  OR (edge.consumes AND edge.started_at IS NOT NULL AND other.started_at IS NOT NULL
+                          AND (other.ended_at IS NULL OR other.ended_at > edge.started_at)))
+                AND other.lineage NOT LIKE (edge.lineage || '%')
+                AND edge.lineage NOT LIKE (other.lineage || '%')
+          )
     ) THEN
         RAISE EXCEPTION 'asset % is used outside the time between its production and its consumption', checked_asset_id
             USING ERRCODE = 'check_violation';
@@ -938,7 +1016,7 @@ BEGIN
     END IF;
     IF TG_OP = 'INSERT' THEN
         PERFORM public.require_table_path(
-            (SELECT procedure.table_name_id FROM public.procedures procedure WHERE (procedure.namespace_id, procedure.id) = (NEW.namespace_id, NEW.id)), NEW.id, TG_TABLE_NAME);
+            (SELECT procedure.table_name_id FROM public.procedures procedure WHERE (procedure.namespace_id, procedure.id) = (NEW.namespace_id, NEW.id)), NEW.id, TG_TABLE_NAME::public.table_kind);
     END IF;
     IF (TG_OP = 'INSERT' AND NEW.status_id IN ('completed', 'aborted', 'skipped'))
         OR (TG_OP = 'UPDATE' AND OLD.status_id IN ('completed', 'aborted', 'skipped')) THEN
@@ -1018,7 +1096,7 @@ REVOKE EXECUTE ON FUNCTION check_procedure_parameter_deviations() FROM PUBLIC;
 CREATE CONSTRAINT TRIGGER procedures_parameter_deviations AFTER INSERT OR UPDATE OF namespace_id, id, table_name_id, procedure_template_namespace_id, procedure_template_id, status_id, parent_procedure_namespace_id, parent_procedure_id, parent_template_namespace_id, parent_template_id, step_namespace_id, step_id, root_procedure_namespace_id, root_procedure_id, repeat_procedure_asset_namespace_id, repeat_procedure_asset_id, planned_for, started_at, ended_at, performed_by_id, note ON procedures
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_procedure_parameter_deviations();
 
-GRANT SELECT, INSERT, UPDATE (status_id, planned_for, started_at, ended_at, performed_by_id, note), DELETE
+GRANT SELECT, INSERT, UPDATE (status_id, planned_for, started_at, ended_at, performed_by_id, note)
     ON procedures TO app;
 ALTER TABLE procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedures FORCE ROW LEVEL SECURITY;
@@ -1039,17 +1117,16 @@ CREATE POLICY procedures_update ON procedures FOR UPDATE TO app
         AND (procedure_template_namespace_id, procedure_template_id) IN (SELECT template.namespace_id, template.id FROM public.procedure_templates template))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY procedures_delete ON procedures FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role))
-        AND (parent_procedure_id IS NULL OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))));
 CREATE POLICY procedures_archived_insert ON procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT procedure_template_archived
         AND NOT parent_procedure_archived);
 CREATE POLICY procedures_archived_update ON procedures AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY procedures_archived_delete ON procedures AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY procedures_blocked ON procedures AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY procedures_blocked_select ON procedures AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY procedures_blocked_insert ON procedures AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY procedures_blocked_update ON procedures AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
@@ -1161,9 +1238,8 @@ ALTER TABLE asset_uses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE asset_uses FORCE ROW LEVEL SECURITY;
 CREATE POLICY asset_uses_select ON asset_uses FOR SELECT TO app
     USING ((asset_namespace_id, asset_id) IN (SELECT * FROM public.ledger_assets()));
-CREATE POLICY asset_uses_blocked ON asset_uses AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY asset_uses_blocked_select ON asset_uses AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Lists the models the caller reads through connetto grants, procedures the
 -- caller reads that bind them, and slots of templates the caller reads,

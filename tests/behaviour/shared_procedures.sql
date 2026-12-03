@@ -34,8 +34,11 @@ SELECT pg_temp.new_slot('60000000-0000-7000-8000-000000000023', '60000000-0000-7
 SELECT pg_temp.new_slot('60000000-0000-7000-8000-000000000024', '60000000-0000-7000-8000-000000000011', 'weighed_with', '60000000-0000-7000-8000-000000000002', 'instrument', 1, 1);
 INSERT INTO weighing_procedure_templates (namespace_id, id, organization_namespace_id, organization_id, weighed_asset_slot_namespace_id, weighed_asset_slot_id, weighed_asset_model_namespace_id, weighed_asset_model_id, weighed_with_slot_namespace_id, weighed_with_slot_id, weighed_with_model_namespace_id, weighed_with_model_id) VALUES ('30000000-0000-7000-8000-000000000001', '60000000-0000-7000-8000-000000000011', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '60000000-0000-7000-8000-000000000023', '30000000-0000-7000-8000-000000000001', '60000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '60000000-0000-7000-8000-000000000024', '30000000-0000-7000-8000-000000000001', '60000000-0000-7000-8000-000000000002');
 UPDATE procedure_templates SET state_id = 'published' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '60000000-0000-7000-8000-000000000011';
+SELECT throws_ok($$DELETE FROM weighing_procedure_templates WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '60000000-0000-7000-8000-000000000011'$$, '42501', 'permission denied for table weighing_procedure_templates', 'app cannot delete a weighing template subtype');
+RESET ROLE;
 SELECT throws_ok($statement$DELETE FROM weighing_procedure_templates WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '60000000-0000-7000-8000-000000000011'; SET CONSTRAINTS ALL IMMEDIATE$statement$, '23514',
   'procedure template 60000000-0000-7000-8000-000000000011 is not a draft, so its definition cannot change', 'published weighing rejects its subtype row');
+SET LOCAL ROLE app;
 UPDATE procedure_templates SET state_id = 'published' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '60000000-0000-7000-8000-000000000010';
 SELECT pg_temp.new_asset('60000000-0000-7000-8000-000000000040', 'shared sample one', '60000000-0000-7000-8000-000000000001', 'samples');
 INSERT INTO physical_assets (namespace_id, id, organization_namespace_id, organization_id, physical_asset_model_namespace_id, physical_asset_model_id) VALUES ('30000000-0000-7000-8000-000000000001', '60000000-0000-7000-8000-000000000040', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '60000000-0000-7000-8000-000000000001');
@@ -207,7 +210,7 @@ SELECT pg_temp.bind('60000000-0000-7000-8000-000000000242', '60000000-0000-7000-
 SELECT lives_ok($statement$UPDATE procedures SET status_id = 'completed', ended_at = '2026-01-02 03:00:00+00' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '60000000-0000-7000-8000-000000000220'; SET CONSTRAINTS ALL IMMEDIATE$statement$, 'retrieval frees capacity at its start');
 SET CONSTRAINTS ALL DEFERRED;
 SELECT throws_ok($statement$UPDATE procedures SET started_at = '2026-01-02 04:00:00+00' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '60000000-0000-7000-8000-000000000240'; SET CONSTRAINTS ALL IMMEDIATE$statement$, '23514', NULL, 'retrieval time edits preserve historical capacity');
-SELECT throws_ok($statement$DELETE FROM procedures WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '60000000-0000-7000-8000-000000000240'; SET CONSTRAINTS ALL IMMEDIATE$statement$, '23514', NULL, 'retrieval deletion cannot overfill a historical container');
+SELECT throws_ok($statement$DELETE FROM resources WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '60000000-0000-7000-8000-000000000240'; SET CONSTRAINTS ALL IMMEDIATE$statement$, '23514', NULL, 'retrieval deletion cannot overfill a historical container');
 SELECT lives_ok($statement$UPDATE procedures SET status_id = 'aborted', ended_at = '2026-01-02 03:30:00+00' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '60000000-0000-7000-8000-000000000240'; SET CONSTRAINTS ALL IMMEDIATE$statement$, 'an aborted retrieval keeps the capacity it freed');
 SET CONSTRAINTS ALL DEFERRED;
 
@@ -320,7 +323,7 @@ SELECT is_empty($query$
     SELECT relation.relname FROM pg_class relation
     WHERE relation.relnamespace = 'public'::regnamespace AND relation.relkind = 'r'
       AND (relation.relname LIKE '%_procedure_templates' OR relation.relname LIKE '%_procedures')
-      AND NOT EXISTS (SELECT 1 FROM table_name_ancestors path WHERE path.descendant_table_name_id = relation.relname AND path.ancestor_table_name_id = relation.relname)
+      AND NOT EXISTS (SELECT 1 FROM table_name_ancestors path WHERE path.descendant_table_name_id::text = relation.relname::text AND path.ancestor_table_name_id::text = relation.relname::text)
 $query$, 'typed tables seed reflexive paths');
 SELECT ok(EXISTS (SELECT 1 FROM pg_constraint constraint_row
     WHERE constraint_row.conrelid = 'packaging_procedure_templates'::regclass AND constraint_row.confrelid = 'sample_models'::regclass),

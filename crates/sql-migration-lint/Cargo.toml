@@ -3,5 +3,8 @@ name = "sql-migration-lint"
 version = "0.1.0"
 edition.workspace = true
 
+[dependencies]
+sqlparser = "0.64"
+
 [lints]
 workspace = true

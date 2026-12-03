@@ -69,11 +69,11 @@ CREATE TABLE ball_mill_procedure_templates (
     -- Number of grinding beads.
     bead_count SMALLINT NOT NULL DEFAULT 3 CHECK (bead_count > 0),
     FOREIGN KEY (bead_slot_namespace_id, bead_slot_id, namespace_id, id, bead_model_namespace_id, bead_model_id, bead_slot_role_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (milled_with_slot_namespace_id, milled_with_slot_id, namespace_id, id, milled_with_model_namespace_id, milled_with_model_id, milled_with_slot_role_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (milled_container_slot_namespace_id, milled_container_slot_id, namespace_id, id, milled_container_model_namespace_id, milled_container_model_id, milled_container_slot_role_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `bead_model_id`.
@@ -93,7 +93,7 @@ CREATE INDEX ON ball_mill_procedure_templates (milled_container_model_namespace_
 CREATE INDEX ON ball_mill_procedure_templates (milled_with_model_namespace_id, milled_with_model_id);
 INSERT INTO table_names (id) VALUES ('ball_mill_procedure_templates');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'ball_mill_procedure_templates', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
+    SELECT 'ball_mill_procedure_templates'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
     UNION SELECT 'ball_mill_procedure_templates', 'ball_mill_procedure_templates';
 CREATE TRIGGER ball_mill_procedure_templates_guard AFTER INSERT ON ball_mill_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
@@ -127,7 +127,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedure_templates root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'ball_mill_procedure_templates'
+        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'ball_mill_procedure_templates'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.ball_mill_procedure_templates row WHERE (row.namespace_id, row.id) = (row_namespace_id, row_id)) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'ball_mill_procedure_templates'
             USING ERRCODE = 'foreign_key_violation';
@@ -144,7 +144,7 @@ CREATE CONSTRAINT TRIGGER ball_mill_procedure_templates_kept AFTER DELETE ON bal
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_ball_mill_procedure_templates_row();
 
 REVOKE ALL ON ball_mill_procedure_templates FROM PUBLIC, app, identity_writer;
-GRANT SELECT, INSERT, UPDATE (temperature_k, temperature_tolerance_percentage, duration_s, duration_tolerance_percentage, frequency_hz, frequency_hz_tolerance_percentage, bead_count), DELETE ON ball_mill_procedure_templates TO app;
+GRANT SELECT, INSERT, UPDATE (temperature_k, temperature_tolerance_percentage, duration_s, duration_tolerance_percentage, frequency_hz, frequency_hz_tolerance_percentage, bead_count) ON ball_mill_procedure_templates TO app;
 ALTER TABLE ball_mill_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ball_mill_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY ball_mill_procedure_templates_select ON ball_mill_procedure_templates FOR SELECT TO app
@@ -154,15 +154,15 @@ CREATE POLICY ball_mill_procedure_templates_insert ON ball_mill_procedure_templa
 CREATE POLICY ball_mill_procedure_templates_update ON ball_mill_procedure_templates FOR UPDATE TO app
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY ball_mill_procedure_templates_delete ON ball_mill_procedure_templates FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY ball_mill_procedure_templates_archived_insert ON ball_mill_procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT bead_model_archived AND NOT milled_with_model_archived AND NOT milled_container_model_archived);
 CREATE POLICY ball_mill_procedure_templates_archived_update ON ball_mill_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY ball_mill_procedure_templates_archived_delete ON ball_mill_procedure_templates AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY ball_mill_procedure_templates_blocked ON ball_mill_procedure_templates AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY ball_mill_procedure_templates_blocked_select ON ball_mill_procedure_templates AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY ball_mill_procedure_templates_blocked_insert ON ball_mill_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY ball_mill_procedure_templates_blocked_update ON ball_mill_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
@@ -206,7 +206,7 @@ INSERT INTO table_names (id) VALUES ('ball_mill_procedures');
 UPDATE table_names SET instance_table_name_id = 'ball_mill_procedures'
     WHERE id = 'ball_mill_procedure_templates';
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'ball_mill_procedures', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedures'
+    SELECT 'ball_mill_procedures'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedures'
     UNION SELECT 'ball_mill_procedures', 'ball_mill_procedures';
 CREATE TRIGGER ball_mill_procedures_guard AFTER INSERT ON ball_mill_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
@@ -244,7 +244,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedures root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'ball_mill_procedures'
+        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'ball_mill_procedures'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.ball_mill_procedures row WHERE (row.namespace_id, row.id) = (row_namespace_id, row_id)) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'ball_mill_procedures'
             USING ERRCODE = 'foreign_key_violation';
@@ -281,20 +281,20 @@ REVOKE EXECUTE ON FUNCTION initialize_ball_mill_procedures_status() FROM PUBLIC;
 CREATE TRIGGER ball_mill_procedures_status_initialize BEFORE INSERT ON ball_mill_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_ball_mill_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id, temperature_k, frequency_hz, archived, ball_mill_procedure_template_archived), UPDATE (temperature_k, frequency_hz), DELETE ON ball_mill_procedures TO app;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id, temperature_k, frequency_hz, archived, ball_mill_procedure_template_archived), UPDATE (temperature_k, frequency_hz) ON ball_mill_procedures TO app;
 ALTER TABLE ball_mill_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ball_mill_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY ball_mill_procedures_select ON ball_mill_procedures FOR SELECT TO app
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY ball_mill_procedures_insert ON ball_mill_procedures FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY ball_mill_procedures_delete ON ball_mill_procedures FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY ball_mill_procedures_archived_insert ON ball_mill_procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT ball_mill_procedure_template_archived);
-CREATE POLICY ball_mill_procedures_archived_delete ON ball_mill_procedures AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY ball_mill_procedures_blocked ON ball_mill_procedures AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY ball_mill_procedures_blocked_select ON ball_mill_procedures AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY ball_mill_procedures_blocked_insert ON ball_mill_procedures AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY ball_mill_procedures_blocked_update ON ball_mill_procedures AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 

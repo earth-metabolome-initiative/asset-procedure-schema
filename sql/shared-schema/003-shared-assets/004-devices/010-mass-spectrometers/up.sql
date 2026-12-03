@@ -32,7 +32,7 @@ CREATE TABLE mass_spectrometer_models (
 );
 INSERT INTO table_names (id) VALUES ('mass_spectrometer_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'mass_spectrometer_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
+    SELECT 'mass_spectrometer_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
     UNION SELECT 'mass_spectrometer_models', 'mass_spectrometer_models';
 CREATE TRIGGER mass_spectrometer_models_path AFTER INSERT ON mass_spectrometer_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -46,7 +46,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'mass_spectrometer_models'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'mass_spectrometer_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.mass_spectrometer_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'mass_spectrometer_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -94,7 +94,7 @@ CREATE TABLE commercial_mass_spectrometer_models (
 CREATE INDEX ON commercial_mass_spectrometer_models (mass_spectrometer_model_namespace_id, mass_spectrometer_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_mass_spectrometer_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'commercial_mass_spectrometer_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('mass_spectrometer_models', 'commercial_products')
+    SELECT 'commercial_mass_spectrometer_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('mass_spectrometer_models', 'commercial_products')
     UNION SELECT 'commercial_mass_spectrometer_models', 'commercial_mass_spectrometer_models';
 CREATE TRIGGER commercial_mass_spectrometer_models_path AFTER INSERT ON commercial_mass_spectrometer_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -108,7 +108,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_mass_spectrometer_models'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_mass_spectrometer_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.commercial_mass_spectrometer_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_mass_spectrometer_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -156,7 +156,7 @@ CREATE TABLE commercial_mass_spectrometer_lots (
 CREATE INDEX ON commercial_mass_spectrometer_lots (commercial_mass_spectrometer_model_namespace_id, commercial_mass_spectrometer_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_mass_spectrometer_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'commercial_mass_spectrometer_lots', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('commercial_product_lots', 'mass_spectrometer_models')
+    SELECT 'commercial_mass_spectrometer_lots'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('commercial_product_lots', 'mass_spectrometer_models')
     UNION SELECT 'commercial_mass_spectrometer_lots', 'commercial_mass_spectrometer_lots';
 INSERT INTO table_name_admitted_parents (table_name_id, parent_table_name_id)
     VALUES ('commercial_mass_spectrometer_lots', 'commercial_mass_spectrometer_models');
@@ -172,7 +172,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_mass_spectrometer_lots'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_mass_spectrometer_lots'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.commercial_mass_spectrometer_lots subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_mass_spectrometer_lots'
             USING ERRCODE = 'foreign_key_violation';
@@ -220,7 +220,7 @@ INSERT INTO table_names (id) VALUES ('mass_spectrometers');
 UPDATE table_names SET instance_table_name_id = 'mass_spectrometers'
     WHERE id = 'commercial_mass_spectrometer_lots';
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'mass_spectrometers', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
+    SELECT 'mass_spectrometers'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
     UNION SELECT 'mass_spectrometers', 'mass_spectrometers';
 CREATE TRIGGER mass_spectrometers_path AFTER INSERT ON mass_spectrometers
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
@@ -234,7 +234,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.assets root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'mass_spectrometers'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'mass_spectrometers'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.mass_spectrometers subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'mass_spectrometers'
             USING ERRCODE = 'foreign_key_violation';
@@ -252,7 +252,7 @@ CREATE CONSTRAINT TRIGGER mass_spectrometers_row AFTER INSERT ON assets
 CREATE CONSTRAINT TRIGGER mass_spectrometers_kept AFTER DELETE ON mass_spectrometers
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_mass_spectrometers_row();
 
-GRANT SELECT, INSERT, DELETE ON mass_spectrometer_models TO app;
+GRANT SELECT, INSERT ON mass_spectrometer_models TO app;
 ALTER TABLE mass_spectrometer_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mass_spectrometer_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY mass_spectrometer_models_select ON mass_spectrometer_models FOR SELECT TO app
@@ -260,17 +260,14 @@ CREATE POLICY mass_spectrometer_models_select ON mass_spectrometer_models FOR SE
 CREATE POLICY mass_spectrometer_models_insert ON mass_spectrometer_models FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY mass_spectrometer_models_delete ON mass_spectrometer_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY mass_spectrometer_models_archived_insert ON mass_spectrometer_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
-CREATE POLICY mass_spectrometer_models_archived_delete ON mass_spectrometer_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY mass_spectrometer_models_blocked ON mass_spectrometer_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY mass_spectrometer_models_blocked_select ON mass_spectrometer_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY mass_spectrometer_models_blocked_insert ON mass_spectrometer_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON commercial_mass_spectrometer_models TO app;
+GRANT SELECT, INSERT ON commercial_mass_spectrometer_models TO app;
 ALTER TABLE commercial_mass_spectrometer_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_mass_spectrometer_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_mass_spectrometer_models_select ON commercial_mass_spectrometer_models FOR SELECT TO app
@@ -279,17 +276,14 @@ CREATE POLICY commercial_mass_spectrometer_models_insert ON commercial_mass_spec
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (mass_spectrometer_model_namespace_id, mass_spectrometer_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_mass_spectrometer_models_delete ON commercial_mass_spectrometer_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_mass_spectrometer_models_archived_insert ON commercial_mass_spectrometer_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT mass_spectrometer_model_archived);
-CREATE POLICY commercial_mass_spectrometer_models_archived_delete ON commercial_mass_spectrometer_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY commercial_mass_spectrometer_models_blocked ON commercial_mass_spectrometer_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY commercial_mass_spectrometer_models_blocked_select ON commercial_mass_spectrometer_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY commercial_mass_spectrometer_models_blocked_insert ON commercial_mass_spectrometer_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON commercial_mass_spectrometer_lots TO app;
+GRANT SELECT, INSERT ON commercial_mass_spectrometer_lots TO app;
 ALTER TABLE commercial_mass_spectrometer_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_mass_spectrometer_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_mass_spectrometer_lots_select ON commercial_mass_spectrometer_lots FOR SELECT TO app
@@ -298,17 +292,14 @@ CREATE POLICY commercial_mass_spectrometer_lots_insert ON commercial_mass_spectr
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (commercial_mass_spectrometer_model_namespace_id, commercial_mass_spectrometer_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY commercial_mass_spectrometer_lots_delete ON commercial_mass_spectrometer_lots FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY commercial_mass_spectrometer_lots_archived_insert ON commercial_mass_spectrometer_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_mass_spectrometer_model_archived);
-CREATE POLICY commercial_mass_spectrometer_lots_archived_delete ON commercial_mass_spectrometer_lots AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY commercial_mass_spectrometer_lots_blocked ON commercial_mass_spectrometer_lots AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY commercial_mass_spectrometer_lots_blocked_select ON commercial_mass_spectrometer_lots AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY commercial_mass_spectrometer_lots_blocked_insert ON commercial_mass_spectrometer_lots AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON mass_spectrometers TO app;
+GRANT SELECT, INSERT ON mass_spectrometers TO app;
 ALTER TABLE mass_spectrometers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mass_spectrometers FORCE ROW LEVEL SECURITY;
 CREATE POLICY mass_spectrometers_select ON mass_spectrometers FOR SELECT TO app
@@ -317,14 +308,11 @@ CREATE POLICY mass_spectrometers_insert ON mass_spectrometers FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (commercial_mass_spectrometer_lot_namespace_id, commercial_mass_spectrometer_lot_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY mass_spectrometers_delete ON mass_spectrometers FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY mass_spectrometers_archived_insert ON mass_spectrometers AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT commercial_mass_spectrometer_lot_archived);
-CREATE POLICY mass_spectrometers_archived_delete ON mass_spectrometers AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY mass_spectrometers_blocked ON mass_spectrometers AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY mass_spectrometers_blocked_select ON mass_spectrometers AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY mass_spectrometers_blocked_insert ON mass_spectrometers AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

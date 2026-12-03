@@ -51,9 +51,9 @@ CREATE TABLE freezing_procedure_templates (
     -- Allowed duration deviation as a percentage of the target.
     duration_tolerance_percentage DOUBLE PRECISION NOT NULL DEFAULT 5.0 CHECK (duration_tolerance_percentage > 0.0 AND duration_tolerance_percentage <= 100.0),
     FOREIGN KEY (frozen_with_slot_namespace_id, frozen_with_slot_id, namespace_id, id, frozen_with_model_namespace_id, frozen_with_model_id, frozen_with_slot_role_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (frozen_container_slot_namespace_id, frozen_container_slot_id, namespace_id, id, frozen_container_model_namespace_id, frozen_container_model_id, frozen_container_slot_role_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `frozen_with_model_id`.
@@ -69,7 +69,7 @@ CREATE INDEX ON freezing_procedure_templates (frozen_container_model_namespace_i
 CREATE INDEX ON freezing_procedure_templates (frozen_with_model_namespace_id, frozen_with_model_id);
 INSERT INTO table_names (id) VALUES ('freezing_procedure_templates');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'freezing_procedure_templates', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
+    SELECT 'freezing_procedure_templates'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
     UNION SELECT 'freezing_procedure_templates', 'freezing_procedure_templates';
 CREATE TRIGGER freezing_procedure_templates_guard AFTER INSERT ON freezing_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
@@ -102,7 +102,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedure_templates root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'freezing_procedure_templates'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'freezing_procedure_templates'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.freezing_procedure_templates row WHERE row.namespace_id = row_namespace_id AND row.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'freezing_procedure_templates'
             USING ERRCODE = 'foreign_key_violation';
@@ -119,7 +119,7 @@ CREATE CONSTRAINT TRIGGER freezing_procedure_templates_kept AFTER DELETE ON free
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_freezing_procedure_templates_row();
 
 REVOKE ALL ON freezing_procedure_templates FROM PUBLIC, app, identity_writer;
-GRANT SELECT, INSERT, UPDATE (temperature_k, temperature_tolerance_percentage, duration_s, duration_tolerance_percentage), DELETE ON freezing_procedure_templates TO app;
+GRANT SELECT, INSERT, UPDATE (temperature_k, temperature_tolerance_percentage, duration_s, duration_tolerance_percentage) ON freezing_procedure_templates TO app;
 ALTER TABLE freezing_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE freezing_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY freezing_procedure_templates_select ON freezing_procedure_templates FOR SELECT TO app
@@ -129,15 +129,15 @@ CREATE POLICY freezing_procedure_templates_insert ON freezing_procedure_template
 CREATE POLICY freezing_procedure_templates_update ON freezing_procedure_templates FOR UPDATE TO app
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY freezing_procedure_templates_delete ON freezing_procedure_templates FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY freezing_procedure_templates_archived_insert ON freezing_procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT frozen_with_model_archived AND NOT frozen_container_model_archived);
 CREATE POLICY freezing_procedure_templates_archived_update ON freezing_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY freezing_procedure_templates_archived_delete ON freezing_procedure_templates AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY freezing_procedure_templates_blocked ON freezing_procedure_templates AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY freezing_procedure_templates_blocked_select ON freezing_procedure_templates AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY freezing_procedure_templates_blocked_insert ON freezing_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY freezing_procedure_templates_blocked_update ON freezing_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
@@ -178,7 +178,7 @@ INSERT INTO table_names (id) VALUES ('freezing_procedures');
 UPDATE table_names SET instance_table_name_id = 'freezing_procedures'
     WHERE id = 'freezing_procedure_templates';
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'freezing_procedures', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedures'
+    SELECT 'freezing_procedures'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedures'
     UNION SELECT 'freezing_procedures', 'freezing_procedures';
 CREATE TRIGGER freezing_procedures_guard AFTER INSERT ON freezing_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
@@ -217,7 +217,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedures root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'freezing_procedures'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'freezing_procedures'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.freezing_procedures row WHERE row.namespace_id = row_namespace_id AND row.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'freezing_procedures'
             USING ERRCODE = 'foreign_key_violation';
@@ -254,20 +254,20 @@ REVOKE EXECUTE ON FUNCTION initialize_freezing_procedures_status() FROM PUBLIC;
 CREATE TRIGGER freezing_procedures_status_initialize BEFORE INSERT ON freezing_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_freezing_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, freezing_procedure_template_namespace_id, freezing_procedure_template_id, temperature_k, archived, freezing_procedure_template_archived), UPDATE (temperature_k), DELETE ON freezing_procedures TO app;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, freezing_procedure_template_namespace_id, freezing_procedure_template_id, temperature_k, archived, freezing_procedure_template_archived), UPDATE (temperature_k) ON freezing_procedures TO app;
 ALTER TABLE freezing_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE freezing_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY freezing_procedures_select ON freezing_procedures FOR SELECT TO app
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY freezing_procedures_insert ON freezing_procedures FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (freezing_procedure_template_namespace_id, freezing_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY freezing_procedures_delete ON freezing_procedures FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY freezing_procedures_archived_insert ON freezing_procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT freezing_procedure_template_archived);
-CREATE POLICY freezing_procedures_archived_delete ON freezing_procedures AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY freezing_procedures_blocked ON freezing_procedures AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY freezing_procedures_blocked_select ON freezing_procedures AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY freezing_procedures_blocked_insert ON freezing_procedures AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY freezing_procedures_blocked_update ON freezing_procedures AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 

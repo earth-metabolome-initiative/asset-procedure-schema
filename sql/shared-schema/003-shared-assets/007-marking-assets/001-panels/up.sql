@@ -29,7 +29,7 @@ CREATE TABLE panel_models (
 );
 INSERT INTO table_names (id) VALUES ('panel_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'panel_models', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
+    SELECT 'panel_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
     UNION SELECT 'panel_models', 'panel_models';
 CREATE TRIGGER panel_models_path AFTER INSERT ON panel_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
@@ -43,7 +43,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.asset_models root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'panel_models'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'panel_models'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.panel_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'panel_models'
             USING ERRCODE = 'foreign_key_violation';
@@ -91,7 +91,7 @@ INSERT INTO table_names (id) VALUES ('panels');
 UPDATE table_names SET instance_table_name_id = 'panels'
     WHERE id = 'panel_models';
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'panels', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
+    SELECT 'panels'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
     UNION SELECT 'panels', 'panels';
 CREATE TRIGGER panels_path AFTER INSERT ON panels
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
@@ -105,7 +105,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.assets root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'panels'
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'panels'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.panels subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'panels'
             USING ERRCODE = 'foreign_key_violation';
@@ -123,7 +123,7 @@ CREATE CONSTRAINT TRIGGER panels_row AFTER INSERT ON assets
 CREATE CONSTRAINT TRIGGER panels_kept AFTER DELETE ON panels
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_panels_row();
 
-GRANT SELECT, INSERT, DELETE ON panel_models TO app;
+GRANT SELECT, INSERT ON panel_models TO app;
 ALTER TABLE panel_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE panel_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY panel_models_select ON panel_models FOR SELECT TO app
@@ -131,17 +131,14 @@ CREATE POLICY panel_models_select ON panel_models FOR SELECT TO app
 CREATE POLICY panel_models_insert ON panel_models FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY panel_models_delete ON panel_models FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY panel_models_archived_insert ON panel_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived);
-CREATE POLICY panel_models_archived_delete ON panel_models AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY panel_models_blocked ON panel_models AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY panel_models_blocked_select ON panel_models AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY panel_models_blocked_insert ON panel_models AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON panels TO app;
+GRANT SELECT, INSERT ON panels TO app;
 ALTER TABLE panels ENABLE ROW LEVEL SECURITY;
 ALTER TABLE panels FORCE ROW LEVEL SECURITY;
 CREATE POLICY panels_select ON panels FOR SELECT TO app
@@ -150,14 +147,11 @@ CREATE POLICY panels_insert ON panels FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (panel_model_namespace_id, panel_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY panels_delete ON panels FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY panels_archived_insert ON panels AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT panel_model_archived);
-CREATE POLICY panels_archived_delete ON panels AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY panels_blocked ON panels AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+CREATE POLICY panels_blocked_select ON panels AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY panels_blocked_insert ON panels AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.

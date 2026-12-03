@@ -6,10 +6,9 @@ mod slots;
 
 use aps_assets::{AssetKey, ProcedureAsset, ProcedureAssetKey, procedure_assets};
 use aps_organizations::OrganizationKey;
-use aps_procedures::{ProcedureKey, procedures};
 use aps_resources::{
-    AssetModelKey, ProcedureTemplateSlot, ProcedureTemplateSlotKey, ResourceKey,
-    procedure_template_slots, procedure_templates, resources,
+    AssetModelKey, ProcedureKey, ProcedureTemplateSlot, ProcedureTemplateSlotKey, ResourceKey,
+    procedure_template_slots, procedure_templates, procedures, resources,
 };
 use aps_traits::validation::{IntoValidationError, flatten, validated};
 use diesel::{
@@ -386,11 +385,13 @@ where
             Next::Step { step, repeat } => (self.graph.child_of(step), Some(step), repeat),
         };
         let expected = <T::ProcedureTemplateTable as TableExt>::TABLE_NAME;
-        let found = template.template().get_column_ref::<procedure_templates::table_name_id>();
+        let found = aps_traits::table_kind_label(
+            template.template().get_column::<procedure_templates::table_name_id>(),
+        );
         if found != expected {
             return Err(GuidedProcedureError::UnexpectedTable {
                 expected,
-                found: found.clone(),
+                found: found.to_owned(),
                 template: template.template().get_column::<procedure_templates::name>(),
             });
         }
@@ -428,7 +429,10 @@ where
             .set_column::<resources::parent_namespace_id>(Some(self.project.namespace_id))
             .set_column::<resources::parent_id>(Some(self.project.id))
             .set_column::<resources::created_by_id>(Some(self.author))
-            .set_column::<procedures::table_name_id>(<T as TableExt>::TABLE_NAME.to_owned())
+            .set_column::<procedures::table_name_id>(
+                aps_traits::table_kind_from_label(<T as TableExt>::TABLE_NAME)
+                    .expect("procedure tables are registered catalog categories"),
+            )
             .set_column::<procedures::procedure_template_namespace_id>(template.namespace_id)
             .set_column::<procedures::procedure_template_id>(template.id)
             .set_column::<procedures::status_id>(status.to_owned())

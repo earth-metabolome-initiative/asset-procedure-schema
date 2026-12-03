@@ -142,7 +142,7 @@ INSERT INTO table_names (id) VALUES ('asset_move_kinds'), ('asset_moves');
 
 -- One row per completed placement and compatibility rule its asset counts
 -- against in its container, from the time it entered.
-CREATE TABLE container_occupancy (
+CREATE TABLE container_occupancies (
     -- Namespace of `contained_binding_id`.
     contained_binding_namespace_id UUID NOT NULL,
     -- Binding of the placed asset.
@@ -171,10 +171,10 @@ CREATE TABLE container_occupancy (
     FOREIGN KEY (contained_binding_namespace_id, contained_binding_id, organization_namespace_id, organization_id) REFERENCES procedure_assets (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     FOREIGN KEY (holder_binding_namespace_id, holder_binding_id, organization_namespace_id, organization_id) REFERENCES procedure_assets (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE
 );
-CREATE INDEX ON container_occupancy (holder_binding_namespace_id, holder_binding_id);
-CREATE INDEX ON container_occupancy (rule_namespace_id, rule_id);
-CREATE INDEX ON container_occupancy (container_namespace_id, container_id);
-INSERT INTO table_names (id) VALUES ('container_occupancy');
+CREATE INDEX ON container_occupancies (holder_binding_namespace_id, holder_binding_id);
+CREATE INDEX ON container_occupancies (rule_namespace_id, rule_id);
+CREATE INDEX ON container_occupancies (container_namespace_id, container_id);
+INSERT INTO table_names (id) VALUES ('container_occupancies');
 
 -- One row per completed placement and later procedure that took its asset
 -- out of the container, by consuming it, placing it elsewhere or retrieving
@@ -217,9 +217,9 @@ CREATE INDEX ON move_exits (removal_binding_namespace_id, removal_binding_id);
 CREATE INDEX ON move_exits (container_namespace_id, container_id);
 CREATE INDEX ON move_exits (removal_procedure_namespace_id, removal_procedure_id);
 INSERT INTO table_names (id) VALUES ('move_exits');
-REVOKE ALL ON asset_moves, container_occupancy, move_exits FROM PUBLIC, app, identity_writer;
+REVOKE ALL ON asset_moves, container_occupancies, move_exits FROM PUBLIC, app, identity_writer;
 GRANT SELECT, INSERT, UPDATE, DELETE ON asset_moves TO aps_writer;
-GRANT SELECT, INSERT ON container_occupancy, move_exits TO aps_writer;
+GRANT SELECT, INSERT ON container_occupancies, move_exits TO aps_writer;
 REVOKE ALL ON asset_move_kinds FROM PUBLIC, app, identity_writer;
 GRANT SELECT ON asset_move_kinds TO aps_writer;
 
@@ -304,7 +304,9 @@ BEGIN
     FROM pairs pair
     JOIN public.procedures run ON (run.namespace_id, run.id) = (moved_procedure_namespace_id, moved_procedure_id)
     JOIN public.procedure_assets contained ON (contained.procedure_namespace_id, contained.procedure_id) = (run.namespace_id, run.id) AND (contained.slot_namespace_id, contained.slot_id) = (pair.contained_slot_namespace_id, pair.contained_slot_id)
+        AND (contained.organization_namespace_id, contained.organization_id) = (run.organization_namespace_id, run.organization_id)
     JOIN public.procedure_assets holder ON (holder.procedure_namespace_id, holder.procedure_id) = (run.namespace_id, run.id) AND (holder.slot_namespace_id, holder.slot_id) = (pair.holder_slot_namespace_id, pair.holder_slot_id)
+        AND (holder.organization_namespace_id, holder.organization_id) = (run.organization_namespace_id, run.organization_id)
     WHERE contained.asset_id IS NOT NULL AND holder.asset_id IS NOT NULL
     ON CONFLICT DO NOTHING;
 END;
@@ -381,7 +383,7 @@ BEGIN
             PERFORM public.lock_ledger_asset(locked_asset_namespace_id, locked_asset_id);
         END LOOP;
         PERFORM public.use_compatibility_rules(placement.holder_model_namespace_id, placement.holder_model_id, placement.contained_model_namespace_id, placement.contained_model_id);
-        INSERT INTO public.container_occupancy (contained_binding_namespace_id, contained_binding_id, holder_binding_namespace_id, holder_binding_id, rule_namespace_id, rule_id, organization_namespace_id, organization_id, container_namespace_id, container_id, entered_at)
+        INSERT INTO public.container_occupancies (contained_binding_namespace_id, contained_binding_id, holder_binding_namespace_id, holder_binding_id, rule_namespace_id, rule_id, organization_namespace_id, organization_id, container_namespace_id, container_id, entered_at)
         SELECT placement.contained_binding_namespace_id, placement.contained_binding_id, placement.holder_binding_namespace_id, placement.holder_binding_id, compatibility.namespace_id, compatibility.id, placement.organization_namespace_id, placement.organization_id,
             placement.container_namespace_id, placement.container_id, placement.ended_at
         FROM public.container_compatibility_rules compatibility
@@ -540,7 +542,7 @@ BEGIN
         WITH held (rule_namespace_id, rule_id, entered_at, left_at) AS (
             SELECT occupied.rule_namespace_id, occupied.rule_id, occupied.entered_at,
                 public.placement_exit(occupied.contained_binding_namespace_id, occupied.contained_binding_id, occupied.holder_binding_namespace_id, occupied.holder_binding_id)
-            FROM public.container_occupancy occupied WHERE (occupied.container_namespace_id, occupied.container_id) = (holding_container_namespace_id, holding_container_id)
+            FROM public.container_occupancies occupied WHERE (occupied.container_namespace_id, occupied.container_id) = (holding_container_namespace_id, holding_container_id)
         )
         SELECT 1 FROM held boundary
         JOIN public.container_compatibility_rules compatibility ON (compatibility.namespace_id, compatibility.id) = (boundary.rule_namespace_id, boundary.rule_id)
@@ -648,7 +650,7 @@ BEGIN
     PERFORM public.lock_ledger_asset(NEW.asset_namespace_id, NEW.asset_id);
     IF EXISTS (
         SELECT 1 FROM public.asset_uses consumption
-        JOIN public.container_occupancy occupied ON (occupied.container_namespace_id, occupied.container_id) = (consumption.asset_namespace_id, consumption.asset_id)
+        JOIN public.container_occupancies occupied ON (occupied.container_namespace_id, occupied.container_id) = (consumption.asset_namespace_id, consumption.asset_id)
         WHERE (consumption.namespace_id, consumption.id) = (NEW.namespace_id, NEW.id) AND consumption.status_id = 'completed'
           AND occupied.entered_at <= consumption.started_at
           AND public.placement_exit(occupied.contained_binding_namespace_id, occupied.contained_binding_id, occupied.holder_binding_namespace_id, occupied.holder_binding_id) > consumption.started_at
@@ -674,18 +676,16 @@ ALTER TABLE asset_moves ENABLE ROW LEVEL SECURITY;
 ALTER TABLE asset_moves FORCE ROW LEVEL SECURITY;
 CREATE POLICY asset_moves_select ON asset_moves FOR SELECT TO app
     USING ((asset_namespace_id, asset_id) IN (SELECT * FROM public.enclosing_assets()));
-CREATE POLICY asset_moves_blocked ON asset_moves AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY asset_moves_blocked_select ON asset_moves AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT ON container_occupancy TO app;
-ALTER TABLE container_occupancy ENABLE ROW LEVEL SECURITY;
-ALTER TABLE container_occupancy FORCE ROW LEVEL SECURITY;
-CREATE POLICY container_occupancy_select ON container_occupancy FOR SELECT TO app
+GRANT SELECT ON container_occupancies TO app;
+ALTER TABLE container_occupancies ENABLE ROW LEVEL SECURITY;
+ALTER TABLE container_occupancies FORCE ROW LEVEL SECURITY;
+CREATE POLICY container_occupancies_select ON container_occupancies FOR SELECT TO app
     USING ((container_namespace_id, container_id) IN (SELECT * FROM public.ledger_assets()));
-CREATE POLICY container_occupancy_blocked ON container_occupancy AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY container_occupancies_blocked_select ON container_occupancies AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT ON move_exits TO app;
 ALTER TABLE move_exits ENABLE ROW LEVEL SECURITY;
@@ -693,6 +693,5 @@ ALTER TABLE move_exits FORCE ROW LEVEL SECURITY;
 CREATE POLICY move_exits_select ON move_exits FOR SELECT TO app
     USING ((container_namespace_id, container_id) IN (SELECT * FROM public.ledger_assets())
         OR (contained_binding_namespace_id, contained_binding_id) IN (SELECT * FROM public.enclosing_placements()));
-CREATE POLICY move_exits_blocked ON move_exits AS RESTRICTIVE FOR ALL TO app
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY move_exits_blocked_select ON move_exits AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));

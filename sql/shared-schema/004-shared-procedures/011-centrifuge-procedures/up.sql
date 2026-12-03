@@ -55,9 +55,9 @@ CREATE TABLE centrifuge_procedure_templates (
     -- Allowed speed deviation as a percentage of the target.
     speed_rpm_tolerance_percentage DOUBLE PRECISION NOT NULL DEFAULT 5.0 CHECK (speed_rpm_tolerance_percentage > 0.0 AND speed_rpm_tolerance_percentage <= 100.0),
     FOREIGN KEY (centrifuged_with_slot_namespace_id, centrifuged_with_slot_id, namespace_id, id, centrifuged_with_model_namespace_id, centrifuged_with_model_id, centrifuged_with_slot_role_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (centrifuged_container_slot_namespace_id, centrifuged_container_slot_id, namespace_id, id, centrifuged_container_model_namespace_id, centrifuged_container_model_id, centrifuged_container_slot_role_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `centrifuged_with_model_id`.
@@ -73,7 +73,7 @@ CREATE INDEX ON centrifuge_procedure_templates (centrifuged_container_model_name
 CREATE INDEX ON centrifuge_procedure_templates (centrifuged_with_model_namespace_id, centrifuged_with_model_id);
 INSERT INTO table_names (id) VALUES ('centrifuge_procedure_templates');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'centrifuge_procedure_templates', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
+    SELECT 'centrifuge_procedure_templates'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
     UNION SELECT 'centrifuge_procedure_templates', 'centrifuge_procedure_templates';
 CREATE TRIGGER centrifuge_procedure_templates_guard AFTER INSERT ON centrifuge_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
@@ -103,7 +103,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedure_templates root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'centrifuge_procedure_templates'
+        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'centrifuge_procedure_templates'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.centrifuge_procedure_templates row WHERE (row.namespace_id, row.id) = (row_namespace_id, row_id)) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'centrifuge_procedure_templates'
             USING ERRCODE = 'foreign_key_violation';
@@ -120,7 +120,7 @@ CREATE CONSTRAINT TRIGGER centrifuge_procedure_templates_kept AFTER DELETE ON ce
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_centrifuge_procedure_templates_row();
 
 REVOKE ALL ON centrifuge_procedure_templates FROM PUBLIC, app, identity_writer;
-GRANT SELECT, INSERT, UPDATE (temperature_k, temperature_tolerance_percentage, duration_s, duration_tolerance_percentage, speed_rpm, speed_rpm_tolerance_percentage), DELETE ON centrifuge_procedure_templates TO app;
+GRANT SELECT, INSERT, UPDATE (temperature_k, temperature_tolerance_percentage, duration_s, duration_tolerance_percentage, speed_rpm, speed_rpm_tolerance_percentage) ON centrifuge_procedure_templates TO app;
 ALTER TABLE centrifuge_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE centrifuge_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY centrifuge_procedure_templates_select ON centrifuge_procedure_templates FOR SELECT TO app
@@ -130,15 +130,15 @@ CREATE POLICY centrifuge_procedure_templates_insert ON centrifuge_procedure_temp
 CREATE POLICY centrifuge_procedure_templates_update ON centrifuge_procedure_templates FOR UPDATE TO app
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
-CREATE POLICY centrifuge_procedure_templates_delete ON centrifuge_procedure_templates FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY centrifuge_procedure_templates_archived_insert ON centrifuge_procedure_templates AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT centrifuged_with_model_archived AND NOT centrifuged_container_model_archived);
 CREATE POLICY centrifuge_procedure_templates_archived_update ON centrifuge_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY centrifuge_procedure_templates_archived_delete ON centrifuge_procedure_templates AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY centrifuge_procedure_templates_blocked ON centrifuge_procedure_templates AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY centrifuge_procedure_templates_blocked_select ON centrifuge_procedure_templates AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY centrifuge_procedure_templates_blocked_insert ON centrifuge_procedure_templates AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY centrifuge_procedure_templates_blocked_update ON centrifuge_procedure_templates AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
@@ -182,7 +182,7 @@ INSERT INTO table_names (id) VALUES ('centrifuge_procedures');
 UPDATE table_names SET instance_table_name_id = 'centrifuge_procedures'
     WHERE id = 'centrifuge_procedure_templates';
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
-    SELECT 'centrifuge_procedures', ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedures'
+    SELECT 'centrifuge_procedures'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedures'
     UNION SELECT 'centrifuge_procedures', 'centrifuge_procedures';
 CREATE TRIGGER centrifuge_procedures_guard AFTER INSERT ON centrifuge_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
@@ -220,7 +220,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedures root
         JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
-        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'centrifuge_procedures'
+        WHERE (root.namespace_id, root.id) = (row_namespace_id, row_id) AND path.ancestor_table_name_id = 'centrifuge_procedures'::public.table_kind
     ) AND NOT EXISTS (SELECT 1 FROM public.centrifuge_procedures row WHERE (row.namespace_id, row.id) = (row_namespace_id, row_id)) THEN
         RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'centrifuge_procedures'
             USING ERRCODE = 'foreign_key_violation';
@@ -257,20 +257,20 @@ REVOKE EXECUTE ON FUNCTION initialize_centrifuge_procedures_status() FROM PUBLIC
 CREATE TRIGGER centrifuge_procedures_status_initialize BEFORE INSERT ON centrifuge_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_centrifuge_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, centrifuge_procedure_template_namespace_id, centrifuge_procedure_template_id, temperature_k, speed_rpm, archived, centrifuge_procedure_template_archived), UPDATE (temperature_k, speed_rpm), DELETE ON centrifuge_procedures TO app;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, centrifuge_procedure_template_namespace_id, centrifuge_procedure_template_id, temperature_k, speed_rpm, archived, centrifuge_procedure_template_archived), UPDATE (temperature_k, speed_rpm) ON centrifuge_procedures TO app;
 ALTER TABLE centrifuge_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE centrifuge_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY centrifuge_procedures_select ON centrifuge_procedures FOR SELECT TO app
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY centrifuge_procedures_insert ON centrifuge_procedures FOR INSERT TO app
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (centrifuge_procedure_template_namespace_id, centrifuge_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
-CREATE POLICY centrifuge_procedures_delete ON centrifuge_procedures FOR DELETE TO app
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('admin'::authz.role)));
 CREATE POLICY centrifuge_procedures_archived_insert ON centrifuge_procedures AS RESTRICTIVE FOR INSERT TO app
     WITH CHECK (NOT archived AND NOT centrifuge_procedure_template_archived);
-CREATE POLICY centrifuge_procedures_archived_delete ON centrifuge_procedures AS RESTRICTIVE FOR DELETE TO app
-    USING (NOT archived);
-CREATE POLICY centrifuge_procedures_blocked ON centrifuge_procedures AS RESTRICTIVE FOR ALL TO app
+CREATE POLICY centrifuge_procedures_blocked_select ON centrifuge_procedures AS RESTRICTIVE FOR SELECT TO app
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY centrifuge_procedures_blocked_insert ON centrifuge_procedures AS RESTRICTIVE FOR INSERT TO app
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY centrifuge_procedures_blocked_update ON centrifuge_procedures AS RESTRICTIVE FOR UPDATE TO app
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 

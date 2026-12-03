@@ -218,6 +218,8 @@ fn converted(table_name: &str, column: &ValueColumn, value: &TokenStream) -> Tok
 /// fills, as a chain on a builder of a typed procedure table named
 /// `table_name`.
 fn procedure_setters(table_name: &str) -> TokenStream {
+    let variants = EnumVariant::from_labels([table_name]);
+    let category = variants[0].ident();
     let resources = quote! { crate::resources };
     let procedures = quote! { crate::procedures };
     let key = quote! { columns.key };
@@ -264,7 +266,7 @@ fn procedure_setters(table_name: &str) -> TokenStream {
     quote! {
         #(#pairs)*
         .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id))
-        .set_column::<crate::procedures::table_name_id>(#table_name.to_owned())
+        .set_column::<crate::procedures::table_name_id>(crate::TableKind::#category)
         .set_column::<crate::procedures::status_id>(columns.status_id.clone())
         .set_column::<crate::procedures::planned_for>(columns.planned_for)
         .set_column::<crate::procedures::performed_by_id>(columns.performed_by_id)
@@ -305,6 +307,8 @@ fn asset_table<'db>(
     database: &'db ParserDB,
 ) -> Result<AssetTable<'db>, synql::Error> {
     let table_name = table.table_name();
+    let variants = EnumVariant::from_labels([table_name]);
+    let category = variants[0].ident();
     let mut levels = table.ancestral_extended_tables_topological(database)?;
     levels.push(table);
     let mut setters = Vec::new();
@@ -336,7 +340,7 @@ fn asset_table<'db>(
                     quote! { .set_column::<#path>(Some(columns.created_by_id)) }
                 }
                 "table_name_id" if level_name == ASSETS_TABLE_NAME => {
-                    quote! { .set_column::<#path>(#table_name.to_owned()) }
+                    quote! { .set_column::<#path>(crate::TableKind::#category) }
                 }
                 "model_namespace_id" | "model_id" if level_name == ASSETS_TABLE_NAME => {
                     quote! { .set_column::<#path>(columns.model.#field) }
