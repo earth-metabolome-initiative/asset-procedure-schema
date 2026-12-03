@@ -10,21 +10,31 @@ members = [
   "crates/procedure-template-visualization",
   "crates/procedure-like",
   "crates/aps-connetto",
-  "aps/aps-sample_models",
   "aps/aps-organizations",
+  "aps/aps-sample_models",
+  "aps/aps-app_blocks",
   "aps/aps-assets",
-  "aps/aps-resources",
+  "aps/aps-procedure_templates",
+  "aps/aps-table_names",
   "aps/aps-audit_events",
   "aps/aps-ball_mill_machine_models",
   "aps/aps-camera_models",
   "aps/aps-centrifuge_models",
   "aps/aps-commercial_products",
   "aps/aps-commercial_freezer_models",
-  "aps/aps-weighing_device_models",
+  "aps/aps-physical_asset_models",
+  "aps/aps-container_sealer_models",
+  "aps/aps-disposal_procedure_templates",
   "aps/aps-freeze_drying_procedure_templates",
+  "aps/aps-freezer_models",
+  "aps/aps-geopositioning_device_models",
+  "aps/aps-procedure_template_parameters",
   "aps/aps-platform_audit_events",
+  "aps/aps-user_blocks",
+  "aps/aps-weighing_procedure_templates",
   "aps/aps-authz-audit_operation",
   "aps/aps-authz-grantee_kind",
+  "aps/aps-authz-list_verb",
   "aps/aps-authz-membership_state",
   "aps/aps-authz-resource_kind",
   "aps/aps-authz-role",
@@ -44,23 +54,35 @@ aps-traits = { path = "crates/aps-traits" }
 aps-test-utils = { path = "crates/aps-test-utils" }
 procedure-template-visitor = { path = "crates/procedure-template-visitor" }
 procedure-like = { path = "crates/procedure-like" }
-aps-sample_models = { version = "=0.1.0", path = "aps/aps-sample_models" }
 aps-organizations = { version = "=0.1.0", path = "aps/aps-organizations" }
+aps-sample_models = { version = "=0.1.0", path = "aps/aps-sample_models" }
+aps-app_blocks = { version = "=0.1.0", path = "aps/aps-app_blocks" }
 aps-assets = { version = "=0.1.0", path = "aps/aps-assets" }
-aps-resources = { version = "=0.1.0", path = "aps/aps-resources" }
+aps-procedure_templates = { version = "=0.1.0", path = "aps/aps-procedure_templates" }
+aps-table_names = { version = "=0.1.0", path = "aps/aps-table_names" }
 aps-audit_events = { version = "=0.1.0", path = "aps/aps-audit_events" }
 aps-ball_mill_machine_models = { version = "=0.1.0", path = "aps/aps-ball_mill_machine_models" }
 aps-camera_models = { version = "=0.1.0", path = "aps/aps-camera_models" }
 aps-centrifuge_models = { version = "=0.1.0", path = "aps/aps-centrifuge_models" }
 aps-commercial_products = { version = "=0.1.0", path = "aps/aps-commercial_products" }
 aps-commercial_freezer_models = { version = "=0.1.0", path = "aps/aps-commercial_freezer_models" }
-aps-weighing_device_models = { version = "=0.1.0", path = "aps/aps-weighing_device_models" }
+aps-physical_asset_models = { version = "=0.1.0", path = "aps/aps-physical_asset_models" }
+aps-container_sealer_models = { version = "=0.1.0", path = "aps/aps-container_sealer_models" }
+aps-disposal_procedure_templates = { version = "=0.1.0", path = "aps/aps-disposal_procedure_templates" }
 aps-freeze_drying_procedure_templates = { version = "=0.1.0", path = "aps/aps-freeze_drying_procedure_templates" }
+aps-freezer_models = { version = "=0.1.0", path = "aps/aps-freezer_models" }
+aps-geopositioning_device_models = { version = "=0.1.0", path = "aps/aps-geopositioning_device_models" }
+aps-procedure_template_parameters = { version = "=0.1.0", path = "aps/aps-procedure_template_parameters" }
 aps-platform_audit_events = { version = "=0.1.0", path = "aps/aps-platform_audit_events" }
+aps-user_blocks = { version = "=0.1.0", path = "aps/aps-user_blocks" }
+aps-weighing_procedure_templates = { version = "=0.1.0", path = "aps/aps-weighing_procedure_templates" }
 aps-authz-audit_operation = { version = "=0.1.0", path = "aps/aps-authz-audit_operation", features = [
   "sqlite",
 ] }
 aps-authz-grantee_kind = { version = "=0.1.0", path = "aps/aps-authz-grantee_kind", features = [
+  "sqlite",
+] }
+aps-authz-list_verb = { version = "=0.1.0", path = "aps/aps-authz-list_verb", features = [
   "sqlite",
 ] }
 aps-authz-membership_state = { version = "=0.1.0", path = "aps/aps-authz-membership_state", features = [
@@ -86,6 +108,7 @@ rosetta-utc = { version = "0.3.0", features = [
 ] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = { version = "1.0" }
+regex = { version = "1.12" }
 validation-errors = { version = "0.3.0" }
 sqlitegis = { version = "0.4.0", features = ["diesel-postgres", "serde"] }
 diesel = { version = "2.4.0", features = ["serde_json", "64-column-tables"] }

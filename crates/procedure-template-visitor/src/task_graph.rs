@@ -2,11 +2,14 @@
 
 use std::collections::BTreeMap;
 
-use aps_resources::{
-    ProcedureTemplateParameterKey, ProcedureTemplateSlotBinding, ProcedureTemplateSlotKey,
-    ProcedureTemplateStep, ProcedureTemplateStepEdge, ProcedureTemplateStepKey,
-    ProcedureTemplateStepParameter, procedure_template_slot_bindings,
-    procedure_template_step_edges, procedure_template_step_parameters, procedure_template_steps,
+use aps_procedure_template_parameters::{
+    ProcedureTemplateParameterKey, ProcedureTemplateStepParameter,
+    procedure_template_step_parameters,
+};
+use aps_procedure_templates::{
+    ProcedureTemplateSlotBinding, ProcedureTemplateSlotKey, ProcedureTemplateStep,
+    ProcedureTemplateStepEdge, ProcedureTemplateStepKey, procedure_template_slot_bindings,
+    procedure_template_step_edges, procedure_template_steps,
 };
 use diesel_builders::GetColumnExt;
 

@@ -1,6 +1,6 @@
 //! The order of the steps of a procedure template and the slots they bind.
 
-use aps_resources::*;
+use aps_procedure_templates::*;
 use diesel_builders::{BuildableTable, BuilderResult, Insert, TableBuilder};
 use validation_errors::ValidationError;
 

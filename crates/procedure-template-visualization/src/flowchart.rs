@@ -7,7 +7,7 @@
 use core::convert::Infallible;
 use std::{collections::BTreeMap, rc::Rc};
 
-use aps_resources::{
+use aps_procedure_templates::{
     ProcedureTemplateSlot, ProcedureTemplateSlotKey, procedure_template_slot_bindings,
     procedure_template_slots, procedure_template_steps, procedure_templates,
 };

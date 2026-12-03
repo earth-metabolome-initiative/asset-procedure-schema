@@ -1,7 +1,8 @@
 //! The containment rules of container models.
 
-use aps_organizations::OrganizationKey;
-use aps_resources::*;
+use aps_organizations::*;
+use aps_physical_asset_models::*;
+use aps_table_names::*;
 use diesel_builders::{BuildableTable, BuilderResult, GetModel, Insert, TableBuilder};
 use rosetta_uuid::Uuid;
 use validation_errors::ValidationError;
@@ -23,7 +24,7 @@ pub trait CanContain: GetModel<container_models::table> + GetModel<asset_models:
     /// # Example
     ///
     /// ```rust
-    /// use aps_resources::*;
+    /// use aps_physical_asset_models::*;
     /// use aps_test_utils::{Replica, Tenant};
     /// use aps_traits::CanContain;
     ///

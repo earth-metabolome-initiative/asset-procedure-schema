@@ -1,18 +1,12 @@
+#[derive(Clone, Debug, Hash, Eq, PartialEq)]
+#[derive(::serde::Serialize, ::serde::Deserialize)]
 #[derive(
-    Clone,
-    Debug,
-    Hash,
-    Eq,
-    PartialEq,
-    ::serde::Serialize,
-    ::serde::Deserialize,
     ::diesel::Queryable,
     ::diesel::Selectable,
     ::diesel::Identifiable,
-    ::diesel_builders::prelude::TableModel,
+    ::diesel_builders::prelude::TableModel
 )]
-/// Changes to users, organizations and platform operators, which no
-/// organization can hold, since deleting an organization removes its admins.
+///Changes to users, organizations and platform operators, which no organization can hold, since deleting an organization removes its admins.
 #[table_model(error = ::validation_errors::ValidationError)]
 #[table_model(record_error = ::validation_errors::ValidationError)]
 #[table_model(surrogate_key)]
@@ -43,31 +37,33 @@ pub struct PlatformAuditEvent {
     new_row: Option<::serde_json::Value>,
 }
 impl ::diesel_builders::ValidateColumn<platform_audit_events::table_name>
-    for <platform_audit_events::table as ::diesel_builders::TableExt>::NewValues
-{
+for <platform_audit_events::table as ::diesel_builders::TableExt>::NewValues {
     type Error = ::validation_errors::ValidationError;
     #[inline]
     fn validate_column(table_name: &String) -> Result<(), Self::Error> {
         use diesel::Column;
         if table_name.is_empty() {
-            return Err(::validation_errors::ValidationError::empty(
-                <crate::platform_audit_events::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                crate::platform_audit_events::table_name::NAME,
-            ));
+            return Err(
+                ::validation_errors::ValidationError::empty(
+                    <crate::platform_audit_events::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::platform_audit_events::table_name::NAME,
+                ),
+            );
         }
         if table_name.chars().count() > 63usize {
-            return Err(::validation_errors::ValidationError::exceeds_max_length(
-                <crate::platform_audit_events::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                crate::platform_audit_events::table_name::NAME,
-                63usize,
-            ));
+            return Err(
+                ::validation_errors::ValidationError::exceeds_max_length(
+                    <crate::platform_audit_events::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::platform_audit_events::table_name::NAME,
+                    63usize,
+                ),
+            );
         }
         Ok(())
     }
 }
 impl ::diesel_builders::ValidateRecord<platform_audit_events::table>
-    for <platform_audit_events::table as ::diesel_builders::TableExt>::NewValues
-{
+for <platform_audit_events::table as ::diesel_builders::TableExt>::NewValues {
     #[inline]
     fn validate_record(&self) -> Result<(), ::validation_errors::ValidationError> {
         use diesel::Column;
