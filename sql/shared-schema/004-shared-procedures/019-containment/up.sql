@@ -217,10 +217,10 @@ CREATE INDEX ON move_exits (removal_binding_namespace_id, removal_binding_id);
 CREATE INDEX ON move_exits (container_namespace_id, container_id);
 CREATE INDEX ON move_exits (removal_procedure_namespace_id, removal_procedure_id);
 INSERT INTO table_names (id) VALUES ('move_exits');
-REVOKE ALL ON asset_moves, container_occupancies, move_exits FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON asset_moves, container_occupancies, move_exits FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT, INSERT, UPDATE, DELETE ON asset_moves TO aps_writer;
 GRANT SELECT, INSERT ON container_occupancies, move_exits TO aps_writer;
-REVOKE ALL ON asset_move_kinds FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON asset_move_kinds FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON asset_move_kinds TO aps_writer;
 
 -- Lists the assets whose enclosures the caller reads, those of the caller's

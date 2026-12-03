@@ -58,7 +58,7 @@ END;
 $$;
 ALTER FUNCTION require_container_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_container_models_row() FROM PUBLIC;
-REVOKE ALL ON container_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON container_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON container_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER container_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'container_models')
@@ -187,7 +187,7 @@ END;
 $$;
 ALTER FUNCTION require_weighed_container_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_weighed_container_models_row() FROM PUBLIC;
-REVOKE ALL ON weighed_container_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON weighed_container_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON weighed_container_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER weighed_container_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'weighed_container_models')
@@ -249,7 +249,7 @@ END;
 $$;
 ALTER FUNCTION require_volumetric_container_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_volumetric_container_models_row() FROM PUBLIC;
-REVOKE ALL ON volumetric_container_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON volumetric_container_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON volumetric_container_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER volumetric_container_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'volumetric_container_models')
@@ -300,7 +300,7 @@ END;
 $$;
 ALTER FUNCTION require_weighed_volumetric_container_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_weighed_volumetric_container_models_row() FROM PUBLIC;
-REVOKE ALL ON weighed_volumetric_container_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON weighed_volumetric_container_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON weighed_volumetric_container_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER weighed_volumetric_container_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'weighed_volumetric_container_models')
@@ -362,7 +362,7 @@ END;
 $$;
 ALTER FUNCTION require_containers_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_containers_row() FROM PUBLIC;
-REVOKE ALL ON containers FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON containers FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON containers TO aps_writer;
 CREATE CONSTRAINT TRIGGER containers_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'containers')
@@ -424,7 +424,7 @@ END;
 $$;
 ALTER FUNCTION require_volumetric_containers_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_volumetric_containers_row() FROM PUBLIC;
-REVOKE ALL ON volumetric_containers FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON volumetric_containers FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON volumetric_containers TO aps_writer;
 CREATE CONSTRAINT TRIGGER volumetric_containers_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'volumetric_containers')
@@ -475,7 +475,7 @@ END;
 $$;
 ALTER FUNCTION require_container_sealer_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_container_sealer_models_row() FROM PUBLIC;
-REVOKE ALL ON container_sealer_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON container_sealer_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON container_sealer_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER container_sealer_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'container_sealer_models')
@@ -498,7 +498,7 @@ CREATE POLICY container_models_blocked_select ON container_models AS RESTRICTIVE
 CREATE POLICY container_models_blocked_insert ON container_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-REVOKE ALL ON container_compatibility_rules FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON container_compatibility_rules FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, container_model_namespace_id, container_model_id, contained_asset_model_namespace_id, contained_asset_model_id, quantity), UPDATE (quantity)
     ON container_compatibility_rules TO authenticated, bot_installation, delegated;
 ALTER TABLE container_compatibility_rules ENABLE ROW LEVEL SECURITY;

@@ -52,7 +52,7 @@ END;
 $$;
 ALTER FUNCTION require_bead_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_bead_models_row() FROM PUBLIC;
-REVOKE ALL ON bead_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON bead_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON bead_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER bead_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'bead_models')

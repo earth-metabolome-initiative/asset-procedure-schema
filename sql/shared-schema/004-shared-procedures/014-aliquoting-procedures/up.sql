@@ -173,7 +173,7 @@ CREATE CONSTRAINT TRIGGER aliquoting_procedure_templates_row AFTER INSERT ON pro
 CREATE CONSTRAINT TRIGGER aliquoting_procedure_templates_kept AFTER DELETE ON aliquoting_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_aliquoting_procedure_templates_row();
 
-REVOKE ALL ON aliquoting_procedure_templates FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON aliquoting_procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT, INSERT, UPDATE (volume_l, volume_l_tolerance_percentage) ON aliquoting_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE aliquoting_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE aliquoting_procedure_templates FORCE ROW LEVEL SECURITY;
@@ -254,7 +254,7 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON aliquoting_procedures FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON aliquoting_procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT UPDATE (status_id) ON aliquoting_procedures TO aps_writer;
 ALTER FUNCTION copy_aliquoting_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_aliquoting_procedures_status() FROM PUBLIC;

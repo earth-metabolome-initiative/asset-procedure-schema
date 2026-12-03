@@ -232,7 +232,7 @@ END;
 $$;
 ALTER FUNCTION require_physical_asset_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_physical_asset_models_row() FROM PUBLIC;
-REVOKE ALL ON physical_asset_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON physical_asset_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON physical_asset_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER physical_asset_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'physical_asset_models')
@@ -284,7 +284,7 @@ END;
 $$;
 ALTER FUNCTION require_digital_asset_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_digital_asset_models_row() FROM PUBLIC;
-REVOKE ALL ON digital_asset_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON digital_asset_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON digital_asset_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER digital_asset_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'digital_asset_models')
@@ -384,11 +384,11 @@ END;
 $$;
 GRANT USAGE ON SCHEMA authz TO aps_writer;
 GRANT EXECUTE ON FUNCTION authz.resources_with(authz.role), authz.caller_id(), authz.blocking_organizations() TO aps_writer;
-REVOKE ALL ON asset_model_ancestors FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON asset_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON asset_model_ancestors FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON asset_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON asset_models, asset_model_ancestors TO aps_writer;
 GRANT INSERT ON asset_model_ancestors TO aps_writer;
-REVOKE ALL ON assets FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT, UPDATE (id) ON assets TO aps_writer;
 ALTER FUNCTION lock_asset(UUID, UUID) OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION lock_asset(UUID, UUID) FROM PUBLIC;
@@ -442,7 +442,7 @@ END;
 $$;
 ALTER FUNCTION require_physical_assets_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_physical_assets_row() FROM PUBLIC;
-REVOKE ALL ON physical_assets FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON physical_assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON physical_assets TO aps_writer;
 CREATE CONSTRAINT TRIGGER physical_assets_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'physical_assets')
@@ -499,7 +499,7 @@ END;
 $$;
 ALTER FUNCTION require_digital_assets_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_digital_assets_row() FROM PUBLIC;
-REVOKE ALL ON digital_assets FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON digital_assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON digital_assets TO aps_writer;
 CREATE CONSTRAINT TRIGGER digital_assets_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'digital_assets')

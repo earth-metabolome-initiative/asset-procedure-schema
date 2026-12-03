@@ -106,7 +106,7 @@ CREATE CONSTRAINT TRIGGER packaging_procedure_templates_row AFTER INSERT ON proc
 CREATE CONSTRAINT TRIGGER packaging_procedure_templates_kept AFTER DELETE ON packaging_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_packaging_procedure_templates_row();
 
-REVOKE ALL ON packaging_procedure_templates FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON packaging_procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT, INSERT ON packaging_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE packaging_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE packaging_procedure_templates FORCE ROW LEVEL SECURITY;
@@ -177,7 +177,7 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON packaging_procedures FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON packaging_procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT UPDATE (status_id) ON packaging_procedures TO aps_writer;
 ALTER FUNCTION copy_packaging_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_packaging_procedures_status() FROM PUBLIC;

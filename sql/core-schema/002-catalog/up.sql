@@ -299,14 +299,14 @@ ALTER TABLE table_name_admitted_parents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE table_name_admitted_parents FORCE ROW LEVEL SECURITY;
 CREATE POLICY table_name_admitted_parents_select ON table_name_admitted_parents FOR SELECT TO authenticated, bot_installation, delegated USING (true);
 
-REVOKE ALL ON table_names FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON table_name_ancestors FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON table_name_admitted_parents FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON slot_roles FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON slot_role_pairs FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON parameter_value_kinds FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON procedure_template_states FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON procedure_statuses FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON table_names FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON table_name_ancestors FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON table_name_admitted_parents FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON slot_roles FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON slot_role_pairs FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON parameter_value_kinds FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON procedure_template_states FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON procedure_statuses FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON table_names, table_name_ancestors, table_name_admitted_parents, slot_roles, slot_role_pairs,
     parameter_value_kinds, procedure_template_states, procedure_statuses TO authenticated, bot_installation, delegated;
 GRANT SELECT ON table_names, table_name_ancestors, table_name_admitted_parents TO aps_writer;

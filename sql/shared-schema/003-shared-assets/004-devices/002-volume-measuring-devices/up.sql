@@ -56,7 +56,7 @@ END;
 $$;
 ALTER FUNCTION require_volume_measuring_device_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_volume_measuring_device_models_row() FROM PUBLIC;
-REVOKE ALL ON volume_measuring_device_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON volume_measuring_device_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON volume_measuring_device_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER volume_measuring_device_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'volume_measuring_device_models')
@@ -118,7 +118,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_volume_measuring_device_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_volume_measuring_device_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_volume_measuring_device_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_volume_measuring_device_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_volume_measuring_device_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_volume_measuring_device_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_volume_measuring_device_models')
@@ -181,7 +181,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_volume_measuring_device_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_volume_measuring_device_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_volume_measuring_device_lots FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_volume_measuring_device_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_volume_measuring_device_lots TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_volume_measuring_device_lots_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_volume_measuring_device_lots')
@@ -243,7 +243,7 @@ END;
 $$;
 ALTER FUNCTION require_volume_measuring_devices_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_volume_measuring_devices_row() FROM PUBLIC;
-REVOKE ALL ON volume_measuring_devices FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON volume_measuring_devices FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON volume_measuring_devices TO aps_writer;
 CREATE CONSTRAINT TRIGGER volume_measuring_devices_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'volume_measuring_devices')

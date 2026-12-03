@@ -83,7 +83,7 @@ CREATE CONSTRAINT TRIGGER disposal_procedure_templates_row AFTER INSERT ON proce
 CREATE CONSTRAINT TRIGGER disposal_procedure_templates_kept AFTER DELETE ON disposal_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_disposal_procedure_templates_row();
 
-REVOKE ALL ON disposal_procedure_templates FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON disposal_procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT, INSERT ON disposal_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE disposal_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE disposal_procedure_templates FORCE ROW LEVEL SECURITY;
@@ -154,7 +154,7 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON disposal_procedures FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON disposal_procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT UPDATE (status_id) ON disposal_procedures TO aps_writer;
 ALTER FUNCTION copy_disposal_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_disposal_procedures_status() FROM PUBLIC;

@@ -56,7 +56,7 @@ END;
 $$;
 ALTER FUNCTION require_ball_mill_machine_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_ball_mill_machine_models_row() FROM PUBLIC;
-REVOKE ALL ON ball_mill_machine_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON ball_mill_machine_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON ball_mill_machine_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER ball_mill_machine_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'ball_mill_machine_models')
@@ -118,7 +118,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_ball_mill_machine_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_ball_mill_machine_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_ball_mill_machine_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_ball_mill_machine_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_ball_mill_machine_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_ball_mill_machine_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_ball_mill_machine_models')
@@ -182,7 +182,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_ball_mill_machine_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_ball_mill_machine_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_ball_mill_machine_lots FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_ball_mill_machine_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_ball_mill_machine_lots TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_ball_mill_machine_lots_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_ball_mill_machine_lots')
@@ -244,7 +244,7 @@ END;
 $$;
 ALTER FUNCTION require_ball_mill_machines_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_ball_mill_machines_row() FROM PUBLIC;
-REVOKE ALL ON ball_mill_machines FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON ball_mill_machines FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON ball_mill_machines TO aps_writer;
 CREATE CONSTRAINT TRIGGER ball_mill_machines_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'ball_mill_machines')

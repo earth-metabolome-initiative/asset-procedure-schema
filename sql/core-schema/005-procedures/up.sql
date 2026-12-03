@@ -273,10 +273,10 @@ BEGIN
         FOR NO KEY UPDATE;
 END;
 $$;
-REVOKE ALL ON procedures FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT, UPDATE (id) ON procedures TO aps_writer;
-REVOKE ALL ON procedure_assets FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON procedure_parameter_values FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON procedure_assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON procedure_parameter_values FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON procedure_assets, procedure_parameter_values, memberships TO aps_writer;
 ALTER FUNCTION lock_procedure(UUID, UUID, UUID, UUID) OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION lock_procedure(UUID, UUID, UUID, UUID) FROM PUBLIC;
@@ -817,7 +817,7 @@ CREATE INDEX ON asset_uses (asset_namespace_id, asset_id);
 CREATE INDEX ON asset_uses (procedure_namespace_id, procedure_id);
 CREATE INDEX ON asset_uses (status_id);
 INSERT INTO table_names (id) VALUES ('asset_uses');
-REVOKE ALL ON asset_uses FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON asset_uses FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT, INSERT, UPDATE, DELETE ON asset_uses TO aps_writer;
 
 -- Lists the assets whose ledgers the caller reads, which are the assets the
@@ -858,7 +858,7 @@ CREATE TABLE asset_lifecycle_facts (
     FOREIGN KEY (asset_namespace_id, asset_id) REFERENCES assets (namespace_id, id) ON DELETE CASCADE
 );
 INSERT INTO table_names (id) VALUES ('asset_lifecycle_facts');
-REVOKE ALL ON asset_lifecycle_facts FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON asset_lifecycle_facts FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT, INSERT, DELETE ON asset_lifecycle_facts TO aps_writer;
 GRANT SELECT ON asset_lifecycle_facts TO authenticated, bot_installation, delegated;
 ALTER TABLE asset_lifecycle_facts ENABLE ROW LEVEL SECURITY;

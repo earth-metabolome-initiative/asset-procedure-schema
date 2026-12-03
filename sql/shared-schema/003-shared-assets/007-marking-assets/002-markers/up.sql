@@ -56,7 +56,7 @@ END;
 $$;
 ALTER FUNCTION require_marker_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_marker_models_row() FROM PUBLIC;
-REVOKE ALL ON marker_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON marker_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON marker_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER marker_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'marker_models')
@@ -118,7 +118,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_marker_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_marker_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_marker_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_marker_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_marker_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_marker_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_marker_models')
@@ -181,7 +181,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_marker_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_marker_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_marker_lots FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_marker_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_marker_lots TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_marker_lots_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_marker_lots')
@@ -243,7 +243,7 @@ END;
 $$;
 ALTER FUNCTION require_markers_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_markers_row() FROM PUBLIC;
-REVOKE ALL ON markers FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON markers FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON markers TO aps_writer;
 CREATE CONSTRAINT TRIGGER markers_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'markers')

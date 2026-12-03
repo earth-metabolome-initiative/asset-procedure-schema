@@ -40,7 +40,7 @@ CREATE TABLE brands (
 CREATE INDEX ON brands (table_name_id);
 INSERT INTO table_names (id) VALUES ('brands');
 
-REVOKE ALL ON brands FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON brands FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT, INSERT, UPDATE (name) ON brands TO authenticated, bot_installation, delegated;
 ALTER TABLE brands ENABLE ROW LEVEL SECURITY;
 ALTER TABLE brands FORCE ROW LEVEL SECURITY;
