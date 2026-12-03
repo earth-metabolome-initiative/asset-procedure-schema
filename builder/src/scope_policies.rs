@@ -2,14 +2,14 @@
 
 use core::fmt::Write as _;
 use std::{
-    collections::HashSet,
+    collections::{BTreeSet, HashSet},
     fs, io,
     path::{Path, PathBuf},
 };
 
 use sql_traits::{
     prelude::ParserDB,
-    traits::{DatabaseLike, TableLike},
+    traits::{DatabaseLike, ForeignKeyLike, TableLike},
 };
 use sqlparser::dialect::PostgreSqlDialect;
 
@@ -67,13 +67,54 @@ pub(crate) fn update(root: &Path, write: bool) -> io::Result<()> {
             tables.push(table);
         }
     }
-    tables.sort_unstable_by_key(|table| table.table_name());
+    tables.sort_unstable_by(|left, right| left.table_name().cmp(right.table_name()));
     let mut policies = String::new();
+    let bot = database
+        .role("bot_installation")
+        .ok_or_else(|| io::Error::other("missing bot_installation role"))?;
+    let delegated =
+        database.role("delegated").ok_or_else(|| io::Error::other("missing delegated role"))?;
     for table in tables {
-        let bot = database.role("bot_installation").ok_or_else(|| io::Error::other("missing bot_installation role"))?;
-        let delegated = database.role("delegated").ok_or_else(|| io::Error::other("missing delegated role"))?;
         let bot_privileges = table.privileges(bot, &database).map_err(io::Error::other)?;
-        let delegated_privileges = table.privileges(delegated, &database).map_err(io::Error::other)?;
+        let delegated_privileges =
+            table.privileges(delegated, &database).map_err(io::Error::other)?;
+        let mut insert_targets = BTreeSet::new();
+        let mut update_targets = BTreeSet::new();
+        for key in table.foreign_keys(&database).map_err(io::Error::other)? {
+            let target = key.referenced_table(&database).map_err(io::Error::other)?.table_name();
+            if target == table.table_name() {
+                continue;
+            }
+            // User performers are pinned to the caller's own visible user row.
+            if table.table_name() == "procedures" && target == "users" {
+                continue;
+            }
+            for column in key.host_columns(&database).map_err(io::Error::other)? {
+                if bot_privileges.insert.on_column(column)
+                    || delegated_privileges.insert.on_column(column)
+                {
+                    insert_targets.insert(target);
+                }
+                if bot_privileges.update.on_column(column)
+                    || delegated_privileges.update.on_column(column)
+                {
+                    update_targets.insert(target);
+                }
+            }
+        }
+        let mut insert_reads = String::new();
+        let mut update_reads = String::new();
+        for (targets, checks) in
+            [(&insert_targets, &mut insert_reads), (&update_targets, &mut update_reads)]
+        {
+            for target in targets {
+                write!(
+                    checks,
+                    "\n    AND (SELECT authz.list_allows('{target}', 'read'::authz.list_verb))"
+                )
+                .expect("writing a string succeeds");
+            }
+        }
         let table = table.table_name();
         let prefix = policy_prefix(table);
         if !policies.is_empty() {
@@ -94,13 +135,13 @@ CREATE POLICY {prefix}_bot_read ON {table} AS RESTRICTIVE FOR SELECT TO bot_inst
 
 CREATE POLICY {prefix}_bot_insert ON {table} AS RESTRICTIVE FOR INSERT TO bot_installation, delegated
   WITH CHECK ((SELECT authz.list_allows('{table}', 'insert'::authz.list_verb))
-    AND (SELECT authz.list_allows('{table}', 'read'::authz.list_verb)));
+    AND (SELECT authz.list_allows('{table}', 'read'::authz.list_verb)){insert_reads});
 
 CREATE POLICY {prefix}_bot_update ON {table} AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
   USING ((SELECT authz.list_allows('{table}', 'update'::authz.list_verb))
     AND (SELECT authz.list_allows('{table}', 'read'::authz.list_verb)))
   WITH CHECK ((SELECT authz.list_allows('{table}', 'update'::authz.list_verb))
-    AND (SELECT authz.list_allows('{table}', 'read'::authz.list_verb)));
+    AND (SELECT authz.list_allows('{table}', 'read'::authz.list_verb)){update_reads});
 "
         )
         .expect("writing a string succeeds");
@@ -112,8 +153,8 @@ CREATE POLICY {prefix}_bot_delete ON {table} AS RESTRICTIVE FOR DELETE TO bot_in
   USING ((SELECT authz.list_allows('{table}', 'delete'::authz.list_verb))
     AND (SELECT authz.list_allows('{table}', 'read'::authz.list_verb)));
 "
-        )
-        .expect("writing a string succeeds");
+            )
+            .expect("writing a string succeeds");
         }
     }
     if write {

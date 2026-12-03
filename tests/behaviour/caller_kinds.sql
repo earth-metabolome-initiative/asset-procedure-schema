@@ -47,6 +47,9 @@ SET LOCAL app.bot_list = 'resources:read,asset_models:insert';
 SELECT throws_ok($$INSERT INTO asset_models (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name)
 VALUES ('30000000-0000-7000-8000-000000000003', 'a0000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'asset_models', 'installation model')$$, '42501', NULL, 'installation insert scope also needs read scope');
 SET LOCAL app.bot_list = 'resources:read,asset_models:read,asset_models:insert';
+SELECT throws_ok($$INSERT INTO asset_models (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name)
+VALUES ('30000000-0000-7000-8000-000000000003', 'a0000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'asset_models', 'installation model')$$, '42501', NULL, 'installation insert requires catalog read scope');
+SET LOCAL app.bot_list = 'resources:read,asset_models:read,asset_models:insert,table_names:read';
 SELECT lives_ok($$INSERT INTO asset_models (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name)
 VALUES ('30000000-0000-7000-8000-000000000003', 'a0000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'asset_models', 'installation model')$$, 'installation read and insert scopes authorize a model');
 
@@ -67,7 +70,7 @@ VALUES ('30000000-0000-7000-8000-000000000001', 'a0000000-0000-7000-8000-0000000
 SET LOCAL app.bot_list = 'resources:read,asset_models:insert';
 SELECT throws_ok($$INSERT INTO asset_models (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name)
 VALUES ('30000000-0000-7000-8000-000000000001', 'a0000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'asset_models', 'delegated model')$$, '42501', NULL, 'delegated insert scope also needs read scope');
-SET LOCAL app.bot_list = 'resources:read,asset_models:read,asset_models:insert';
+SET LOCAL app.bot_list = 'resources:read,asset_models:read,asset_models:insert,table_names:read';
 SELECT lives_ok($$INSERT INTO asset_models (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name)
 VALUES ('30000000-0000-7000-8000-000000000001', 'a0000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'asset_models', 'delegated model')$$, 'delegated read and insert scopes authorize a model');
 
@@ -79,8 +82,10 @@ SELECT lives_ok($$SELECT pg_temp.new_procedure('f0000000-0000-7000-8000-00000000
 SELECT throws_ok($$UPDATE procedures SET performed_by_id = '10000000-0000-7000-8000-000000000002' WHERE id = 'f0000000-0000-7000-8000-000000000001'$$, '23514', NULL, 'user cannot spoof another performer');
 SELECT pg_temp.new_procedure('f0000000-0000-7000-8000-000000000002', 'c0000000-0000-7000-8000-000000000001', 'planned', NULL, NULL);
 SELECT pg_temp.new_procedure('f0000000-0000-7000-8000-000000000004', 'c0000000-0000-7000-8000-000000000001', 'planned', NULL, NULL);
-SET LOCAL app.bot_list = 'resources:read,resources:insert,procedures:read,procedures:insert,procedures:update,procedure_templates:read';
 SET ROLE delegated;
+SET LOCAL app.bot_list = 'resources:read,resources:insert,procedures:read,procedures:insert,procedures:update,procedure_templates:read,procedure_template_steps:read,table_names:read,app_installations:read';
+SELECT throws_ok($$UPDATE procedures SET status_id = 'in_progress', started_at = now(), performed_by_id = authz.user_id() WHERE id = 'f0000000-0000-7000-8000-000000000002'$$, '42501', NULL, 'delegated update requires status catalog read scope');
+SET LOCAL app.bot_list = 'resources:read,resources:insert,procedures:read,procedures:insert,procedures:update,procedure_templates:read,procedure_template_steps:read,procedure_statuses:read,table_names:read,app_installations:read';
 SELECT lives_ok($$UPDATE procedures SET status_id = 'in_progress', started_at = now(), performed_by_id = authz.user_id() WHERE id = 'f0000000-0000-7000-8000-000000000002'$$, 'delegated caller starts as the consenting user');
 SELECT is((SELECT performed_by_id FROM procedures WHERE id = 'f0000000-0000-7000-8000-000000000002'), :'founder'::uuid, 'delegated performer is the consenting user');
 SELECT throws_ok($$UPDATE procedures SET performed_by_id = '10000000-0000-7000-8000-000000000002' WHERE id = 'f0000000-0000-7000-8000-000000000002'$$, '23514', NULL, 'delegated caller cannot spoof a user performer');
