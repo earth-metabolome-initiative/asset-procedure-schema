@@ -12,6 +12,7 @@ use sqlparser::ast::CreateTable;
 use synql::prelude::*;
 use time_requirements::{prelude::TimeTracker, task::Task};
 mod gate;
+mod scope_policies;
 mod shape;
 mod typed_rows;
 mod visualize_dags;
@@ -191,8 +192,23 @@ fn generate_table_kind_export(
 ///
 /// # Errors
 ///
-/// Returns an error after generation when SQLippy reports a finding.
+/// Returns an error when the scope policies are stale, or after generation
+/// when SQLippy reports a finding.
 pub fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut arguments = std::env::args_os().skip(1);
+    if let Some(argument) = arguments.next() {
+        if arguments.next().is_some() {
+            return Err("expected one scope policy mode".into());
+        }
+        let write = match argument.to_str() {
+            Some("--write-scope-policies") => true,
+            Some("--check-scope-policies") => false,
+            _ => return Err("unknown builder mode".into()),
+        };
+        scope_policies::update(Path::new(".."), write)?;
+        return Ok(());
+    }
+    scope_policies::update(Path::new(".."), false)?;
     let mut tracker = TimeTracker::new("APS Generation");
 
     let task = Task::new("Database Introspection");

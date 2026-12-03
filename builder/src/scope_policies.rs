@@ -1,0 +1,114 @@
+//! Generates restrictive scope policies for APS tables.
+
+use core::fmt::Write as _;
+use std::{
+    collections::HashSet,
+    fs, io,
+    path::{Path, PathBuf},
+};
+
+use sql_traits::{
+    prelude::ParserDB,
+    traits::{DatabaseLike, TableLike},
+};
+use sqlparser::dialect::PostgreSqlDialect;
+
+const SLICE: &str = "sql/zz-scope-policies/up.sql";
+
+/// Collects source slices without the generated policies.
+fn sources(directory: &Path, destination: &Path, paths: &mut Vec<PathBuf>) -> io::Result<()> {
+    for entry in fs::read_dir(directory)? {
+        let entry = entry?;
+        let path = entry.path();
+        if entry.file_type()?.is_dir() {
+            sources(&path, destination, paths)?;
+        } else if entry.file_name() == "up.sql" && path != destination {
+            paths.push(path);
+        }
+    }
+    Ok(())
+}
+
+/// Checks the scope slice or writes it when `write` is set.
+///
+/// # Errors
+///
+/// Returns an error when source loading, policy generation or the slice check
+/// fails.
+pub(crate) fn update(root: &Path, write: bool) -> io::Result<()> {
+    let destination = root.join(SLICE);
+    let connetto_cluster = root.join("connetto-schema/cluster");
+    let connetto_schema = root.join("connetto-schema/sql");
+    let connetto = ParserDB::from_paths::<PostgreSqlDialect>(&[
+        connetto_cluster.as_path(),
+        connetto_schema.as_path(),
+    ])
+    .map_err(io::Error::other)?;
+    let connetto_tables = connetto.tables().map(|table| table.table_name()).collect::<HashSet<_>>();
+    let mut paths = vec![connetto_cluster, root.join("cluster"), connetto_schema];
+    sources(&root.join("sql"), &destination, &mut paths)?;
+    paths.sort_unstable();
+    let paths = paths.iter().map(PathBuf::as_path).collect::<Vec<_>>();
+    let database = ParserDB::from_paths::<PostgreSqlDialect>(&paths).map_err(io::Error::other)?;
+    let mut tables = Vec::new();
+    for table in database.tables() {
+        if !connetto_tables.contains(table.table_name())
+            && table.has_row_level_security(&database).map_err(io::Error::other)?
+        {
+            tables.push(table.table_name());
+        }
+    }
+    tables.sort_unstable();
+    let mut policies = String::new();
+    for table in tables {
+        if !policies.is_empty() {
+            policies.push('\n');
+        }
+        write!(
+            policies,
+            "CREATE POLICY {table}_bot_block ON {table} AS RESTRICTIVE FOR ALL TO bot_installation, delegated
+  USING ((SELECT authz.app_unblocked()))
+  WITH CHECK ((SELECT authz.app_unblocked()));
+
+CREATE POLICY {table}_delegated_consent ON {table} AS RESTRICTIVE FOR ALL TO delegated
+  USING ((SELECT authz.has_live_consent()))
+  WITH CHECK ((SELECT authz.has_live_consent()));
+
+CREATE POLICY {table}_bot_read ON {table} AS RESTRICTIVE FOR SELECT TO bot_installation, delegated
+  USING ((SELECT authz.list_allows('{table}', 'read'::authz.list_verb)));
+
+CREATE POLICY {table}_bot_insert ON {table} AS RESTRICTIVE FOR INSERT TO bot_installation, delegated
+  WITH CHECK ((SELECT authz.list_allows('{table}', 'insert'::authz.list_verb))
+    AND (SELECT authz.list_allows('{table}', 'read'::authz.list_verb)));
+
+CREATE POLICY {table}_bot_update ON {table} AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
+  USING ((SELECT authz.list_allows('{table}', 'update'::authz.list_verb))
+    AND (SELECT authz.list_allows('{table}', 'read'::authz.list_verb)))
+  WITH CHECK ((SELECT authz.list_allows('{table}', 'update'::authz.list_verb))
+    AND (SELECT authz.list_allows('{table}', 'read'::authz.list_verb)));
+
+CREATE POLICY {table}_bot_delete ON {table} AS RESTRICTIVE FOR DELETE TO bot_installation, delegated
+  USING ((SELECT authz.list_allows('{table}', 'delete'::authz.list_verb))
+    AND (SELECT authz.list_allows('{table}', 'read'::authz.list_verb)));
+"
+        )
+        .expect("writing a string succeeds");
+    }
+    if write {
+        fs::create_dir_all(root.join("sql/zz-scope-policies"))?;
+        fs::write(destination, policies)
+    } else {
+        let current = match fs::read_to_string(destination) {
+            Ok(current) => current,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
+            Err(error) => return Err(error),
+        };
+        if current == policies {
+            Ok(())
+        } else {
+            Err(io::Error::other(
+                "scope policies are stale. Run cargo run --release --locked -p builder -- --write-scope-policies from builder/",
+            ))
+        }
+    }
+}

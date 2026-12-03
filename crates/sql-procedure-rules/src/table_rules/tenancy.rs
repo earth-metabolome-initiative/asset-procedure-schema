@@ -6,10 +6,10 @@ use super::*;
 
 declare_rule!(
     OrganizationTenancy,
-    "APS roots and tables referencing them transitively enable and force RLS. A table `app` may write carries `organization_namespace_id` and `organization_id`, and every command `app` holds on an organization-owned table passes a restrictive `_blocked` policy.",
+    "APS roots and tables referencing them transitively enable and force RLS. A table a caller kind may write carries `organization_namespace_id` and `organization_id`, and every granted command passes a restrictive `_blocked` policy.",
     "organization_tenancy",
-    "CREATE ROLE app; CREATE TABLE asset_models (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id)); GRANT SELECT, INSERT ON asset_models TO app;",
-    "CREATE ROLE app; CREATE TABLE asset_models (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID); GRANT SELECT, INSERT ON asset_models TO app; ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO app USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations()))) WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));"
+    "CREATE ROLE authenticated; CREATE TABLE asset_models (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id)); GRANT SELECT, INSERT ON asset_models TO authenticated;",
+    "CREATE ROLE authenticated; CREATE TABLE asset_models (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID); GRANT SELECT, INSERT ON asset_models TO authenticated; ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO authenticated USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations()))) WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));"
 );
 
 fn tenant_table<DB: DatabaseLike>(database: &DB, table: &DB::Table) -> Result<bool, LookupError> {
@@ -50,16 +50,18 @@ const COMMANDS: [(CreatePolicyCommand, &str); 4] = [
     (CreatePolicyCommand::Delete, "delete"),
 ];
 
-/// Which of [`COMMANDS`] `app` holds on `table`, every one when the schema
-/// declares no `app` role.
+const CALLER_KINDS: [&str; 3] = ["authenticated", "bot_installation", "delegated"];
+
+/// Which of [`COMMANDS`] the caller kind holds on `table`.
 fn held_commands<DB: DatabaseLike>(
     database: &DB,
     table: &DB::Table,
+    caller_kind: &str,
 ) -> Result<[bool; 4], LookupError> {
-    let Some(app) = database.role("app") else {
-        return Ok([true; 4]);
+    let Some(role) = database.role(caller_kind) else {
+        return Ok([false; 4]);
     };
-    let held = table.privileges(app, database)?;
+    let held = table.privileges(role, database)?;
     Ok([
         held.select.on_any_column(),
         held.insert.on_any_column(),
@@ -68,13 +70,13 @@ fn held_commands<DB: DatabaseLike>(
     ])
 }
 
-/// Whether a restrictive policy for `app` named `{table}_blocked` or
-/// `{table}_blocked_{suffix}` applies the blocked expression to `command`.
+/// Whether the caller kind has a restrictive `_blocked` policy for `command`.
 fn blocks<DB: DatabaseLike>(
     database: &DB,
     table: &DB::Table,
     command: CreatePolicyCommand,
     suffix: &str,
+    caller_kind: &str,
 ) -> Result<bool, LookupError> {
     let shared_name = format!("{}_blocked", table.table_name());
     let command_name = format!("{shared_name}_{suffix}");
@@ -85,7 +87,7 @@ fn blocks<DB: DatabaseLike>(
             || policy.policy_type() != CreatePolicyType::Restrictive
             || !policy
                 .roles(database)
-                .any(|role| matches!(role, Owner::Ident(name) if name.value == "app"))
+                .any(|role| matches!(role, Owner::Ident(name) if name.value == caller_kind))
         {
             continue;
         }
@@ -113,8 +115,11 @@ impl<DB: DatabaseLike> TableRule for OrganizationTenancy<DB> {
         if !tenant_table(database, table)? {
             return Ok(());
         }
-        let held = held_commands(database, table)?;
-        let writable = held[1..].iter().any(|held| *held);
+        let mut held = [[false; 4]; CALLER_KINDS.len()];
+        for (caller_kind, commands) in CALLER_KINDS.into_iter().zip(&mut held) {
+            *commands = held_commands(database, table, caller_kind)?;
+        }
+        let writable = held.iter().any(|commands| commands[1..].iter().any(|held| *held));
         let mut owned = true;
         for required in ["organization_namespace_id", "organization_id"] {
             if !has_column(database, table, required)? {
@@ -122,7 +127,7 @@ impl<DB: DatabaseLike> TableRule for OrganizationTenancy<DB> {
                 if writable {
                     reporter.table(
                         table,
-                        format!("Tenant table app may write requires {required}."),
+                        format!("Tenant table a caller kind may write requires {required}."),
                         "Add the organization identity pair (organization_namespace_id, organization_id).".into(),
                     )?;
                 }
@@ -140,13 +145,15 @@ impl<DB: DatabaseLike> TableRule for OrganizationTenancy<DB> {
         if !owned {
             return Ok(());
         }
-        for ((command, suffix), held) in COMMANDS.into_iter().zip(held) {
-            if held && !blocks(database, table, command, suffix)? {
-                reporter.table(
-                    table,
-                    format!("Tenant table requires the restrictive _blocked policy for app {command}."),
-                    format!("Add {table_name}_blocked FOR ALL, or {table_name}_blocked_{suffix} FOR {command}, TO app with NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())) as its USING and WITH CHECK where the command has them.", table_name = table.table_name()),
-                )?;
+        for (caller_kind, commands) in CALLER_KINDS.into_iter().zip(held) {
+            for ((command, suffix), held) in COMMANDS.into_iter().zip(commands) {
+                if held && !blocks(database, table, command, suffix, caller_kind)? {
+                    reporter.table(
+                        table,
+                        format!("Tenant table requires the restrictive _blocked policy for {caller_kind} {command}."),
+                        format!("Add {table_name}_blocked FOR ALL, or {table_name}_blocked_{suffix} FOR {command}, TO {caller_kind} with NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())) as its USING and WITH CHECK where the command has them.", table_name = table.table_name()),
+                    )?;
+                }
             }
         }
         Ok(())
