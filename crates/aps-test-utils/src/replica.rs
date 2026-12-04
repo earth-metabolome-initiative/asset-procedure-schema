@@ -20,7 +20,7 @@ use diesel::{
 use pg2sqlite::{
     prelude::{
         ArrayRepresentation, CaseFoldFunctions, HelperFunction, JsonbFunctions, Pg2Sqlite,
-        Pg2SqliteOptions, SessionVariableMapping, UuidRepresentation,
+        Pg2SqliteOptions, RegexFunctions, SessionVariableMapping, UuidRepresentation,
     },
     programs::unprepared_programs,
 };
@@ -92,6 +92,11 @@ fn setting_function(setting: &str) -> String {
     setting.replace('.', "_")
 }
 
+/// The function the replica's `~` and `!~` call.
+fn regex_functions() -> RegexFunctions {
+    RegexFunctions::new("pg_regex_match")
+}
+
 /// The functions and collation the replica's `jsonb` columns use.
 fn jsonb_functions() -> JsonbFunctions {
     JsonbFunctions::new("pg_jsonb", "pg_jsonb_text", "pg_jsonb_order")
@@ -126,6 +131,7 @@ fn options(kind: CallerKind) -> Pg2SqliteOptions {
         .with_acting_role(kind.role())
         .with_server_derived_write_function("server_derived_write")
         .with_jsonb_functions(jsonb_functions())
+        .with_regex_functions(regex_functions())
         .with_array_representation(ArrayRepresentation::Json)
         .with_sqlitegis_enabled()
         .with_case_fold_functions(CaseFoldFunctions::new("pg_lower", "pg_upper"))
@@ -383,6 +389,7 @@ impl Replica {
         let mut connection =
             SqliteConnection::establish(":memory:").expect("in-memory SQLite database");
         jsonb_functions().register(&mut connection).expect("jsonb functions");
+        regex_functions().register(&mut connection).expect("regex functions");
         pg_lower_utils::register_impl(&mut connection, |text: Option<String>| {
             text.map(|text| text.to_lowercase())
         })

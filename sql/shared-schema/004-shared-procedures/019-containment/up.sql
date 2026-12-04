@@ -226,7 +226,7 @@ GRANT SELECT ON asset_move_kinds TO aps_writer;
 -- Lists the assets whose enclosures the caller reads, those of the caller's
 -- ledgers and, transitively, the containers their completed placements put
 -- them into, through placements outside the organizations blocking the
--- caller.
+-- caller and within the caller's read scope.
 CREATE FUNCTION enclosing_assets() RETURNS TABLE (namespace_id UUID, id UUID)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     WITH RECURSIVE enclosing (namespace_id, id) AS (
@@ -236,6 +236,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
         JOIN enclosing ON (enclosing.namespace_id, enclosing.id) = (placement.asset_namespace_id, placement.asset_id)
         WHERE placement.kind_id = 'into' AND placement.status_id = 'completed'
           AND NOT ((placement.organization_namespace_id, placement.organization_id) IN (SELECT * FROM authz.blocking_organizations()))
+          AND (SELECT authz.scope_allows('asset_moves', 'read'::authz.list_verb))
     )
     SELECT enclosing.namespace_id, enclosing.id FROM enclosing
 $$;
@@ -245,12 +246,13 @@ GRANT EXECUTE ON FUNCTION enclosing_assets() TO authenticated, bot_installation,
 
 -- Lists the bindings of the placements whose exits the caller reads through
 -- the enclosures of the assets placed, outside the organizations blocking the
--- caller.
+-- caller and within the caller's read scope.
 CREATE FUNCTION enclosing_placements() RETURNS TABLE (namespace_id UUID, id UUID)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT placement.contained_binding_namespace_id, placement.contained_binding_id FROM public.asset_moves placement
     WHERE placement.kind_id = 'into' AND (placement.asset_namespace_id, placement.asset_id) IN (SELECT * FROM public.enclosing_assets())
       AND NOT ((placement.organization_namespace_id, placement.organization_id) IN (SELECT * FROM authz.blocking_organizations()))
+      AND (SELECT authz.scope_allows('asset_moves', 'read'::authz.list_verb))
 $$;
 ALTER FUNCTION enclosing_placements() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION enclosing_placements() FROM PUBLIC;

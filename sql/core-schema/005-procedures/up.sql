@@ -60,8 +60,8 @@ CREATE TABLE procedures (
     performed_by_installation_id UUID,
     FOREIGN KEY (organization_namespace_id, organization_id, performed_by_installation_namespace_id, performed_by_installation_id)
         REFERENCES app_installations (organization_namespace_id, organization_id, namespace_id, id),
-    CHECK ((performed_by_installation_namespace_id IS NULL) = (performed_by_installation_id IS NULL)),
-    CHECK (performed_by_id IS NULL OR performed_by_installation_id IS NULL),
+    CONSTRAINT procedures_installation_performer_pair CHECK ((performed_by_installation_namespace_id IS NULL) = (performed_by_installation_id IS NULL)),
+    CONSTRAINT procedures_single_performer CHECK (performed_by_id IS NULL OR performed_by_installation_id IS NULL),
     -- Free-text note, editable in every status.
     note TEXT CHECK (note <> '' AND length(note) <= 65536),
     CHECK ((parent_procedure_namespace_id, parent_procedure_id) <> (namespace_id, id)),
@@ -837,8 +837,9 @@ REVOKE ALL ON asset_uses FROM PUBLIC, anon, bot, app_registrar, authenticated, b
 GRANT SELECT, INSERT, UPDATE, DELETE ON asset_uses TO aps_writer;
 
 -- Lists the assets whose ledgers the caller reads, which are the assets the
--- caller reads and those bound by procedures the caller reads, outside the
--- organizations blocking the caller.
+-- caller reads and those bound by procedures the caller reads, through
+-- bindings outside the organizations blocking the caller and within the
+-- caller's read scope.
 CREATE FUNCTION ledger_assets() RETURNS TABLE (namespace_id UUID, id UUID)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT readable.namespace_id, readable.id FROM authz.resources_with('reader'::authz.role) readable
@@ -846,6 +847,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT binding.asset_namespace_id, binding.asset_id FROM public.procedure_assets binding
     WHERE binding.asset_id IS NOT NULL AND (binding.procedure_namespace_id, binding.procedure_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
       AND NOT ((binding.organization_namespace_id, binding.organization_id) IN (SELECT * FROM authz.blocking_organizations()))
+      AND (SELECT authz.scope_allows('procedure_assets', 'read'::authz.list_verb))
 $$;
 ALTER FUNCTION ledger_assets() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION ledger_assets() FROM PUBLIC;
@@ -1287,7 +1289,8 @@ CREATE POLICY asset_uses_blocked_select ON asset_uses AS RESTRICTIVE FOR SELECT 
 
 -- Lists the models the caller reads through connetto grants, procedures the
 -- caller reads that bind them, and slots of templates the caller reads,
--- outside the organizations blocking the caller.
+-- through bindings and slots outside the organizations blocking the caller
+-- and within the caller's read scope.
 CREATE FUNCTION named_models() RETURNS TABLE (namespace_id UUID, id UUID)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT readable.namespace_id, readable.id FROM authz.resources_with('reader'::authz.role) readable
@@ -1295,16 +1298,19 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT binding.asset_model_namespace_id, binding.asset_model_id FROM public.procedure_assets binding
     WHERE (binding.procedure_namespace_id, binding.procedure_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
       AND NOT ((binding.organization_namespace_id, binding.organization_id) IN (SELECT * FROM authz.blocking_organizations()))
+      AND (SELECT authz.scope_allows('procedure_assets', 'read'::authz.list_verb))
     UNION
     SELECT slot.asset_model_namespace_id, slot.asset_model_id FROM public.procedure_template_slots slot
     WHERE (slot.procedure_template_namespace_id, slot.procedure_template_id) IN (SELECT * FROM public.readable_templates())
       AND NOT ((slot.organization_namespace_id, slot.organization_id) IN (SELECT * FROM authz.blocking_organizations()))
+      AND (SELECT authz.scope_allows('procedure_template_slots', 'read'::authz.list_verb))
 $$;
 ALTER FUNCTION named_models() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION named_models() FROM PUBLIC;
 
 -- Lists the models the caller reads, which are the named models with all
--- their ancestors, outside the organizations blocking the caller.
+-- their ancestors, through ancestry outside the organizations blocking the
+-- caller and within the caller's read scope.
 CREATE FUNCTION readable_models() RETURNS TABLE (namespace_id UUID, id UUID)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT named.namespace_id, named.id FROM public.named_models() named
@@ -1312,6 +1318,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT ancestry.ancestor_model_namespace_id, ancestry.ancestor_model_id FROM public.asset_model_ancestors ancestry
     WHERE (ancestry.descendant_model_namespace_id, ancestry.descendant_model_id) IN (SELECT * FROM public.named_models())
       AND NOT ((ancestry.organization_namespace_id, ancestry.organization_id) IN (SELECT * FROM authz.blocking_organizations()))
+      AND (SELECT authz.scope_allows('asset_model_ancestors', 'read'::authz.list_verb))
 $$;
 ALTER FUNCTION readable_models() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION readable_models() FROM PUBLIC;

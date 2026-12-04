@@ -739,7 +739,8 @@ CREATE TRIGGER procedure_template_step_parameters_guard_update AFTER UPDATE OF s
 
 -- Lists the templates the caller reads, which are those connetto grants the
 -- caller and, transitively, the templates their steps run, through steps
--- outside the organizations blocking the caller.
+-- outside the organizations blocking the caller and within the caller's read
+-- scope.
 CREATE FUNCTION readable_templates() RETURNS TABLE (namespace_id UUID, id UUID)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     WITH RECURSIVE readable (namespace_id, id) AS (
@@ -748,6 +749,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
         SELECT step.child_template_namespace_id, step.child_template_id FROM public.procedure_template_steps step
         JOIN readable ON (readable.namespace_id, readable.id) = (step.parent_template_namespace_id, step.parent_template_id)
         WHERE NOT ((step.organization_namespace_id, step.organization_id) IN (SELECT * FROM authz.blocking_organizations()))
+          AND (SELECT authz.scope_allows('procedure_template_steps', 'read'::authz.list_verb))
     )
     SELECT readable.namespace_id, readable.id FROM readable
 $$;

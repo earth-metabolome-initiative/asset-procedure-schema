@@ -876,12 +876,20 @@ pub mod user_grants_model {
                 organization_namespace_id,
                 organization_id,
                 resource_namespace_id,
-                resource_id,
-                resource_archived
+                resource_id
             ),
             (
                 ::aps_resources::resources::organization_namespace_id,
                 ::aps_resources::resources::organization_id,
+                ::aps_resources::resources::namespace_id,
+                ::aps_resources::resources::id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (resource_namespace_id, resource_id, resource_archived),
+            (
                 ::aps_resources::resources::namespace_id,
                 ::aps_resources::resources::id,
                 ::aps_resources::resources::archived

@@ -15,9 +15,12 @@ use sqlparser::dialect::PostgreSqlDialect;
 
 const SLICE: &str = "sql/zz-scope-policies/up.sql";
 
+/// The longest suffix a generated policy name carries after its prefix.
+const LONGEST_SUFFIX: &str = "_scope_insert";
+
 /// Keeps policy names within PostgreSQL's identifier limit.
 fn policy_prefix(table: &str) -> &str {
-    let mut end = table.len().min(63 - "_delegated_consent".len());
+    let mut end = table.len().min(63 - LONGEST_SUFFIX.len());
     while !table.is_char_boundary(end) {
         end -= 1;
     }
@@ -110,7 +113,7 @@ pub(crate) fn update(root: &Path, write: bool) -> io::Result<()> {
             for target in targets {
                 write!(
                     checks,
-                    "\n    AND (SELECT authz.list_allows('{target}', 'read'::authz.list_verb))"
+                    "\n    AND (SELECT authz.scope_allows('{target}', 'read'::authz.list_verb))"
                 )
                 .expect("writing a string succeeds");
             }
@@ -122,26 +125,18 @@ pub(crate) fn update(root: &Path, write: bool) -> io::Result<()> {
         }
         write!(
             policies,
-            "CREATE POLICY {prefix}_bot_block ON {table} AS RESTRICTIVE FOR ALL TO bot_installation, delegated
-  USING ((SELECT authz.app_unblocked()))
-  WITH CHECK ((SELECT authz.app_unblocked()));
+            "CREATE POLICY {prefix}_scope_read ON {table} AS RESTRICTIVE FOR SELECT TO bot_installation, delegated
+  USING ((SELECT authz.scope_allows('{table}', 'read'::authz.list_verb)));
 
-CREATE POLICY {prefix}_delegated_consent ON {table} AS RESTRICTIVE FOR ALL TO delegated
-  USING ((SELECT authz.has_live_consent()))
-  WITH CHECK ((SELECT authz.has_live_consent()));
+CREATE POLICY {prefix}_scope_insert ON {table} AS RESTRICTIVE FOR INSERT TO bot_installation, delegated
+  WITH CHECK ((SELECT authz.scope_allows('{table}', 'insert'::authz.list_verb))
+    AND (SELECT authz.scope_allows('{table}', 'read'::authz.list_verb)){insert_reads});
 
-CREATE POLICY {prefix}_bot_read ON {table} AS RESTRICTIVE FOR SELECT TO bot_installation, delegated
-  USING ((SELECT authz.list_allows('{table}', 'read'::authz.list_verb)));
-
-CREATE POLICY {prefix}_bot_insert ON {table} AS RESTRICTIVE FOR INSERT TO bot_installation, delegated
-  WITH CHECK ((SELECT authz.list_allows('{table}', 'insert'::authz.list_verb))
-    AND (SELECT authz.list_allows('{table}', 'read'::authz.list_verb)){insert_reads});
-
-CREATE POLICY {prefix}_bot_update ON {table} AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
-  USING ((SELECT authz.list_allows('{table}', 'update'::authz.list_verb))
-    AND (SELECT authz.list_allows('{table}', 'read'::authz.list_verb)))
-  WITH CHECK ((SELECT authz.list_allows('{table}', 'update'::authz.list_verb))
-    AND (SELECT authz.list_allows('{table}', 'read'::authz.list_verb)){update_reads});
+CREATE POLICY {prefix}_scope_update ON {table} AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
+  USING ((SELECT authz.scope_allows('{table}', 'update'::authz.list_verb))
+    AND (SELECT authz.scope_allows('{table}', 'read'::authz.list_verb)))
+  WITH CHECK ((SELECT authz.scope_allows('{table}', 'update'::authz.list_verb))
+    AND (SELECT authz.scope_allows('{table}', 'read'::authz.list_verb)){update_reads});
 "
         )
         .expect("writing a string succeeds");
@@ -149,9 +144,9 @@ CREATE POLICY {prefix}_bot_update ON {table} AS RESTRICTIVE FOR UPDATE TO bot_in
             write!(
                 policies,
                 "
-CREATE POLICY {prefix}_bot_delete ON {table} AS RESTRICTIVE FOR DELETE TO bot_installation, delegated
-  USING ((SELECT authz.list_allows('{table}', 'delete'::authz.list_verb))
-    AND (SELECT authz.list_allows('{table}', 'read'::authz.list_verb)));
+CREATE POLICY {prefix}_scope_delete ON {table} AS RESTRICTIVE FOR DELETE TO bot_installation, delegated
+  USING ((SELECT authz.scope_allows('{table}', 'delete'::authz.list_verb))
+    AND (SELECT authz.scope_allows('{table}', 'read'::authz.list_verb)));
 "
             )
             .expect("writing a string succeeds");
@@ -178,7 +173,7 @@ CREATE POLICY {prefix}_bot_delete ON {table} AS RESTRICTIVE FOR DELETE TO bot_in
 
 #[cfg(test)]
 mod tests {
-    use super::policy_prefix;
+    use super::{LONGEST_SUFFIX, policy_prefix};
 
     #[test]
     fn policy_identifiers_fit_postgres() {
@@ -188,7 +183,7 @@ mod tests {
             "commercial_personal_protective_equipment_modèles",
         ] {
             let prefix = policy_prefix(table);
-            assert!(prefix.len() + "_delegated_consent".len() <= 63);
+            assert!(prefix.len() + LONGEST_SUFFIX.len() <= 63);
             assert!(table.starts_with(prefix));
         }
         assert_eq!(policy_prefix("procedures"), "procedures");

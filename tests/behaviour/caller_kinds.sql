@@ -119,6 +119,25 @@ SELECT throws_ok($$UPDATE procedures SET status_id = 'completed', ended_at = now
 SELECT throws_ok($$UPDATE procedures SET status_id = 'completed', ended_at = now() WHERE id = 'f0000000-0000-7000-8000-000000000004'$$, '23514', NULL, 'cowriter cannot complete as an installation performer');
 SELECT set_config('app.user_id', :'founder', true);
 
+SELECT pg_temp.new_asset('e0000000-0000-7000-8000-000000000001', 'bound asset', 'a0000000-0000-7000-8000-000000000001');
+SELECT pg_temp.new_procedure('f0000000-0000-7000-8000-000000000005', 'c0000000-0000-7000-8000-000000000001', 'planned', NULL, NULL);
+SELECT pg_temp.bind('e1000000-0000-7000-8000-000000000001', 'f0000000-0000-7000-8000-000000000005', 'd0000000-0000-7000-8000-000000000001', 'e0000000-0000-7000-8000-000000000001');
+SELECT pg_temp.new_template('c0000000-0000-7000-8000-000000000002', 'scoped parent');
+SELECT pg_temp.new_step('c1000000-0000-7000-8000-000000000001', 'c0000000-0000-7000-8000-000000000002', 'c0000000-0000-7000-8000-000000000001', 'scoped step', 0);
+RESET ROLE;
+DELETE FROM grants WHERE grantee_id = :'installation';
+INSERT INTO grants (resource_namespace_id, resource_id, organization_namespace_id, organization_id, grantee_namespace_id, grantee_id, grantee_kind, role)
+VALUES (:'namespace', 'f0000000-0000-7000-8000-000000000005', :'namespace', :'organization', :'namespace', :'installation', 'installation', 'reader'),
+  (:'namespace', 'c0000000-0000-7000-8000-000000000002', :'namespace', :'organization', :'namespace', :'installation', 'installation', 'reader');
+SET ROLE bot_installation;
+SET LOCAL app.bot_list = 'resources:read,procedures:read,procedure_templates:read';
+SELECT is((SELECT count(*) FROM ledger_assets() WHERE id = 'e0000000-0000-7000-8000-000000000001'), 0::bigint, 'installation without binding read scope reaches no ledger through bindings');
+SELECT is((SELECT count(*) FROM readable_templates() WHERE id = 'c0000000-0000-7000-8000-000000000001'), 0::bigint, 'installation without step read scope reaches no template through steps');
+SET LOCAL app.bot_list = 'resources:read,procedures:read,procedure_templates:read,procedure_assets:read,procedure_template_steps:read';
+SELECT is((SELECT count(*) FROM ledger_assets() WHERE id = 'e0000000-0000-7000-8000-000000000001'), 1::bigint, 'installation with binding read scope reaches the bound ledger');
+SELECT is((SELECT count(*) FROM readable_templates() WHERE id = 'c0000000-0000-7000-8000-000000000001'), 1::bigint, 'installation with step read scope reaches the step template');
+SET ROLE authenticated;
+
 RESET ROLE;
 INSERT INTO app_blocks (app_namespace_id, app_id) VALUES (:'namespace', :'application');
 SET ROLE bot_installation;
