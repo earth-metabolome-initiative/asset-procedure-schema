@@ -559,7 +559,6 @@ version = "0.1.0"
 dependencies = [
  "aps-organizations",
  "aps-physical_asset_models",
- "aps-procedure_template_decision_variables",
  "aps-procedure_templates",
  "aps-public-table_kind",
  "aps-resources",
@@ -959,7 +958,7 @@ dependencies = [
 [[package]]
 name = "connetto-schema-lint"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-schema?rev=ab5805618e6de80d0a9d0ad010303030e43a80c7#ab5805618e6de80d0a9d0ad010303030e43a80c7"
+source = "git+https://github.com/connetto-rs/connetto-schema?rev=948f5dfc0bd40cc9299850b0e9977c5fa01bcc3d#948f5dfc0bd40cc9299850b0e9977c5fa01bcc3d"
 dependencies = [
  "connetto-schema-source",
  "sql-traits",
@@ -970,7 +969,7 @@ dependencies = [
 [[package]]
 name = "connetto-schema-source"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-schema?rev=ab5805618e6de80d0a9d0ad010303030e43a80c7#ab5805618e6de80d0a9d0ad010303030e43a80c7"
+source = "git+https://github.com/connetto-rs/connetto-schema?rev=948f5dfc0bd40cc9299850b0e9977c5fa01bcc3d#948f5dfc0bd40cc9299850b0e9977c5fa01bcc3d"
 
 [[package]]
 name = "constant_time_eq"
@@ -2546,9 +2545,7 @@ version = "0.1.0"
 dependencies = [
  "aps-assets",
  "aps-organizations",
- "aps-procedure_template_decision_variables",
  "aps-procedure_templates",
- "aps-procedures",
  "aps-resources",
  "aps-test-utils",
  "aps-traits",
@@ -2557,8 +2554,6 @@ dependencies = [
  "procedure-like",
  "rosetta-utc",
  "rosetta-uuid",
- "sqlparser",
- "sqlparser-expr-eval",
  "thiserror 2.0.21",
  "validation-errors",
 ]
@@ -3284,7 +3279,7 @@ dependencies = [
  "recursive",
  "serde",
  "sha2",
- "sql-values 0.8.0",
+ "sql-values 0.9.0",
  "sqlparser",
  "sqlparser-canonicalize",
  "sqlparser-expr-eval",
@@ -3312,7 +3307,17 @@ dependencies = [
 [[package]]
 name = "sql-values"
 version = "0.8.0"
-source = "git+https://github.com/connetto-rs/sql-values?branch=main#b858b06d914f15d3c2e4ac4d8cce4570186d36b1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "162a47993b4a3f37aa73161e0f7535213af46d7d454bc3c9b8b7d005ad2ad5ea"
+dependencies = [
+ "jiff 0.2.46",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "sql-values"
+version = "0.9.0"
+source = "git+https://github.com/connetto-rs/sql-values?branch=main#ade15f6ad5b608f44ce311ba1d8597efaa03b958"
 dependencies = [
  "jiff 0.2.46",
  "thiserror 2.0.21",
@@ -3336,7 +3341,7 @@ checksum = "fd6b5280ed2593d07b2816ec531821c15c306903bcca224716f1fbcc2bbfedfe"
 [[package]]
 name = "sqlippy"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/SQLippy?branch=main#4f5820ca383bc03ded9a66016250a7ceb4f15d1f"
+source = "git+https://github.com/connetto-rs/SQLippy?branch=main#5fa9a7da3a81e0b4ceb69eed2f74dc0525139d45"
 dependencies = [
  "heck",
  "inflection-rs",
@@ -3394,7 +3399,7 @@ dependencies = [
 [[package]]
 name = "sqlparser"
 version = "0.64.0"
-source = "git+https://github.com/apache/datafusion-sqlparser-rs?branch=main#d4e04790587ecee76141c9ac8ee8d5e1da99a128"
+source = "git+https://github.com/apache/datafusion-sqlparser-rs?branch=main#648830e9f10b240c89c4908dc76713fbae07a10e"
 dependencies = [
  "log",
  "recursive",
@@ -3408,7 +3413,7 @@ source = "git+https://github.com/connetto-rs/sqlparser-canonicalize?branch=main#
 dependencies = [
  "recursive",
  "seahash",
- "sql-values 0.8.0",
+ "sql-values 0.9.0",
  "sqlparser",
  "sqlparser-expr-eval",
  "thiserror 2.0.21",
@@ -3417,12 +3422,12 @@ dependencies = [
 [[package]]
 name = "sqlparser-expr-eval"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/sqlparser-expr-eval?branch=main#3d95aba79ebe5a93adfad4bd310d6d0e3f1b8b42"
+source = "git+https://github.com/connetto-rs/sqlparser-expr-eval?branch=main#7240c5cefe1792425cf93d59ba74dec802b3bc57"
 dependencies = [
  "quine-mc_cluskey",
  "recursive",
  "rpds",
- "sql-values 0.8.0",
+ "sql-values 0.9.0",
  "sqlparser",
 ]
 
@@ -3451,7 +3456,7 @@ dependencies = [
 [[package]]
 name = "sqlparser_derive"
 version = "0.7.0"
-source = "git+https://github.com/apache/datafusion-sqlparser-rs?branch=main#d4e04790587ecee76141c9ac8ee8d5e1da99a128"
+source = "git+https://github.com/apache/datafusion-sqlparser-rs?branch=main#648830e9f10b240c89c4908dc76713fbae07a10e"
 dependencies = [
  "proc-macro2",
  "quote",
