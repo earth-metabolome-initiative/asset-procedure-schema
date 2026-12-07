@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(36);
+SELECT plan(38);
 SELECT pg_temp.new_model('a1000000-0000-7000-8000-000000000001', 'tube', NULL);
 SELECT pg_temp.new_model('a1000000-0000-7000-8000-000000000002', 'sample', NULL);
 SELECT pg_temp.new_model('a1000000-0000-7000-8000-000000000003', 'extract', NULL);
@@ -227,17 +227,17 @@ INSERT INTO user_grants (organization_namespace_id, organization_id, resource_na
   ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'a1000000-0000-7000-8000-000000000002', '10000000-0000-7000-8000-000000000002', 'reader');
 RESET ROLE;
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
-SET ROLE app;
+SET ROLE authenticated;
 SELECT throws_ok($statement$SELECT pg_temp.bind('91000000-0000-7000-8000-000000000103', 'f1000000-0000-7000-8000-000000000101', 'd1000000-0000-7000-8000-000000000001', 'b1000000-0000-7000-8000-000000000015')$statement$,
   '42501', NULL, 'a writer of a step run who cannot read its parent template binds no asset in it');
 RESET ROLE;
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
-SET ROLE app;
+SET ROLE authenticated;
 INSERT INTO user_grants (organization_namespace_id, organization_id, resource_namespace_id, resource_id, user_id, role) VALUES
   ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'c1000000-0000-7000-8000-000000000010', '10000000-0000-7000-8000-000000000002', 'reader');
 RESET ROLE;
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
-SET ROLE app;
+SET ROLE authenticated;
 SELECT lives_ok($statement$SELECT pg_temp.bind('91000000-0000-7000-8000-000000000103', 'f1000000-0000-7000-8000-000000000101', 'd1000000-0000-7000-8000-000000000001', 'b1000000-0000-7000-8000-000000000015')$statement$,
   'a writer of a step run who reads its parent template binds the asset the parent binds');
 SELECT is((SELECT ROW(parent_template_namespace_id, parent_template_id)::text FROM procedure_assets WHERE id = '91000000-0000-7000-8000-000000000103'),
@@ -246,17 +246,17 @@ SELECT is((SELECT ROW(parent_template_namespace_id, parent_template_id)::text FR
 -- A writer of a step run who cannot read its parent run changes no binding the step inherits.
 RESET ROLE;
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
-SET ROLE app;
+SET ROLE authenticated;
 DELETE FROM user_grants WHERE resource_id = 'f1000000-0000-7000-8000-000000000100' AND user_id = '10000000-0000-7000-8000-000000000002';
 RESET ROLE;
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
-SET ROLE app;
+SET ROLE authenticated;
 SELECT throws_ok($statement$UPDATE procedure_assets SET asset_namespace_id = '30000000-0000-7000-8000-000000000001', asset_id = 'b1000000-0000-7000-8000-000000000031'
   WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '91000000-0000-7000-8000-000000000102'$statement$,
   '42501', NULL, 'a writer of a step run who cannot read its parent changes no binding the step inherits');
 RESET ROLE;
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
-SET ROLE app;
+SET ROLE authenticated;
 
 
 

@@ -6,7 +6,6 @@ edition.workspace = true
 [dependencies]
 aps-assets.workspace = true
 aps-organizations.workspace = true
-aps-procedure_template_parameters.workspace = true
 aps-procedure_templates.workspace = true
 aps-resources.workspace = true
 aps-traits.workspace = true
@@ -19,7 +18,6 @@ thiserror = "2.0"
 validation-errors.workspace = true
 
 [dev-dependencies]
-aps-disposal_procedure_templates.workspace = true
 aps-test-utils.workspace = true
 
 [lints]
