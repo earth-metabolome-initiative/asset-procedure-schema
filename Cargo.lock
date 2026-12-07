@@ -2348,14 +2348,14 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 [[package]]
 name = "pg2sqlite"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?rev=318692c59abda87feb291aec04556cbe6296bb10#318692c59abda87feb291aec04556cbe6296bb10"
+source = "git+https://github.com/connetto-rs/pg2sqlite?rev=313441a2ee4159ddbdae49055da7456e269484bd#313441a2ee4159ddbdae49055da7456e269484bd"
 dependencies = [
  "diesel",
  "libsqlite3-sys",
- "pg2sqlite-runtime 0.1.0 (git+https://github.com/connetto-rs/pg2sqlite?rev=318692c59abda87feb291aec04556cbe6296bb10)",
+ "pg2sqlite-runtime 0.1.0 (git+https://github.com/connetto-rs/pg2sqlite?rev=313441a2ee4159ddbdae49055da7456e269484bd)",
  "recursive",
  "sql-traits",
- "sql-values 0.8.0",
+ "sql-values 0.9.0",
  "sqlitegis",
  "sqlparser",
  "sqlparser-expr-eval",
@@ -2378,11 +2378,11 @@ dependencies = [
 [[package]]
 name = "pg2sqlite-runtime"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?rev=318692c59abda87feb291aec04556cbe6296bb10#318692c59abda87feb291aec04556cbe6296bb10"
+source = "git+https://github.com/connetto-rs/pg2sqlite?rev=313441a2ee4159ddbdae49055da7456e269484bd#313441a2ee4159ddbdae49055da7456e269484bd"
 dependencies = [
  "diesel",
  "diesel-dynamic-schema",
- "sql-values 0.8.0",
+ "sql-values 0.9.0",
 ]
 
 [[package]]
@@ -3310,7 +3310,6 @@ version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "162a47993b4a3f37aa73161e0f7535213af46d7d454bc3c9b8b7d005ad2ad5ea"
 dependencies = [
- "jiff 0.2.46",
  "thiserror 2.0.21",
 ]
 
