@@ -113,6 +113,18 @@ impl Schema {
         // the visibility helper the scope policies share, so the read scope
         // that filters the walk stays on the trigger path.
         constrainer.allow_table("authorization_in_trigger", TargetName::new("asset_moves", false));
+        // A client names the asset of a binding, and `fill_procedure_asset()`
+        // names it on the relatives of that binding that still name none.
+        constrainer.allow_table(
+            "definer_maintained_column_client_writable",
+            TargetName::new("procedure_assets", false),
+        );
+        // A client starts, completes or aborts its run, and `guard_procedure()`
+        // aborts the open children of an aborted run at the run's end time.
+        constrainer.allow_table(
+            "definer_maintained_column_client_writable",
+            TargetName::new("procedures", false),
+        );
         sql_procedure_rules::register_procedure_constraints(&mut constrainer);
         constrainer.diagnostics(&self.database)
     }
@@ -146,8 +158,20 @@ const SHARED: &[(&str, &str)] = &[
     ("procedure_template_slots", "A binding or a run may fill a slot of a shared template"),
     ("procedure_template_steps", "A run may execute a step of a shared template"),
     (
+        "procedure_template_step_alternatives",
+        "A run may execute an alternative of a step of a shared template",
+    ),
+    (
+        "procedure_template_decision_variables",
+        "A decision input may name a variable of a step of a shared template",
+    ),
+    (
         "procedure_template_parameters",
         "A value or a step parameter may name a parameter of a shared template",
+    ),
+    (
+        "procedure_template_step_parameters",
+        "A run reads the value a step of a shared template fixes for a parameter",
     ),
 ];
 

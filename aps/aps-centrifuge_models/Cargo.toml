@@ -15,6 +15,7 @@ aps-resources.workspace = true
 aps-commercial_products.workspace = true
 aps-physical_asset_models.workspace = true
 aps-procedure_templates.workspace = true
+aps-procedures.workspace = true
 aps-assets.workspace = true
 procedure-like = { path = "../../crates/procedure-like" }
 

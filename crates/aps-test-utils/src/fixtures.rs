@@ -10,7 +10,6 @@ use aps_organizations::*;
 use aps_physical_asset_models::*;
 use aps_procedure_templates::*;
 use aps_resources::*;
-use aps_users::*;
 use diesel::{
     Connection, Insertable, RunQueryDsl, query_builder::InsertStatement,
     query_dsl::methods::ExecuteDsl,

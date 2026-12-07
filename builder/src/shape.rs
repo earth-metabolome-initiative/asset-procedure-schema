@@ -36,6 +36,7 @@ impl SqlType {
             "DOUBLE PRECISION" => Self::DoublePrecision,
             "SMALLINT" => Self::SmallInt,
             "UUID" => Self::Uuid,
+            "TIMESTAMPTZ" | "TIMESTAMP WITH TIME ZONE" => Self::Timestamptz,
             "GEOGRAPHY(POINT, 4326)" => Self::GeographyPoint,
             other => panic!("`{}` has the unshaped type `{other}`", column.column_name()),
         }
@@ -54,6 +55,7 @@ impl Unit {
             ("_hz", Self::Hertz),
             ("_rpm", Self::RevolutionsPerMinute),
             ("_percentage", Self::Percentage),
+            ("_m", Self::Meter),
             ("_count", Self::Count),
         ]
         .into_iter()
@@ -62,13 +64,24 @@ impl Unit {
 }
 
 impl SlotRole {
-    /// The role a slot triple's generated role column holds.
+    /// The role a slot triple's generated role column holds, given as a
+    /// literal or, beside an optional slot, as the one result of a `CASE`
+    /// without an `ELSE`.
     ///
     /// # Panics
     ///
     /// Panics if the column does not generate a known role literal.
     fn of(column: &Column) -> Self {
-        let role = match column.generation_expression() {
+        let generated = match column.generation_expression() {
+            Some(Expr::Case { operand: None, conditions, else_result: None, .. }) => {
+                match conditions.as_slice() {
+                    [only] => Some(&only.result),
+                    _ => None,
+                }
+            }
+            other => other,
+        };
+        let role = match generated {
             Some(Expr::Value(value)) => {
                 match &value.value {
                     Value::SingleQuotedString(role) => role.as_str(),
@@ -369,6 +382,8 @@ pub enum SqlType {
     GeographyPoint,
     /// `UUID`.
     Uuid,
+    /// `TIMESTAMPTZ`.
+    Timestamptz,
 }
 
 /// Unit of a shaped column, read from the suffix of its name.
@@ -392,6 +407,8 @@ pub enum Unit {
     Percentage,
     /// `_count`.
     Count,
+    /// `_m`.
+    Meter,
 }
 
 /// Role a template slot requires of its asset.
@@ -810,11 +827,21 @@ mod tests {
         let shape = procedure_shape(table("geopositioning_procedures"), &SCHEMA.database)
             .unwrap()
             .expect("geopositioning is a typed procedure");
-        assert_eq!(shape.measurements.len(), 1);
-        assert_eq!(shape.measurements[0].name, "location");
-        assert_eq!(shape.measurements[0].sql_type, SqlType::GeographyPoint);
-        assert_eq!(shape.measurements[0].unit, None);
-        assert!(shape.measurements[0].required);
+        let measurements = shape
+            .measurements
+            .iter()
+            .map(|column| (column.name.as_str(), column.sql_type, column.unit, column.required))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            measurements,
+            [
+                ("location", SqlType::GeographyPoint, None, true),
+                ("horizontal_accuracy_m", SqlType::DoublePrecision, Some(Unit::Meter), false),
+                ("altitude_m", SqlType::DoublePrecision, Some(Unit::Meter), false),
+                ("vertical_accuracy_m", SqlType::DoublePrecision, Some(Unit::Meter), false),
+                ("fixed_at", SqlType::Timestamptz, None, false),
+            ]
+        );
     }
 
     #[test]
@@ -911,6 +938,20 @@ mod tests {
             vec![
                 slot("sample_source", SlotRole::Input, "sample_source_models"),
                 slot("sample", SlotRole::Produced, "sample_models"),
+            ]
+        );
+    }
+
+    #[test]
+    fn an_optional_slot_keeps_the_role_its_column_generates_beside_it() {
+        let shape = template_shape(table("geopositioning_procedure_templates"), &SCHEMA.database)
+            .unwrap()
+            .expect("geopositioning is a typed template");
+        assert_eq!(
+            shape.slots,
+            vec![
+                slot("geopositioned_with", SlotRole::Instrument, "geopositioning_device_models"),
+                slot("geopositioned_asset", SlotRole::Input, "physical_asset_models"),
             ]
         );
     }

@@ -18,102 +18,137 @@ erDiagram
   v11["asset model ancestors"]
   v13["asset move kinds"]
   v14["asset moves"]
-  v15["asset uses"]
-  v17["audit events"]
-  v60["container occupancies"]
-  v83["grantees DAG"]
-  v84["grants"]
-  v87["installation blocks"]
-  v88["installation optional tables"]
-  v89["installation permissions"]
-  v90["invitations"]
-  v95["memberships"]
-  v96["move exits"]
-  v97["namespaces"]
-  v104["parameter value kinds"]
-  v117["platform audit events"]
-  v121["procedure assets"]
-  v122["procedure parameter values"]
-  v123["procedure statuses"]
-  v124["procedure template parameters"]
-  v125["procedure template slot bindings"]
-  v126["procedure template slots"]
-  v127["procedure template states"]
-  v128["procedure template step edges"]
-  v129["procedure template step parameters"]
-  v130["procedure template steps"]
-  v133["quantity kinds"]
-  v134["resources DAG"]
-  v142["slot role pairs"]
-  v143["slot roles"]
-  v148["table name admitted parents"]
-  v149["table name ancestors"]
-  v150["table names"]
-  v151["team members"]
-  v153["user blocks"]
-  v154["user grants"]
-  v155["users DAG"]
-  v0 ||--|| v83 : "depends on"
-  v0 ||--|| v155 : "depends on"
-  v134 ||--|| v126 : "depends on"
-  v83 ||--|| v6 : "depends on"
-  v83 ||--|| v97 : "depends on"
+  v15["asset outcome kinds"]
+  v16["asset uses"]
+  v18["audit events"]
+  v61["container occupancies"]
+  v82["geolocation methods"]
+  v87["grantees DAG"]
+  v88["grants"]
+  v91["installation blocks"]
+  v92["installation optional tables"]
+  v93["installation permissions"]
+  v94["invitations"]
+  v99["memberships"]
+  v100["move exits"]
+  v101["namespaces"]
+  v108["parameter value kinds"]
+  v121["platform audit events"]
+  v125["procedure asset choice inputs"]
+  v126["procedure asset choices"]
+  v127["procedure asset outcome inputs"]
+  v128["procedure asset outcomes"]
+  v129["procedure assets"]
+  v130["procedure parameter values"]
+  v131["procedure statuses"]
+  v132["procedure template decision variables"]
+  v133["procedure template parameters"]
+  v134["procedure template slot bindings"]
+  v135["procedure template slots"]
+  v136["procedure template states"]
+  v137["procedure template step alternatives"]
+  v138["procedure template step edges"]
+  v139["procedure template step parameters"]
+  v140["procedure template steps"]
+  v143["quantity kinds"]
+  v144["range enforcements"]
+  v145["resources DAG"]
+  v153["slot role pairs"]
+  v154["slot roles"]
+  v159["table name admitted parents"]
+  v160["table name ancestors"]
+  v161["table names"]
+  v162["team members"]
+  v164["user blocks"]
+  v165["user grants"]
+  v166["users DAG"]
+  v0 ||--|| v87 : "depends on"
+  v0 ||--|| v166 : "depends on"
+  v145 ||--|| v135 : "depends on"
+  v87 ||--|| v6 : "depends on"
+  v87 ||--|| v101 : "depends on"
   v5 ||--|| v6 : "depends on"
   v6 ||--|| v9 : "depends on"
   v7 ||--|| v9 : "depends on"
   v8 ||--|| v9 : "depends on"
-  v9 ||--|| v83 : "depends on"
-  v10 ||--|| v134 : "depends on"
-  v11 ||--|| v134 : "depends on"
-  v134 ||--|| v150 : "depends on"
+  v9 ||--|| v87 : "depends on"
+  v10 ||--|| v145 : "depends on"
+  v11 ||--|| v145 : "depends on"
+  v145 ||--|| v161 : "depends on"
   v14 ||--|| v13 : "depends on"
-  v14 ||--|| v134 : "depends on"
-  v14 ||--|| v121 : "depends on"
-  v14 ||--|| v123 : "depends on"
-  v15 ||--|| v134 : "depends on"
-  v15 ||--|| v121 : "depends on"
-  v60 ||--|| v134 : "depends on"
-  v60 ||--|| v121 : "depends on"
-  v84 ||--|| v83 : "depends on"
-  v84 ||--|| v134 : "depends on"
-  v87 ||--|| v83 : "depends on"
-  v88 ||--|| v83 : "depends on"
-  v89 ||--|| v83 : "depends on"
-  v90 ||--|| v83 : "depends on"
-  v95 ||--|| v83 : "depends on"
-  v95 ||--|| v155 : "depends on"
-  v96 ||--|| v134 : "depends on"
-  v96 ||--|| v121 : "depends on"
-  v121 ||--|| v11 : "depends on"
-  v121 ||--|| v134 : "depends on"
-  v121 ||--|| v126 : "depends on"
-  v122 ||--|| v124 : "depends on"
-  v122 ||--|| v134 : "depends on"
-  v124 ||--|| v104 : "depends on"
-  v124 ||--|| v134 : "depends on"
-  v124 ||--|| v133 : "depends on"
-  v125 ||--|| v11 : "depends on"
+  v14 ||--|| v145 : "depends on"
+  v14 ||--|| v129 : "depends on"
+  v14 ||--|| v131 : "depends on"
+  v16 ||--|| v145 : "depends on"
+  v16 ||--|| v129 : "depends on"
+  v61 ||--|| v145 : "depends on"
+  v61 ||--|| v129 : "depends on"
+  v145 ||--|| v82 : "depends on"
+  v88 ||--|| v87 : "depends on"
+  v88 ||--|| v145 : "depends on"
+  v91 ||--|| v87 : "depends on"
+  v92 ||--|| v87 : "depends on"
+  v93 ||--|| v87 : "depends on"
+  v94 ||--|| v87 : "depends on"
+  v99 ||--|| v87 : "depends on"
+  v99 ||--|| v166 : "depends on"
+  v100 ||--|| v145 : "depends on"
+  v100 ||--|| v129 : "depends on"
   v125 ||--|| v126 : "depends on"
-  v125 ||--|| v130 : "depends on"
-  v125 ||--|| v134 : "depends on"
-  v125 ||--|| v142 : "depends on"
-  v126 ||--|| v143 : "depends on"
-  v128 ||--|| v130 : "depends on"
-  v128 ||--|| v134 : "depends on"
-  v129 ||--|| v124 : "depends on"
-  v129 ||--|| v130 : "depends on"
-  v129 ||--|| v134 : "depends on"
-  v130 ||--|| v126 : "depends on"
-  v130 ||--|| v134 : "depends on"
-  v134 ||--|| v127 : "depends on"
-  v134 ||--|| v83 : "depends on"
-  v134 ||--|| v123 : "depends on"
-  v134 ||--|| v155 : "depends on"
-  v142 ||--|| v143 : "depends on"
-  v148 ||--|| v150 : "depends on"
-  v149 ||--|| v150 : "depends on"
-  v151 ||--|| v95 : "depends on"
-  v151 ||--|| v83 : "depends on"
-  v154 ||--|| v134 : "depends on"
-  v154 ||--|| v155 : "depends on"
-  v155 ||--|| v97 : "depends on"
+  v125 ||--|| v132 : "depends on"
+  v125 ||--|| v145 : "depends on"
+  v126 ||--|| v129 : "depends on"
+  v126 ||--|| v137 : "depends on"
+  v126 ||--|| v145 : "depends on"
+  v127 ||--|| v128 : "depends on"
+  v127 ||--|| v132 : "depends on"
+  v127 ||--|| v145 : "depends on"
+  v128 ||--|| v87 : "depends on"
+  v128 ||--|| v15 : "depends on"
+  v128 ||--|| v129 : "depends on"
+  v128 ||--|| v140 : "depends on"
+  v128 ||--|| v145 : "depends on"
+  v128 ||--|| v166 : "depends on"
+  v129 ||--|| v11 : "depends on"
+  v129 ||--|| v145 : "depends on"
+  v129 ||--|| v135 : "depends on"
+  v130 ||--|| v133 : "depends on"
+  v130 ||--|| v145 : "depends on"
+  v132 ||--|| v108 : "depends on"
+  v132 ||--|| v133 : "depends on"
+  v132 ||--|| v134 : "depends on"
+  v132 ||--|| v135 : "depends on"
+  v132 ||--|| v137 : "depends on"
+  v132 ||--|| v140 : "depends on"
+  v132 ||--|| v145 : "depends on"
+  v133 ||--|| v108 : "depends on"
+  v133 ||--|| v145 : "depends on"
+  v133 ||--|| v143 : "depends on"
+  v133 ||--|| v144 : "depends on"
+  v134 ||--|| v11 : "depends on"
+  v134 ||--|| v135 : "depends on"
+  v134 ||--|| v137 : "depends on"
+  v134 ||--|| v145 : "depends on"
+  v134 ||--|| v153 : "depends on"
+  v135 ||--|| v154 : "depends on"
+  v137 ||--|| v140 : "depends on"
+  v137 ||--|| v145 : "depends on"
+  v138 ||--|| v140 : "depends on"
+  v138 ||--|| v145 : "depends on"
+  v139 ||--|| v133 : "depends on"
+  v139 ||--|| v137 : "depends on"
+  v139 ||--|| v145 : "depends on"
+  v140 ||--|| v135 : "depends on"
+  v140 ||--|| v145 : "depends on"
+  v145 ||--|| v136 : "depends on"
+  v145 ||--|| v87 : "depends on"
+  v145 ||--|| v131 : "depends on"
+  v145 ||--|| v166 : "depends on"
+  v153 ||--|| v154 : "depends on"
+  v159 ||--|| v161 : "depends on"
+  v160 ||--|| v161 : "depends on"
+  v162 ||--|| v99 : "depends on"
+  v162 ||--|| v87 : "depends on"
+  v165 ||--|| v145 : "depends on"
+  v165 ||--|| v166 : "depends on"
+  v166 ||--|| v101 : "depends on"

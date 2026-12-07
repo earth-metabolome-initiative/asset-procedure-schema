@@ -27,8 +27,6 @@ const PROCEDURES_TABLE_NAME: &str = "procedures";
 const PROCEDURE_TEMPLATES_TABLE_NAME: &str = "procedure_templates";
 /// Steps of the procedure templates.
 const PROCEDURE_TEMPLATE_STEPS_TABLE_NAME: &str = "procedure_template_steps";
-/// Assets bound to the slots of procedures.
-const PROCEDURE_ASSETS_TABLE_NAME: &str = "procedure_assets";
 
 /// The paths, in the sink crate, of the key structs `ProcedureColumns` and
 /// `AssetColumns` hold.
@@ -43,8 +41,6 @@ struct Keys {
     procedure_template: TokenStream,
     /// Key of `procedure_template_steps`.
     procedure_template_step: TokenStream,
-    /// Key of `procedure_assets`.
-    procedure_asset: TokenStream,
     /// Key of `assets`.
     asset: TokenStream,
     /// Key of `asset_models`.
@@ -67,7 +63,6 @@ impl Keys {
             procedure: path(PROCEDURES_TABLE_NAME)?,
             procedure_template: path(PROCEDURE_TEMPLATES_TABLE_NAME)?,
             procedure_template_step: path(PROCEDURE_TEMPLATE_STEPS_TABLE_NAME)?,
-            procedure_asset: path(PROCEDURE_ASSETS_TABLE_NAME)?,
             asset: path(ASSETS_TABLE_NAME)?,
             asset_model: path(ASSET_MODELS_TABLE_NAME)?,
         })
@@ -154,6 +149,7 @@ impl ValueColumn {
             SqlType::SmallInt => quote! { i16 },
             SqlType::GeographyPoint => quote! { ::sqlitegis::diesel::GeographyValue },
             SqlType::Uuid => quote! { ::rosetta_uuid::Uuid },
+            SqlType::Timestamptz => quote! { ::rosetta_utc::TimestampUTC },
         };
         Ok(Self {
             name: name.to_owned(),
@@ -256,16 +252,11 @@ fn procedure_setters(table_name: &str) -> TokenStream {
             &quote! { columns.root_procedure },
             Held::Required,
         ),
-        pair_setters(
-            &procedures,
-            "repeat_procedure_asset_",
-            &quote! { columns.repeat_procedure_asset },
-            Held::Optional,
-        ),
     ];
     quote! {
         #(#pairs)*
         .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id))
+        .try_set_column::<crate::procedures::iteration>(columns.iteration)?
         .set_column::<crate::procedures::table_name_id>(crate::TableKind::#category)
         .set_column::<crate::procedures::status_id>(columns.status_id.clone())
         .set_column::<crate::procedures::planned_for>(columns.planned_for)
@@ -604,7 +595,6 @@ pub fn typed_rows(
         procedure,
         procedure_template,
         procedure_template_step,
-        procedure_asset,
         asset,
         asset_model,
     } = Keys::of(database, workspace)?;
@@ -712,8 +702,8 @@ pub fn typed_rows(
             pub step: Option<#procedure_template_step>,
             /// Root of the procedure tree.
             pub root_procedure: #procedure,
-            /// Procedure asset this procedure repeats the step for.
-            pub repeat_procedure_asset: Option<#procedure_asset>,
+            /// Iteration of the step this procedure runs, from 1.
+            pub iteration: i64,
             /// When the procedure is planned for.
             pub planned_for: Option<::rosetta_utc::TimestampUTC>,
             /// When the procedure started.
