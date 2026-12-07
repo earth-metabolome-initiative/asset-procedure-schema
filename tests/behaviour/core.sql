@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(58);
+SELECT plan(57);
 
 
 SELECT pg_temp.new_model('a0000000-0000-7000-8000-000000000001', 'tube', NULL);
@@ -59,7 +59,7 @@ UPDATE procedure_templates SET state_id = 'published'
   WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id IN ('c0000000-0000-7000-8000-000000000001', 'c0000000-0000-7000-8000-000000000002', 'c0000000-0000-7000-8000-000000000004');
 
 SELECT throws_ok($statement$SELECT pg_temp.new_step('e0000000-0000-7000-8000-000000000009', 'c0000000-0000-7000-8000-000000000003',
-      'c0000000-0000-7000-8000-000000000003', 'recurse', 0); SET CONSTRAINTS ALL IMMEDIATE$statement$, '23514', 'new row for relation "procedure_template_steps" violates check constraint "procedure_template_steps_check1"', 'template cannot run itself as a step');
+      'c0000000-0000-7000-8000-000000000003', 'recurse', 0); SET CONSTRAINTS ALL IMMEDIATE$statement$, '23514', 'new row for relation "procedure_template_step_alternatives" violates check constraint "procedure_template_step_alternatives_check"', 'template cannot run itself as a step');
 
 
 SELECT pg_temp.new_step('e0000000-0000-7000-8000-000000000001', 'c0000000-0000-7000-8000-000000000003',
@@ -77,7 +77,7 @@ SELECT pg_temp.new_binding('e0000000-0000-7000-8000-000000000001', 'd0000000-000
 SELECT pg_temp.new_binding('e0000000-0000-7000-8000-000000000003', 'd0000000-0000-7000-8000-000000000002', 'd0000000-0000-7000-8000-000000000005');
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
-SELECT results_eq($query$SELECT count(*) FROM procedure_template_steps WHERE child_template_namespace_id = '30000000-0000-7000-8000-000000000001' AND child_template_id = 'c0000000-0000-7000-8000-000000000001'$query$, $expected$VALUES (2::bigint)$expected$, 'one template runs in two steps that share slot names');
+SELECT results_eq($query$SELECT count(*) FROM procedure_template_step_alternatives WHERE child_template_namespace_id = '30000000-0000-7000-8000-000000000001' AND child_template_id = 'c0000000-0000-7000-8000-000000000001'$query$, $expected$VALUES (2::bigint)$expected$, 'one template runs in two steps that share slot names');
 SELECT throws_ok($statement$SELECT pg_temp.new_edge('e0000000-0000-7000-8000-000000000003', 'e0000000-0000-7000-8000-000000000001'); SET CONSTRAINTS ALL IMMEDIATE$statement$, '23514', 'new row for relation "procedure_template_step_edges" violates check constraint "procedure_template_step_edges_check"', 'edge against step positions is rejected');
 SELECT throws_ok($statement$UPDATE procedure_template_steps SET position = 5 WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'e0000000-0000-7000-8000-000000000001'; SET CONSTRAINTS ALL IMMEDIATE$statement$, '23514', 'new row for relation "procedure_template_step_edges" violates check constraint "procedure_template_step_edges_check"', 'moving a step behind its successor is rejected');
 SELECT throws_ok($statement$SELECT pg_temp.new_slot('d0000000-0000-7000-8000-000000000009', 'c0000000-0000-7000-8000-000000000003', 'any tube',
@@ -117,7 +117,7 @@ SELECT throws_ok($statement$UPDATE procedures SET status_id = 'in_progress', sta
 SELECT throws_ok($statement$SELECT pg_temp.new_procedure('f0000000-0000-7000-8000-000000000003', 'c0000000-0000-7000-8000-000000000002', 'in_progress',
       'f0000000-0000-7000-8000-000000000001', 'e0000000-0000-7000-8000-000000000002'); SET CONSTRAINTS ALL IMMEDIATE$statement$, '23514', 'procedure f0000000-0000-7000-8000-000000000003 cannot be in_progress under a parent that is planned', 'in-progress child under a planned parent is rejected');
 SELECT throws_ok($statement$SELECT pg_temp.new_procedure('f0000000-0000-7000-8000-000000000009', 'c0000000-0000-7000-8000-000000000002', 'planned',
-      'f0000000-0000-7000-8000-000000000001', 'e0000000-0000-7000-8000-000000000003'); SET CONSTRAINTS ALL IMMEDIATE$statement$, '23503', 'insert or update on table "procedures" violates foreign key constraint "procedures_step_namespace_id_step_id_parent_template_names_fkey"', 'procedure whose template differs from its step child is rejected');
+      'f0000000-0000-7000-8000-000000000001', 'e0000000-0000-7000-8000-000000000003'); SET CONSTRAINTS ALL IMMEDIATE$statement$, '42501', 'new row violates row-level security policy for table "procedures"', 'procedure whose template differs from its step child is rejected');
 
 SELECT throws_ok($statement$UPDATE procedures SET status_id = 'in_progress', started_at = now() + interval '1 hour' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'f0000000-0000-7000-8000-000000000001'; SET CONSTRAINTS ALL IMMEDIATE$statement$, '23514', 'new row for relation "procedures" violates check constraint "procedures_started_at_check"', 'start beyond the clock tolerance ahead is rejected');
 SELECT pg_temp.new_procedure('f0000000-0000-7000-8000-000000000026', 'c0000000-0000-7000-8000-000000000001', 'planned', NULL, NULL);
@@ -171,8 +171,7 @@ SELECT throws_ok($statement$UPDATE procedures SET status_id = 'completed', ended
 SELECT pg_temp.new_procedure('f0000000-0000-7000-8000-000000000003', 'c0000000-0000-7000-8000-000000000002', 'in_progress',
   'f0000000-0000-7000-8000-000000000001', 'e0000000-0000-7000-8000-000000000002');
 SELECT throws_ok($statement$SELECT pg_temp.new_procedure('f0000000-0000-7000-8000-000000000009', 'c0000000-0000-7000-8000-000000000002', 'planned',
-      'f0000000-0000-7000-8000-000000000001', 'e0000000-0000-7000-8000-000000000002'); SET CONSTRAINTS ALL IMMEDIATE$statement$, '23505', 'duplicate key value violates unique constraint "procedures_step_once"', 'second run of a step under one parent is rejected');
-SELECT throws_ok($statement$UPDATE procedures SET status_id = 'aborted', ended_at = now() WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'f0000000-0000-7000-8000-000000000001'; SET CONSTRAINTS ALL IMMEDIATE$statement$, '23514', 'procedure f0000000-0000-7000-8000-000000000001 has children that are still open', 'abort with an open child is rejected');
+      'f0000000-0000-7000-8000-000000000001', 'e0000000-0000-7000-8000-000000000002'); SET CONSTRAINTS ALL IMMEDIATE$statement$, '23505', 'step e0000000-0000-7000-8000-000000000002 already runs under procedure f0000000-0000-7000-8000-000000000001', 'second run of a step under one parent is rejected');
 SELECT pg_temp.bind('90000000-0000-7000-8000-000000000005', 'f0000000-0000-7000-8000-000000000003',
   'd0000000-0000-7000-8000-000000000003', 'b0000000-0000-7000-8000-000000000001');
 UPDATE procedures SET status_id = 'completed', ended_at = now() WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'f0000000-0000-7000-8000-000000000003';

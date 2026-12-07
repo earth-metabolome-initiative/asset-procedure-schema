@@ -1,12 +1,12 @@
 -- Migration: 007-geolocation-procedures
--- Purpose: Typed geopositioning slots and execution records.
+-- Purpose: Geolocation runs recording a WGS 84 position as their own value, with optional device and located asset slots.
 -- APS placement
 -- `resources` of kind `'ownable'`
 -- +-- procedure_templates -- geopositioning_procedure_templates
 -- +-- procedures -- geopositioning_procedures
 -- Slot | Role | Meaning
--- `geopositioned_with` | `instrument` | The device measures position.
--- `geopositioned_asset` | `input` | The positioned asset survives measurement.
+-- `geopositioned_with` | `instrument` | The device measures position, when the template names one.
+-- `geopositioned_asset` | `input` | The located asset survives measurement, when the template names one.
 
 -- Typed slots and parameters for geopositioning.
 CREATE TABLE geopositioning_procedure_templates (
@@ -21,27 +21,35 @@ CREATE TABLE geopositioning_procedure_templates (
     -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
     -- Namespace of `geopositioned_with_slot_id`.
-    geopositioned_with_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `geopositioned_with` assets.
-    geopositioned_with_slot_id UUID NOT NULL,
+    geopositioned_with_slot_namespace_id UUID,
+    -- Slot declaring the `geopositioned_with` assets, absent when the
+    -- template names no device.
+    geopositioned_with_slot_id UUID,
     -- Namespace of `geopositioned_with_model_id`.
-    geopositioned_with_model_namespace_id UUID NOT NULL,
+    geopositioned_with_model_namespace_id UUID,
     -- Admissible model for the `geopositioned_with` slot.
-    geopositioned_with_model_id UUID NOT NULL,
+    geopositioned_with_model_id UUID,
+    CHECK ((geopositioned_with_slot_id IS NULL) = (geopositioned_with_slot_namespace_id IS NULL)
+        AND (geopositioned_with_slot_id IS NULL) = (geopositioned_with_model_namespace_id IS NULL)
+        AND (geopositioned_with_slot_id IS NULL) = (geopositioned_with_model_id IS NULL)),
     FOREIGN KEY (geopositioned_with_model_namespace_id, geopositioned_with_model_id) REFERENCES geopositioning_device_models (namespace_id, id),
-    -- Required role of the `geopositioned_with` slot.
-    geopositioned_with_slot_role_id TEXT GENERATED ALWAYS AS ('instrument') STORED NOT NULL,
+    -- Required role of the `geopositioned_with` slot, absent with the slot.
+    geopositioned_with_slot_role_id TEXT GENERATED ALWAYS AS (CASE WHEN geopositioned_with_slot_id IS NOT NULL THEN 'instrument' END) STORED,
     -- Namespace of `geopositioned_asset_slot_id`.
-    geopositioned_asset_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `geopositioned_asset` assets.
-    geopositioned_asset_slot_id UUID NOT NULL,
+    geopositioned_asset_slot_namespace_id UUID,
+    -- Slot declaring the `geopositioned_asset` assets, absent when the
+    -- template locates no asset.
+    geopositioned_asset_slot_id UUID,
     -- Namespace of `geopositioned_asset_model_id`.
-    geopositioned_asset_model_namespace_id UUID NOT NULL,
+    geopositioned_asset_model_namespace_id UUID,
     -- Admissible model for the `geopositioned_asset` slot.
-    geopositioned_asset_model_id UUID NOT NULL,
+    geopositioned_asset_model_id UUID,
+    CHECK ((geopositioned_asset_slot_id IS NULL) = (geopositioned_asset_slot_namespace_id IS NULL)
+        AND (geopositioned_asset_slot_id IS NULL) = (geopositioned_asset_model_namespace_id IS NULL)
+        AND (geopositioned_asset_slot_id IS NULL) = (geopositioned_asset_model_id IS NULL)),
     FOREIGN KEY (geopositioned_asset_model_namespace_id, geopositioned_asset_model_id) REFERENCES physical_asset_models (namespace_id, id),
-    -- Required role of the `geopositioned_asset` slot.
-    geopositioned_asset_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
+    -- Required role of the `geopositioned_asset` slot, absent with the slot.
+    geopositioned_asset_slot_role_id TEXT GENERATED ALWAYS AS (CASE WHEN geopositioned_asset_slot_id IS NOT NULL THEN 'input' END) STORED,
     FOREIGN KEY (geopositioned_with_slot_namespace_id, geopositioned_with_slot_id, namespace_id, id, geopositioned_with_model_namespace_id, geopositioned_with_model_id, geopositioned_with_slot_role_id, organization_namespace_id, organization_id)
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (geopositioned_asset_slot_namespace_id, geopositioned_asset_slot_id, namespace_id, id, geopositioned_asset_model_namespace_id, geopositioned_asset_model_id, geopositioned_asset_slot_role_id, organization_namespace_id, organization_id)
@@ -113,7 +121,9 @@ ALTER TABLE geopositioning_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY geopositioning_procedure_templates_select ON geopositioning_procedure_templates FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY geopositioning_procedure_templates_insert ON geopositioning_procedure_templates FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (geopositioned_with_model_namespace_id, geopositioned_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (geopositioned_asset_model_namespace_id, geopositioned_asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (geopositioned_with_model_id IS NULL OR (geopositioned_with_model_namespace_id, geopositioned_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)))
+        AND (geopositioned_asset_model_id IS NULL OR (geopositioned_asset_model_namespace_id, geopositioned_asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))));
 CREATE POLICY geopositioning_procedure_templates_archived_insert ON geopositioning_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT geopositioned_with_model_archived AND NOT geopositioned_asset_model_archived);
 CREATE POLICY geopositioning_procedure_templates_blocked_select ON geopositioning_procedure_templates AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -140,12 +150,26 @@ CREATE TABLE geopositioning_procedures (
     FOREIGN KEY (geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id) REFERENCES geopositioning_procedure_templates (namespace_id, id),
     -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
-    -- Measured geographic position in the WGS 84 reference system.
+    -- Measured position in the WGS 84 reference system.
     location GEOGRAPHY(POINT, 4326),
+    -- How the position was obtained.
+    method_id TEXT REFERENCES geolocation_methods (id),
+    -- Radius in meters around `location` holding the true position with the
+    -- confidence the source reports.
+    horizontal_accuracy_m DOUBLE PRECISION CHECK (horizontal_accuracy_m > 0.0 AND horizontal_accuracy_m < 'Infinity'::double precision),
+    -- Height in meters above the WGS 84 ellipsoid that the fix reports.
+    altitude_m DOUBLE PRECISION CHECK (altitude_m > '-Infinity'::double precision AND altitude_m < 'Infinity'::double precision),
+    -- Uncertainty in meters of `altitude_m`.
+    vertical_accuracy_m DOUBLE PRECISION CHECK (vertical_accuracy_m > 0.0 AND vertical_accuracy_m < 'Infinity'::double precision),
+    -- When the source obtained the position.
+    fixed_at TIMESTAMPTZ CHECK (fixed_at <= now() + interval '5 minutes'),
+    CHECK (location IS NOT NULL OR (method_id IS NULL AND horizontal_accuracy_m IS NULL AND altitude_m IS NULL AND fixed_at IS NULL)),
+    CHECK (altitude_m IS NOT NULL OR vertical_accuracy_m IS NULL),
     FOREIGN KEY (namespace_id, id, geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id, status_id, organization_namespace_id, organization_id)
         REFERENCES procedures (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) ON DELETE CASCADE
         DEFERRABLE INITIALLY DEFERRED,
     CHECK (status_id <> 'completed' OR location IS NOT NULL),
+    CHECK (status_id <> 'completed' OR method_id IS NOT NULL),
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `geopositioning_procedure_template_id`.
@@ -154,6 +178,7 @@ CREATE TABLE geopositioning_procedures (
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON geopositioning_procedures (geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id);
+CREATE INDEX ON geopositioning_procedures (method_id);
 INSERT INTO table_names (id) VALUES ('geopositioning_procedures');
 UPDATE table_names SET instance_table_name_id = 'geopositioning_procedures'
     WHERE id = 'geopositioning_procedure_templates';
@@ -162,13 +187,18 @@ INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_
     UNION SELECT 'geopositioning_procedures', 'geopositioning_procedures';
 CREATE TRIGGER geopositioning_procedures_guard AFTER INSERT ON geopositioning_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
-CREATE TRIGGER geopositioning_procedures_guard_update AFTER UPDATE OF namespace_id, id, geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id, status_id, location ON geopositioning_procedures
+CREATE TRIGGER geopositioning_procedures_guard_update AFTER UPDATE OF namespace_id, id, geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id, status_id, location, method_id, horizontal_accuracy_m, altitude_m, vertical_accuracy_m, fixed_at ON geopositioning_procedures
     FOR EACH ROW WHEN (OLD.namespace_id IS DISTINCT FROM NEW.namespace_id
         OR OLD.id IS DISTINCT FROM NEW.id
         OR OLD.geopositioning_procedure_template_namespace_id IS DISTINCT FROM NEW.geopositioning_procedure_template_namespace_id
         OR OLD.geopositioning_procedure_template_id IS DISTINCT FROM NEW.geopositioning_procedure_template_id
         OR OLD.status_id IS DISTINCT FROM NEW.status_id
-        OR OLD.location IS DISTINCT FROM NEW.location) EXECUTE FUNCTION guard_procedure_subtype();
+        OR OLD.location IS DISTINCT FROM NEW.location
+        OR OLD.method_id IS DISTINCT FROM NEW.method_id
+        OR OLD.horizontal_accuracy_m IS DISTINCT FROM NEW.horizontal_accuracy_m
+        OR OLD.altitude_m IS DISTINCT FROM NEW.altitude_m
+        OR OLD.vertical_accuracy_m IS DISTINCT FROM NEW.vertical_accuracy_m
+        OR OLD.fixed_at IS DISTINCT FROM NEW.fixed_at) EXECUTE FUNCTION guard_procedure_subtype();
 CREATE TRIGGER geopositioning_procedures_delete_guard BEFORE DELETE ON geopositioning_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
 
@@ -234,7 +264,8 @@ REVOKE EXECUTE ON FUNCTION initialize_geopositioning_procedures_status() FROM PU
 CREATE TRIGGER geopositioning_procedures_status_initialize BEFORE INSERT ON geopositioning_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_geopositioning_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id, location, archived, geopositioning_procedure_template_archived), UPDATE (location) ON geopositioning_procedures TO authenticated, bot_installation, delegated;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id, location, method_id, horizontal_accuracy_m, altitude_m, vertical_accuracy_m, fixed_at, archived, geopositioning_procedure_template_archived),
+    UPDATE (location, method_id, horizontal_accuracy_m, altitude_m, vertical_accuracy_m, fixed_at) ON geopositioning_procedures TO authenticated, bot_installation, delegated;
 ALTER TABLE geopositioning_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE geopositioning_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY geopositioning_procedures_select ON geopositioning_procedures FOR SELECT TO authenticated, bot_installation, delegated

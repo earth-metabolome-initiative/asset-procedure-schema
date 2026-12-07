@@ -1,3 +1,42 @@
+-- Drawings showing asset models in procedure animations, each one `svgoat`
+-- asset whose `part-NAME` groups models may show alone. A drawing is a
+-- connetto `resource` of kind `'ownable'` living in one project, whose name is
+-- unique within that project.
+CREATE TABLE drawings (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
+    -- Resource identity.
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES resources (namespace_id, id) ON DELETE CASCADE,
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
+    -- Organization containing this resource.
+    organization_id UUID NOT NULL,
+    -- Namespace of `project_id`.
+    project_namespace_id UUID NOT NULL,
+    -- Project containing this ownable.
+    project_id UUID NOT NULL,
+    -- Concrete APS table holding this row.
+    table_name_id public.table_kind NOT NULL REFERENCES table_names (id) CHECK (table_name_id = 'drawings'::public.table_kind),
+    -- Name, unique within the project.
+    name TEXT NOT NULL CHECK (name <> '' AND length(name) <= 255),
+    -- Free-text description.
+    description TEXT CHECK (description <> '' AND length(description) <= 8192),
+    -- SVG text of the `svgoat` asset, at most 1 MiB.
+    svg TEXT NOT NULL CHECK (svg <> '' AND octet_length(svg) <= 1048576),
+    UNIQUE (project_namespace_id, project_id, name),
+    FOREIGN KEY (namespace_id, id, project_namespace_id, project_id) REFERENCES resources (namespace_id, id, parent_namespace_id, parent_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    -- Archive state inherited from this resource.
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    -- Resource kind fixed to `'ownable'`.
+    kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'::authz.resource_kind),
+    UNIQUE (namespace_id, id, archived),
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, kind, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
+);
+CREATE INDEX ON drawings (table_name_id);
+INSERT INTO table_names (id) VALUES ('drawings');
+
 -- Asset models describe kinds of things (a tube model, a balance model, a
 -- plant species), assets are the tracked things themselves. Both are connetto
 -- `resources` of kind `'ownable'` living in one project, whose name is unique within that project.
@@ -22,6 +61,17 @@ CREATE TABLE asset_models (
     name TEXT NOT NULL CHECK (name <> '' AND length(name) <= 255),
     -- Free-text description.
     description TEXT CHECK (description <> '' AND length(description) <= 8192),
+    -- Namespace of `drawing_id`.
+    drawing_namespace_id UUID,
+    -- Drawing showing the model, absent when the nearest ancestor setting one
+    -- shows it.
+    drawing_id UUID,
+    CHECK ((drawing_namespace_id IS NULL) = (drawing_id IS NULL)),
+    FOREIGN KEY (drawing_namespace_id, drawing_id) REFERENCES drawings (namespace_id, id),
+    -- `part-NAME` group of the drawing showing the model alone, absent when
+    -- the nearest ancestor setting one names it or the whole drawing shows
+    -- the model.
+    drawing_part TEXT CHECK ((drawing_part ~ '^[^[:space:]]+$') AND length(drawing_part) <= 255),
     -- Namespace of `parent_model_id`.
     parent_model_namespace_id UUID,
     -- More general model this one specialises. Immutable, so the rows of
@@ -42,11 +92,15 @@ CREATE TABLE asset_models (
     kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'::authz.resource_kind),
     -- Archive state of the row named by `parent_model_id`.
     parent_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
+    -- Archive state of the row named by `drawing_id`.
+    drawing_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
     FOREIGN KEY (parent_model_namespace_id, parent_model_id, parent_model_archived) REFERENCES asset_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (drawing_namespace_id, drawing_id, drawing_archived) REFERENCES drawings (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, kind, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON asset_models (parent_model_namespace_id, parent_model_id);
+CREATE INDEX ON asset_models (drawing_namespace_id, drawing_id);
 CREATE INDEX ON asset_models (table_name_id);
 INSERT INTO table_names (id) VALUES ('asset_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id) VALUES ('asset_models', 'asset_models');
@@ -507,20 +561,24 @@ CREATE CONSTRAINT TRIGGER digital_assets_row AFTER INSERT ON assets
 CREATE CONSTRAINT TRIGGER digital_assets_kept AFTER DELETE ON digital_assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_digital_assets_row();
 
-GRANT SELECT, INSERT, UPDATE (name, description) ON asset_models TO authenticated, bot_installation, delegated;
+GRANT SELECT, INSERT, UPDATE (name, description, drawing_namespace_id, drawing_id, drawing_part) ON asset_models TO authenticated, bot_installation, delegated;
 ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE asset_models FORCE ROW LEVEL SECURITY;
+-- A writer names only a drawing it reads, which holds for a drawing the
+-- model already names since readers of a model read its drawing.
 CREATE POLICY asset_models_insert ON asset_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
         AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (parent_model_id IS NULL OR (parent_model_namespace_id, parent_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))));
+        AND (parent_model_id IS NULL OR (parent_model_namespace_id, parent_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)))
+        AND (drawing_id IS NULL OR (drawing_namespace_id, drawing_id) IN (SELECT drawing.namespace_id, drawing.id FROM public.drawings drawing)));
 CREATE POLICY asset_models_update ON asset_models FOR UPDATE TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
     WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+        AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (drawing_id IS NULL OR (drawing_namespace_id, drawing_id) IN (SELECT drawing.namespace_id, drawing.id FROM public.drawings drawing)));
 CREATE POLICY asset_models_archived_insert ON asset_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (NOT archived AND NOT parent_model_archived);
+    WITH CHECK (NOT archived AND NOT parent_model_archived AND NOT drawing_archived);
 CREATE POLICY asset_models_archived_update ON asset_models AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
 CREATE POLICY asset_models_blocked_select ON asset_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -528,6 +586,91 @@ CREATE POLICY asset_models_blocked_select ON asset_models AS RESTRICTIVE FOR SEL
 CREATE POLICY asset_models_blocked_insert ON asset_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 CREATE POLICY asset_models_blocked_update ON asset_models AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+-- Clears the archive flag a model copied from its previous drawing.
+CREATE FUNCTION reset_drawing_archived() RETURNS TRIGGER
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    NEW.drawing_archived := FALSE;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION reset_drawing_archived() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION reset_drawing_archived() FROM PUBLIC;
+-- Lets a model that names another drawing start from that drawing's state.
+CREATE TRIGGER asset_models_drawing_archive_reset BEFORE UPDATE OF drawing_namespace_id, drawing_id ON asset_models
+    FOR EACH ROW WHEN (OLD.drawing_namespace_id IS DISTINCT FROM NEW.drawing_namespace_id OR OLD.drawing_id IS DISTINCT FROM NEW.drawing_id) EXECUTE FUNCTION reset_drawing_archived();
+
+-- The drawing showing a model and the part of it, each taken from the
+-- nearest model up the parent chain that sets it, which is the one with the
+-- most ancestors of its own. A model the caller cannot read yields no row.
+CREATE FUNCTION asset_model_drawing(model_namespace_id UUID, model_id UUID)
+RETURNS TABLE (drawing_namespace_id UUID, drawing_id UUID, drawing_part TEXT)
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    WITH line AS (
+        SELECT ancestor.drawing_namespace_id, ancestor.drawing_id, ancestor.drawing_part,
+            (SELECT count(*) FROM public.asset_model_ancestors above
+             WHERE (above.descendant_model_namespace_id, above.descendant_model_id) = (ancestor.namespace_id, ancestor.id)) AS depth
+        FROM public.asset_model_ancestors link
+        JOIN public.asset_models ancestor
+            ON (ancestor.namespace_id, ancestor.id) = (link.ancestor_model_namespace_id, link.ancestor_model_id)
+        WHERE (link.descendant_model_namespace_id, link.descendant_model_id) = (asset_model_drawing.model_namespace_id, asset_model_drawing.model_id)
+    )
+    SELECT drawn.drawing_namespace_id, drawn.drawing_id, parted.drawing_part
+    FROM (SELECT 1 WHERE EXISTS (SELECT 1 FROM line)) found
+    LEFT JOIN (
+        SELECT line.drawing_namespace_id, line.drawing_id FROM line WHERE line.drawing_id IS NOT NULL ORDER BY line.depth DESC LIMIT 1
+    ) drawn ON TRUE
+    LEFT JOIN (
+        SELECT line.drawing_part FROM line WHERE line.drawing_part IS NOT NULL ORDER BY line.depth DESC LIMIT 1
+    ) parted ON TRUE
+$$;
+ALTER FUNCTION asset_model_drawing(UUID, UUID) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION asset_model_drawing(UUID, UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION asset_model_drawing(UUID, UUID) TO authenticated, bot_installation, delegated;
+
+-- Lists the drawings named by the models the caller reads. Its body runs
+-- with the caller's rights, and the `SET` clause keeps the planner from
+-- inlining it, so the policies of `drawings` reach `asset_models` without the
+-- rewriter expanding the policies of `asset_models` into the ones of
+-- `drawings` that its own `WITH CHECK` reads.
+CREATE FUNCTION named_drawings() RETURNS TABLE (namespace_id UUID, id UUID)
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT model.drawing_namespace_id, model.drawing_id FROM public.asset_models model WHERE model.drawing_id IS NOT NULL
+$$;
+ALTER FUNCTION named_drawings() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION named_drawings() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION named_drawings() TO authenticated, bot_installation, delegated;
+
+REVOKE ALL ON drawings FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+GRANT SELECT, INSERT, UPDATE (name, description, svg) ON drawings TO authenticated, bot_installation, delegated;
+ALTER TABLE drawings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE drawings FORCE ROW LEVEL SECURITY;
+-- Readers of the drawing's project read it, and so do readers of a model
+-- naming it, which reach every ancestor of the models they read.
+CREATE POLICY drawings_select ON drawings FOR SELECT TO authenticated, bot_installation, delegated
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+        OR (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM public.named_drawings()));
+CREATE POLICY drawings_insert ON drawings FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+CREATE POLICY drawings_update ON drawings FOR UPDATE TO authenticated, bot_installation, delegated
+    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+    WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+CREATE POLICY drawings_archived_insert ON drawings AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (NOT archived);
+CREATE POLICY drawings_archived_update ON drawings AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
+    USING (NOT archived) WITH CHECK (NOT archived);
+CREATE POLICY drawings_blocked_select ON drawings AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY drawings_blocked_insert ON drawings AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY drawings_blocked_update ON drawings AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
@@ -638,6 +781,12 @@ CREATE POLICY digital_assets_blocked_insert ON digital_assets AS RESTRICTIVE FOR
 CREATE TRIGGER asset_models_audit AFTER INSERT OR DELETE ON asset_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
 CREATE TRIGGER asset_models_update_audit AFTER UPDATE ON asset_models
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted drawing in connetto's `audit_events`.
+CREATE TRIGGER drawings_audit AFTER INSERT OR DELETE ON drawings
+    FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed drawing in connetto's `audit_events`.
+CREATE TRIGGER drawings_update_audit AFTER UPDATE ON drawings
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 CREATE TRIGGER asset_model_ancestors_audit AFTER INSERT OR DELETE ON asset_model_ancestors
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();

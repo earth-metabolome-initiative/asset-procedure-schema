@@ -59,10 +59,12 @@ CREATE TYPE public.table_kind AS ENUM (
     'container_sealing_procedure_templates',
     'container_sealing_procedures',
     'containers',
+    'coolant_models',
     'digital_asset_models',
     'digital_assets',
     'disposal_procedure_templates',
     'disposal_procedures',
+    'drawings',
     'fractioning_procedure_templates',
     'fractioning_procedures',
     'freeze_dryer_models',
@@ -103,11 +105,17 @@ CREATE TYPE public.table_kind AS ENUM (
     'pipette_tips',
     'pouring_procedure_templates',
     'pouring_procedures',
+    'procedure_asset_choice_inputs',
+    'procedure_asset_choices',
+    'procedure_asset_outcome_inputs',
+    'procedure_asset_outcomes',
     'procedure_assets',
     'procedure_parameter_values',
+    'procedure_template_decision_variables',
     'procedure_template_parameters',
     'procedure_template_slot_bindings',
     'procedure_template_slots',
+    'procedure_template_step_alternatives',
     'procedure_template_step_edges',
     'procedure_template_step_parameters',
     'procedure_template_steps',
@@ -267,12 +275,40 @@ CREATE TABLE procedure_template_states (
 INSERT INTO procedure_template_states (id) VALUES ('draft'), ('published'), ('deprecated');
 
 -- Lifecycle of a procedure. The triggers in 005-procedures enforce which
--- transitions are allowed.
+-- transitions are allowed. `failed` ends a run without its goal for every
+-- asset it binds, while `aborted` stops it before its end.
 CREATE TABLE procedure_statuses (
     -- Status name.
     id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63)
 );
-INSERT INTO procedure_statuses (id) VALUES ('planned'), ('in_progress'), ('completed'), ('aborted'), ('skipped');
+INSERT INTO procedure_statuses (id) VALUES ('planned'), ('in_progress'), ('completed'), ('aborted'), ('skipped'), ('failed');
+
+-- What happens to an asset flowing through a step once a run of it ended.
+-- `again` runs a repeated step's next iteration, `done` closes the step for
+-- the asset, and `failed` takes the asset out of the parent's flow.
+CREATE TABLE asset_outcome_kinds (
+    -- Outcome name.
+    id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63)
+);
+INSERT INTO asset_outcome_kinds (id) VALUES ('again'), ('done'), ('failed');
+
+-- How a number parameter's range binds a run. A value outside a `strict`
+-- range needs its reason before the run completes, and one outside a
+-- `guideline` range is a deviation.
+CREATE TABLE range_enforcements (
+    -- Enforcement name.
+    id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63)
+);
+INSERT INTO range_enforcements (id) VALUES ('strict'), ('guideline');
+
+-- How a geolocation obtained its position. `gnss` is a satellite fix,
+-- `network` a cell or Wi-Fi fix, `map` a point picked on a map, and `manual`
+-- coordinates typed in.
+CREATE TABLE geolocation_methods (
+    -- Method name.
+    id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63)
+);
+INSERT INTO geolocation_methods (id) VALUES ('gnss'), ('network'), ('map'), ('manual');
 
 ALTER TABLE table_names ENABLE ROW LEVEL SECURITY;
 ALTER TABLE table_names FORCE ROW LEVEL SECURITY;
@@ -292,6 +328,15 @@ CREATE POLICY procedure_template_states_select ON procedure_template_states FOR 
 ALTER TABLE procedure_statuses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_statuses FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedure_statuses_select ON procedure_statuses FOR SELECT TO authenticated, bot_installation, delegated USING (true);
+ALTER TABLE asset_outcome_kinds ENABLE ROW LEVEL SECURITY;
+ALTER TABLE asset_outcome_kinds FORCE ROW LEVEL SECURITY;
+CREATE POLICY asset_outcome_kinds_select ON asset_outcome_kinds FOR SELECT TO authenticated, bot_installation, delegated USING (true);
+ALTER TABLE range_enforcements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE range_enforcements FORCE ROW LEVEL SECURITY;
+CREATE POLICY range_enforcements_select ON range_enforcements FOR SELECT TO authenticated, bot_installation, delegated USING (true);
+ALTER TABLE geolocation_methods ENABLE ROW LEVEL SECURITY;
+ALTER TABLE geolocation_methods FORCE ROW LEVEL SECURITY;
+CREATE POLICY geolocation_methods_select ON geolocation_methods FOR SELECT TO authenticated, bot_installation, delegated USING (true);
 ALTER TABLE table_name_ancestors ENABLE ROW LEVEL SECURITY;
 ALTER TABLE table_name_ancestors FORCE ROW LEVEL SECURITY;
 CREATE POLICY table_name_ancestors_select ON table_name_ancestors FOR SELECT TO authenticated, bot_installation, delegated USING (true);
@@ -307,6 +352,9 @@ REVOKE ALL ON slot_role_pairs FROM PUBLIC, anon, bot, app_registrar, authenticat
 REVOKE ALL ON parameter_value_kinds FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 REVOKE ALL ON procedure_template_states FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 REVOKE ALL ON procedure_statuses FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON asset_outcome_kinds FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON range_enforcements FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON geolocation_methods FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON table_names, table_name_ancestors, table_name_admitted_parents, slot_roles, slot_role_pairs,
-    parameter_value_kinds, procedure_template_states, procedure_statuses TO authenticated, bot_installation, delegated;
+    parameter_value_kinds, procedure_template_states, procedure_statuses, asset_outcome_kinds, range_enforcements, geolocation_methods TO authenticated, bot_installation, delegated;
 GRANT SELECT ON table_names, table_name_ancestors, table_name_admitted_parents TO aps_writer;

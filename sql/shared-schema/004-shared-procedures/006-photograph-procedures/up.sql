@@ -6,7 +6,7 @@
 -- +-- procedures -- photograph_procedures
 -- Slot | Role | Meaning
 -- `photographed_with` | `instrument` | The camera takes the photograph.
--- `photographed_asset` | `input` | The subject survives photography.
+-- `photographed_asset` | `input` | The subject survives photography, when the template names one.
 -- `photograph` | `produced` | The procedure creates the photograph.
 
 -- Typed slots and parameters for photograph.
@@ -33,16 +33,20 @@ CREATE TABLE photograph_procedure_templates (
     -- Required role of the `photographed_with` slot.
     photographed_with_slot_role_id TEXT GENERATED ALWAYS AS ('instrument') STORED NOT NULL,
     -- Namespace of `photographed_asset_slot_id`.
-    photographed_asset_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `photographed_asset` assets.
-    photographed_asset_slot_id UUID NOT NULL,
+    photographed_asset_slot_namespace_id UUID,
+    -- Slot declaring the `photographed_asset` assets, absent when the
+    -- photograph shows no asset, such as an overview of a site.
+    photographed_asset_slot_id UUID,
     -- Namespace of `photographed_asset_model_id`.
-    photographed_asset_model_namespace_id UUID NOT NULL,
+    photographed_asset_model_namespace_id UUID,
     -- Admissible model for the `photographed_asset` slot.
-    photographed_asset_model_id UUID NOT NULL,
+    photographed_asset_model_id UUID,
+    CHECK ((photographed_asset_slot_id IS NULL) = (photographed_asset_slot_namespace_id IS NULL)
+        AND (photographed_asset_slot_id IS NULL) = (photographed_asset_model_namespace_id IS NULL)
+        AND (photographed_asset_slot_id IS NULL) = (photographed_asset_model_id IS NULL)),
     FOREIGN KEY (photographed_asset_model_namespace_id, photographed_asset_model_id) REFERENCES physical_asset_models (namespace_id, id),
-    -- Required role of the `photographed_asset` slot.
-    photographed_asset_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
+    -- Required role of the `photographed_asset` slot, absent with the slot.
+    photographed_asset_slot_role_id TEXT GENERATED ALWAYS AS (CASE WHEN photographed_asset_slot_id IS NOT NULL THEN 'input' END) STORED,
     -- Namespace of `photograph_slot_id`.
     photograph_slot_namespace_id UUID NOT NULL,
     -- Slot declaring the `photograph` assets.
@@ -136,7 +140,10 @@ ALTER TABLE photograph_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY photograph_procedure_templates_select ON photograph_procedure_templates FOR SELECT TO authenticated, bot_installation, delegated
     USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY photograph_procedure_templates_insert ON photograph_procedure_templates FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (photographed_with_model_namespace_id, photographed_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (photographed_asset_model_namespace_id, photographed_asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (photograph_model_namespace_id, photograph_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND (photographed_with_model_namespace_id, photographed_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+        AND (photographed_asset_model_id IS NULL OR (photographed_asset_model_namespace_id, photographed_asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)))
+        AND (photograph_model_namespace_id, photograph_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 CREATE POLICY photograph_procedure_templates_archived_insert ON photograph_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT photographed_with_model_archived AND NOT photographed_asset_model_archived AND NOT photograph_model_archived);
 CREATE POLICY photograph_procedure_templates_blocked_select ON photograph_procedure_templates AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
