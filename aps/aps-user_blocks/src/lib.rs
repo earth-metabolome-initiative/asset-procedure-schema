@@ -14,15 +14,20 @@
     ::diesel::Identifiable,
     ::diesel_builders::prelude::TableModel,
 )]
+/// Organization-specific access blocks for user identities.
 #[diesel(primary_key(organization_namespace_id, organization_id, user_id))]
 #[diesel(table_name = user_blocks)]
 pub struct UserBlock {
+    /// Namespace of the organization applying the user block.
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     organization_namespace_id: ::rosetta_uuid::Uuid,
+    /// Identifier of the organization applying the user block.
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     organization_id: ::rosetta_uuid::Uuid,
+    /// Identity of the blocked user.
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     user_id: ::rosetta_uuid::Uuid,
+    /// User block expiration time, absent for an indefinite block.
     #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
     expires_at: Option<::rosetta_utc::TimestampUTC>,
 }

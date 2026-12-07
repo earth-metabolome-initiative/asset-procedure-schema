@@ -1,0 +1,14 @@
+---
+config:
+  theme: default
+  look: classic
+  flowchart:
+    defaultRenderer: "elk"
+title: login_sessions
+---
+flowchart TB
+  v0@{shape: rounded, label: "login_provider_tokens"}
+  style v0 rx: 3px, ry: 3px 
+  v1@{shape: rounded, label: "login_sessions"}
+  style v1 rx: 3px, ry: 3px 
+  v0 ---> v1

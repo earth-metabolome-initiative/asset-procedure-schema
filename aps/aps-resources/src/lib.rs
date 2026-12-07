@@ -1778,6 +1778,7 @@ pub mod grants_model {
         ::diesel::Identifiable,
         ::diesel_builders::prelude::TableModel,
     )]
+    /// Resource roles assigned to non-user grantees.
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(resource_namespace_id, resource_id, grantee_namespace_id, grantee_id))]
@@ -1819,33 +1820,43 @@ pub mod grants_model {
     )]
     #[diesel(table_name = grants)]
     pub struct Grant {
+        /// Namespace of the resource covered by the grant.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         resource_namespace_id: ::rosetta_uuid::Uuid,
+        /// Identifier of the resource covered by the grant.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         resource_id: ::rosetta_uuid::Uuid,
+        /// Namespace of the organization containing the granted resource.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// Identifier of the organization containing the granted resource.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
+        /// Namespace of the principal receiving the grant.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         grantee_namespace_id: ::rosetta_uuid::Uuid,
+        /// Identifier of the principal receiving the grant.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         grantee_id: ::rosetta_uuid::Uuid,
+        /// Grantee category used to restrict audience and link privileges.
         #[infallible]
         #[diesel(sql_type = ::aps_authz_grantee_kind::sql_types::GranteeKind)]
         grantee_kind: ::aps_authz_grantee_kind::GranteeKind,
+        /// Granted access level, one of `reader`, `writer` or `admin`.
         #[infallible]
         #[diesel(sql_type = ::aps_authz_role::sql_types::Role)]
         role: ::aps_authz_role::Role,
+        /// Grant expiration time, absent for an indefinite grant.
         #[infallible]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         expires_at: Option<::rosetta_utc::TimestampUTC>,
+        /// Resource archive state maintained through cascading updates.
         #[table_model(generated)]
         resource_archived: bool,
     }
@@ -2478,6 +2489,8 @@ pub mod resources_model {
         ::diesel::Identifiable,
         ::diesel_builders::prelude::TableModel,
     )]
+    /// Hierarchical authorization resources with organization scope and
+    /// inherited archive state.
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
@@ -2516,48 +2529,70 @@ pub mod resources_model {
     )]
     #[diesel(table_name = resources)]
     pub struct Resource {
+        /// Namespace containing the resource.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         namespace_id: ::rosetta_uuid::Uuid,
+        /// Resource identifier within its namespace.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
+        /// Resource category, one of `organization`, `folder`, `project` or
+        /// `ownable`.
         #[infallible]
         #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
         kind: ::aps_authz_resource_kind::ResourceKind,
+        /// Namespace of the organization containing the resource.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// Identifier of the organization containing the resource.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
+        /// Namespace of the parent resource, absent for organizations.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_namespace_id: Option<::rosetta_uuid::Uuid>,
+        /// Identifier of the parent resource within the same organization.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_id: Option<::rosetta_uuid::Uuid>,
+        /// Parent category used to constrain the resource hierarchy.
         #[table_model(generated)]
         #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
         parent_kind: Option<::aps_authz_resource_kind::ResourceKind>,
+        /// Identity of the user who created an ownable, absent for
+        /// installation-created ownables.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         created_by_id: Option<::rosetta_uuid::Uuid>,
+        /// Namespace of the installation that created an ownable, when present.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         created_by_installation_namespace_id: Option<::rosetta_uuid::Uuid>,
+        /// Identifier of the installation that created an ownable, when
+        /// present.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         created_by_installation_id: Option<::rosetta_uuid::Uuid>,
+        /// Time of direct archival, absent when the resource is not directly
+        /// archived.
         #[infallible]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         archived_at: Option<::rosetta_utc::TimestampUTC>,
+        /// Parent archive state maintained through cascading updates.
         #[table_model(generated)]
         parent_archived: bool,
+        /// Whether archival is inherited, constrained to match the parent
+        /// archive state.
         #[table_model(generated)]
         inherits_archive: bool,
+        /// Generated effective archive state combining direct and inherited
+        /// archival.
         #[table_model(generated)]
         archived: bool,
+        /// Whether writers may share this resource.
         #[table_model(database_default)]
         #[infallible]
         writers_can_share: bool,
@@ -3311,6 +3346,7 @@ pub mod user_grants_model {
         ::diesel::Associations,
         ::diesel_builders::prelude::TableModel,
     )]
+    /// Resource roles granted directly to individual users.
     #[diesel(belongs_to(aps_organizations::User, foreign_key = user_id))]
     #[diesel(primary_key(resource_namespace_id, resource_id, user_id))]
     #[table_model(foreign_key((user_id), (::aps_organizations::users::id)))]
@@ -3342,20 +3378,28 @@ pub mod user_grants_model {
     )]
     #[diesel(table_name = user_grants)]
     pub struct UserGrant {
+        /// Namespace of the resource covered by the user grant.
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         resource_namespace_id: ::rosetta_uuid::Uuid,
+        /// Identifier of the resource covered by the user grant.
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         resource_id: ::rosetta_uuid::Uuid,
+        /// Namespace of the organization containing the granted resource.
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// Identifier of the organization containing the granted resource.
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
+        /// Identity of the user receiving access.
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         user_id: ::rosetta_uuid::Uuid,
+        /// User access level, one of `reader`, `writer` or `admin`.
         #[diesel(sql_type = ::aps_authz_role::sql_types::Role)]
         role: ::aps_authz_role::Role,
+        /// User grant expiration time, absent for indefinite access.
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         expires_at: Option<::rosetta_utc::TimestampUTC>,
+        /// Resource archive state maintained through cascading updates.
         #[table_model(generated)]
         resource_archived: bool,
     }

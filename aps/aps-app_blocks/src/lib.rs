@@ -14,13 +14,17 @@
     ::diesel::Identifiable,
     ::diesel_builders::prelude::TableModel,
 )]
+/// Platform access blocks for registered application identities.
 #[diesel(primary_key(app_namespace_id, app_id))]
 #[diesel(table_name = app_blocks)]
 pub struct AppBlock {
+    /// Namespace of the blocked application.
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     app_namespace_id: ::rosetta_uuid::Uuid,
+    /// Identifier of the blocked application.
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     app_id: ::rosetta_uuid::Uuid,
+    /// Application block expiration time, absent for an indefinite block.
     #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
     expires_at: Option<::rosetta_utc::TimestampUTC>,
 }

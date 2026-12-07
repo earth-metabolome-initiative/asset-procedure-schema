@@ -27,21 +27,43 @@ pub use aps_ball_mill_machine_models::BallMillProcedure;
 #[doc(no_inline)]
 pub use aps_ball_mill_machine_models::ball_mill_procedures;
 #[doc(no_inline)]
-pub use aps_centrifuge_models;
+pub use aps_camera_models;
 #[doc(no_inline)]
-pub use aps_centrifuge_models::CentrifugeProcedure;
+pub use aps_camera_models::PhotographProcedure;
 #[doc(no_inline)]
-pub use aps_centrifuge_models::centrifuge_procedures;
+pub use aps_camera_models::photograph_procedures;
 #[doc(no_inline)]
-pub use aps_commercial_products;
+pub use aps_centrifuge_procedure_templates;
 #[doc(no_inline)]
-pub use aps_commercial_products::GeopositioningProcedure;
+pub use aps_centrifuge_procedure_templates::CentrifugeProcedure;
 #[doc(no_inline)]
-pub use aps_commercial_products::geopositioning_procedures;
+pub use aps_centrifuge_procedure_templates::centrifuge_procedures;
+#[doc(no_inline)]
+pub use aps_freeze_drying_procedure_templates;
+#[doc(no_inline)]
+pub use aps_freeze_drying_procedure_templates::FreezeDryingProcedure;
+#[doc(no_inline)]
+pub use aps_freeze_drying_procedure_templates::freeze_drying_procedures;
+#[doc(no_inline)]
+pub use aps_geolocation_methods;
+#[doc(no_inline)]
+pub use aps_geolocation_methods::GeopositioningProcedure;
+#[doc(no_inline)]
+pub use aps_geolocation_methods::geopositioning_procedures;
 #[doc(no_inline)]
 pub use aps_organizations;
 #[doc(no_inline)]
 pub use aps_organizations::AgentConsent;
+#[doc(no_inline)]
+pub use aps_organizations::DeviceCertificate;
+#[doc(no_inline)]
+pub use aps_organizations::DeviceEnrolment;
+#[doc(no_inline)]
+pub use aps_organizations::DeviceEnrolmentScope;
+#[doc(no_inline)]
+pub use aps_organizations::LoginProviderToken;
+#[doc(no_inline)]
+pub use aps_organizations::LoginSession;
 #[doc(no_inline)]
 pub use aps_organizations::Membership;
 #[doc(no_inline)]
@@ -53,6 +75,16 @@ pub use aps_organizations::User;
 #[doc(no_inline)]
 pub use aps_organizations::agent_consents;
 #[doc(no_inline)]
+pub use aps_organizations::device_certificates;
+#[doc(no_inline)]
+pub use aps_organizations::device_enrolment_scopes;
+#[doc(no_inline)]
+pub use aps_organizations::device_enrolments;
+#[doc(no_inline)]
+pub use aps_organizations::login_provider_tokens;
+#[doc(no_inline)]
+pub use aps_organizations::login_sessions;
+#[doc(no_inline)]
 pub use aps_organizations::memberships;
 #[doc(no_inline)]
 pub use aps_organizations::platform_operators;
@@ -61,29 +93,27 @@ pub use aps_organizations::team_members;
 #[doc(no_inline)]
 pub use aps_organizations::users;
 #[doc(no_inline)]
-pub use aps_photograph_procedure_templates;
+pub use aps_procedure_template_parameters;
 #[doc(no_inline)]
-pub use aps_photograph_procedure_templates::PhotographProcedure;
+pub use aps_procedure_template_parameters::ProcedureAssetChoice;
 #[doc(no_inline)]
-pub use aps_photograph_procedure_templates::photograph_procedures;
+pub use aps_procedure_template_parameters::ProcedureAssetChoiceInput;
 #[doc(no_inline)]
-pub use aps_procedure_template_decision_variables;
+pub use aps_procedure_template_parameters::ProcedureAssetOutcome;
 #[doc(no_inline)]
-pub use aps_procedure_template_decision_variables::ProcedureAssetChoice;
+pub use aps_procedure_template_parameters::ProcedureAssetOutcomeInput;
 #[doc(no_inline)]
-pub use aps_procedure_template_decision_variables::ProcedureAssetChoiceInput;
+pub use aps_procedure_template_parameters::ProcedureParameterValue;
 #[doc(no_inline)]
-pub use aps_procedure_template_decision_variables::ProcedureAssetOutcome;
+pub use aps_procedure_template_parameters::procedure_asset_choice_inputs;
 #[doc(no_inline)]
-pub use aps_procedure_template_decision_variables::ProcedureAssetOutcomeInput;
+pub use aps_procedure_template_parameters::procedure_asset_choices;
 #[doc(no_inline)]
-pub use aps_procedure_template_decision_variables::procedure_asset_choice_inputs;
+pub use aps_procedure_template_parameters::procedure_asset_outcome_inputs;
 #[doc(no_inline)]
-pub use aps_procedure_template_decision_variables::procedure_asset_choices;
+pub use aps_procedure_template_parameters::procedure_asset_outcomes;
 #[doc(no_inline)]
-pub use aps_procedure_template_decision_variables::procedure_asset_outcome_inputs;
-#[doc(no_inline)]
-pub use aps_procedure_template_decision_variables::procedure_asset_outcomes;
+pub use aps_procedure_template_parameters::procedure_parameter_values;
 #[doc(no_inline)]
 pub use aps_procedures;
 #[doc(no_inline)]
@@ -91,13 +121,9 @@ pub use aps_procedures::ContainerSealingProcedure;
 #[doc(no_inline)]
 pub use aps_procedures::DisposalProcedure;
 #[doc(no_inline)]
-pub use aps_procedures::FreezeDryingProcedure;
-#[doc(no_inline)]
 pub use aps_procedures::FreezingProcedure;
 #[doc(no_inline)]
 pub use aps_procedures::Procedure;
-#[doc(no_inline)]
-pub use aps_procedures::ProcedureParameterValue;
 #[doc(no_inline)]
 pub use aps_procedures::RetrievalProcedure;
 #[doc(no_inline)]
@@ -107,11 +133,7 @@ pub use aps_procedures::container_sealing_procedures;
 #[doc(no_inline)]
 pub use aps_procedures::disposal_procedures;
 #[doc(no_inline)]
-pub use aps_procedures::freeze_drying_procedures;
-#[doc(no_inline)]
 pub use aps_procedures::freezing_procedures;
-#[doc(no_inline)]
-pub use aps_procedures::procedure_parameter_values;
 #[doc(no_inline)]
 pub use aps_procedures::procedures;
 #[doc(no_inline)]
@@ -129,6 +151,8 @@ pub use aps_sample_models;
 #[doc(no_inline)]
 pub use aps_sample_models::AliquotingProcedure;
 #[doc(no_inline)]
+pub use aps_sample_models::FractioningProcedure;
+#[doc(no_inline)]
 pub use aps_sample_models::HarvestingProcedure;
 #[doc(no_inline)]
 pub use aps_sample_models::PackagingProcedure;
@@ -139,6 +163,8 @@ pub use aps_sample_models::SupernatantProcedure;
 #[doc(no_inline)]
 pub use aps_sample_models::aliquoting_procedures;
 #[doc(no_inline)]
+pub use aps_sample_models::fractioning_procedures;
+#[doc(no_inline)]
 pub use aps_sample_models::harvesting_procedures;
 #[doc(no_inline)]
 pub use aps_sample_models::packaging_procedures;
@@ -147,12 +173,8 @@ pub use aps_sample_models::pouring_procedures;
 #[doc(no_inline)]
 pub use aps_sample_models::supernatant_procedures;
 #[doc(no_inline)]
-pub use aps_weighing_device_models;
+pub use aps_weighing_procedure_templates;
 #[doc(no_inline)]
-pub use aps_weighing_device_models::FractioningProcedure;
+pub use aps_weighing_procedure_templates::WeighingProcedure;
 #[doc(no_inline)]
-pub use aps_weighing_device_models::WeighingProcedure;
-#[doc(no_inline)]
-pub use aps_weighing_device_models::fractioning_procedures;
-#[doc(no_inline)]
-pub use aps_weighing_device_models::weighing_procedures;
+pub use aps_weighing_procedure_templates::weighing_procedures;

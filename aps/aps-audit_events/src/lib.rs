@@ -18,32 +18,43 @@
 #[table_model(surrogate_key)]
 #[diesel(table_name = audit_events)]
 pub struct AuditEvent {
+    /// Database-generated identifier for the organization audit event.
     id: i64,
+    /// Time at which the audited change occurred.
     #[infallible]
     #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
     at: ::rosetta_utc::TimestampUTC,
+    /// Namespace of the organization associated with the change.
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     organization_namespace_id: ::rosetta_uuid::Uuid,
+    /// Identifier of the organization associated with the change.
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     organization_id: ::rosetta_uuid::Uuid,
+    /// User identity associated with the change, when present.
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     actor_id: Option<::rosetta_uuid::Uuid>,
+    /// Namespace of the acting installation, when present.
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     installation_namespace_id: Option<::rosetta_uuid::Uuid>,
+    /// Identifier of the acting installation, when present.
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     installation_id: Option<::rosetta_uuid::Uuid>,
+    /// Name of the changed table, limited to 63 characters.
     table_name: String,
+    /// Recorded operation, one of `INSERT`, `UPDATE` or `DELETE`.
     #[infallible]
     #[diesel(sql_type = ::aps_authz_audit_operation::sql_types::AuditOperation)]
     operation: ::aps_authz_audit_operation::AuditOperation,
+    /// Row contents before the change, absent for an `INSERT`.
     #[infallible]
     #[diesel(sql_type = ::diesel::sql_types::Jsonb)]
     old_row: Option<::serde_json::Value>,
+    /// Row contents after the change, absent for a `DELETE`.
     #[infallible]
     #[diesel(sql_type = ::diesel::sql_types::Jsonb)]
     new_row: Option<::serde_json::Value>,

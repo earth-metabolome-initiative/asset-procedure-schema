@@ -18,26 +18,35 @@
 #[table_model(surrogate_key)]
 #[diesel(table_name = platform_audit_events)]
 pub struct PlatformAuditEvent {
+    /// Database-generated identifier for the platform audit event.
     id: i64,
+    /// Time at which the audited platform change occurred.
     #[infallible]
     #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
     at: ::rosetta_utc::TimestampUTC,
+    /// User identity associated with the platform change, when present.
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     actor_id: Option<::rosetta_uuid::Uuid>,
+    /// Namespace of the installation acting on the platform, when present.
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     installation_namespace_id: Option<::rosetta_uuid::Uuid>,
+    /// Identifier of the installation acting on the platform, when present.
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     installation_id: Option<::rosetta_uuid::Uuid>,
+    /// Name of the changed platform table, limited to 63 characters.
     table_name: String,
+    /// Recorded platform operation, one of `INSERT`, `UPDATE` or `DELETE`.
     #[infallible]
     #[diesel(sql_type = ::aps_authz_audit_operation::sql_types::AuditOperation)]
     operation: ::aps_authz_audit_operation::AuditOperation,
+    /// Platform row contents before the change, absent for an `INSERT`.
     #[infallible]
     #[diesel(sql_type = ::diesel::sql_types::Jsonb)]
     old_row: Option<::serde_json::Value>,
+    /// Platform row contents after the change, absent for a `DELETE`.
     #[infallible]
     #[diesel(sql_type = ::diesel::sql_types::Jsonb)]
     new_row: Option<::serde_json::Value>,
