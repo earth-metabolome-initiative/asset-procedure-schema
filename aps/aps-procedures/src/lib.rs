@@ -1,25 +1,28 @@
-#![allow(
-    ambiguous_glob_reexports,
-    reason = "TableModel trait names can collide across tables"
-)]
+#![allow(ambiguous_glob_reexports, reason = "TableModel trait names can collide across tables")]
 extern crate self as aps_procedures;
 pub mod container_sealer_models_model {
-    #[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
     #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel
+        ::diesel_builders::prelude::TableModel,
     )]
-    ///Catalog of models whose primary role is sealing container openings.
-    #[table_model(
-        ancestors(
-            aps_resources::resources,
-            aps_resources::asset_models,
-            aps_physical_asset_models::physical_asset_models
-        )
-    )]
+    /// Catalog of models whose primary role is sealing container openings.
+    #[table_model(ancestors(
+        aps_resources::resources,
+        aps_resources::asset_models,
+        aps_physical_asset_models::physical_asset_models
+    ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
@@ -31,88 +34,87 @@ pub mod container_sealer_models_model {
             )
         )
     )]
-    #[table_model(
-        default(
-            aps_resources::resources::kind,
-            ::aps_authz_resource_kind::ResourceKind::Ownable
-        )
-    )]
+    #[table_model(default(
+        aps_resources::resources::kind,
+        ::aps_authz_resource_kind::ResourceKind::Ownable
+    ))]
     #[diesel(table_name = container_sealer_models)]
     pub struct ContainerSealerModel {
-        ///Namespace this row's identifier lives in.
+        /// Namespace this row's identifier lives in.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         namespace_id: ::rosetta_uuid::Uuid,
-        ///Stable model identifier inherited from `physical_asset_models`.
+        /// Stable model identifier inherited from `physical_asset_models`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
-        ///Namespace of `organization_id`.
-        #[same_as(
-            aps_physical_asset_models::physical_asset_models::organization_namespace_id
-        )]
+        /// Namespace of `organization_id`.
+        #[same_as(aps_physical_asset_models::physical_asset_models::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
-        ///Organization containing this resource.
+        /// Organization containing this resource.
         #[same_as(aps_physical_asset_models::physical_asset_models::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
-        ///Archive state inherited from this resource.
+        /// Archive state inherited from this resource.
         #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
     ::diesel_builders::prelude::unique_index!(
-        container_sealer_models::namespace_id, container_sealer_models::id,
+        container_sealer_models::namespace_id,
+        container_sealer_models::id,
         container_sealer_models::archived
     );
     impl ::diesel_builders::GetColumn<aps_resources::asset_models::namespace_id>
-    for ContainerSealerModel {
+        for ContainerSealerModel
+    {
         fn get_column_ref(
             &self,
-        ) -> &<container_sealer_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<container_sealer_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_resources::asset_models::id>
-    for ContainerSealerModel {
+    impl ::diesel_builders::GetColumn<aps_resources::asset_models::id> for ContainerSealerModel {
         fn get_column_ref(
             &self,
         ) -> &<container_sealer_models::id as ::diesel_builders::ColumnTyped>::ColumnType {
             &self.id
         }
     }
-    impl ::diesel_builders::GetColumn<
-        aps_physical_asset_models::physical_asset_models::namespace_id,
-    > for ContainerSealerModel {
+    impl
+        ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::namespace_id>
+        for ContainerSealerModel
+    {
         fn get_column_ref(
             &self,
-        ) -> &<container_sealer_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<container_sealer_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<
-        aps_physical_asset_models::physical_asset_models::id,
-    > for ContainerSealerModel {
+    impl ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::id>
+        for ContainerSealerModel
+    {
         fn get_column_ref(
             &self,
         ) -> &<container_sealer_models::id as ::diesel_builders::ColumnTyped>::ColumnType {
             &self.id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id>
-    for ContainerSealerModel {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id> for ContainerSealerModel {
         fn get_column_ref(
             &self,
-        ) -> &<container_sealer_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<container_sealer_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::id>
-    for ContainerSealerModel {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::id> for ContainerSealerModel {
         fn get_column_ref(
             &self,
         ) -> &<container_sealer_models::id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -124,26 +126,34 @@ pub mod container_sealer_models_model {
         #[inline]
         #[must_use]
         pub fn key(&self) -> ContainerSealerModelKey {
-            ContainerSealerModelKey {
-                namespace_id: self.namespace_id,
-                id: self.id,
-            }
+            ContainerSealerModelKey { namespace_id: self.namespace_id, id: self.id }
         }
     }
-    ///The primary key of a row of `container_sealer_models`.
-    #[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    /// The primary key of a row of `container_sealer_models`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
     pub struct ContainerSealerModelKey {
-        ///The `namespace_id` column of the key.
+        /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
-        ///The `id` column of the key.
+        /// The `id` column of the key.
         pub id: ::rosetta_uuid::Uuid,
     }
-    ///Sets the primary key of a `container_sealer_models` row from one key on its builder.
+    /// Sets the primary key of a `container_sealer_models` row from one key on
+    /// its builder.
     pub trait SetContainerSealerModelKey: Sized {
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         fn key_ref(&mut self, key: ContainerSealerModelKey) -> &mut Self;
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         #[inline]
         #[must_use]
         fn key(mut self, key: ContainerSealerModelKey) -> Self {
@@ -160,57 +170,59 @@ pub mod container_sealer_models_model {
             + ::diesel_builders::SetColumn<::aps_resources::asset_models::id>
             + ::diesel_builders::SetColumn<
                 ::aps_physical_asset_models::physical_asset_models::namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
-                ::aps_physical_asset_models::physical_asset_models::id,
-            > + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
+            > + ::diesel_builders::SetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
         #[inline]
         fn key_ref(&mut self, key: ContainerSealerModelKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                container_sealer_models::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                container_sealer_models::id,
-            >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::asset_models::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::asset_models::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<container_sealer_models::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<container_sealer_models::id>::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::asset_models::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::asset_models::id>::set_column(
+                self, key.id,
+            );
             ::diesel_builders::SetColumn::<
                 ::aps_physical_asset_models::physical_asset_models::namespace_id,
             >::set_column(self, key.namespace_id);
             ::diesel_builders::SetColumn::<
                 ::aps_physical_asset_models::physical_asset_models::id,
             >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
+                self, key.id,
+            );
             self
         }
     }
-    ///Checks and sets the primary key of a `container_sealer_models` row from one key on its builder.
+    /// Checks and sets the primary key of a `container_sealer_models` row from
+    /// one key on its builder.
     pub trait TrySetContainerSealerModelKey: Sized {
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_key_ref(
             &mut self,
             key: ContainerSealerModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_key(
             mut self,
@@ -225,33 +237,26 @@ pub mod container_sealer_models_model {
         T: ::diesel::associations::HasTable<Table = container_sealer_models::table>
             + ::diesel_builders::TrySetColumn<container_sealer_models::namespace_id>
             + ::diesel_builders::TrySetColumn<container_sealer_models::id>
-            + ::diesel_builders::TrySetColumn<
-                ::aps_resources::asset_models::namespace_id,
-            > + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::id>
             + ::diesel_builders::TrySetColumn<
                 ::aps_physical_asset_models::physical_asset_models::namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
-                ::aps_physical_asset_models::physical_asset_models::id,
-            > + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
+            > + ::diesel_builders::TrySetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                container_sealer_models::namespace_id,
-            >>::Error,
+            <T as ::diesel_builders::ValidateColumn<container_sealer_models::namespace_id>>::Error,
         >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<container_sealer_models::id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::asset_models::namespace_id,
+                >>::Error,
+            >,
         ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<container_sealer_models::id>>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::asset_models::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::asset_models::id,
-            >>::Error,
+            <T as ::diesel_builders::ValidateColumn<::aps_resources::asset_models::id>>::Error,
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
@@ -263,16 +268,14 @@ pub mod container_sealer_models_model {
                 ::aps_physical_asset_models::physical_asset_models::id,
             >>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::resources::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
     {
         #[inline]
         fn try_key_ref(
@@ -282,15 +285,15 @@ pub mod container_sealer_models_model {
             ::diesel_builders::TrySetColumn::<
                 container_sealer_models::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                container_sealer_models::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<container_sealer_models::id>::try_set_column(
+                self, key.id,
+            )?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::asset_models::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::asset_models::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::asset_models::id>::try_set_column(
+                self, key.id,
+            )?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_physical_asset_models::physical_asset_models::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
@@ -300,42 +303,33 @@ pub mod container_sealer_models_model {
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::resources::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
+                self, key.id,
+            )?;
             Ok(self)
         }
     }
     impl From<ContainerSealerModelKey> for ::aps_resources::AssetModelKey {
         #[inline]
         fn from(key: ContainerSealerModelKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
-    impl From<ContainerSealerModelKey>
-    for ::aps_physical_asset_models::PhysicalAssetModelKey {
+    impl From<ContainerSealerModelKey> for ::aps_physical_asset_models::PhysicalAssetModelKey {
         #[inline]
         fn from(key: ContainerSealerModelKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl From<ContainerSealerModelKey> for ::aps_resources::ResourceKey {
         #[inline]
         fn from(key: ContainerSealerModelKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl ::diesel::expression_methods::EqAll<ContainerSealerModelKey>
-    for (container_sealer_models::namespace_id, container_sealer_models::id) {
+        for (container_sealer_models::namespace_id, container_sealer_models::id)
+    {
         type Output = <(
             container_sealer_models::namespace_id,
             container_sealer_models::id,
@@ -347,66 +341,78 @@ pub mod container_sealer_models_model {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
         }
     }
-    ///Shape of `container_sealer_models` the procedure runner renders.
-    pub const CONTAINER_SEALER_MODELS_SHAPE: procedure_like::shape::AssetModelShape = procedure_like::shape::AssetModelShape {
-        table_name: "container_sealer_models",
-        asset_table_name: "physical_assets",
-        model_column: "physical_asset_model_id",
-        required: &[
-            procedure_like::shape::ColumnShape {
-                name: "organization_namespace_id",
-                label: "Namespace of `organization_id`.",
-                sql_type: procedure_like::shape::SqlType::Uuid,
-                unit: None,
-                required: true,
-            },
-            procedure_like::shape::ColumnShape {
-                name: "organization_id",
-                label: "connetto organization owning the row.",
-                sql_type: procedure_like::shape::SqlType::Uuid,
-                unit: None,
-                required: true,
-            },
-            procedure_like::shape::ColumnShape {
-                name: "physical_asset_model_namespace_id",
-                label: "Namespace of `physical_asset_model_id`.",
-                sql_type: procedure_like::shape::SqlType::Uuid,
-                unit: None,
-                required: true,
-            },
-            procedure_like::shape::ColumnShape {
-                name: "physical_asset_model_id",
-                label: "Model of the asset, which must be a physical asset model.",
-                sql_type: procedure_like::shape::SqlType::Uuid,
-                unit: None,
-                required: true,
-            },
-        ],
-    };
+    /// Shape of `container_sealer_models` the procedure runner renders.
+    pub const CONTAINER_SEALER_MODELS_SHAPE: procedure_like::shape::AssetModelShape =
+        procedure_like::shape::AssetModelShape {
+            table_name: "container_sealer_models",
+            asset_table_name: "physical_assets",
+            model_column: "physical_asset_model_id",
+            required: &[
+                procedure_like::shape::ColumnShape {
+                    name: "organization_namespace_id",
+                    label: "Namespace of `organization_id`.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "organization_id",
+                    label: "connetto organization owning the row.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "physical_asset_model_namespace_id",
+                    label: "Namespace of `physical_asset_model_id`.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "physical_asset_model_id",
+                    label: "Model of the asset, which must be a physical asset model.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
+            ],
+        };
     ::diesel::allow_tables_to_appear_in_same_query!(
-        container_sealer_models, ::aps_resources::asset_models
+        container_sealer_models,
+        ::aps_resources::asset_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        container_sealer_models, ::aps_physical_asset_models::physical_asset_models
+        container_sealer_models,
+        ::aps_physical_asset_models::physical_asset_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        container_sealer_models, ::aps_resources::resources
+        container_sealer_models,
+        ::aps_resources::resources
     );
 }
 pub use container_sealer_models_model::*;
 pub mod container_sealing_procedure_templates_model {
-    #[derive(Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
     #[derive(
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel
+        ::diesel_builders::prelude::TableModel,
     )]
-    ///Typed slots and parameters for container sealing.
-    #[table_model(
-        ancestors(aps_resources::resources, aps_procedure_templates::procedure_templates)
-    )]
+    /// Typed slots and parameters for container sealing.
+    #[table_model(ancestors(
+        aps_resources::resources,
+        aps_procedure_templates::procedure_templates
+    ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
@@ -516,82 +522,78 @@ pub mod container_sealing_procedure_templates_model {
             )
         )
     )]
-    #[table_model(
-        default(
-            aps_resources::resources::kind,
-            ::aps_authz_resource_kind::ResourceKind::Ownable
-        )
-    )]
+    #[table_model(default(
+        aps_resources::resources::kind,
+        ::aps_authz_resource_kind::ResourceKind::Ownable
+    ))]
     #[diesel(table_name = container_sealing_procedure_templates)]
     pub struct ContainerSealingProcedureTemplate {
-        ///Namespace this row's identifier lives in.
+        /// Namespace this row's identifier lives in.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         namespace_id: ::rosetta_uuid::Uuid,
-        ///Identity shared with the parent template.
+        /// Identity shared with the parent template.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
-        ///Namespace of `organization_id`.
-        #[same_as(
-            aps_procedure_templates::procedure_templates::organization_namespace_id
-        )]
+        /// Namespace of `organization_id`.
+        #[same_as(aps_procedure_templates::procedure_templates::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
-        ///Organization containing the parent resource.
+        /// Organization containing the parent resource.
         #[same_as(aps_procedure_templates::procedure_templates::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `sealable_container_slot_id`.
+        /// Namespace of `sealable_container_slot_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         sealable_container_slot_namespace_id: ::rosetta_uuid::Uuid,
-        ///Slot declaring the `sealable_container` assets.
+        /// Slot declaring the `sealable_container` assets.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         sealable_container_slot_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `sealable_container_model_id`.
+        /// Namespace of `sealable_container_model_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         sealable_container_model_namespace_id: ::rosetta_uuid::Uuid,
-        ///Admissible model for the `sealable_container` slot.
+        /// Admissible model for the `sealable_container` slot.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         sealable_container_model_id: ::rosetta_uuid::Uuid,
-        ///Required role of the `sealable_container` slot.
+        /// Required role of the `sealable_container` slot.
         #[table_model(generated)]
         sealable_container_slot_role_id: String,
-        ///Namespace of `sealed_with_slot_id`.
+        /// Namespace of `sealed_with_slot_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         sealed_with_slot_namespace_id: ::rosetta_uuid::Uuid,
-        ///Slot declaring the `sealed_with` assets.
+        /// Slot declaring the `sealed_with` assets.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         sealed_with_slot_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `sealed_with_model_id`.
+        /// Namespace of `sealed_with_model_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         sealed_with_model_namespace_id: ::rosetta_uuid::Uuid,
-        ///Admissible model for the `sealed_with` slot.
+        /// Admissible model for the `sealed_with` slot.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         sealed_with_model_id: ::rosetta_uuid::Uuid,
-        ///Required role of the `sealed_with` slot.
+        /// Required role of the `sealed_with` slot.
         #[table_model(generated)]
         sealed_with_slot_role_id: String,
-        ///Archive state inherited from this resource.
+        /// Archive state inherited from this resource.
         #[same_as(aps_procedure_templates::procedure_templates::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
-        ///Archive state of the row named by `sealable_container_model_id`.
+        /// Archive state of the row named by `sealable_container_model_id`.
         #[table_model(database_default)]
         #[infallible]
         sealable_container_model_archived: bool,
-        ///Archive state of the row named by `sealed_with_model_id`.
+        /// Archive state of the row named by `sealed_with_model_id`.
         #[table_model(database_default)]
         #[infallible]
         sealed_with_model_archived: bool,
@@ -601,36 +603,39 @@ pub mod container_sealing_procedure_templates_model {
         container_sealing_procedure_templates::id,
         container_sealing_procedure_templates::archived
     );
-    impl ::diesel_builders::GetColumn<
-        aps_procedure_templates::procedure_templates::namespace_id,
-    > for ContainerSealingProcedureTemplate {
+    impl ::diesel_builders::GetColumn<aps_procedure_templates::procedure_templates::namespace_id>
+        for ContainerSealingProcedureTemplate
+    {
         fn get_column_ref(
             &self,
-        ) -> &<container_sealing_procedure_templates::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<container_sealing_procedure_templates::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
             &self.namespace_id
         }
     }
     impl ::diesel_builders::GetColumn<aps_procedure_templates::procedure_templates::id>
-    for ContainerSealingProcedureTemplate {
+        for ContainerSealingProcedureTemplate
+    {
         fn get_column_ref(
             &self,
-        ) -> &<container_sealing_procedure_templates::id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<container_sealing_procedure_templates::id as ::diesel_builders::ColumnTyped>::ColumnType{
             &self.id
         }
     }
     impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id>
-    for ContainerSealingProcedureTemplate {
+        for ContainerSealingProcedureTemplate
+    {
         fn get_column_ref(
             &self,
-        ) -> &<container_sealing_procedure_templates::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<container_sealing_procedure_templates::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
             &self.namespace_id
         }
     }
     impl ::diesel_builders::GetColumn<aps_resources::resources::id>
-    for ContainerSealingProcedureTemplate {
+        for ContainerSealingProcedureTemplate
+    {
         fn get_column_ref(
             &self,
-        ) -> &<container_sealing_procedure_templates::id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<container_sealing_procedure_templates::id as ::diesel_builders::ColumnTyped>::ColumnType{
             &self.id
         }
     }
@@ -639,12 +644,13 @@ pub mod container_sealing_procedure_templates_model {
         #[inline]
         #[must_use]
         pub fn key(&self) -> ContainerSealingProcedureTemplateKey {
-            ContainerSealingProcedureTemplateKey {
-                namespace_id: self.namespace_id,
-                id: self.id,
-            }
+            ContainerSealingProcedureTemplateKey { namespace_id: self.namespace_id, id: self.id }
         }
-        ///Returns the key of the `volumetric_container_models` row that foreign key `container_sealing_procedure_templates (sealable_container_model_namespace_id, sealable_container_model_id) REFERENCES volumetric_container_models (namespace_id, id)` references.
+        /// Returns the key of the `volumetric_container_models` row that
+        /// foreign key `container_sealing_procedure_templates
+        /// (sealable_container_model_namespace_id, sealable_container_model_id)
+        /// REFERENCES volumetric_container_models (namespace_id, id)`
+        /// references.
         #[inline]
         #[must_use]
         pub fn sealable_container_model_key(
@@ -655,32 +661,44 @@ pub mod container_sealing_procedure_templates_model {
                 id: self.sealable_container_model_id,
             }
         }
-        ///Returns the key of the `container_sealer_models` row that foreign key `container_sealing_procedure_templates (sealed_with_model_namespace_id, sealed_with_model_id) REFERENCES container_sealer_models (namespace_id, id)` references.
+        /// Returns the key of the `container_sealer_models` row that foreign
+        /// key `container_sealing_procedure_templates
+        /// (sealed_with_model_namespace_id, sealed_with_model_id) REFERENCES
+        /// container_sealer_models (namespace_id, id)` references.
         #[inline]
         #[must_use]
-        pub fn sealed_with_model_key(
-            &self,
-        ) -> ::aps_procedures::ContainerSealerModelKey {
+        pub fn sealed_with_model_key(&self) -> ::aps_procedures::ContainerSealerModelKey {
             ::aps_procedures::ContainerSealerModelKey {
                 namespace_id: self.sealed_with_model_namespace_id,
                 id: self.sealed_with_model_id,
             }
         }
     }
-    ///The primary key of a row of `container_sealing_procedure_templates`.
-    #[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    /// The primary key of a row of `container_sealing_procedure_templates`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
     pub struct ContainerSealingProcedureTemplateKey {
-        ///The `namespace_id` column of the key.
+        /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
-        ///The `id` column of the key.
+        /// The `id` column of the key.
         pub id: ::rosetta_uuid::Uuid,
     }
-    ///Sets the primary key of a `container_sealing_procedure_templates` row from one key on its builder.
+    /// Sets the primary key of a `container_sealing_procedure_templates` row
+    /// from one key on its builder.
     pub trait SetContainerSealingProcedureTemplateKey: Sized {
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         fn key_ref(&mut self, key: ContainerSealingProcedureTemplateKey) -> &mut Self;
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         #[inline]
         #[must_use]
         fn key(mut self, key: ContainerSealingProcedureTemplateKey) -> Self {
@@ -690,18 +708,13 @@ pub mod container_sealing_procedure_templates_model {
     }
     impl<T> SetContainerSealingProcedureTemplateKey for T
     where
-        T: ::diesel::associations::HasTable<
-                Table = container_sealing_procedure_templates::table,
-            >
-            + ::diesel_builders::SetColumn<
-                container_sealing_procedure_templates::namespace_id,
-            > + ::diesel_builders::SetColumn<container_sealing_procedure_templates::id>
+        T: ::diesel::associations::HasTable<Table = container_sealing_procedure_templates::table>
+            + ::diesel_builders::SetColumn<container_sealing_procedure_templates::namespace_id>
+            + ::diesel_builders::SetColumn<container_sealing_procedure_templates::id>
             + ::diesel_builders::SetColumn<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
-                ::aps_procedure_templates::procedure_templates::id,
-            > + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
+            > + ::diesel_builders::SetColumn<::aps_procedure_templates::procedure_templates::id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
         #[inline]
@@ -709,40 +722,44 @@ pub mod container_sealing_procedure_templates_model {
             ::diesel_builders::SetColumn::<
                 container_sealing_procedure_templates::namespace_id,
             >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                container_sealing_procedure_templates::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<container_sealing_procedure_templates::id>::set_column(
+                self, key.id,
+            );
             ::diesel_builders::SetColumn::<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
             >::set_column(self, key.namespace_id);
             ::diesel_builders::SetColumn::<
                 ::aps_procedure_templates::procedure_templates::id,
             >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
+                self, key.id,
+            );
             self
         }
     }
-    ///Checks and sets the primary key of a `container_sealing_procedure_templates` row from one key on its builder.
+    /// Checks and sets the primary key of a
+    /// `container_sealing_procedure_templates` row from one key on its builder.
     pub trait TrySetContainerSealingProcedureTemplateKey: Sized {
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_key_ref(
             &mut self,
             key: ContainerSealingProcedureTemplateKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_key(
             mut self,
@@ -754,30 +771,25 @@ pub mod container_sealing_procedure_templates_model {
     }
     impl<T> TrySetContainerSealingProcedureTemplateKey for T
     where
-        T: ::diesel::associations::HasTable<
-                Table = container_sealing_procedure_templates::table,
-            >
-            + ::diesel_builders::TrySetColumn<
-                container_sealing_procedure_templates::namespace_id,
-            >
+        T: ::diesel::associations::HasTable<Table = container_sealing_procedure_templates::table>
+            + ::diesel_builders::TrySetColumn<container_sealing_procedure_templates::namespace_id>
             + ::diesel_builders::TrySetColumn<container_sealing_procedure_templates::id>
             + ::diesel_builders::TrySetColumn<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
-                ::aps_procedure_templates::procedure_templates::id,
-            > + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
+            > + ::diesel_builders::TrySetColumn<::aps_procedure_templates::procedure_templates::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 container_sealing_procedure_templates::namespace_id,
             >>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                container_sealing_procedure_templates::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    container_sealing_procedure_templates::id,
+                >>::Error,
+            >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
@@ -788,16 +800,14 @@ pub mod container_sealing_procedure_templates_model {
                 ::aps_procedure_templates::procedure_templates::id,
             >>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::resources::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
     {
         #[inline]
         fn try_key_ref(
@@ -819,55 +829,57 @@ pub mod container_sealing_procedure_templates_model {
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::resources::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
+                self, key.id,
+            )?;
             Ok(self)
         }
     }
     impl From<ContainerSealingProcedureTemplateKey>
-    for ::aps_procedure_templates::ProcedureTemplateKey {
+        for ::aps_procedure_templates::ProcedureTemplateKey
+    {
         #[inline]
         fn from(key: ContainerSealingProcedureTemplateKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl From<ContainerSealingProcedureTemplateKey> for ::aps_resources::ResourceKey {
         #[inline]
         fn from(key: ContainerSealingProcedureTemplateKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl ::diesel::expression_methods::EqAll<ContainerSealingProcedureTemplateKey>
-    for (
-        container_sealing_procedure_templates::namespace_id,
-        container_sealing_procedure_templates::id,
-    ) {
-        type Output = <(
+        for (
             container_sealing_procedure_templates::namespace_id,
             container_sealing_procedure_templates::id,
-        ) as ::diesel::expression_methods::EqAll<
-            (::rosetta_uuid::Uuid, ::rosetta_uuid::Uuid),
-        >>::Output;
+        )
+    {
+        type Output =
+            <(
+                container_sealing_procedure_templates::namespace_id,
+                container_sealing_procedure_templates::id,
+            ) as ::diesel::expression_methods::EqAll<(
+                ::rosetta_uuid::Uuid,
+                ::rosetta_uuid::Uuid,
+            )>>::Output;
         #[inline]
         fn eq_all(self, key: ContainerSealingProcedureTemplateKey) -> Self::Output {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
         }
     }
-    ///Sets the `sealable_container_model_namespace_id, sealable_container_model_id` columns of a `container_sealing_procedure_templates` row from one key on its builder.
+    /// Sets the `sealable_container_model_namespace_id,
+    /// sealable_container_model_id` columns of a
+    /// `container_sealing_procedure_templates` row from one key on its builder.
     pub trait SetContainerSealingProcedureTemplateSealableContainerModelKey: Sized {
-        ///Sets `sealable_container_model_namespace_id`, `sealable_container_model_id` from `key`.
+        /// Sets `sealable_container_model_namespace_id`,
+        /// `sealable_container_model_id` from `key`.
         fn sealable_container_model_key_ref(
             &mut self,
             key: ::aps_physical_asset_models::VolumetricContainerModelKey,
         ) -> &mut Self;
-        ///Sets `sealable_container_model_namespace_id`, `sealable_container_model_id` from `key`.
+        /// Sets `sealable_container_model_namespace_id`,
+        /// `sealable_container_model_id` from `key`.
         #[inline]
         #[must_use]
         fn sealable_container_model_key(
@@ -882,8 +894,7 @@ pub mod container_sealing_procedure_templates_model {
     where
         T: ::diesel_builders::SetColumn<
                 container_sealing_procedure_templates::sealable_container_model_namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
+            > + ::diesel_builders::SetColumn<
                 container_sealing_procedure_templates::sealable_container_model_id,
             >,
     {
@@ -901,22 +912,28 @@ pub mod container_sealing_procedure_templates_model {
             self
         }
     }
-    ///Checks and sets the `sealable_container_model_namespace_id, sealable_container_model_id` columns of a `container_sealing_procedure_templates` row from one key on its builder.
+    /// Checks and sets the `sealable_container_model_namespace_id,
+    /// sealable_container_model_id` columns of a
+    /// `container_sealing_procedure_templates` row from one key on its builder.
     pub trait TrySetContainerSealingProcedureTemplateSealableContainerModelKey: Sized {
-        ///Checks and sets `sealable_container_model_namespace_id`, `sealable_container_model_id` from `key`.
+        /// Checks and sets `sealable_container_model_namespace_id`,
+        /// `sealable_container_model_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_sealable_container_model_key_ref(
             &mut self,
             key: ::aps_physical_asset_models::VolumetricContainerModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets `sealable_container_model_namespace_id`, `sealable_container_model_id` from `key`.
+        /// Checks and sets `sealable_container_model_namespace_id`,
+        /// `sealable_container_model_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_sealable_container_model_key(
             mut self,
@@ -930,8 +947,7 @@ pub mod container_sealing_procedure_templates_model {
     where
         T: ::diesel_builders::TrySetColumn<
                 container_sealing_procedure_templates::sealable_container_model_namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
+            > + ::diesel_builders::TrySetColumn<
                 container_sealing_procedure_templates::sealable_container_model_id,
             >,
         ::validation_errors::ValidationError: From<
@@ -959,20 +975,21 @@ pub mod container_sealing_procedure_templates_model {
             Ok(self)
         }
     }
-    ///Sets the `sealed_with_model_namespace_id, sealed_with_model_id` columns of a `container_sealing_procedure_templates` row from one key on its builder.
+    /// Sets the `sealed_with_model_namespace_id, sealed_with_model_id` columns
+    /// of a `container_sealing_procedure_templates` row from one key on its
+    /// builder.
     pub trait SetContainerSealingProcedureTemplateSealedWithModelKey: Sized {
-        ///Sets `sealed_with_model_namespace_id`, `sealed_with_model_id` from `key`.
+        /// Sets `sealed_with_model_namespace_id`, `sealed_with_model_id` from
+        /// `key`.
         fn sealed_with_model_key_ref(
             &mut self,
             key: ::aps_procedures::ContainerSealerModelKey,
         ) -> &mut Self;
-        ///Sets `sealed_with_model_namespace_id`, `sealed_with_model_id` from `key`.
+        /// Sets `sealed_with_model_namespace_id`, `sealed_with_model_id` from
+        /// `key`.
         #[inline]
         #[must_use]
-        fn sealed_with_model_key(
-            mut self,
-            key: ::aps_procedures::ContainerSealerModelKey,
-        ) -> Self {
+        fn sealed_with_model_key(mut self, key: ::aps_procedures::ContainerSealerModelKey) -> Self {
             self.sealed_with_model_key_ref(key);
             self
         }
@@ -981,8 +998,7 @@ pub mod container_sealing_procedure_templates_model {
     where
         T: ::diesel_builders::SetColumn<
                 container_sealing_procedure_templates::sealed_with_model_namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
+            > + ::diesel_builders::SetColumn<
                 container_sealing_procedure_templates::sealed_with_model_id,
             >,
     {
@@ -1000,22 +1016,28 @@ pub mod container_sealing_procedure_templates_model {
             self
         }
     }
-    ///Checks and sets the `sealed_with_model_namespace_id, sealed_with_model_id` columns of a `container_sealing_procedure_templates` row from one key on its builder.
+    /// Checks and sets the `sealed_with_model_namespace_id,
+    /// sealed_with_model_id` columns of a
+    /// `container_sealing_procedure_templates` row from one key on its builder.
     pub trait TrySetContainerSealingProcedureTemplateSealedWithModelKey: Sized {
-        ///Checks and sets `sealed_with_model_namespace_id`, `sealed_with_model_id` from `key`.
+        /// Checks and sets `sealed_with_model_namespace_id`,
+        /// `sealed_with_model_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_sealed_with_model_key_ref(
             &mut self,
             key: ::aps_procedures::ContainerSealerModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets `sealed_with_model_namespace_id`, `sealed_with_model_id` from `key`.
+        /// Checks and sets `sealed_with_model_namespace_id`,
+        /// `sealed_with_model_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_sealed_with_model_key(
             mut self,
@@ -1029,8 +1051,7 @@ pub mod container_sealing_procedure_templates_model {
     where
         T: ::diesel_builders::TrySetColumn<
                 container_sealing_procedure_templates::sealed_with_model_namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
+            > + ::diesel_builders::TrySetColumn<
                 container_sealing_procedure_templates::sealed_with_model_id,
             >,
         ::validation_errors::ValidationError: From<
@@ -1058,33 +1079,36 @@ pub mod container_sealing_procedure_templates_model {
             Ok(self)
         }
     }
-    ///Shape of `container_sealing_procedure_templates` the procedure runner renders.
-    pub const CONTAINER_SEALING_PROCEDURE_TEMPLATES_SHAPE: procedure_like::shape::TemplateShape = procedure_like::shape::TemplateShape {
-        table_name: "container_sealing_procedure_templates",
-        setpoints: &[],
-        slots: &[
-            procedure_like::shape::SlotShape {
-                name: "sealable_container",
-                role: procedure_like::shape::SlotRole::Input,
-                model_table_name: "volumetric_container_models",
-                slot_column: "sealable_container_slot_id",
-                model_column: "sealable_container_model_id",
-                placed_into: None,
-                retrieved_from: None,
-            },
-            procedure_like::shape::SlotShape {
-                name: "sealed_with",
-                role: procedure_like::shape::SlotRole::Input,
-                model_table_name: "container_sealer_models",
-                slot_column: "sealed_with_slot_id",
-                model_column: "sealed_with_model_id",
-                placed_into: None,
-                retrieved_from: None,
-            },
-        ],
-    };
+    /// Shape of `container_sealing_procedure_templates` the procedure runner
+    /// renders.
+    pub const CONTAINER_SEALING_PROCEDURE_TEMPLATES_SHAPE: procedure_like::shape::TemplateShape =
+        procedure_like::shape::TemplateShape {
+            table_name: "container_sealing_procedure_templates",
+            setpoints: &[],
+            slots: &[
+                procedure_like::shape::SlotShape {
+                    name: "sealable_container",
+                    role: procedure_like::shape::SlotRole::Input,
+                    model_table_name: "volumetric_container_models",
+                    slot_column: "sealable_container_slot_id",
+                    model_column: "sealable_container_model_id",
+                    placed_into: None,
+                    retrieved_from: None,
+                },
+                procedure_like::shape::SlotShape {
+                    name: "sealed_with",
+                    role: procedure_like::shape::SlotRole::Input,
+                    model_table_name: "container_sealer_models",
+                    slot_column: "sealed_with_slot_id",
+                    model_column: "sealed_with_model_id",
+                    placed_into: None,
+                    retrieved_from: None,
+                },
+            ],
+        };
     ::diesel::allow_tables_to_appear_in_same_query!(
-        container_sealing_procedure_templates, ::aps_procedures::container_sealer_models
+        container_sealing_procedure_templates,
+        ::aps_procedures::container_sealer_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         container_sealing_procedure_templates,
@@ -1095,7 +1119,8 @@ pub mod container_sealing_procedure_templates_model {
         ::aps_procedure_templates::procedure_templates
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        container_sealing_procedure_templates, ::aps_resources::resources
+        container_sealing_procedure_templates,
+        ::aps_resources::resources
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         container_sealing_procedure_templates,
@@ -1104,15 +1129,22 @@ pub mod container_sealing_procedure_templates_model {
 }
 pub use container_sealing_procedure_templates_model::*;
 pub mod container_sealing_procedures_model {
-    #[derive(Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
     #[derive(
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel
+        ::diesel_builders::prelude::TableModel,
     )]
-    ///Recorded execution of a container sealing template.
+    /// Recorded execution of a container sealing template.
     #[table_model(ancestors(aps_resources::resources, aps_procedures::procedures))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
@@ -1151,86 +1183,87 @@ pub mod container_sealing_procedures_model {
             )
         )
     )]
-    #[table_model(
-        default(
-            aps_resources::resources::kind,
-            ::aps_authz_resource_kind::ResourceKind::Ownable
-        )
-    )]
+    #[table_model(default(
+        aps_resources::resources::kind,
+        ::aps_authz_resource_kind::ResourceKind::Ownable
+    ))]
     #[diesel(table_name = container_sealing_procedures)]
     pub struct ContainerSealingProcedure {
-        ///Namespace this row's identifier lives in.
+        /// Namespace this row's identifier lives in.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         namespace_id: ::rosetta_uuid::Uuid,
-        ///Identity shared with the parent procedure.
+        /// Identity shared with the parent procedure.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
-        ///Namespace of `organization_id`.
+        /// Namespace of `organization_id`.
         #[same_as(aps_procedures::procedures::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
-        ///Organization containing the parent resource.
+        /// Organization containing the parent resource.
         #[same_as(aps_procedures::procedures::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `container_sealing_procedure_template_id`.
+        /// Namespace of `container_sealing_procedure_template_id`.
         #[same_as(aps_procedures::procedures::procedure_template_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         container_sealing_procedure_template_namespace_id: ::rosetta_uuid::Uuid,
-        ///Typed template executed by this procedure.
+        /// Typed template executed by this procedure.
         #[same_as(aps_procedures::procedures::procedure_template_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         container_sealing_procedure_template_id: ::rosetta_uuid::Uuid,
-        ///Execution status copied from the parent procedure.
+        /// Execution status copied from the parent procedure.
         #[same_as(aps_procedures::procedures::status_id)]
         #[table_model(database_default)]
         #[infallible]
         status_id: String,
-        ///Archive state inherited from this resource.
+        /// Archive state inherited from this resource.
         #[same_as(aps_procedures::procedures::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
-        ///Archive state of the row named by `container_sealing_procedure_template_id`.
+        /// Archive state of the row named by
+        /// `container_sealing_procedure_template_id`.
         #[table_model(database_default)]
         #[infallible]
         container_sealing_procedure_template_archived: bool,
     }
     impl ::diesel_builders::GetColumn<aps_procedures::procedures::namespace_id>
-    for ContainerSealingProcedure {
+        for ContainerSealingProcedure
+    {
         fn get_column_ref(
             &self,
-        ) -> &<container_sealing_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<container_sealing_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_procedures::procedures::id>
-    for ContainerSealingProcedure {
+    impl ::diesel_builders::GetColumn<aps_procedures::procedures::id> for ContainerSealingProcedure {
         fn get_column_ref(
             &self,
-        ) -> &<container_sealing_procedures::id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<container_sealing_procedures::id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.id
         }
     }
     impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id>
-    for ContainerSealingProcedure {
+        for ContainerSealingProcedure
+    {
         fn get_column_ref(
             &self,
-        ) -> &<container_sealing_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<container_sealing_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::id>
-    for ContainerSealingProcedure {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::id> for ContainerSealingProcedure {
         fn get_column_ref(
             &self,
-        ) -> &<container_sealing_procedures::id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<container_sealing_procedures::id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.id
         }
     }
@@ -1239,12 +1272,14 @@ pub mod container_sealing_procedures_model {
         #[inline]
         #[must_use]
         pub fn key(&self) -> ContainerSealingProcedureKey {
-            ContainerSealingProcedureKey {
-                namespace_id: self.namespace_id,
-                id: self.id,
-            }
+            ContainerSealingProcedureKey { namespace_id: self.namespace_id, id: self.id }
         }
-        ///Returns the key of the `container_sealing_procedure_templates` row that foreign key `container_sealing_procedures (container_sealing_procedure_template_namespace_id, container_sealing_procedure_template_id) REFERENCES container_sealing_procedure_templates (namespace_id, id)` references.
+        /// Returns the key of the `container_sealing_procedure_templates` row
+        /// that foreign key `container_sealing_procedures
+        /// (container_sealing_procedure_template_namespace_id,
+        /// container_sealing_procedure_template_id) REFERENCES
+        /// container_sealing_procedure_templates (namespace_id, id)`
+        /// references.
         #[inline]
         #[must_use]
         pub fn container_sealing_procedure_template_key(
@@ -1256,20 +1291,31 @@ pub mod container_sealing_procedures_model {
             }
         }
     }
-    ///The primary key of a row of `container_sealing_procedures`.
-    #[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    /// The primary key of a row of `container_sealing_procedures`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
     pub struct ContainerSealingProcedureKey {
-        ///The `namespace_id` column of the key.
+        /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
-        ///The `id` column of the key.
+        /// The `id` column of the key.
         pub id: ::rosetta_uuid::Uuid,
     }
-    ///Sets the primary key of a `container_sealing_procedures` row from one key on its builder.
+    /// Sets the primary key of a `container_sealing_procedures` row from one
+    /// key on its builder.
     pub trait SetContainerSealingProcedureKey: Sized {
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         fn key_ref(&mut self, key: ContainerSealingProcedureKey) -> &mut Self;
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         #[inline]
         #[must_use]
         fn key(mut self, key: ContainerSealingProcedureKey) -> Self {
@@ -1289,43 +1335,49 @@ pub mod container_sealing_procedures_model {
     {
         #[inline]
         fn key_ref(&mut self, key: ContainerSealingProcedureKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                container_sealing_procedures::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                container_sealing_procedures::id,
-            >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_procedures::procedures::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_procedures::procedures::id,
-            >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<container_sealing_procedures::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<container_sealing_procedures::id>::set_column(
+                self, key.id,
+            );
+            ::diesel_builders::SetColumn::<::aps_procedures::procedures::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_procedures::procedures::id>::set_column(
+                self, key.id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
+                self, key.id,
+            );
             self
         }
     }
-    ///Checks and sets the primary key of a `container_sealing_procedures` row from one key on its builder.
+    /// Checks and sets the primary key of a `container_sealing_procedures` row
+    /// from one key on its builder.
     pub trait TrySetContainerSealingProcedureKey: Sized {
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_key_ref(
             &mut self,
             key: ContainerSealingProcedureKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_key(
             mut self,
@@ -1344,36 +1396,30 @@ pub mod container_sealing_procedures_model {
             + ::diesel_builders::TrySetColumn<::aps_procedures::procedures::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                container_sealing_procedures::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                container_sealing_procedures::id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_procedures::procedures::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_procedures::procedures::id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    container_sealing_procedures::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<container_sealing_procedures::id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_procedures::procedures::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_procedures::procedures::id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::resources::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
     {
         #[inline]
         fn try_key_ref(
@@ -1383,44 +1429,39 @@ pub mod container_sealing_procedures_model {
             ::diesel_builders::TrySetColumn::<
                 container_sealing_procedures::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                container_sealing_procedures::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<container_sealing_procedures::id>::try_set_column(
+                self, key.id,
+            )?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_procedures::procedures::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_procedures::procedures::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_procedures::procedures::id>::try_set_column(
+                self, key.id,
+            )?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::resources::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
+                self, key.id,
+            )?;
             Ok(self)
         }
     }
     impl From<ContainerSealingProcedureKey> for ::aps_procedures::ProcedureKey {
         #[inline]
         fn from(key: ContainerSealingProcedureKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl From<ContainerSealingProcedureKey> for ::aps_resources::ResourceKey {
         #[inline]
         fn from(key: ContainerSealingProcedureKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl ::diesel::expression_methods::EqAll<ContainerSealingProcedureKey>
-    for (container_sealing_procedures::namespace_id, container_sealing_procedures::id) {
+        for (container_sealing_procedures::namespace_id, container_sealing_procedures::id)
+    {
         type Output = <(
             container_sealing_procedures::namespace_id,
             container_sealing_procedures::id,
@@ -1432,14 +1473,18 @@ pub mod container_sealing_procedures_model {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
         }
     }
-    ///Sets the `container_sealing_procedure_template_namespace_id, container_sealing_procedure_template_id` columns of a `container_sealing_procedures` row from one key on its builder.
+    /// Sets the `container_sealing_procedure_template_namespace_id,
+    /// container_sealing_procedure_template_id` columns of a
+    /// `container_sealing_procedures` row from one key on its builder.
     pub trait SetContainerSealingProcedureContainerSealingProcedureTemplateKey: Sized {
-        ///Sets `container_sealing_procedure_template_namespace_id`, `container_sealing_procedure_template_id` from `key`.
+        /// Sets `container_sealing_procedure_template_namespace_id`,
+        /// `container_sealing_procedure_template_id` from `key`.
         fn container_sealing_procedure_template_key_ref(
             &mut self,
             key: ::aps_procedures::ContainerSealingProcedureTemplateKey,
         ) -> &mut Self;
-        ///Sets `container_sealing_procedure_template_namespace_id`, `container_sealing_procedure_template_id` from `key`.
+        /// Sets `container_sealing_procedure_template_namespace_id`,
+        /// `container_sealing_procedure_template_id` from `key`.
         #[inline]
         #[must_use]
         fn container_sealing_procedure_template_key(
@@ -1454,8 +1499,7 @@ pub mod container_sealing_procedures_model {
     where
         T: ::diesel_builders::SetColumn<
                 container_sealing_procedures::container_sealing_procedure_template_namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
+            > + ::diesel_builders::SetColumn<
                 container_sealing_procedures::container_sealing_procedure_template_id,
             >,
     {
@@ -1473,22 +1517,28 @@ pub mod container_sealing_procedures_model {
             self
         }
     }
-    ///Checks and sets the `container_sealing_procedure_template_namespace_id, container_sealing_procedure_template_id` columns of a `container_sealing_procedures` row from one key on its builder.
+    /// Checks and sets the `container_sealing_procedure_template_namespace_id,
+    /// container_sealing_procedure_template_id` columns of a
+    /// `container_sealing_procedures` row from one key on its builder.
     pub trait TrySetContainerSealingProcedureContainerSealingProcedureTemplateKey: Sized {
-        ///Checks and sets `container_sealing_procedure_template_namespace_id`, `container_sealing_procedure_template_id` from `key`.
+        /// Checks and sets `container_sealing_procedure_template_namespace_id`,
+        /// `container_sealing_procedure_template_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_container_sealing_procedure_template_key_ref(
             &mut self,
             key: ::aps_procedures::ContainerSealingProcedureTemplateKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets `container_sealing_procedure_template_namespace_id`, `container_sealing_procedure_template_id` from `key`.
+        /// Checks and sets `container_sealing_procedure_template_namespace_id`,
+        /// `container_sealing_procedure_template_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_container_sealing_procedure_template_key(
             mut self,
@@ -1502,8 +1552,7 @@ pub mod container_sealing_procedures_model {
     where
         T: ::diesel_builders::TrySetColumn<
                 container_sealing_procedures::container_sealing_procedure_template_namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
+            > + ::diesel_builders::TrySetColumn<
                 container_sealing_procedures::container_sealing_procedure_template_id,
             >,
         ::validation_errors::ValidationError: From<
@@ -1534,37 +1583,48 @@ pub mod container_sealing_procedures_model {
     impl procedure_like::ProcedureTableLike for container_sealing_procedures::table {
         type ProcedureTemplateTable = aps_procedures::container_sealing_procedure_templates::table;
     }
-    ///Shape of `container_sealing_procedures` the procedure runner renders.
-    pub const CONTAINER_SEALING_PROCEDURES_SHAPE: procedure_like::shape::ProcedureShape = procedure_like::shape::ProcedureShape {
-        table_name: "container_sealing_procedures",
-        template_table_name: "container_sealing_procedure_templates",
-        measurements: &[],
-    };
+    /// Shape of `container_sealing_procedures` the procedure runner renders.
+    pub const CONTAINER_SEALING_PROCEDURES_SHAPE: procedure_like::shape::ProcedureShape =
+        procedure_like::shape::ProcedureShape {
+            table_name: "container_sealing_procedures",
+            template_table_name: "container_sealing_procedure_templates",
+            measurements: &[],
+        };
     ::diesel::allow_tables_to_appear_in_same_query!(
         container_sealing_procedures,
         ::aps_procedures::container_sealing_procedure_templates
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        container_sealing_procedures, ::aps_procedures::procedures
+        container_sealing_procedures,
+        ::aps_procedures::procedures
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        container_sealing_procedures, ::aps_resources::resources
+        container_sealing_procedures,
+        ::aps_resources::resources
     );
 }
 pub use container_sealing_procedures_model::*;
 pub mod disposal_procedure_templates_model {
-    #[derive(Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
     #[derive(
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel
+        ::diesel_builders::prelude::TableModel,
     )]
-    ///Typed slots and parameters for disposal.
-    #[table_model(
-        ancestors(aps_resources::resources, aps_procedure_templates::procedure_templates)
-    )]
+    /// Typed slots and parameters for disposal.
+    #[table_model(ancestors(
+        aps_resources::resources,
+        aps_procedure_templates::procedure_templates
+    ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
@@ -1625,97 +1685,97 @@ pub mod disposal_procedure_templates_model {
             )
         )
     )]
-    #[table_model(
-        default(
-            aps_resources::resources::kind,
-            ::aps_authz_resource_kind::ResourceKind::Ownable
-        )
-    )]
+    #[table_model(default(
+        aps_resources::resources::kind,
+        ::aps_authz_resource_kind::ResourceKind::Ownable
+    ))]
     #[diesel(table_name = disposal_procedure_templates)]
     pub struct DisposalProcedureTemplate {
-        ///Namespace this row's identifier lives in.
+        /// Namespace this row's identifier lives in.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         namespace_id: ::rosetta_uuid::Uuid,
-        ///Identity shared with the parent template.
+        /// Identity shared with the parent template.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
-        ///Namespace of `organization_id`.
-        #[same_as(
-            aps_procedure_templates::procedure_templates::organization_namespace_id
-        )]
+        /// Namespace of `organization_id`.
+        #[same_as(aps_procedure_templates::procedure_templates::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
-        ///Organization containing the parent resource.
+        /// Organization containing the parent resource.
         #[same_as(aps_procedure_templates::procedure_templates::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `disposed_asset_slot_id`.
+        /// Namespace of `disposed_asset_slot_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         disposed_asset_slot_namespace_id: ::rosetta_uuid::Uuid,
-        ///Slot declaring the `disposed_asset` assets.
+        /// Slot declaring the `disposed_asset` assets.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         disposed_asset_slot_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `disposed_asset_model_id`.
+        /// Namespace of `disposed_asset_model_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         disposed_asset_model_namespace_id: ::rosetta_uuid::Uuid,
-        ///Admissible model for the `disposed_asset` slot.
+        /// Admissible model for the `disposed_asset` slot.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         disposed_asset_model_id: ::rosetta_uuid::Uuid,
-        ///Required role of the `disposed_asset` slot.
+        /// Required role of the `disposed_asset` slot.
         #[table_model(generated)]
         disposed_asset_slot_role_id: String,
-        ///Archive state inherited from this resource.
+        /// Archive state inherited from this resource.
         #[same_as(aps_procedure_templates::procedure_templates::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
-        ///Archive state of the row named by `disposed_asset_model_id`.
+        /// Archive state of the row named by `disposed_asset_model_id`.
         #[table_model(database_default)]
         #[infallible]
         disposed_asset_model_archived: bool,
     }
     ::diesel_builders::prelude::unique_index!(
-        disposal_procedure_templates::namespace_id, disposal_procedure_templates::id,
+        disposal_procedure_templates::namespace_id,
+        disposal_procedure_templates::id,
         disposal_procedure_templates::archived
     );
-    impl ::diesel_builders::GetColumn<
-        aps_procedure_templates::procedure_templates::namespace_id,
-    > for DisposalProcedureTemplate {
+    impl ::diesel_builders::GetColumn<aps_procedure_templates::procedure_templates::namespace_id>
+        for DisposalProcedureTemplate
+    {
         fn get_column_ref(
             &self,
-        ) -> &<disposal_procedure_templates::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<disposal_procedure_templates::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
             &self.namespace_id
         }
     }
     impl ::diesel_builders::GetColumn<aps_procedure_templates::procedure_templates::id>
-    for DisposalProcedureTemplate {
+        for DisposalProcedureTemplate
+    {
         fn get_column_ref(
             &self,
-        ) -> &<disposal_procedure_templates::id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<disposal_procedure_templates::id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.id
         }
     }
     impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id>
-    for DisposalProcedureTemplate {
+        for DisposalProcedureTemplate
+    {
         fn get_column_ref(
             &self,
-        ) -> &<disposal_procedure_templates::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<disposal_procedure_templates::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::id>
-    for DisposalProcedureTemplate {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::id> for DisposalProcedureTemplate {
         fn get_column_ref(
             &self,
-        ) -> &<disposal_procedure_templates::id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<disposal_procedure_templates::id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.id
         }
     }
@@ -1724,12 +1784,12 @@ pub mod disposal_procedure_templates_model {
         #[inline]
         #[must_use]
         pub fn key(&self) -> DisposalProcedureTemplateKey {
-            DisposalProcedureTemplateKey {
-                namespace_id: self.namespace_id,
-                id: self.id,
-            }
+            DisposalProcedureTemplateKey { namespace_id: self.namespace_id, id: self.id }
         }
-        ///Returns the key of the `physical_asset_models` row that foreign key `disposal_procedure_templates (disposed_asset_model_namespace_id, disposed_asset_model_id) REFERENCES physical_asset_models (namespace_id, id)` references.
+        /// Returns the key of the `physical_asset_models` row that foreign key
+        /// `disposal_procedure_templates (disposed_asset_model_namespace_id,
+        /// disposed_asset_model_id) REFERENCES physical_asset_models
+        /// (namespace_id, id)` references.
         #[inline]
         #[must_use]
         pub fn disposed_asset_model_key(
@@ -1741,20 +1801,31 @@ pub mod disposal_procedure_templates_model {
             }
         }
     }
-    ///The primary key of a row of `disposal_procedure_templates`.
-    #[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    /// The primary key of a row of `disposal_procedure_templates`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
     pub struct DisposalProcedureTemplateKey {
-        ///The `namespace_id` column of the key.
+        /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
-        ///The `id` column of the key.
+        /// The `id` column of the key.
         pub id: ::rosetta_uuid::Uuid,
     }
-    ///Sets the primary key of a `disposal_procedure_templates` row from one key on its builder.
+    /// Sets the primary key of a `disposal_procedure_templates` row from one
+    /// key on its builder.
     pub trait SetDisposalProcedureTemplateKey: Sized {
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         fn key_ref(&mut self, key: DisposalProcedureTemplateKey) -> &mut Self;
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         #[inline]
         #[must_use]
         fn key(mut self, key: DisposalProcedureTemplateKey) -> Self {
@@ -1769,51 +1840,54 @@ pub mod disposal_procedure_templates_model {
             + ::diesel_builders::SetColumn<disposal_procedure_templates::id>
             + ::diesel_builders::SetColumn<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
-                ::aps_procedure_templates::procedure_templates::id,
-            > + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
+            > + ::diesel_builders::SetColumn<::aps_procedure_templates::procedure_templates::id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
         #[inline]
         fn key_ref(&mut self, key: DisposalProcedureTemplateKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                disposal_procedure_templates::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                disposal_procedure_templates::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<disposal_procedure_templates::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<disposal_procedure_templates::id>::set_column(
+                self, key.id,
+            );
             ::diesel_builders::SetColumn::<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
             >::set_column(self, key.namespace_id);
             ::diesel_builders::SetColumn::<
                 ::aps_procedure_templates::procedure_templates::id,
             >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
+                self, key.id,
+            );
             self
         }
     }
-    ///Checks and sets the primary key of a `disposal_procedure_templates` row from one key on its builder.
+    /// Checks and sets the primary key of a `disposal_procedure_templates` row
+    /// from one key on its builder.
     pub trait TrySetDisposalProcedureTemplateKey: Sized {
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_key_ref(
             &mut self,
             key: DisposalProcedureTemplateKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_key(
             mut self,
@@ -1830,21 +1904,17 @@ pub mod disposal_procedure_templates_model {
             + ::diesel_builders::TrySetColumn<disposal_procedure_templates::id>
             + ::diesel_builders::TrySetColumn<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
-                ::aps_procedure_templates::procedure_templates::id,
-            > + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
+            > + ::diesel_builders::TrySetColumn<::aps_procedure_templates::procedure_templates::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                disposal_procedure_templates::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                disposal_procedure_templates::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    disposal_procedure_templates::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<disposal_procedure_templates::id>>::Error>,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
@@ -1855,16 +1925,14 @@ pub mod disposal_procedure_templates_model {
                 ::aps_procedure_templates::procedure_templates::id,
             >>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::resources::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
     {
         #[inline]
         fn try_key_ref(
@@ -1874,9 +1942,9 @@ pub mod disposal_procedure_templates_model {
             ::diesel_builders::TrySetColumn::<
                 disposal_procedure_templates::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                disposal_procedure_templates::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<disposal_procedure_templates::id>::try_set_column(
+                self, key.id,
+            )?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
@@ -1886,33 +1954,27 @@ pub mod disposal_procedure_templates_model {
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::resources::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
+                self, key.id,
+            )?;
             Ok(self)
         }
     }
-    impl From<DisposalProcedureTemplateKey>
-    for ::aps_procedure_templates::ProcedureTemplateKey {
+    impl From<DisposalProcedureTemplateKey> for ::aps_procedure_templates::ProcedureTemplateKey {
         #[inline]
         fn from(key: DisposalProcedureTemplateKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl From<DisposalProcedureTemplateKey> for ::aps_resources::ResourceKey {
         #[inline]
         fn from(key: DisposalProcedureTemplateKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl ::diesel::expression_methods::EqAll<DisposalProcedureTemplateKey>
-    for (disposal_procedure_templates::namespace_id, disposal_procedure_templates::id) {
+        for (disposal_procedure_templates::namespace_id, disposal_procedure_templates::id)
+    {
         type Output = <(
             disposal_procedure_templates::namespace_id,
             disposal_procedure_templates::id,
@@ -1924,14 +1986,18 @@ pub mod disposal_procedure_templates_model {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
         }
     }
-    ///Sets the `disposed_asset_model_namespace_id, disposed_asset_model_id` columns of a `disposal_procedure_templates` row from one key on its builder.
+    /// Sets the `disposed_asset_model_namespace_id, disposed_asset_model_id`
+    /// columns of a `disposal_procedure_templates` row from one key on its
+    /// builder.
     pub trait SetDisposalProcedureTemplateDisposedAssetModelKey: Sized {
-        ///Sets `disposed_asset_model_namespace_id`, `disposed_asset_model_id` from `key`.
+        /// Sets `disposed_asset_model_namespace_id`, `disposed_asset_model_id`
+        /// from `key`.
         fn disposed_asset_model_key_ref(
             &mut self,
             key: ::aps_physical_asset_models::PhysicalAssetModelKey,
         ) -> &mut Self;
-        ///Sets `disposed_asset_model_namespace_id`, `disposed_asset_model_id` from `key`.
+        /// Sets `disposed_asset_model_namespace_id`, `disposed_asset_model_id`
+        /// from `key`.
         #[inline]
         #[must_use]
         fn disposed_asset_model_key(
@@ -1946,10 +2012,7 @@ pub mod disposal_procedure_templates_model {
     where
         T: ::diesel_builders::SetColumn<
                 disposal_procedure_templates::disposed_asset_model_namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
-                disposal_procedure_templates::disposed_asset_model_id,
-            >,
+            > + ::diesel_builders::SetColumn<disposal_procedure_templates::disposed_asset_model_id>,
     {
         #[inline]
         fn disposed_asset_model_key_ref(
@@ -1965,22 +2028,28 @@ pub mod disposal_procedure_templates_model {
             self
         }
     }
-    ///Checks and sets the `disposed_asset_model_namespace_id, disposed_asset_model_id` columns of a `disposal_procedure_templates` row from one key on its builder.
+    /// Checks and sets the `disposed_asset_model_namespace_id,
+    /// disposed_asset_model_id` columns of a `disposal_procedure_templates` row
+    /// from one key on its builder.
     pub trait TrySetDisposalProcedureTemplateDisposedAssetModelKey: Sized {
-        ///Checks and sets `disposed_asset_model_namespace_id`, `disposed_asset_model_id` from `key`.
+        /// Checks and sets `disposed_asset_model_namespace_id`,
+        /// `disposed_asset_model_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_disposed_asset_model_key_ref(
             &mut self,
             key: ::aps_physical_asset_models::PhysicalAssetModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets `disposed_asset_model_namespace_id`, `disposed_asset_model_id` from `key`.
+        /// Checks and sets `disposed_asset_model_namespace_id`,
+        /// `disposed_asset_model_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_disposed_asset_model_key(
             mut self,
@@ -1994,10 +2063,7 @@ pub mod disposal_procedure_templates_model {
     where
         T: ::diesel_builders::TrySetColumn<
                 disposal_procedure_templates::disposed_asset_model_namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
-                disposal_procedure_templates::disposed_asset_model_id,
-            >,
+            > + ::diesel_builders::TrySetColumn<disposal_procedure_templates::disposed_asset_model_id>,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 disposal_procedure_templates::disposed_asset_model_namespace_id,
@@ -2023,12 +2089,12 @@ pub mod disposal_procedure_templates_model {
             Ok(self)
         }
     }
-    ///Shape of `disposal_procedure_templates` the procedure runner renders.
-    pub const DISPOSAL_PROCEDURE_TEMPLATES_SHAPE: procedure_like::shape::TemplateShape = procedure_like::shape::TemplateShape {
-        table_name: "disposal_procedure_templates",
-        setpoints: &[],
-        slots: &[
-            procedure_like::shape::SlotShape {
+    /// Shape of `disposal_procedure_templates` the procedure runner renders.
+    pub const DISPOSAL_PROCEDURE_TEMPLATES_SHAPE: procedure_like::shape::TemplateShape =
+        procedure_like::shape::TemplateShape {
+            table_name: "disposal_procedure_templates",
+            setpoints: &[],
+            slots: &[procedure_like::shape::SlotShape {
                 name: "disposed_asset",
                 role: procedure_like::shape::SlotRole::Consumed,
                 model_table_name: "physical_asset_models",
@@ -2036,33 +2102,43 @@ pub mod disposal_procedure_templates_model {
                 model_column: "disposed_asset_model_id",
                 placed_into: None,
                 retrieved_from: None,
-            },
-        ],
-    };
+            }],
+        };
     ::diesel::allow_tables_to_appear_in_same_query!(
-        disposal_procedure_templates, ::aps_physical_asset_models::physical_asset_models
+        disposal_procedure_templates,
+        ::aps_physical_asset_models::physical_asset_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        disposal_procedure_templates, ::aps_procedure_templates::procedure_template_slots
+        disposal_procedure_templates,
+        ::aps_procedure_templates::procedure_template_slots
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        disposal_procedure_templates, ::aps_procedure_templates::procedure_templates
+        disposal_procedure_templates,
+        ::aps_procedure_templates::procedure_templates
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        disposal_procedure_templates, ::aps_resources::resources
+        disposal_procedure_templates,
+        ::aps_resources::resources
     );
 }
 pub use disposal_procedure_templates_model::*;
 pub mod disposal_procedures_model {
-    #[derive(Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
     #[derive(
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel
+        ::diesel_builders::prelude::TableModel,
     )]
-    ///Recorded execution of a disposal template.
+    /// Recorded execution of a disposal template.
     #[table_model(ancestors(aps_resources::resources, aps_procedures::procedures))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
@@ -2098,83 +2174,79 @@ pub mod disposal_procedures_model {
             )
         )
     )]
-    #[table_model(
-        default(
-            aps_resources::resources::kind,
-            ::aps_authz_resource_kind::ResourceKind::Ownable
-        )
-    )]
+    #[table_model(default(
+        aps_resources::resources::kind,
+        ::aps_authz_resource_kind::ResourceKind::Ownable
+    ))]
     #[diesel(table_name = disposal_procedures)]
     pub struct DisposalProcedure {
-        ///Namespace this row's identifier lives in.
+        /// Namespace this row's identifier lives in.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         namespace_id: ::rosetta_uuid::Uuid,
-        ///Identity shared with the parent procedure.
+        /// Identity shared with the parent procedure.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
-        ///Namespace of `organization_id`.
+        /// Namespace of `organization_id`.
         #[same_as(aps_procedures::procedures::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
-        ///Organization containing the parent resource.
+        /// Organization containing the parent resource.
         #[same_as(aps_procedures::procedures::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `disposal_procedure_template_id`.
+        /// Namespace of `disposal_procedure_template_id`.
         #[same_as(aps_procedures::procedures::procedure_template_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         disposal_procedure_template_namespace_id: ::rosetta_uuid::Uuid,
-        ///Typed template executed by this procedure.
+        /// Typed template executed by this procedure.
         #[same_as(aps_procedures::procedures::procedure_template_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         disposal_procedure_template_id: ::rosetta_uuid::Uuid,
-        ///Execution status copied from the parent procedure.
+        /// Execution status copied from the parent procedure.
         #[same_as(aps_procedures::procedures::status_id)]
         #[table_model(database_default)]
         #[infallible]
         status_id: String,
-        ///Archive state inherited from this resource.
+        /// Archive state inherited from this resource.
         #[same_as(aps_procedures::procedures::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
-        ///Archive state of the row named by `disposal_procedure_template_id`.
+        /// Archive state of the row named by `disposal_procedure_template_id`.
         #[table_model(database_default)]
         #[infallible]
         disposal_procedure_template_archived: bool,
     }
-    impl ::diesel_builders::GetColumn<aps_procedures::procedures::namespace_id>
-    for DisposalProcedure {
+    impl ::diesel_builders::GetColumn<aps_procedures::procedures::namespace_id> for DisposalProcedure {
         fn get_column_ref(
             &self,
-        ) -> &<disposal_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<disposal_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_procedures::procedures::id>
-    for DisposalProcedure {
+    impl ::diesel_builders::GetColumn<aps_procedures::procedures::id> for DisposalProcedure {
         fn get_column_ref(
             &self,
         ) -> &<disposal_procedures::id as ::diesel_builders::ColumnTyped>::ColumnType {
             &self.id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id>
-    for DisposalProcedure {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id> for DisposalProcedure {
         fn get_column_ref(
             &self,
-        ) -> &<disposal_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<disposal_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::id>
-    for DisposalProcedure {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::id> for DisposalProcedure {
         fn get_column_ref(
             &self,
         ) -> &<disposal_procedures::id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -2186,12 +2258,13 @@ pub mod disposal_procedures_model {
         #[inline]
         #[must_use]
         pub fn key(&self) -> DisposalProcedureKey {
-            DisposalProcedureKey {
-                namespace_id: self.namespace_id,
-                id: self.id,
-            }
+            DisposalProcedureKey { namespace_id: self.namespace_id, id: self.id }
         }
-        ///Returns the key of the `disposal_procedure_templates` row that foreign key `disposal_procedures (disposal_procedure_template_namespace_id, disposal_procedure_template_id) REFERENCES disposal_procedure_templates (namespace_id, id)` references.
+        /// Returns the key of the `disposal_procedure_templates` row that
+        /// foreign key `disposal_procedures
+        /// (disposal_procedure_template_namespace_id,
+        /// disposal_procedure_template_id) REFERENCES
+        /// disposal_procedure_templates (namespace_id, id)` references.
         #[inline]
         #[must_use]
         pub fn disposal_procedure_template_key(
@@ -2203,20 +2276,31 @@ pub mod disposal_procedures_model {
             }
         }
     }
-    ///The primary key of a row of `disposal_procedures`.
-    #[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    /// The primary key of a row of `disposal_procedures`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
     pub struct DisposalProcedureKey {
-        ///The `namespace_id` column of the key.
+        /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
-        ///The `id` column of the key.
+        /// The `id` column of the key.
         pub id: ::rosetta_uuid::Uuid,
     }
-    ///Sets the primary key of a `disposal_procedures` row from one key on its builder.
+    /// Sets the primary key of a `disposal_procedures` row from one key on its
+    /// builder.
     pub trait SetDisposalProcedureKey: Sized {
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         fn key_ref(&mut self, key: DisposalProcedureKey) -> &mut Self;
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         #[inline]
         #[must_use]
         fn key(mut self, key: DisposalProcedureKey) -> Self {
@@ -2236,43 +2320,47 @@ pub mod disposal_procedures_model {
     {
         #[inline]
         fn key_ref(&mut self, key: DisposalProcedureKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                disposal_procedures::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                disposal_procedures::id,
-            >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_procedures::procedures::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_procedures::procedures::id,
-            >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<disposal_procedures::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<disposal_procedures::id>::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_procedures::procedures::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_procedures::procedures::id>::set_column(
+                self, key.id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
+                self, key.id,
+            );
             self
         }
     }
-    ///Checks and sets the primary key of a `disposal_procedures` row from one key on its builder.
+    /// Checks and sets the primary key of a `disposal_procedures` row from one
+    /// key on its builder.
     pub trait TrySetDisposalProcedureKey: Sized {
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_key_ref(
             &mut self,
             key: DisposalProcedureKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_key(
             mut self,
@@ -2292,80 +2380,69 @@ pub mod disposal_procedures_model {
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                disposal_procedures::namespace_id,
-            >>::Error,
+            <T as ::diesel_builders::ValidateColumn<disposal_procedures::namespace_id>>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<disposal_procedures::id>>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_procedures::procedures::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_procedures::procedures::id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<disposal_procedures::id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_procedures::procedures::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_procedures::procedures::id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::resources::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
     {
         #[inline]
         fn try_key_ref(
             &mut self,
             key: DisposalProcedureKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                disposal_procedures::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                disposal_procedures::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<disposal_procedures::namespace_id>::try_set_column(
+                self,
+                key.namespace_id,
+            )?;
+            ::diesel_builders::TrySetColumn::<disposal_procedures::id>::try_set_column(
+                self, key.id,
+            )?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_procedures::procedures::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_procedures::procedures::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_procedures::procedures::id>::try_set_column(
+                self, key.id,
+            )?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::resources::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
+                self, key.id,
+            )?;
             Ok(self)
         }
     }
     impl From<DisposalProcedureKey> for ::aps_procedures::ProcedureKey {
         #[inline]
         fn from(key: DisposalProcedureKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl From<DisposalProcedureKey> for ::aps_resources::ResourceKey {
         #[inline]
         fn from(key: DisposalProcedureKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl ::diesel::expression_methods::EqAll<DisposalProcedureKey>
-    for (disposal_procedures::namespace_id, disposal_procedures::id) {
+        for (disposal_procedures::namespace_id, disposal_procedures::id)
+    {
         type Output = <(
             disposal_procedures::namespace_id,
             disposal_procedures::id,
@@ -2377,14 +2454,18 @@ pub mod disposal_procedures_model {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
         }
     }
-    ///Sets the `disposal_procedure_template_namespace_id, disposal_procedure_template_id` columns of a `disposal_procedures` row from one key on its builder.
+    /// Sets the `disposal_procedure_template_namespace_id,
+    /// disposal_procedure_template_id` columns of a `disposal_procedures` row
+    /// from one key on its builder.
     pub trait SetDisposalProcedureDisposalProcedureTemplateKey: Sized {
-        ///Sets `disposal_procedure_template_namespace_id`, `disposal_procedure_template_id` from `key`.
+        /// Sets `disposal_procedure_template_namespace_id`,
+        /// `disposal_procedure_template_id` from `key`.
         fn disposal_procedure_template_key_ref(
             &mut self,
             key: ::aps_procedures::DisposalProcedureTemplateKey,
         ) -> &mut Self;
-        ///Sets `disposal_procedure_template_namespace_id`, `disposal_procedure_template_id` from `key`.
+        /// Sets `disposal_procedure_template_namespace_id`,
+        /// `disposal_procedure_template_id` from `key`.
         #[inline]
         #[must_use]
         fn disposal_procedure_template_key(
@@ -2399,10 +2480,7 @@ pub mod disposal_procedures_model {
     where
         T: ::diesel_builders::SetColumn<
                 disposal_procedures::disposal_procedure_template_namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
-                disposal_procedures::disposal_procedure_template_id,
-            >,
+            > + ::diesel_builders::SetColumn<disposal_procedures::disposal_procedure_template_id>,
     {
         #[inline]
         fn disposal_procedure_template_key_ref(
@@ -2418,22 +2496,28 @@ pub mod disposal_procedures_model {
             self
         }
     }
-    ///Checks and sets the `disposal_procedure_template_namespace_id, disposal_procedure_template_id` columns of a `disposal_procedures` row from one key on its builder.
+    /// Checks and sets the `disposal_procedure_template_namespace_id,
+    /// disposal_procedure_template_id` columns of a `disposal_procedures` row
+    /// from one key on its builder.
     pub trait TrySetDisposalProcedureDisposalProcedureTemplateKey: Sized {
-        ///Checks and sets `disposal_procedure_template_namespace_id`, `disposal_procedure_template_id` from `key`.
+        /// Checks and sets `disposal_procedure_template_namespace_id`,
+        /// `disposal_procedure_template_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_disposal_procedure_template_key_ref(
             &mut self,
             key: ::aps_procedures::DisposalProcedureTemplateKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets `disposal_procedure_template_namespace_id`, `disposal_procedure_template_id` from `key`.
+        /// Checks and sets `disposal_procedure_template_namespace_id`,
+        /// `disposal_procedure_template_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_disposal_procedure_template_key(
             mut self,
@@ -2447,10 +2531,7 @@ pub mod disposal_procedures_model {
     where
         T: ::diesel_builders::TrySetColumn<
                 disposal_procedures::disposal_procedure_template_namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
-                disposal_procedures::disposal_procedure_template_id,
-            >,
+            > + ::diesel_builders::TrySetColumn<disposal_procedures::disposal_procedure_template_id>,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 disposal_procedures::disposal_procedure_template_namespace_id,
@@ -2479,40 +2560,50 @@ pub mod disposal_procedures_model {
     impl procedure_like::ProcedureTableLike for disposal_procedures::table {
         type ProcedureTemplateTable = aps_procedures::disposal_procedure_templates::table;
     }
-    ///Shape of `disposal_procedures` the procedure runner renders.
-    pub const DISPOSAL_PROCEDURES_SHAPE: procedure_like::shape::ProcedureShape = procedure_like::shape::ProcedureShape {
-        table_name: "disposal_procedures",
-        template_table_name: "disposal_procedure_templates",
-        measurements: &[],
-    };
+    /// Shape of `disposal_procedures` the procedure runner renders.
+    pub const DISPOSAL_PROCEDURES_SHAPE: procedure_like::shape::ProcedureShape =
+        procedure_like::shape::ProcedureShape {
+            table_name: "disposal_procedures",
+            template_table_name: "disposal_procedure_templates",
+            measurements: &[],
+        };
     ::diesel::allow_tables_to_appear_in_same_query!(
-        disposal_procedures, ::aps_procedures::disposal_procedure_templates
+        disposal_procedures,
+        ::aps_procedures::disposal_procedure_templates
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        disposal_procedures, ::aps_procedures::procedures
+        disposal_procedures,
+        ::aps_procedures::procedures
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        disposal_procedures, ::aps_resources::resources
+        disposal_procedures,
+        ::aps_resources::resources
     );
 }
 pub use disposal_procedures_model::*;
 pub mod freeze_dryer_models_model {
-    #[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
     #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel
+        ::diesel_builders::prelude::TableModel,
     )]
-    ///Catalog of freeze dryer model definitions.
-    #[table_model(
-        ancestors(
-            aps_resources::resources,
-            aps_resources::asset_models,
-            aps_physical_asset_models::physical_asset_models
-        )
-    )]
+    /// Catalog of freeze dryer model definitions.
+    #[table_model(ancestors(
+        aps_resources::resources,
+        aps_resources::asset_models,
+        aps_physical_asset_models::physical_asset_models
+    ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
@@ -2524,88 +2615,85 @@ pub mod freeze_dryer_models_model {
             )
         )
     )]
-    #[table_model(
-        default(
-            aps_resources::resources::kind,
-            ::aps_authz_resource_kind::ResourceKind::Ownable
-        )
-    )]
+    #[table_model(default(
+        aps_resources::resources::kind,
+        ::aps_authz_resource_kind::ResourceKind::Ownable
+    ))]
     #[diesel(table_name = freeze_dryer_models)]
     pub struct FreezeDryerModel {
-        ///Namespace this row's identifier lives in.
+        /// Namespace this row's identifier lives in.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         namespace_id: ::rosetta_uuid::Uuid,
-        ///Stable model identifier inherited from physical_asset_models.
+        /// Stable model identifier inherited from physical_asset_models.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
-        ///Namespace of `organization_id`.
-        #[same_as(
-            aps_physical_asset_models::physical_asset_models::organization_namespace_id
-        )]
+        /// Namespace of `organization_id`.
+        #[same_as(aps_physical_asset_models::physical_asset_models::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
-        ///Organization containing this resource.
+        /// Organization containing this resource.
         #[same_as(aps_physical_asset_models::physical_asset_models::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
-        ///Archive state inherited from this resource.
+        /// Archive state inherited from this resource.
         #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
     ::diesel_builders::prelude::unique_index!(
-        freeze_dryer_models::namespace_id, freeze_dryer_models::id,
+        freeze_dryer_models::namespace_id,
+        freeze_dryer_models::id,
         freeze_dryer_models::archived
     );
-    impl ::diesel_builders::GetColumn<aps_resources::asset_models::namespace_id>
-    for FreezeDryerModel {
+    impl ::diesel_builders::GetColumn<aps_resources::asset_models::namespace_id> for FreezeDryerModel {
         fn get_column_ref(
             &self,
-        ) -> &<freeze_dryer_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<freeze_dryer_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_resources::asset_models::id>
-    for FreezeDryerModel {
+    impl ::diesel_builders::GetColumn<aps_resources::asset_models::id> for FreezeDryerModel {
         fn get_column_ref(
             &self,
         ) -> &<freeze_dryer_models::id as ::diesel_builders::ColumnTyped>::ColumnType {
             &self.id
         }
     }
-    impl ::diesel_builders::GetColumn<
-        aps_physical_asset_models::physical_asset_models::namespace_id,
-    > for FreezeDryerModel {
+    impl
+        ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::namespace_id>
+        for FreezeDryerModel
+    {
         fn get_column_ref(
             &self,
-        ) -> &<freeze_dryer_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<freeze_dryer_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<
-        aps_physical_asset_models::physical_asset_models::id,
-    > for FreezeDryerModel {
+    impl ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::id>
+        for FreezeDryerModel
+    {
         fn get_column_ref(
             &self,
         ) -> &<freeze_dryer_models::id as ::diesel_builders::ColumnTyped>::ColumnType {
             &self.id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id>
-    for FreezeDryerModel {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id> for FreezeDryerModel {
         fn get_column_ref(
             &self,
-        ) -> &<freeze_dryer_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<freeze_dryer_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::id>
-    for FreezeDryerModel {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::id> for FreezeDryerModel {
         fn get_column_ref(
             &self,
         ) -> &<freeze_dryer_models::id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -2617,26 +2705,34 @@ pub mod freeze_dryer_models_model {
         #[inline]
         #[must_use]
         pub fn key(&self) -> FreezeDryerModelKey {
-            FreezeDryerModelKey {
-                namespace_id: self.namespace_id,
-                id: self.id,
-            }
+            FreezeDryerModelKey { namespace_id: self.namespace_id, id: self.id }
         }
     }
-    ///The primary key of a row of `freeze_dryer_models`.
-    #[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    /// The primary key of a row of `freeze_dryer_models`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
     pub struct FreezeDryerModelKey {
-        ///The `namespace_id` column of the key.
+        /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
-        ///The `id` column of the key.
+        /// The `id` column of the key.
         pub id: ::rosetta_uuid::Uuid,
     }
-    ///Sets the primary key of a `freeze_dryer_models` row from one key on its builder.
+    /// Sets the primary key of a `freeze_dryer_models` row from one key on its
+    /// builder.
     pub trait SetFreezeDryerModelKey: Sized {
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         fn key_ref(&mut self, key: FreezeDryerModelKey) -> &mut Self;
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         #[inline]
         #[must_use]
         fn key(mut self, key: FreezeDryerModelKey) -> Self {
@@ -2653,57 +2749,59 @@ pub mod freeze_dryer_models_model {
             + ::diesel_builders::SetColumn<::aps_resources::asset_models::id>
             + ::diesel_builders::SetColumn<
                 ::aps_physical_asset_models::physical_asset_models::namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
-                ::aps_physical_asset_models::physical_asset_models::id,
-            > + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
+            > + ::diesel_builders::SetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
         #[inline]
         fn key_ref(&mut self, key: FreezeDryerModelKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                freeze_dryer_models::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                freeze_dryer_models::id,
-            >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::asset_models::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::asset_models::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<freeze_dryer_models::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<freeze_dryer_models::id>::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::asset_models::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::asset_models::id>::set_column(
+                self, key.id,
+            );
             ::diesel_builders::SetColumn::<
                 ::aps_physical_asset_models::physical_asset_models::namespace_id,
             >::set_column(self, key.namespace_id);
             ::diesel_builders::SetColumn::<
                 ::aps_physical_asset_models::physical_asset_models::id,
             >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
+                self, key.id,
+            );
             self
         }
     }
-    ///Checks and sets the primary key of a `freeze_dryer_models` row from one key on its builder.
+    /// Checks and sets the primary key of a `freeze_dryer_models` row from one
+    /// key on its builder.
     pub trait TrySetFreezeDryerModelKey: Sized {
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_key_ref(
             &mut self,
             key: FreezeDryerModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_key(
             mut self,
@@ -2718,33 +2816,26 @@ pub mod freeze_dryer_models_model {
         T: ::diesel::associations::HasTable<Table = freeze_dryer_models::table>
             + ::diesel_builders::TrySetColumn<freeze_dryer_models::namespace_id>
             + ::diesel_builders::TrySetColumn<freeze_dryer_models::id>
-            + ::diesel_builders::TrySetColumn<
-                ::aps_resources::asset_models::namespace_id,
-            > + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::id>
             + ::diesel_builders::TrySetColumn<
                 ::aps_physical_asset_models::physical_asset_models::namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
-                ::aps_physical_asset_models::physical_asset_models::id,
-            > + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
+            > + ::diesel_builders::TrySetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                freeze_dryer_models::namespace_id,
-            >>::Error,
+            <T as ::diesel_builders::ValidateColumn<freeze_dryer_models::namespace_id>>::Error,
         >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<freeze_dryer_models::id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::asset_models::namespace_id,
+                >>::Error,
+            >,
         ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<freeze_dryer_models::id>>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::asset_models::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::asset_models::id,
-            >>::Error,
+            <T as ::diesel_builders::ValidateColumn<::aps_resources::asset_models::id>>::Error,
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
@@ -2756,34 +2847,33 @@ pub mod freeze_dryer_models_model {
                 ::aps_physical_asset_models::physical_asset_models::id,
             >>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::resources::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
     {
         #[inline]
         fn try_key_ref(
             &mut self,
             key: FreezeDryerModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                freeze_dryer_models::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                freeze_dryer_models::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<freeze_dryer_models::namespace_id>::try_set_column(
+                self,
+                key.namespace_id,
+            )?;
+            ::diesel_builders::TrySetColumn::<freeze_dryer_models::id>::try_set_column(
+                self, key.id,
+            )?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::asset_models::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::asset_models::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::asset_models::id>::try_set_column(
+                self, key.id,
+            )?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_physical_asset_models::physical_asset_models::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
@@ -2793,42 +2883,33 @@ pub mod freeze_dryer_models_model {
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::resources::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
+                self, key.id,
+            )?;
             Ok(self)
         }
     }
     impl From<FreezeDryerModelKey> for ::aps_resources::AssetModelKey {
         #[inline]
         fn from(key: FreezeDryerModelKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
-    impl From<FreezeDryerModelKey>
-    for ::aps_physical_asset_models::PhysicalAssetModelKey {
+    impl From<FreezeDryerModelKey> for ::aps_physical_asset_models::PhysicalAssetModelKey {
         #[inline]
         fn from(key: FreezeDryerModelKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl From<FreezeDryerModelKey> for ::aps_resources::ResourceKey {
         #[inline]
         fn from(key: FreezeDryerModelKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl ::diesel::expression_methods::EqAll<FreezeDryerModelKey>
-    for (freeze_dryer_models::namespace_id, freeze_dryer_models::id) {
+        for (freeze_dryer_models::namespace_id, freeze_dryer_models::id)
+    {
         type Output = <(
             freeze_dryer_models::namespace_id,
             freeze_dryer_models::id,
@@ -2840,66 +2921,75 @@ pub mod freeze_dryer_models_model {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
         }
     }
-    ///Shape of `freeze_dryer_models` the procedure runner renders.
-    pub const FREEZE_DRYER_MODELS_SHAPE: procedure_like::shape::AssetModelShape = procedure_like::shape::AssetModelShape {
-        table_name: "freeze_dryer_models",
-        asset_table_name: "physical_assets",
-        model_column: "physical_asset_model_id",
-        required: &[
-            procedure_like::shape::ColumnShape {
-                name: "organization_namespace_id",
-                label: "Namespace of `organization_id`.",
-                sql_type: procedure_like::shape::SqlType::Uuid,
-                unit: None,
-                required: true,
-            },
-            procedure_like::shape::ColumnShape {
-                name: "organization_id",
-                label: "connetto organization owning the row.",
-                sql_type: procedure_like::shape::SqlType::Uuid,
-                unit: None,
-                required: true,
-            },
-            procedure_like::shape::ColumnShape {
-                name: "physical_asset_model_namespace_id",
-                label: "Namespace of `physical_asset_model_id`.",
-                sql_type: procedure_like::shape::SqlType::Uuid,
-                unit: None,
-                required: true,
-            },
-            procedure_like::shape::ColumnShape {
-                name: "physical_asset_model_id",
-                label: "Model of the asset, which must be a physical asset model.",
-                sql_type: procedure_like::shape::SqlType::Uuid,
-                unit: None,
-                required: true,
-            },
-        ],
-    };
+    /// Shape of `freeze_dryer_models` the procedure runner renders.
+    pub const FREEZE_DRYER_MODELS_SHAPE: procedure_like::shape::AssetModelShape =
+        procedure_like::shape::AssetModelShape {
+            table_name: "freeze_dryer_models",
+            asset_table_name: "physical_assets",
+            model_column: "physical_asset_model_id",
+            required: &[
+                procedure_like::shape::ColumnShape {
+                    name: "organization_namespace_id",
+                    label: "Namespace of `organization_id`.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "organization_id",
+                    label: "connetto organization owning the row.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "physical_asset_model_namespace_id",
+                    label: "Namespace of `physical_asset_model_id`.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "physical_asset_model_id",
+                    label: "Model of the asset, which must be a physical asset model.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
+            ],
+        };
     ::diesel::allow_tables_to_appear_in_same_query!(
-        freeze_dryer_models, ::aps_resources::asset_models
+        freeze_dryer_models,
+        ::aps_resources::asset_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        freeze_dryer_models, ::aps_physical_asset_models::physical_asset_models
+        freeze_dryer_models,
+        ::aps_physical_asset_models::physical_asset_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        freeze_dryer_models, ::aps_resources::resources
+        freeze_dryer_models,
+        ::aps_resources::resources
     );
 }
 pub use freeze_dryer_models_model::*;
 pub mod freeze_drying_procedure_templates_model {
-    #[derive(Clone, Debug, PartialOrd, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
     #[derive(
+        Clone,
+        Debug,
+        PartialOrd,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel
+        ::diesel_builders::prelude::TableModel,
     )]
-    ///Typed slots and parameters for freeze drying.
-    #[table_model(
-        ancestors(aps_resources::resources, aps_procedure_templates::procedure_templates)
-    )]
+    /// Typed slots and parameters for freeze drying.
+    #[table_model(ancestors(
+        aps_resources::resources,
+        aps_procedure_templates::procedure_templates
+    ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
@@ -3009,100 +3099,96 @@ pub mod freeze_drying_procedure_templates_model {
             )
         )
     )]
-    #[table_model(
-        default(
-            aps_resources::resources::kind,
-            ::aps_authz_resource_kind::ResourceKind::Ownable
-        )
-    )]
+    #[table_model(default(
+        aps_resources::resources::kind,
+        ::aps_authz_resource_kind::ResourceKind::Ownable
+    ))]
     #[diesel(table_name = freeze_drying_procedure_templates)]
     pub struct FreezeDryingProcedureTemplate {
-        ///Namespace this row's identifier lives in.
+        /// Namespace this row's identifier lives in.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         namespace_id: ::rosetta_uuid::Uuid,
-        ///Identity shared with the parent template.
+        /// Identity shared with the parent template.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
-        ///Namespace of `organization_id`.
-        #[same_as(
-            aps_procedure_templates::procedure_templates::organization_namespace_id
-        )]
+        /// Namespace of `organization_id`.
+        #[same_as(aps_procedure_templates::procedure_templates::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
-        ///Organization containing the parent resource.
+        /// Organization containing the parent resource.
         #[same_as(aps_procedure_templates::procedure_templates::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `freeze_dried_with_slot_id`.
+        /// Namespace of `freeze_dried_with_slot_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         freeze_dried_with_slot_namespace_id: ::rosetta_uuid::Uuid,
-        ///Slot declaring the `freeze_dried_with` assets.
+        /// Slot declaring the `freeze_dried_with` assets.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         freeze_dried_with_slot_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `freeze_dried_with_model_id`.
+        /// Namespace of `freeze_dried_with_model_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         freeze_dried_with_model_namespace_id: ::rosetta_uuid::Uuid,
-        ///Admissible model for the `freeze_dried_with` slot.
+        /// Admissible model for the `freeze_dried_with` slot.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         freeze_dried_with_model_id: ::rosetta_uuid::Uuid,
-        ///Required role of the `freeze_dried_with` slot.
+        /// Required role of the `freeze_dried_with` slot.
         #[table_model(generated)]
         freeze_dried_with_slot_role_id: String,
-        ///Namespace of `freeze_dried_container_slot_id`.
+        /// Namespace of `freeze_dried_container_slot_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         freeze_dried_container_slot_namespace_id: ::rosetta_uuid::Uuid,
-        ///Slot declaring the `freeze_dried_container` assets.
+        /// Slot declaring the `freeze_dried_container` assets.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         freeze_dried_container_slot_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `freeze_dried_container_model_id`.
+        /// Namespace of `freeze_dried_container_model_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         freeze_dried_container_model_namespace_id: ::rosetta_uuid::Uuid,
-        ///Admissible model for the `freeze_dried_container` slot.
+        /// Admissible model for the `freeze_dried_container` slot.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         freeze_dried_container_model_id: ::rosetta_uuid::Uuid,
-        ///Required role of the `freeze_dried_container` slot.
+        /// Required role of the `freeze_dried_container` slot.
         #[table_model(generated)]
         freeze_dried_container_slot_role_id: String,
-        ///Target temperature in kelvin.
+        /// Target temperature in kelvin.
         #[table_model(database_default)]
         temperature_k: f64,
-        ///Allowed temperature deviation as a percentage of the target.
+        /// Allowed temperature deviation as a percentage of the target.
         #[table_model(database_default)]
         temperature_tolerance_percentage: f64,
-        ///Target pressure in pascals.
+        /// Target pressure in pascals.
         #[table_model(database_default)]
         pressure_pa: f64,
-        ///Allowed pressure deviation as a percentage of the target.
+        /// Allowed pressure deviation as a percentage of the target.
         #[table_model(database_default)]
         pressure_pa_tolerance_percentage: f64,
-        ///Treatment duration in seconds.
+        /// Treatment duration in seconds.
         #[table_model(database_default)]
         duration_s: f64,
-        ///Allowed duration deviation as a percentage of the target.
+        /// Allowed duration deviation as a percentage of the target.
         #[table_model(database_default)]
         duration_tolerance_percentage: f64,
-        ///Archive state inherited from this resource.
+        /// Archive state inherited from this resource.
         #[same_as(aps_procedure_templates::procedure_templates::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
-        ///Archive state of the row named by `freeze_dried_with_model_id`.
+        /// Archive state of the row named by `freeze_dried_with_model_id`.
         #[table_model(database_default)]
         #[infallible]
         freeze_dried_with_model_archived: bool,
-        ///Archive state of the row named by `freeze_dried_container_model_id`.
+        /// Archive state of the row named by `freeze_dried_container_model_id`.
         #[table_model(database_default)]
         #[infallible]
         freeze_dried_container_model_archived: bool,
@@ -3112,10 +3198,9 @@ pub mod freeze_drying_procedure_templates_model {
         freeze_drying_procedure_templates::id,
         freeze_drying_procedure_templates::archived
     );
-    impl ::diesel_builders::ValidateColumn<
-        freeze_drying_procedure_templates::temperature_k,
-    >
-    for <freeze_drying_procedure_templates::table as ::diesel_builders::TableExt>::NewValues {
+    impl ::diesel_builders::ValidateColumn<freeze_drying_procedure_templates::temperature_k>
+        for <freeze_drying_procedure_templates::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(temperature_k: &f64) -> Result<(), Self::Error> {
@@ -3129,10 +3214,7 @@ pub mod freeze_drying_procedure_templates_model {
                     ),
                 );
             }
-            if temperature_k
-                .partial_cmp(&f64::INFINITY)
-                .is_none_or(::core::cmp::Ordering::is_ge)
-            {
+            if temperature_k.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::freeze_drying_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -3144,15 +3226,14 @@ pub mod freeze_drying_procedure_templates_model {
             Ok(())
         }
     }
-    impl ::diesel_builders::ValidateColumn<
-        freeze_drying_procedure_templates::temperature_tolerance_percentage,
-    >
-    for <freeze_drying_procedure_templates::table as ::diesel_builders::TableExt>::NewValues {
+    impl
+        ::diesel_builders::ValidateColumn<
+            freeze_drying_procedure_templates::temperature_tolerance_percentage,
+        > for <freeze_drying_procedure_templates::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
-        fn validate_column(
-            temperature_tolerance_percentage: &f64,
-        ) -> Result<(), Self::Error> {
+        fn validate_column(temperature_tolerance_percentage: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
             if temperature_tolerance_percentage <= &0f64 {
                 return Err(
@@ -3175,10 +3256,9 @@ pub mod freeze_drying_procedure_templates_model {
             Ok(())
         }
     }
-    impl ::diesel_builders::ValidateColumn<
-        freeze_drying_procedure_templates::pressure_pa,
-    >
-    for <freeze_drying_procedure_templates::table as ::diesel_builders::TableExt>::NewValues {
+    impl ::diesel_builders::ValidateColumn<freeze_drying_procedure_templates::pressure_pa>
+        for <freeze_drying_procedure_templates::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(pressure_pa: &f64) -> Result<(), Self::Error> {
@@ -3204,15 +3284,14 @@ pub mod freeze_drying_procedure_templates_model {
             Ok(())
         }
     }
-    impl ::diesel_builders::ValidateColumn<
-        freeze_drying_procedure_templates::pressure_pa_tolerance_percentage,
-    >
-    for <freeze_drying_procedure_templates::table as ::diesel_builders::TableExt>::NewValues {
+    impl
+        ::diesel_builders::ValidateColumn<
+            freeze_drying_procedure_templates::pressure_pa_tolerance_percentage,
+        > for <freeze_drying_procedure_templates::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
-        fn validate_column(
-            pressure_pa_tolerance_percentage: &f64,
-        ) -> Result<(), Self::Error> {
+        fn validate_column(pressure_pa_tolerance_percentage: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
             if pressure_pa_tolerance_percentage <= &0f64 {
                 return Err(
@@ -3236,7 +3315,8 @@ pub mod freeze_drying_procedure_templates_model {
         }
     }
     impl ::diesel_builders::ValidateColumn<freeze_drying_procedure_templates::duration_s>
-    for <freeze_drying_procedure_templates::table as ::diesel_builders::TableExt>::NewValues {
+        for <freeze_drying_procedure_templates::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(duration_s: &f64) -> Result<(), Self::Error> {
@@ -3262,15 +3342,14 @@ pub mod freeze_drying_procedure_templates_model {
             Ok(())
         }
     }
-    impl ::diesel_builders::ValidateColumn<
-        freeze_drying_procedure_templates::duration_tolerance_percentage,
-    >
-    for <freeze_drying_procedure_templates::table as ::diesel_builders::TableExt>::NewValues {
+    impl
+        ::diesel_builders::ValidateColumn<
+            freeze_drying_procedure_templates::duration_tolerance_percentage,
+        > for <freeze_drying_procedure_templates::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
-        fn validate_column(
-            duration_tolerance_percentage: &f64,
-        ) -> Result<(), Self::Error> {
+        fn validate_column(duration_tolerance_percentage: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
             if duration_tolerance_percentage <= &0f64 {
                 return Err(
@@ -3293,36 +3372,39 @@ pub mod freeze_drying_procedure_templates_model {
             Ok(())
         }
     }
-    impl ::diesel_builders::GetColumn<
-        aps_procedure_templates::procedure_templates::namespace_id,
-    > for FreezeDryingProcedureTemplate {
+    impl ::diesel_builders::GetColumn<aps_procedure_templates::procedure_templates::namespace_id>
+        for FreezeDryingProcedureTemplate
+    {
         fn get_column_ref(
             &self,
-        ) -> &<freeze_drying_procedure_templates::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<freeze_drying_procedure_templates::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
             &self.namespace_id
         }
     }
     impl ::diesel_builders::GetColumn<aps_procedure_templates::procedure_templates::id>
-    for FreezeDryingProcedureTemplate {
+        for FreezeDryingProcedureTemplate
+    {
         fn get_column_ref(
             &self,
-        ) -> &<freeze_drying_procedure_templates::id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<freeze_drying_procedure_templates::id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.id
         }
     }
     impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id>
-    for FreezeDryingProcedureTemplate {
+        for FreezeDryingProcedureTemplate
+    {
         fn get_column_ref(
             &self,
-        ) -> &<freeze_drying_procedure_templates::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<freeze_drying_procedure_templates::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::id>
-    for FreezeDryingProcedureTemplate {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::id> for FreezeDryingProcedureTemplate {
         fn get_column_ref(
             &self,
-        ) -> &<freeze_drying_procedure_templates::id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<freeze_drying_procedure_templates::id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.id
         }
     }
@@ -3331,23 +3413,25 @@ pub mod freeze_drying_procedure_templates_model {
         #[inline]
         #[must_use]
         pub fn key(&self) -> FreezeDryingProcedureTemplateKey {
-            FreezeDryingProcedureTemplateKey {
-                namespace_id: self.namespace_id,
-                id: self.id,
-            }
+            FreezeDryingProcedureTemplateKey { namespace_id: self.namespace_id, id: self.id }
         }
-        ///Returns the key of the `freeze_dryer_models` row that foreign key `freeze_drying_procedure_templates (freeze_dried_with_model_namespace_id, freeze_dried_with_model_id) REFERENCES freeze_dryer_models (namespace_id, id)` references.
+        /// Returns the key of the `freeze_dryer_models` row that foreign key
+        /// `freeze_drying_procedure_templates
+        /// (freeze_dried_with_model_namespace_id, freeze_dried_with_model_id)
+        /// REFERENCES freeze_dryer_models (namespace_id, id)` references.
         #[inline]
         #[must_use]
-        pub fn freeze_dried_with_model_key(
-            &self,
-        ) -> ::aps_procedures::FreezeDryerModelKey {
+        pub fn freeze_dried_with_model_key(&self) -> ::aps_procedures::FreezeDryerModelKey {
             ::aps_procedures::FreezeDryerModelKey {
                 namespace_id: self.freeze_dried_with_model_namespace_id,
                 id: self.freeze_dried_with_model_id,
             }
         }
-        ///Returns the key of the `volumetric_container_models` row that foreign key `freeze_drying_procedure_templates (freeze_dried_container_model_namespace_id, freeze_dried_container_model_id) REFERENCES volumetric_container_models (namespace_id, id)` references.
+        /// Returns the key of the `volumetric_container_models` row that
+        /// foreign key `freeze_drying_procedure_templates
+        /// (freeze_dried_container_model_namespace_id,
+        /// freeze_dried_container_model_id) REFERENCES
+        /// volumetric_container_models (namespace_id, id)` references.
         #[inline]
         #[must_use]
         pub fn freeze_dried_container_model_key(
@@ -3359,20 +3443,31 @@ pub mod freeze_drying_procedure_templates_model {
             }
         }
     }
-    ///The primary key of a row of `freeze_drying_procedure_templates`.
-    #[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    /// The primary key of a row of `freeze_drying_procedure_templates`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
     pub struct FreezeDryingProcedureTemplateKey {
-        ///The `namespace_id` column of the key.
+        /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
-        ///The `id` column of the key.
+        /// The `id` column of the key.
         pub id: ::rosetta_uuid::Uuid,
     }
-    ///Sets the primary key of a `freeze_drying_procedure_templates` row from one key on its builder.
+    /// Sets the primary key of a `freeze_drying_procedure_templates` row from
+    /// one key on its builder.
     pub trait SetFreezeDryingProcedureTemplateKey: Sized {
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         fn key_ref(&mut self, key: FreezeDryingProcedureTemplateKey) -> &mut Self;
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         #[inline]
         #[must_use]
         fn key(mut self, key: FreezeDryingProcedureTemplateKey) -> Self {
@@ -3382,18 +3477,13 @@ pub mod freeze_drying_procedure_templates_model {
     }
     impl<T> SetFreezeDryingProcedureTemplateKey for T
     where
-        T: ::diesel::associations::HasTable<
-                Table = freeze_drying_procedure_templates::table,
-            >
-            + ::diesel_builders::SetColumn<
-                freeze_drying_procedure_templates::namespace_id,
-            > + ::diesel_builders::SetColumn<freeze_drying_procedure_templates::id>
+        T: ::diesel::associations::HasTable<Table = freeze_drying_procedure_templates::table>
+            + ::diesel_builders::SetColumn<freeze_drying_procedure_templates::namespace_id>
+            + ::diesel_builders::SetColumn<freeze_drying_procedure_templates::id>
             + ::diesel_builders::SetColumn<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
-                ::aps_procedure_templates::procedure_templates::id,
-            > + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
+            > + ::diesel_builders::SetColumn<::aps_procedure_templates::procedure_templates::id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
         #[inline]
@@ -3401,40 +3491,44 @@ pub mod freeze_drying_procedure_templates_model {
             ::diesel_builders::SetColumn::<
                 freeze_drying_procedure_templates::namespace_id,
             >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                freeze_drying_procedure_templates::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<freeze_drying_procedure_templates::id>::set_column(
+                self, key.id,
+            );
             ::diesel_builders::SetColumn::<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
             >::set_column(self, key.namespace_id);
             ::diesel_builders::SetColumn::<
                 ::aps_procedure_templates::procedure_templates::id,
             >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
+                self, key.id,
+            );
             self
         }
     }
-    ///Checks and sets the primary key of a `freeze_drying_procedure_templates` row from one key on its builder.
+    /// Checks and sets the primary key of a `freeze_drying_procedure_templates`
+    /// row from one key on its builder.
     pub trait TrySetFreezeDryingProcedureTemplateKey: Sized {
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_key_ref(
             &mut self,
             key: FreezeDryingProcedureTemplateKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_key(
             mut self,
@@ -3446,18 +3540,13 @@ pub mod freeze_drying_procedure_templates_model {
     }
     impl<T> TrySetFreezeDryingProcedureTemplateKey for T
     where
-        T: ::diesel::associations::HasTable<
-                Table = freeze_drying_procedure_templates::table,
-            >
-            + ::diesel_builders::TrySetColumn<
-                freeze_drying_procedure_templates::namespace_id,
-            > + ::diesel_builders::TrySetColumn<freeze_drying_procedure_templates::id>
+        T: ::diesel::associations::HasTable<Table = freeze_drying_procedure_templates::table>
+            + ::diesel_builders::TrySetColumn<freeze_drying_procedure_templates::namespace_id>
+            + ::diesel_builders::TrySetColumn<freeze_drying_procedure_templates::id>
             + ::diesel_builders::TrySetColumn<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
-                ::aps_procedure_templates::procedure_templates::id,
-            > + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
+            > + ::diesel_builders::TrySetColumn<::aps_procedure_templates::procedure_templates::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
@@ -3465,9 +3554,7 @@ pub mod freeze_drying_procedure_templates_model {
             >>::Error,
         >,
         ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                freeze_drying_procedure_templates::id,
-            >>::Error,
+            <T as ::diesel_builders::ValidateColumn<freeze_drying_procedure_templates::id>>::Error,
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
@@ -3479,16 +3566,14 @@ pub mod freeze_drying_procedure_templates_model {
                 ::aps_procedure_templates::procedure_templates::id,
             >>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::resources::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
     {
         #[inline]
         fn try_key_ref(
@@ -3510,55 +3595,52 @@ pub mod freeze_drying_procedure_templates_model {
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::resources::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
+                self, key.id,
+            )?;
             Ok(self)
         }
     }
-    impl From<FreezeDryingProcedureTemplateKey>
-    for ::aps_procedure_templates::ProcedureTemplateKey {
+    impl From<FreezeDryingProcedureTemplateKey> for ::aps_procedure_templates::ProcedureTemplateKey {
         #[inline]
         fn from(key: FreezeDryingProcedureTemplateKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl From<FreezeDryingProcedureTemplateKey> for ::aps_resources::ResourceKey {
         #[inline]
         fn from(key: FreezeDryingProcedureTemplateKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl ::diesel::expression_methods::EqAll<FreezeDryingProcedureTemplateKey>
-    for (
-        freeze_drying_procedure_templates::namespace_id,
-        freeze_drying_procedure_templates::id,
-    ) {
-        type Output = <(
-            freeze_drying_procedure_templates::namespace_id,
-            freeze_drying_procedure_templates::id,
-        ) as ::diesel::expression_methods::EqAll<
-            (::rosetta_uuid::Uuid, ::rosetta_uuid::Uuid),
-        >>::Output;
+        for (freeze_drying_procedure_templates::namespace_id, freeze_drying_procedure_templates::id)
+    {
+        type Output =
+            <(
+                freeze_drying_procedure_templates::namespace_id,
+                freeze_drying_procedure_templates::id,
+            ) as ::diesel::expression_methods::EqAll<(
+                ::rosetta_uuid::Uuid,
+                ::rosetta_uuid::Uuid,
+            )>>::Output;
         #[inline]
         fn eq_all(self, key: FreezeDryingProcedureTemplateKey) -> Self::Output {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
         }
     }
-    ///Sets the `freeze_dried_with_model_namespace_id, freeze_dried_with_model_id` columns of a `freeze_drying_procedure_templates` row from one key on its builder.
+    /// Sets the `freeze_dried_with_model_namespace_id,
+    /// freeze_dried_with_model_id` columns of a
+    /// `freeze_drying_procedure_templates` row from one key on its builder.
     pub trait SetFreezeDryingProcedureTemplateFreezeDriedWithModelKey: Sized {
-        ///Sets `freeze_dried_with_model_namespace_id`, `freeze_dried_with_model_id` from `key`.
+        /// Sets `freeze_dried_with_model_namespace_id`,
+        /// `freeze_dried_with_model_id` from `key`.
         fn freeze_dried_with_model_key_ref(
             &mut self,
             key: ::aps_procedures::FreezeDryerModelKey,
         ) -> &mut Self;
-        ///Sets `freeze_dried_with_model_namespace_id`, `freeze_dried_with_model_id` from `key`.
+        /// Sets `freeze_dried_with_model_namespace_id`,
+        /// `freeze_dried_with_model_id` from `key`.
         #[inline]
         #[must_use]
         fn freeze_dried_with_model_key(
@@ -3573,8 +3655,7 @@ pub mod freeze_drying_procedure_templates_model {
     where
         T: ::diesel_builders::SetColumn<
                 freeze_drying_procedure_templates::freeze_dried_with_model_namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
+            > + ::diesel_builders::SetColumn<
                 freeze_drying_procedure_templates::freeze_dried_with_model_id,
             >,
     {
@@ -3592,22 +3673,28 @@ pub mod freeze_drying_procedure_templates_model {
             self
         }
     }
-    ///Checks and sets the `freeze_dried_with_model_namespace_id, freeze_dried_with_model_id` columns of a `freeze_drying_procedure_templates` row from one key on its builder.
+    /// Checks and sets the `freeze_dried_with_model_namespace_id,
+    /// freeze_dried_with_model_id` columns of a
+    /// `freeze_drying_procedure_templates` row from one key on its builder.
     pub trait TrySetFreezeDryingProcedureTemplateFreezeDriedWithModelKey: Sized {
-        ///Checks and sets `freeze_dried_with_model_namespace_id`, `freeze_dried_with_model_id` from `key`.
+        /// Checks and sets `freeze_dried_with_model_namespace_id`,
+        /// `freeze_dried_with_model_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_freeze_dried_with_model_key_ref(
             &mut self,
             key: ::aps_procedures::FreezeDryerModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets `freeze_dried_with_model_namespace_id`, `freeze_dried_with_model_id` from `key`.
+        /// Checks and sets `freeze_dried_with_model_namespace_id`,
+        /// `freeze_dried_with_model_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_freeze_dried_with_model_key(
             mut self,
@@ -3621,8 +3708,7 @@ pub mod freeze_drying_procedure_templates_model {
     where
         T: ::diesel_builders::TrySetColumn<
                 freeze_drying_procedure_templates::freeze_dried_with_model_namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
+            > + ::diesel_builders::TrySetColumn<
                 freeze_drying_procedure_templates::freeze_dried_with_model_id,
             >,
         ::validation_errors::ValidationError: From<
@@ -3650,14 +3736,18 @@ pub mod freeze_drying_procedure_templates_model {
             Ok(self)
         }
     }
-    ///Sets the `freeze_dried_container_model_namespace_id, freeze_dried_container_model_id` columns of a `freeze_drying_procedure_templates` row from one key on its builder.
+    /// Sets the `freeze_dried_container_model_namespace_id,
+    /// freeze_dried_container_model_id` columns of a
+    /// `freeze_drying_procedure_templates` row from one key on its builder.
     pub trait SetFreezeDryingProcedureTemplateFreezeDriedContainerModelKey: Sized {
-        ///Sets `freeze_dried_container_model_namespace_id`, `freeze_dried_container_model_id` from `key`.
+        /// Sets `freeze_dried_container_model_namespace_id`,
+        /// `freeze_dried_container_model_id` from `key`.
         fn freeze_dried_container_model_key_ref(
             &mut self,
             key: ::aps_physical_asset_models::VolumetricContainerModelKey,
         ) -> &mut Self;
-        ///Sets `freeze_dried_container_model_namespace_id`, `freeze_dried_container_model_id` from `key`.
+        /// Sets `freeze_dried_container_model_namespace_id`,
+        /// `freeze_dried_container_model_id` from `key`.
         #[inline]
         #[must_use]
         fn freeze_dried_container_model_key(
@@ -3672,8 +3762,7 @@ pub mod freeze_drying_procedure_templates_model {
     where
         T: ::diesel_builders::SetColumn<
                 freeze_drying_procedure_templates::freeze_dried_container_model_namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
+            > + ::diesel_builders::SetColumn<
                 freeze_drying_procedure_templates::freeze_dried_container_model_id,
             >,
     {
@@ -3691,22 +3780,28 @@ pub mod freeze_drying_procedure_templates_model {
             self
         }
     }
-    ///Checks and sets the `freeze_dried_container_model_namespace_id, freeze_dried_container_model_id` columns of a `freeze_drying_procedure_templates` row from one key on its builder.
+    /// Checks and sets the `freeze_dried_container_model_namespace_id,
+    /// freeze_dried_container_model_id` columns of a
+    /// `freeze_drying_procedure_templates` row from one key on its builder.
     pub trait TrySetFreezeDryingProcedureTemplateFreezeDriedContainerModelKey: Sized {
-        ///Checks and sets `freeze_dried_container_model_namespace_id`, `freeze_dried_container_model_id` from `key`.
+        /// Checks and sets `freeze_dried_container_model_namespace_id`,
+        /// `freeze_dried_container_model_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_freeze_dried_container_model_key_ref(
             &mut self,
             key: ::aps_physical_asset_models::VolumetricContainerModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets `freeze_dried_container_model_namespace_id`, `freeze_dried_container_model_id` from `key`.
+        /// Checks and sets `freeze_dried_container_model_namespace_id`,
+        /// `freeze_dried_container_model_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_freeze_dried_container_model_key(
             mut self,
@@ -3720,8 +3815,7 @@ pub mod freeze_drying_procedure_templates_model {
     where
         T: ::diesel_builders::TrySetColumn<
                 freeze_drying_procedure_templates::freeze_dried_container_model_namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
+            > + ::diesel_builders::TrySetColumn<
                 freeze_drying_procedure_templates::freeze_dried_container_model_id,
             >,
         ::validation_errors::ValidationError: From<
@@ -3749,86 +3843,91 @@ pub mod freeze_drying_procedure_templates_model {
             Ok(self)
         }
     }
-    ///Shape of `freeze_drying_procedure_templates` the procedure runner renders.
-    pub const FREEZE_DRYING_PROCEDURE_TEMPLATES_SHAPE: procedure_like::shape::TemplateShape = procedure_like::shape::TemplateShape {
-        table_name: "freeze_drying_procedure_templates",
-        setpoints: &[
-            procedure_like::shape::ColumnShape {
-                name: "temperature_k",
-                label: "Target temperature in kelvin.",
-                sql_type: procedure_like::shape::SqlType::DoublePrecision,
-                unit: Some(procedure_like::shape::Unit::Kelvin),
-                required: true,
-            },
-            procedure_like::shape::ColumnShape {
-                name: "temperature_tolerance_percentage",
-                label: "Allowed temperature deviation as a percentage of the target.",
-                sql_type: procedure_like::shape::SqlType::DoublePrecision,
-                unit: Some(procedure_like::shape::Unit::Percentage),
-                required: true,
-            },
-            procedure_like::shape::ColumnShape {
-                name: "pressure_pa",
-                label: "Target pressure in pascals.",
-                sql_type: procedure_like::shape::SqlType::DoublePrecision,
-                unit: Some(procedure_like::shape::Unit::Pascal),
-                required: true,
-            },
-            procedure_like::shape::ColumnShape {
-                name: "pressure_pa_tolerance_percentage",
-                label: "Allowed pressure deviation as a percentage of the target.",
-                sql_type: procedure_like::shape::SqlType::DoublePrecision,
-                unit: Some(procedure_like::shape::Unit::Percentage),
-                required: true,
-            },
-            procedure_like::shape::ColumnShape {
-                name: "duration_s",
-                label: "Treatment duration in seconds.",
-                sql_type: procedure_like::shape::SqlType::DoublePrecision,
-                unit: Some(procedure_like::shape::Unit::Second),
-                required: true,
-            },
-            procedure_like::shape::ColumnShape {
-                name: "duration_tolerance_percentage",
-                label: "Allowed duration deviation as a percentage of the target.",
-                sql_type: procedure_like::shape::SqlType::DoublePrecision,
-                unit: Some(procedure_like::shape::Unit::Percentage),
-                required: true,
-            },
-        ],
-        slots: &[
-            procedure_like::shape::SlotShape {
-                name: "freeze_dried_with",
-                role: procedure_like::shape::SlotRole::Instrument,
-                model_table_name: "freeze_dryer_models",
-                slot_column: "freeze_dried_with_slot_id",
-                model_column: "freeze_dried_with_model_id",
-                placed_into: None,
-                retrieved_from: None,
-            },
-            procedure_like::shape::SlotShape {
-                name: "freeze_dried_container",
-                role: procedure_like::shape::SlotRole::Input,
-                model_table_name: "volumetric_container_models",
-                slot_column: "freeze_dried_container_slot_id",
-                model_column: "freeze_dried_container_model_id",
-                placed_into: None,
-                retrieved_from: None,
-            },
-        ],
-    };
+    /// Shape of `freeze_drying_procedure_templates` the procedure runner
+    /// renders.
+    pub const FREEZE_DRYING_PROCEDURE_TEMPLATES_SHAPE: procedure_like::shape::TemplateShape =
+        procedure_like::shape::TemplateShape {
+            table_name: "freeze_drying_procedure_templates",
+            setpoints: &[
+                procedure_like::shape::ColumnShape {
+                    name: "temperature_k",
+                    label: "Target temperature in kelvin.",
+                    sql_type: procedure_like::shape::SqlType::DoublePrecision,
+                    unit: Some(procedure_like::shape::Unit::Kelvin),
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "temperature_tolerance_percentage",
+                    label: "Allowed temperature deviation as a percentage of the target.",
+                    sql_type: procedure_like::shape::SqlType::DoublePrecision,
+                    unit: Some(procedure_like::shape::Unit::Percentage),
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "pressure_pa",
+                    label: "Target pressure in pascals.",
+                    sql_type: procedure_like::shape::SqlType::DoublePrecision,
+                    unit: Some(procedure_like::shape::Unit::Pascal),
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "pressure_pa_tolerance_percentage",
+                    label: "Allowed pressure deviation as a percentage of the target.",
+                    sql_type: procedure_like::shape::SqlType::DoublePrecision,
+                    unit: Some(procedure_like::shape::Unit::Percentage),
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "duration_s",
+                    label: "Treatment duration in seconds.",
+                    sql_type: procedure_like::shape::SqlType::DoublePrecision,
+                    unit: Some(procedure_like::shape::Unit::Second),
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "duration_tolerance_percentage",
+                    label: "Allowed duration deviation as a percentage of the target.",
+                    sql_type: procedure_like::shape::SqlType::DoublePrecision,
+                    unit: Some(procedure_like::shape::Unit::Percentage),
+                    required: true,
+                },
+            ],
+            slots: &[
+                procedure_like::shape::SlotShape {
+                    name: "freeze_dried_with",
+                    role: procedure_like::shape::SlotRole::Instrument,
+                    model_table_name: "freeze_dryer_models",
+                    slot_column: "freeze_dried_with_slot_id",
+                    model_column: "freeze_dried_with_model_id",
+                    placed_into: None,
+                    retrieved_from: None,
+                },
+                procedure_like::shape::SlotShape {
+                    name: "freeze_dried_container",
+                    role: procedure_like::shape::SlotRole::Input,
+                    model_table_name: "volumetric_container_models",
+                    slot_column: "freeze_dried_container_slot_id",
+                    model_column: "freeze_dried_container_model_id",
+                    placed_into: None,
+                    retrieved_from: None,
+                },
+            ],
+        };
     ::diesel::allow_tables_to_appear_in_same_query!(
-        freeze_drying_procedure_templates, ::aps_procedures::freeze_dryer_models
+        freeze_drying_procedure_templates,
+        ::aps_procedures::freeze_dryer_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         freeze_drying_procedure_templates,
         ::aps_procedure_templates::procedure_template_slots
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        freeze_drying_procedure_templates, ::aps_procedure_templates::procedure_templates
+        freeze_drying_procedure_templates,
+        ::aps_procedure_templates::procedure_templates
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        freeze_drying_procedure_templates, ::aps_resources::resources
+        freeze_drying_procedure_templates,
+        ::aps_resources::resources
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         freeze_drying_procedure_templates,
@@ -3837,15 +3936,19 @@ pub mod freeze_drying_procedure_templates_model {
 }
 pub use freeze_drying_procedure_templates_model::*;
 pub mod freeze_drying_procedures_model {
-    #[derive(Clone, Debug, PartialOrd, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
     #[derive(
+        Clone,
+        Debug,
+        PartialOrd,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel
+        ::diesel_builders::prelude::TableModel,
     )]
-    ///Recorded execution of a freeze drying template.
+    /// Recorded execution of a freeze drying template.
     #[table_model(ancestors(aps_resources::resources, aps_procedures::procedures))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
@@ -3885,63 +3988,63 @@ pub mod freeze_drying_procedures_model {
             )
         )
     )]
-    #[table_model(
-        default(
-            aps_resources::resources::kind,
-            ::aps_authz_resource_kind::ResourceKind::Ownable
-        )
-    )]
+    #[table_model(default(
+        aps_resources::resources::kind,
+        ::aps_authz_resource_kind::ResourceKind::Ownable
+    ))]
     #[diesel(table_name = freeze_drying_procedures)]
     pub struct FreezeDryingProcedure {
-        ///Namespace this row's identifier lives in.
+        /// Namespace this row's identifier lives in.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         namespace_id: ::rosetta_uuid::Uuid,
-        ///Identity shared with the parent procedure.
+        /// Identity shared with the parent procedure.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
-        ///Namespace of `organization_id`.
+        /// Namespace of `organization_id`.
         #[same_as(aps_procedures::procedures::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
-        ///Organization containing the parent resource.
+        /// Organization containing the parent resource.
         #[same_as(aps_procedures::procedures::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `freeze_drying_procedure_template_id`.
+        /// Namespace of `freeze_drying_procedure_template_id`.
         #[same_as(aps_procedures::procedures::procedure_template_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         freeze_drying_procedure_template_namespace_id: ::rosetta_uuid::Uuid,
-        ///Typed template executed by this procedure.
+        /// Typed template executed by this procedure.
         #[same_as(aps_procedures::procedures::procedure_template_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         freeze_drying_procedure_template_id: ::rosetta_uuid::Uuid,
-        ///Execution status copied from the parent procedure.
+        /// Execution status copied from the parent procedure.
         #[same_as(aps_procedures::procedures::status_id)]
         #[table_model(database_default)]
         #[infallible]
         status_id: String,
-        ///Measured temperature k.
+        /// Measured temperature k.
         temperature_k: Option<f64>,
-        ///Measured pressure pa.
+        /// Measured pressure pa.
         pressure_pa: Option<f64>,
-        ///Archive state inherited from this resource.
+        /// Archive state inherited from this resource.
         #[same_as(aps_procedures::procedures::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
-        ///Archive state of the row named by `freeze_drying_procedure_template_id`.
+        /// Archive state of the row named by
+        /// `freeze_drying_procedure_template_id`.
         #[table_model(database_default)]
         #[infallible]
         freeze_drying_procedure_template_archived: bool,
     }
     impl ::diesel_builders::ValidateColumn<freeze_drying_procedures::temperature_k>
-    for <freeze_drying_procedures::table as ::diesel_builders::TableExt>::NewValues {
+        for <freeze_drying_procedures::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(temperature_k: &f64) -> Result<(), Self::Error> {
@@ -3955,10 +4058,7 @@ pub mod freeze_drying_procedures_model {
                     ),
                 );
             }
-            if temperature_k
-                .partial_cmp(&f64::INFINITY)
-                .is_none_or(::core::cmp::Ordering::is_ge)
-            {
+            if temperature_k.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::freeze_drying_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -3971,7 +4071,8 @@ pub mod freeze_drying_procedures_model {
         }
     }
     impl ::diesel_builders::ValidateColumn<freeze_drying_procedures::pressure_pa>
-    for <freeze_drying_procedures::table as ::diesel_builders::TableExt>::NewValues {
+        for <freeze_drying_procedures::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(pressure_pa: &f64) -> Result<(), Self::Error> {
@@ -3985,10 +4086,7 @@ pub mod freeze_drying_procedures_model {
                     ),
                 );
             }
-            if pressure_pa
-                .partial_cmp(&f64::INFINITY)
-                .is_none_or(::core::cmp::Ordering::is_ge)
-            {
+            if pressure_pa.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::freeze_drying_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -4001,7 +4099,8 @@ pub mod freeze_drying_procedures_model {
         }
     }
     impl ::diesel_builders::ValidateRecord<freeze_drying_procedures::table>
-    for <freeze_drying_procedures::table as ::diesel_builders::TableExt>::NewValues {
+        for <freeze_drying_procedures::table as ::diesel_builders::TableExt>::NewValues
+    {
         #[inline]
         fn validate_record(&self) -> Result<(), ::validation_errors::ValidationError> {
             use diesel::Column;
@@ -4049,15 +4148,16 @@ pub mod freeze_drying_procedures_model {
         }
     }
     impl ::diesel_builders::GetColumn<aps_procedures::procedures::namespace_id>
-    for FreezeDryingProcedure {
+        for FreezeDryingProcedure
+    {
         fn get_column_ref(
             &self,
-        ) -> &<freeze_drying_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<freeze_drying_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_procedures::procedures::id>
-    for FreezeDryingProcedure {
+    impl ::diesel_builders::GetColumn<aps_procedures::procedures::id> for FreezeDryingProcedure {
         fn get_column_ref(
             &self,
         ) -> &<freeze_drying_procedures::id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -4065,15 +4165,16 @@ pub mod freeze_drying_procedures_model {
         }
     }
     impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id>
-    for FreezeDryingProcedure {
+        for FreezeDryingProcedure
+    {
         fn get_column_ref(
             &self,
-        ) -> &<freeze_drying_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<freeze_drying_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::id>
-    for FreezeDryingProcedure {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::id> for FreezeDryingProcedure {
         fn get_column_ref(
             &self,
         ) -> &<freeze_drying_procedures::id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -4085,12 +4186,13 @@ pub mod freeze_drying_procedures_model {
         #[inline]
         #[must_use]
         pub fn key(&self) -> FreezeDryingProcedureKey {
-            FreezeDryingProcedureKey {
-                namespace_id: self.namespace_id,
-                id: self.id,
-            }
+            FreezeDryingProcedureKey { namespace_id: self.namespace_id, id: self.id }
         }
-        ///Returns the key of the `freeze_drying_procedure_templates` row that foreign key `freeze_drying_procedures (freeze_drying_procedure_template_namespace_id, freeze_drying_procedure_template_id) REFERENCES freeze_drying_procedure_templates (namespace_id, id)` references.
+        /// Returns the key of the `freeze_drying_procedure_templates` row that
+        /// foreign key `freeze_drying_procedures
+        /// (freeze_drying_procedure_template_namespace_id,
+        /// freeze_drying_procedure_template_id) REFERENCES
+        /// freeze_drying_procedure_templates (namespace_id, id)` references.
         #[inline]
         #[must_use]
         pub fn freeze_drying_procedure_template_key(
@@ -4102,20 +4204,31 @@ pub mod freeze_drying_procedures_model {
             }
         }
     }
-    ///The primary key of a row of `freeze_drying_procedures`.
-    #[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    /// The primary key of a row of `freeze_drying_procedures`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
     pub struct FreezeDryingProcedureKey {
-        ///The `namespace_id` column of the key.
+        /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
-        ///The `id` column of the key.
+        /// The `id` column of the key.
         pub id: ::rosetta_uuid::Uuid,
     }
-    ///Sets the primary key of a `freeze_drying_procedures` row from one key on its builder.
+    /// Sets the primary key of a `freeze_drying_procedures` row from one key on
+    /// its builder.
     pub trait SetFreezeDryingProcedureKey: Sized {
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         fn key_ref(&mut self, key: FreezeDryingProcedureKey) -> &mut Self;
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         #[inline]
         #[must_use]
         fn key(mut self, key: FreezeDryingProcedureKey) -> Self {
@@ -4135,43 +4248,47 @@ pub mod freeze_drying_procedures_model {
     {
         #[inline]
         fn key_ref(&mut self, key: FreezeDryingProcedureKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                freeze_drying_procedures::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                freeze_drying_procedures::id,
-            >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_procedures::procedures::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_procedures::procedures::id,
-            >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<freeze_drying_procedures::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<freeze_drying_procedures::id>::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_procedures::procedures::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_procedures::procedures::id>::set_column(
+                self, key.id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
+                self, key.id,
+            );
             self
         }
     }
-    ///Checks and sets the primary key of a `freeze_drying_procedures` row from one key on its builder.
+    /// Checks and sets the primary key of a `freeze_drying_procedures` row from
+    /// one key on its builder.
     pub trait TrySetFreezeDryingProcedureKey: Sized {
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_key_ref(
             &mut self,
             key: FreezeDryingProcedureKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_key(
             mut self,
@@ -4191,33 +4308,26 @@ pub mod freeze_drying_procedures_model {
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                freeze_drying_procedures::namespace_id,
-            >>::Error,
+            <T as ::diesel_builders::ValidateColumn<freeze_drying_procedures::namespace_id>>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<freeze_drying_procedures::id>>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_procedures::procedures::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_procedures::procedures::id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<freeze_drying_procedures::id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_procedures::procedures::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_procedures::procedures::id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::resources::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
     {
         #[inline]
         fn try_key_ref(
@@ -4227,44 +4337,39 @@ pub mod freeze_drying_procedures_model {
             ::diesel_builders::TrySetColumn::<
                 freeze_drying_procedures::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                freeze_drying_procedures::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<freeze_drying_procedures::id>::try_set_column(
+                self, key.id,
+            )?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_procedures::procedures::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_procedures::procedures::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_procedures::procedures::id>::try_set_column(
+                self, key.id,
+            )?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::resources::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
+                self, key.id,
+            )?;
             Ok(self)
         }
     }
     impl From<FreezeDryingProcedureKey> for ::aps_procedures::ProcedureKey {
         #[inline]
         fn from(key: FreezeDryingProcedureKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl From<FreezeDryingProcedureKey> for ::aps_resources::ResourceKey {
         #[inline]
         fn from(key: FreezeDryingProcedureKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl ::diesel::expression_methods::EqAll<FreezeDryingProcedureKey>
-    for (freeze_drying_procedures::namespace_id, freeze_drying_procedures::id) {
+        for (freeze_drying_procedures::namespace_id, freeze_drying_procedures::id)
+    {
         type Output = <(
             freeze_drying_procedures::namespace_id,
             freeze_drying_procedures::id,
@@ -4276,14 +4381,18 @@ pub mod freeze_drying_procedures_model {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
         }
     }
-    ///Sets the `freeze_drying_procedure_template_namespace_id, freeze_drying_procedure_template_id` columns of a `freeze_drying_procedures` row from one key on its builder.
+    /// Sets the `freeze_drying_procedure_template_namespace_id,
+    /// freeze_drying_procedure_template_id` columns of a
+    /// `freeze_drying_procedures` row from one key on its builder.
     pub trait SetFreezeDryingProcedureFreezeDryingProcedureTemplateKey: Sized {
-        ///Sets `freeze_drying_procedure_template_namespace_id`, `freeze_drying_procedure_template_id` from `key`.
+        /// Sets `freeze_drying_procedure_template_namespace_id`,
+        /// `freeze_drying_procedure_template_id` from `key`.
         fn freeze_drying_procedure_template_key_ref(
             &mut self,
             key: ::aps_procedures::FreezeDryingProcedureTemplateKey,
         ) -> &mut Self;
-        ///Sets `freeze_drying_procedure_template_namespace_id`, `freeze_drying_procedure_template_id` from `key`.
+        /// Sets `freeze_drying_procedure_template_namespace_id`,
+        /// `freeze_drying_procedure_template_id` from `key`.
         #[inline]
         #[must_use]
         fn freeze_drying_procedure_template_key(
@@ -4298,8 +4407,7 @@ pub mod freeze_drying_procedures_model {
     where
         T: ::diesel_builders::SetColumn<
                 freeze_drying_procedures::freeze_drying_procedure_template_namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
+            > + ::diesel_builders::SetColumn<
                 freeze_drying_procedures::freeze_drying_procedure_template_id,
             >,
     {
@@ -4317,22 +4425,28 @@ pub mod freeze_drying_procedures_model {
             self
         }
     }
-    ///Checks and sets the `freeze_drying_procedure_template_namespace_id, freeze_drying_procedure_template_id` columns of a `freeze_drying_procedures` row from one key on its builder.
+    /// Checks and sets the `freeze_drying_procedure_template_namespace_id,
+    /// freeze_drying_procedure_template_id` columns of a
+    /// `freeze_drying_procedures` row from one key on its builder.
     pub trait TrySetFreezeDryingProcedureFreezeDryingProcedureTemplateKey: Sized {
-        ///Checks and sets `freeze_drying_procedure_template_namespace_id`, `freeze_drying_procedure_template_id` from `key`.
+        /// Checks and sets `freeze_drying_procedure_template_namespace_id`,
+        /// `freeze_drying_procedure_template_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_freeze_drying_procedure_template_key_ref(
             &mut self,
             key: ::aps_procedures::FreezeDryingProcedureTemplateKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets `freeze_drying_procedure_template_namespace_id`, `freeze_drying_procedure_template_id` from `key`.
+        /// Checks and sets `freeze_drying_procedure_template_namespace_id`,
+        /// `freeze_drying_procedure_template_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_freeze_drying_procedure_template_key(
             mut self,
@@ -4346,8 +4460,7 @@ pub mod freeze_drying_procedures_model {
     where
         T: ::diesel_builders::TrySetColumn<
                 freeze_drying_procedures::freeze_drying_procedure_template_namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
+            > + ::diesel_builders::TrySetColumn<
                 freeze_drying_procedures::freeze_drying_procedure_template_id,
             >,
         ::validation_errors::ValidationError: From<
@@ -4378,55 +4491,65 @@ pub mod freeze_drying_procedures_model {
     impl procedure_like::ProcedureTableLike for freeze_drying_procedures::table {
         type ProcedureTemplateTable = aps_procedures::freeze_drying_procedure_templates::table;
     }
-    ///Shape of `freeze_drying_procedures` the procedure runner renders.
-    pub const FREEZE_DRYING_PROCEDURES_SHAPE: procedure_like::shape::ProcedureShape = procedure_like::shape::ProcedureShape {
-        table_name: "freeze_drying_procedures",
-        template_table_name: "freeze_drying_procedure_templates",
-        measurements: &[
-            procedure_like::shape::ColumnShape {
-                name: "temperature_k",
-                label: "Measured temperature k.",
-                sql_type: procedure_like::shape::SqlType::DoublePrecision,
-                unit: Some(procedure_like::shape::Unit::Kelvin),
-                required: true,
-            },
-            procedure_like::shape::ColumnShape {
-                name: "pressure_pa",
-                label: "Measured pressure pa.",
-                sql_type: procedure_like::shape::SqlType::DoublePrecision,
-                unit: Some(procedure_like::shape::Unit::Pascal),
-                required: true,
-            },
-        ],
-    };
+    /// Shape of `freeze_drying_procedures` the procedure runner renders.
+    pub const FREEZE_DRYING_PROCEDURES_SHAPE: procedure_like::shape::ProcedureShape =
+        procedure_like::shape::ProcedureShape {
+            table_name: "freeze_drying_procedures",
+            template_table_name: "freeze_drying_procedure_templates",
+            measurements: &[
+                procedure_like::shape::ColumnShape {
+                    name: "temperature_k",
+                    label: "Measured temperature k.",
+                    sql_type: procedure_like::shape::SqlType::DoublePrecision,
+                    unit: Some(procedure_like::shape::Unit::Kelvin),
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "pressure_pa",
+                    label: "Measured pressure pa.",
+                    sql_type: procedure_like::shape::SqlType::DoublePrecision,
+                    unit: Some(procedure_like::shape::Unit::Pascal),
+                    required: true,
+                },
+            ],
+        };
     ::diesel::allow_tables_to_appear_in_same_query!(
-        freeze_drying_procedures, ::aps_procedures::freeze_drying_procedure_templates
+        freeze_drying_procedures,
+        ::aps_procedures::freeze_drying_procedure_templates
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        freeze_drying_procedures, ::aps_procedures::procedures
+        freeze_drying_procedures,
+        ::aps_procedures::procedures
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        freeze_drying_procedures, ::aps_resources::resources
+        freeze_drying_procedures,
+        ::aps_resources::resources
     );
 }
 pub use freeze_drying_procedures_model::*;
 pub mod freezer_models_model {
-    #[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
     #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel
+        ::diesel_builders::prelude::TableModel,
     )]
-    ///Catalog of freezer model definitions.
-    #[table_model(
-        ancestors(
-            aps_resources::resources,
-            aps_resources::asset_models,
-            aps_physical_asset_models::physical_asset_models
-        )
-    )]
+    /// Catalog of freezer model definitions.
+    #[table_model(ancestors(
+        aps_resources::resources,
+        aps_resources::asset_models,
+        aps_physical_asset_models::physical_asset_models
+    ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
@@ -4438,45 +4561,42 @@ pub mod freezer_models_model {
             )
         )
     )]
-    #[table_model(
-        default(
-            aps_resources::resources::kind,
-            ::aps_authz_resource_kind::ResourceKind::Ownable
-        )
-    )]
+    #[table_model(default(
+        aps_resources::resources::kind,
+        ::aps_authz_resource_kind::ResourceKind::Ownable
+    ))]
     #[diesel(table_name = freezer_models)]
     pub struct FreezerModel {
-        ///Namespace this row's identifier lives in.
+        /// Namespace this row's identifier lives in.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         namespace_id: ::rosetta_uuid::Uuid,
-        ///Stable model identifier inherited from physical_asset_models.
+        /// Stable model identifier inherited from physical_asset_models.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
-        ///Namespace of `organization_id`.
-        #[same_as(
-            aps_physical_asset_models::physical_asset_models::organization_namespace_id
-        )]
+        /// Namespace of `organization_id`.
+        #[same_as(aps_physical_asset_models::physical_asset_models::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
-        ///Organization containing this resource.
+        /// Organization containing this resource.
         #[same_as(aps_physical_asset_models::physical_asset_models::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
-        ///Archive state inherited from this resource.
+        /// Archive state inherited from this resource.
         #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
     ::diesel_builders::prelude::unique_index!(
-        freezer_models::namespace_id, freezer_models::id, freezer_models::archived
+        freezer_models::namespace_id,
+        freezer_models::id,
+        freezer_models::archived
     );
-    impl ::diesel_builders::GetColumn<aps_resources::asset_models::namespace_id>
-    for FreezerModel {
+    impl ::diesel_builders::GetColumn<aps_resources::asset_models::namespace_id> for FreezerModel {
         fn get_column_ref(
             &self,
         ) -> &<freezer_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -4490,26 +4610,26 @@ pub mod freezer_models_model {
             &self.id
         }
     }
-    impl ::diesel_builders::GetColumn<
-        aps_physical_asset_models::physical_asset_models::namespace_id,
-    > for FreezerModel {
+    impl
+        ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::namespace_id>
+        for FreezerModel
+    {
         fn get_column_ref(
             &self,
         ) -> &<freezer_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<
-        aps_physical_asset_models::physical_asset_models::id,
-    > for FreezerModel {
+    impl ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::id>
+        for FreezerModel
+    {
         fn get_column_ref(
             &self,
         ) -> &<freezer_models::id as ::diesel_builders::ColumnTyped>::ColumnType {
             &self.id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id>
-    for FreezerModel {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id> for FreezerModel {
         fn get_column_ref(
             &self,
         ) -> &<freezer_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -4528,26 +4648,34 @@ pub mod freezer_models_model {
         #[inline]
         #[must_use]
         pub fn key(&self) -> FreezerModelKey {
-            FreezerModelKey {
-                namespace_id: self.namespace_id,
-                id: self.id,
-            }
+            FreezerModelKey { namespace_id: self.namespace_id, id: self.id }
         }
     }
-    ///The primary key of a row of `freezer_models`.
-    #[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    /// The primary key of a row of `freezer_models`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
     pub struct FreezerModelKey {
-        ///The `namespace_id` column of the key.
+        /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
-        ///The `id` column of the key.
+        /// The `id` column of the key.
         pub id: ::rosetta_uuid::Uuid,
     }
-    ///Sets the primary key of a `freezer_models` row from one key on its builder.
+    /// Sets the primary key of a `freezer_models` row from one key on its
+    /// builder.
     pub trait SetFreezerModelKey: Sized {
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         fn key_ref(&mut self, key: FreezerModelKey) -> &mut Self;
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         #[inline]
         #[must_use]
         fn key(mut self, key: FreezerModelKey) -> Self {
@@ -4564,55 +4692,59 @@ pub mod freezer_models_model {
             + ::diesel_builders::SetColumn<::aps_resources::asset_models::id>
             + ::diesel_builders::SetColumn<
                 ::aps_physical_asset_models::physical_asset_models::namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
-                ::aps_physical_asset_models::physical_asset_models::id,
-            > + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
+            > + ::diesel_builders::SetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
         #[inline]
         fn key_ref(&mut self, key: FreezerModelKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                freezer_models::namespace_id,
-            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<freezer_models::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
             ::diesel_builders::SetColumn::<freezer_models::id>::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::asset_models::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::asset_models::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::asset_models::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::asset_models::id>::set_column(
+                self, key.id,
+            );
             ::diesel_builders::SetColumn::<
                 ::aps_physical_asset_models::physical_asset_models::namespace_id,
             >::set_column(self, key.namespace_id);
             ::diesel_builders::SetColumn::<
                 ::aps_physical_asset_models::physical_asset_models::id,
             >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
+                self, key.id,
+            );
             self
         }
     }
-    ///Checks and sets the primary key of a `freezer_models` row from one key on its builder.
+    /// Checks and sets the primary key of a `freezer_models` row from one key
+    /// on its builder.
     pub trait TrySetFreezerModelKey: Sized {
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_key_ref(
             &mut self,
             key: FreezerModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_key(
             mut self,
@@ -4627,31 +4759,25 @@ pub mod freezer_models_model {
         T: ::diesel::associations::HasTable<Table = freezer_models::table>
             + ::diesel_builders::TrySetColumn<freezer_models::namespace_id>
             + ::diesel_builders::TrySetColumn<freezer_models::id>
-            + ::diesel_builders::TrySetColumn<
-                ::aps_resources::asset_models::namespace_id,
-            > + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::id>
             + ::diesel_builders::TrySetColumn<
                 ::aps_physical_asset_models::physical_asset_models::namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
-                ::aps_physical_asset_models::physical_asset_models::id,
-            > + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
+            > + ::diesel_builders::TrySetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<freezer_models::namespace_id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<freezer_models::id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::asset_models::namespace_id,
+                >>::Error,
+            >,
         ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<freezer_models::namespace_id>>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<freezer_models::id>>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::asset_models::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::asset_models::id,
-            >>::Error,
+            <T as ::diesel_builders::ValidateColumn<::aps_resources::asset_models::id>>::Error,
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
@@ -4663,34 +4789,31 @@ pub mod freezer_models_model {
                 ::aps_physical_asset_models::physical_asset_models::id,
             >>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::resources::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
     {
         #[inline]
         fn try_key_ref(
             &mut self,
             key: FreezerModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                freezer_models::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                freezer_models::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<freezer_models::namespace_id>::try_set_column(
+                self,
+                key.namespace_id,
+            )?;
+            ::diesel_builders::TrySetColumn::<freezer_models::id>::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::asset_models::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::asset_models::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::asset_models::id>::try_set_column(
+                self, key.id,
+            )?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_physical_asset_models::physical_asset_models::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
@@ -4700,41 +4823,33 @@ pub mod freezer_models_model {
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::resources::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
+                self, key.id,
+            )?;
             Ok(self)
         }
     }
     impl From<FreezerModelKey> for ::aps_resources::AssetModelKey {
         #[inline]
         fn from(key: FreezerModelKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl From<FreezerModelKey> for ::aps_physical_asset_models::PhysicalAssetModelKey {
         #[inline]
         fn from(key: FreezerModelKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl From<FreezerModelKey> for ::aps_resources::ResourceKey {
         #[inline]
         fn from(key: FreezerModelKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl ::diesel::expression_methods::EqAll<FreezerModelKey>
-    for (freezer_models::namespace_id, freezer_models::id) {
+        for (freezer_models::namespace_id, freezer_models::id)
+    {
         type Output = <(
             freezer_models::namespace_id,
             freezer_models::id,
@@ -4746,66 +4861,69 @@ pub mod freezer_models_model {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
         }
     }
-    ///Shape of `freezer_models` the procedure runner renders.
-    pub const FREEZER_MODELS_SHAPE: procedure_like::shape::AssetModelShape = procedure_like::shape::AssetModelShape {
-        table_name: "freezer_models",
-        asset_table_name: "physical_assets",
-        model_column: "physical_asset_model_id",
-        required: &[
-            procedure_like::shape::ColumnShape {
-                name: "organization_namespace_id",
-                label: "Namespace of `organization_id`.",
-                sql_type: procedure_like::shape::SqlType::Uuid,
-                unit: None,
-                required: true,
-            },
-            procedure_like::shape::ColumnShape {
-                name: "organization_id",
-                label: "connetto organization owning the row.",
-                sql_type: procedure_like::shape::SqlType::Uuid,
-                unit: None,
-                required: true,
-            },
-            procedure_like::shape::ColumnShape {
-                name: "physical_asset_model_namespace_id",
-                label: "Namespace of `physical_asset_model_id`.",
-                sql_type: procedure_like::shape::SqlType::Uuid,
-                unit: None,
-                required: true,
-            },
-            procedure_like::shape::ColumnShape {
-                name: "physical_asset_model_id",
-                label: "Model of the asset, which must be a physical asset model.",
-                sql_type: procedure_like::shape::SqlType::Uuid,
-                unit: None,
-                required: true,
-            },
-        ],
-    };
+    /// Shape of `freezer_models` the procedure runner renders.
+    pub const FREEZER_MODELS_SHAPE: procedure_like::shape::AssetModelShape =
+        procedure_like::shape::AssetModelShape {
+            table_name: "freezer_models",
+            asset_table_name: "physical_assets",
+            model_column: "physical_asset_model_id",
+            required: &[
+                procedure_like::shape::ColumnShape {
+                    name: "organization_namespace_id",
+                    label: "Namespace of `organization_id`.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "organization_id",
+                    label: "connetto organization owning the row.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "physical_asset_model_namespace_id",
+                    label: "Namespace of `physical_asset_model_id`.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "physical_asset_model_id",
+                    label: "Model of the asset, which must be a physical asset model.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
+            ],
+        };
+    ::diesel::allow_tables_to_appear_in_same_query!(freezer_models, ::aps_resources::asset_models);
     ::diesel::allow_tables_to_appear_in_same_query!(
-        freezer_models, ::aps_resources::asset_models
+        freezer_models,
+        ::aps_physical_asset_models::physical_asset_models
     );
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        freezer_models, ::aps_physical_asset_models::physical_asset_models
-    );
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        freezer_models, ::aps_resources::resources
-    );
+    ::diesel::allow_tables_to_appear_in_same_query!(freezer_models, ::aps_resources::resources);
 }
 pub use freezer_models_model::*;
 pub mod freezing_procedure_templates_model {
-    #[derive(Clone, Debug, PartialOrd, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
     #[derive(
+        Clone,
+        Debug,
+        PartialOrd,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel
+        ::diesel_builders::prelude::TableModel,
     )]
-    ///Typed slots and parameters for freezing.
-    #[table_model(
-        ancestors(aps_resources::resources, aps_procedure_templates::procedure_templates)
-    )]
+    /// Typed slots and parameters for freezing.
+    #[table_model(ancestors(
+        aps_resources::resources,
+        aps_procedure_templates::procedure_templates
+    ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
@@ -4915,104 +5033,102 @@ pub mod freezing_procedure_templates_model {
             )
         )
     )]
-    #[table_model(
-        default(
-            aps_resources::resources::kind,
-            ::aps_authz_resource_kind::ResourceKind::Ownable
-        )
-    )]
+    #[table_model(default(
+        aps_resources::resources::kind,
+        ::aps_authz_resource_kind::ResourceKind::Ownable
+    ))]
     #[diesel(table_name = freezing_procedure_templates)]
     pub struct FreezingProcedureTemplate {
-        ///Namespace this row's identifier lives in.
+        /// Namespace this row's identifier lives in.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         namespace_id: ::rosetta_uuid::Uuid,
-        ///Identity shared with the parent template.
+        /// Identity shared with the parent template.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
-        ///Namespace of `organization_id`.
-        #[same_as(
-            aps_procedure_templates::procedure_templates::organization_namespace_id
-        )]
+        /// Namespace of `organization_id`.
+        #[same_as(aps_procedure_templates::procedure_templates::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
-        ///Organization containing the parent resource.
+        /// Organization containing the parent resource.
         #[same_as(aps_procedure_templates::procedure_templates::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `frozen_with_slot_id`.
+        /// Namespace of `frozen_with_slot_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         frozen_with_slot_namespace_id: ::rosetta_uuid::Uuid,
-        ///Slot declaring the `frozen_with` assets.
+        /// Slot declaring the `frozen_with` assets.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         frozen_with_slot_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `frozen_with_model_id`.
+        /// Namespace of `frozen_with_model_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         frozen_with_model_namespace_id: ::rosetta_uuid::Uuid,
-        ///Admissible model for the `frozen_with` slot.
+        /// Admissible model for the `frozen_with` slot.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         frozen_with_model_id: ::rosetta_uuid::Uuid,
-        ///Required role of the `frozen_with` slot.
+        /// Required role of the `frozen_with` slot.
         #[table_model(generated)]
         frozen_with_slot_role_id: String,
-        ///Namespace of `frozen_container_slot_id`.
+        /// Namespace of `frozen_container_slot_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         frozen_container_slot_namespace_id: ::rosetta_uuid::Uuid,
-        ///Slot declaring the `frozen_container` assets.
+        /// Slot declaring the `frozen_container` assets.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         frozen_container_slot_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `frozen_container_model_id`.
+        /// Namespace of `frozen_container_model_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         frozen_container_model_namespace_id: ::rosetta_uuid::Uuid,
-        ///Admissible model for the `frozen_container` slot.
+        /// Admissible model for the `frozen_container` slot.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         frozen_container_model_id: ::rosetta_uuid::Uuid,
-        ///Required role of the `frozen_container` slot.
+        /// Required role of the `frozen_container` slot.
         #[table_model(generated)]
         frozen_container_slot_role_id: String,
-        ///Target temperature in kelvin.
+        /// Target temperature in kelvin.
         #[table_model(database_default)]
         temperature_k: f64,
-        ///Allowed temperature deviation as a percentage of the target.
+        /// Allowed temperature deviation as a percentage of the target.
         #[table_model(database_default)]
         temperature_tolerance_percentage: f64,
-        ///Treatment duration in seconds.
+        /// Treatment duration in seconds.
         #[table_model(database_default)]
         duration_s: f64,
-        ///Allowed duration deviation as a percentage of the target.
+        /// Allowed duration deviation as a percentage of the target.
         #[table_model(database_default)]
         duration_tolerance_percentage: f64,
-        ///Archive state inherited from this resource.
+        /// Archive state inherited from this resource.
         #[same_as(aps_procedure_templates::procedure_templates::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
-        ///Archive state of the row named by `frozen_with_model_id`.
+        /// Archive state of the row named by `frozen_with_model_id`.
         #[table_model(database_default)]
         #[infallible]
         frozen_with_model_archived: bool,
-        ///Archive state of the row named by `frozen_container_model_id`.
+        /// Archive state of the row named by `frozen_container_model_id`.
         #[table_model(database_default)]
         #[infallible]
         frozen_container_model_archived: bool,
     }
     ::diesel_builders::prelude::unique_index!(
-        freezing_procedure_templates::namespace_id, freezing_procedure_templates::id,
+        freezing_procedure_templates::namespace_id,
+        freezing_procedure_templates::id,
         freezing_procedure_templates::archived
     );
     impl ::diesel_builders::ValidateColumn<freezing_procedure_templates::temperature_k>
-    for <freezing_procedure_templates::table as ::diesel_builders::TableExt>::NewValues {
+        for <freezing_procedure_templates::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(temperature_k: &f64) -> Result<(), Self::Error> {
@@ -5026,10 +5142,7 @@ pub mod freezing_procedure_templates_model {
                     ),
                 );
             }
-            if temperature_k
-                .partial_cmp(&f64::INFINITY)
-                .is_none_or(::core::cmp::Ordering::is_ge)
-            {
+            if temperature_k.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::freezing_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -5041,15 +5154,14 @@ pub mod freezing_procedure_templates_model {
             Ok(())
         }
     }
-    impl ::diesel_builders::ValidateColumn<
-        freezing_procedure_templates::temperature_tolerance_percentage,
-    >
-    for <freezing_procedure_templates::table as ::diesel_builders::TableExt>::NewValues {
+    impl
+        ::diesel_builders::ValidateColumn<
+            freezing_procedure_templates::temperature_tolerance_percentage,
+        > for <freezing_procedure_templates::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
-        fn validate_column(
-            temperature_tolerance_percentage: &f64,
-        ) -> Result<(), Self::Error> {
+        fn validate_column(temperature_tolerance_percentage: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
             if temperature_tolerance_percentage <= &0f64 {
                 return Err(
@@ -5073,7 +5185,8 @@ pub mod freezing_procedure_templates_model {
         }
     }
     impl ::diesel_builders::ValidateColumn<freezing_procedure_templates::duration_s>
-    for <freezing_procedure_templates::table as ::diesel_builders::TableExt>::NewValues {
+        for <freezing_procedure_templates::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(duration_s: &f64) -> Result<(), Self::Error> {
@@ -5099,15 +5212,14 @@ pub mod freezing_procedure_templates_model {
             Ok(())
         }
     }
-    impl ::diesel_builders::ValidateColumn<
-        freezing_procedure_templates::duration_tolerance_percentage,
-    >
-    for <freezing_procedure_templates::table as ::diesel_builders::TableExt>::NewValues {
+    impl
+        ::diesel_builders::ValidateColumn<
+            freezing_procedure_templates::duration_tolerance_percentage,
+        > for <freezing_procedure_templates::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
-        fn validate_column(
-            duration_tolerance_percentage: &f64,
-        ) -> Result<(), Self::Error> {
+        fn validate_column(duration_tolerance_percentage: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
             if duration_tolerance_percentage <= &0f64 {
                 return Err(
@@ -5130,36 +5242,39 @@ pub mod freezing_procedure_templates_model {
             Ok(())
         }
     }
-    impl ::diesel_builders::GetColumn<
-        aps_procedure_templates::procedure_templates::namespace_id,
-    > for FreezingProcedureTemplate {
+    impl ::diesel_builders::GetColumn<aps_procedure_templates::procedure_templates::namespace_id>
+        for FreezingProcedureTemplate
+    {
         fn get_column_ref(
             &self,
-        ) -> &<freezing_procedure_templates::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<freezing_procedure_templates::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
             &self.namespace_id
         }
     }
     impl ::diesel_builders::GetColumn<aps_procedure_templates::procedure_templates::id>
-    for FreezingProcedureTemplate {
+        for FreezingProcedureTemplate
+    {
         fn get_column_ref(
             &self,
-        ) -> &<freezing_procedure_templates::id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<freezing_procedure_templates::id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.id
         }
     }
     impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id>
-    for FreezingProcedureTemplate {
+        for FreezingProcedureTemplate
+    {
         fn get_column_ref(
             &self,
-        ) -> &<freezing_procedure_templates::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<freezing_procedure_templates::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::id>
-    for FreezingProcedureTemplate {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::id> for FreezingProcedureTemplate {
         fn get_column_ref(
             &self,
-        ) -> &<freezing_procedure_templates::id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<freezing_procedure_templates::id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.id
         }
     }
@@ -5168,12 +5283,12 @@ pub mod freezing_procedure_templates_model {
         #[inline]
         #[must_use]
         pub fn key(&self) -> FreezingProcedureTemplateKey {
-            FreezingProcedureTemplateKey {
-                namespace_id: self.namespace_id,
-                id: self.id,
-            }
+            FreezingProcedureTemplateKey { namespace_id: self.namespace_id, id: self.id }
         }
-        ///Returns the key of the `freezer_models` row that foreign key `freezing_procedure_templates (frozen_with_model_namespace_id, frozen_with_model_id) REFERENCES freezer_models (namespace_id, id)` references.
+        /// Returns the key of the `freezer_models` row that foreign key
+        /// `freezing_procedure_templates (frozen_with_model_namespace_id,
+        /// frozen_with_model_id) REFERENCES freezer_models (namespace_id, id)`
+        /// references.
         #[inline]
         #[must_use]
         pub fn frozen_with_model_key(&self) -> ::aps_procedures::FreezerModelKey {
@@ -5182,7 +5297,11 @@ pub mod freezing_procedure_templates_model {
                 id: self.frozen_with_model_id,
             }
         }
-        ///Returns the key of the `volumetric_container_models` row that foreign key `freezing_procedure_templates (frozen_container_model_namespace_id, frozen_container_model_id) REFERENCES volumetric_container_models (namespace_id, id)` references.
+        /// Returns the key of the `volumetric_container_models` row that
+        /// foreign key `freezing_procedure_templates
+        /// (frozen_container_model_namespace_id, frozen_container_model_id)
+        /// REFERENCES volumetric_container_models (namespace_id, id)`
+        /// references.
         #[inline]
         #[must_use]
         pub fn frozen_container_model_key(
@@ -5194,20 +5313,31 @@ pub mod freezing_procedure_templates_model {
             }
         }
     }
-    ///The primary key of a row of `freezing_procedure_templates`.
-    #[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    /// The primary key of a row of `freezing_procedure_templates`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
     pub struct FreezingProcedureTemplateKey {
-        ///The `namespace_id` column of the key.
+        /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
-        ///The `id` column of the key.
+        /// The `id` column of the key.
         pub id: ::rosetta_uuid::Uuid,
     }
-    ///Sets the primary key of a `freezing_procedure_templates` row from one key on its builder.
+    /// Sets the primary key of a `freezing_procedure_templates` row from one
+    /// key on its builder.
     pub trait SetFreezingProcedureTemplateKey: Sized {
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         fn key_ref(&mut self, key: FreezingProcedureTemplateKey) -> &mut Self;
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         #[inline]
         #[must_use]
         fn key(mut self, key: FreezingProcedureTemplateKey) -> Self {
@@ -5222,51 +5352,54 @@ pub mod freezing_procedure_templates_model {
             + ::diesel_builders::SetColumn<freezing_procedure_templates::id>
             + ::diesel_builders::SetColumn<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
-                ::aps_procedure_templates::procedure_templates::id,
-            > + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
+            > + ::diesel_builders::SetColumn<::aps_procedure_templates::procedure_templates::id>
+            + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
         #[inline]
         fn key_ref(&mut self, key: FreezingProcedureTemplateKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                freezing_procedure_templates::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                freezing_procedure_templates::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<freezing_procedure_templates::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<freezing_procedure_templates::id>::set_column(
+                self, key.id,
+            );
             ::diesel_builders::SetColumn::<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
             >::set_column(self, key.namespace_id);
             ::diesel_builders::SetColumn::<
                 ::aps_procedure_templates::procedure_templates::id,
             >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
+                self, key.id,
+            );
             self
         }
     }
-    ///Checks and sets the primary key of a `freezing_procedure_templates` row from one key on its builder.
+    /// Checks and sets the primary key of a `freezing_procedure_templates` row
+    /// from one key on its builder.
     pub trait TrySetFreezingProcedureTemplateKey: Sized {
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_key_ref(
             &mut self,
             key: FreezingProcedureTemplateKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_key(
             mut self,
@@ -5283,21 +5416,17 @@ pub mod freezing_procedure_templates_model {
             + ::diesel_builders::TrySetColumn<freezing_procedure_templates::id>
             + ::diesel_builders::TrySetColumn<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
-                ::aps_procedure_templates::procedure_templates::id,
-            > + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
+            > + ::diesel_builders::TrySetColumn<::aps_procedure_templates::procedure_templates::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                freezing_procedure_templates::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                freezing_procedure_templates::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    freezing_procedure_templates::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<freezing_procedure_templates::id>>::Error>,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
@@ -5308,16 +5437,14 @@ pub mod freezing_procedure_templates_model {
                 ::aps_procedure_templates::procedure_templates::id,
             >>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::resources::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
     {
         #[inline]
         fn try_key_ref(
@@ -5327,9 +5454,9 @@ pub mod freezing_procedure_templates_model {
             ::diesel_builders::TrySetColumn::<
                 freezing_procedure_templates::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                freezing_procedure_templates::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<freezing_procedure_templates::id>::try_set_column(
+                self, key.id,
+            )?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_procedure_templates::procedure_templates::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
@@ -5339,33 +5466,27 @@ pub mod freezing_procedure_templates_model {
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::resources::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
+                self, key.id,
+            )?;
             Ok(self)
         }
     }
-    impl From<FreezingProcedureTemplateKey>
-    for ::aps_procedure_templates::ProcedureTemplateKey {
+    impl From<FreezingProcedureTemplateKey> for ::aps_procedure_templates::ProcedureTemplateKey {
         #[inline]
         fn from(key: FreezingProcedureTemplateKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl From<FreezingProcedureTemplateKey> for ::aps_resources::ResourceKey {
         #[inline]
         fn from(key: FreezingProcedureTemplateKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl ::diesel::expression_methods::EqAll<FreezingProcedureTemplateKey>
-    for (freezing_procedure_templates::namespace_id, freezing_procedure_templates::id) {
+        for (freezing_procedure_templates::namespace_id, freezing_procedure_templates::id)
+    {
         type Output = <(
             freezing_procedure_templates::namespace_id,
             freezing_procedure_templates::id,
@@ -5377,20 +5498,20 @@ pub mod freezing_procedure_templates_model {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
         }
     }
-    ///Sets the `frozen_with_model_namespace_id, frozen_with_model_id` columns of a `freezing_procedure_templates` row from one key on its builder.
+    /// Sets the `frozen_with_model_namespace_id, frozen_with_model_id` columns
+    /// of a `freezing_procedure_templates` row from one key on its builder.
     pub trait SetFreezingProcedureTemplateFrozenWithModelKey: Sized {
-        ///Sets `frozen_with_model_namespace_id`, `frozen_with_model_id` from `key`.
+        /// Sets `frozen_with_model_namespace_id`, `frozen_with_model_id` from
+        /// `key`.
         fn frozen_with_model_key_ref(
             &mut self,
             key: ::aps_procedures::FreezerModelKey,
         ) -> &mut Self;
-        ///Sets `frozen_with_model_namespace_id`, `frozen_with_model_id` from `key`.
+        /// Sets `frozen_with_model_namespace_id`, `frozen_with_model_id` from
+        /// `key`.
         #[inline]
         #[must_use]
-        fn frozen_with_model_key(
-            mut self,
-            key: ::aps_procedures::FreezerModelKey,
-        ) -> Self {
+        fn frozen_with_model_key(mut self, key: ::aps_procedures::FreezerModelKey) -> Self {
             self.frozen_with_model_key_ref(key);
             self
         }
@@ -5399,10 +5520,7 @@ pub mod freezing_procedure_templates_model {
     where
         T: ::diesel_builders::SetColumn<
                 freezing_procedure_templates::frozen_with_model_namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
-                freezing_procedure_templates::frozen_with_model_id,
-            >,
+            > + ::diesel_builders::SetColumn<freezing_procedure_templates::frozen_with_model_id>,
     {
         #[inline]
         fn frozen_with_model_key_ref(
@@ -5418,22 +5536,28 @@ pub mod freezing_procedure_templates_model {
             self
         }
     }
-    ///Checks and sets the `frozen_with_model_namespace_id, frozen_with_model_id` columns of a `freezing_procedure_templates` row from one key on its builder.
+    /// Checks and sets the `frozen_with_model_namespace_id,
+    /// frozen_with_model_id` columns of a `freezing_procedure_templates` row
+    /// from one key on its builder.
     pub trait TrySetFreezingProcedureTemplateFrozenWithModelKey: Sized {
-        ///Checks and sets `frozen_with_model_namespace_id`, `frozen_with_model_id` from `key`.
+        /// Checks and sets `frozen_with_model_namespace_id`,
+        /// `frozen_with_model_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_frozen_with_model_key_ref(
             &mut self,
             key: ::aps_procedures::FreezerModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets `frozen_with_model_namespace_id`, `frozen_with_model_id` from `key`.
+        /// Checks and sets `frozen_with_model_namespace_id`,
+        /// `frozen_with_model_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_frozen_with_model_key(
             mut self,
@@ -5447,10 +5571,7 @@ pub mod freezing_procedure_templates_model {
     where
         T: ::diesel_builders::TrySetColumn<
                 freezing_procedure_templates::frozen_with_model_namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
-                freezing_procedure_templates::frozen_with_model_id,
-            >,
+            > + ::diesel_builders::TrySetColumn<freezing_procedure_templates::frozen_with_model_id>,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 freezing_procedure_templates::frozen_with_model_namespace_id,
@@ -5476,14 +5597,18 @@ pub mod freezing_procedure_templates_model {
             Ok(self)
         }
     }
-    ///Sets the `frozen_container_model_namespace_id, frozen_container_model_id` columns of a `freezing_procedure_templates` row from one key on its builder.
+    /// Sets the `frozen_container_model_namespace_id,
+    /// frozen_container_model_id` columns of a `freezing_procedure_templates`
+    /// row from one key on its builder.
     pub trait SetFreezingProcedureTemplateFrozenContainerModelKey: Sized {
-        ///Sets `frozen_container_model_namespace_id`, `frozen_container_model_id` from `key`.
+        /// Sets `frozen_container_model_namespace_id`,
+        /// `frozen_container_model_id` from `key`.
         fn frozen_container_model_key_ref(
             &mut self,
             key: ::aps_physical_asset_models::VolumetricContainerModelKey,
         ) -> &mut Self;
-        ///Sets `frozen_container_model_namespace_id`, `frozen_container_model_id` from `key`.
+        /// Sets `frozen_container_model_namespace_id`,
+        /// `frozen_container_model_id` from `key`.
         #[inline]
         #[must_use]
         fn frozen_container_model_key(
@@ -5498,10 +5623,7 @@ pub mod freezing_procedure_templates_model {
     where
         T: ::diesel_builders::SetColumn<
                 freezing_procedure_templates::frozen_container_model_namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
-                freezing_procedure_templates::frozen_container_model_id,
-            >,
+            > + ::diesel_builders::SetColumn<freezing_procedure_templates::frozen_container_model_id>,
     {
         #[inline]
         fn frozen_container_model_key_ref(
@@ -5517,22 +5639,28 @@ pub mod freezing_procedure_templates_model {
             self
         }
     }
-    ///Checks and sets the `frozen_container_model_namespace_id, frozen_container_model_id` columns of a `freezing_procedure_templates` row from one key on its builder.
+    /// Checks and sets the `frozen_container_model_namespace_id,
+    /// frozen_container_model_id` columns of a `freezing_procedure_templates`
+    /// row from one key on its builder.
     pub trait TrySetFreezingProcedureTemplateFrozenContainerModelKey: Sized {
-        ///Checks and sets `frozen_container_model_namespace_id`, `frozen_container_model_id` from `key`.
+        /// Checks and sets `frozen_container_model_namespace_id`,
+        /// `frozen_container_model_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_frozen_container_model_key_ref(
             &mut self,
             key: ::aps_physical_asset_models::VolumetricContainerModelKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets `frozen_container_model_namespace_id`, `frozen_container_model_id` from `key`.
+        /// Checks and sets `frozen_container_model_namespace_id`,
+        /// `frozen_container_model_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_frozen_container_model_key(
             mut self,
@@ -5546,10 +5674,7 @@ pub mod freezing_procedure_templates_model {
     where
         T: ::diesel_builders::TrySetColumn<
                 freezing_procedure_templates::frozen_container_model_namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
-                freezing_procedure_templates::frozen_container_model_id,
-            >,
+            > + ::diesel_builders::TrySetColumn<freezing_procedure_templates::frozen_container_model_id>,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 freezing_procedure_templates::frozen_container_model_namespace_id,
@@ -5575,71 +5700,76 @@ pub mod freezing_procedure_templates_model {
             Ok(self)
         }
     }
-    ///Shape of `freezing_procedure_templates` the procedure runner renders.
-    pub const FREEZING_PROCEDURE_TEMPLATES_SHAPE: procedure_like::shape::TemplateShape = procedure_like::shape::TemplateShape {
-        table_name: "freezing_procedure_templates",
-        setpoints: &[
-            procedure_like::shape::ColumnShape {
-                name: "temperature_k",
-                label: "Target temperature in kelvin.",
-                sql_type: procedure_like::shape::SqlType::DoublePrecision,
-                unit: Some(procedure_like::shape::Unit::Kelvin),
-                required: true,
-            },
-            procedure_like::shape::ColumnShape {
-                name: "temperature_tolerance_percentage",
-                label: "Allowed temperature deviation as a percentage of the target.",
-                sql_type: procedure_like::shape::SqlType::DoublePrecision,
-                unit: Some(procedure_like::shape::Unit::Percentage),
-                required: true,
-            },
-            procedure_like::shape::ColumnShape {
-                name: "duration_s",
-                label: "Treatment duration in seconds.",
-                sql_type: procedure_like::shape::SqlType::DoublePrecision,
-                unit: Some(procedure_like::shape::Unit::Second),
-                required: true,
-            },
-            procedure_like::shape::ColumnShape {
-                name: "duration_tolerance_percentage",
-                label: "Allowed duration deviation as a percentage of the target.",
-                sql_type: procedure_like::shape::SqlType::DoublePrecision,
-                unit: Some(procedure_like::shape::Unit::Percentage),
-                required: true,
-            },
-        ],
-        slots: &[
-            procedure_like::shape::SlotShape {
-                name: "frozen_with",
-                role: procedure_like::shape::SlotRole::Instrument,
-                model_table_name: "freezer_models",
-                slot_column: "frozen_with_slot_id",
-                model_column: "frozen_with_model_id",
-                placed_into: None,
-                retrieved_from: None,
-            },
-            procedure_like::shape::SlotShape {
-                name: "frozen_container",
-                role: procedure_like::shape::SlotRole::Input,
-                model_table_name: "volumetric_container_models",
-                slot_column: "frozen_container_slot_id",
-                model_column: "frozen_container_model_id",
-                placed_into: None,
-                retrieved_from: None,
-            },
-        ],
-    };
+    /// Shape of `freezing_procedure_templates` the procedure runner renders.
+    pub const FREEZING_PROCEDURE_TEMPLATES_SHAPE: procedure_like::shape::TemplateShape =
+        procedure_like::shape::TemplateShape {
+            table_name: "freezing_procedure_templates",
+            setpoints: &[
+                procedure_like::shape::ColumnShape {
+                    name: "temperature_k",
+                    label: "Target temperature in kelvin.",
+                    sql_type: procedure_like::shape::SqlType::DoublePrecision,
+                    unit: Some(procedure_like::shape::Unit::Kelvin),
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "temperature_tolerance_percentage",
+                    label: "Allowed temperature deviation as a percentage of the target.",
+                    sql_type: procedure_like::shape::SqlType::DoublePrecision,
+                    unit: Some(procedure_like::shape::Unit::Percentage),
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "duration_s",
+                    label: "Treatment duration in seconds.",
+                    sql_type: procedure_like::shape::SqlType::DoublePrecision,
+                    unit: Some(procedure_like::shape::Unit::Second),
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "duration_tolerance_percentage",
+                    label: "Allowed duration deviation as a percentage of the target.",
+                    sql_type: procedure_like::shape::SqlType::DoublePrecision,
+                    unit: Some(procedure_like::shape::Unit::Percentage),
+                    required: true,
+                },
+            ],
+            slots: &[
+                procedure_like::shape::SlotShape {
+                    name: "frozen_with",
+                    role: procedure_like::shape::SlotRole::Instrument,
+                    model_table_name: "freezer_models",
+                    slot_column: "frozen_with_slot_id",
+                    model_column: "frozen_with_model_id",
+                    placed_into: None,
+                    retrieved_from: None,
+                },
+                procedure_like::shape::SlotShape {
+                    name: "frozen_container",
+                    role: procedure_like::shape::SlotRole::Input,
+                    model_table_name: "volumetric_container_models",
+                    slot_column: "frozen_container_slot_id",
+                    model_column: "frozen_container_model_id",
+                    placed_into: None,
+                    retrieved_from: None,
+                },
+            ],
+        };
     ::diesel::allow_tables_to_appear_in_same_query!(
-        freezing_procedure_templates, ::aps_procedures::freezer_models
+        freezing_procedure_templates,
+        ::aps_procedures::freezer_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        freezing_procedure_templates, ::aps_procedure_templates::procedure_template_slots
+        freezing_procedure_templates,
+        ::aps_procedure_templates::procedure_template_slots
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        freezing_procedure_templates, ::aps_procedure_templates::procedure_templates
+        freezing_procedure_templates,
+        ::aps_procedure_templates::procedure_templates
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        freezing_procedure_templates, ::aps_resources::resources
+        freezing_procedure_templates,
+        ::aps_resources::resources
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         freezing_procedure_templates,
@@ -5648,15 +5778,19 @@ pub mod freezing_procedure_templates_model {
 }
 pub use freezing_procedure_templates_model::*;
 pub mod freezing_procedures_model {
-    #[derive(Clone, Debug, PartialOrd, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
     #[derive(
+        Clone,
+        Debug,
+        PartialOrd,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel
+        ::diesel_builders::prelude::TableModel,
     )]
-    ///Recorded execution of a freezing template.
+    /// Recorded execution of a freezing template.
     #[table_model(ancestors(aps_resources::resources, aps_procedures::procedures))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
@@ -5693,91 +5827,84 @@ pub mod freezing_procedures_model {
             )
         )
     )]
-    #[table_model(
-        default(
-            aps_resources::resources::kind,
-            ::aps_authz_resource_kind::ResourceKind::Ownable
-        )
-    )]
+    #[table_model(default(
+        aps_resources::resources::kind,
+        ::aps_authz_resource_kind::ResourceKind::Ownable
+    ))]
     #[diesel(table_name = freezing_procedures)]
     pub struct FreezingProcedure {
-        ///Namespace this row's identifier lives in.
+        /// Namespace this row's identifier lives in.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         namespace_id: ::rosetta_uuid::Uuid,
-        ///Identity shared with the parent procedure.
+        /// Identity shared with the parent procedure.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
-        ///Namespace of `organization_id`.
+        /// Namespace of `organization_id`.
         #[same_as(aps_procedures::procedures::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
-        ///Organization containing the parent resource.
+        /// Organization containing the parent resource.
         #[same_as(aps_procedures::procedures::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `freezing_procedure_template_id`.
+        /// Namespace of `freezing_procedure_template_id`.
         #[same_as(aps_procedures::procedures::procedure_template_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         freezing_procedure_template_namespace_id: ::rosetta_uuid::Uuid,
-        ///Typed template executed by this procedure.
+        /// Typed template executed by this procedure.
         #[same_as(aps_procedures::procedures::procedure_template_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         freezing_procedure_template_id: ::rosetta_uuid::Uuid,
-        ///Execution status copied from the parent procedure.
+        /// Execution status copied from the parent procedure.
         #[same_as(aps_procedures::procedures::status_id)]
         #[table_model(database_default)]
         #[infallible]
         status_id: String,
-        ///Measured temperature k.
+        /// Measured temperature k.
         temperature_k: Option<f64>,
-        ///Archive state inherited from this resource.
+        /// Archive state inherited from this resource.
         #[same_as(aps_procedures::procedures::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
-        ///Archive state of the row named by `freezing_procedure_template_id`.
+        /// Archive state of the row named by `freezing_procedure_template_id`.
         #[table_model(database_default)]
         #[infallible]
         freezing_procedure_template_archived: bool,
     }
     impl ::diesel_builders::ValidateColumn<freezing_procedures::temperature_k>
-    for <freezing_procedures::table as ::diesel_builders::TableExt>::NewValues {
+        for <freezing_procedures::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(temperature_k: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
             if temperature_k <= &0f64 {
-                return Err(
-                    ::validation_errors::ValidationError::strictly_greater_than_value(
-                        <crate::freezing_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        crate::freezing_procedures::temperature_k::NAME,
-                        0f64,
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::strictly_greater_than_value(
+                    <crate::freezing_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::freezing_procedures::temperature_k::NAME,
+                    0f64,
+                ));
             }
-            if temperature_k
-                .partial_cmp(&f64::INFINITY)
-                .is_none_or(::core::cmp::Ordering::is_ge)
-            {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::freezing_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[crate::freezing_procedures::temperature_k::NAME],
-                        "temperature_k < 'Infinity'::DOUBLE PRECISION",
-                    ),
-                );
+            if temperature_k.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+                return Err(::validation_errors::ValidationError::check_violated(
+                    <crate::freezing_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[crate::freezing_procedures::temperature_k::NAME],
+                    "temperature_k < 'Infinity'::DOUBLE PRECISION",
+                ));
             }
             Ok(())
         }
     }
     impl ::diesel_builders::ValidateRecord<freezing_procedures::table>
-    for <freezing_procedures::table as ::diesel_builders::TableExt>::NewValues {
+        for <freezing_procedures::table as ::diesel_builders::TableExt>::NewValues
+    {
         #[inline]
         fn validate_record(&self) -> Result<(), ::validation_errors::ValidationError> {
             use diesel::Column;
@@ -5804,32 +5931,30 @@ pub mod freezing_procedures_model {
             Ok(())
         }
     }
-    impl ::diesel_builders::GetColumn<aps_procedures::procedures::namespace_id>
-    for FreezingProcedure {
+    impl ::diesel_builders::GetColumn<aps_procedures::procedures::namespace_id> for FreezingProcedure {
         fn get_column_ref(
             &self,
-        ) -> &<freezing_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<freezing_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_procedures::procedures::id>
-    for FreezingProcedure {
+    impl ::diesel_builders::GetColumn<aps_procedures::procedures::id> for FreezingProcedure {
         fn get_column_ref(
             &self,
         ) -> &<freezing_procedures::id as ::diesel_builders::ColumnTyped>::ColumnType {
             &self.id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id>
-    for FreezingProcedure {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id> for FreezingProcedure {
         fn get_column_ref(
             &self,
-        ) -> &<freezing_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<freezing_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::id>
-    for FreezingProcedure {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::id> for FreezingProcedure {
         fn get_column_ref(
             &self,
         ) -> &<freezing_procedures::id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -5841,12 +5966,13 @@ pub mod freezing_procedures_model {
         #[inline]
         #[must_use]
         pub fn key(&self) -> FreezingProcedureKey {
-            FreezingProcedureKey {
-                namespace_id: self.namespace_id,
-                id: self.id,
-            }
+            FreezingProcedureKey { namespace_id: self.namespace_id, id: self.id }
         }
-        ///Returns the key of the `freezing_procedure_templates` row that foreign key `freezing_procedures (freezing_procedure_template_namespace_id, freezing_procedure_template_id) REFERENCES freezing_procedure_templates (namespace_id, id)` references.
+        /// Returns the key of the `freezing_procedure_templates` row that
+        /// foreign key `freezing_procedures
+        /// (freezing_procedure_template_namespace_id,
+        /// freezing_procedure_template_id) REFERENCES
+        /// freezing_procedure_templates (namespace_id, id)` references.
         #[inline]
         #[must_use]
         pub fn freezing_procedure_template_key(
@@ -5858,20 +5984,31 @@ pub mod freezing_procedures_model {
             }
         }
     }
-    ///The primary key of a row of `freezing_procedures`.
-    #[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    /// The primary key of a row of `freezing_procedures`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
     pub struct FreezingProcedureKey {
-        ///The `namespace_id` column of the key.
+        /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
-        ///The `id` column of the key.
+        /// The `id` column of the key.
         pub id: ::rosetta_uuid::Uuid,
     }
-    ///Sets the primary key of a `freezing_procedures` row from one key on its builder.
+    /// Sets the primary key of a `freezing_procedures` row from one key on its
+    /// builder.
     pub trait SetFreezingProcedureKey: Sized {
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         fn key_ref(&mut self, key: FreezingProcedureKey) -> &mut Self;
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         #[inline]
         #[must_use]
         fn key(mut self, key: FreezingProcedureKey) -> Self {
@@ -5891,43 +6028,47 @@ pub mod freezing_procedures_model {
     {
         #[inline]
         fn key_ref(&mut self, key: FreezingProcedureKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                freezing_procedures::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                freezing_procedures::id,
-            >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_procedures::procedures::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_procedures::procedures::id,
-            >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<freezing_procedures::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<freezing_procedures::id>::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_procedures::procedures::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_procedures::procedures::id>::set_column(
+                self, key.id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
+                self, key.id,
+            );
             self
         }
     }
-    ///Checks and sets the primary key of a `freezing_procedures` row from one key on its builder.
+    /// Checks and sets the primary key of a `freezing_procedures` row from one
+    /// key on its builder.
     pub trait TrySetFreezingProcedureKey: Sized {
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_key_ref(
             &mut self,
             key: FreezingProcedureKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_key(
             mut self,
@@ -5947,80 +6088,69 @@ pub mod freezing_procedures_model {
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                freezing_procedures::namespace_id,
-            >>::Error,
+            <T as ::diesel_builders::ValidateColumn<freezing_procedures::namespace_id>>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<freezing_procedures::id>>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_procedures::procedures::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_procedures::procedures::id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<freezing_procedures::id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_procedures::procedures::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_procedures::procedures::id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::resources::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
     {
         #[inline]
         fn try_key_ref(
             &mut self,
             key: FreezingProcedureKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                freezing_procedures::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                freezing_procedures::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<freezing_procedures::namespace_id>::try_set_column(
+                self,
+                key.namespace_id,
+            )?;
+            ::diesel_builders::TrySetColumn::<freezing_procedures::id>::try_set_column(
+                self, key.id,
+            )?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_procedures::procedures::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_procedures::procedures::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_procedures::procedures::id>::try_set_column(
+                self, key.id,
+            )?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::resources::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
+                self, key.id,
+            )?;
             Ok(self)
         }
     }
     impl From<FreezingProcedureKey> for ::aps_procedures::ProcedureKey {
         #[inline]
         fn from(key: FreezingProcedureKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl From<FreezingProcedureKey> for ::aps_resources::ResourceKey {
         #[inline]
         fn from(key: FreezingProcedureKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl ::diesel::expression_methods::EqAll<FreezingProcedureKey>
-    for (freezing_procedures::namespace_id, freezing_procedures::id) {
+        for (freezing_procedures::namespace_id, freezing_procedures::id)
+    {
         type Output = <(
             freezing_procedures::namespace_id,
             freezing_procedures::id,
@@ -6032,14 +6162,18 @@ pub mod freezing_procedures_model {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
         }
     }
-    ///Sets the `freezing_procedure_template_namespace_id, freezing_procedure_template_id` columns of a `freezing_procedures` row from one key on its builder.
+    /// Sets the `freezing_procedure_template_namespace_id,
+    /// freezing_procedure_template_id` columns of a `freezing_procedures` row
+    /// from one key on its builder.
     pub trait SetFreezingProcedureFreezingProcedureTemplateKey: Sized {
-        ///Sets `freezing_procedure_template_namespace_id`, `freezing_procedure_template_id` from `key`.
+        /// Sets `freezing_procedure_template_namespace_id`,
+        /// `freezing_procedure_template_id` from `key`.
         fn freezing_procedure_template_key_ref(
             &mut self,
             key: ::aps_procedures::FreezingProcedureTemplateKey,
         ) -> &mut Self;
-        ///Sets `freezing_procedure_template_namespace_id`, `freezing_procedure_template_id` from `key`.
+        /// Sets `freezing_procedure_template_namespace_id`,
+        /// `freezing_procedure_template_id` from `key`.
         #[inline]
         #[must_use]
         fn freezing_procedure_template_key(
@@ -6054,10 +6188,7 @@ pub mod freezing_procedures_model {
     where
         T: ::diesel_builders::SetColumn<
                 freezing_procedures::freezing_procedure_template_namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
-                freezing_procedures::freezing_procedure_template_id,
-            >,
+            > + ::diesel_builders::SetColumn<freezing_procedures::freezing_procedure_template_id>,
     {
         #[inline]
         fn freezing_procedure_template_key_ref(
@@ -6073,22 +6204,28 @@ pub mod freezing_procedures_model {
             self
         }
     }
-    ///Checks and sets the `freezing_procedure_template_namespace_id, freezing_procedure_template_id` columns of a `freezing_procedures` row from one key on its builder.
+    /// Checks and sets the `freezing_procedure_template_namespace_id,
+    /// freezing_procedure_template_id` columns of a `freezing_procedures` row
+    /// from one key on its builder.
     pub trait TrySetFreezingProcedureFreezingProcedureTemplateKey: Sized {
-        ///Checks and sets `freezing_procedure_template_namespace_id`, `freezing_procedure_template_id` from `key`.
+        /// Checks and sets `freezing_procedure_template_namespace_id`,
+        /// `freezing_procedure_template_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_freezing_procedure_template_key_ref(
             &mut self,
             key: ::aps_procedures::FreezingProcedureTemplateKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets `freezing_procedure_template_namespace_id`, `freezing_procedure_template_id` from `key`.
+        /// Checks and sets `freezing_procedure_template_namespace_id`,
+        /// `freezing_procedure_template_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_freezing_procedure_template_key(
             mut self,
@@ -6102,10 +6239,7 @@ pub mod freezing_procedures_model {
     where
         T: ::diesel_builders::TrySetColumn<
                 freezing_procedures::freezing_procedure_template_namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
-                freezing_procedures::freezing_procedure_template_id,
-            >,
+            > + ::diesel_builders::TrySetColumn<freezing_procedures::freezing_procedure_template_id>,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 freezing_procedures::freezing_procedure_template_namespace_id,
@@ -6134,53 +6268,57 @@ pub mod freezing_procedures_model {
     impl procedure_like::ProcedureTableLike for freezing_procedures::table {
         type ProcedureTemplateTable = aps_procedures::freezing_procedure_templates::table;
     }
-    ///Shape of `freezing_procedures` the procedure runner renders.
-    pub const FREEZING_PROCEDURES_SHAPE: procedure_like::shape::ProcedureShape = procedure_like::shape::ProcedureShape {
-        table_name: "freezing_procedures",
-        template_table_name: "freezing_procedure_templates",
-        measurements: &[
-            procedure_like::shape::ColumnShape {
+    /// Shape of `freezing_procedures` the procedure runner renders.
+    pub const FREEZING_PROCEDURES_SHAPE: procedure_like::shape::ProcedureShape =
+        procedure_like::shape::ProcedureShape {
+            table_name: "freezing_procedures",
+            template_table_name: "freezing_procedure_templates",
+            measurements: &[procedure_like::shape::ColumnShape {
                 name: "temperature_k",
                 label: "Measured temperature k.",
                 sql_type: procedure_like::shape::SqlType::DoublePrecision,
                 unit: Some(procedure_like::shape::Unit::Kelvin),
                 required: true,
-            },
-        ],
-    };
+            }],
+        };
     ::diesel::allow_tables_to_appear_in_same_query!(
-        freezing_procedures, ::aps_procedures::freezing_procedure_templates
+        freezing_procedures,
+        ::aps_procedures::freezing_procedure_templates
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        freezing_procedures, ::aps_procedures::procedures
+        freezing_procedures,
+        ::aps_procedures::procedures
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        freezing_procedures, ::aps_resources::resources
+        freezing_procedures,
+        ::aps_resources::resources
     );
 }
 pub use freezing_procedures_model::*;
 pub mod procedure_parameter_values_model {
-    #[derive(Clone, Debug, PartialOrd, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
     #[derive(
+        Clone,
+        Debug,
+        PartialOrd,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel
+        ::diesel_builders::prelude::TableModel,
     )]
-    /**The value a procedure records for a parameter its template declares, next
-to the value its step instructed. The status is a copy of the procedure's,
-kept by the cascade.*/
+    /// The value a procedure records for a parameter its template declares,
+    /// next to the value its step instructed. The status is a copy of the
+    /// procedure's, kept by the cascade.
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
-    #[diesel(
-        primary_key(
-            procedure_namespace_id,
-            procedure_id,
-            parameter_namespace_id,
-            parameter_id
-        )
-    )]
+    #[diesel(primary_key(
+        procedure_namespace_id,
+        procedure_id,
+        parameter_namespace_id,
+        parameter_id
+    ))]
     #[table_model(
         foreign_key(
             (
@@ -6241,78 +6379,77 @@ kept by the cascade.*/
     )]
     #[diesel(table_name = procedure_parameter_values)]
     pub struct ProcedureParameterValue {
-        ///Namespace of `procedure_id`.
+        /// Namespace of `procedure_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         procedure_namespace_id: ::rosetta_uuid::Uuid,
-        ///Procedure recording the value.
+        /// Procedure recording the value.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         procedure_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `parameter_id`.
+        /// Namespace of `parameter_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parameter_namespace_id: ::rosetta_uuid::Uuid,
-        ///Parameter of the procedure's template.
+        /// Parameter of the procedure's template.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parameter_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `procedure_template_id`.
+        /// Namespace of `procedure_template_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         procedure_template_namespace_id: ::rosetta_uuid::Uuid,
-        ///Template of the procedure.
+        /// Template of the procedure.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         procedure_template_id: ::rosetta_uuid::Uuid,
-        ///Status of the procedure, kept equal by the cascade.
+        /// Status of the procedure, kept equal by the cascade.
         #[table_model(database_default)]
         #[infallible]
         status_id: String,
-        ///Kind of the parameter's value.
+        /// Kind of the parameter's value.
         #[infallible]
         value_kind_id: String,
-        ///Namespace of `organization_id`.
+        /// Namespace of `organization_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
-        ///connetto organization owning the procedure.
+        /// connetto organization owning the procedure.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
-        ///Value of a number parameter, in the parameter's unit.
+        /// Value of a number parameter, in the parameter's unit.
         number_value: Option<f64>,
-        ///Value of a text parameter.
+        /// Value of a text parameter.
         text_value: Option<String>,
-        ///Value of a boolean parameter.
+        /// Value of a boolean parameter.
         #[infallible]
         boolean_value: Option<bool>,
-        /**Value the run was instructed to use for a number parameter, its
-parent's step parameter, else the template default. The recording
-device sends it and the server checks it.*/
+        /// Value the run was instructed to use for a number parameter, its
+        /// parent's step parameter, else the template default. The recording
+        /// device sends it and the server checks it.
         instructed_number_value: Option<f64>,
-        ///Value the run was instructed to use for a text parameter.
+        /// Value the run was instructed to use for a text parameter.
         instructed_text_value: Option<String>,
-        ///Value the run was instructed to use for a boolean parameter.
+        /// Value the run was instructed to use for a boolean parameter.
         #[infallible]
         instructed_boolean_value: Option<bool>,
-        /**Why the recorded value differs from the instructed one, or why a value
-outside a strict range stands.*/
+        /// Why the recorded value differs from the instructed one, or why a
+        /// value outside a strict range stands.
         deviation_reason: Option<String>,
-        ///Archive state inherited from this resource.
+        /// Archive state inherited from this resource.
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
     }
     impl ::diesel_builders::ValidateColumn<procedure_parameter_values::number_value>
-    for <procedure_parameter_values::table as ::diesel_builders::TableExt>::NewValues {
+        for <procedure_parameter_values::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(number_value: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if number_value
-                .partial_cmp(&f64::NEG_INFINITY)
-                .is_none_or(::core::cmp::Ordering::is_le)
+            if number_value.partial_cmp(&f64::NEG_INFINITY).is_none_or(::core::cmp::Ordering::is_le)
             {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
@@ -6322,10 +6459,7 @@ outside a strict range stands.*/
                     ),
                 );
             }
-            if number_value
-                .partial_cmp(&f64::INFINITY)
-                .is_none_or(::core::cmp::Ordering::is_ge)
-            {
+            if number_value.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::procedure_parameter_values::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -6338,7 +6472,8 @@ outside a strict range stands.*/
         }
     }
     impl ::diesel_builders::ValidateColumn<procedure_parameter_values::text_value>
-    for <procedure_parameter_values::table as ::diesel_builders::TableExt>::NewValues {
+        for <procedure_parameter_values::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(text_value: &String) -> Result<(), Self::Error> {
@@ -6363,9 +6498,9 @@ outside a strict range stands.*/
             Ok(())
         }
     }
-    impl ::diesel_builders::ValidateColumn<
-        procedure_parameter_values::instructed_number_value,
-    > for <procedure_parameter_values::table as ::diesel_builders::TableExt>::NewValues {
+    impl ::diesel_builders::ValidateColumn<procedure_parameter_values::instructed_number_value>
+        for <procedure_parameter_values::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(instructed_number_value: &f64) -> Result<(), Self::Error> {
@@ -6401,9 +6536,9 @@ outside a strict range stands.*/
             Ok(())
         }
     }
-    impl ::diesel_builders::ValidateColumn<
-        procedure_parameter_values::instructed_text_value,
-    > for <procedure_parameter_values::table as ::diesel_builders::TableExt>::NewValues {
+    impl ::diesel_builders::ValidateColumn<procedure_parameter_values::instructed_text_value>
+        for <procedure_parameter_values::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(instructed_text_value: &String) -> Result<(), Self::Error> {
@@ -6429,7 +6564,8 @@ outside a strict range stands.*/
         }
     }
     impl ::diesel_builders::ValidateColumn<procedure_parameter_values::deviation_reason>
-    for <procedure_parameter_values::table as ::diesel_builders::TableExt>::NewValues {
+        for <procedure_parameter_values::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(deviation_reason: &String) -> Result<(), Self::Error> {
@@ -6455,18 +6591,21 @@ outside a strict range stands.*/
         }
     }
     impl ::diesel_builders::ValidateRecord<procedure_parameter_values::table>
-    for <procedure_parameter_values::table as ::diesel_builders::TableExt>::NewValues {
+        for <procedure_parameter_values::table as ::diesel_builders::TableExt>::NewValues
+    {
         #[inline]
         fn validate_record(&self) -> Result<(), ::validation_errors::ValidationError> {
             use diesel::Column;
-            if let (Some(number_value), Some(value_kind_id)) = (
-                <Self as diesel_builders::MayGetColumn<
-                    procedure_parameter_values::number_value,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    procedure_parameter_values::value_kind_id,
-                >>::may_get_column_ref(self),
-            ) && (*number_value).is_some() != (value_kind_id.as_str() == "number")
+            if let (Some(number_value), Some(value_kind_id)) =
+                (
+                    <Self as diesel_builders::MayGetColumn<
+                        procedure_parameter_values::number_value,
+                    >>::may_get_column_ref(self),
+                    <Self as diesel_builders::MayGetColumn<
+                        procedure_parameter_values::value_kind_id,
+                    >>::may_get_column_ref(self),
+                )
+                && (*number_value).is_some() != (value_kind_id.as_str() == "number")
             {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
@@ -6479,14 +6618,16 @@ outside a strict range stands.*/
                     ),
                 );
             }
-            if let (Some(text_value), Some(value_kind_id)) = (
-                <Self as diesel_builders::MayGetColumn<
-                    procedure_parameter_values::text_value,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    procedure_parameter_values::value_kind_id,
-                >>::may_get_column_ref(self),
-            ) && text_value.as_deref().is_some() != (value_kind_id.as_str() == "text")
+            if let (Some(text_value), Some(value_kind_id)) =
+                (
+                    <Self as diesel_builders::MayGetColumn<
+                        procedure_parameter_values::text_value,
+                    >>::may_get_column_ref(self),
+                    <Self as diesel_builders::MayGetColumn<
+                        procedure_parameter_values::value_kind_id,
+                    >>::may_get_column_ref(self),
+                )
+                && text_value.as_deref().is_some() != (value_kind_id.as_str() == "text")
             {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
@@ -6526,9 +6667,7 @@ outside a strict range stands.*/
                 <Self as diesel_builders::MayGetColumn<
                     procedure_parameter_values::value_kind_id,
                 >>::may_get_column_ref(self),
-            )
-                && !((*instructed_number_value).is_none()
-                    || (value_kind_id.as_str() == "number"))
+            ) && !((*instructed_number_value).is_none() || (value_kind_id.as_str() == "number"))
             {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
@@ -6548,9 +6687,8 @@ outside a strict range stands.*/
                 <Self as diesel_builders::MayGetColumn<
                     procedure_parameter_values::value_kind_id,
                 >>::may_get_column_ref(self),
-            )
-                && !(instructed_text_value.as_deref().is_none()
-                    || (value_kind_id.as_str() == "text"))
+            ) && !(instructed_text_value.as_deref().is_none()
+                || (value_kind_id.as_str() == "text"))
             {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
@@ -6570,9 +6708,8 @@ outside a strict range stands.*/
                 <Self as diesel_builders::MayGetColumn<
                     procedure_parameter_values::value_kind_id,
                 >>::may_get_column_ref(self),
-            )
-                && !((*instructed_boolean_value).is_none()
-                    || (value_kind_id.as_str() == "boolean"))
+            ) && !((*instructed_boolean_value).is_none()
+                || (value_kind_id.as_str() == "boolean"))
             {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
@@ -6601,24 +6738,35 @@ outside a strict range stands.*/
             }
         }
     }
-    ///The primary key of a row of `procedure_parameter_values`.
-    #[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    /// The primary key of a row of `procedure_parameter_values`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
     pub struct ProcedureParameterValueKey {
-        ///The `procedure_namespace_id` column of the key.
+        /// The `procedure_namespace_id` column of the key.
         pub procedure_namespace_id: ::rosetta_uuid::Uuid,
-        ///The `procedure_id` column of the key.
+        /// The `procedure_id` column of the key.
         pub procedure_id: ::rosetta_uuid::Uuid,
-        ///The `parameter_namespace_id` column of the key.
+        /// The `parameter_namespace_id` column of the key.
         pub parameter_namespace_id: ::rosetta_uuid::Uuid,
-        ///The `parameter_id` column of the key.
+        /// The `parameter_id` column of the key.
         pub parameter_id: ::rosetta_uuid::Uuid,
     }
-    ///Sets the primary key of a `procedure_parameter_values` row from one key on its builder.
+    /// Sets the primary key of a `procedure_parameter_values` row from one key
+    /// on its builder.
     pub trait SetProcedureParameterValueKey: Sized {
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         fn key_ref(&mut self, key: ProcedureParameterValueKey) -> &mut Self;
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         #[inline]
         #[must_use]
         fn key(mut self, key: ProcedureParameterValueKey) -> Self {
@@ -6629,46 +6777,49 @@ outside a strict range stands.*/
     impl<T> SetProcedureParameterValueKey for T
     where
         T: ::diesel::associations::HasTable<Table = procedure_parameter_values::table>
-            + ::diesel_builders::SetColumn<
-                procedure_parameter_values::procedure_namespace_id,
-            > + ::diesel_builders::SetColumn<procedure_parameter_values::procedure_id>
-            + ::diesel_builders::SetColumn<
-                procedure_parameter_values::parameter_namespace_id,
-            > + ::diesel_builders::SetColumn<procedure_parameter_values::parameter_id>,
+            + ::diesel_builders::SetColumn<procedure_parameter_values::procedure_namespace_id>
+            + ::diesel_builders::SetColumn<procedure_parameter_values::procedure_id>
+            + ::diesel_builders::SetColumn<procedure_parameter_values::parameter_namespace_id>
+            + ::diesel_builders::SetColumn<procedure_parameter_values::parameter_id>,
     {
         #[inline]
         fn key_ref(&mut self, key: ProcedureParameterValueKey) -> &mut Self {
             ::diesel_builders::SetColumn::<
                 procedure_parameter_values::procedure_namespace_id,
             >::set_column(self, key.procedure_namespace_id);
-            ::diesel_builders::SetColumn::<
-                procedure_parameter_values::procedure_id,
-            >::set_column(self, key.procedure_id);
+            ::diesel_builders::SetColumn::<procedure_parameter_values::procedure_id>::set_column(
+                self,
+                key.procedure_id,
+            );
             ::diesel_builders::SetColumn::<
                 procedure_parameter_values::parameter_namespace_id,
             >::set_column(self, key.parameter_namespace_id);
-            ::diesel_builders::SetColumn::<
-                procedure_parameter_values::parameter_id,
-            >::set_column(self, key.parameter_id);
+            ::diesel_builders::SetColumn::<procedure_parameter_values::parameter_id>::set_column(
+                self,
+                key.parameter_id,
+            );
             self
         }
     }
-    ///Checks and sets the primary key of a `procedure_parameter_values` row from one key on its builder.
+    /// Checks and sets the primary key of a `procedure_parameter_values` row
+    /// from one key on its builder.
     pub trait TrySetProcedureParameterValueKey: Sized {
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_key_ref(
             &mut self,
             key: ProcedureParameterValueKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_key(
             mut self,
@@ -6681,33 +6832,32 @@ outside a strict range stands.*/
     impl<T> TrySetProcedureParameterValueKey for T
     where
         T: ::diesel::associations::HasTable<Table = procedure_parameter_values::table>
-            + ::diesel_builders::TrySetColumn<
-                procedure_parameter_values::procedure_namespace_id,
-            > + ::diesel_builders::TrySetColumn<procedure_parameter_values::procedure_id>
-            + ::diesel_builders::TrySetColumn<
-                procedure_parameter_values::parameter_namespace_id,
-            >
+            + ::diesel_builders::TrySetColumn<procedure_parameter_values::procedure_namespace_id>
+            + ::diesel_builders::TrySetColumn<procedure_parameter_values::procedure_id>
+            + ::diesel_builders::TrySetColumn<procedure_parameter_values::parameter_namespace_id>
             + ::diesel_builders::TrySetColumn<procedure_parameter_values::parameter_id>,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 procedure_parameter_values::procedure_namespace_id,
             >>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                procedure_parameter_values::procedure_id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    procedure_parameter_values::procedure_id,
+                >>::Error,
+            >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 procedure_parameter_values::parameter_namespace_id,
             >>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                procedure_parameter_values::parameter_id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    procedure_parameter_values::parameter_id,
+                >>::Error,
+            >,
     {
         #[inline]
         fn try_key_ref(
@@ -6730,25 +6880,24 @@ outside a strict range stands.*/
         }
     }
     impl ::diesel::expression_methods::EqAll<ProcedureParameterValueKey>
-    for (
-        procedure_parameter_values::procedure_namespace_id,
-        procedure_parameter_values::procedure_id,
-        procedure_parameter_values::parameter_namespace_id,
-        procedure_parameter_values::parameter_id,
-    ) {
+        for (
+            procedure_parameter_values::procedure_namespace_id,
+            procedure_parameter_values::procedure_id,
+            procedure_parameter_values::parameter_namespace_id,
+            procedure_parameter_values::parameter_id,
+        )
+    {
         type Output = <(
             procedure_parameter_values::procedure_namespace_id,
             procedure_parameter_values::procedure_id,
             procedure_parameter_values::parameter_namespace_id,
             procedure_parameter_values::parameter_id,
-        ) as ::diesel::expression_methods::EqAll<
-            (
-                ::rosetta_uuid::Uuid,
-                ::rosetta_uuid::Uuid,
-                ::rosetta_uuid::Uuid,
-                ::rosetta_uuid::Uuid,
-            ),
-        >>::Output;
+        ) as ::diesel::expression_methods::EqAll<(
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+        )>>::Output;
         #[inline]
         fn eq_all(self, key: ProcedureParameterValueKey) -> Self::Output {
             ::diesel::expression_methods::EqAll::eq_all(
@@ -6767,53 +6916,60 @@ outside a strict range stands.*/
         ::aps_procedure_templates::procedure_template_parameters
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        procedure_parameter_values, ::aps_procedures::procedures
+        procedure_parameter_values,
+        ::aps_procedures::procedures
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        procedure_parameter_values, ::aps_resources::resources
+        procedure_parameter_values,
+        ::aps_resources::resources
     );
 }
 pub use procedure_parameter_values_model::*;
 pub mod procedure_statuses_model {
-    #[derive(Clone, Default, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
     #[derive(
+        Clone,
+        Default,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel
+        ::diesel_builders::prelude::TableModel,
     )]
-    /**Lifecycle of a procedure. The triggers in 005-procedures enforce which
-transitions are allowed. `failed` ends a run without its goal for every
-asset it binds, while `aborted` stops it before its end.*/
+    /// Lifecycle of a procedure. The triggers in 005-procedures enforce which
+    /// transitions are allowed. `failed` ends a run without its goal for every
+    /// asset it binds, while `aborted` stops it before its end.
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(table_name = procedure_statuses)]
     pub struct ProcedureStatus {
-        ///Status name.
+        /// Status name.
         id: String,
     }
     impl ::diesel_builders::ValidateColumn<procedure_statuses::id>
-    for <procedure_statuses::table as ::diesel_builders::TableExt>::NewValues {
+        for <procedure_statuses::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(id: &String) -> Result<(), Self::Error> {
             use diesel::Column;
             if id.is_empty() {
-                return Err(
-                    ::validation_errors::ValidationError::empty(
-                        <crate::procedure_statuses::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        crate::procedure_statuses::id::NAME,
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::empty(
+                    <crate::procedure_statuses::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::procedure_statuses::id::NAME,
+                ));
             }
             if id.chars().count() > 63usize {
-                return Err(
-                    ::validation_errors::ValidationError::exceeds_max_length(
-                        <crate::procedure_statuses::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        crate::procedure_statuses::id::NAME,
-                        63usize,
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::exceeds_max_length(
+                    <crate::procedure_statuses::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::procedure_statuses::id::NAME,
+                    63usize,
+                ));
             }
             Ok(())
         }
@@ -6821,19 +6977,26 @@ asset it binds, while `aborted` stops it before its end.*/
 }
 pub use procedure_statuses_model::*;
 pub mod procedures_model {
-    #[derive(Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
     #[derive(
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
         ::diesel::Associations,
-        ::diesel_builders::prelude::TableModel
+        ::diesel_builders::prelude::TableModel,
     )]
-    /**A procedure is one execution of a published template. A composite template
-runs as a parent procedure whose children each execute one alternative of
-one of its steps, once, or over a share of the assets flowing through the
-step, at one iteration of a repeated step.*/
+    /// A procedure is one execution of a published template. A composite
+    /// template runs as a parent procedure whose children each execute one
+    /// alternative of one of its steps, once, or over a share of the assets
+    /// flowing through the step, at one iteration of a repeated step.
     #[table_model(ancestors(aps_resources::resources))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
@@ -6987,111 +7150,113 @@ step, at one iteration of a repeated step.*/
             )
         )
     )]
-    #[table_model(
-        default(
-            aps_resources::resources::kind,
-            ::aps_authz_resource_kind::ResourceKind::Ownable
-        )
-    )]
+    #[table_model(default(
+        aps_resources::resources::kind,
+        ::aps_authz_resource_kind::ResourceKind::Ownable
+    ))]
     #[diesel(table_name = procedures)]
     pub struct Procedure {
-        ///Namespace this row's identifier lives in.
+        /// Namespace this row's identifier lives in.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         namespace_id: ::rosetta_uuid::Uuid,
-        ///Identifier of the connetto `resource` of kind `'ownable'` this procedure extends.
+        /// Identifier of the connetto `resource` of kind `'ownable'` this
+        /// procedure extends.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
-        ///Namespace of `organization_id`.
+        /// Namespace of `organization_id`.
         #[same_as(aps_resources::resources::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
-        ///connetto organization owning the row.
+        /// connetto organization owning the row.
         #[same_as(aps_resources::resources::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `project_id`.
+        /// Namespace of `project_id`.
         #[same_as(aps_resources::resources::parent_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         project_namespace_id: ::rosetta_uuid::Uuid,
-        ///connetto project holding the procedure.
+        /// connetto project holding the procedure.
         #[same_as(aps_resources::resources::parent_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         project_id: ::rosetta_uuid::Uuid,
-        ///Most concrete APS table holding this procedure.
+        /// Most concrete APS table holding this procedure.
         #[infallible]
         #[diesel(sql_type = ::aps_public_table_kind::sql_types::TableKind)]
         table_name_id: ::aps_public_table_kind::TableKind,
-        ///Namespace of `procedure_template_id`.
+        /// Namespace of `procedure_template_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         procedure_template_namespace_id: ::rosetta_uuid::Uuid,
-        ///Template the procedure executes.
+        /// Template the procedure executes.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         procedure_template_id: ::rosetta_uuid::Uuid,
-        /**Lifecycle status, `planned`, `in_progress`, `completed`, `failed`,
-`aborted` or `skipped`. Only a step is skipped, and skipping a
-non-optional step records a deviation whose reason is in `note`. A
-failed run reached its end without its goal, with the reason in `note`.*/
+        /// Lifecycle status, `planned`, `in_progress`, `completed`, `failed`,
+        /// `aborted` or `skipped`. Only a step is skipped, and skipping a
+        /// non-optional step records a deviation whose reason is in `note`. A
+        /// failed run reached its end without its goal, with the reason in
+        /// `note`.
         #[table_model(database_default)]
         #[infallible]
         status_id: String,
-        ///Namespace of `parent_procedure_id`.
+        /// Namespace of `parent_procedure_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_procedure_namespace_id: Option<::rosetta_uuid::Uuid>,
-        ///Procedure whose step this procedure executes.
+        /// Procedure whose step this procedure executes.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_procedure_id: Option<::rosetta_uuid::Uuid>,
-        ///Namespace of `parent_template_id`.
+        /// Namespace of `parent_template_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_template_namespace_id: Option<::rosetta_uuid::Uuid>,
-        ///Template of the parent procedure.
+        /// Template of the parent procedure.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_template_id: Option<::rosetta_uuid::Uuid>,
-        ///Namespace of `step_id`.
+        /// Namespace of `step_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         step_namespace_id: Option<::rosetta_uuid::Uuid>,
-        ///The step of the parent template this procedure executes.
+        /// The step of the parent template this procedure executes.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         step_id: Option<::rosetta_uuid::Uuid>,
-        ///Namespace of `root_procedure_id`.
+        /// Namespace of `root_procedure_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         root_procedure_namespace_id: ::rosetta_uuid::Uuid,
-        /**Top-level procedure of the run this procedure belongs to, itself for a
-procedure without a parent.*/
+        /// Top-level procedure of the run this procedure belongs to, itself for
+        /// a procedure without a parent.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         root_procedure_id: ::rosetta_uuid::Uuid,
-        ///Iteration of a repeated step this run performs, 1 for every other run.
+        /// Iteration of a repeated step this run performs, 1 for every other
+        /// run.
         #[table_model(database_default)]
         iteration: i64,
-        ///When the procedure is planned to happen.
+        /// When the procedure is planned to happen.
         #[infallible]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         planned_for: Option<::rosetta_utc::TimestampUTC>,
-        /**When the procedure started, by the clock of the device that recorded
-it, which uploads the change later when offline. A time entered by
-hand may lie earlier, and none lies beyond the clock tolerance ahead.*/
+        /// When the procedure started, by the clock of the device that recorded
+        /// it, which uploads the change later when offline. A time entered by
+        /// hand may lie earlier, and none lies beyond the clock tolerance
+        /// ahead.
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         started_at: Option<::rosetta_utc::TimestampUTC>,
-        /**When the procedure completed, was aborted or was skipped, by the same
-device clock and under the same bound as `started_at`.*/
+        /// When the procedure completed, was aborted or was skipped, by the
+        /// same device clock and under the same bound as `started_at`.
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         ended_at: Option<::rosetta_utc::TimestampUTC>,
-        ///connetto user who performed the procedure.
+        /// connetto user who performed the procedure.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         performed_by_id: Option<::rosetta_uuid::Uuid>,
@@ -7101,156 +7266,165 @@ device clock and under the same bound as `started_at`.*/
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         performed_by_installation_id: Option<::rosetta_uuid::Uuid>,
-        ///Free-text note, editable in every status.
+        /// Free-text note, editable in every status.
         note: Option<String>,
-        ///Archive state inherited from this resource.
+        /// Archive state inherited from this resource.
         #[same_as(aps_resources::resources::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
-        ///Resource kind fixed to `'ownable'`.
+        /// Resource kind fixed to `'ownable'`.
         #[same_as(aps_resources::resources::kind)]
         #[table_model(database_default)]
         #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
         kind: ::aps_authz_resource_kind::ResourceKind,
-        ///Archive state of the row named by `procedure_template_id`.
+        /// Archive state of the row named by `procedure_template_id`.
         #[table_model(database_default)]
         #[infallible]
         procedure_template_archived: bool,
-        ///Archive state of the row named by `parent_procedure_id`.
+        /// Archive state of the row named by `parent_procedure_id`.
         #[table_model(database_default)]
         #[infallible]
         parent_procedure_archived: bool,
     }
     ::diesel_builders::prelude::unique_index!(
-        procedures::namespace_id, procedures::id,
-        procedures::procedure_template_namespace_id, procedures::procedure_template_id,
-        procedures::organization_namespace_id, procedures::organization_id
-    );
-    ::diesel_builders::prelude::unique_index!(
-        procedures::namespace_id, procedures::id,
-        procedures::procedure_template_namespace_id, procedures::procedure_template_id,
-        procedures::status_id, procedures::organization_namespace_id,
+        procedures::namespace_id,
+        procedures::id,
+        procedures::procedure_template_namespace_id,
+        procedures::procedure_template_id,
+        procedures::organization_namespace_id,
         procedures::organization_id
     );
     ::diesel_builders::prelude::unique_index!(
-        procedures::namespace_id, procedures::id,
-        procedures::root_procedure_namespace_id, procedures::root_procedure_id,
-        procedures::organization_namespace_id, procedures::organization_id
-    );
-    ::diesel_builders::prelude::unique_index!(
-        procedures::namespace_id, procedures::id,
-        procedures::parent_procedure_namespace_id, procedures::parent_procedure_id,
-        procedures::organization_namespace_id, procedures::organization_id
-    );
-    ::diesel_builders::prelude::unique_index!(
-        procedures::namespace_id, procedures::id, procedures::project_namespace_id,
-        procedures::project_id, procedures::organization_namespace_id,
+        procedures::namespace_id,
+        procedures::id,
+        procedures::procedure_template_namespace_id,
+        procedures::procedure_template_id,
+        procedures::status_id,
+        procedures::organization_namespace_id,
         procedures::organization_id
     );
     ::diesel_builders::prelude::unique_index!(
-        procedures::namespace_id, procedures::id, procedures::archived
+        procedures::namespace_id,
+        procedures::id,
+        procedures::root_procedure_namespace_id,
+        procedures::root_procedure_id,
+        procedures::organization_namespace_id,
+        procedures::organization_id
     );
     ::diesel_builders::prelude::unique_index!(
-        procedures::organization_namespace_id, procedures::organization_id,
-        procedures::namespace_id, procedures::id, procedures::archived
+        procedures::namespace_id,
+        procedures::id,
+        procedures::parent_procedure_namespace_id,
+        procedures::parent_procedure_id,
+        procedures::organization_namespace_id,
+        procedures::organization_id
+    );
+    ::diesel_builders::prelude::unique_index!(
+        procedures::namespace_id,
+        procedures::id,
+        procedures::project_namespace_id,
+        procedures::project_id,
+        procedures::organization_namespace_id,
+        procedures::organization_id
+    );
+    ::diesel_builders::prelude::unique_index!(
+        procedures::namespace_id,
+        procedures::id,
+        procedures::archived
+    );
+    ::diesel_builders::prelude::unique_index!(
+        procedures::organization_namespace_id,
+        procedures::organization_id,
+        procedures::namespace_id,
+        procedures::id,
+        procedures::archived
     );
     impl ::diesel_builders::ValidateColumn<procedures::iteration>
-    for <procedures::table as ::diesel_builders::TableExt>::NewValues {
+        for <procedures::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(iteration: &i64) -> Result<(), Self::Error> {
             use diesel::Column;
             if iteration < &1i64 {
-                return Err(
-                    ::validation_errors::ValidationError::greater_than_value(
-                        <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        crate::procedures::iteration::NAME,
-                        1f64,
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::greater_than_value(
+                    <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::procedures::iteration::NAME,
+                    1f64,
+                ));
             }
             Ok(())
         }
     }
     impl ::diesel_builders::ValidateColumn<procedures::started_at>
-    for <procedures::table as ::diesel_builders::TableExt>::NewValues {
+        for <procedures::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
-        fn validate_column(
-            started_at: &::rosetta_utc::TimestampUTC,
-        ) -> Result<(), Self::Error> {
+        fn validate_column(started_at: &::rosetta_utc::TimestampUTC) -> Result<(), Self::Error> {
             use diesel::Column;
             if *started_at
                 > ::rosetta_utc::TimestampUTC::from(
-                    *::rosetta_utc::TimestampUTC::now()
-                        + ::core::time::Duration::from_secs(300),
+                    *::rosetta_utc::TimestampUTC::now() + ::core::time::Duration::from_secs(300),
                 )
             {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[crate::procedures::started_at::NAME],
-                        "started_at <= now() + INTERVAL '5 minutes'",
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::check_violated(
+                    <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[crate::procedures::started_at::NAME],
+                    "started_at <= now() + INTERVAL '5 minutes'",
+                ));
             }
             Ok(())
         }
     }
     impl ::diesel_builders::ValidateColumn<procedures::ended_at>
-    for <procedures::table as ::diesel_builders::TableExt>::NewValues {
+        for <procedures::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
-        fn validate_column(
-            ended_at: &::rosetta_utc::TimestampUTC,
-        ) -> Result<(), Self::Error> {
+        fn validate_column(ended_at: &::rosetta_utc::TimestampUTC) -> Result<(), Self::Error> {
             use diesel::Column;
             if *ended_at
                 > ::rosetta_utc::TimestampUTC::from(
-                    *::rosetta_utc::TimestampUTC::now()
-                        + ::core::time::Duration::from_secs(300),
+                    *::rosetta_utc::TimestampUTC::now() + ::core::time::Duration::from_secs(300),
                 )
             {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[crate::procedures::ended_at::NAME],
-                        "ended_at <= now() + INTERVAL '5 minutes'",
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::check_violated(
+                    <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[crate::procedures::ended_at::NAME],
+                    "ended_at <= now() + INTERVAL '5 minutes'",
+                ));
             }
             Ok(())
         }
     }
     impl ::diesel_builders::ValidateColumn<procedures::note>
-    for <procedures::table as ::diesel_builders::TableExt>::NewValues {
+        for <procedures::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(note: &String) -> Result<(), Self::Error> {
             use diesel::Column;
             if note.is_empty() {
-                return Err(
-                    ::validation_errors::ValidationError::empty(
-                        <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        crate::procedures::note::NAME,
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::empty(
+                    <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::procedures::note::NAME,
+                ));
             }
             if note.chars().count() > 65536usize {
-                return Err(
-                    ::validation_errors::ValidationError::exceeds_max_length(
-                        <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        crate::procedures::note::NAME,
-                        65536usize,
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::exceeds_max_length(
+                    <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::procedures::note::NAME,
+                    65536usize,
+                ));
             }
             Ok(())
         }
     }
     impl ::diesel_builders::ValidateColumn<procedures::kind>
-    for <procedures::table as ::diesel_builders::TableExt>::NewValues {
+        for <procedures::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(
@@ -7258,46 +7432,44 @@ device clock and under the same bound as `started_at`.*/
         ) -> Result<(), Self::Error> {
             use diesel::Column;
             if *kind != ::aps_authz_resource_kind::ResourceKind::Ownable {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[crate::procedures::kind::NAME],
-                        "kind = 'ownable'::authz.resource_kind",
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::check_violated(
+                    <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[crate::procedures::kind::NAME],
+                    "kind = 'ownable'::authz.resource_kind",
+                ));
             }
             Ok(())
         }
     }
     impl ::diesel_builders::ValidateRecord<procedures::table>
-    for <procedures::table as ::diesel_builders::TableExt>::NewValues {
+        for <procedures::table as ::diesel_builders::TableExt>::NewValues
+    {
         #[inline]
         fn validate_record(&self) -> Result<(), ::validation_errors::ValidationError> {
             use diesel::Column;
             if let (
                 Some(performed_by_installation_namespace_id),
                 Some(performed_by_installation_id),
-            ) = (
-                <Self as diesel_builders::MayGetColumn<
-                    procedures::performed_by_installation_namespace_id,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    procedures::performed_by_installation_id,
-                >>::may_get_column_ref(self),
-            )
+            ) =
+                (
+                    <Self as diesel_builders::MayGetColumn<
+                        procedures::performed_by_installation_namespace_id,
+                    >>::may_get_column_ref(self),
+                    <Self as diesel_builders::MayGetColumn<
+                        procedures::performed_by_installation_id,
+                    >>::may_get_column_ref(self),
+                )
                 && (*performed_by_installation_namespace_id).is_none()
                     != (*performed_by_installation_id).is_none()
             {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[
-                            crate::procedures::performed_by_installation_namespace_id::NAME,
-                            crate::procedures::performed_by_installation_id::NAME,
-                        ],
-                        "(performed_by_installation_namespace_id IS NULL) = (performed_by_installation_id IS NULL)",
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::check_violated(
+                    <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[
+                        crate::procedures::performed_by_installation_namespace_id::NAME,
+                        crate::procedures::performed_by_installation_id::NAME,
+                    ],
+                    "(performed_by_installation_namespace_id IS NULL) = (performed_by_installation_id IS NULL)",
+                ));
             }
             if let (Some(performed_by_id), Some(performed_by_installation_id)) = (
                 <Self as diesel_builders::MayGetColumn<
@@ -7407,127 +7579,110 @@ device clock and under the same bound as `started_at`.*/
                 );
             }
             if let (Some(iteration), Some(step_id)) = (
-                <Self as diesel_builders::MayGetColumn<
-                    procedures::iteration,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    procedures::step_id,
-                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<procedures::iteration>>::may_get_column_ref(
+                    self,
+                ),
+                <Self as diesel_builders::MayGetColumn<procedures::step_id>>::may_get_column_ref(
+                    self,
+                ),
             ) && !((*iteration == 1i64) || (*step_id).is_some())
             {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[
-                            crate::procedures::iteration::NAME,
-                            crate::procedures::step_id::NAME,
-                        ],
-                        "iteration = 1 OR step_id IS NOT NULL",
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::check_violated(
+                    <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[crate::procedures::iteration::NAME, crate::procedures::step_id::NAME],
+                    "iteration = 1 OR step_id IS NOT NULL",
+                ));
             }
             if let (Some(status_id), Some(started_at), Some(ended_at)) = (
-                <Self as diesel_builders::MayGetColumn<
-                    procedures::status_id,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    procedures::started_at,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    procedures::ended_at,
-                >>::may_get_column_ref(self),
-            )
-                && !((status_id.as_str() != "planned")
-                    || ((*started_at).is_none() && (*ended_at).is_none()))
+                <Self as diesel_builders::MayGetColumn<procedures::status_id>>::may_get_column_ref(
+                    self,
+                ),
+                <Self as diesel_builders::MayGetColumn<procedures::started_at>>::may_get_column_ref(
+                    self,
+                ),
+                <Self as diesel_builders::MayGetColumn<procedures::ended_at>>::may_get_column_ref(
+                    self,
+                ),
+            ) && !((status_id.as_str() != "planned")
+                || ((*started_at).is_none() && (*ended_at).is_none()))
             {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[
-                            crate::procedures::status_id::NAME,
-                            crate::procedures::started_at::NAME,
-                            crate::procedures::ended_at::NAME,
-                        ],
-                        "status_id <> 'planned' OR (started_at IS NULL AND ended_at IS NULL)",
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::check_violated(
+                    <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[
+                        crate::procedures::status_id::NAME,
+                        crate::procedures::started_at::NAME,
+                        crate::procedures::ended_at::NAME,
+                    ],
+                    "status_id <> 'planned' OR (started_at IS NULL AND ended_at IS NULL)",
+                ));
             }
             if let (Some(status_id), Some(started_at), Some(ended_at)) = (
-                <Self as diesel_builders::MayGetColumn<
-                    procedures::status_id,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    procedures::started_at,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    procedures::ended_at,
-                >>::may_get_column_ref(self),
-            )
-                && !((status_id.as_str() != "in_progress")
-                    || ((*started_at).is_some() && (*ended_at).is_none()))
+                <Self as diesel_builders::MayGetColumn<procedures::status_id>>::may_get_column_ref(
+                    self,
+                ),
+                <Self as diesel_builders::MayGetColumn<procedures::started_at>>::may_get_column_ref(
+                    self,
+                ),
+                <Self as diesel_builders::MayGetColumn<procedures::ended_at>>::may_get_column_ref(
+                    self,
+                ),
+            ) && !((status_id.as_str() != "in_progress")
+                || ((*started_at).is_some() && (*ended_at).is_none()))
             {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[
-                            crate::procedures::status_id::NAME,
-                            crate::procedures::started_at::NAME,
-                            crate::procedures::ended_at::NAME,
-                        ],
-                        "status_id <> 'in_progress' OR (started_at IS NOT NULL AND ended_at IS NULL)",
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::check_violated(
+                    <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[
+                        crate::procedures::status_id::NAME,
+                        crate::procedures::started_at::NAME,
+                        crate::procedures::ended_at::NAME,
+                    ],
+                    "status_id <> 'in_progress' OR (started_at IS NOT NULL AND ended_at IS NULL)",
+                ));
             }
             if let (Some(status_id), Some(started_at), Some(ended_at)) = (
-                <Self as diesel_builders::MayGetColumn<
-                    procedures::status_id,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    procedures::started_at,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    procedures::ended_at,
-                >>::may_get_column_ref(self),
-            )
-                && !((status_id.as_str() != "completed")
-                    || ((*started_at).is_some() && (*ended_at).is_some()))
+                <Self as diesel_builders::MayGetColumn<procedures::status_id>>::may_get_column_ref(
+                    self,
+                ),
+                <Self as diesel_builders::MayGetColumn<procedures::started_at>>::may_get_column_ref(
+                    self,
+                ),
+                <Self as diesel_builders::MayGetColumn<procedures::ended_at>>::may_get_column_ref(
+                    self,
+                ),
+            ) && !((status_id.as_str() != "completed")
+                || ((*started_at).is_some() && (*ended_at).is_some()))
             {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[
-                            crate::procedures::status_id::NAME,
-                            crate::procedures::started_at::NAME,
-                            crate::procedures::ended_at::NAME,
-                        ],
-                        "status_id <> 'completed' OR (started_at IS NOT NULL AND ended_at IS NOT NULL)",
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::check_violated(
+                    <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[
+                        crate::procedures::status_id::NAME,
+                        crate::procedures::started_at::NAME,
+                        crate::procedures::ended_at::NAME,
+                    ],
+                    "status_id <> 'completed' OR (started_at IS NOT NULL AND ended_at IS NOT NULL)",
+                ));
             }
             if let (Some(status_id), Some(started_at), Some(ended_at), Some(note)) = (
-                <Self as diesel_builders::MayGetColumn<
-                    procedures::status_id,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    procedures::started_at,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    procedures::ended_at,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    procedures::note,
-                >>::may_get_column_ref(self),
-            )
-                && (match (
-                    Some(status_id.as_str() != "failed"),
-                    match (
-                        Some(
-                            ((*started_at).is_some() && (*ended_at).is_some())
-                                && note.as_deref().is_some(),
-                        ),
-                        {
-                            static PATTERN: ::std::sync::LazyLock<::regex::Regex> = ::std::sync::LazyLock::new(||
-                            {
+                <Self as diesel_builders::MayGetColumn<procedures::status_id>>::may_get_column_ref(
+                    self,
+                ),
+                <Self as diesel_builders::MayGetColumn<procedures::started_at>>::may_get_column_ref(
+                    self,
+                ),
+                <Self as diesel_builders::MayGetColumn<procedures::ended_at>>::may_get_column_ref(
+                    self,
+                ),
+                <Self as diesel_builders::MayGetColumn<procedures::note>>::may_get_column_ref(self),
+            ) && (match (
+                Some(status_id.as_str() != "failed"),
+                match (
+                    Some(
+                        ((*started_at).is_some() && (*ended_at).is_some())
+                            && note.as_deref().is_some(),
+                    ),
+                    {
+                        static PATTERN: ::std::sync::LazyLock<::regex::Regex> =
+                            ::std::sync::LazyLock::new(|| {
                                 ::regex::Regex::new(
                                         "[\0-\u{8}\u{e}-\u{1f}!-\u{84}\u{86}-\u{9f}¡-ᙿᚁ-\u{1fff}\u{200b}-‧\u{202a}-\u{202e}‰-⁞\u{2060}-⿿、-\u{10ffff}]",
                                     )
@@ -7535,82 +7690,71 @@ device clock and under the same bound as `started_at`.*/
                                         "synql compiled the pattern when generating this crate",
                                     )
                             });
-                            note.as_deref().map(|text| PATTERN.is_match(text))
-                        },
-                    ) {
-                        (Some(false), _) | (_, Some(false)) => Some(false),
-                        (Some(_), Some(_)) => Some(!false),
-                        _ => None,
+                        note.as_deref().map(|text| PATTERN.is_match(text))
                     },
                 ) {
-                    (Some(true), _) | (_, Some(true)) => Some(true),
-                    (Some(_), Some(_)) => Some(!true),
+                    (Some(false), _) | (_, Some(false)) => Some(false),
+                    (Some(_), Some(_)) => Some(!false),
                     _ => None,
-                }) == Some(false)
+                },
+            ) {
+                (Some(true), _) | (_, Some(true)) => Some(true),
+                (Some(_), Some(_)) => Some(!true),
+                _ => None,
+            }) == Some(false)
             {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[
-                            crate::procedures::status_id::NAME,
-                            crate::procedures::started_at::NAME,
-                            crate::procedures::ended_at::NAME,
-                            crate::procedures::note::NAME,
-                        ],
-                        "status_id <> 'failed' OR (started_at IS NOT NULL AND ended_at IS NOT NULL AND note IS NOT NULL AND (note ~ '[^[:space:]]'))",
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::check_violated(
+                    <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[
+                        crate::procedures::status_id::NAME,
+                        crate::procedures::started_at::NAME,
+                        crate::procedures::ended_at::NAME,
+                        crate::procedures::note::NAME,
+                    ],
+                    "status_id <> 'failed' OR (started_at IS NOT NULL AND ended_at IS NOT NULL AND note IS NOT NULL AND (note ~ '[^[:space:]]'))",
+                ));
             }
             if let (Some(status_id), Some(ended_at)) = (
-                <Self as diesel_builders::MayGetColumn<
-                    procedures::status_id,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    procedures::ended_at,
-                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<procedures::status_id>>::may_get_column_ref(
+                    self,
+                ),
+                <Self as diesel_builders::MayGetColumn<procedures::ended_at>>::may_get_column_ref(
+                    self,
+                ),
             ) && !((status_id.as_str() != "aborted") || (*ended_at).is_some())
             {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[
-                            crate::procedures::status_id::NAME,
-                            crate::procedures::ended_at::NAME,
-                        ],
-                        "status_id <> 'aborted' OR ended_at IS NOT NULL",
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::check_violated(
+                    <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[crate::procedures::status_id::NAME, crate::procedures::ended_at::NAME],
+                    "status_id <> 'aborted' OR ended_at IS NOT NULL",
+                ));
             }
             if let (Some(status_id), Some(step_id), Some(started_at), Some(ended_at)) = (
-                <Self as diesel_builders::MayGetColumn<
-                    procedures::status_id,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    procedures::step_id,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    procedures::started_at,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    procedures::ended_at,
-                >>::may_get_column_ref(self),
-            )
-                && !((status_id.as_str() != "skipped")
-                    || (((*step_id).is_some() && (*started_at).is_none())
-                        && (*ended_at).is_some()))
+                <Self as diesel_builders::MayGetColumn<procedures::status_id>>::may_get_column_ref(
+                    self,
+                ),
+                <Self as diesel_builders::MayGetColumn<procedures::step_id>>::may_get_column_ref(
+                    self,
+                ),
+                <Self as diesel_builders::MayGetColumn<procedures::started_at>>::may_get_column_ref(
+                    self,
+                ),
+                <Self as diesel_builders::MayGetColumn<procedures::ended_at>>::may_get_column_ref(
+                    self,
+                ),
+            ) && !((status_id.as_str() != "skipped")
+                || (((*step_id).is_some() && (*started_at).is_none()) && (*ended_at).is_some()))
             {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[
-                            crate::procedures::status_id::NAME,
-                            crate::procedures::step_id::NAME,
-                            crate::procedures::started_at::NAME,
-                            crate::procedures::ended_at::NAME,
-                        ],
-                        "status_id <> 'skipped' OR (step_id IS NOT NULL AND started_at IS NULL AND ended_at IS NOT NULL)",
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::check_violated(
+                    <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[
+                        crate::procedures::status_id::NAME,
+                        crate::procedures::step_id::NAME,
+                        crate::procedures::started_at::NAME,
+                        crate::procedures::ended_at::NAME,
+                    ],
+                    "status_id <> 'skipped' OR (step_id IS NOT NULL AND started_at IS NULL AND ended_at IS NOT NULL)",
+                ));
             }
             if let (
                 Some(parent_procedure_id),
@@ -7654,28 +7798,20 @@ device clock and under the same bound as `started_at`.*/
                 );
             }
             if let (Some(ended_at), Some(started_at)) = (
-                <Self as diesel_builders::MayGetColumn<
-                    procedures::ended_at,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    procedures::started_at,
-                >>::may_get_column_ref(self),
-            )
-                && ended_at
-                    .as_ref()
-                    .is_some_and(|ended_at| {
-                        started_at
-                            .as_ref()
-                            .is_some_and(|started_at| ended_at < started_at)
-                    })
-            {
-                return Err(
-                    ::validation_errors::ValidationError::greater_than(
-                        <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        crate::procedures::ended_at::NAME,
-                        crate::procedures::started_at::NAME,
-                    ),
-                );
+                <Self as diesel_builders::MayGetColumn<procedures::ended_at>>::may_get_column_ref(
+                    self,
+                ),
+                <Self as diesel_builders::MayGetColumn<procedures::started_at>>::may_get_column_ref(
+                    self,
+                ),
+            ) && ended_at.as_ref().is_some_and(|ended_at| {
+                started_at.as_ref().is_some_and(|started_at| ended_at < started_at)
+            }) {
+                return Err(::validation_errors::ValidationError::greater_than(
+                    <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::procedures::ended_at::NAME,
+                    crate::procedures::started_at::NAME,
+                ));
             }
             if let (
                 Some(status_id),
@@ -7777,8 +7913,7 @@ device clock and under the same bound as `started_at`.*/
             Ok(())
         }
     }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id>
-    for Procedure {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id> for Procedure {
         fn get_column_ref(
             &self,
         ) -> &<procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -7797,12 +7932,16 @@ device clock and under the same bound as `started_at`.*/
         #[inline]
         #[must_use]
         pub fn key(&self) -> ProcedureKey {
-            ProcedureKey {
-                namespace_id: self.namespace_id,
-                id: self.id,
-            }
+            ProcedureKey { namespace_id: self.namespace_id, id: self.id }
         }
-        ///Returns the key of the `procedure_template_step_alternatives` row that foreign key `procedures (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, procedure_template_namespace_id, procedure_template_id) REFERENCES procedure_template_step_alternatives (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id)` references, or `None` while one of its columns is null.
+        /// Returns the key of the `procedure_template_step_alternatives` row
+        /// that foreign key `procedures (step_namespace_id, step_id,
+        /// parent_template_namespace_id, parent_template_id,
+        /// procedure_template_namespace_id, procedure_template_id) REFERENCES
+        /// procedure_template_step_alternatives (step_namespace_id, step_id,
+        /// parent_template_namespace_id, parent_template_id,
+        /// child_template_namespace_id, child_template_id)` references, or
+        /// `None` while one of its columns is null.
         #[inline]
         #[must_use]
         pub fn procedure_template_step_alternative_key(
@@ -7817,32 +7956,42 @@ device clock and under the same bound as `started_at`.*/
                 child_template_id: self.procedure_template_id,
             })
         }
-        ///Returns the key of the `procedure_templates` row that foreign key `procedures (procedure_template_namespace_id, procedure_template_id) REFERENCES procedure_templates (namespace_id, id)` references.
+        /// Returns the key of the `procedure_templates` row that foreign key
+        /// `procedures (procedure_template_namespace_id, procedure_template_id)
+        /// REFERENCES procedure_templates (namespace_id, id)` references.
         #[inline]
         #[must_use]
-        pub fn procedure_template_key(
-            &self,
-        ) -> ::aps_procedure_templates::ProcedureTemplateKey {
+        pub fn procedure_template_key(&self) -> ::aps_procedure_templates::ProcedureTemplateKey {
             ::aps_procedure_templates::ProcedureTemplateKey {
                 namespace_id: self.procedure_template_namespace_id,
                 id: self.procedure_template_id,
             }
         }
     }
-    ///The primary key of a row of `procedures`.
-    #[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    /// The primary key of a row of `procedures`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
     pub struct ProcedureKey {
-        ///The `namespace_id` column of the key.
+        /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
-        ///The `id` column of the key.
+        /// The `id` column of the key.
         pub id: ::rosetta_uuid::Uuid,
     }
-    ///Sets the primary key of a `procedures` row from one key on its builder.
+    /// Sets the primary key of a `procedures` row from one key on its builder.
     pub trait SetProcedureKey: Sized {
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         fn key_ref(&mut self, key: ProcedureKey) -> &mut Self;
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         #[inline]
         #[must_use]
         fn key(mut self, key: ProcedureKey) -> Self {
@@ -7860,35 +8009,40 @@ device clock and under the same bound as `started_at`.*/
     {
         #[inline]
         fn key_ref(&mut self, key: ProcedureKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                procedures::namespace_id,
-            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<procedures::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
             ::diesel_builders::SetColumn::<procedures::id>::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
+                self, key.id,
+            );
             self
         }
     }
-    ///Checks and sets the primary key of a `procedures` row from one key on its builder.
+    /// Checks and sets the primary key of a `procedures` row from one key on
+    /// its builder.
     pub trait TrySetProcedureKey: Sized {
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_key_ref(
             &mut self,
             key: ProcedureKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_key(
             mut self,
@@ -7905,73 +8059,71 @@ device clock and under the same bound as `started_at`.*/
             + ::diesel_builders::TrySetColumn<procedures::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<procedures::namespace_id>>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<procedures::id>>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<procedures::namespace_id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<procedures::id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::resources::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
     {
         #[inline]
         fn try_key_ref(
             &mut self,
             key: ProcedureKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                procedures::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                procedures::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<procedures::namespace_id>::try_set_column(
+                self,
+                key.namespace_id,
+            )?;
+            ::diesel_builders::TrySetColumn::<procedures::id>::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::resources::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
+                self, key.id,
+            )?;
             Ok(self)
         }
     }
     impl From<ProcedureKey> for ::aps_resources::ResourceKey {
         #[inline]
         fn from(key: ProcedureKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl ::diesel::expression_methods::EqAll<ProcedureKey>
-    for (procedures::namespace_id, procedures::id) {
-        type Output = <(
-            procedures::namespace_id,
-            procedures::id,
-        ) as ::diesel::expression_methods::EqAll<
-            (::rosetta_uuid::Uuid, ::rosetta_uuid::Uuid),
-        >>::Output;
+        for (procedures::namespace_id, procedures::id)
+    {
+        type Output =
+            <(procedures::namespace_id, procedures::id) as ::diesel::expression_methods::EqAll<
+                (::rosetta_uuid::Uuid, ::rosetta_uuid::Uuid),
+            >>::Output;
         #[inline]
         fn eq_all(self, key: ProcedureKey) -> Self::Output {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
         }
     }
-    ///Sets the `step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, procedure_template_namespace_id, procedure_template_id` columns of a `procedures` row from one key on its builder.
+    /// Sets the `step_namespace_id, step_id, parent_template_namespace_id,
+    /// parent_template_id, procedure_template_namespace_id,
+    /// procedure_template_id` columns of a `procedures` row from one key on its
+    /// builder.
     pub trait SetProcedureProcedureTemplateStepAlternativeKey: Sized {
-        ///Sets `step_namespace_id`, `step_id`, `parent_template_namespace_id`, `parent_template_id`, `procedure_template_namespace_id`, `procedure_template_id` from `key`.
+        /// Sets `step_namespace_id`, `step_id`, `parent_template_namespace_id`,
+        /// `parent_template_id`, `procedure_template_namespace_id`,
+        /// `procedure_template_id` from `key`.
         fn procedure_template_step_alternative_key_ref(
             &mut self,
             key: ::aps_procedure_templates::ProcedureTemplateStepAlternativeKey,
         ) -> &mut Self;
-        ///Sets `step_namespace_id`, `step_id`, `parent_template_namespace_id`, `parent_template_id`, `procedure_template_namespace_id`, `procedure_template_id` from `key`.
+        /// Sets `step_namespace_id`, `step_id`, `parent_template_namespace_id`,
+        /// `parent_template_id`, `procedure_template_namespace_id`,
+        /// `procedure_template_id` from `key`.
         #[inline]
         #[must_use]
         fn procedure_template_step_alternative_key(
@@ -7996,43 +8148,57 @@ device clock and under the same bound as `started_at`.*/
             &mut self,
             key: ::aps_procedure_templates::ProcedureTemplateStepAlternativeKey,
         ) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                procedures::step_namespace_id,
-            >::set_column(self, key.step_namespace_id);
-            ::diesel_builders::SetColumn::<
-                procedures::step_id,
-            >::set_column(self, key.step_id);
-            ::diesel_builders::SetColumn::<
-                procedures::parent_template_namespace_id,
-            >::set_column(self, key.parent_template_namespace_id);
-            ::diesel_builders::SetColumn::<
-                procedures::parent_template_id,
-            >::set_column(self, key.parent_template_id);
-            ::diesel_builders::SetColumn::<
-                procedures::procedure_template_namespace_id,
-            >::set_column(self, key.child_template_namespace_id);
-            ::diesel_builders::SetColumn::<
-                procedures::procedure_template_id,
-            >::set_column(self, key.child_template_id);
+            ::diesel_builders::SetColumn::<procedures::step_namespace_id>::set_column(
+                self,
+                key.step_namespace_id,
+            );
+            ::diesel_builders::SetColumn::<procedures::step_id>::set_column(self, key.step_id);
+            ::diesel_builders::SetColumn::<procedures::parent_template_namespace_id>::set_column(
+                self,
+                key.parent_template_namespace_id,
+            );
+            ::diesel_builders::SetColumn::<procedures::parent_template_id>::set_column(
+                self,
+                key.parent_template_id,
+            );
+            ::diesel_builders::SetColumn::<procedures::procedure_template_namespace_id>::set_column(
+                self,
+                key.child_template_namespace_id,
+            );
+            ::diesel_builders::SetColumn::<procedures::procedure_template_id>::set_column(
+                self,
+                key.child_template_id,
+            );
             self
         }
     }
-    ///Checks and sets the `step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, procedure_template_namespace_id, procedure_template_id` columns of a `procedures` row from one key on its builder.
+    /// Checks and sets the `step_namespace_id, step_id,
+    /// parent_template_namespace_id, parent_template_id,
+    /// procedure_template_namespace_id, procedure_template_id` columns of a
+    /// `procedures` row from one key on its builder.
     pub trait TrySetProcedureProcedureTemplateStepAlternativeKey: Sized {
-        ///Checks and sets `step_namespace_id`, `step_id`, `parent_template_namespace_id`, `parent_template_id`, `procedure_template_namespace_id`, `procedure_template_id` from `key`.
+        /// Checks and sets `step_namespace_id`, `step_id`,
+        /// `parent_template_namespace_id`, `parent_template_id`,
+        /// `procedure_template_namespace_id`, `procedure_template_id` from
+        /// `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_procedure_template_step_alternative_key_ref(
             &mut self,
             key: ::aps_procedure_templates::ProcedureTemplateStepAlternativeKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets `step_namespace_id`, `step_id`, `parent_template_namespace_id`, `parent_template_id`, `procedure_template_namespace_id`, `procedure_template_id` from `key`.
+        /// Checks and sets `step_namespace_id`, `step_id`,
+        /// `parent_template_namespace_id`, `parent_template_id`,
+        /// `procedure_template_namespace_id`, `procedure_template_id` from
+        /// `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_procedure_template_step_alternative_key(
             mut self,
@@ -8048,36 +8214,28 @@ device clock and under the same bound as `started_at`.*/
             + ::diesel_builders::TrySetColumn<procedures::step_id>
             + ::diesel_builders::TrySetColumn<procedures::parent_template_namespace_id>
             + ::diesel_builders::TrySetColumn<procedures::parent_template_id>
-            + ::diesel_builders::TrySetColumn<
-                procedures::procedure_template_namespace_id,
-            > + ::diesel_builders::TrySetColumn<procedures::procedure_template_id>,
+            + ::diesel_builders::TrySetColumn<procedures::procedure_template_namespace_id>
+            + ::diesel_builders::TrySetColumn<procedures::procedure_template_id>,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<procedures::step_namespace_id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<procedures::step_id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    procedures::parent_template_namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<procedures::parent_template_id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    procedures::procedure_template_namespace_id,
+                >>::Error,
+            >,
         ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                procedures::step_namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<procedures::step_id>>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                procedures::parent_template_namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                procedures::parent_template_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                procedures::procedure_template_namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                procedures::procedure_template_id,
-            >>::Error,
+            <T as ::diesel_builders::ValidateColumn<procedures::procedure_template_id>>::Error,
         >,
     {
         #[inline]
@@ -8085,35 +8243,42 @@ device clock and under the same bound as `started_at`.*/
             &mut self,
             key: ::aps_procedure_templates::ProcedureTemplateStepAlternativeKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                procedures::step_namespace_id,
-            >::try_set_column(self, key.step_namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                procedures::step_id,
-            >::try_set_column(self, key.step_id)?;
+            ::diesel_builders::TrySetColumn::<procedures::step_namespace_id>::try_set_column(
+                self,
+                key.step_namespace_id,
+            )?;
+            ::diesel_builders::TrySetColumn::<procedures::step_id>::try_set_column(
+                self,
+                key.step_id,
+            )?;
             ::diesel_builders::TrySetColumn::<
                 procedures::parent_template_namespace_id,
             >::try_set_column(self, key.parent_template_namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                procedures::parent_template_id,
-            >::try_set_column(self, key.parent_template_id)?;
+            ::diesel_builders::TrySetColumn::<procedures::parent_template_id>::try_set_column(
+                self,
+                key.parent_template_id,
+            )?;
             ::diesel_builders::TrySetColumn::<
                 procedures::procedure_template_namespace_id,
             >::try_set_column(self, key.child_template_namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                procedures::procedure_template_id,
-            >::try_set_column(self, key.child_template_id)?;
+            ::diesel_builders::TrySetColumn::<procedures::procedure_template_id>::try_set_column(
+                self,
+                key.child_template_id,
+            )?;
             Ok(self)
         }
     }
-    ///Sets the `procedure_template_namespace_id, procedure_template_id` columns of a `procedures` row from one key on its builder.
+    /// Sets the `procedure_template_namespace_id, procedure_template_id`
+    /// columns of a `procedures` row from one key on its builder.
     pub trait SetProcedureProcedureTemplateKey: Sized {
-        ///Sets `procedure_template_namespace_id`, `procedure_template_id` from `key`.
+        /// Sets `procedure_template_namespace_id`, `procedure_template_id` from
+        /// `key`.
         fn procedure_template_key_ref(
             &mut self,
             key: ::aps_procedure_templates::ProcedureTemplateKey,
         ) -> &mut Self;
-        ///Sets `procedure_template_namespace_id`, `procedure_template_id` from `key`.
+        /// Sets `procedure_template_namespace_id`, `procedure_template_id` from
+        /// `key`.
         #[inline]
         #[must_use]
         fn procedure_template_key(
@@ -8134,31 +8299,38 @@ device clock and under the same bound as `started_at`.*/
             &mut self,
             key: ::aps_procedure_templates::ProcedureTemplateKey,
         ) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                procedures::procedure_template_namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                procedures::procedure_template_id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<procedures::procedure_template_namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<procedures::procedure_template_id>::set_column(
+                self, key.id,
+            );
             self
         }
     }
-    ///Checks and sets the `procedure_template_namespace_id, procedure_template_id` columns of a `procedures` row from one key on its builder.
+    /// Checks and sets the `procedure_template_namespace_id,
+    /// procedure_template_id` columns of a `procedures` row from one key on its
+    /// builder.
     pub trait TrySetProcedureProcedureTemplateKey: Sized {
-        ///Checks and sets `procedure_template_namespace_id`, `procedure_template_id` from `key`.
+        /// Checks and sets `procedure_template_namespace_id`,
+        /// `procedure_template_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_procedure_template_key_ref(
             &mut self,
             key: ::aps_procedure_templates::ProcedureTemplateKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets `procedure_template_namespace_id`, `procedure_template_id` from `key`.
+        /// Checks and sets `procedure_template_namespace_id`,
+        /// `procedure_template_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_procedure_template_key(
             mut self,
@@ -8172,15 +8344,14 @@ device clock and under the same bound as `started_at`.*/
     where
         T: ::diesel_builders::TrySetColumn<procedures::procedure_template_namespace_id>
             + ::diesel_builders::TrySetColumn<procedures::procedure_template_id>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    procedures::procedure_template_namespace_id,
+                >>::Error,
+            >,
         ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                procedures::procedure_template_namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                procedures::procedure_template_id,
-            >>::Error,
+            <T as ::diesel_builders::ValidateColumn<procedures::procedure_template_id>>::Error,
         >,
     {
         #[inline]
@@ -8191,9 +8362,9 @@ device clock and under the same bound as `started_at`.*/
             ::diesel_builders::TrySetColumn::<
                 procedures::procedure_template_namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                procedures::procedure_template_id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<procedures::procedure_template_id>::try_set_column(
+                self, key.id,
+            )?;
             Ok(self)
         }
     }
@@ -8201,38 +8372,43 @@ device clock and under the same bound as `started_at`.*/
         type ProcedureTemplateTable = aps_procedure_templates::procedure_templates::table;
     }
     ::diesel::allow_tables_to_appear_in_same_query!(
-        procedures, ::aps_organizations::app_installations
+        procedures,
+        ::aps_organizations::app_installations
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        procedures, ::aps_procedures::procedure_statuses
+        procedures,
+        ::aps_procedures::procedure_statuses
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        procedures, ::aps_procedure_templates::procedure_template_step_alternatives
+        procedures,
+        ::aps_procedure_templates::procedure_template_step_alternatives
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        procedures, ::aps_procedure_templates::procedure_templates
+        procedures,
+        ::aps_procedure_templates::procedure_templates
     );
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        procedures, ::aps_resources::resources
-    );
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        procedures, ::aps_resources::table_names
-    );
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        procedures, ::aps_organizations::users
-    );
+    ::diesel::allow_tables_to_appear_in_same_query!(procedures, ::aps_resources::resources);
+    ::diesel::allow_tables_to_appear_in_same_query!(procedures, ::aps_resources::table_names);
+    ::diesel::allow_tables_to_appear_in_same_query!(procedures, ::aps_organizations::users);
 }
 pub use procedures_model::*;
 pub mod retrieval_procedures_model {
-    #[derive(Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
     #[derive(
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel
+        ::diesel_builders::prelude::TableModel,
     )]
-    ///Recorded execution of a retrieval template.
+    /// Recorded execution of a retrieval template.
     #[table_model(ancestors(aps_resources::resources, aps_procedures::procedures))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
@@ -8268,83 +8444,79 @@ pub mod retrieval_procedures_model {
             )
         )
     )]
-    #[table_model(
-        default(
-            aps_resources::resources::kind,
-            ::aps_authz_resource_kind::ResourceKind::Ownable
-        )
-    )]
+    #[table_model(default(
+        aps_resources::resources::kind,
+        ::aps_authz_resource_kind::ResourceKind::Ownable
+    ))]
     #[diesel(table_name = retrieval_procedures)]
     pub struct RetrievalProcedure {
-        ///Namespace this row's identifier lives in.
+        /// Namespace this row's identifier lives in.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         namespace_id: ::rosetta_uuid::Uuid,
-        ///Identity shared with the parent procedure.
+        /// Identity shared with the parent procedure.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
-        ///Namespace of `organization_id`.
+        /// Namespace of `organization_id`.
         #[same_as(aps_procedures::procedures::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
-        ///Organization containing the parent resource.
+        /// Organization containing the parent resource.
         #[same_as(aps_procedures::procedures::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `retrieval_procedure_template_id`.
+        /// Namespace of `retrieval_procedure_template_id`.
         #[same_as(aps_procedures::procedures::procedure_template_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         retrieval_procedure_template_namespace_id: ::rosetta_uuid::Uuid,
-        ///Typed template executed by this procedure.
+        /// Typed template executed by this procedure.
         #[same_as(aps_procedures::procedures::procedure_template_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         retrieval_procedure_template_id: ::rosetta_uuid::Uuid,
-        ///Execution status copied from the parent procedure.
+        /// Execution status copied from the parent procedure.
         #[same_as(aps_procedures::procedures::status_id)]
         #[table_model(database_default)]
         #[infallible]
         status_id: String,
-        ///Archive state inherited from this resource.
+        /// Archive state inherited from this resource.
         #[same_as(aps_procedures::procedures::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
-        ///Archive state of the row named by `retrieval_procedure_template_id`.
+        /// Archive state of the row named by `retrieval_procedure_template_id`.
         #[table_model(database_default)]
         #[infallible]
         retrieval_procedure_template_archived: bool,
     }
-    impl ::diesel_builders::GetColumn<aps_procedures::procedures::namespace_id>
-    for RetrievalProcedure {
+    impl ::diesel_builders::GetColumn<aps_procedures::procedures::namespace_id> for RetrievalProcedure {
         fn get_column_ref(
             &self,
-        ) -> &<retrieval_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<retrieval_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_procedures::procedures::id>
-    for RetrievalProcedure {
+    impl ::diesel_builders::GetColumn<aps_procedures::procedures::id> for RetrievalProcedure {
         fn get_column_ref(
             &self,
         ) -> &<retrieval_procedures::id as ::diesel_builders::ColumnTyped>::ColumnType {
             &self.id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id>
-    for RetrievalProcedure {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id> for RetrievalProcedure {
         fn get_column_ref(
             &self,
-        ) -> &<retrieval_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<retrieval_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::id>
-    for RetrievalProcedure {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::id> for RetrievalProcedure {
         fn get_column_ref(
             &self,
         ) -> &<retrieval_procedures::id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -8356,12 +8528,13 @@ pub mod retrieval_procedures_model {
         #[inline]
         #[must_use]
         pub fn key(&self) -> RetrievalProcedureKey {
-            RetrievalProcedureKey {
-                namespace_id: self.namespace_id,
-                id: self.id,
-            }
+            RetrievalProcedureKey { namespace_id: self.namespace_id, id: self.id }
         }
-        ///Returns the key of the `retrieval_procedure_templates` row that foreign key `retrieval_procedures (retrieval_procedure_template_namespace_id, retrieval_procedure_template_id) REFERENCES retrieval_procedure_templates (namespace_id, id)` references.
+        /// Returns the key of the `retrieval_procedure_templates` row that
+        /// foreign key `retrieval_procedures
+        /// (retrieval_procedure_template_namespace_id,
+        /// retrieval_procedure_template_id) REFERENCES
+        /// retrieval_procedure_templates (namespace_id, id)` references.
         #[inline]
         #[must_use]
         pub fn retrieval_procedure_template_key(
@@ -8373,20 +8546,31 @@ pub mod retrieval_procedures_model {
             }
         }
     }
-    ///The primary key of a row of `retrieval_procedures`.
-    #[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    /// The primary key of a row of `retrieval_procedures`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
     pub struct RetrievalProcedureKey {
-        ///The `namespace_id` column of the key.
+        /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
-        ///The `id` column of the key.
+        /// The `id` column of the key.
         pub id: ::rosetta_uuid::Uuid,
     }
-    ///Sets the primary key of a `retrieval_procedures` row from one key on its builder.
+    /// Sets the primary key of a `retrieval_procedures` row from one key on its
+    /// builder.
     pub trait SetRetrievalProcedureKey: Sized {
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         fn key_ref(&mut self, key: RetrievalProcedureKey) -> &mut Self;
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         #[inline]
         #[must_use]
         fn key(mut self, key: RetrievalProcedureKey) -> Self {
@@ -8406,43 +8590,47 @@ pub mod retrieval_procedures_model {
     {
         #[inline]
         fn key_ref(&mut self, key: RetrievalProcedureKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                retrieval_procedures::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                retrieval_procedures::id,
-            >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_procedures::procedures::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_procedures::procedures::id,
-            >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<retrieval_procedures::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<retrieval_procedures::id>::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_procedures::procedures::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_procedures::procedures::id>::set_column(
+                self, key.id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
+                self, key.id,
+            );
             self
         }
     }
-    ///Checks and sets the primary key of a `retrieval_procedures` row from one key on its builder.
+    /// Checks and sets the primary key of a `retrieval_procedures` row from one
+    /// key on its builder.
     pub trait TrySetRetrievalProcedureKey: Sized {
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_key_ref(
             &mut self,
             key: RetrievalProcedureKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_key(
             mut self,
@@ -8462,80 +8650,69 @@ pub mod retrieval_procedures_model {
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                retrieval_procedures::namespace_id,
-            >>::Error,
+            <T as ::diesel_builders::ValidateColumn<retrieval_procedures::namespace_id>>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<retrieval_procedures::id>>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_procedures::procedures::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_procedures::procedures::id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<retrieval_procedures::id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_procedures::procedures::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_procedures::procedures::id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::resources::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
     {
         #[inline]
         fn try_key_ref(
             &mut self,
             key: RetrievalProcedureKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                retrieval_procedures::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                retrieval_procedures::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<retrieval_procedures::namespace_id>::try_set_column(
+                self,
+                key.namespace_id,
+            )?;
+            ::diesel_builders::TrySetColumn::<retrieval_procedures::id>::try_set_column(
+                self, key.id,
+            )?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_procedures::procedures::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_procedures::procedures::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_procedures::procedures::id>::try_set_column(
+                self, key.id,
+            )?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::resources::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
+                self, key.id,
+            )?;
             Ok(self)
         }
     }
     impl From<RetrievalProcedureKey> for ::aps_procedures::ProcedureKey {
         #[inline]
         fn from(key: RetrievalProcedureKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl From<RetrievalProcedureKey> for ::aps_resources::ResourceKey {
         #[inline]
         fn from(key: RetrievalProcedureKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl ::diesel::expression_methods::EqAll<RetrievalProcedureKey>
-    for (retrieval_procedures::namespace_id, retrieval_procedures::id) {
+        for (retrieval_procedures::namespace_id, retrieval_procedures::id)
+    {
         type Output = <(
             retrieval_procedures::namespace_id,
             retrieval_procedures::id,
@@ -8547,14 +8724,18 @@ pub mod retrieval_procedures_model {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
         }
     }
-    ///Sets the `retrieval_procedure_template_namespace_id, retrieval_procedure_template_id` columns of a `retrieval_procedures` row from one key on its builder.
+    /// Sets the `retrieval_procedure_template_namespace_id,
+    /// retrieval_procedure_template_id` columns of a `retrieval_procedures` row
+    /// from one key on its builder.
     pub trait SetRetrievalProcedureRetrievalProcedureTemplateKey: Sized {
-        ///Sets `retrieval_procedure_template_namespace_id`, `retrieval_procedure_template_id` from `key`.
+        /// Sets `retrieval_procedure_template_namespace_id`,
+        /// `retrieval_procedure_template_id` from `key`.
         fn retrieval_procedure_template_key_ref(
             &mut self,
             key: ::aps_physical_asset_models::RetrievalProcedureTemplateKey,
         ) -> &mut Self;
-        ///Sets `retrieval_procedure_template_namespace_id`, `retrieval_procedure_template_id` from `key`.
+        /// Sets `retrieval_procedure_template_namespace_id`,
+        /// `retrieval_procedure_template_id` from `key`.
         #[inline]
         #[must_use]
         fn retrieval_procedure_template_key(
@@ -8569,10 +8750,7 @@ pub mod retrieval_procedures_model {
     where
         T: ::diesel_builders::SetColumn<
                 retrieval_procedures::retrieval_procedure_template_namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
-                retrieval_procedures::retrieval_procedure_template_id,
-            >,
+            > + ::diesel_builders::SetColumn<retrieval_procedures::retrieval_procedure_template_id>,
     {
         #[inline]
         fn retrieval_procedure_template_key_ref(
@@ -8588,22 +8766,28 @@ pub mod retrieval_procedures_model {
             self
         }
     }
-    ///Checks and sets the `retrieval_procedure_template_namespace_id, retrieval_procedure_template_id` columns of a `retrieval_procedures` row from one key on its builder.
+    /// Checks and sets the `retrieval_procedure_template_namespace_id,
+    /// retrieval_procedure_template_id` columns of a `retrieval_procedures` row
+    /// from one key on its builder.
     pub trait TrySetRetrievalProcedureRetrievalProcedureTemplateKey: Sized {
-        ///Checks and sets `retrieval_procedure_template_namespace_id`, `retrieval_procedure_template_id` from `key`.
+        /// Checks and sets `retrieval_procedure_template_namespace_id`,
+        /// `retrieval_procedure_template_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_retrieval_procedure_template_key_ref(
             &mut self,
             key: ::aps_physical_asset_models::RetrievalProcedureTemplateKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets `retrieval_procedure_template_namespace_id`, `retrieval_procedure_template_id` from `key`.
+        /// Checks and sets `retrieval_procedure_template_namespace_id`,
+        /// `retrieval_procedure_template_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_retrieval_procedure_template_key(
             mut self,
@@ -8617,10 +8801,7 @@ pub mod retrieval_procedures_model {
     where
         T: ::diesel_builders::TrySetColumn<
                 retrieval_procedures::retrieval_procedure_template_namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
-                retrieval_procedures::retrieval_procedure_template_id,
-            >,
+            > + ::diesel_builders::TrySetColumn<retrieval_procedures::retrieval_procedure_template_id>,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 retrieval_procedures::retrieval_procedure_template_namespace_id,
@@ -8647,35 +8828,44 @@ pub mod retrieval_procedures_model {
         }
     }
     impl procedure_like::ProcedureTableLike for retrieval_procedures::table {
-        type ProcedureTemplateTable = aps_physical_asset_models::retrieval_procedure_templates::table;
+        type ProcedureTemplateTable =
+            aps_physical_asset_models::retrieval_procedure_templates::table;
     }
-    ///Shape of `retrieval_procedures` the procedure runner renders.
-    pub const RETRIEVAL_PROCEDURES_SHAPE: procedure_like::shape::ProcedureShape = procedure_like::shape::ProcedureShape {
-        table_name: "retrieval_procedures",
-        template_table_name: "retrieval_procedure_templates",
-        measurements: &[],
-    };
+    /// Shape of `retrieval_procedures` the procedure runner renders.
+    pub const RETRIEVAL_PROCEDURES_SHAPE: procedure_like::shape::ProcedureShape =
+        procedure_like::shape::ProcedureShape {
+            table_name: "retrieval_procedures",
+            template_table_name: "retrieval_procedure_templates",
+            measurements: &[],
+        };
     ::diesel::allow_tables_to_appear_in_same_query!(
-        retrieval_procedures, ::aps_procedures::procedures
+        retrieval_procedures,
+        ::aps_procedures::procedures
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        retrieval_procedures, ::aps_resources::resources
+        retrieval_procedures,
+        ::aps_resources::resources
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
-        retrieval_procedures, ::aps_physical_asset_models::retrieval_procedure_templates
+        retrieval_procedures,
+        ::aps_physical_asset_models::retrieval_procedure_templates
     );
 }
 pub use retrieval_procedures_model::*;
 pub mod storage_procedures_model {
-    #[derive(Clone, Debug, PartialOrd, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
     #[derive(
+        Clone,
+        Debug,
+        PartialOrd,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel
+        ::diesel_builders::prelude::TableModel,
     )]
-    ///Recorded execution of a storage template.
+    /// Recorded execution of a storage template.
     #[table_model(ancestors(aps_resources::resources, aps_procedures::procedures))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
@@ -8712,91 +8902,84 @@ pub mod storage_procedures_model {
             )
         )
     )]
-    #[table_model(
-        default(
-            aps_resources::resources::kind,
-            ::aps_authz_resource_kind::ResourceKind::Ownable
-        )
-    )]
+    #[table_model(default(
+        aps_resources::resources::kind,
+        ::aps_authz_resource_kind::ResourceKind::Ownable
+    ))]
     #[diesel(table_name = storage_procedures)]
     pub struct StorageProcedure {
-        ///Namespace this row's identifier lives in.
+        /// Namespace this row's identifier lives in.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         namespace_id: ::rosetta_uuid::Uuid,
-        ///Identity shared with the parent procedure.
+        /// Identity shared with the parent procedure.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
-        ///Namespace of `organization_id`.
+        /// Namespace of `organization_id`.
         #[same_as(aps_procedures::procedures::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
-        ///Organization containing the parent resource.
+        /// Organization containing the parent resource.
         #[same_as(aps_procedures::procedures::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
-        ///Namespace of `storage_procedure_template_id`.
+        /// Namespace of `storage_procedure_template_id`.
         #[same_as(aps_procedures::procedures::procedure_template_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         storage_procedure_template_namespace_id: ::rosetta_uuid::Uuid,
-        ///Typed template executed by this procedure.
+        /// Typed template executed by this procedure.
         #[same_as(aps_procedures::procedures::procedure_template_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         storage_procedure_template_id: ::rosetta_uuid::Uuid,
-        ///Execution status copied from the parent procedure.
+        /// Execution status copied from the parent procedure.
         #[same_as(aps_procedures::procedures::status_id)]
         #[table_model(database_default)]
         #[infallible]
         status_id: String,
-        ///Measured temperature k.
+        /// Measured temperature k.
         temperature_k: Option<f64>,
-        ///Archive state inherited from this resource.
+        /// Archive state inherited from this resource.
         #[same_as(aps_procedures::procedures::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
-        ///Archive state of the row named by `storage_procedure_template_id`.
+        /// Archive state of the row named by `storage_procedure_template_id`.
         #[table_model(database_default)]
         #[infallible]
         storage_procedure_template_archived: bool,
     }
     impl ::diesel_builders::ValidateColumn<storage_procedures::temperature_k>
-    for <storage_procedures::table as ::diesel_builders::TableExt>::NewValues {
+        for <storage_procedures::table as ::diesel_builders::TableExt>::NewValues
+    {
         type Error = ::validation_errors::ValidationError;
         #[inline]
         fn validate_column(temperature_k: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
             if temperature_k <= &0f64 {
-                return Err(
-                    ::validation_errors::ValidationError::strictly_greater_than_value(
-                        <crate::storage_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        crate::storage_procedures::temperature_k::NAME,
-                        0f64,
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::strictly_greater_than_value(
+                    <crate::storage_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::storage_procedures::temperature_k::NAME,
+                    0f64,
+                ));
             }
-            if temperature_k
-                .partial_cmp(&f64::INFINITY)
-                .is_none_or(::core::cmp::Ordering::is_ge)
-            {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::storage_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[crate::storage_procedures::temperature_k::NAME],
-                        "temperature_k < 'Infinity'::DOUBLE PRECISION",
-                    ),
-                );
+            if temperature_k.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+                return Err(::validation_errors::ValidationError::check_violated(
+                    <crate::storage_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[crate::storage_procedures::temperature_k::NAME],
+                    "temperature_k < 'Infinity'::DOUBLE PRECISION",
+                ));
             }
             Ok(())
         }
     }
     impl ::diesel_builders::ValidateRecord<storage_procedures::table>
-    for <storage_procedures::table as ::diesel_builders::TableExt>::NewValues {
+        for <storage_procedures::table as ::diesel_builders::TableExt>::NewValues
+    {
         #[inline]
         fn validate_record(&self) -> Result<(), ::validation_errors::ValidationError> {
             use diesel::Column;
@@ -8823,32 +9006,30 @@ pub mod storage_procedures_model {
             Ok(())
         }
     }
-    impl ::diesel_builders::GetColumn<aps_procedures::procedures::namespace_id>
-    for StorageProcedure {
+    impl ::diesel_builders::GetColumn<aps_procedures::procedures::namespace_id> for StorageProcedure {
         fn get_column_ref(
             &self,
-        ) -> &<storage_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<storage_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_procedures::procedures::id>
-    for StorageProcedure {
+    impl ::diesel_builders::GetColumn<aps_procedures::procedures::id> for StorageProcedure {
         fn get_column_ref(
             &self,
         ) -> &<storage_procedures::id as ::diesel_builders::ColumnTyped>::ColumnType {
             &self.id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id>
-    for StorageProcedure {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id> for StorageProcedure {
         fn get_column_ref(
             &self,
-        ) -> &<storage_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
+        ) -> &<storage_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::id>
-    for StorageProcedure {
+    impl ::diesel_builders::GetColumn<aps_resources::resources::id> for StorageProcedure {
         fn get_column_ref(
             &self,
         ) -> &<storage_procedures::id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -8860,12 +9041,13 @@ pub mod storage_procedures_model {
         #[inline]
         #[must_use]
         pub fn key(&self) -> StorageProcedureKey {
-            StorageProcedureKey {
-                namespace_id: self.namespace_id,
-                id: self.id,
-            }
+            StorageProcedureKey { namespace_id: self.namespace_id, id: self.id }
         }
-        ///Returns the key of the `storage_procedure_templates` row that foreign key `storage_procedures (storage_procedure_template_namespace_id, storage_procedure_template_id) REFERENCES storage_procedure_templates (namespace_id, id)` references.
+        /// Returns the key of the `storage_procedure_templates` row that
+        /// foreign key `storage_procedures
+        /// (storage_procedure_template_namespace_id,
+        /// storage_procedure_template_id) REFERENCES
+        /// storage_procedure_templates (namespace_id, id)` references.
         #[inline]
         #[must_use]
         pub fn storage_procedure_template_key(
@@ -8877,20 +9059,31 @@ pub mod storage_procedures_model {
             }
         }
     }
-    ///The primary key of a row of `storage_procedures`.
-    #[derive(Copy, Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    /// The primary key of a row of `storage_procedures`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
     pub struct StorageProcedureKey {
-        ///The `namespace_id` column of the key.
+        /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
-        ///The `id` column of the key.
+        /// The `id` column of the key.
         pub id: ::rosetta_uuid::Uuid,
     }
-    ///Sets the primary key of a `storage_procedures` row from one key on its builder.
+    /// Sets the primary key of a `storage_procedures` row from one key on its
+    /// builder.
     pub trait SetStorageProcedureKey: Sized {
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         fn key_ref(&mut self, key: StorageProcedureKey) -> &mut Self;
-        ///Sets every column of the primary key from `key`.
+        /// Sets every column of the primary key from `key`.
         #[inline]
         #[must_use]
         fn key(mut self, key: StorageProcedureKey) -> Self {
@@ -8910,43 +9103,47 @@ pub mod storage_procedures_model {
     {
         #[inline]
         fn key_ref(&mut self, key: StorageProcedureKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                storage_procedures::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                storage_procedures::id,
-            >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_procedures::procedures::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_procedures::procedures::id,
-            >::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::resources::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<storage_procedures::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<storage_procedures::id>::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_procedures::procedures::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_procedures::procedures::id>::set_column(
+                self, key.id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
+                self, key.id,
+            );
             self
         }
     }
-    ///Checks and sets the primary key of a `storage_procedures` row from one key on its builder.
+    /// Checks and sets the primary key of a `storage_procedures` row from one
+    /// key on its builder.
     pub trait TrySetStorageProcedureKey: Sized {
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_key_ref(
             &mut self,
             key: StorageProcedureKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets every column of the primary key from `key`.
+        /// Checks and sets every column of the primary key from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_key(
             mut self,
@@ -8965,81 +9162,69 @@ pub mod storage_procedures_model {
             + ::diesel_builders::TrySetColumn<::aps_procedures::procedures::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                storage_procedures::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<storage_procedures::id>>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_procedures::procedures::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_procedures::procedures::id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<storage_procedures::namespace_id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<storage_procedures::id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_procedures::procedures::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_procedures::procedures::id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::resources::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
     {
         #[inline]
         fn try_key_ref(
             &mut self,
             key: StorageProcedureKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                storage_procedures::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                storage_procedures::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<storage_procedures::namespace_id>::try_set_column(
+                self,
+                key.namespace_id,
+            )?;
+            ::diesel_builders::TrySetColumn::<storage_procedures::id>::try_set_column(
+                self, key.id,
+            )?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_procedures::procedures::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_procedures::procedures::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_procedures::procedures::id>::try_set_column(
+                self, key.id,
+            )?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::resources::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
+                self, key.id,
+            )?;
             Ok(self)
         }
     }
     impl From<StorageProcedureKey> for ::aps_procedures::ProcedureKey {
         #[inline]
         fn from(key: StorageProcedureKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl From<StorageProcedureKey> for ::aps_resources::ResourceKey {
         #[inline]
         fn from(key: StorageProcedureKey) -> Self {
-            Self {
-                namespace_id: key.namespace_id,
-                id: key.id,
-            }
+            Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
     impl ::diesel::expression_methods::EqAll<StorageProcedureKey>
-    for (storage_procedures::namespace_id, storage_procedures::id) {
+        for (storage_procedures::namespace_id, storage_procedures::id)
+    {
         type Output = <(
             storage_procedures::namespace_id,
             storage_procedures::id,
@@ -9051,14 +9236,18 @@ pub mod storage_procedures_model {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
         }
     }
-    ///Sets the `storage_procedure_template_namespace_id, storage_procedure_template_id` columns of a `storage_procedures` row from one key on its builder.
+    /// Sets the `storage_procedure_template_namespace_id,
+    /// storage_procedure_template_id` columns of a `storage_procedures` row
+    /// from one key on its builder.
     pub trait SetStorageProcedureStorageProcedureTemplateKey: Sized {
-        ///Sets `storage_procedure_template_namespace_id`, `storage_procedure_template_id` from `key`.
+        /// Sets `storage_procedure_template_namespace_id`,
+        /// `storage_procedure_template_id` from `key`.
         fn storage_procedure_template_key_ref(
             &mut self,
             key: ::aps_physical_asset_models::StorageProcedureTemplateKey,
         ) -> &mut Self;
-        ///Sets `storage_procedure_template_namespace_id`, `storage_procedure_template_id` from `key`.
+        /// Sets `storage_procedure_template_namespace_id`,
+        /// `storage_procedure_template_id` from `key`.
         #[inline]
         #[must_use]
         fn storage_procedure_template_key(
@@ -9073,10 +9262,7 @@ pub mod storage_procedures_model {
     where
         T: ::diesel_builders::SetColumn<
                 storage_procedures::storage_procedure_template_namespace_id,
-            >
-            + ::diesel_builders::SetColumn<
-                storage_procedures::storage_procedure_template_id,
-            >,
+            > + ::diesel_builders::SetColumn<storage_procedures::storage_procedure_template_id>,
     {
         #[inline]
         fn storage_procedure_template_key_ref(
@@ -9092,22 +9278,28 @@ pub mod storage_procedures_model {
             self
         }
     }
-    ///Checks and sets the `storage_procedure_template_namespace_id, storage_procedure_template_id` columns of a `storage_procedures` row from one key on its builder.
+    /// Checks and sets the `storage_procedure_template_namespace_id,
+    /// storage_procedure_template_id` columns of a `storage_procedures` row
+    /// from one key on its builder.
     pub trait TrySetStorageProcedureStorageProcedureTemplateKey: Sized {
-        ///Checks and sets `storage_procedure_template_namespace_id`, `storage_procedure_template_id` from `key`.
+        /// Checks and sets `storage_procedure_template_namespace_id`,
+        /// `storage_procedure_template_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         fn try_storage_procedure_template_key_ref(
             &mut self,
             key: ::aps_physical_asset_models::StorageProcedureTemplateKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        ///Checks and sets `storage_procedure_template_namespace_id`, `storage_procedure_template_id` from `key`.
+        /// Checks and sets `storage_procedure_template_namespace_id`,
+        /// `storage_procedure_template_id` from `key`.
         ///
-        ///# Errors
+        /// # Errors
         ///
-        ///Returns a validation error if a column or a propagated value is rejected.
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
         #[inline]
         fn try_storage_procedure_template_key(
             mut self,
@@ -9121,10 +9313,7 @@ pub mod storage_procedures_model {
     where
         T: ::diesel_builders::TrySetColumn<
                 storage_procedures::storage_procedure_template_namespace_id,
-            >
-            + ::diesel_builders::TrySetColumn<
-                storage_procedures::storage_procedure_template_id,
-            >,
+            > + ::diesel_builders::TrySetColumn<storage_procedures::storage_procedure_template_id>,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 storage_procedures::storage_procedure_template_namespace_id,
@@ -9153,28 +9342,27 @@ pub mod storage_procedures_model {
     impl procedure_like::ProcedureTableLike for storage_procedures::table {
         type ProcedureTemplateTable = aps_physical_asset_models::storage_procedure_templates::table;
     }
-    ///Shape of `storage_procedures` the procedure runner renders.
-    pub const STORAGE_PROCEDURES_SHAPE: procedure_like::shape::ProcedureShape = procedure_like::shape::ProcedureShape {
-        table_name: "storage_procedures",
-        template_table_name: "storage_procedure_templates",
-        measurements: &[
-            procedure_like::shape::ColumnShape {
+    /// Shape of `storage_procedures` the procedure runner renders.
+    pub const STORAGE_PROCEDURES_SHAPE: procedure_like::shape::ProcedureShape =
+        procedure_like::shape::ProcedureShape {
+            table_name: "storage_procedures",
+            template_table_name: "storage_procedure_templates",
+            measurements: &[procedure_like::shape::ColumnShape {
                 name: "temperature_k",
                 label: "Measured temperature k.",
                 sql_type: procedure_like::shape::SqlType::DoublePrecision,
                 unit: Some(procedure_like::shape::Unit::Kelvin),
                 required: true,
-            },
-        ],
-    };
+            }],
+        };
     ::diesel::allow_tables_to_appear_in_same_query!(
-        storage_procedures, ::aps_procedures::procedures
+        storage_procedures,
+        ::aps_procedures::procedures
     );
+    ::diesel::allow_tables_to_appear_in_same_query!(storage_procedures, ::aps_resources::resources);
     ::diesel::allow_tables_to_appear_in_same_query!(
-        storage_procedures, ::aps_resources::resources
-    );
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        storage_procedures, ::aps_physical_asset_models::storage_procedure_templates
+        storage_procedures,
+        ::aps_physical_asset_models::storage_procedure_templates
     );
 }
 pub use storage_procedures_model::*;
