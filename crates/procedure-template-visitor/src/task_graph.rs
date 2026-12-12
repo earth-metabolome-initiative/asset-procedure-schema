@@ -7,9 +7,10 @@ use aps_procedure_template_parameters::{
     procedure_template_step_parameters,
 };
 use aps_procedure_templates::{
-    ProcedureTemplateSlotBinding, ProcedureTemplateSlotKey, ProcedureTemplateStep,
-    ProcedureTemplateStepEdge, ProcedureTemplateStepKey, procedure_template_slot_bindings,
-    procedure_template_step_edges, procedure_template_steps,
+    ProcedureTemplateKey, ProcedureTemplateSlotBinding, ProcedureTemplateSlotKey,
+    ProcedureTemplateStep, ProcedureTemplateStepAlternative, ProcedureTemplateStepEdge,
+    ProcedureTemplateStepKey, procedure_template_slot_bindings,
+    procedure_template_step_alternatives, procedure_template_step_edges, procedure_template_steps,
 };
 use diesel_builders::GetColumnExt;
 
@@ -38,6 +39,8 @@ pub(crate) fn parent_slot(binding: &ProcedureTemplateSlotBinding) -> ProcedureTe
 pub struct StepNode {
     /// The step.
     step: ProcedureTemplateStep,
+    /// The alternatives of the step, sorted by position.
+    alternatives: Vec<ProcedureTemplateStepAlternative>,
     /// The bindings of the step, sorted by child slot.
     bindings: Vec<ProcedureTemplateSlotBinding>,
     /// The values the step fixes for parameters of its child template, sorted
@@ -56,6 +59,26 @@ impl StepNode {
         &self.step
     }
 
+    /// The alternatives of the step, sorted by position.
+    #[must_use]
+    pub fn alternatives(&self) -> &[ProcedureTemplateStepAlternative] {
+        &self.alternatives
+    }
+
+    /// The template the step runs, which is the child of its alternative at
+    /// the lowest position.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the step offers no alternative.
+    #[must_use]
+    pub fn child_template(&self) -> ProcedureTemplateKey {
+        self.alternatives
+            .first()
+            .unwrap_or_else(|| panic!("step {:?} offers no alternative", self.step.key()))
+            .child_template_key()
+    }
+
     /// The bindings of the step, sorted by child slot.
     #[must_use]
     pub fn bindings(&self) -> &[ProcedureTemplateSlotBinding] {
@@ -67,8 +90,8 @@ impl StepNode {
     #[must_use]
     pub fn repeat_slot(&self) -> Option<ProcedureTemplateSlotKey> {
         let (Some(namespace_id), Some(id)) = (
-            self.step.get_column::<procedure_template_steps::repeat_slot_namespace_id>(),
-            self.step.get_column::<procedure_template_steps::repeat_slot_id>(),
+            self.step.get_column::<procedure_template_steps::flow_slot_namespace_id>(),
+            self.step.get_column::<procedure_template_steps::flow_slot_id>(),
         ) else {
             return None;
         };
@@ -106,16 +129,18 @@ pub struct TaskGraph {
 }
 
 impl TaskGraph {
-    /// Builds the task graph of `steps`, ordered by `edges`, binding slots
-    /// through `bindings` and fixing child parameters through `parameters`,
-    /// all of one parent template.
+    /// Builds the task graph of `steps`, each running its `alternatives`,
+    /// ordered by `edges`, binding slots through `bindings` and fixing child
+    /// parameters through `parameters`, all of one parent template.
     ///
     /// # Panics
     ///
-    /// Panics when an edge, a binding or a fixed parameter names a step
-    /// outside `steps`, which the composite keys of the schema rule out.
+    /// Panics when an alternative, an edge, a binding or a fixed parameter
+    /// names a step outside `steps`, which the composite keys of the schema
+    /// rule out.
     pub(crate) fn new(
         mut steps: Vec<ProcedureTemplateStep>,
+        alternatives: Vec<ProcedureTemplateStepAlternative>,
         edges: Vec<ProcedureTemplateStepEdge>,
         bindings: Vec<ProcedureTemplateSlotBinding>,
         parameters: Vec<ProcedureTemplateStepParameter>,
@@ -130,6 +155,7 @@ impl TaskGraph {
             .map(|step| {
                 StepNode {
                     step,
+                    alternatives: Vec::new(),
                     bindings: Vec::new(),
                     parameters: Vec::new(),
                     predecessors: Vec::new(),
@@ -137,6 +163,14 @@ impl TaskGraph {
                 }
             })
             .collect();
+        for alternative in alternatives {
+            let step = index[&ProcedureTemplateStepKey {
+                namespace_id: alternative
+                    .get_column::<procedure_template_step_alternatives::step_namespace_id>(),
+                id: alternative.get_column::<procedure_template_step_alternatives::step_id>(),
+            }];
+            steps[step].alternatives.push(alternative);
+        }
         for edge in edges {
             let predecessor = index[&ProcedureTemplateStepKey {
                 namespace_id: edge
@@ -170,6 +204,12 @@ impl TaskGraph {
         for step in &mut steps {
             step.predecessors.sort_unstable();
             step.successors.sort_unstable();
+            step.alternatives.sort_unstable_by_key(|alternative| {
+                (
+                    alternative.get_column::<procedure_template_step_alternatives::position>(),
+                    alternative.key(),
+                )
+            });
             step.bindings.sort_unstable_by_key(child_slot);
             step.parameters.sort_unstable_by_key(|parameter| {
                 ProcedureTemplateParameterKey {

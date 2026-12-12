@@ -308,6 +308,7 @@ name = "aps-connetto"
 version = "0.1.0"
 dependencies = [
  "aps-assets",
+ "aps-procedure_template_parameters",
  "aps-procedure_templates",
  "aps-procedures",
  "aps-resources",
@@ -2641,7 +2642,9 @@ version = "0.1.0"
 dependencies = [
  "aps-assets",
  "aps-organizations",
+ "aps-procedure_template_parameters",
  "aps-procedure_templates",
+ "aps-procedures",
  "aps-resources",
  "aps-test-utils",
  "aps-traits",

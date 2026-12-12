@@ -89,8 +89,9 @@ pub trait ProcedureTemplateNode: GetModel<procedure_templates::table> {
     }
 
     /// Inserts the step `name` in `namespace`, the namespace the writer
-    /// creates in. The step runs the published template `child` at `position`
-    /// among the steps of this template.
+    /// creates in. The step sits at `position` among the steps of this
+    /// template and runs the published template `child` as its only
+    /// alternative.
     ///
     /// # Errors
     ///
@@ -131,18 +132,34 @@ pub trait ProcedureTemplateNode: GetModel<procedure_templates::table> {
     where
         TableBuilder<procedure_template_steps::table>:
             Insert<C, ValidationError: IntoValidationError>,
+        TableBuilder<procedure_template_step_alternatives::table>:
+            Insert<C, ValidationError: IntoValidationError>,
     {
         let template = self.get_model_ref();
         let template_key = template.key();
+        let step_key = ProcedureTemplateStepKey { namespace_id: namespace, id: Uuid::new_v4() };
         let builder = procedure_template_steps::table::builder()
-            .key(ProcedureTemplateStepKey { namespace_id: namespace, id: Uuid::new_v4() })
+            .key(step_key)
             .organization_namespace_id(*template.organization_namespace_id())
             .organization_id(*template.organization_id())
             .parent_template_namespace_id(template_key.namespace_id)
-            .parent_template_id(template_key.id)
-            .child_template_key(child.get_model_ref().key());
+            .parent_template_id(template_key.id);
         let builder = validated(builder.try_name(name))?;
-        flatten(validated(builder.try_position(position))?.insert(conn))
+        let step = flatten(validated(builder.try_position(position))?.insert(conn))?;
+        let child_key = child.get_model_ref().key();
+        let alternative = procedure_template_step_alternatives::table::builder()
+            .key(ProcedureTemplateStepAlternativeKey {
+                step_namespace_id: step_key.namespace_id,
+                step_id: step_key.id,
+                parent_template_namespace_id: template_key.namespace_id,
+                parent_template_id: template_key.id,
+                child_template_namespace_id: child_key.namespace_id,
+                child_template_id: child_key.id,
+            })
+            .organization_namespace_id(*template.organization_namespace_id())
+            .organization_id(*template.organization_id());
+        flatten(validated(alternative.try_position(0))?.insert(conn))?;
+        Ok(step)
     }
 
     /// Publishes this draft template, freezing it so steps of other templates

@@ -3,10 +3,11 @@
 
 use aps::{
     AssetColumns, ProcedureColumns, TypedRows,
-    aps_assets::{AssetKey, ProcedureKey},
+    aps_assets::AssetKey,
     aps_procedure_templates::{
         ProcedureTemplateKey, ProcedureTemplateSlotKey, ProcedureTemplateStepKey,
     },
+    aps_procedures::ProcedureKey,
     aps_resources::AssetModelKey,
     asset_models, containers, procedures, resources, storage_procedures,
 };
@@ -168,8 +169,13 @@ fn storage() -> (Replica, Tenant, Storage) {
             let mut statements = format!(
                 "INSERT INTO procedure_template_steps
                     (namespace_id, id, organization_namespace_id, organization_id, parent_template_namespace_id,
-                    parent_template_id, child_template_namespace_id, child_template_id, name, position)
-                    VALUES ({step}, {organization}, {root}, {child}, 'store', 0);"
+                    parent_template_id, name, position)
+                    VALUES ({step}, {organization}, {root}, 'store', 0);
+                INSERT INTO procedure_template_step_alternatives
+                    (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id,
+                    child_template_namespace_id, child_template_id, organization_namespace_id, organization_id,
+                    position)
+                    VALUES ({step}, {root}, {child}, {organization}, 0);"
             );
             for (child_slot, parent_slot, model) in
                 [(fridge_slot, root_fridge, fridge), (vial_slot, root_vial, vial)]
@@ -225,7 +231,7 @@ fn in_progress(
         parent_template: None,
         step: None,
         root_procedure: key,
-        repeat_procedure_asset: None,
+        iteration: 1,
         planned_for: None,
         started_at: Some(at),
         ended_at: None,
@@ -280,8 +286,6 @@ fn insert_root(columns: &ProcedureColumns, conn: &mut SqliteConnection) -> Query
         .set_column::<procedures::step_id>(None)
         .set_column::<procedures::root_procedure_namespace_id>(key.namespace_id)
         .set_column::<procedures::root_procedure_id>(key.id)
-        .set_column::<procedures::repeat_procedure_asset_namespace_id>(None)
-        .set_column::<procedures::repeat_procedure_asset_id>(None)
         .set_column::<procedures::planned_for>(None)
         .set_column::<procedures::performed_by_id>(columns.performed_by_id)
         .try_set_column::<procedures::started_at>(columns.started_at)

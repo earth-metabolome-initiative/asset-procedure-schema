@@ -25,15 +25,17 @@ pub trait ProcedureTemplateStepNode {
         TableBuilder<procedure_template_step_edges::table>:
             Insert<C, ValidationError: IntoValidationError>;
 
-    /// Inserts the binding filling `child_slot`, a slot of the template this
-    /// step runs, with the asset the parent procedure binds to `parent_slot`, a
-    /// slot of the template this step belongs to.
+    /// Inserts the binding filling `child_slot`, a slot of a template this
+    /// step runs as one of its alternatives, with the asset the parent
+    /// procedure binds to `parent_slot`, a slot of the template this step
+    /// belongs to.
     ///
     /// # Errors
     ///
-    /// Returns the error of the connection, which refuses slots of other
-    /// templates, a parent slot whose model is not the child slot's or below
-    /// it, and a pair of roles `slot_role_pairs` does not admit.
+    /// Returns the error of the connection, which refuses a child slot of a
+    /// template this step does not run, a parent slot of another template, a
+    /// parent slot whose model is not the child slot's or below it, and a pair
+    /// of roles `slot_role_pairs` does not admit.
     fn bind<C>(
         &self,
         child_slot: &ProcedureTemplateSlot,
@@ -86,7 +88,6 @@ impl ProcedureTemplateStepNode for ProcedureTemplateStep {
             Insert<C, ValidationError: IntoValidationError>,
     {
         let step = self.key();
-        let child_template = self.child_template_key();
         let child_slot_key = child_slot.key();
         let parent_slot_key = parent_slot.key();
         let child_asset_model = child_slot.asset_model_key();
@@ -101,8 +102,8 @@ impl ProcedureTemplateStepNode for ProcedureTemplateStep {
                     child_slot_namespace_id: child_slot_key.namespace_id,
                     child_slot_id: child_slot_key.id,
                 })
-                .child_template_namespace_id(child_template.namespace_id)
-                .child_template_id(child_template.id)
+                .child_template_namespace_id(*child_slot.procedure_template_namespace_id())
+                .child_template_id(*child_slot.procedure_template_id())
                 .parent_slot_namespace_id(parent_slot_key.namespace_id)
                 .parent_slot_id(parent_slot_key.id)
                 .asset_model_ancestor_key(AssetModelAncestorKey {
