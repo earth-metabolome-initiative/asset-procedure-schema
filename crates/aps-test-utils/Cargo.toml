@@ -19,8 +19,8 @@ diesel = { workspace = true, features = [
   "sqlite",
   "returning_clauses_for_sqlite_3_35",
 ] }
-aps-organizations.workspace = true
-aps-physical_asset_models.workspace = true
+aps-grantees.workspace = true
+aps-users.workspace = true
 aps-procedure_templates.workspace = true
 aps-resources.workspace = true
 aps-public-table_kind.workspace = true

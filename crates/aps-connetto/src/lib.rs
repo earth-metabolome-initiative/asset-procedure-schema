@@ -7,9 +7,9 @@ use aps_procedure_template_parameters::{
     ProcedureParameterValue, ProcedureTemplateParameterKey, procedure_parameter_values,
 };
 use aps_procedure_templates::{
-    ProcedureTemplate, ProcedureTemplateKey, asset_model_ancestors, procedure_templates,
+    Procedure, ProcedureKey, ProcedureTemplate, ProcedureTemplateKey, asset_model_ancestors,
+    procedure_templates, procedures,
 };
-use aps_procedures::{Procedure, ProcedureKey, procedures};
 use aps_resources::{AssetModelKey, ResourceKey};
 use connetto_client::{KeyedSpec, LiveQuery, LiveSpec, Watchable};
 use connetto_core::traits::{MaybeSend, Transport};

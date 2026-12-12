@@ -387,25 +387,6 @@ CREATE INDEX ON procedure_template_slot_bindings (parent_asset_model_namespace_i
 CREATE INDEX ON procedure_template_slot_bindings (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, organization_namespace_id, organization_id);
 INSERT INTO table_names (id) VALUES ('procedure_template_slot_bindings');
 
--- Canonical units for generic numeric parameters.
-CREATE TABLE quantity_kinds (
-    -- Quantity name.
-    id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63),
-    -- Symbol displayed beside a stored value.
-    unit_symbol TEXT NOT NULL CHECK (unit_symbol <> '' AND length(unit_symbol) <= 63),
-    -- UCUM code of the stored unit.
-    ucum_code TEXT NOT NULL CHECK (ucum_code <> '' AND length(ucum_code) <= 63)
-);
-INSERT INTO quantity_kinds (id, unit_symbol, ucum_code) VALUES
-    ('mass', 'kg', 'kg'), ('volume', 'L', 'L'), ('temperature', 'K', 'K'),
-    ('pressure', 'Pa', 'Pa'), ('frequency', 'Hz', 'Hz'),
-    ('rotational_speed', 'rpm', '{rpm}'), ('duration', 's', 's'), ('ratio', '%', '%'), ('length', 'm', 'm');
-ALTER TABLE quantity_kinds ENABLE ROW LEVEL SECURITY;
-ALTER TABLE quantity_kinds FORCE ROW LEVEL SECURITY;
-CREATE POLICY quantity_kinds_select ON quantity_kinds FOR SELECT TO authenticated, bot_installation, delegated USING (true);
-REVOKE ALL ON quantity_kinds FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
-GRANT SELECT ON quantity_kinds TO authenticated, bot_installation, delegated;
-
 -- A named procedure value with an optional default in its quantity kind's unit.
 CREATE TABLE procedure_template_parameters (
     -- Namespace this row's identifier lives in.

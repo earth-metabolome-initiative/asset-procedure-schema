@@ -291,41 +291,30 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Formats the generated TOML using `taplo fmt`
     let task = Task::new("TOML Formatting");
-    Command::new("taplo")
-        .arg("fmt")
-        .current_dir("../")
-        .status()
-        .expect("Failed to format generated TOML");
+    run_step(Command::new("taplo").arg("fmt").current_dir("../"), "taplo fmt");
     tracker.add_completed_task(task);
 
     // Formats the generated code
     let task = Task::new("Code Formatting (1)");
-    Command::new("cargo")
-        .arg("fmt")
-        .current_dir("../")
-        .status()
-        .expect("Failed to format generated code");
+    run_step(Command::new("cargo").arg("fmt").current_dir("../"), "cargo fmt");
     tracker.add_completed_task(task);
 
     // Fix clippy warnings in the generated code where possible
     let task = Task::new("Clippy Fixes");
-    Command::new("cargo")
-        .arg("clippy")
-        .arg("--fix")
-        .arg("--allow-dirty")
-        .arg("--allow-staged")
-        .current_dir("../")
-        .status()
-        .expect("Failed to fix clippy warnings in generated code");
+    run_step(
+        Command::new("cargo")
+            .arg("clippy")
+            .arg("--fix")
+            .arg("--allow-dirty")
+            .arg("--allow-staged")
+            .current_dir("../"),
+        "cargo clippy --fix",
+    );
     tracker.add_completed_task(task);
 
     // Formats the generated code
     let task = Task::new("Code Formatting (2)");
-    Command::new("cargo")
-        .arg("fmt")
-        .current_dir("../")
-        .status()
-        .expect("Failed to format generated code");
+    run_step(Command::new("cargo").arg("fmt").current_dir("../"), "cargo fmt");
     tracker.add_completed_task(task);
 
     // We visualize the workspace dependencies as an ERD
@@ -349,4 +338,11 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
         Some(verdict) => Err(verdict.into()),
         None => Ok(()),
     }
+}
+
+/// Runs `command` and panics, naming `step`, when it cannot start or exits
+/// unsuccessfully.
+fn run_step(command: &mut Command, step: &str) {
+    let status = command.status().unwrap_or_else(|error| panic!("{step} could not start: {error}"));
+    assert!(status.success(), "{step} failed with {status}");
 }

@@ -319,6 +319,126 @@ CREATE TABLE geolocation_methods (
 );
 INSERT INTO geolocation_methods (id) VALUES ('gnss'), ('network'), ('map'), ('manual');
 
+-- Canonical units for generic numeric parameters.
+CREATE TABLE quantity_kinds (
+    -- Quantity name.
+    id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63),
+    -- Symbol displayed beside a stored value.
+    unit_symbol TEXT NOT NULL CHECK (unit_symbol <> '' AND length(unit_symbol) <= 63),
+    -- UCUM code of the stored unit.
+    ucum_code TEXT NOT NULL CHECK (ucum_code <> '' AND length(ucum_code) <= 63)
+);
+INSERT INTO quantity_kinds (id, unit_symbol, ucum_code) VALUES
+    ('mass', 'kg', 'kg'), ('volume', 'L', 'L'), ('temperature', 'K', 'K'),
+    ('pressure', 'Pa', 'Pa'), ('frequency', 'Hz', 'Hz'),
+    ('rotational_speed', 'rpm', '{rpm}'), ('duration', 's', 's'), ('ratio', '%', '%'), ('length', 'm', 'm');
+ALTER TABLE quantity_kinds ENABLE ROW LEVEL SECURITY;
+ALTER TABLE quantity_kinds FORCE ROW LEVEL SECURITY;
+CREATE POLICY quantity_kinds_select ON quantity_kinds FOR SELECT TO authenticated, bot_installation, delegated USING (true);
+REVOKE ALL ON quantity_kinds FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+GRANT SELECT ON quantity_kinds TO authenticated, bot_installation, delegated;
+
+-- Column that holds the payload of a value. A storage is added only by a
+-- migration and a major version.
+CREATE TYPE public.value_storage AS ENUM ('float', 'integer', 'boolean', 'text', 'instant', 'point', 'uuid', 'asset', 'asset_model', 'asset_collection');
+
+-- Kind of a declared value, over the storage that holds its payload. A kind
+-- over an existing storage is a row.
+CREATE TABLE value_kinds (
+    -- Kind name.
+    id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63),
+    -- Storage of the payload.
+    storage_id public.value_storage NOT NULL,
+    UNIQUE (id, storage_id)
+);
+INSERT INTO value_kinds (id, storage_id) VALUES
+    ('number', 'float'), ('integer', 'integer'), ('boolean', 'boolean'), ('text', 'text'), ('choice', 'text'),
+    ('molecular_formula', 'text'), ('json', 'text'), ('instant', 'instant'), ('point', 'point'), ('uuid', 'uuid'),
+    ('asset', 'asset'), ('asset_model', 'asset_model'), ('asset_collection', 'asset_collection');
+
+-- Whether a template's caller fills a variable, reads it back, or neither.
+CREATE TABLE variable_directions (
+    -- Direction name.
+    id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63)
+);
+INSERT INTO variable_directions (id) VALUES ('input'), ('output'), ('local');
+
+-- Kind of a decision a run records at a step.
+CREATE TABLE decision_kinds (
+    -- Kind name.
+    id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63)
+);
+INSERT INTO decision_kinds (id) VALUES ('branch'), ('loop'), ('failure'), ('skip');
+
+-- Case of a step that a statement of its template answers.
+CREATE TABLE step_cases (
+    -- Case name.
+    id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63)
+);
+INSERT INTO step_cases (id) VALUES ('pause'), ('failure'), ('resume');
+
+-- What a statement does when its case arises.
+CREATE TABLE statement_actions (
+    -- Action name.
+    id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63)
+);
+INSERT INTO statement_actions (id) VALUES ('nothing'), ('instruction'), ('step'), ('lost');
+
+-- How a run stops.
+CREATE TABLE stop_kinds (
+    -- Kind name.
+    id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63)
+);
+INSERT INTO stop_kinds (id) VALUES ('paused'), ('ended');
+
+-- Presence an origin requirement states for the origin of an asset.
+CREATE TABLE origin_presences (
+    -- Presence name.
+    id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63)
+);
+INSERT INTO origin_presences (id) VALUES ('required'), ('forbidden'), ('hidden');
+
+-- Form of the unit rule of a number parameter or a number result of a
+-- catalog function.
+CREATE TABLE unit_rules (
+    -- Rule name.
+    id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63)
+);
+INSERT INTO unit_rules (id) VALUES ('any'), ('unit'), ('parameter'), ('product');
+
+-- When a catalog function is evaluated.
+CREATE TABLE catalog_function_uses (
+    -- Use name.
+    id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63)
+);
+INSERT INTO catalog_function_uses (id) VALUES ('constraint'), ('derived'), ('recipe_condition'), ('containment_condition');
+
+-- Function that templates and models call, written with its rows by the
+-- migration that adds it.
+CREATE TABLE catalog_functions (
+    -- Function name, which is the name of its SQL function.
+    id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63),
+    -- Kind of the result.
+    result_kind_id TEXT NOT NULL REFERENCES value_kinds (id),
+    -- When the function is evaluated.
+    use_id TEXT NOT NULL REFERENCES catalog_function_uses (id),
+    -- Name the app lists the function by.
+    label TEXT NOT NULL CHECK (label <> '' AND length(label) <= 255),
+    -- What the function holds or computes, as the app shows it.
+    description TEXT NOT NULL CHECK (description <> '' AND length(description) <= 4096),
+    -- Unit rule of a number result.
+    result_unit_rule_id TEXT REFERENCES unit_rules (id),
+    -- Position of the number parameter whose unit a result under the rule
+    -- `parameter` takes.
+    result_unit_position INTEGER
+);
+-- Supports the foreign key check from `value_kinds`.
+CREATE INDEX ON catalog_functions (result_kind_id);
+-- Supports listing the functions of one use and the foreign key check from `catalog_function_uses`.
+CREATE INDEX ON catalog_functions (use_id);
+-- Supports the foreign key check from `unit_rules`.
+CREATE INDEX ON catalog_functions (result_unit_rule_id);
+
 ALTER TABLE table_names ENABLE ROW LEVEL SECURITY;
 ALTER TABLE table_names FORCE ROW LEVEL SECURITY;
 CREATE POLICY table_names_select ON table_names FOR SELECT TO authenticated, bot_installation, delegated USING (true);
@@ -352,6 +472,36 @@ CREATE POLICY table_name_ancestors_select ON table_name_ancestors FOR SELECT TO 
 ALTER TABLE table_name_admitted_parents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE table_name_admitted_parents FORCE ROW LEVEL SECURITY;
 CREATE POLICY table_name_admitted_parents_select ON table_name_admitted_parents FOR SELECT TO authenticated, bot_installation, delegated USING (true);
+ALTER TABLE value_kinds ENABLE ROW LEVEL SECURITY;
+ALTER TABLE value_kinds FORCE ROW LEVEL SECURITY;
+CREATE POLICY value_kinds_select ON value_kinds FOR SELECT TO authenticated, bot_installation, delegated USING (true);
+ALTER TABLE variable_directions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE variable_directions FORCE ROW LEVEL SECURITY;
+CREATE POLICY variable_directions_select ON variable_directions FOR SELECT TO authenticated, bot_installation, delegated USING (true);
+ALTER TABLE decision_kinds ENABLE ROW LEVEL SECURITY;
+ALTER TABLE decision_kinds FORCE ROW LEVEL SECURITY;
+CREATE POLICY decision_kinds_select ON decision_kinds FOR SELECT TO authenticated, bot_installation, delegated USING (true);
+ALTER TABLE step_cases ENABLE ROW LEVEL SECURITY;
+ALTER TABLE step_cases FORCE ROW LEVEL SECURITY;
+CREATE POLICY step_cases_select ON step_cases FOR SELECT TO authenticated, bot_installation, delegated USING (true);
+ALTER TABLE statement_actions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE statement_actions FORCE ROW LEVEL SECURITY;
+CREATE POLICY statement_actions_select ON statement_actions FOR SELECT TO authenticated, bot_installation, delegated USING (true);
+ALTER TABLE stop_kinds ENABLE ROW LEVEL SECURITY;
+ALTER TABLE stop_kinds FORCE ROW LEVEL SECURITY;
+CREATE POLICY stop_kinds_select ON stop_kinds FOR SELECT TO authenticated, bot_installation, delegated USING (true);
+ALTER TABLE origin_presences ENABLE ROW LEVEL SECURITY;
+ALTER TABLE origin_presences FORCE ROW LEVEL SECURITY;
+CREATE POLICY origin_presences_select ON origin_presences FOR SELECT TO authenticated, bot_installation, delegated USING (true);
+ALTER TABLE unit_rules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE unit_rules FORCE ROW LEVEL SECURITY;
+CREATE POLICY unit_rules_select ON unit_rules FOR SELECT TO authenticated, bot_installation, delegated USING (true);
+ALTER TABLE catalog_function_uses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE catalog_function_uses FORCE ROW LEVEL SECURITY;
+CREATE POLICY catalog_function_uses_select ON catalog_function_uses FOR SELECT TO authenticated, bot_installation, delegated USING (true);
+ALTER TABLE catalog_functions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE catalog_functions FORCE ROW LEVEL SECURITY;
+CREATE POLICY catalog_functions_select ON catalog_functions FOR SELECT TO authenticated, bot_installation, delegated USING (true);
 
 REVOKE ALL ON table_names FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 REVOKE ALL ON table_name_ancestors FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
@@ -364,6 +514,18 @@ REVOKE ALL ON procedure_statuses FROM PUBLIC, anon, bot, app_registrar, authenti
 REVOKE ALL ON asset_outcome_kinds FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 REVOKE ALL ON range_enforcements FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 REVOKE ALL ON geolocation_methods FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON value_kinds FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON variable_directions FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON decision_kinds FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON step_cases FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON statement_actions FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON stop_kinds FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON origin_presences FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON unit_rules FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON catalog_function_uses FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON catalog_functions FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON table_names, table_name_ancestors, table_name_admitted_parents, slot_roles, slot_role_pairs,
-    parameter_value_kinds, procedure_template_states, procedure_statuses, asset_outcome_kinds, range_enforcements, geolocation_methods TO authenticated, bot_installation, delegated;
+    parameter_value_kinds, procedure_template_states, procedure_statuses, asset_outcome_kinds, range_enforcements, geolocation_methods,
+    value_kinds, variable_directions, decision_kinds, step_cases, statement_actions, stop_kinds, origin_presences, unit_rules,
+    catalog_function_uses, catalog_functions TO authenticated, bot_installation, delegated;
 GRANT SELECT ON table_names, table_name_ancestors, table_name_admitted_parents TO aps_writer;

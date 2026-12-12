@@ -5,11 +5,11 @@ mod error;
 mod slots;
 
 use aps_assets::{AssetKey, ProcedureAsset, ProcedureAssetKey, procedure_assets};
-use aps_organizations::OrganizationKey;
+use aps_grantees::OrganizationKey;
 use aps_procedure_templates::{
-    ProcedureTemplateSlot, ProcedureTemplateSlotKey, procedure_template_slots, procedure_templates,
+    ProcedureKey, ProcedureTemplateSlot, ProcedureTemplateSlotKey, procedure_template_slots,
+    procedure_templates, procedures,
 };
-use aps_procedures::{ProcedureKey, procedures};
 use aps_resources::{AssetModelKey, ResourceKey, resources};
 use aps_traits::validation::{IntoValidationError, flatten, validated};
 use diesel::{

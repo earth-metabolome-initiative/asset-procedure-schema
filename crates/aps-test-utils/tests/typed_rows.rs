@@ -5,9 +5,8 @@ use aps::{
     AssetColumns, ProcedureColumns, TypedRows,
     aps_assets::AssetKey,
     aps_procedure_templates::{
-        ProcedureTemplateKey, ProcedureTemplateSlotKey, ProcedureTemplateStepKey,
+        ProcedureKey, ProcedureTemplateKey, ProcedureTemplateSlotKey, ProcedureTemplateStepKey,
     },
-    aps_procedures::ProcedureKey,
     aps_resources::AssetModelKey,
     asset_models, containers, procedures, resources, storage_procedures,
 };

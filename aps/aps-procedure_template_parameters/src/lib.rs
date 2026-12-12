@@ -183,11 +183,11 @@ pub mod procedure_asset_choice_inputs_model {
                 archived
             ),
             (
-                ::aps_procedures::procedures::organization_namespace_id,
-                ::aps_procedures::procedures::organization_id,
-                ::aps_procedures::procedures::namespace_id,
-                ::aps_procedures::procedures::id,
-                ::aps_procedures::procedures::archived
+                ::aps_procedure_templates::procedures::organization_namespace_id,
+                ::aps_procedure_templates::procedures::organization_id,
+                ::aps_procedure_templates::procedures::namespace_id,
+                ::aps_procedure_templates::procedures::id,
+                ::aps_procedure_templates::procedures::archived
             )
         )
     )]
@@ -648,7 +648,7 @@ pub mod procedure_asset_choice_inputs_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_asset_choice_inputs,
-        ::aps_procedures::procedures
+        ::aps_procedure_templates::procedures
     );
 }
 pub use procedure_asset_choice_inputs_model::*;
@@ -693,12 +693,12 @@ pub mod procedure_asset_choices_model {
                 organization_id
             ),
             (
-                ::aps_procedures::procedures::namespace_id,
-                ::aps_procedures::procedures::id,
-                ::aps_procedures::procedures::procedure_template_namespace_id,
-                ::aps_procedures::procedures::procedure_template_id,
-                ::aps_procedures::procedures::organization_namespace_id,
-                ::aps_procedures::procedures::organization_id
+                ::aps_procedure_templates::procedures::namespace_id,
+                ::aps_procedure_templates::procedures::id,
+                ::aps_procedure_templates::procedures::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedures::procedure_template_id,
+                ::aps_procedure_templates::procedures::organization_namespace_id,
+                ::aps_procedure_templates::procedures::organization_id
             )
         )
     )]
@@ -713,12 +713,12 @@ pub mod procedure_asset_choices_model {
                 organization_id
             ),
             (
-                ::aps_procedures::procedures::namespace_id,
-                ::aps_procedures::procedures::id,
-                ::aps_procedures::procedures::parent_procedure_namespace_id,
-                ::aps_procedures::procedures::parent_procedure_id,
-                ::aps_procedures::procedures::organization_namespace_id,
-                ::aps_procedures::procedures::organization_id
+                ::aps_procedure_templates::procedures::namespace_id,
+                ::aps_procedure_templates::procedures::id,
+                ::aps_procedure_templates::procedures::parent_procedure_namespace_id,
+                ::aps_procedure_templates::procedures::parent_procedure_id,
+                ::aps_procedure_templates::procedures::organization_namespace_id,
+                ::aps_procedure_templates::procedures::organization_id
             )
         )
     )]
@@ -733,12 +733,12 @@ pub mod procedure_asset_choices_model {
                 organization_id
             ),
             (
-                ::aps_procedures::procedures::namespace_id,
-                ::aps_procedures::procedures::id,
-                ::aps_procedures::procedures::procedure_template_namespace_id,
-                ::aps_procedures::procedures::procedure_template_id,
-                ::aps_procedures::procedures::organization_namespace_id,
-                ::aps_procedures::procedures::organization_id
+                ::aps_procedure_templates::procedures::namespace_id,
+                ::aps_procedure_templates::procedures::id,
+                ::aps_procedure_templates::procedures::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedures::procedure_template_id,
+                ::aps_procedure_templates::procedures::organization_namespace_id,
+                ::aps_procedure_templates::procedures::organization_id
             )
         )
     )]
@@ -820,11 +820,11 @@ pub mod procedure_asset_choices_model {
                 archived
             ),
             (
-                ::aps_procedures::procedures::organization_namespace_id,
-                ::aps_procedures::procedures::organization_id,
-                ::aps_procedures::procedures::namespace_id,
-                ::aps_procedures::procedures::id,
-                ::aps_procedures::procedures::archived
+                ::aps_procedure_templates::procedures::organization_namespace_id,
+                ::aps_procedure_templates::procedures::organization_id,
+                ::aps_procedure_templates::procedures::namespace_id,
+                ::aps_procedure_templates::procedures::id,
+                ::aps_procedure_templates::procedures::archived
             )
         )
     )]
@@ -1275,7 +1275,7 @@ pub mod procedure_asset_choices_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_asset_choices,
-        ::aps_procedures::procedures
+        ::aps_procedure_templates::procedures
     );
 }
 pub use procedure_asset_choices_model::*;
@@ -1363,11 +1363,11 @@ pub mod procedure_asset_outcome_inputs_model {
                 archived
             ),
             (
-                ::aps_procedures::procedures::organization_namespace_id,
-                ::aps_procedures::procedures::organization_id,
-                ::aps_procedures::procedures::namespace_id,
-                ::aps_procedures::procedures::id,
-                ::aps_procedures::procedures::archived
+                ::aps_procedure_templates::procedures::organization_namespace_id,
+                ::aps_procedure_templates::procedures::organization_id,
+                ::aps_procedure_templates::procedures::namespace_id,
+                ::aps_procedure_templates::procedures::id,
+                ::aps_procedure_templates::procedures::archived
             )
         )
     )]
@@ -2159,7 +2159,7 @@ pub mod procedure_asset_outcome_inputs_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_asset_outcome_inputs,
-        ::aps_procedures::procedures
+        ::aps_procedure_templates::procedures
     );
 }
 pub use procedure_asset_outcome_inputs_model::*;
@@ -2188,7 +2188,7 @@ pub mod procedure_asset_outcomes_model {
     /// none.
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
-    #[diesel(belongs_to(aps_organizations::User, foreign_key = decided_by_id))]
+    #[diesel(belongs_to(aps_users::User, foreign_key = decided_by_id))]
     #[diesel(primary_key(
         parent_procedure_namespace_id,
         parent_procedure_id,
@@ -2212,7 +2212,7 @@ pub mod procedure_asset_outcomes_model {
             (::aps_procedure_template_parameters::asset_outcome_kinds::id)
         )
     )]
-    #[table_model(foreign_key((decided_by_id), (::aps_organizations::users::id)))]
+    #[table_model(foreign_key((decided_by_id), (::aps_users::users::id)))]
     #[table_model(
         foreign_key(
             (
@@ -2224,12 +2224,12 @@ pub mod procedure_asset_outcomes_model {
                 organization_id
             ),
             (
-                ::aps_procedures::procedures::namespace_id,
-                ::aps_procedures::procedures::id,
-                ::aps_procedures::procedures::procedure_template_namespace_id,
-                ::aps_procedures::procedures::procedure_template_id,
-                ::aps_procedures::procedures::organization_namespace_id,
-                ::aps_procedures::procedures::organization_id
+                ::aps_procedure_templates::procedures::namespace_id,
+                ::aps_procedure_templates::procedures::id,
+                ::aps_procedure_templates::procedures::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedures::procedure_template_id,
+                ::aps_procedure_templates::procedures::organization_namespace_id,
+                ::aps_procedure_templates::procedures::organization_id
             )
         )
     )]
@@ -2284,12 +2284,12 @@ pub mod procedure_asset_outcomes_model {
                 organization_id
             ),
             (
-                ::aps_procedures::procedures::namespace_id,
-                ::aps_procedures::procedures::id,
-                ::aps_procedures::procedures::parent_procedure_namespace_id,
-                ::aps_procedures::procedures::parent_procedure_id,
-                ::aps_procedures::procedures::organization_namespace_id,
-                ::aps_procedures::procedures::organization_id
+                ::aps_procedure_templates::procedures::namespace_id,
+                ::aps_procedure_templates::procedures::id,
+                ::aps_procedure_templates::procedures::parent_procedure_namespace_id,
+                ::aps_procedure_templates::procedures::parent_procedure_id,
+                ::aps_procedure_templates::procedures::organization_namespace_id,
+                ::aps_procedure_templates::procedures::organization_id
             )
         )
     )]
@@ -2302,10 +2302,10 @@ pub mod procedure_asset_outcomes_model {
                 decided_by_installation_id
             ),
             (
-                ::aps_organizations::app_installations::organization_namespace_id,
-                ::aps_organizations::app_installations::organization_id,
-                ::aps_organizations::app_installations::namespace_id,
-                ::aps_organizations::app_installations::id
+                ::aps_users::app_installations::organization_namespace_id,
+                ::aps_users::app_installations::organization_id,
+                ::aps_users::app_installations::namespace_id,
+                ::aps_users::app_installations::id
             )
         )
     )]
@@ -2319,11 +2319,11 @@ pub mod procedure_asset_outcomes_model {
                 archived
             ),
             (
-                ::aps_procedures::procedures::organization_namespace_id,
-                ::aps_procedures::procedures::organization_id,
-                ::aps_procedures::procedures::namespace_id,
-                ::aps_procedures::procedures::id,
-                ::aps_procedures::procedures::archived
+                ::aps_procedure_templates::procedures::organization_namespace_id,
+                ::aps_procedure_templates::procedures::organization_id,
+                ::aps_procedure_templates::procedures::namespace_id,
+                ::aps_procedure_templates::procedures::id,
+                ::aps_procedure_templates::procedures::archived
             )
         )
     )]
@@ -2989,7 +2989,7 @@ pub mod procedure_asset_outcomes_model {
     }
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_asset_outcomes,
-        ::aps_organizations::app_installations
+        ::aps_users::app_installations
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_asset_outcomes,
@@ -3005,12 +3005,9 @@ pub mod procedure_asset_outcomes_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_asset_outcomes,
-        ::aps_procedures::procedures
+        ::aps_procedure_templates::procedures
     );
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        procedure_asset_outcomes,
-        ::aps_organizations::users
-    );
+    ::diesel::allow_tables_to_appear_in_same_query!(procedure_asset_outcomes, ::aps_users::users);
 }
 pub use procedure_asset_outcomes_model::*;
 pub mod procedure_parameter_values_model {
@@ -3051,13 +3048,13 @@ pub mod procedure_parameter_values_model {
                 organization_id
             ),
             (
-                ::aps_procedures::procedures::namespace_id,
-                ::aps_procedures::procedures::id,
-                ::aps_procedures::procedures::procedure_template_namespace_id,
-                ::aps_procedures::procedures::procedure_template_id,
-                ::aps_procedures::procedures::status_id,
-                ::aps_procedures::procedures::organization_namespace_id,
-                ::aps_procedures::procedures::organization_id
+                ::aps_procedure_templates::procedures::namespace_id,
+                ::aps_procedure_templates::procedures::id,
+                ::aps_procedure_templates::procedures::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedures::procedure_template_id,
+                ::aps_procedure_templates::procedures::status_id,
+                ::aps_procedure_templates::procedures::organization_namespace_id,
+                ::aps_procedure_templates::procedures::organization_id
             )
         )
     )]
@@ -3089,11 +3086,11 @@ pub mod procedure_parameter_values_model {
                 archived
             ),
             (
-                ::aps_procedures::procedures::organization_namespace_id,
-                ::aps_procedures::procedures::organization_id,
-                ::aps_procedures::procedures::namespace_id,
-                ::aps_procedures::procedures::id,
-                ::aps_procedures::procedures::archived
+                ::aps_procedure_templates::procedures::organization_namespace_id,
+                ::aps_procedure_templates::procedures::organization_id,
+                ::aps_procedure_templates::procedures::namespace_id,
+                ::aps_procedure_templates::procedures::id,
+                ::aps_procedure_templates::procedures::archived
             )
         )
     )]
@@ -3679,7 +3676,7 @@ pub mod procedure_parameter_values_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_parameter_values,
-        ::aps_procedures::procedures
+        ::aps_procedure_templates::procedures
     );
 }
 pub use procedure_parameter_values_model::*;
