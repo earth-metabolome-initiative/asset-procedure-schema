@@ -55,8 +55,11 @@ CREATE TABLE procedure_templates (
     FOREIGN KEY (previous_version_namespace_id, previous_version_id, previous_version_archived) REFERENCES procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, kind, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `previous_version_id` and the foreign key check from `procedure_templates`.
 CREATE INDEX ON procedure_templates (previous_version_namespace_id, previous_version_id);
+-- Supports lookups by `state_id` and the foreign key check from `procedure_template_states`.
 CREATE INDEX ON procedure_templates (state_id);
+-- Supports lookups by `table_name_id` and the foreign key check from `table_names`.
 CREATE INDEX ON procedure_templates (table_name_id);
 INSERT INTO table_names (id) VALUES ('procedure_templates');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id) VALUES ('procedure_templates', 'procedure_templates');
@@ -127,9 +130,13 @@ CREATE TABLE procedure_template_slots (
     FOREIGN KEY (asset_model_namespace_id, asset_model_id, asset_model_archived) REFERENCES asset_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `asset_model_id` and the foreign key check from `asset_models`.
 CREATE INDEX ON procedure_template_slots (asset_model_namespace_id, asset_model_id);
+-- Supports lookups by `role_id` and the foreign key check from `slot_roles`.
 CREATE INDEX ON procedure_template_slots (role_id);
+-- Supports lookups by `placed_into_slot_id` and the foreign key check from `procedure_template_slots`.
 CREATE INDEX ON procedure_template_slots (placed_into_slot_namespace_id, placed_into_slot_id);
+-- Supports lookups by `retrieved_from_slot_id` and the foreign key check from `procedure_template_slots`.
 CREATE INDEX ON procedure_template_slots (retrieved_from_slot_namespace_id, retrieved_from_slot_id);
 INSERT INTO table_names (id) VALUES ('procedure_template_slots');
 
@@ -192,6 +199,7 @@ CREATE TABLE procedure_template_steps (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `flow_slot_id` and `parent_template_id`, and the foreign key check from `procedure_template_slots`.
 CREATE INDEX ON procedure_template_steps (flow_slot_namespace_id, flow_slot_id, parent_template_namespace_id, parent_template_id);
 INSERT INTO table_names (id) VALUES ('procedure_template_steps');
 
@@ -235,8 +243,11 @@ CREATE TABLE procedure_template_step_alternatives (
     FOREIGN KEY (child_template_namespace_id, child_template_id, child_template_archived) REFERENCES procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `organization_id` and `parent_template_id`, and the foreign key check from `resources`.
 CREATE INDEX ON procedure_template_step_alternatives (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id);
+-- Supports lookups by `parent_template_id` and the cascade from `procedure_templates`.
 CREATE INDEX ON procedure_template_step_alternatives (parent_template_namespace_id, parent_template_id);
+-- Supports lookups by `child_template_id` and `child_template_archived`, and the foreign key check from `procedure_templates`.
 CREATE INDEX ON procedure_template_step_alternatives (child_template_namespace_id, child_template_id, child_template_archived);
 INSERT INTO table_names (id) VALUES ('procedure_template_step_alternatives');
 
@@ -275,8 +286,11 @@ CREATE TABLE procedure_template_step_edges (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `successor_step_id` and the foreign key check from `procedure_template_steps`.
 CREATE INDEX ON procedure_template_step_edges (successor_step_namespace_id, successor_step_id);
+-- Supports lookups by `organization_id` and `parent_template_id`, and the foreign key check from `resources`.
 CREATE INDEX ON procedure_template_step_edges (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id);
+-- Supports lookups by `parent_template_id` and the cascade from `procedure_templates`.
 CREATE INDEX ON procedure_template_step_edges (parent_template_namespace_id, parent_template_id);
 INSERT INTO table_names (id) VALUES ('procedure_template_step_edges');
 
@@ -339,12 +353,19 @@ CREATE TABLE procedure_template_slot_bindings (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `parent_slot_id` and the foreign key check from `procedure_template_slots`.
 CREATE INDEX ON procedure_template_slot_bindings (parent_slot_namespace_id, parent_slot_id);
+-- Supports lookups by `child_role_id` and `parent_role_id`, and the foreign key check from `slot_role_pairs`.
 CREATE INDEX ON procedure_template_slot_bindings (child_role_id, parent_role_id);
+-- Supports lookups by `child_slot_id`, `child_template_id`, `child_asset_model_id` and `child_role_id`, and the foreign key check from `procedure_template_slots`.
 CREATE INDEX ON procedure_template_slot_bindings (child_slot_namespace_id, child_slot_id, child_template_namespace_id, child_template_id, child_asset_model_namespace_id, child_asset_model_id, child_role_id);
+-- Supports lookups by `organization_id` and `parent_template_id`, and the foreign key check from `resources`.
 CREATE INDEX ON procedure_template_slot_bindings (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id);
+-- Supports lookups by `parent_template_id` and the cascade from `procedure_templates`.
 CREATE INDEX ON procedure_template_slot_bindings (parent_template_namespace_id, parent_template_id);
+-- Supports lookups by `parent_asset_model_id` and `child_asset_model_id`, and the foreign key check from `asset_model_ancestors`.
 CREATE INDEX ON procedure_template_slot_bindings (parent_asset_model_namespace_id, parent_asset_model_id, child_asset_model_namespace_id, child_asset_model_id);
+-- Supports lookups by `step_id`, `parent_template_id`, `child_template_id` and `organization_id`, and the foreign key check from `procedure_template_step_alternatives`.
 CREATE INDEX ON procedure_template_slot_bindings (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, organization_namespace_id, organization_id);
 INSERT INTO table_names (id) VALUES ('procedure_template_slot_bindings');
 
@@ -364,7 +385,7 @@ INSERT INTO quantity_kinds (id, unit_symbol, ucum_code) VALUES
 ALTER TABLE quantity_kinds ENABLE ROW LEVEL SECURITY;
 ALTER TABLE quantity_kinds FORCE ROW LEVEL SECURITY;
 CREATE POLICY quantity_kinds_select ON quantity_kinds FOR SELECT TO authenticated, bot_installation, delegated USING (true);
-REVOKE ALL ON quantity_kinds FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON quantity_kinds FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON quantity_kinds TO authenticated, bot_installation, delegated;
 
 -- A named procedure value with an optional default in its quantity kind's unit.
@@ -431,8 +452,11 @@ CREATE TABLE procedure_template_parameters (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `value_kind_id` and the foreign key check from `parameter_value_kinds`.
 CREATE INDEX ON procedure_template_parameters (value_kind_id);
+-- Supports lookups by `quantity_kind_id` and the foreign key check from `quantity_kinds`.
 CREATE INDEX ON procedure_template_parameters (quantity_kind_id);
+-- Supports lookups by `range_enforcement_id` and the foreign key check from `range_enforcements`.
 CREATE INDEX ON procedure_template_parameters (range_enforcement_id);
 INSERT INTO table_names (id) VALUES ('procedure_template_parameters');
 
@@ -480,9 +504,13 @@ CREATE TABLE procedure_template_step_parameters (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `organization_id` and `parent_template_id`, and the foreign key check from `resources`.
 CREATE INDEX ON procedure_template_step_parameters (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id);
+-- Supports lookups by `parent_template_id` and the cascade from `procedure_templates`.
 CREATE INDEX ON procedure_template_step_parameters (parent_template_namespace_id, parent_template_id);
+-- Supports lookups by `parameter_id`, `child_template_id` and `value_kind_id`, and the foreign key check from `procedure_template_parameters`.
 CREATE INDEX ON procedure_template_step_parameters (parameter_namespace_id, parameter_id, child_template_namespace_id, child_template_id, value_kind_id);
+-- Supports lookups by `step_id`, `parent_template_id`, `child_template_id` and `organization_id`, and the foreign key check from `procedure_template_step_alternatives`.
 CREATE INDEX ON procedure_template_step_parameters (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, organization_namespace_id, organization_id);
 INSERT INTO table_names (id) VALUES ('procedure_template_step_parameters');
 
@@ -552,20 +580,28 @@ CREATE TABLE procedure_template_decision_variables (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `step_id`, `parent_template_id` and `organization_id`, and the foreign key check from `procedure_template_steps`.
 CREATE INDEX ON procedure_template_decision_variables (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id);
+-- Supports lookups by `source_step_id`, `parent_template_id`, `source_template_id` and `organization_id`, and the foreign key check from `procedure_template_step_alternatives`.
 CREATE INDEX ON procedure_template_decision_variables (source_step_namespace_id, source_step_id, parent_template_namespace_id, parent_template_id, source_template_namespace_id, source_template_id, organization_namespace_id, organization_id);
+-- Supports lookups by `parameter_id`, `source_template_id` and `value_kind_id`, and the foreign key check from `procedure_template_parameters`.
 CREATE INDEX ON procedure_template_decision_variables (parameter_namespace_id, parameter_id, source_template_namespace_id, source_template_id, value_kind_id);
+-- Supports lookups by `source_slot_id`, `source_template_id` and `organization_id`, and the foreign key check from `procedure_template_slots`.
 CREATE INDEX ON procedure_template_decision_variables (source_slot_namespace_id, source_slot_id, source_template_namespace_id, source_template_id, organization_namespace_id, organization_id);
+-- Supports lookups by `source_step_id`, `parent_template_id` and `source_slot_id`, and the foreign key check from `procedure_template_slot_bindings`.
 CREATE INDEX ON procedure_template_decision_variables (source_step_namespace_id, source_step_id, parent_template_namespace_id, parent_template_id, source_slot_namespace_id, source_slot_id);
+-- Supports lookups by `organization_id` and `parent_template_id`, and the foreign key check from `resources`.
 CREATE INDEX ON procedure_template_decision_variables (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id);
+-- Supports lookups by `parent_template_id` and the cascade from `procedure_templates`.
 CREATE INDEX ON procedure_template_decision_variables (parent_template_namespace_id, parent_template_id);
+-- Supports lookups by `value_kind_id` and the foreign key check from `parameter_value_kinds`.
 CREATE INDEX ON procedure_template_decision_variables (value_kind_id);
 INSERT INTO table_names (id) VALUES ('procedure_template_decision_variables');
 
 -- Resolves a reading column on the instance table or one of its ancestors.
 CREATE FUNCTION decision_reading_column(model_table public.table_kind, column_name TEXT, completed_reading BOOLEAN)
 RETURNS TABLE (table_name TEXT, value_kind_id TEXT, required BOOLEAN)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
     SELECT path.ancestor_table_name_id::text,
         CASE attribute.atttypid
             WHEN 'int2'::regtype THEN 'number' WHEN 'int4'::regtype THEN 'number' WHEN 'int8'::regtype THEN 'number'
@@ -753,10 +789,11 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedure_template_decision_variables variable
         JOIN public.procedure_template_slots slot ON (slot.namespace_id, slot.id) = (variable.source_slot_namespace_id, variable.source_slot_id)
-        JOIN public.procedure_template_slot_bindings binding ON (binding.step_namespace_id, binding.step_id, binding.child_slot_namespace_id, binding.child_slot_id)
-            = (variable.source_step_namespace_id, variable.source_step_id, variable.source_slot_namespace_id, variable.source_slot_id)
+        JOIN public.procedure_template_slot_bindings binding ON (binding.step_namespace_id, binding.step_id, binding.parent_template_namespace_id, binding.parent_template_id, binding.child_slot_namespace_id, binding.child_slot_id)
+            = (variable.source_step_namespace_id, variable.source_step_id, variable.parent_template_namespace_id, variable.parent_template_id, variable.source_slot_namespace_id, variable.source_slot_id)
         JOIN public.procedure_template_steps deciding ON (deciding.namespace_id, deciding.id) = (variable.step_namespace_id, variable.step_id)
         WHERE (variable.parent_template_namespace_id, variable.parent_template_id) = (template_namespace_id, template_id)
+          AND variable.source_slot_id IS NOT NULL
           AND slot.maximum_count IS DISTINCT FROM 1
           AND (binding.parent_slot_namespace_id, binding.parent_slot_id) IS DISTINCT FROM (deciding.flow_slot_namespace_id, deciding.flow_slot_id)
     ) THEN
@@ -817,6 +854,10 @@ $$;
 ALTER FUNCTION require_publishable_procedure_template(UUID, UUID) OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_publishable_procedure_template(UUID, UUID) FROM PUBLIC;
 
+-- Guards the life of a template. It is inserted as a draft whose previous
+-- version, if any, is no draft, goes only from draft to published to
+-- deprecated, is published only when publishable, and once no draft keeps its
+-- name, description and instruction.
 CREATE FUNCTION guard_procedure_template() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     IF TG_OP = 'INSERT' THEN
@@ -854,6 +895,7 @@ END;
 $$;
 ALTER FUNCTION guard_procedure_template() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION guard_procedure_template() FROM PUBLIC;
+-- Rejects a template inserted or changed against its draft, published, deprecated lifecycle.
 CREATE TRIGGER procedure_templates_guard AFTER INSERT OR UPDATE OF namespace_id, id, table_name_id, name, description, instruction, state_id, version, previous_version_namespace_id, previous_version_id, previous_version ON procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template();
 
@@ -866,16 +908,16 @@ BEGIN
     PERFORM template.id FROM public.procedure_templates template WHERE (template.namespace_id, template.id) = (locked_template_namespace_id, locked_template_id) FOR NO KEY UPDATE;
 END;
 $$;
-REVOKE ALL ON procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT, UPDATE (id) ON procedure_templates TO aps_writer;
-REVOKE ALL ON procedure_template_slots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON procedure_template_steps FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON procedure_template_step_alternatives FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON procedure_template_step_edges FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON procedure_template_slot_bindings FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON procedure_template_parameters FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON procedure_template_step_parameters FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON procedure_template_decision_variables FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON procedure_template_slots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON procedure_template_steps FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON procedure_template_step_alternatives FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON procedure_template_step_edges FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON procedure_template_slot_bindings FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON procedure_template_parameters FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON procedure_template_step_parameters FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON procedure_template_decision_variables FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON procedure_template_slots, procedure_template_steps, procedure_template_step_alternatives, procedure_template_step_edges, procedure_template_slot_bindings,
     procedure_template_parameters, procedure_template_step_parameters, procedure_template_decision_variables TO aps_writer;
 ALTER FUNCTION lock_procedure_template(UUID, UUID) OWNER TO aps_writer;
@@ -928,8 +970,10 @@ END;
 $$;
 ALTER FUNCTION guard_procedure_template_member() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION guard_procedure_template_member() FROM PUBLIC;
+-- Rejects a slot added to or removed from a template that is not a draft.
 CREATE TRIGGER procedure_template_slots_guard AFTER INSERT OR DELETE ON procedure_template_slots
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_member();
+-- Rejects a changed slot of a template that is not a draft.
 CREATE TRIGGER procedure_template_slots_guard_update AFTER UPDATE OF namespace_id, id, procedure_template_namespace_id, procedure_template_id, name, description, asset_model_namespace_id, asset_model_id, role_id, minimum_count, maximum_count, shortfall_fails, placed_into_slot_namespace_id, placed_into_slot_id, retrieved_from_slot_namespace_id, retrieved_from_slot_id ON procedure_template_slots
     FOR EACH ROW WHEN ((OLD.namespace_id, OLD.id) IS DISTINCT FROM (NEW.namespace_id, NEW.id)
         OR (OLD.procedure_template_namespace_id, OLD.procedure_template_id) IS DISTINCT FROM (NEW.procedure_template_namespace_id, NEW.procedure_template_id)
@@ -942,8 +986,10 @@ CREATE TRIGGER procedure_template_slots_guard_update AFTER UPDATE OF namespace_i
         OR OLD.shortfall_fails IS DISTINCT FROM NEW.shortfall_fails
         OR (OLD.placed_into_slot_namespace_id, OLD.placed_into_slot_id) IS DISTINCT FROM (NEW.placed_into_slot_namespace_id, NEW.placed_into_slot_id)
         OR (OLD.retrieved_from_slot_namespace_id, OLD.retrieved_from_slot_id) IS DISTINCT FROM (NEW.retrieved_from_slot_namespace_id, NEW.retrieved_from_slot_id)) EXECUTE FUNCTION guard_procedure_template_member();
+-- Rejects a parameter added to or removed from a template that is not a draft.
 CREATE TRIGGER procedure_template_parameters_guard AFTER INSERT OR DELETE ON procedure_template_parameters
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_member();
+-- Rejects a changed parameter of a template that is not a draft.
 CREATE TRIGGER procedure_template_parameters_guard_update AFTER UPDATE OF namespace_id, id, procedure_template_namespace_id, procedure_template_id, name, description, value_kind_id, quantity_kind_id, required, fillable_after_close, default_number, minimum_number, maximum_number, default_text, default_boolean, range_enforcement_id, tolerance_percentage ON procedure_template_parameters
     FOR EACH ROW WHEN ((OLD.namespace_id, OLD.id) IS DISTINCT FROM (NEW.namespace_id, NEW.id)
         OR (OLD.procedure_template_namespace_id, OLD.procedure_template_id) IS DISTINCT FROM (NEW.procedure_template_namespace_id, NEW.procedure_template_id)
@@ -994,6 +1040,7 @@ CREATE TRIGGER procedure_template_step_alternatives_guard_update AFTER UPDATE OF
         OR OLD.position IS DISTINCT FROM NEW.position
         OR OLD.expression IS DISTINCT FROM NEW.expression) EXECUTE FUNCTION guard_procedure_template_step_alternative();
 
+-- Guards a row whose `parent_template_id` names the template it belongs to.
 CREATE FUNCTION guard_procedure_template_step_relation() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     IF TG_OP = 'DELETE' THEN
@@ -1006,8 +1053,10 @@ END;
 $$;
 ALTER FUNCTION guard_procedure_template_step_relation() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION guard_procedure_template_step_relation() FROM PUBLIC;
+-- Rejects a step added to or removed from a template that is not a draft.
 CREATE TRIGGER procedure_template_steps_guard AFTER INSERT OR DELETE ON procedure_template_steps
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_step_relation();
+-- Rejects a changed step of a template that is not a draft.
 CREATE TRIGGER procedure_template_steps_guard_update AFTER UPDATE OF namespace_id, id, parent_template_namespace_id, parent_template_id, name, description, position, optional, flow_slot_namespace_id, flow_slot_id, repeated, decision_expression, decision_overridable, waits_for_batch, blocking ON procedure_template_steps
     FOR EACH ROW WHEN ((OLD.namespace_id, OLD.id) IS DISTINCT FROM (NEW.namespace_id, NEW.id)
         OR (OLD.parent_template_namespace_id, OLD.parent_template_id) IS DISTINCT FROM (NEW.parent_template_namespace_id, NEW.parent_template_id)
@@ -1034,16 +1083,20 @@ CREATE TRIGGER procedure_template_decision_variables_guard_update AFTER UPDATE O
         OR (OLD.source_step_namespace_id, OLD.source_step_id) IS DISTINCT FROM (NEW.source_step_namespace_id, NEW.source_step_id)
         OR (OLD.source_template_namespace_id, OLD.source_template_id) IS DISTINCT FROM (NEW.source_template_namespace_id, NEW.source_template_id)
         OR (OLD.parameter_namespace_id, OLD.parameter_id) IS DISTINCT FROM (NEW.parameter_namespace_id, NEW.parameter_id)) EXECUTE FUNCTION guard_procedure_template_step_relation();
+-- Rejects a step edge added to or removed from a template that is not a draft.
 CREATE TRIGGER procedure_template_step_edges_guard AFTER INSERT OR DELETE ON procedure_template_step_edges
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_step_relation();
+-- Rejects a changed step edge of a template that is not a draft.
 CREATE TRIGGER procedure_template_step_edges_guard_update AFTER UPDATE OF predecessor_step_namespace_id, predecessor_step_id, successor_step_namespace_id, successor_step_id, parent_template_namespace_id, parent_template_id, predecessor_position, successor_position ON procedure_template_step_edges
     FOR EACH ROW WHEN ((OLD.predecessor_step_namespace_id, OLD.predecessor_step_id) IS DISTINCT FROM (NEW.predecessor_step_namespace_id, NEW.predecessor_step_id)
         OR (OLD.successor_step_namespace_id, OLD.successor_step_id) IS DISTINCT FROM (NEW.successor_step_namespace_id, NEW.successor_step_id)
         OR (OLD.parent_template_namespace_id, OLD.parent_template_id) IS DISTINCT FROM (NEW.parent_template_namespace_id, NEW.parent_template_id)
         OR OLD.predecessor_position IS DISTINCT FROM NEW.predecessor_position
         OR OLD.successor_position IS DISTINCT FROM NEW.successor_position) EXECUTE FUNCTION guard_procedure_template_step_relation();
+-- Rejects a slot binding added to or removed from a template that is not a draft.
 CREATE TRIGGER procedure_template_slot_bindings_guard AFTER INSERT OR DELETE ON procedure_template_slot_bindings
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_step_relation();
+-- Rejects a changed slot binding of a template that is not a draft.
 CREATE TRIGGER procedure_template_slot_bindings_guard_update AFTER UPDATE OF step_namespace_id, step_id, child_slot_namespace_id, child_slot_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, parent_slot_namespace_id, parent_slot_id, child_asset_model_namespace_id, child_asset_model_id, parent_asset_model_namespace_id, parent_asset_model_id, child_role_id, parent_role_id ON procedure_template_slot_bindings
     FOR EACH ROW WHEN ((OLD.step_namespace_id, OLD.step_id) IS DISTINCT FROM (NEW.step_namespace_id, NEW.step_id)
         OR (OLD.child_slot_namespace_id, OLD.child_slot_id) IS DISTINCT FROM (NEW.child_slot_namespace_id, NEW.child_slot_id)
@@ -1054,8 +1107,10 @@ CREATE TRIGGER procedure_template_slot_bindings_guard_update AFTER UPDATE OF ste
         OR (OLD.parent_asset_model_namespace_id, OLD.parent_asset_model_id) IS DISTINCT FROM (NEW.parent_asset_model_namespace_id, NEW.parent_asset_model_id)
         OR OLD.child_role_id IS DISTINCT FROM NEW.child_role_id
         OR OLD.parent_role_id IS DISTINCT FROM NEW.parent_role_id) EXECUTE FUNCTION guard_procedure_template_step_relation();
+-- Rejects a step parameter added to or removed from a template that is not a draft.
 CREATE TRIGGER procedure_template_step_parameters_guard AFTER INSERT OR DELETE ON procedure_template_step_parameters
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_step_relation();
+-- Rejects a changed step parameter of a template that is not a draft.
 CREATE TRIGGER procedure_template_step_parameters_guard_update AFTER UPDATE OF step_namespace_id, step_id, parameter_namespace_id, parameter_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, value_kind_id, number_value, text_value, boolean_value ON procedure_template_step_parameters
     FOR EACH ROW WHEN ((OLD.step_namespace_id, OLD.step_id) IS DISTINCT FROM (NEW.step_namespace_id, NEW.step_id)
         OR (OLD.parameter_namespace_id, OLD.parameter_id) IS DISTINCT FROM (NEW.parameter_namespace_id, NEW.parameter_id)
@@ -1300,14 +1355,19 @@ CREATE POLICY procedure_template_step_parameters_blocked ON procedure_template_s
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER procedure_templates_audit AFTER INSERT OR DELETE ON procedure_templates
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `procedure_templates` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_templates_update_audit AFTER UPDATE ON procedure_templates
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `procedure_template_slots` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_template_slots_audit AFTER INSERT OR DELETE ON procedure_template_slots
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `procedure_template_slots` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_template_slots_update_audit AFTER UPDATE ON procedure_template_slots
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `procedure_template_steps` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_template_steps_audit AFTER INSERT OR DELETE ON procedure_template_steps
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `procedure_template_steps` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_template_steps_update_audit AFTER UPDATE ON procedure_template_steps
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 -- Records every new or deleted alternative in connetto's `audit_events`.
@@ -1322,23 +1382,32 @@ CREATE TRIGGER procedure_template_decision_variables_audit AFTER INSERT OR DELET
 -- Records every changed decision variable in connetto's `audit_events`.
 CREATE TRIGGER procedure_template_decision_variables_update_audit AFTER UPDATE ON procedure_template_decision_variables
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `procedure_template_step_edges` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_template_step_edges_audit AFTER INSERT OR DELETE ON procedure_template_step_edges
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `procedure_template_step_edges` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_template_step_edges_update_audit AFTER UPDATE ON procedure_template_step_edges
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `procedure_template_slot_bindings` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_template_slot_bindings_audit AFTER INSERT OR DELETE ON procedure_template_slot_bindings
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `procedure_template_slot_bindings` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_template_slot_bindings_update_audit AFTER UPDATE ON procedure_template_slot_bindings
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `procedure_template_parameters` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_template_parameters_audit AFTER INSERT OR DELETE ON procedure_template_parameters
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `procedure_template_parameters` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_template_parameters_update_audit AFTER UPDATE ON procedure_template_parameters
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `procedure_template_step_parameters` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_template_step_parameters_audit AFTER INSERT OR DELETE ON procedure_template_step_parameters
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `procedure_template_step_parameters` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_template_step_parameters_update_audit AFTER UPDATE ON procedure_template_step_parameters
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 
+-- Clears the archive flag a row copied from its previous asset model.
 CREATE FUNCTION reset_asset_model_archived() RETURNS TRIGGER
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
@@ -1348,5 +1417,6 @@ END;
 $$;
 ALTER FUNCTION reset_asset_model_archived() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION reset_asset_model_archived() FROM PUBLIC;
+-- Lets a slot that names another asset model start from that model's state.
 CREATE TRIGGER procedure_template_slots_asset_model_archive_reset BEFORE UPDATE OF asset_model_namespace_id, asset_model_id ON procedure_template_slots
     FOR EACH ROW WHEN ((OLD.asset_model_namespace_id, OLD.asset_model_id) IS DISTINCT FROM (NEW.asset_model_namespace_id, NEW.asset_model_id)) EXECUTE FUNCTION reset_asset_model_archived();

@@ -34,6 +34,7 @@ CREATE TABLE drawings (
     UNIQUE (namespace_id, id, archived),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, kind, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `table_name_id` and the foreign key check from `table_names`.
 CREATE INDEX ON drawings (table_name_id);
 INSERT INTO table_names (id) VALUES ('drawings');
 
@@ -99,8 +100,11 @@ CREATE TABLE asset_models (
     FOREIGN KEY (drawing_namespace_id, drawing_id, drawing_archived) REFERENCES drawings (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, kind, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `parent_model_id` and the foreign key check from `asset_models`.
 CREATE INDEX ON asset_models (parent_model_namespace_id, parent_model_id);
+-- Supports lookups by `drawing_id` and the foreign key check from `drawings`.
 CREATE INDEX ON asset_models (drawing_namespace_id, drawing_id);
+-- Supports lookups by `table_name_id` and the foreign key check from `table_names`.
 CREATE INDEX ON asset_models (table_name_id);
 INSERT INTO table_names (id) VALUES ('asset_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id) VALUES ('asset_models', 'asset_models');
@@ -135,10 +139,13 @@ CREATE TABLE asset_model_ancestors (
     FOREIGN KEY (parent_model_namespace_id, parent_model_id, ancestor_model_namespace_id, ancestor_model_id)
         REFERENCES asset_model_ancestors (descendant_model_namespace_id, descendant_model_id, ancestor_model_namespace_id, ancestor_model_id) ON DELETE CASCADE
 );
+-- Supports lookups by `ancestor_model_id` and the cascade from `asset_models`.
 CREATE INDEX ON asset_model_ancestors (ancestor_model_namespace_id, ancestor_model_id);
+-- Supports lookups by `parent_model_id` and `ancestor_model_id`, and the cascade from `asset_model_ancestors`.
 CREATE INDEX ON asset_model_ancestors (parent_model_namespace_id, parent_model_id, ancestor_model_namespace_id, ancestor_model_id);
 INSERT INTO table_names (id) VALUES ('asset_model_ancestors');
 
+-- Writes the `asset_model_ancestors` rows of a new model, itself and every ancestor of its parent.
 CREATE FUNCTION record_asset_model_ancestors() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
@@ -159,6 +166,7 @@ END;
 $$;
 ALTER FUNCTION record_asset_model_ancestors() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION record_asset_model_ancestors() FROM PUBLIC;
+-- Records the ancestors of a new model.
 CREATE TRIGGER asset_models_ancestors AFTER INSERT ON asset_models
     FOR EACH ROW EXECUTE FUNCTION record_asset_model_ancestors();
 
@@ -198,6 +206,7 @@ END;
 $$;
 ALTER FUNCTION check_asset_model_ancestors() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION check_asset_model_ancestors() FROM PUBLIC;
+-- Rejects at commit a new model with incomplete ancestor rows or a parent that descends from it.
 CREATE CONSTRAINT TRIGGER asset_models_ancestors_complete AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_asset_model_ancestors();
 
@@ -228,6 +237,7 @@ END;
 $$;
 ALTER FUNCTION guard_asset_model() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION guard_asset_model() FROM PUBLIC;
+-- Rejects a new model on a table that is not an asset model table or under a parent on a table it does not admit.
 CREATE TRIGGER asset_models_guard AFTER INSERT ON asset_models
     FOR EACH ROW EXECUTE FUNCTION guard_asset_model();
 
@@ -244,6 +254,7 @@ ALTER FUNCTION check_asset_model_subtype() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION check_asset_model_subtype() FROM PUBLIC;
 
 
+-- Asset models of physical things, which physical assets instantiate.
 CREATE TABLE physical_asset_models (
     -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
@@ -264,9 +275,11 @@ INSERT INTO table_names (id) VALUES ('physical_asset_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'physical_asset_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'asset_models'
     UNION SELECT 'physical_asset_models', 'physical_asset_models';
+-- Rejects a `physical_asset_models` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER physical_asset_models_path AFTER INSERT ON physical_asset_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `physical_asset_models` row its table requires.
 CREATE FUNCTION require_physical_asset_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -286,14 +299,17 @@ END;
 $$;
 ALTER FUNCTION require_physical_asset_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_physical_asset_models_row() FROM PUBLIC;
-REVOKE ALL ON physical_asset_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON physical_asset_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON physical_asset_models TO aps_writer;
+-- Requires the `physical_asset_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER physical_asset_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'physical_asset_models')
     EXECUTE FUNCTION require_physical_asset_models_row();
+-- Keeps a model from losing its `physical_asset_models` row.
 CREATE CONSTRAINT TRIGGER physical_asset_models_kept AFTER DELETE ON physical_asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_physical_asset_models_row();
 
+-- Asset models of digital files, each with the media type of its files.
 CREATE TABLE digital_asset_models (
     -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
@@ -316,9 +332,11 @@ INSERT INTO table_names (id) VALUES ('digital_asset_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'digital_asset_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'asset_models'
     UNION SELECT 'digital_asset_models', 'digital_asset_models';
+-- Rejects a `digital_asset_models` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER digital_asset_models_path AFTER INSERT ON digital_asset_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `digital_asset_models` row its table requires.
 CREATE FUNCTION require_digital_asset_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -338,14 +356,17 @@ END;
 $$;
 ALTER FUNCTION require_digital_asset_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_digital_asset_models_row() FROM PUBLIC;
-REVOKE ALL ON digital_asset_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON digital_asset_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON digital_asset_models TO aps_writer;
+-- Requires the `digital_asset_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER digital_asset_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'digital_asset_models')
     EXECUTE FUNCTION require_digital_asset_models_row();
+-- Keeps a model from losing its `digital_asset_models` row.
 CREATE CONSTRAINT TRIGGER digital_asset_models_kept AFTER DELETE ON digital_asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_digital_asset_models_row();
 
+-- Tracked things, each a connetto `resource` of kind `'ownable'` in one project that instantiates one asset model.
 CREATE TABLE assets (
     -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
@@ -387,7 +408,9 @@ CREATE TABLE assets (
     FOREIGN KEY (model_namespace_id, model_id, model_archived) REFERENCES asset_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, kind, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `model_id` and the foreign key check from `asset_models`.
 CREATE INDEX ON assets (model_namespace_id, model_id);
+-- Supports lookups by `table_name_id` and the foreign key check from `table_names`.
 CREATE INDEX ON assets (table_name_id);
 INSERT INTO table_names (id) VALUES ('assets');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id) VALUES ('assets', 'assets');
@@ -411,6 +434,7 @@ END;
 $$;
 ALTER FUNCTION guard_asset() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION guard_asset() FROM PUBLIC;
+-- Rejects a new asset whose table is not the instance table of its model's table.
 CREATE TRIGGER assets_guard AFTER INSERT ON assets
     FOR EACH ROW EXECUTE FUNCTION guard_asset();
 
@@ -438,15 +462,16 @@ END;
 $$;
 GRANT USAGE ON SCHEMA authz TO aps_writer;
 GRANT EXECUTE ON FUNCTION authz.resources_with(authz.role), authz.caller_id(), authz.blocking_organizations(), authz.scope_allows(TEXT, authz.list_verb) TO aps_writer;
-REVOKE ALL ON asset_model_ancestors FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON asset_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON asset_model_ancestors FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON asset_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON asset_models, asset_model_ancestors TO aps_writer;
 GRANT INSERT ON asset_model_ancestors TO aps_writer;
-REVOKE ALL ON assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT, UPDATE (id) ON assets TO aps_writer;
 ALTER FUNCTION lock_asset(UUID, UUID) OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION lock_asset(UUID, UUID) FROM PUBLIC;
 
+-- Assets that are physical things, each instantiating a physical asset model.
 CREATE TABLE physical_assets (
     -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
@@ -468,15 +493,18 @@ CREATE TABLE physical_assets (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `physical_asset_model_id` and the foreign key check from `physical_asset_models`.
 CREATE INDEX ON physical_assets (physical_asset_model_namespace_id, physical_asset_model_id);
 INSERT INTO table_names (id) VALUES ('physical_assets');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'physical_assets'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'assets'
     UNION SELECT 'physical_assets', 'physical_assets';
 UPDATE table_names SET instance_table_name_id = 'physical_assets' WHERE id = 'physical_asset_models';
+-- Rejects a `physical_assets` row that is not on the path of its asset's `table_name_id`.
 CREATE TRIGGER physical_assets_path AFTER INSERT ON physical_assets
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
 
+-- Rejects at commit a asset without the `physical_assets` row its table requires.
 CREATE FUNCTION require_physical_assets_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -496,14 +524,17 @@ END;
 $$;
 ALTER FUNCTION require_physical_assets_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_physical_assets_row() FROM PUBLIC;
-REVOKE ALL ON physical_assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON physical_assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON physical_assets TO aps_writer;
+-- Requires the `physical_assets` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER physical_assets_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'physical_assets')
     EXECUTE FUNCTION require_physical_assets_row();
+-- Keeps a asset from losing its `physical_assets` row.
 CREATE CONSTRAINT TRIGGER physical_assets_kept AFTER DELETE ON physical_assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_physical_assets_row();
 
+-- Assets that are digital files, each instantiating a digital asset model.
 CREATE TABLE digital_assets (
     -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
@@ -525,15 +556,18 @@ CREATE TABLE digital_assets (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `digital_asset_model_id` and the foreign key check from `digital_asset_models`.
 CREATE INDEX ON digital_assets (digital_asset_model_namespace_id, digital_asset_model_id);
 INSERT INTO table_names (id) VALUES ('digital_assets');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'digital_assets'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'assets'
     UNION SELECT 'digital_assets', 'digital_assets';
 UPDATE table_names SET instance_table_name_id = 'digital_assets' WHERE id = 'digital_asset_models';
+-- Rejects a `digital_assets` row that is not on the path of its asset's `table_name_id`.
 CREATE TRIGGER digital_assets_path AFTER INSERT ON digital_assets
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
 
+-- Rejects at commit a asset without the `digital_assets` row its table requires.
 CREATE FUNCTION require_digital_assets_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -553,11 +587,13 @@ END;
 $$;
 ALTER FUNCTION require_digital_assets_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_digital_assets_row() FROM PUBLIC;
-REVOKE ALL ON digital_assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON digital_assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON digital_assets TO aps_writer;
+-- Requires the `digital_assets` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER digital_assets_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'digital_assets')
     EXECUTE FUNCTION require_digital_assets_row();
+-- Keeps a asset from losing its `digital_assets` row.
 CREATE CONSTRAINT TRIGGER digital_assets_kept AFTER DELETE ON digital_assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_digital_assets_row();
 
@@ -644,7 +680,7 @@ ALTER FUNCTION named_drawings() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION named_drawings() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION named_drawings() TO authenticated, bot_installation, delegated;
 
-REVOKE ALL ON drawings FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON drawings FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT, INSERT, UPDATE (name, description, svg) ON drawings TO authenticated, bot_installation, delegated;
 ALTER TABLE drawings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE drawings FORCE ROW LEVEL SECURITY;
@@ -780,6 +816,7 @@ CREATE POLICY digital_assets_blocked_insert ON digital_assets AS RESTRICTIVE FOR
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER asset_models_audit AFTER INSERT OR DELETE ON asset_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `asset_models` row in connetto's `audit_events`.
 CREATE TRIGGER asset_models_update_audit AFTER UPDATE ON asset_models
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 -- Records every new or deleted drawing in connetto's `audit_events`.
@@ -788,27 +825,39 @@ CREATE TRIGGER drawings_audit AFTER INSERT OR DELETE ON drawings
 -- Records every changed drawing in connetto's `audit_events`.
 CREATE TRIGGER drawings_update_audit AFTER UPDATE ON drawings
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `asset_model_ancestors` row in connetto's `audit_events`.
 CREATE TRIGGER asset_model_ancestors_audit AFTER INSERT OR DELETE ON asset_model_ancestors
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `asset_model_ancestors` row in connetto's `audit_events`.
 CREATE TRIGGER asset_model_ancestors_update_audit AFTER UPDATE ON asset_model_ancestors
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `physical_asset_models` row in connetto's `audit_events`.
 CREATE TRIGGER physical_asset_models_audit AFTER INSERT OR DELETE ON physical_asset_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `physical_asset_models` row in connetto's `audit_events`.
 CREATE TRIGGER physical_asset_models_update_audit AFTER UPDATE ON physical_asset_models
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `digital_asset_models` row in connetto's `audit_events`.
 CREATE TRIGGER digital_asset_models_audit AFTER INSERT OR DELETE ON digital_asset_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `digital_asset_models` row in connetto's `audit_events`.
 CREATE TRIGGER digital_asset_models_update_audit AFTER UPDATE ON digital_asset_models
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `assets` row in connetto's `audit_events`.
 CREATE TRIGGER assets_audit AFTER INSERT OR DELETE ON assets
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `assets` row in connetto's `audit_events`.
 CREATE TRIGGER assets_update_audit AFTER UPDATE ON assets
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `physical_assets` row in connetto's `audit_events`.
 CREATE TRIGGER physical_assets_audit AFTER INSERT OR DELETE ON physical_assets
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `physical_assets` row in connetto's `audit_events`.
 CREATE TRIGGER physical_assets_update_audit AFTER UPDATE ON physical_assets
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `digital_assets` row in connetto's `audit_events`.
 CREATE TRIGGER digital_assets_audit AFTER INSERT OR DELETE ON digital_assets
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `digital_assets` row in connetto's `audit_events`.
 CREATE TRIGGER digital_assets_update_audit AFTER UPDATE ON digital_assets
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();

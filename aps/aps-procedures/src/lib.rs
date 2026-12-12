@@ -4684,9 +4684,11 @@ pub mod procedures_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         performed_by_id: Option<::rosetta_uuid::Uuid>,
+        /// Namespace of `performed_by_installation_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         performed_by_installation_namespace_id: Option<::rosetta_uuid::Uuid>,
+        /// connetto app installation that performed the procedure.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         performed_by_installation_id: Option<::rosetta_uuid::Uuid>,

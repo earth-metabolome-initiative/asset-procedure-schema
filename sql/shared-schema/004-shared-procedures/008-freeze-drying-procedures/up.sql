@@ -69,14 +69,18 @@ CREATE TABLE freeze_drying_procedure_templates (
     FOREIGN KEY (freeze_dried_container_model_namespace_id, freeze_dried_container_model_id, freeze_dried_container_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `freeze_dried_container_model_id` and the foreign key check from `volumetric_container_models`.
 CREATE INDEX ON freeze_drying_procedure_templates (freeze_dried_container_model_namespace_id, freeze_dried_container_model_id);
+-- Supports lookups by `freeze_dried_with_model_id` and the foreign key check from `freeze_dryer_models`.
 CREATE INDEX ON freeze_drying_procedure_templates (freeze_dried_with_model_namespace_id, freeze_dried_with_model_id);
 INSERT INTO table_names (id) VALUES ('freeze_drying_procedure_templates');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'freeze_drying_procedure_templates'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
     UNION SELECT 'freeze_drying_procedure_templates', 'freeze_drying_procedure_templates';
+-- Rejects a `freeze_drying_procedure_templates` row off the path of its template's `table_name_id` or of a template that is not a draft.
 CREATE TRIGGER freeze_drying_procedure_templates_guard AFTER INSERT ON freeze_drying_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
+-- Rejects a changed `freeze_drying_procedure_templates` row of a template that is not a draft.
 CREATE TRIGGER freeze_drying_procedure_templates_guard_update AFTER UPDATE OF namespace_id, id, freeze_dried_with_slot_namespace_id, freeze_dried_with_slot_id, freeze_dried_with_model_namespace_id, freeze_dried_with_model_id, freeze_dried_with_slot_role_id, freeze_dried_container_slot_namespace_id, freeze_dried_container_slot_id, freeze_dried_container_model_namespace_id, freeze_dried_container_model_id, freeze_dried_container_slot_role_id, temperature_k, temperature_tolerance_percentage, pressure_pa, pressure_pa_tolerance_percentage, duration_s, duration_tolerance_percentage ON freeze_drying_procedure_templates
     FOR EACH ROW WHEN (OLD.namespace_id IS DISTINCT FROM NEW.namespace_id
         OR OLD.id IS DISTINCT FROM NEW.id
@@ -96,9 +100,11 @@ CREATE TRIGGER freeze_drying_procedure_templates_guard_update AFTER UPDATE OF na
         OR OLD.pressure_pa_tolerance_percentage IS DISTINCT FROM NEW.pressure_pa_tolerance_percentage
         OR OLD.duration_s IS DISTINCT FROM NEW.duration_s
         OR OLD.duration_tolerance_percentage IS DISTINCT FROM NEW.duration_tolerance_percentage) EXECUTE FUNCTION guard_procedure_template_subtype();
+-- Rejects deleting the `freeze_drying_procedure_templates` row of a template that is not a draft.
 CREATE TRIGGER freeze_drying_procedure_templates_delete_guard BEFORE DELETE ON freeze_drying_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
 
+-- Rejects at commit a template without the `freeze_drying_procedure_templates` row its table requires.
 CREATE FUNCTION require_freeze_drying_procedure_templates_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -118,13 +124,15 @@ END;
 $$;
 ALTER FUNCTION require_freeze_drying_procedure_templates_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_freeze_drying_procedure_templates_row() FROM PUBLIC;
+-- Requires the `freeze_drying_procedure_templates` row of a template inserted with that table name.
 CREATE CONSTRAINT TRIGGER freeze_drying_procedure_templates_row AFTER INSERT ON procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'freeze_drying_procedure_templates')
     EXECUTE FUNCTION require_freeze_drying_procedure_templates_row();
+-- Keeps a template from losing its `freeze_drying_procedure_templates` row.
 CREATE CONSTRAINT TRIGGER freeze_drying_procedure_templates_kept AFTER DELETE ON freeze_drying_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_freeze_drying_procedure_templates_row();
 
-REVOKE ALL ON freeze_drying_procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON freeze_drying_procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT, INSERT, UPDATE (temperature_k, temperature_tolerance_percentage, pressure_pa, pressure_pa_tolerance_percentage, duration_s, duration_tolerance_percentage) ON freeze_drying_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE freeze_drying_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE freeze_drying_procedure_templates FORCE ROW LEVEL SECURITY;
@@ -182,6 +190,7 @@ CREATE TABLE freeze_drying_procedures (
     FOREIGN KEY (freeze_drying_procedure_template_namespace_id, freeze_drying_procedure_template_id, freeze_drying_procedure_template_archived) REFERENCES freeze_drying_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `freeze_drying_procedure_template_id` and the foreign key check from `freeze_drying_procedure_templates`.
 CREATE INDEX ON freeze_drying_procedures (freeze_drying_procedure_template_namespace_id, freeze_drying_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('freeze_drying_procedures');
 UPDATE table_names SET instance_table_name_id = 'freeze_drying_procedures'
@@ -189,8 +198,10 @@ UPDATE table_names SET instance_table_name_id = 'freeze_drying_procedures'
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'freeze_drying_procedures'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedures'
     UNION SELECT 'freeze_drying_procedures', 'freeze_drying_procedures';
+-- Rejects a `freeze_drying_procedures` row off the path of its procedure's `table_name_id` or inserted closed.
 CREATE TRIGGER freeze_drying_procedures_guard AFTER INSERT ON freeze_drying_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
+-- Rejects a changed `freeze_drying_procedures` row of a closed procedure.
 CREATE TRIGGER freeze_drying_procedures_guard_update AFTER UPDATE OF namespace_id, id, freeze_drying_procedure_template_namespace_id, freeze_drying_procedure_template_id, status_id, temperature_k, pressure_pa ON freeze_drying_procedures
     FOR EACH ROW WHEN (OLD.namespace_id IS DISTINCT FROM NEW.namespace_id
         OR OLD.id IS DISTINCT FROM NEW.id
@@ -199,6 +210,7 @@ CREATE TRIGGER freeze_drying_procedures_guard_update AFTER UPDATE OF namespace_i
         OR OLD.status_id IS DISTINCT FROM NEW.status_id
         OR OLD.temperature_k IS DISTINCT FROM NEW.temperature_k
         OR OLD.pressure_pa IS DISTINCT FROM NEW.pressure_pa) EXECUTE FUNCTION guard_procedure_subtype();
+-- Rejects deleting the `freeze_drying_procedures` row of a closed procedure that still exists.
 CREATE TRIGGER freeze_drying_procedures_delete_guard BEFORE DELETE ON freeze_drying_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
 
@@ -211,13 +223,15 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON freeze_drying_procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON freeze_drying_procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT UPDATE (status_id) ON freeze_drying_procedures TO aps_writer;
 ALTER FUNCTION copy_freeze_drying_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_freeze_drying_procedures_status() FROM PUBLIC;
+-- Copies a changed procedure status into its `freeze_drying_procedures` row.
 CREATE TRIGGER procedures_status_copy_freeze_drying_procedures AFTER UPDATE OF status_id ON procedures
     FOR EACH ROW WHEN (OLD.status_id IS DISTINCT FROM NEW.status_id) EXECUTE FUNCTION copy_freeze_drying_procedures_status();
 
+-- Rejects at commit a procedure without the `freeze_drying_procedures` row its table requires.
 CREATE FUNCTION require_freeze_drying_procedures_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -237,12 +251,15 @@ END;
 $$;
 ALTER FUNCTION require_freeze_drying_procedures_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_freeze_drying_procedures_row() FROM PUBLIC;
+-- Requires the `freeze_drying_procedures` row of a procedure inserted with that table name.
 CREATE CONSTRAINT TRIGGER freeze_drying_procedures_row AFTER INSERT ON procedures
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'freeze_drying_procedures')
     EXECUTE FUNCTION require_freeze_drying_procedures_row();
+-- Keeps a procedure from losing its `freeze_drying_procedures` row.
 CREATE CONSTRAINT TRIGGER freeze_drying_procedures_kept AFTER DELETE ON freeze_drying_procedures
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_freeze_drying_procedures_row();
 
+-- Copies its procedure's status into a new `freeze_drying_procedures` row.
 CREATE FUNCTION initialize_freeze_drying_procedures_status() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -261,6 +278,7 @@ END;
 $$;
 ALTER FUNCTION initialize_freeze_drying_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION initialize_freeze_drying_procedures_status() FROM PUBLIC;
+-- Gives a new `freeze_drying_procedures` row the status of its procedure.
 CREATE TRIGGER freeze_drying_procedures_status_initialize BEFORE INSERT ON freeze_drying_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_freeze_drying_procedures_status();
 
@@ -284,10 +302,13 @@ CREATE POLICY freeze_drying_procedures_blocked_update ON freeze_drying_procedure
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER freeze_drying_procedure_templates_audit AFTER INSERT OR DELETE ON freeze_drying_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `freeze_drying_procedure_templates` row in connetto's `audit_events`.
 CREATE TRIGGER freeze_drying_procedure_templates_update_audit AFTER UPDATE ON freeze_drying_procedure_templates
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `freeze_drying_procedures` row in connetto's `audit_events`.
 CREATE TRIGGER freeze_drying_procedures_audit AFTER INSERT OR DELETE ON freeze_drying_procedures
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `freeze_drying_procedures` row in connetto's `audit_events`.
 CREATE TRIGGER freeze_drying_procedures_update_audit AFTER UPDATE ON freeze_drying_procedures
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 CREATE POLICY freeze_drying_procedures_update ON freeze_drying_procedures FOR UPDATE TO authenticated, bot_installation, delegated

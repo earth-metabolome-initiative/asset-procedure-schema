@@ -33,9 +33,11 @@ INSERT INTO table_names (id) VALUES ('sample_source_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'sample_source_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
     UNION SELECT 'sample_source_models', 'sample_source_models';
+-- Rejects a `sample_source_models` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER sample_source_models_path AFTER INSERT ON sample_source_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `sample_source_models` row its table requires.
 CREATE FUNCTION require_sample_source_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -55,11 +57,13 @@ END;
 $$;
 ALTER FUNCTION require_sample_source_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_sample_source_models_row() FROM PUBLIC;
-REVOKE ALL ON sample_source_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON sample_source_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON sample_source_models TO aps_writer;
+-- Requires the `sample_source_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER sample_source_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'sample_source_models')
     EXECUTE FUNCTION require_sample_source_models_row();
+-- Keeps a model from losing its `sample_source_models` row.
 CREATE CONSTRAINT TRIGGER sample_source_models_kept AFTER DELETE ON sample_source_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_sample_source_models_row();
 
@@ -88,6 +92,7 @@ CREATE TABLE sample_sources (
     FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_archived) REFERENCES sample_source_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `sample_source_model_id` and the foreign key check from `sample_source_models`.
 CREATE INDEX ON sample_sources (sample_source_model_namespace_id, sample_source_model_id);
 INSERT INTO table_names (id) VALUES ('sample_sources');
 UPDATE table_names SET instance_table_name_id = 'sample_sources'
@@ -95,9 +100,11 @@ UPDATE table_names SET instance_table_name_id = 'sample_sources'
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'sample_sources'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
     UNION SELECT 'sample_sources', 'sample_sources';
+-- Rejects a `sample_sources` row that is not on the path of its asset's `table_name_id`.
 CREATE TRIGGER sample_sources_path AFTER INSERT ON sample_sources
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
 
+-- Rejects at commit a asset without the `sample_sources` row its table requires.
 CREATE FUNCTION require_sample_sources_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -117,11 +124,13 @@ END;
 $$;
 ALTER FUNCTION require_sample_sources_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_sample_sources_row() FROM PUBLIC;
-REVOKE ALL ON sample_sources FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON sample_sources FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON sample_sources TO aps_writer;
+-- Requires the `sample_sources` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER sample_sources_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'sample_sources')
     EXECUTE FUNCTION require_sample_sources_row();
+-- Keeps a asset from losing its `sample_sources` row.
 CREATE CONSTRAINT TRIGGER sample_sources_kept AFTER DELETE ON sample_sources
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_sample_sources_row();
 
@@ -151,14 +160,17 @@ CREATE TABLE sample_models (
     FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_archived) REFERENCES sample_source_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `sample_source_model_id` and the foreign key check from `sample_source_models`.
 CREATE INDEX ON sample_models (sample_source_model_namespace_id, sample_source_model_id);
 INSERT INTO table_names (id) VALUES ('sample_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'sample_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
     UNION SELECT 'sample_models', 'sample_models';
+-- Rejects a `sample_models` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER sample_models_path AFTER INSERT ON sample_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `sample_models` row its table requires.
 CREATE FUNCTION require_sample_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -178,11 +190,13 @@ END;
 $$;
 ALTER FUNCTION require_sample_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_sample_models_row() FROM PUBLIC;
-REVOKE ALL ON sample_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON sample_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON sample_models TO aps_writer;
+-- Requires the `sample_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER sample_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'sample_models')
     EXECUTE FUNCTION require_sample_models_row();
+-- Keeps a model from losing its `sample_models` row.
 CREATE CONSTRAINT TRIGGER sample_models_kept AFTER DELETE ON sample_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_sample_models_row();
 
@@ -211,6 +225,7 @@ $$;
 ALTER FUNCTION check_sample_model_family() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION check_sample_model_family() FROM PUBLIC;
 GRANT SELECT ON sample_models TO aps_writer;
+-- Requires at commit the source family of a written sample model to descend from its parent's.
 CREATE CONSTRAINT TRIGGER sample_models_family AFTER INSERT OR UPDATE OF namespace_id, id, sample_source_model_namespace_id, sample_source_model_id ON sample_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_sample_model_family();
 
@@ -247,7 +262,9 @@ CREATE TABLE samples (
     FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_archived) REFERENCES sample_source_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `sample_model_id` and `sample_source_model_id`, and the foreign key check from `sample_models`.
 CREATE INDEX ON samples (sample_model_namespace_id, sample_model_id, sample_source_model_namespace_id, sample_source_model_id);
+-- Supports lookups by `sample_source_model_id` and the foreign key check from `sample_source_models`.
 CREATE INDEX ON samples (sample_source_model_namespace_id, sample_source_model_id);
 INSERT INTO table_names (id) VALUES ('samples');
 UPDATE table_names SET instance_table_name_id = 'samples'
@@ -255,9 +272,11 @@ UPDATE table_names SET instance_table_name_id = 'samples'
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'samples'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
     UNION SELECT 'samples', 'samples';
+-- Rejects a `samples` row that is not on the path of its asset's `table_name_id`.
 CREATE TRIGGER samples_path AFTER INSERT ON samples
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
 
+-- Rejects at commit a asset without the `samples` row its table requires.
 CREATE FUNCTION require_samples_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -277,11 +296,13 @@ END;
 $$;
 ALTER FUNCTION require_samples_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_samples_row() FROM PUBLIC;
-REVOKE ALL ON samples FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON samples FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON samples TO aps_writer;
+-- Requires the `samples` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER samples_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'samples')
     EXECUTE FUNCTION require_samples_row();
+-- Keeps a asset from losing its `samples` row.
 CREATE CONSTRAINT TRIGGER samples_kept AFTER DELETE ON samples
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_samples_row();
 
@@ -352,17 +373,24 @@ CREATE POLICY samples_blocked_insert ON samples AS RESTRICTIVE FOR INSERT TO aut
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER sample_source_models_audit AFTER INSERT OR DELETE ON sample_source_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `sample_source_models` row in connetto's `audit_events`.
 CREATE TRIGGER sample_source_models_update_audit AFTER UPDATE ON sample_source_models
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `sample_sources` row in connetto's `audit_events`.
 CREATE TRIGGER sample_sources_audit AFTER INSERT OR DELETE ON sample_sources
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `sample_sources` row in connetto's `audit_events`.
 CREATE TRIGGER sample_sources_update_audit AFTER UPDATE ON sample_sources
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `sample_models` row in connetto's `audit_events`.
 CREATE TRIGGER sample_models_audit AFTER INSERT OR DELETE ON sample_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `sample_models` row in connetto's `audit_events`.
 CREATE TRIGGER sample_models_update_audit AFTER UPDATE ON sample_models
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `samples` row in connetto's `audit_events`.
 CREATE TRIGGER samples_audit AFTER INSERT OR DELETE ON samples
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `samples` row in connetto's `audit_events`.
 CREATE TRIGGER samples_update_audit AFTER UPDATE ON samples
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();

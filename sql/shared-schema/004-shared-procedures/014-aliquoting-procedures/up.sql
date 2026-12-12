@@ -116,16 +116,22 @@ CREATE TABLE aliquoting_procedure_templates (
     FOREIGN KEY (source_sample_model_namespace_id, source_sample_model_id, source_sample_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `aliquot_model_id` and the foreign key check from `sample_models`.
 CREATE INDEX ON aliquoting_procedure_templates (aliquot_model_namespace_id, aliquot_model_id);
+-- Supports lookups by `aliquoted_from_model_id` and the foreign key check from `volumetric_container_models`.
 CREATE INDEX ON aliquoting_procedure_templates (aliquoted_from_model_namespace_id, aliquoted_from_model_id);
+-- Supports lookups by `aliquoted_into_model_id` and the foreign key check from `volumetric_container_models`.
 CREATE INDEX ON aliquoting_procedure_templates (aliquoted_into_model_namespace_id, aliquoted_into_model_id);
+-- Supports lookups by `aliquoted_with_model_id` and the foreign key check from `volume_measuring_device_models`.
 CREATE INDEX ON aliquoting_procedure_templates (aliquoted_with_model_namespace_id, aliquoted_with_model_id);
 INSERT INTO table_names (id) VALUES ('aliquoting_procedure_templates');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'aliquoting_procedure_templates'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
     UNION SELECT 'aliquoting_procedure_templates', 'aliquoting_procedure_templates';
+-- Rejects a `aliquoting_procedure_templates` row off the path of its template's `table_name_id` or of a template that is not a draft.
 CREATE TRIGGER aliquoting_procedure_templates_guard AFTER INSERT ON aliquoting_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
+-- Rejects a changed `aliquoting_procedure_templates` row of a template that is not a draft.
 CREATE TRIGGER aliquoting_procedure_templates_guard_update AFTER UPDATE OF namespace_id, id, source_sample_slot_namespace_id, source_sample_slot_id, source_sample_model_namespace_id, source_sample_model_id, source_sample_slot_role_id, aliquoted_from_slot_namespace_id, aliquoted_from_slot_id, aliquoted_from_model_namespace_id, aliquoted_from_model_id, aliquoted_from_slot_role_id, aliquoted_into_slot_namespace_id, aliquoted_into_slot_id, aliquoted_into_model_namespace_id, aliquoted_into_model_id, aliquoted_into_slot_role_id, aliquot_slot_namespace_id, aliquot_slot_id, aliquot_model_namespace_id, aliquot_model_id, aliquot_slot_role_id, aliquoted_with_slot_namespace_id, aliquoted_with_slot_id, aliquoted_with_model_namespace_id, aliquoted_with_model_id, aliquoted_with_slot_role_id, volume_l, volume_l_tolerance_percentage ON aliquoting_procedure_templates
     FOR EACH ROW WHEN ((OLD.namespace_id, OLD.id) IS DISTINCT FROM (NEW.namespace_id, NEW.id)
         OR (OLD.source_sample_slot_namespace_id, OLD.source_sample_slot_id) IS DISTINCT FROM (NEW.source_sample_slot_namespace_id, NEW.source_sample_slot_id)
@@ -145,9 +151,11 @@ CREATE TRIGGER aliquoting_procedure_templates_guard_update AFTER UPDATE OF names
         OR OLD.aliquoted_with_slot_role_id IS DISTINCT FROM NEW.aliquoted_with_slot_role_id
         OR OLD.volume_l IS DISTINCT FROM NEW.volume_l
         OR OLD.volume_l_tolerance_percentage IS DISTINCT FROM NEW.volume_l_tolerance_percentage) EXECUTE FUNCTION guard_procedure_template_subtype();
+-- Rejects deleting the `aliquoting_procedure_templates` row of a template that is not a draft.
 CREATE TRIGGER aliquoting_procedure_templates_delete_guard BEFORE DELETE ON aliquoting_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
 
+-- Rejects at commit a template without the `aliquoting_procedure_templates` row its table requires.
 CREATE FUNCTION require_aliquoting_procedure_templates_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -167,13 +175,15 @@ END;
 $$;
 ALTER FUNCTION require_aliquoting_procedure_templates_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_aliquoting_procedure_templates_row() FROM PUBLIC;
+-- Requires the `aliquoting_procedure_templates` row of a template inserted with that table name.
 CREATE CONSTRAINT TRIGGER aliquoting_procedure_templates_row AFTER INSERT ON procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'aliquoting_procedure_templates')
     EXECUTE FUNCTION require_aliquoting_procedure_templates_row();
+-- Keeps a template from losing its `aliquoting_procedure_templates` row.
 CREATE CONSTRAINT TRIGGER aliquoting_procedure_templates_kept AFTER DELETE ON aliquoting_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_aliquoting_procedure_templates_row();
 
-REVOKE ALL ON aliquoting_procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON aliquoting_procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT, INSERT, UPDATE (volume_l, volume_l_tolerance_percentage) ON aliquoting_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE aliquoting_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE aliquoting_procedure_templates FORCE ROW LEVEL SECURITY;
@@ -228,6 +238,7 @@ CREATE TABLE aliquoting_procedures (
     FOREIGN KEY (aliquoting_procedure_template_namespace_id, aliquoting_procedure_template_id, aliquoting_procedure_template_archived) REFERENCES aliquoting_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `aliquoting_procedure_template_id` and the foreign key check from `aliquoting_procedure_templates`.
 CREATE INDEX ON aliquoting_procedures (aliquoting_procedure_template_namespace_id, aliquoting_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('aliquoting_procedures');
 UPDATE table_names SET instance_table_name_id = 'aliquoting_procedures'
@@ -235,13 +246,16 @@ UPDATE table_names SET instance_table_name_id = 'aliquoting_procedures'
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'aliquoting_procedures'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedures'
     UNION SELECT 'aliquoting_procedures', 'aliquoting_procedures';
+-- Rejects a `aliquoting_procedures` row off the path of its procedure's `table_name_id` or inserted closed.
 CREATE TRIGGER aliquoting_procedures_guard AFTER INSERT ON aliquoting_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
+-- Rejects a changed `aliquoting_procedures` row of a closed procedure.
 CREATE TRIGGER aliquoting_procedures_guard_update AFTER UPDATE OF namespace_id, id, aliquoting_procedure_template_namespace_id, aliquoting_procedure_template_id, status_id, volume_l ON aliquoting_procedures
     FOR EACH ROW WHEN ((OLD.namespace_id, OLD.id) IS DISTINCT FROM (NEW.namespace_id, NEW.id)
         OR (OLD.aliquoting_procedure_template_namespace_id, OLD.aliquoting_procedure_template_id) IS DISTINCT FROM (NEW.aliquoting_procedure_template_namespace_id, NEW.aliquoting_procedure_template_id)
         OR OLD.status_id IS DISTINCT FROM NEW.status_id
         OR OLD.volume_l IS DISTINCT FROM NEW.volume_l) EXECUTE FUNCTION guard_procedure_subtype();
+-- Rejects deleting the `aliquoting_procedures` row of a closed procedure that still exists.
 CREATE TRIGGER aliquoting_procedures_delete_guard BEFORE DELETE ON aliquoting_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
 
@@ -254,13 +268,15 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON aliquoting_procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON aliquoting_procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT UPDATE (status_id) ON aliquoting_procedures TO aps_writer;
 ALTER FUNCTION copy_aliquoting_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_aliquoting_procedures_status() FROM PUBLIC;
+-- Copies a changed procedure status into its `aliquoting_procedures` row.
 CREATE TRIGGER procedures_status_copy_aliquoting_procedures AFTER UPDATE OF status_id ON procedures
     FOR EACH ROW WHEN (OLD.status_id IS DISTINCT FROM NEW.status_id) EXECUTE FUNCTION copy_aliquoting_procedures_status();
 
+-- Rejects at commit a procedure without the `aliquoting_procedures` row its table requires.
 CREATE FUNCTION require_aliquoting_procedures_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -280,12 +296,15 @@ END;
 $$;
 ALTER FUNCTION require_aliquoting_procedures_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_aliquoting_procedures_row() FROM PUBLIC;
+-- Requires the `aliquoting_procedures` row of a procedure inserted with that table name.
 CREATE CONSTRAINT TRIGGER aliquoting_procedures_row AFTER INSERT ON procedures
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'aliquoting_procedures')
     EXECUTE FUNCTION require_aliquoting_procedures_row();
+-- Keeps a procedure from losing its `aliquoting_procedures` row.
 CREATE CONSTRAINT TRIGGER aliquoting_procedures_kept AFTER DELETE ON aliquoting_procedures
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_aliquoting_procedures_row();
 
+-- Copies its procedure's status into a new `aliquoting_procedures` row.
 CREATE FUNCTION initialize_aliquoting_procedures_status() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -304,6 +323,7 @@ END;
 $$;
 ALTER FUNCTION initialize_aliquoting_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION initialize_aliquoting_procedures_status() FROM PUBLIC;
+-- Gives a new `aliquoting_procedures` row the status of its procedure.
 CREATE TRIGGER aliquoting_procedures_status_initialize BEFORE INSERT ON aliquoting_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_aliquoting_procedures_status();
 
@@ -327,10 +347,13 @@ CREATE POLICY aliquoting_procedures_blocked_update ON aliquoting_procedures AS R
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER aliquoting_procedure_templates_audit AFTER INSERT OR DELETE ON aliquoting_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `aliquoting_procedure_templates` row in connetto's `audit_events`.
 CREATE TRIGGER aliquoting_procedure_templates_update_audit AFTER UPDATE ON aliquoting_procedure_templates
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `aliquoting_procedures` row in connetto's `audit_events`.
 CREATE TRIGGER aliquoting_procedures_audit AFTER INSERT OR DELETE ON aliquoting_procedures
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `aliquoting_procedures` row in connetto's `audit_events`.
 CREATE TRIGGER aliquoting_procedures_update_audit AFTER UPDATE ON aliquoting_procedures
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 CREATE POLICY aliquoting_procedures_update ON aliquoting_procedures FOR UPDATE TO authenticated, bot_installation, delegated
@@ -339,10 +362,12 @@ CREATE POLICY aliquoting_procedures_update ON aliquoting_procedures FOR UPDATE T
 CREATE POLICY aliquoting_procedures_archived_update ON aliquoting_procedures AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
 
+-- Supports lookups by `source_sample_model_id` and the foreign key check from `sample_models`.
 CREATE INDEX ON public.aliquoting_procedure_templates (source_sample_model_namespace_id, source_sample_model_id);
+-- Supports lookups by `source_sample_slot_id` and the foreign key check from `procedure_template_slots`.
 CREATE INDEX ON public.aliquoting_procedure_templates (source_sample_slot_namespace_id, source_sample_slot_id);
 
--- Checks the typed slot contract after definition edits.
+-- Checks the aliquoting slot contract after definition edits.
 CREATE FUNCTION public.check_aliquoting_slots() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -376,8 +401,10 @@ $$;
 ALTER FUNCTION public.check_aliquoting_slot_cardinality() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION public.check_aliquoting_slot_cardinality() FROM PUBLIC;
 GRANT SELECT ON public.aliquoting_procedure_templates TO aps_writer;
+-- Requires at commit the destination slot of a written aliquoting template to bind exactly one asset.
 CREATE CONSTRAINT TRIGGER aliquoting_template_slots AFTER INSERT OR UPDATE OF namespace_id, id, source_sample_slot_namespace_id, source_sample_slot_id, source_sample_model_namespace_id, source_sample_model_id, source_sample_slot_role_id, aliquoted_from_slot_namespace_id, aliquoted_from_slot_id, aliquoted_from_model_namespace_id, aliquoted_from_model_id, aliquoted_from_slot_role_id, aliquoted_into_slot_namespace_id, aliquoted_into_slot_id, aliquoted_into_model_namespace_id, aliquoted_into_model_id, aliquoted_into_slot_role_id, aliquot_slot_namespace_id, aliquot_slot_id, aliquot_model_namespace_id, aliquot_model_id, aliquot_slot_role_id, aliquoted_with_slot_namespace_id, aliquoted_with_slot_id, aliquoted_with_model_namespace_id, aliquoted_with_model_id, aliquoted_with_slot_role_id, volume_l, volume_l_tolerance_percentage ON public.aliquoting_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.check_aliquoting_slots();
+-- Rechecks at commit the single-asset slot of a aliquoting template after a count change.
 CREATE CONSTRAINT TRIGGER aliquoting_slot_cardinality AFTER UPDATE OF minimum_count, maximum_count ON public.procedure_template_slots
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
     WHEN (OLD.minimum_count IS DISTINCT FROM NEW.minimum_count OR OLD.maximum_count IS DISTINCT FROM NEW.maximum_count)

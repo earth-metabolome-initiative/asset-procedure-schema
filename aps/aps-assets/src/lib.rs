@@ -898,6 +898,8 @@ pub mod assets_model {
         ::diesel::Associations,
         ::diesel_builders::prelude::TableModel,
     )]
+    /// Tracked things, each a connetto `resource` of kind `'ownable'` in one
+    /// project that instantiates one asset model.
     #[table_model(ancestors(aps_resources::resources))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(belongs_to(aps_resources::TableName, foreign_key = table_name_id))]
@@ -2159,6 +2161,7 @@ pub mod digital_assets_model {
         ::diesel::Identifiable,
         ::diesel_builders::prelude::TableModel,
     )]
+    /// Assets that are digital files, each instantiating a digital asset model.
     #[table_model(ancestors(aps_resources::resources, aps_assets::assets))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
@@ -4116,6 +4119,8 @@ pub mod physical_assets_model {
         ::diesel::Identifiable,
         ::diesel_builders::prelude::TableModel,
     )]
+    /// Assets that are physical things, each instantiating a physical asset
+    /// model.
     #[table_model(ancestors(aps_resources::resources, aps_assets::assets))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]

@@ -2,6 +2,10 @@
 -- as those the migration role creates do under connetto's default revoke.
 ALTER DEFAULT PRIVILEGES FOR ROLE aps_writer REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 
+-- The APS owner role rewrites and removes no row of connetto's audit trail.
+REVOKE UPDATE, DELETE, TRUNCATE ON account_events FROM aps_writer;
+
+-- Names of the APS tables, the values a `table_name_id` column holds.
 CREATE TYPE public.table_kind AS ENUM (
     'aliquoting_procedure_templates',
     'aliquoting_procedures',
@@ -154,6 +158,7 @@ CREATE TABLE table_names (
     -- every other table. The slice creating the instance table seeds it.
     instance_table_name_id public.table_kind REFERENCES table_names (id)
 );
+-- Supports lookups by `instance_table_name_id` and the foreign key check from `table_names`.
 CREATE INDEX ON table_names (instance_table_name_id);
 
 -- Reflexive transitive closure of the APS table tree, one row for a table and
@@ -167,6 +172,7 @@ CREATE TABLE table_name_ancestors (
     ancestor_table_name_id public.table_kind NOT NULL REFERENCES table_names (id),
     PRIMARY KEY (descendant_table_name_id, ancestor_table_name_id)
 );
+-- Supports lookups by `ancestor_table_name_id` and the foreign key check from `table_names`.
 CREATE INDEX ON table_name_ancestors (ancestor_table_name_id);
 
 -- Tables whose rows a model of another table may name as its parent model
@@ -181,6 +187,7 @@ CREATE TABLE table_name_admitted_parents (
     parent_table_name_id public.table_kind NOT NULL REFERENCES table_names (id),
     PRIMARY KEY (table_name_id, parent_table_name_id)
 );
+-- Supports lookups by `parent_table_name_id` and the foreign key check from `table_names`.
 CREATE INDEX ON table_name_admitted_parents (parent_table_name_id);
 
 -- The table an asset or procedure of a row of `model_table` names, the most
@@ -213,6 +220,7 @@ END;
 $$;
 ALTER FUNCTION instance_table_name(public.table_kind) OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION instance_table_name(public.table_kind) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION instance_table_name(public.table_kind) TO authenticated, bot_installation, delegated;
 
 -- Rejects a row of `table_name` whose root row names the most concrete table
 -- `root_table_name_id`, unless `table_name` is that table or one it extends.
@@ -252,6 +260,7 @@ CREATE TABLE slot_role_pairs (
     parent_role_id TEXT NOT NULL REFERENCES slot_roles (id),
     PRIMARY KEY (child_role_id, parent_role_id)
 );
+-- Supports lookups by `parent_role_id` and the foreign key check from `slot_roles`.
 CREATE INDEX ON slot_role_pairs (parent_role_id);
 INSERT INTO slot_role_pairs (child_role_id, parent_role_id) VALUES
     ('input', 'input'), ('input', 'consumed'), ('input', 'produced'), ('input', 'intermediate'),
@@ -344,17 +353,17 @@ ALTER TABLE table_name_admitted_parents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE table_name_admitted_parents FORCE ROW LEVEL SECURITY;
 CREATE POLICY table_name_admitted_parents_select ON table_name_admitted_parents FOR SELECT TO authenticated, bot_installation, delegated USING (true);
 
-REVOKE ALL ON table_names FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON table_name_ancestors FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON table_name_admitted_parents FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON slot_roles FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON slot_role_pairs FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON parameter_value_kinds FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON procedure_template_states FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON procedure_statuses FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON asset_outcome_kinds FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON range_enforcements FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON geolocation_methods FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON table_names FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON table_name_ancestors FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON table_name_admitted_parents FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON slot_roles FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON slot_role_pairs FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON parameter_value_kinds FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON procedure_template_states FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON procedure_statuses FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON asset_outcome_kinds FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON range_enforcements FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON geolocation_methods FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON table_names, table_name_ancestors, table_name_admitted_parents, slot_roles, slot_role_pairs,
     parameter_value_kinds, procedure_template_states, procedure_statuses, asset_outcome_kinds, range_enforcements, geolocation_methods TO authenticated, bot_installation, delegated;
 GRANT SELECT ON table_names, table_name_ancestors, table_name_admitted_parents TO aps_writer;

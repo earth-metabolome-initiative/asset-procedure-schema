@@ -116,16 +116,22 @@ CREATE TABLE supernatant_procedure_templates (
     FOREIGN KEY (source_sample_model_namespace_id, source_sample_model_id, source_sample_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `stratified_source_model_id` and the foreign key check from `volumetric_container_models`.
 CREATE INDEX ON supernatant_procedure_templates (stratified_source_model_namespace_id, stratified_source_model_id);
+-- Supports lookups by `supernatant_destination_model_id` and the foreign key check from `volumetric_container_models`.
 CREATE INDEX ON supernatant_procedure_templates (supernatant_destination_model_namespace_id, supernatant_destination_model_id);
+-- Supports lookups by `supernatant_model_id` and the foreign key check from `sample_models`.
 CREATE INDEX ON supernatant_procedure_templates (supernatant_model_namespace_id, supernatant_model_id);
+-- Supports lookups by `transferred_with_model_id` and the foreign key check from `volume_measuring_device_models`.
 CREATE INDEX ON supernatant_procedure_templates (transferred_with_model_namespace_id, transferred_with_model_id);
 INSERT INTO table_names (id) VALUES ('supernatant_procedure_templates');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'supernatant_procedure_templates'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
     UNION SELECT 'supernatant_procedure_templates', 'supernatant_procedure_templates';
+-- Rejects a `supernatant_procedure_templates` row off the path of its template's `table_name_id` or of a template that is not a draft.
 CREATE TRIGGER supernatant_procedure_templates_guard AFTER INSERT ON supernatant_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
+-- Rejects a changed `supernatant_procedure_templates` row of a template that is not a draft.
 CREATE TRIGGER supernatant_procedure_templates_guard_update AFTER UPDATE OF namespace_id, id, source_sample_slot_namespace_id, source_sample_slot_id, source_sample_model_namespace_id, source_sample_model_id, source_sample_slot_role_id, stratified_source_slot_namespace_id, stratified_source_slot_id, stratified_source_model_namespace_id, stratified_source_model_id, stratified_source_slot_role_id, supernatant_destination_slot_namespace_id, supernatant_destination_slot_id, supernatant_destination_model_namespace_id, supernatant_destination_model_id, supernatant_destination_slot_role_id, supernatant_slot_namespace_id, supernatant_slot_id, supernatant_model_namespace_id, supernatant_model_id, supernatant_slot_role_id, transferred_with_slot_namespace_id, transferred_with_slot_id, transferred_with_model_namespace_id, transferred_with_model_id, transferred_with_slot_role_id, volume_l, volume_l_tolerance_percentage ON supernatant_procedure_templates
     FOR EACH ROW WHEN ((OLD.namespace_id, OLD.id) IS DISTINCT FROM (NEW.namespace_id, NEW.id)
         OR (OLD.source_sample_slot_namespace_id, OLD.source_sample_slot_id) IS DISTINCT FROM (NEW.source_sample_slot_namespace_id, NEW.source_sample_slot_id)
@@ -145,9 +151,11 @@ CREATE TRIGGER supernatant_procedure_templates_guard_update AFTER UPDATE OF name
         OR OLD.transferred_with_slot_role_id IS DISTINCT FROM NEW.transferred_with_slot_role_id
         OR OLD.volume_l IS DISTINCT FROM NEW.volume_l
         OR OLD.volume_l_tolerance_percentage IS DISTINCT FROM NEW.volume_l_tolerance_percentage) EXECUTE FUNCTION guard_procedure_template_subtype();
+-- Rejects deleting the `supernatant_procedure_templates` row of a template that is not a draft.
 CREATE TRIGGER supernatant_procedure_templates_delete_guard BEFORE DELETE ON supernatant_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
 
+-- Rejects at commit a template without the `supernatant_procedure_templates` row its table requires.
 CREATE FUNCTION require_supernatant_procedure_templates_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -167,13 +175,15 @@ END;
 $$;
 ALTER FUNCTION require_supernatant_procedure_templates_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_supernatant_procedure_templates_row() FROM PUBLIC;
+-- Requires the `supernatant_procedure_templates` row of a template inserted with that table name.
 CREATE CONSTRAINT TRIGGER supernatant_procedure_templates_row AFTER INSERT ON procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'supernatant_procedure_templates')
     EXECUTE FUNCTION require_supernatant_procedure_templates_row();
+-- Keeps a template from losing its `supernatant_procedure_templates` row.
 CREATE CONSTRAINT TRIGGER supernatant_procedure_templates_kept AFTER DELETE ON supernatant_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_supernatant_procedure_templates_row();
 
-REVOKE ALL ON supernatant_procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON supernatant_procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT, INSERT, UPDATE (volume_l, volume_l_tolerance_percentage) ON supernatant_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE supernatant_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE supernatant_procedure_templates FORCE ROW LEVEL SECURITY;
@@ -228,6 +238,7 @@ CREATE TABLE supernatant_procedures (
     FOREIGN KEY (supernatant_procedure_template_namespace_id, supernatant_procedure_template_id, supernatant_procedure_template_archived) REFERENCES supernatant_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `supernatant_procedure_template_id` and the foreign key check from `supernatant_procedure_templates`.
 CREATE INDEX ON supernatant_procedures (supernatant_procedure_template_namespace_id, supernatant_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('supernatant_procedures');
 UPDATE table_names SET instance_table_name_id = 'supernatant_procedures'
@@ -235,13 +246,16 @@ UPDATE table_names SET instance_table_name_id = 'supernatant_procedures'
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'supernatant_procedures'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedures'
     UNION SELECT 'supernatant_procedures', 'supernatant_procedures';
+-- Rejects a `supernatant_procedures` row off the path of its procedure's `table_name_id` or inserted closed.
 CREATE TRIGGER supernatant_procedures_guard AFTER INSERT ON supernatant_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
+-- Rejects a changed `supernatant_procedures` row of a closed procedure.
 CREATE TRIGGER supernatant_procedures_guard_update AFTER UPDATE OF namespace_id, id, supernatant_procedure_template_namespace_id, supernatant_procedure_template_id, status_id, volume_l ON supernatant_procedures
     FOR EACH ROW WHEN ((OLD.namespace_id, OLD.id) IS DISTINCT FROM (NEW.namespace_id, NEW.id)
         OR (OLD.supernatant_procedure_template_namespace_id, OLD.supernatant_procedure_template_id) IS DISTINCT FROM (NEW.supernatant_procedure_template_namespace_id, NEW.supernatant_procedure_template_id)
         OR OLD.status_id IS DISTINCT FROM NEW.status_id
         OR OLD.volume_l IS DISTINCT FROM NEW.volume_l) EXECUTE FUNCTION guard_procedure_subtype();
+-- Rejects deleting the `supernatant_procedures` row of a closed procedure that still exists.
 CREATE TRIGGER supernatant_procedures_delete_guard BEFORE DELETE ON supernatant_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
 
@@ -254,13 +268,15 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON supernatant_procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON supernatant_procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT UPDATE (status_id) ON supernatant_procedures TO aps_writer;
 ALTER FUNCTION copy_supernatant_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_supernatant_procedures_status() FROM PUBLIC;
+-- Copies a changed procedure status into its `supernatant_procedures` row.
 CREATE TRIGGER procedures_status_copy_supernatant_procedures AFTER UPDATE OF status_id ON procedures
     FOR EACH ROW WHEN (OLD.status_id IS DISTINCT FROM NEW.status_id) EXECUTE FUNCTION copy_supernatant_procedures_status();
 
+-- Rejects at commit a procedure without the `supernatant_procedures` row its table requires.
 CREATE FUNCTION require_supernatant_procedures_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -280,12 +296,15 @@ END;
 $$;
 ALTER FUNCTION require_supernatant_procedures_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_supernatant_procedures_row() FROM PUBLIC;
+-- Requires the `supernatant_procedures` row of a procedure inserted with that table name.
 CREATE CONSTRAINT TRIGGER supernatant_procedures_row AFTER INSERT ON procedures
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'supernatant_procedures')
     EXECUTE FUNCTION require_supernatant_procedures_row();
+-- Keeps a procedure from losing its `supernatant_procedures` row.
 CREATE CONSTRAINT TRIGGER supernatant_procedures_kept AFTER DELETE ON supernatant_procedures
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_supernatant_procedures_row();
 
+-- Copies its procedure's status into a new `supernatant_procedures` row.
 CREATE FUNCTION initialize_supernatant_procedures_status() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -304,6 +323,7 @@ END;
 $$;
 ALTER FUNCTION initialize_supernatant_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION initialize_supernatant_procedures_status() FROM PUBLIC;
+-- Gives a new `supernatant_procedures` row the status of its procedure.
 CREATE TRIGGER supernatant_procedures_status_initialize BEFORE INSERT ON supernatant_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_supernatant_procedures_status();
 
@@ -327,10 +347,13 @@ CREATE POLICY supernatant_procedures_blocked_update ON supernatant_procedures AS
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER supernatant_procedure_templates_audit AFTER INSERT OR DELETE ON supernatant_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `supernatant_procedure_templates` row in connetto's `audit_events`.
 CREATE TRIGGER supernatant_procedure_templates_update_audit AFTER UPDATE ON supernatant_procedure_templates
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `supernatant_procedures` row in connetto's `audit_events`.
 CREATE TRIGGER supernatant_procedures_audit AFTER INSERT OR DELETE ON supernatant_procedures
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `supernatant_procedures` row in connetto's `audit_events`.
 CREATE TRIGGER supernatant_procedures_update_audit AFTER UPDATE ON supernatant_procedures
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 CREATE POLICY supernatant_procedures_update ON supernatant_procedures FOR UPDATE TO authenticated, bot_installation, delegated
@@ -339,10 +362,12 @@ CREATE POLICY supernatant_procedures_update ON supernatant_procedures FOR UPDATE
 CREATE POLICY supernatant_procedures_archived_update ON supernatant_procedures AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
 
+-- Supports lookups by `source_sample_model_id` and the foreign key check from `sample_models`.
 CREATE INDEX ON public.supernatant_procedure_templates (source_sample_model_namespace_id, source_sample_model_id);
+-- Supports lookups by `source_sample_slot_id` and the foreign key check from `procedure_template_slots`.
 CREATE INDEX ON public.supernatant_procedure_templates (source_sample_slot_namespace_id, source_sample_slot_id);
 
--- Checks the typed slot contract after definition edits.
+-- Checks the supernatant slot contract after definition edits.
 CREATE FUNCTION public.check_supernatant_slots() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -376,8 +401,10 @@ $$;
 ALTER FUNCTION public.check_supernatant_slot_cardinality() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION public.check_supernatant_slot_cardinality() FROM PUBLIC;
 GRANT SELECT ON public.supernatant_procedure_templates TO aps_writer;
+-- Requires at commit the destination slot of a written supernatant template to bind exactly one asset.
 CREATE CONSTRAINT TRIGGER supernatant_template_slots AFTER INSERT OR UPDATE OF namespace_id, id, source_sample_slot_namespace_id, source_sample_slot_id, source_sample_model_namespace_id, source_sample_model_id, source_sample_slot_role_id, stratified_source_slot_namespace_id, stratified_source_slot_id, stratified_source_model_namespace_id, stratified_source_model_id, stratified_source_slot_role_id, supernatant_destination_slot_namespace_id, supernatant_destination_slot_id, supernatant_destination_model_namespace_id, supernatant_destination_model_id, supernatant_destination_slot_role_id, supernatant_slot_namespace_id, supernatant_slot_id, supernatant_model_namespace_id, supernatant_model_id, supernatant_slot_role_id, transferred_with_slot_namespace_id, transferred_with_slot_id, transferred_with_model_namespace_id, transferred_with_model_id, transferred_with_slot_role_id, volume_l, volume_l_tolerance_percentage ON public.supernatant_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.check_supernatant_slots();
+-- Rechecks at commit the single-asset slot of a supernatant template after a count change.
 CREATE CONSTRAINT TRIGGER supernatant_slot_cardinality AFTER UPDATE OF minimum_count, maximum_count ON public.procedure_template_slots
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
     WHEN (OLD.minimum_count IS DISTINCT FROM NEW.minimum_count OR OLD.maximum_count IS DISTINCT FROM NEW.maximum_count)

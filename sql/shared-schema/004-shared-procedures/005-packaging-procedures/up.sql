@@ -57,14 +57,18 @@ CREATE TABLE packaging_procedure_templates (
     FOREIGN KEY (sample_model_namespace_id, sample_model_id, sample_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `packaged_with_model_id` and the foreign key check from `packaging_models`.
 CREATE INDEX ON packaging_procedure_templates (packaged_with_model_namespace_id, packaged_with_model_id);
+-- Supports lookups by `sample_model_id` and the foreign key check from `sample_models`.
 CREATE INDEX ON packaging_procedure_templates (sample_model_namespace_id, sample_model_id);
 INSERT INTO table_names (id) VALUES ('packaging_procedure_templates');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'packaging_procedure_templates'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
     UNION SELECT 'packaging_procedure_templates', 'packaging_procedure_templates';
+-- Rejects a `packaging_procedure_templates` row off the path of its template's `table_name_id` or of a template that is not a draft.
 CREATE TRIGGER packaging_procedure_templates_guard AFTER INSERT ON packaging_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
+-- Rejects a changed `packaging_procedure_templates` row of a template that is not a draft.
 CREATE TRIGGER packaging_procedure_templates_guard_update AFTER UPDATE OF namespace_id, id, packaged_with_slot_namespace_id, packaged_with_slot_id, packaged_with_model_namespace_id, packaged_with_model_id, packaged_with_slot_role_id, sample_slot_namespace_id, sample_slot_id, sample_model_namespace_id, sample_model_id, sample_slot_role_id ON packaging_procedure_templates
     FOR EACH ROW WHEN (OLD.namespace_id IS DISTINCT FROM NEW.namespace_id
         OR OLD.id IS DISTINCT FROM NEW.id
@@ -78,9 +82,11 @@ CREATE TRIGGER packaging_procedure_templates_guard_update AFTER UPDATE OF namesp
         OR OLD.sample_model_namespace_id IS DISTINCT FROM NEW.sample_model_namespace_id
         OR OLD.sample_model_id IS DISTINCT FROM NEW.sample_model_id
         OR OLD.sample_slot_role_id IS DISTINCT FROM NEW.sample_slot_role_id) EXECUTE FUNCTION guard_procedure_template_subtype();
+-- Rejects deleting the `packaging_procedure_templates` row of a template that is not a draft.
 CREATE TRIGGER packaging_procedure_templates_delete_guard BEFORE DELETE ON packaging_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
 
+-- Rejects at commit a template without the `packaging_procedure_templates` row its table requires.
 CREATE FUNCTION require_packaging_procedure_templates_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -100,13 +106,15 @@ END;
 $$;
 ALTER FUNCTION require_packaging_procedure_templates_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_packaging_procedure_templates_row() FROM PUBLIC;
+-- Requires the `packaging_procedure_templates` row of a template inserted with that table name.
 CREATE CONSTRAINT TRIGGER packaging_procedure_templates_row AFTER INSERT ON procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'packaging_procedure_templates')
     EXECUTE FUNCTION require_packaging_procedure_templates_row();
+-- Keeps a template from losing its `packaging_procedure_templates` row.
 CREATE CONSTRAINT TRIGGER packaging_procedure_templates_kept AFTER DELETE ON packaging_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_packaging_procedure_templates_row();
 
-REVOKE ALL ON packaging_procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON packaging_procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT, INSERT ON packaging_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE packaging_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE packaging_procedure_templates FORCE ROW LEVEL SECURITY;
@@ -150,6 +158,7 @@ CREATE TABLE packaging_procedures (
     FOREIGN KEY (packaging_procedure_template_namespace_id, packaging_procedure_template_id, packaging_procedure_template_archived) REFERENCES packaging_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `packaging_procedure_template_id` and the foreign key check from `packaging_procedure_templates`.
 CREATE INDEX ON packaging_procedures (packaging_procedure_template_namespace_id, packaging_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('packaging_procedures');
 UPDATE table_names SET instance_table_name_id = 'packaging_procedures'
@@ -157,14 +166,17 @@ UPDATE table_names SET instance_table_name_id = 'packaging_procedures'
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'packaging_procedures'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedures'
     UNION SELECT 'packaging_procedures', 'packaging_procedures';
+-- Rejects a `packaging_procedures` row off the path of its procedure's `table_name_id` or inserted closed.
 CREATE TRIGGER packaging_procedures_guard AFTER INSERT ON packaging_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
+-- Rejects a changed `packaging_procedures` row of a closed procedure.
 CREATE TRIGGER packaging_procedures_guard_update AFTER UPDATE OF namespace_id, id, packaging_procedure_template_namespace_id, packaging_procedure_template_id, status_id ON packaging_procedures
     FOR EACH ROW WHEN (OLD.namespace_id IS DISTINCT FROM NEW.namespace_id
         OR OLD.id IS DISTINCT FROM NEW.id
         OR OLD.packaging_procedure_template_namespace_id IS DISTINCT FROM NEW.packaging_procedure_template_namespace_id
         OR OLD.packaging_procedure_template_id IS DISTINCT FROM NEW.packaging_procedure_template_id
         OR OLD.status_id IS DISTINCT FROM NEW.status_id) EXECUTE FUNCTION guard_procedure_subtype();
+-- Rejects deleting the `packaging_procedures` row of a closed procedure that still exists.
 CREATE TRIGGER packaging_procedures_delete_guard BEFORE DELETE ON packaging_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
 
@@ -177,13 +189,15 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON packaging_procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON packaging_procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT UPDATE (status_id) ON packaging_procedures TO aps_writer;
 ALTER FUNCTION copy_packaging_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_packaging_procedures_status() FROM PUBLIC;
+-- Copies a changed procedure status into its `packaging_procedures` row.
 CREATE TRIGGER procedures_status_copy_packaging_procedures AFTER UPDATE OF status_id ON procedures
     FOR EACH ROW WHEN (OLD.status_id IS DISTINCT FROM NEW.status_id) EXECUTE FUNCTION copy_packaging_procedures_status();
 
+-- Rejects at commit a procedure without the `packaging_procedures` row its table requires.
 CREATE FUNCTION require_packaging_procedures_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -203,12 +217,15 @@ END;
 $$;
 ALTER FUNCTION require_packaging_procedures_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_packaging_procedures_row() FROM PUBLIC;
+-- Requires the `packaging_procedures` row of a procedure inserted with that table name.
 CREATE CONSTRAINT TRIGGER packaging_procedures_row AFTER INSERT ON procedures
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'packaging_procedures')
     EXECUTE FUNCTION require_packaging_procedures_row();
+-- Keeps a procedure from losing its `packaging_procedures` row.
 CREATE CONSTRAINT TRIGGER packaging_procedures_kept AFTER DELETE ON packaging_procedures
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_packaging_procedures_row();
 
+-- Copies its procedure's status into a new `packaging_procedures` row.
 CREATE FUNCTION initialize_packaging_procedures_status() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -227,6 +244,7 @@ END;
 $$;
 ALTER FUNCTION initialize_packaging_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION initialize_packaging_procedures_status() FROM PUBLIC;
+-- Gives a new `packaging_procedures` row the status of its procedure.
 CREATE TRIGGER packaging_procedures_status_initialize BEFORE INSERT ON packaging_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_packaging_procedures_status();
 
@@ -247,9 +265,12 @@ CREATE POLICY packaging_procedures_blocked_insert ON packaging_procedures AS RES
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER packaging_procedure_templates_audit AFTER INSERT OR DELETE ON packaging_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `packaging_procedure_templates` row in connetto's `audit_events`.
 CREATE TRIGGER packaging_procedure_templates_update_audit AFTER UPDATE ON packaging_procedure_templates
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `packaging_procedures` row in connetto's `audit_events`.
 CREATE TRIGGER packaging_procedures_audit AFTER INSERT OR DELETE ON packaging_procedures
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `packaging_procedures` row in connetto's `audit_events`.
 CREATE TRIGGER packaging_procedures_update_audit AFTER UPDATE ON packaging_procedures
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();

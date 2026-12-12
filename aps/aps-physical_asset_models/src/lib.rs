@@ -1551,6 +1551,7 @@ pub mod physical_asset_models_model {
         ::diesel::Identifiable,
         ::diesel_builders::prelude::TableModel,
     )]
+    /// Asset models of physical things, which physical assets instantiate.
     #[table_model(ancestors(aps_resources::resources, aps_resources::asset_models))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]

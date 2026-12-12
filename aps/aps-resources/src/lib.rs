@@ -1056,6 +1056,7 @@ pub mod digital_asset_models_model {
         ::diesel::Identifiable,
         ::diesel_builders::prelude::TableModel,
     )]
+    /// Asset models of digital files, each with the media type of its files.
     #[table_model(ancestors(aps_resources::resources, aps_resources::asset_models))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]

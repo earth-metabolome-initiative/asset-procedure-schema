@@ -34,9 +34,11 @@ INSERT INTO table_names (id) VALUES ('centrifuge_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'centrifuge_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
     UNION SELECT 'centrifuge_models', 'centrifuge_models';
+-- Rejects a `centrifuge_models` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER centrifuge_models_path AFTER INSERT ON centrifuge_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `centrifuge_models` row its table requires.
 CREATE FUNCTION require_centrifuge_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -56,11 +58,13 @@ END;
 $$;
 ALTER FUNCTION require_centrifuge_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_centrifuge_models_row() FROM PUBLIC;
-REVOKE ALL ON centrifuge_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON centrifuge_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON centrifuge_models TO aps_writer;
+-- Requires the `centrifuge_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER centrifuge_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'centrifuge_models')
     EXECUTE FUNCTION require_centrifuge_models_row();
+-- Keeps a model from losing its `centrifuge_models` row.
 CREATE CONSTRAINT TRIGGER centrifuge_models_kept AFTER DELETE ON centrifuge_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_centrifuge_models_row();
 
@@ -91,14 +95,17 @@ CREATE TABLE commercial_centrifuge_models (
     FOREIGN KEY (centrifuge_model_namespace_id, centrifuge_model_id, centrifuge_model_archived) REFERENCES centrifuge_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `centrifuge_model_id` and the foreign key check from `centrifuge_models`.
 CREATE INDEX ON commercial_centrifuge_models (centrifuge_model_namespace_id, centrifuge_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_centrifuge_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'commercial_centrifuge_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('centrifuge_models', 'commercial_products')
     UNION SELECT 'commercial_centrifuge_models', 'commercial_centrifuge_models';
+-- Rejects a `commercial_centrifuge_models` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER commercial_centrifuge_models_path AFTER INSERT ON commercial_centrifuge_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `commercial_centrifuge_models` row its table requires.
 CREATE FUNCTION require_commercial_centrifuge_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -118,11 +125,13 @@ END;
 $$;
 ALTER FUNCTION require_commercial_centrifuge_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_centrifuge_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_centrifuge_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_centrifuge_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON commercial_centrifuge_models TO aps_writer;
+-- Requires the `commercial_centrifuge_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_centrifuge_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_centrifuge_models')
     EXECUTE FUNCTION require_commercial_centrifuge_models_row();
+-- Keeps a model from losing its `commercial_centrifuge_models` row.
 CREATE CONSTRAINT TRIGGER commercial_centrifuge_models_kept AFTER DELETE ON commercial_centrifuge_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_centrifuge_models_row();
 
@@ -153,6 +162,7 @@ CREATE TABLE commercial_centrifuge_lots (
     FOREIGN KEY (commercial_centrifuge_model_namespace_id, commercial_centrifuge_model_id, commercial_centrifuge_model_archived) REFERENCES commercial_centrifuge_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `commercial_centrifuge_model_id` and the foreign key check from `commercial_centrifuge_models`.
 CREATE INDEX ON commercial_centrifuge_lots (commercial_centrifuge_model_namespace_id, commercial_centrifuge_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_centrifuge_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -160,9 +170,11 @@ INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_
     UNION SELECT 'commercial_centrifuge_lots', 'commercial_centrifuge_lots';
 INSERT INTO table_name_admitted_parents (table_name_id, parent_table_name_id)
     VALUES ('commercial_centrifuge_lots', 'commercial_centrifuge_models');
+-- Rejects a `commercial_centrifuge_lots` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER commercial_centrifuge_lots_path AFTER INSERT ON commercial_centrifuge_lots
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `commercial_centrifuge_lots` row its table requires.
 CREATE FUNCTION require_commercial_centrifuge_lots_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -182,11 +194,13 @@ END;
 $$;
 ALTER FUNCTION require_commercial_centrifuge_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_centrifuge_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_centrifuge_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_centrifuge_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON commercial_centrifuge_lots TO aps_writer;
+-- Requires the `commercial_centrifuge_lots` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_centrifuge_lots_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_centrifuge_lots')
     EXECUTE FUNCTION require_commercial_centrifuge_lots_row();
+-- Keeps a model from losing its `commercial_centrifuge_lots` row.
 CREATE CONSTRAINT TRIGGER commercial_centrifuge_lots_kept AFTER DELETE ON commercial_centrifuge_lots
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_centrifuge_lots_row();
 
@@ -215,6 +229,7 @@ CREATE TABLE centrifuges (
     FOREIGN KEY (commercial_centrifuge_lot_namespace_id, commercial_centrifuge_lot_id, commercial_centrifuge_lot_archived) REFERENCES commercial_centrifuge_lots (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `commercial_centrifuge_lot_id` and the foreign key check from `commercial_centrifuge_lots`.
 CREATE INDEX ON centrifuges (commercial_centrifuge_lot_namespace_id, commercial_centrifuge_lot_id);
 INSERT INTO table_names (id) VALUES ('centrifuges');
 UPDATE table_names SET instance_table_name_id = 'centrifuges'
@@ -222,9 +237,11 @@ UPDATE table_names SET instance_table_name_id = 'centrifuges'
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'centrifuges'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
     UNION SELECT 'centrifuges', 'centrifuges';
+-- Rejects a `centrifuges` row that is not on the path of its asset's `table_name_id`.
 CREATE TRIGGER centrifuges_path AFTER INSERT ON centrifuges
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
 
+-- Rejects at commit a asset without the `centrifuges` row its table requires.
 CREATE FUNCTION require_centrifuges_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -244,11 +261,13 @@ END;
 $$;
 ALTER FUNCTION require_centrifuges_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_centrifuges_row() FROM PUBLIC;
-REVOKE ALL ON centrifuges FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON centrifuges FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON centrifuges TO aps_writer;
+-- Requires the `centrifuges` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER centrifuges_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'centrifuges')
     EXECUTE FUNCTION require_centrifuges_row();
+-- Keeps a asset from losing its `centrifuges` row.
 CREATE CONSTRAINT TRIGGER centrifuges_kept AFTER DELETE ON centrifuges
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_centrifuges_row();
 
@@ -318,17 +337,24 @@ CREATE POLICY centrifuges_blocked_insert ON centrifuges AS RESTRICTIVE FOR INSER
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER centrifuge_models_audit AFTER INSERT OR DELETE ON centrifuge_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `centrifuge_models` row in connetto's `audit_events`.
 CREATE TRIGGER centrifuge_models_update_audit AFTER UPDATE ON centrifuge_models
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `commercial_centrifuge_models` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_centrifuge_models_audit AFTER INSERT OR DELETE ON commercial_centrifuge_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `commercial_centrifuge_models` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_centrifuge_models_update_audit AFTER UPDATE ON commercial_centrifuge_models
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `commercial_centrifuge_lots` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_centrifuge_lots_audit AFTER INSERT OR DELETE ON commercial_centrifuge_lots
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `commercial_centrifuge_lots` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_centrifuge_lots_update_audit AFTER UPDATE ON commercial_centrifuge_lots
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `centrifuges` row in connetto's `audit_events`.
 CREATE TRIGGER centrifuges_audit AFTER INSERT OR DELETE ON centrifuges
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `centrifuges` row in connetto's `audit_events`.
 CREATE TRIGGER centrifuges_update_audit AFTER UPDATE ON centrifuges
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();

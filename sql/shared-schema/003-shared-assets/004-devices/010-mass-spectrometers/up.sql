@@ -34,9 +34,11 @@ INSERT INTO table_names (id) VALUES ('mass_spectrometer_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'mass_spectrometer_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
     UNION SELECT 'mass_spectrometer_models', 'mass_spectrometer_models';
+-- Rejects a `mass_spectrometer_models` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER mass_spectrometer_models_path AFTER INSERT ON mass_spectrometer_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `mass_spectrometer_models` row its table requires.
 CREATE FUNCTION require_mass_spectrometer_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -56,11 +58,13 @@ END;
 $$;
 ALTER FUNCTION require_mass_spectrometer_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_mass_spectrometer_models_row() FROM PUBLIC;
-REVOKE ALL ON mass_spectrometer_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON mass_spectrometer_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON mass_spectrometer_models TO aps_writer;
+-- Requires the `mass_spectrometer_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER mass_spectrometer_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'mass_spectrometer_models')
     EXECUTE FUNCTION require_mass_spectrometer_models_row();
+-- Keeps a model from losing its `mass_spectrometer_models` row.
 CREATE CONSTRAINT TRIGGER mass_spectrometer_models_kept AFTER DELETE ON mass_spectrometer_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_mass_spectrometer_models_row();
 
@@ -91,14 +95,17 @@ CREATE TABLE commercial_mass_spectrometer_models (
     FOREIGN KEY (mass_spectrometer_model_namespace_id, mass_spectrometer_model_id, mass_spectrometer_model_archived) REFERENCES mass_spectrometer_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `mass_spectrometer_model_id` and the foreign key check from `mass_spectrometer_models`.
 CREATE INDEX ON commercial_mass_spectrometer_models (mass_spectrometer_model_namespace_id, mass_spectrometer_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_mass_spectrometer_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'commercial_mass_spectrometer_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('mass_spectrometer_models', 'commercial_products')
     UNION SELECT 'commercial_mass_spectrometer_models', 'commercial_mass_spectrometer_models';
+-- Rejects a `commercial_mass_spectrometer_models` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER commercial_mass_spectrometer_models_path AFTER INSERT ON commercial_mass_spectrometer_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `commercial_mass_spectrometer_models` row its table requires.
 CREATE FUNCTION require_commercial_mass_spectrometer_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -118,11 +125,13 @@ END;
 $$;
 ALTER FUNCTION require_commercial_mass_spectrometer_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_mass_spectrometer_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_mass_spectrometer_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_mass_spectrometer_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON commercial_mass_spectrometer_models TO aps_writer;
+-- Requires the `commercial_mass_spectrometer_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_mass_spectrometer_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_mass_spectrometer_models')
     EXECUTE FUNCTION require_commercial_mass_spectrometer_models_row();
+-- Keeps a model from losing its `commercial_mass_spectrometer_models` row.
 CREATE CONSTRAINT TRIGGER commercial_mass_spectrometer_models_kept AFTER DELETE ON commercial_mass_spectrometer_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_mass_spectrometer_models_row();
 
@@ -153,6 +162,7 @@ CREATE TABLE commercial_mass_spectrometer_lots (
     FOREIGN KEY (commercial_mass_spectrometer_model_namespace_id, commercial_mass_spectrometer_model_id, commercial_mass_spectrometer_model_archived) REFERENCES commercial_mass_spectrometer_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `commercial_mass_spectrometer_model_id` and the foreign key check from `commercial_mass_spectrometer_models`.
 CREATE INDEX ON commercial_mass_spectrometer_lots (commercial_mass_spectrometer_model_namespace_id, commercial_mass_spectrometer_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_mass_spectrometer_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -160,9 +170,11 @@ INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_
     UNION SELECT 'commercial_mass_spectrometer_lots', 'commercial_mass_spectrometer_lots';
 INSERT INTO table_name_admitted_parents (table_name_id, parent_table_name_id)
     VALUES ('commercial_mass_spectrometer_lots', 'commercial_mass_spectrometer_models');
+-- Rejects a `commercial_mass_spectrometer_lots` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER commercial_mass_spectrometer_lots_path AFTER INSERT ON commercial_mass_spectrometer_lots
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `commercial_mass_spectrometer_lots` row its table requires.
 CREATE FUNCTION require_commercial_mass_spectrometer_lots_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -182,11 +194,13 @@ END;
 $$;
 ALTER FUNCTION require_commercial_mass_spectrometer_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_mass_spectrometer_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_mass_spectrometer_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_mass_spectrometer_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON commercial_mass_spectrometer_lots TO aps_writer;
+-- Requires the `commercial_mass_spectrometer_lots` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_mass_spectrometer_lots_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_mass_spectrometer_lots')
     EXECUTE FUNCTION require_commercial_mass_spectrometer_lots_row();
+-- Keeps a model from losing its `commercial_mass_spectrometer_lots` row.
 CREATE CONSTRAINT TRIGGER commercial_mass_spectrometer_lots_kept AFTER DELETE ON commercial_mass_spectrometer_lots
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_mass_spectrometer_lots_row();
 
@@ -215,6 +229,7 @@ CREATE TABLE mass_spectrometers (
     FOREIGN KEY (commercial_mass_spectrometer_lot_namespace_id, commercial_mass_spectrometer_lot_id, commercial_mass_spectrometer_lot_archived) REFERENCES commercial_mass_spectrometer_lots (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `commercial_mass_spectrometer_lot_id` and the foreign key check from `commercial_mass_spectrometer_lots`.
 CREATE INDEX ON mass_spectrometers (commercial_mass_spectrometer_lot_namespace_id, commercial_mass_spectrometer_lot_id);
 INSERT INTO table_names (id) VALUES ('mass_spectrometers');
 UPDATE table_names SET instance_table_name_id = 'mass_spectrometers'
@@ -222,9 +237,11 @@ UPDATE table_names SET instance_table_name_id = 'mass_spectrometers'
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'mass_spectrometers'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
     UNION SELECT 'mass_spectrometers', 'mass_spectrometers';
+-- Rejects a `mass_spectrometers` row that is not on the path of its asset's `table_name_id`.
 CREATE TRIGGER mass_spectrometers_path AFTER INSERT ON mass_spectrometers
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
 
+-- Rejects at commit a asset without the `mass_spectrometers` row its table requires.
 CREATE FUNCTION require_mass_spectrometers_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -244,11 +261,13 @@ END;
 $$;
 ALTER FUNCTION require_mass_spectrometers_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_mass_spectrometers_row() FROM PUBLIC;
-REVOKE ALL ON mass_spectrometers FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON mass_spectrometers FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON mass_spectrometers TO aps_writer;
+-- Requires the `mass_spectrometers` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER mass_spectrometers_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'mass_spectrometers')
     EXECUTE FUNCTION require_mass_spectrometers_row();
+-- Keeps a asset from losing its `mass_spectrometers` row.
 CREATE CONSTRAINT TRIGGER mass_spectrometers_kept AFTER DELETE ON mass_spectrometers
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_mass_spectrometers_row();
 
@@ -318,17 +337,24 @@ CREATE POLICY mass_spectrometers_blocked_insert ON mass_spectrometers AS RESTRIC
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER mass_spectrometer_models_audit AFTER INSERT OR DELETE ON mass_spectrometer_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `mass_spectrometer_models` row in connetto's `audit_events`.
 CREATE TRIGGER mass_spectrometer_models_update_audit AFTER UPDATE ON mass_spectrometer_models
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `commercial_mass_spectrometer_models` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_mass_spectrometer_models_audit AFTER INSERT OR DELETE ON commercial_mass_spectrometer_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `commercial_mass_spectrometer_models` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_mass_spectrometer_models_update_audit AFTER UPDATE ON commercial_mass_spectrometer_models
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `commercial_mass_spectrometer_lots` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_mass_spectrometer_lots_audit AFTER INSERT OR DELETE ON commercial_mass_spectrometer_lots
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `commercial_mass_spectrometer_lots` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_mass_spectrometer_lots_update_audit AFTER UPDATE ON commercial_mass_spectrometer_lots
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `mass_spectrometers` row in connetto's `audit_events`.
 CREATE TRIGGER mass_spectrometers_audit AFTER INSERT OR DELETE ON mass_spectrometers
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `mass_spectrometers` row in connetto's `audit_events`.
 CREATE TRIGGER mass_spectrometers_update_audit AFTER UPDATE ON mass_spectrometers
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();

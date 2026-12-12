@@ -37,10 +37,11 @@ CREATE TABLE brands (
     UNIQUE (namespace_id, id, archived),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, kind, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `table_name_id` and the foreign key check from `table_names`.
 CREATE INDEX ON brands (table_name_id);
 INSERT INTO table_names (id) VALUES ('brands');
 
-REVOKE ALL ON brands FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON brands FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT, INSERT, UPDATE (name) ON brands TO authenticated, bot_installation, delegated;
 ALTER TABLE brands ENABLE ROW LEVEL SECURITY;
 ALTER TABLE brands FORCE ROW LEVEL SECURITY;
@@ -69,5 +70,6 @@ CREATE POLICY brands_blocked_update ON brands AS RESTRICTIVE FOR UPDATE TO authe
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER brands_audit AFTER INSERT OR DELETE ON brands
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `brands` row in connetto's `audit_events`.
 CREATE TRIGGER brands_update_audit AFTER UPDATE ON brands
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();

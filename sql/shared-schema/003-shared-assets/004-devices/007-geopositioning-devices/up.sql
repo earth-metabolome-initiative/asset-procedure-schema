@@ -34,9 +34,11 @@ INSERT INTO table_names (id) VALUES ('geopositioning_device_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'geopositioning_device_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
     UNION SELECT 'geopositioning_device_models', 'geopositioning_device_models';
+-- Rejects a `geopositioning_device_models` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER geopositioning_device_models_path AFTER INSERT ON geopositioning_device_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `geopositioning_device_models` row its table requires.
 CREATE FUNCTION require_geopositioning_device_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -56,11 +58,13 @@ END;
 $$;
 ALTER FUNCTION require_geopositioning_device_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_geopositioning_device_models_row() FROM PUBLIC;
-REVOKE ALL ON geopositioning_device_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON geopositioning_device_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON geopositioning_device_models TO aps_writer;
+-- Requires the `geopositioning_device_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER geopositioning_device_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'geopositioning_device_models')
     EXECUTE FUNCTION require_geopositioning_device_models_row();
+-- Keeps a model from losing its `geopositioning_device_models` row.
 CREATE CONSTRAINT TRIGGER geopositioning_device_models_kept AFTER DELETE ON geopositioning_device_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_geopositioning_device_models_row();
 
@@ -91,14 +95,17 @@ CREATE TABLE commercial_geopositioning_device_models (
     FOREIGN KEY (geopositioning_device_model_namespace_id, geopositioning_device_model_id, geopositioning_device_model_archived) REFERENCES geopositioning_device_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `geopositioning_device_model_id` and the foreign key check from `geopositioning_device_models`.
 CREATE INDEX ON commercial_geopositioning_device_models (geopositioning_device_model_namespace_id, geopositioning_device_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_geopositioning_device_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'commercial_geopositioning_device_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('geopositioning_device_models', 'commercial_products')
     UNION SELECT 'commercial_geopositioning_device_models', 'commercial_geopositioning_device_models';
+-- Rejects a `commercial_geopositioning_device_models` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER commercial_geopositioning_device_models_path AFTER INSERT ON commercial_geopositioning_device_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `commercial_geopositioning_device_models` row its table requires.
 CREATE FUNCTION require_commercial_geopositioning_device_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -118,11 +125,13 @@ END;
 $$;
 ALTER FUNCTION require_commercial_geopositioning_device_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_geopositioning_device_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_geopositioning_device_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_geopositioning_device_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON commercial_geopositioning_device_models TO aps_writer;
+-- Requires the `commercial_geopositioning_device_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_geopositioning_device_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_geopositioning_device_models')
     EXECUTE FUNCTION require_commercial_geopositioning_device_models_row();
+-- Keeps a model from losing its `commercial_geopositioning_device_models` row.
 CREATE CONSTRAINT TRIGGER commercial_geopositioning_device_models_kept AFTER DELETE ON commercial_geopositioning_device_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_geopositioning_device_models_row();
 
@@ -153,6 +162,7 @@ CREATE TABLE commercial_geopositioning_device_lots (
     FOREIGN KEY (commercial_geopositioning_device_model_namespace_id, commercial_geopositioning_device_model_id, commercial_geopositioning_device_model_archived) REFERENCES commercial_geopositioning_device_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `commercial_geopositioning_device_model_id` and the foreign key check from `commercial_geopositioning_device_models`.
 CREATE INDEX ON commercial_geopositioning_device_lots (commercial_geopositioning_device_model_namespace_id, commercial_geopositioning_device_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_geopositioning_device_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -160,9 +170,11 @@ INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_
     UNION SELECT 'commercial_geopositioning_device_lots', 'commercial_geopositioning_device_lots';
 INSERT INTO table_name_admitted_parents (table_name_id, parent_table_name_id)
     VALUES ('commercial_geopositioning_device_lots', 'commercial_geopositioning_device_models');
+-- Rejects a `commercial_geopositioning_device_lots` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER commercial_geopositioning_device_lots_path AFTER INSERT ON commercial_geopositioning_device_lots
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `commercial_geopositioning_device_lots` row its table requires.
 CREATE FUNCTION require_commercial_geopositioning_device_lots_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -182,11 +194,13 @@ END;
 $$;
 ALTER FUNCTION require_commercial_geopositioning_device_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_geopositioning_device_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_geopositioning_device_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_geopositioning_device_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON commercial_geopositioning_device_lots TO aps_writer;
+-- Requires the `commercial_geopositioning_device_lots` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_geopositioning_device_lots_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_geopositioning_device_lots')
     EXECUTE FUNCTION require_commercial_geopositioning_device_lots_row();
+-- Keeps a model from losing its `commercial_geopositioning_device_lots` row.
 CREATE CONSTRAINT TRIGGER commercial_geopositioning_device_lots_kept AFTER DELETE ON commercial_geopositioning_device_lots
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_geopositioning_device_lots_row();
 
@@ -215,6 +229,7 @@ CREATE TABLE geopositioning_devices (
     FOREIGN KEY (commercial_geopositioning_device_lot_namespace_id, commercial_geopositioning_device_lot_id, commercial_geopositioning_device_lot_archived) REFERENCES commercial_geopositioning_device_lots (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `commercial_geopositioning_device_lot_id` and the foreign key check from `commercial_geopositioning_device_lots`.
 CREATE INDEX ON geopositioning_devices (commercial_geopositioning_device_lot_namespace_id, commercial_geopositioning_device_lot_id);
 INSERT INTO table_names (id) VALUES ('geopositioning_devices');
 UPDATE table_names SET instance_table_name_id = 'geopositioning_devices'
@@ -222,9 +237,11 @@ UPDATE table_names SET instance_table_name_id = 'geopositioning_devices'
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'geopositioning_devices'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
     UNION SELECT 'geopositioning_devices', 'geopositioning_devices';
+-- Rejects a `geopositioning_devices` row that is not on the path of its asset's `table_name_id`.
 CREATE TRIGGER geopositioning_devices_path AFTER INSERT ON geopositioning_devices
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
 
+-- Rejects at commit a asset without the `geopositioning_devices` row its table requires.
 CREATE FUNCTION require_geopositioning_devices_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -244,11 +261,13 @@ END;
 $$;
 ALTER FUNCTION require_geopositioning_devices_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_geopositioning_devices_row() FROM PUBLIC;
-REVOKE ALL ON geopositioning_devices FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON geopositioning_devices FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON geopositioning_devices TO aps_writer;
+-- Requires the `geopositioning_devices` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER geopositioning_devices_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'geopositioning_devices')
     EXECUTE FUNCTION require_geopositioning_devices_row();
+-- Keeps a asset from losing its `geopositioning_devices` row.
 CREATE CONSTRAINT TRIGGER geopositioning_devices_kept AFTER DELETE ON geopositioning_devices
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_geopositioning_devices_row();
 
@@ -318,17 +337,24 @@ CREATE POLICY geopositioning_devices_blocked_insert ON geopositioning_devices AS
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER geopositioning_device_models_audit AFTER INSERT OR DELETE ON geopositioning_device_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `geopositioning_device_models` row in connetto's `audit_events`.
 CREATE TRIGGER geopositioning_device_models_update_audit AFTER UPDATE ON geopositioning_device_models
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `commercial_geopositioning_device_models` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_geopositioning_device_models_audit AFTER INSERT OR DELETE ON commercial_geopositioning_device_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `commercial_geopositioning_device_models` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_geopositioning_device_models_update_audit AFTER UPDATE ON commercial_geopositioning_device_models
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `commercial_geopositioning_device_lots` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_geopositioning_device_lots_audit AFTER INSERT OR DELETE ON commercial_geopositioning_device_lots
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `commercial_geopositioning_device_lots` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_geopositioning_device_lots_update_audit AFTER UPDATE ON commercial_geopositioning_device_lots
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `geopositioning_devices` row in connetto's `audit_events`.
 CREATE TRIGGER geopositioning_devices_audit AFTER INSERT OR DELETE ON geopositioning_devices
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `geopositioning_devices` row in connetto's `audit_events`.
 CREATE TRIGGER geopositioning_devices_update_audit AFTER UPDATE ON geopositioning_devices
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();

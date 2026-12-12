@@ -33,14 +33,17 @@ CREATE TABLE commercial_products (
     FOREIGN KEY (brand_namespace_id, brand_id, brand_archived) REFERENCES brands (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `brand_id` and the foreign key check from `brands`.
 CREATE INDEX ON commercial_products (brand_namespace_id, brand_id);
 INSERT INTO table_names (id) VALUES ('commercial_products');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'commercial_products'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('asset_models')
     UNION SELECT 'commercial_products', 'commercial_products';
+-- Rejects a `commercial_products` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER commercial_products_path AFTER INSERT ON commercial_products
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `commercial_products` row its table requires.
 CREATE FUNCTION require_commercial_products_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -60,11 +63,13 @@ END;
 $$;
 ALTER FUNCTION require_commercial_products_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_products_row() FROM PUBLIC;
-REVOKE ALL ON commercial_products FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_products FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON commercial_products TO aps_writer;
+-- Requires the `commercial_products` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_products_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_products')
     EXECUTE FUNCTION require_commercial_products_row();
+-- Keeps a model from losing its `commercial_products` row.
 CREATE CONSTRAINT TRIGGER commercial_products_kept AFTER DELETE ON commercial_products
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_products_row();
 
@@ -103,6 +108,7 @@ CREATE TABLE commercial_product_lots (
     FOREIGN KEY (product_model_namespace_id, product_model_id, product_model_archived) REFERENCES commercial_products (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, kind, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `product_model_id` and the foreign key check from `commercial_products`.
 CREATE INDEX ON commercial_product_lots (product_model_namespace_id, product_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_product_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -110,9 +116,11 @@ INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_
     UNION SELECT 'commercial_product_lots', 'commercial_product_lots';
 INSERT INTO table_name_admitted_parents (table_name_id, parent_table_name_id)
     VALUES ('commercial_product_lots', 'commercial_products');
+-- Rejects a `commercial_product_lots` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER commercial_product_lots_path AFTER INSERT ON commercial_product_lots
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `commercial_product_lots` row its table requires.
 CREATE FUNCTION require_commercial_product_lots_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -132,11 +140,13 @@ END;
 $$;
 ALTER FUNCTION require_commercial_product_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_product_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_product_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_product_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON commercial_product_lots TO aps_writer;
+-- Requires the `commercial_product_lots` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_product_lots_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_product_lots')
     EXECUTE FUNCTION require_commercial_product_lots_row();
+-- Keeps a model from losing its `commercial_product_lots` row.
 CREATE CONSTRAINT TRIGGER commercial_product_lots_kept AFTER DELETE ON commercial_product_lots
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_product_lots_row();
 
@@ -195,13 +205,17 @@ CREATE POLICY commercial_product_lots_blocked_update ON commercial_product_lots 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER commercial_products_audit AFTER INSERT OR DELETE ON commercial_products
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `commercial_products` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_products_update_audit AFTER UPDATE ON commercial_products
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `commercial_product_lots` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_product_lots_audit AFTER INSERT OR DELETE ON commercial_product_lots
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `commercial_product_lots` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_product_lots_update_audit AFTER UPDATE ON commercial_product_lots
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 
+-- Clears the archive flag a product copied from its previous brand.
 CREATE FUNCTION reset_brand_archived() RETURNS TRIGGER
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
@@ -211,5 +225,6 @@ END;
 $$;
 ALTER FUNCTION reset_brand_archived() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION reset_brand_archived() FROM PUBLIC;
+-- Lets a product that names another brand start from that brand's state.
 CREATE TRIGGER commercial_products_brand_archive_reset BEFORE UPDATE OF brand_namespace_id, brand_id ON commercial_products
     FOR EACH ROW WHEN (OLD.brand_namespace_id IS DISTINCT FROM NEW.brand_namespace_id OR OLD.brand_id IS DISTINCT FROM NEW.brand_id) EXECUTE FUNCTION reset_brand_archived();

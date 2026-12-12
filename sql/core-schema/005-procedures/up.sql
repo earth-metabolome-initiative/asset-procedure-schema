@@ -56,7 +56,9 @@ CREATE TABLE procedures (
     ended_at TIMESTAMPTZ CHECK (ended_at <= now() + interval '5 minutes'),
     -- connetto user who performed the procedure.
     performed_by_id UUID REFERENCES users (id),
+    -- Namespace of `performed_by_installation_id`.
     performed_by_installation_namespace_id UUID,
+    -- connetto app installation that performed the procedure.
     performed_by_installation_id UUID,
     FOREIGN KEY (organization_namespace_id, organization_id, performed_by_installation_namespace_id, performed_by_installation_id)
         REFERENCES app_installations (organization_namespace_id, organization_id, namespace_id, id),
@@ -114,13 +116,21 @@ CREATE TABLE procedures (
     CHECK ((parent_template_namespace_id IS NULL) = (parent_template_id IS NULL)),
     CHECK ((step_namespace_id IS NULL) = (step_id IS NULL))
 );
+-- Supports lookups by `procedure_template_id` and the foreign key check from `procedure_templates`.
 CREATE INDEX ON procedures (procedure_template_namespace_id, procedure_template_id);
+-- Supports lookups by `parent_procedure_id` and `project_id`, and the foreign key check from `procedures`.
 CREATE INDEX ON procedures (parent_procedure_namespace_id, parent_procedure_id, project_namespace_id, project_id);
+-- Supports lookups by `root_procedure_id`.
 CREATE INDEX ON procedures (root_procedure_namespace_id, root_procedure_id);
+-- Supports lookups by `performed_by_id` and the foreign key check from `users`.
 CREATE INDEX ON procedures (performed_by_id);
+-- Supports lookups by `performed_by_installation_id` and the foreign key check from `app_installations`.
 CREATE INDEX ON procedures (performed_by_installation_namespace_id, performed_by_installation_id);
+-- Supports lookups by `status_id` and the foreign key check from `procedure_statuses`.
 CREATE INDEX ON procedures (status_id);
+-- Supports lookups by `step_id`, `parent_template_id` and `procedure_template_id`, and the foreign key check from `procedure_template_step_alternatives`.
 CREATE INDEX ON procedures (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, procedure_template_namespace_id, procedure_template_id);
+-- Supports lookups by `table_name_id` and the foreign key check from `table_names`.
 CREATE INDEX ON procedures (table_name_id);
 INSERT INTO table_names (id) VALUES ('procedures');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id) VALUES ('procedures', 'procedures');
@@ -213,9 +223,13 @@ CREATE TABLE procedure_assets (
     CHECK ((parent_procedure_asset_namespace_id IS NULL) = (parent_procedure_asset_id IS NULL)),
     CHECK ((parent_procedure_namespace_id IS NULL) = (parent_procedure_id IS NULL))
 );
+-- Supports lookups by `asset_id` and the foreign key check from `assets`.
 CREATE INDEX ON procedure_assets (asset_namespace_id, asset_id);
+-- Supports lookups by `slot_id` and the foreign key check from `procedure_template_slots`.
 CREATE INDEX ON procedure_assets (slot_namespace_id, slot_id);
+-- Supports lookups by `parent_procedure_asset_id` and the foreign key check from `procedure_assets`.
 CREATE INDEX ON procedure_assets (parent_procedure_asset_namespace_id, parent_procedure_asset_id);
+-- Supports lookups by `asset_model_id` and `slot_asset_model_id`, and the foreign key check from `asset_model_ancestors`.
 CREATE INDEX ON procedure_assets (asset_model_namespace_id, asset_model_id, slot_asset_model_namespace_id, slot_asset_model_id);
 INSERT INTO table_names (id) VALUES ('procedure_assets');
 
@@ -276,6 +290,7 @@ CREATE TABLE procedure_parameter_values (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (organization_namespace_id, organization_id, procedure_namespace_id, procedure_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `parameter_id` and the foreign key check from `procedure_template_parameters`.
 CREATE INDEX ON procedure_parameter_values (parameter_namespace_id, parameter_id);
 INSERT INTO table_names (id) VALUES ('procedure_parameter_values');
 
@@ -350,14 +365,23 @@ CREATE TABLE procedure_asset_outcomes (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (organization_namespace_id, organization_id, parent_procedure_namespace_id, parent_procedure_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `parent_procedure_id`, `parent_template_id` and `organization_id`, and the cascade from `procedures`.
 CREATE INDEX ON procedure_asset_outcomes (parent_procedure_namespace_id, parent_procedure_id, parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id);
+-- Supports lookups by `step_id`, `parent_template_id` and `organization_id`, and the foreign key check from `procedure_template_steps`.
 CREATE INDEX ON procedure_asset_outcomes (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id);
+-- Supports lookups by `flowing_binding_id`, `parent_procedure_id` and `organization_id`, and the foreign key check from `procedure_assets`.
 CREATE INDEX ON procedure_asset_outcomes (flowing_binding_namespace_id, flowing_binding_id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id);
+-- Supports lookups by `run_id`, `parent_procedure_id` and `organization_id`, and the foreign key check from `procedures`.
 CREATE INDEX ON procedure_asset_outcomes (run_namespace_id, run_id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id);
+-- Supports lookups by `organization_id` and `decided_by_installation_id`, and the foreign key check from `app_installations`.
 CREATE INDEX ON procedure_asset_outcomes (organization_namespace_id, organization_id, decided_by_installation_namespace_id, decided_by_installation_id);
+-- Supports lookups by `organization_id`, `parent_procedure_id` and `archived`, and the foreign key check from `resources`.
 CREATE INDEX ON procedure_asset_outcomes (organization_namespace_id, organization_id, parent_procedure_namespace_id, parent_procedure_id, archived);
+-- Supports lookups by `decided_by_id` and the foreign key check from `users`.
 CREATE INDEX ON procedure_asset_outcomes (decided_by_id);
+-- Supports lookups by `outcome_id` and the foreign key check from `asset_outcome_kinds`.
 CREATE INDEX ON procedure_asset_outcomes (outcome_id);
+-- Supports lookups by `proposed_outcome_id` and the foreign key check from `asset_outcome_kinds`.
 CREATE INDEX ON procedure_asset_outcomes (proposed_outcome_id);
 INSERT INTO table_names (id) VALUES ('procedure_asset_outcomes');
 
@@ -406,7 +430,9 @@ CREATE TABLE procedure_asset_outcome_inputs (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (organization_namespace_id, organization_id, parent_procedure_namespace_id, parent_procedure_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `variable_id`, `step_id` and `value_kind_id`, and the foreign key check from `procedure_template_decision_variables`.
 CREATE INDEX ON procedure_asset_outcome_inputs (variable_namespace_id, variable_id, step_namespace_id, step_id, value_kind_id);
+-- Supports lookups by `organization_id`, `parent_procedure_id` and `archived`, and the foreign key check from `resources`.
 CREATE INDEX ON procedure_asset_outcome_inputs (organization_namespace_id, organization_id, parent_procedure_namespace_id, parent_procedure_id, archived);
 INSERT INTO table_names (id) VALUES ('procedure_asset_outcome_inputs');
 
@@ -470,12 +496,19 @@ CREATE TABLE procedure_asset_choices (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (organization_namespace_id, organization_id, run_namespace_id, run_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `run_id`, `chosen_template_id` and `organization_id`, and the cascade from `procedures`.
 CREATE INDEX ON procedure_asset_choices (run_namespace_id, run_id, chosen_template_namespace_id, chosen_template_id, organization_namespace_id, organization_id);
+-- Supports lookups by `run_id`, `parent_procedure_id` and `organization_id`, and the cascade from `procedures`.
 CREATE INDEX ON procedure_asset_choices (run_namespace_id, run_id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id);
+-- Supports lookups by `parent_procedure_id`, `parent_template_id` and `organization_id`, and the cascade from `procedures`.
 CREATE INDEX ON procedure_asset_choices (parent_procedure_namespace_id, parent_procedure_id, parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id);
+-- Supports lookups by `step_id`, `parent_template_id`, `chosen_template_id` and `organization_id`, and the foreign key check from `procedure_template_step_alternatives`.
 CREATE INDEX ON procedure_asset_choices (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, chosen_template_namespace_id, chosen_template_id, organization_namespace_id, organization_id);
+-- Supports lookups by `step_id`, `parent_template_id`, `proposed_template_id` and `organization_id`, and the foreign key check from `procedure_template_step_alternatives`.
 CREATE INDEX ON procedure_asset_choices (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, proposed_template_namespace_id, proposed_template_id, organization_namespace_id, organization_id);
+-- Supports lookups by `flowing_binding_id`, `parent_procedure_id` and `organization_id`, and the foreign key check from `procedure_assets`.
 CREATE INDEX ON procedure_asset_choices (flowing_binding_namespace_id, flowing_binding_id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id);
+-- Supports lookups by `organization_id`, `run_id` and `archived`, and the foreign key check from `resources`.
 CREATE INDEX ON procedure_asset_choices (organization_namespace_id, organization_id, run_namespace_id, run_id, archived);
 INSERT INTO table_names (id) VALUES ('procedure_asset_choices');
 
@@ -522,8 +555,11 @@ CREATE TABLE procedure_asset_choice_inputs (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (organization_namespace_id, organization_id, run_namespace_id, run_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
+-- Supports lookups by `run_id`, `flowing_binding_id`, `step_id` and `organization_id`, and the cascade from `procedure_asset_choices`.
 CREATE INDEX ON procedure_asset_choice_inputs (run_namespace_id, run_id, flowing_binding_namespace_id, flowing_binding_id, step_namespace_id, step_id, organization_namespace_id, organization_id);
+-- Supports lookups by `variable_id`, `step_id` and `value_kind_id`, and the foreign key check from `procedure_template_decision_variables`.
 CREATE INDEX ON procedure_asset_choice_inputs (variable_namespace_id, variable_id, step_namespace_id, step_id, value_kind_id);
+-- Supports lookups by `organization_id`, `run_id` and `archived`, and the foreign key check from `resources`.
 CREATE INDEX ON procedure_asset_choice_inputs (organization_namespace_id, organization_id, run_namespace_id, run_id, archived);
 INSERT INTO table_names (id) VALUES ('procedure_asset_choice_inputs');
 
@@ -537,14 +573,14 @@ BEGIN
         FOR NO KEY UPDATE;
 END;
 $$;
-REVOKE ALL ON procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT, UPDATE (id, status_id, ended_at) ON procedures TO aps_writer;
-REVOKE ALL ON procedure_assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON procedure_parameter_values FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON procedure_asset_outcomes FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON procedure_asset_outcome_inputs FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON procedure_asset_choices FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON procedure_asset_choice_inputs FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON procedure_assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON procedure_parameter_values FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON procedure_asset_outcomes FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON procedure_asset_outcome_inputs FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON procedure_asset_choices FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON procedure_asset_choice_inputs FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT ON procedure_assets, procedure_parameter_values, procedure_asset_outcomes, procedure_asset_outcome_inputs, procedure_asset_choices,
     procedure_asset_choice_inputs, memberships TO aps_writer;
 ALTER FUNCTION lock_procedure(UUID, UUID, UUID, UUID) OWNER TO aps_writer;
@@ -877,6 +913,11 @@ $$;
 ALTER FUNCTION require_caller_performer() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_caller_performer() FROM PUBLIC;
 
+-- Guards the life of a procedure. It is inserted planned or in progress on its
+-- template's instance table and under an open parent, starts once its parent
+-- runs and its step is ready, completes with its slots, required parameters,
+-- required steps and bindings fulfilled, and once closed changes only its
+-- note.
 CREATE FUNCTION guard_procedure() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     parent_status TEXT;
@@ -1080,8 +1121,10 @@ END;
 $$;
 ALTER FUNCTION guard_procedure() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION guard_procedure() FROM PUBLIC;
+-- Rejects a procedure or status change its template, parent, steps or bindings do not allow.
 CREATE TRIGGER procedures_guard AFTER INSERT OR UPDATE OF namespace_id, id, table_name_id, procedure_template_namespace_id, procedure_template_id, status_id, parent_procedure_namespace_id, parent_procedure_id, parent_template_namespace_id, parent_template_id, step_namespace_id, step_id, root_procedure_namespace_id, root_procedure_id, iteration, planned_for, started_at, ended_at, performed_by_id, performed_by_installation_namespace_id, performed_by_installation_id, note OR DELETE ON procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure();
+-- Rejects a performer other than the caller when a procedure names a performer or starts, completes or fails.
 CREATE TRIGGER procedures_performer BEFORE UPDATE OF performed_by_id, performed_by_installation_namespace_id, performed_by_installation_id, status_id ON procedures
     FOR EACH ROW WHEN (((NEW.performed_by_id, NEW.performed_by_installation_namespace_id, NEW.performed_by_installation_id)
             IS DISTINCT FROM (OLD.performed_by_id, OLD.performed_by_installation_namespace_id, OLD.performed_by_installation_id)
@@ -1103,6 +1146,7 @@ $$;
 GRANT UPDATE (status_id) ON procedure_assets, procedure_parameter_values TO aps_writer;
 ALTER FUNCTION copy_procedure_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_procedure_status() FROM PUBLIC;
+-- Copies a changed procedure status into its bindings and parameter values.
 CREATE TRIGGER procedures_status_copy AFTER UPDATE OF status_id ON procedures
     FOR EACH ROW WHEN (OLD.status_id IS DISTINCT FROM NEW.status_id) EXECUTE FUNCTION copy_procedure_status();
 
@@ -1192,6 +1236,7 @@ END;
 $$;
 ALTER FUNCTION check_procedure_times() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION check_procedure_times() FROM PUBLIC;
+-- Checks at commit the times of a written procedure against its parent, children and sibling runs.
 CREATE CONSTRAINT TRIGGER procedures_times AFTER INSERT OR UPDATE OF started_at, ended_at ON procedures
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_procedure_times();
 
@@ -1314,8 +1359,10 @@ END;
 $$;
 ALTER FUNCTION guard_procedure_asset() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION guard_procedure_asset() FROM PUBLIC;
+-- Rejects a binding added or removed where its procedure, slot or parent binding does not allow it.
 CREATE TRIGGER procedure_assets_guard AFTER INSERT OR DELETE ON procedure_assets
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_asset();
+-- Rejects a changed binding its procedure, slot or parent binding does not allow.
 CREATE TRIGGER procedure_assets_guard_update AFTER UPDATE OF namespace_id, id, procedure_namespace_id, procedure_id, procedure_template_namespace_id, procedure_template_id, status_id, slot_namespace_id, slot_id, slot_asset_model_namespace_id, slot_asset_model_id, slot_role_id, asset_model_namespace_id, asset_model_id, asset_namespace_id, asset_id, parent_procedure_asset_namespace_id, parent_procedure_asset_id, parent_procedure_namespace_id, parent_procedure_id ON procedure_assets
     FOR EACH ROW WHEN ((OLD.namespace_id, OLD.id) IS DISTINCT FROM (NEW.namespace_id, NEW.id)
         OR (OLD.procedure_namespace_id, OLD.procedure_id) IS DISTINCT FROM (NEW.procedure_namespace_id, NEW.procedure_id)
@@ -1388,11 +1435,14 @@ CREATE TABLE asset_uses (
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (asset_namespace_id, asset_id) REFERENCES assets (namespace_id, id)
 );
+-- Supports lookups by `asset_id` and the foreign key check from `assets`.
 CREATE INDEX ON asset_uses (asset_namespace_id, asset_id);
+-- Supports lookups by `procedure_id`.
 CREATE INDEX ON asset_uses (procedure_namespace_id, procedure_id);
+-- Supports lookups by `status_id`.
 CREATE INDEX ON asset_uses (status_id);
 INSERT INTO table_names (id) VALUES ('asset_uses');
-REVOKE ALL ON asset_uses FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON asset_uses FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT, INSERT, UPDATE, DELETE ON asset_uses TO aps_writer;
 
 -- Lists the assets whose ledgers the caller reads, which are the assets the
@@ -1435,7 +1485,7 @@ CREATE TABLE asset_lifecycle_facts (
     FOREIGN KEY (asset_namespace_id, asset_id) REFERENCES assets (namespace_id, id) ON DELETE CASCADE
 );
 INSERT INTO table_names (id) VALUES ('asset_lifecycle_facts');
-REVOKE ALL ON asset_lifecycle_facts FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON asset_lifecycle_facts FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
 GRANT SELECT, INSERT, DELETE ON asset_lifecycle_facts TO aps_writer;
 GRANT SELECT ON asset_lifecycle_facts TO authenticated, bot_installation, delegated;
 ALTER TABLE asset_lifecycle_facts ENABLE ROW LEVEL SECURITY;
@@ -1443,6 +1493,7 @@ ALTER TABLE asset_lifecycle_facts FORCE ROW LEVEL SECURITY;
 CREATE POLICY asset_lifecycle_facts_select ON asset_lifecycle_facts FOR SELECT TO authenticated, bot_installation, delegated
     USING ((asset_namespace_id, asset_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
 
+-- Keeps `asset_lifecycle_facts` equal to what the top-level bindings of procedures neither aborted nor skipped produce and consume, after locking each asset written.
 CREATE FUNCTION record_asset_lifecycle_facts() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -1480,8 +1531,10 @@ END;
 $$;
 ALTER FUNCTION record_asset_lifecycle_facts() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION record_asset_lifecycle_facts() FROM PUBLIC;
+-- Records the production and consumption a new binding declares and removes those of a deleted one.
 CREATE TRIGGER procedure_assets_lifecycle AFTER INSERT OR DELETE ON procedure_assets
     FOR EACH ROW EXECUTE FUNCTION record_asset_lifecycle_facts();
+-- Rewrites the production and consumption of a binding whose role, status, asset or parent changed.
 CREATE TRIGGER procedure_assets_lifecycle_update
     AFTER UPDATE OF slot_role_id, status_id, asset_namespace_id, asset_id, parent_procedure_asset_namespace_id, parent_procedure_asset_id ON procedure_assets
     FOR EACH ROW WHEN (OLD.slot_role_id IS DISTINCT FROM NEW.slot_role_id OR OLD.status_id IS DISTINCT FROM NEW.status_id
@@ -1525,8 +1578,10 @@ END;
 $$;
 ALTER FUNCTION record_asset_use() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION record_asset_use() FROM PUBLIC;
+-- Records the use of a new binding.
 CREATE TRIGGER procedure_assets_use AFTER INSERT ON procedure_assets
     FOR EACH ROW EXECUTE FUNCTION record_asset_use();
+-- Rewrites the use of a binding whose asset changed.
 CREATE TRIGGER procedure_assets_use_update AFTER UPDATE OF asset_namespace_id, asset_id ON procedure_assets
     FOR EACH ROW WHEN ((OLD.asset_namespace_id, OLD.asset_id) IS DISTINCT FROM (NEW.asset_namespace_id, NEW.asset_id)) EXECUTE FUNCTION record_asset_use();
 
@@ -1540,6 +1595,7 @@ END;
 $$;
 ALTER FUNCTION copy_procedure_use_times() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_procedure_use_times() FROM PUBLIC;
+-- Copies a procedure's changed status and times into the uses of its bindings.
 CREATE TRIGGER procedures_use_times AFTER UPDATE OF status_id, started_at, ended_at ON procedures
     FOR EACH ROW WHEN (OLD.status_id IS DISTINCT FROM NEW.status_id OR OLD.started_at IS DISTINCT FROM NEW.started_at
         OR OLD.ended_at IS DISTINCT FROM NEW.ended_at)
@@ -1576,6 +1632,7 @@ $$;
 ALTER FUNCTION require_asset_lifetime(UUID, UUID) OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_asset_lifetime(UUID, UUID) FROM PUBLIC;
 
+-- Rechecks at commit the life of the asset a written use names, after locking it.
 CREATE FUNCTION check_asset_use_lifetime() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     PERFORM public.lock_ledger_asset(NEW.asset_namespace_id, NEW.asset_id);
@@ -1585,6 +1642,7 @@ END;
 $$;
 ALTER FUNCTION check_asset_use_lifetime() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION check_asset_use_lifetime() FROM PUBLIC;
+-- Rejects at commit a written use that falls outside the life of its asset.
 CREATE CONSTRAINT TRIGGER asset_uses_lifetime AFTER INSERT OR UPDATE ON asset_uses
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_asset_use_lifetime();
 
@@ -1675,8 +1733,10 @@ END;
 $$;
 ALTER FUNCTION guard_procedure_parameter_value() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION guard_procedure_parameter_value() FROM PUBLIC;
+-- Rejects a parameter value added or removed where its procedure or parameter does not allow it.
 CREATE TRIGGER procedure_parameter_values_guard AFTER INSERT OR DELETE ON procedure_parameter_values
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_parameter_value();
+-- Rejects a changed parameter value its procedure or parameter does not allow.
 CREATE TRIGGER procedure_parameter_values_guard_update AFTER UPDATE OF procedure_namespace_id, procedure_id, parameter_namespace_id, parameter_id, procedure_template_namespace_id, procedure_template_id, status_id, value_kind_id, number_value, text_value, boolean_value, deviation_reason ON procedure_parameter_values
     FOR EACH ROW WHEN ((OLD.procedure_namespace_id, OLD.procedure_id) IS DISTINCT FROM (NEW.procedure_namespace_id, NEW.procedure_id)
         OR (OLD.parameter_namespace_id, OLD.parameter_id) IS DISTINCT FROM (NEW.parameter_namespace_id, NEW.parameter_id)
@@ -2071,6 +2131,7 @@ BEGIN
         SELECT 1 FROM public.procedure_assets child
         JOIN public.procedure_assets flowing ON (flowing.namespace_id, flowing.id, flowing.organization_namespace_id, flowing.organization_id) = (child.parent_procedure_asset_namespace_id, child.parent_procedure_asset_id, child.organization_namespace_id, child.organization_id)
         WHERE (child.procedure_namespace_id, child.procedure_id, child.organization_namespace_id, child.organization_id) = (NEW.run_namespace_id, NEW.run_id, NEW.organization_namespace_id, NEW.organization_id)
+          AND child.parent_procedure_asset_id IS NOT NULL
           AND (flowing.namespace_id, flowing.id) = (NEW.flowing_binding_namespace_id, NEW.flowing_binding_id)
           AND (flowing.slot_namespace_id, flowing.slot_id) = (choosing_step.flow_slot_namespace_id, choosing_step.flow_slot_id)
     ) THEN
@@ -2098,12 +2159,16 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedure_assets child
         JOIN public.procedures run ON (run.namespace_id, run.id, run.organization_namespace_id, run.organization_id) = (child.procedure_namespace_id, child.procedure_id, child.organization_namespace_id, child.organization_id)
-        JOIN public.procedure_template_steps step ON (step.namespace_id, step.id) = (run.step_namespace_id, run.step_id)
         JOIN public.procedure_assets flowing ON (flowing.namespace_id, flowing.id, flowing.organization_namespace_id, flowing.organization_id) = (child.parent_procedure_asset_namespace_id, child.parent_procedure_asset_id, child.organization_namespace_id, child.organization_id)
-            AND (flowing.slot_namespace_id, flowing.slot_id) = (step.flow_slot_namespace_id, step.flow_slot_id)
         WHERE (child.namespace_id, child.id, child.organization_namespace_id, child.organization_id) = (NEW.namespace_id, NEW.id, NEW.organization_namespace_id, NEW.organization_id) AND run.status_id <> 'skipped'
+          AND child.parent_procedure_asset_id IS NOT NULL
+          AND EXISTS (
+              SELECT 1 FROM public.procedure_template_steps step
+              WHERE (step.namespace_id, step.id) = (run.step_namespace_id, run.step_id)
+                AND (step.flow_slot_namespace_id, step.flow_slot_id) = (flowing.slot_namespace_id, flowing.slot_id)
+          )
           AND (SELECT count(*) FROM public.procedure_template_step_alternatives alternative
-              WHERE (alternative.step_namespace_id, alternative.step_id) = (step.namespace_id, step.id)) > 1
+              WHERE (alternative.step_namespace_id, alternative.step_id) = (run.step_namespace_id, run.step_id)) > 1
           AND NOT EXISTS (
               SELECT 1 FROM public.procedure_asset_choices choice
               WHERE (choice.run_namespace_id, choice.run_id, choice.organization_namespace_id, choice.organization_id) = (run.namespace_id, run.id, NEW.organization_namespace_id, NEW.organization_id)
@@ -2259,6 +2324,7 @@ CREATE POLICY procedures_blocked_update ON procedures AS RESTRICTIVE FOR UPDATE 
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
+-- Copies its procedure's status and parent template into a new binding.
 CREATE FUNCTION initialize_procedure_asset() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -2282,6 +2348,7 @@ END;
 $$;
 ALTER FUNCTION initialize_procedure_asset() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION initialize_procedure_asset() FROM PUBLIC;
+-- Gives a new binding the status and parent template of its procedure.
 CREATE TRIGGER procedure_assets_initialize BEFORE INSERT ON procedure_assets
     FOR EACH ROW EXECUTE FUNCTION initialize_procedure_asset();
 
@@ -2325,6 +2392,7 @@ CREATE POLICY procedure_assets_blocked ON procedure_assets AS RESTRICTIVE FOR AL
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
+-- Copies its procedure's status into a new `procedure_parameter_values` row.
 CREATE FUNCTION initialize_procedure_parameter_values_status() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -2343,6 +2411,7 @@ END;
 $$;
 ALTER FUNCTION initialize_procedure_parameter_values_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION initialize_procedure_parameter_values_status() FROM PUBLIC;
+-- Gives a new parameter value the status of its procedure.
 CREATE TRIGGER procedure_parameter_values_status_initialize BEFORE INSERT ON procedure_parameter_values
     FOR EACH ROW EXECUTE FUNCTION initialize_procedure_parameter_values_status();
 
@@ -2428,14 +2497,19 @@ CREATE POLICY asset_model_ancestors_select ON asset_model_ancestors FOR SELECT T
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER procedures_audit AFTER INSERT OR DELETE ON procedures
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `procedures` row in connetto's `audit_events`.
 CREATE TRIGGER procedures_update_audit AFTER UPDATE ON procedures
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `procedure_assets` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_assets_audit AFTER INSERT OR DELETE ON procedure_assets
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `procedure_assets` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_assets_update_audit AFTER UPDATE ON procedure_assets
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `procedure_parameter_values` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_parameter_values_audit AFTER INSERT OR DELETE ON procedure_parameter_values
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `procedure_parameter_values` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_parameter_values_update_audit AFTER UPDATE ON procedure_parameter_values
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 -- Records every new or deleted outcome in connetto's `audit_events`.
@@ -2463,6 +2537,7 @@ CREATE TRIGGER procedure_asset_choice_inputs_audit AFTER INSERT OR DELETE ON pro
 CREATE TRIGGER procedure_asset_choice_inputs_update_audit AFTER UPDATE ON procedure_asset_choice_inputs
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 
+-- Clears the archive flag a binding copied from its previous asset.
 CREATE FUNCTION reset_asset_archived() RETURNS TRIGGER
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
@@ -2472,7 +2547,9 @@ END;
 $$;
 ALTER FUNCTION reset_asset_archived() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION reset_asset_archived() FROM PUBLIC;
+-- Lets a binding that names another asset start from that asset's state.
 CREATE TRIGGER procedure_assets_asset_archive_reset BEFORE UPDATE OF asset_namespace_id, asset_id ON procedure_assets
     FOR EACH ROW WHEN ((OLD.asset_namespace_id, OLD.asset_id) IS DISTINCT FROM (NEW.asset_namespace_id, NEW.asset_id)) EXECUTE FUNCTION reset_asset_archived();
+-- Lets a binding that names another asset model start from that model's state.
 CREATE TRIGGER procedure_assets_asset_model_archive_reset BEFORE UPDATE OF asset_model_namespace_id, asset_model_id ON procedure_assets
     FOR EACH ROW WHEN ((OLD.asset_model_namespace_id, OLD.asset_model_id) IS DISTINCT FROM (NEW.asset_model_namespace_id, NEW.asset_model_id)) EXECUTE FUNCTION reset_asset_model_archived();
