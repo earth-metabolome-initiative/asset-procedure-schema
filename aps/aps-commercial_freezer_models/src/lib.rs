@@ -23,7 +23,7 @@ pub mod commercial_freezer_lots_model {
         aps_resources::asset_models,
         aps_physical_asset_models::physical_asset_models,
         aps_commercial_products::commercial_product_lots,
-        aps_procedures::freezer_models
+        aps_freezer_models::freezer_models
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
@@ -40,17 +40,8 @@ pub mod commercial_freezer_lots_model {
         foreign_key(
             (namespace_id, id),
             (
-                ::aps_procedures::freezer_models::namespace_id,
-                ::aps_procedures::freezer_models::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
-            (commercial_freezer_model_namespace_id, commercial_freezer_model_id),
-            (
-                ::aps_commercial_freezer_models::commercial_freezer_models::namespace_id,
-                ::aps_commercial_freezer_models::commercial_freezer_models::id
+                ::aps_freezer_models::freezer_models::namespace_id,
+                ::aps_freezer_models::freezer_models::id
             )
         )
     )]
@@ -59,12 +50,32 @@ pub mod commercial_freezer_lots_model {
             (
                 commercial_freezer_model_namespace_id,
                 commercial_freezer_model_id,
-                commercial_freezer_model_archived
+                parent_model_organization_namespace_id,
+                parent_model_organization_id
             ),
             (
                 ::aps_commercial_freezer_models::commercial_freezer_models::namespace_id,
                 ::aps_commercial_freezer_models::commercial_freezer_models::id,
-                ::aps_commercial_freezer_models::commercial_freezer_models::archived
+                ::aps_commercial_freezer_models::commercial_freezer_models::organization_namespace_id,
+                ::aps_commercial_freezer_models::commercial_freezer_models::organization_id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                commercial_freezer_model_namespace_id,
+                commercial_freezer_model_id,
+                commercial_freezer_model_archived,
+                parent_model_organization_namespace_id,
+                parent_model_organization_id
+            ),
+            (
+                ::aps_commercial_freezer_models::commercial_freezer_models::namespace_id,
+                ::aps_commercial_freezer_models::commercial_freezer_models::id,
+                ::aps_commercial_freezer_models::commercial_freezer_models::archived,
+                ::aps_commercial_freezer_models::commercial_freezer_models::organization_namespace_id,
+                ::aps_commercial_freezer_models::commercial_freezer_models::organization_id
             )
         )
     )]
@@ -84,13 +95,13 @@ pub mod commercial_freezer_lots_model {
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
         #[same_as(aps_commercial_products::commercial_product_lots::organization_namespace_id)]
-        #[same_as(aps_procedures::freezer_models::organization_namespace_id)]
+        #[same_as(aps_freezer_models::freezer_models::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing this resource.
         #[same_as(aps_commercial_products::commercial_product_lots::organization_id)]
-        #[same_as(aps_procedures::freezer_models::organization_id)]
+        #[same_as(aps_freezer_models::freezer_models::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
@@ -104,9 +115,22 @@ pub mod commercial_freezer_lots_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         commercial_freezer_model_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `parent_model_organization_id`.
+        #[same_as(
+            aps_commercial_products::commercial_product_lots::parent_model_organization_namespace_id
+        )]
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_model_organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// connetto organization owning the row named by
+        /// `commercial_freezer_model_id`.
+        #[same_as(aps_commercial_products::commercial_product_lots::parent_model_organization_id)]
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_model_organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::commercial_product_lots::archived)]
-        #[same_as(aps_procedures::freezer_models::archived)]
+        #[same_as(aps_freezer_models::freezer_models::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -118,7 +142,15 @@ pub mod commercial_freezer_lots_model {
     ::diesel_builders::prelude::unique_index!(
         commercial_freezer_lots::namespace_id,
         commercial_freezer_lots::id,
-        commercial_freezer_lots::archived
+        commercial_freezer_lots::organization_namespace_id,
+        commercial_freezer_lots::organization_id
+    );
+    ::diesel_builders::prelude::unique_index!(
+        commercial_freezer_lots::namespace_id,
+        commercial_freezer_lots::id,
+        commercial_freezer_lots::archived,
+        commercial_freezer_lots::organization_namespace_id,
+        commercial_freezer_lots::organization_id
     );
     impl ::diesel_builders::GetColumn<aps_resources::asset_models::namespace_id>
         for CommercialFreezerLot
@@ -157,7 +189,7 @@ pub mod commercial_freezer_lots_model {
             &self.id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_procedures::freezer_models::namespace_id>
+    impl ::diesel_builders::GetColumn<aps_freezer_models::freezer_models::namespace_id>
         for CommercialFreezerLot
     {
         fn get_column_ref(
@@ -167,7 +199,7 @@ pub mod commercial_freezer_lots_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_procedures::freezer_models::id> for CommercialFreezerLot {
+    impl ::diesel_builders::GetColumn<aps_freezer_models::freezer_models::id> for CommercialFreezerLot {
         fn get_column_ref(
             &self,
         ) -> &<commercial_freezer_lots::id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -216,20 +248,6 @@ pub mod commercial_freezer_lots_model {
         pub fn key(&self) -> CommercialFreezerLotKey {
             CommercialFreezerLotKey { namespace_id: self.namespace_id, id: self.id }
         }
-        /// Returns the key of the `commercial_freezer_models` row that foreign
-        /// key `commercial_freezer_lots (commercial_freezer_model_namespace_id,
-        /// commercial_freezer_model_id) REFERENCES commercial_freezer_models
-        /// (namespace_id, id)` references.
-        #[inline]
-        #[must_use]
-        pub fn commercial_freezer_model_key(
-            &self,
-        ) -> ::aps_commercial_freezer_models::CommercialFreezerModelKey {
-            ::aps_commercial_freezer_models::CommercialFreezerModelKey {
-                namespace_id: self.commercial_freezer_model_namespace_id,
-                id: self.commercial_freezer_model_id,
-            }
-        }
     }
     /// The primary key of a row of `commercial_freezer_lots`.
     #[derive(
@@ -273,8 +291,8 @@ pub mod commercial_freezer_lots_model {
             + ::diesel_builders::SetColumn<
                 ::aps_commercial_products::commercial_product_lots::namespace_id,
             > + ::diesel_builders::SetColumn<::aps_commercial_products::commercial_product_lots::id>
-            + ::diesel_builders::SetColumn<::aps_procedures::freezer_models::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_procedures::freezer_models::id>
+            + ::diesel_builders::SetColumn<::aps_freezer_models::freezer_models::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_freezer_models::freezer_models::id>
             + ::diesel_builders::SetColumn<
                 ::aps_physical_asset_models::physical_asset_models::namespace_id,
             > + ::diesel_builders::SetColumn<::aps_physical_asset_models::physical_asset_models::id>
@@ -302,9 +320,9 @@ pub mod commercial_freezer_lots_model {
                 ::aps_commercial_products::commercial_product_lots::id,
             >::set_column(self, key.id);
             ::diesel_builders::SetColumn::<
-                ::aps_procedures::freezer_models::namespace_id,
+                ::aps_freezer_models::freezer_models::namespace_id,
             >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<::aps_procedures::freezer_models::id>::set_column(
+            ::diesel_builders::SetColumn::<::aps_freezer_models::freezer_models::id>::set_column(
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<
@@ -361,8 +379,8 @@ pub mod commercial_freezer_lots_model {
             + ::diesel_builders::TrySetColumn<
                 ::aps_commercial_products::commercial_product_lots::namespace_id,
             > + ::diesel_builders::TrySetColumn<::aps_commercial_products::commercial_product_lots::id>
-            + ::diesel_builders::TrySetColumn<::aps_procedures::freezer_models::namespace_id>
-            + ::diesel_builders::TrySetColumn<::aps_procedures::freezer_models::id>
+            + ::diesel_builders::TrySetColumn<::aps_freezer_models::freezer_models::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_freezer_models::freezer_models::id>
             + ::diesel_builders::TrySetColumn<
                 ::aps_physical_asset_models::physical_asset_models::namespace_id,
             > + ::diesel_builders::TrySetColumn<::aps_physical_asset_models::physical_asset_models::id>
@@ -394,12 +412,15 @@ pub mod commercial_freezer_lots_model {
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_procedures::freezer_models::namespace_id,
+                ::aps_freezer_models::freezer_models::namespace_id,
             >>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<::aps_procedures::freezer_models::id>>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_freezer_models::freezer_models::id,
+                >>::Error,
+            >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 ::aps_physical_asset_models::physical_asset_models::namespace_id,
@@ -443,10 +464,10 @@ pub mod commercial_freezer_lots_model {
                 ::aps_commercial_products::commercial_product_lots::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_procedures::freezer_models::namespace_id,
+                ::aps_freezer_models::freezer_models::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_procedures::freezer_models::id,
+                ::aps_freezer_models::freezer_models::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_physical_asset_models::physical_asset_models::namespace_id,
@@ -475,7 +496,7 @@ pub mod commercial_freezer_lots_model {
             Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
-    impl From<CommercialFreezerLotKey> for ::aps_procedures::FreezerModelKey {
+    impl From<CommercialFreezerLotKey> for ::aps_freezer_models::FreezerModelKey {
         #[inline]
         fn from(key: CommercialFreezerLotKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -505,109 +526,6 @@ pub mod commercial_freezer_lots_model {
         #[inline]
         fn eq_all(self, key: CommercialFreezerLotKey) -> Self::Output {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
-        }
-    }
-    /// Sets the `commercial_freezer_model_namespace_id,
-    /// commercial_freezer_model_id` columns of a `commercial_freezer_lots` row
-    /// from one key on its builder.
-    pub trait SetCommercialFreezerLotCommercialFreezerModelKey: Sized {
-        /// Sets `commercial_freezer_model_namespace_id`,
-        /// `commercial_freezer_model_id` from `key`.
-        fn commercial_freezer_model_key_ref(
-            &mut self,
-            key: ::aps_commercial_freezer_models::CommercialFreezerModelKey,
-        ) -> &mut Self;
-        /// Sets `commercial_freezer_model_namespace_id`,
-        /// `commercial_freezer_model_id` from `key`.
-        #[inline]
-        #[must_use]
-        fn commercial_freezer_model_key(
-            mut self,
-            key: ::aps_commercial_freezer_models::CommercialFreezerModelKey,
-        ) -> Self {
-            self.commercial_freezer_model_key_ref(key);
-            self
-        }
-    }
-    impl<T> SetCommercialFreezerLotCommercialFreezerModelKey for T
-    where
-        T: ::diesel_builders::SetColumn<
-                commercial_freezer_lots::commercial_freezer_model_namespace_id,
-            > + ::diesel_builders::SetColumn<commercial_freezer_lots::commercial_freezer_model_id>,
-    {
-        #[inline]
-        fn commercial_freezer_model_key_ref(
-            &mut self,
-            key: ::aps_commercial_freezer_models::CommercialFreezerModelKey,
-        ) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                commercial_freezer_lots::commercial_freezer_model_namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                commercial_freezer_lots::commercial_freezer_model_id,
-            >::set_column(self, key.id);
-            self
-        }
-    }
-    /// Checks and sets the `commercial_freezer_model_namespace_id,
-    /// commercial_freezer_model_id` columns of a `commercial_freezer_lots` row
-    /// from one key on its builder.
-    pub trait TrySetCommercialFreezerLotCommercialFreezerModelKey: Sized {
-        /// Checks and sets `commercial_freezer_model_namespace_id`,
-        /// `commercial_freezer_model_id` from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_commercial_freezer_model_key_ref(
-            &mut self,
-            key: ::aps_commercial_freezer_models::CommercialFreezerModelKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets `commercial_freezer_model_namespace_id`,
-        /// `commercial_freezer_model_id` from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_commercial_freezer_model_key(
-            mut self,
-            key: ::aps_commercial_freezer_models::CommercialFreezerModelKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_commercial_freezer_model_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetCommercialFreezerLotCommercialFreezerModelKey for T
-    where
-        T: ::diesel_builders::TrySetColumn<
-                commercial_freezer_lots::commercial_freezer_model_namespace_id,
-            > + ::diesel_builders::TrySetColumn<commercial_freezer_lots::commercial_freezer_model_id>,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                commercial_freezer_lots::commercial_freezer_model_namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                commercial_freezer_lots::commercial_freezer_model_id,
-            >>::Error,
-        >,
-    {
-        #[inline]
-        fn try_commercial_freezer_model_key_ref(
-            &mut self,
-            key: ::aps_commercial_freezer_models::CommercialFreezerModelKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                commercial_freezer_lots::commercial_freezer_model_namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                commercial_freezer_lots::commercial_freezer_model_id,
-            >::try_set_column(self, key.id)?;
-            Ok(self)
         }
     }
     /// Shape of `commercial_freezer_lots` the procedure runner renders.
@@ -645,6 +563,20 @@ pub mod commercial_freezer_lots_model {
                     unit: None,
                     required: true,
                 },
+                procedure_like::shape::ColumnShape {
+                    name: "commercial_freezer_lot_organization_namespace_id",
+                    label: "Namespace of `commercial_freezer_lot_organization_id`.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "commercial_freezer_lot_organization_id",
+                    label: "connetto organization owning the row named by `commercial_freezer_lot_id`.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
             ],
         };
     ::diesel::allow_tables_to_appear_in_same_query!(
@@ -661,7 +593,7 @@ pub mod commercial_freezer_lots_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         commercial_freezer_lots,
-        ::aps_procedures::freezer_models
+        ::aps_freezer_models::freezer_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         commercial_freezer_lots,
@@ -696,7 +628,7 @@ pub mod commercial_freezer_models_model {
         aps_resources::asset_models,
         aps_commercial_products::commercial_products,
         aps_physical_asset_models::physical_asset_models,
-        aps_procedures::freezer_models
+        aps_freezer_models::freezer_models
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
@@ -704,17 +636,24 @@ pub mod commercial_freezer_models_model {
         foreign_key(
             (namespace_id, id),
             (
-                ::aps_procedures::freezer_models::namespace_id,
-                ::aps_procedures::freezer_models::id
+                ::aps_freezer_models::freezer_models::namespace_id,
+                ::aps_freezer_models::freezer_models::id
             )
         )
     )]
     #[table_model(
         foreign_key(
-            (freezer_model_namespace_id, freezer_model_id),
             (
-                ::aps_procedures::freezer_models::namespace_id,
-                ::aps_procedures::freezer_models::id
+                freezer_model_namespace_id,
+                freezer_model_id,
+                freezer_model_organization_namespace_id,
+                freezer_model_organization_id
+            ),
+            (
+                ::aps_freezer_models::freezer_models::namespace_id,
+                ::aps_freezer_models::freezer_models::id,
+                ::aps_freezer_models::freezer_models::organization_namespace_id,
+                ::aps_freezer_models::freezer_models::organization_id
             )
         )
     )]
@@ -729,11 +668,19 @@ pub mod commercial_freezer_models_model {
     )]
     #[table_model(
         foreign_key(
-            (freezer_model_namespace_id, freezer_model_id, freezer_model_archived),
             (
-                ::aps_procedures::freezer_models::namespace_id,
-                ::aps_procedures::freezer_models::id,
-                ::aps_procedures::freezer_models::archived
+                freezer_model_namespace_id,
+                freezer_model_id,
+                freezer_model_archived,
+                freezer_model_organization_namespace_id,
+                freezer_model_organization_id
+            ),
+            (
+                ::aps_freezer_models::freezer_models::namespace_id,
+                ::aps_freezer_models::freezer_models::id,
+                ::aps_freezer_models::freezer_models::archived,
+                ::aps_freezer_models::freezer_models::organization_namespace_id,
+                ::aps_freezer_models::freezer_models::organization_id
             )
         )
     )]
@@ -753,13 +700,13 @@ pub mod commercial_freezer_models_model {
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
         #[same_as(aps_commercial_products::commercial_products::organization_namespace_id)]
-        #[same_as(aps_procedures::freezer_models::organization_namespace_id)]
+        #[same_as(aps_freezer_models::freezer_models::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing this resource.
         #[same_as(aps_commercial_products::commercial_products::organization_id)]
-        #[same_as(aps_procedures::freezer_models::organization_id)]
+        #[same_as(aps_freezer_models::freezer_models::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
@@ -773,9 +720,17 @@ pub mod commercial_freezer_models_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         freezer_model_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `freezer_model_organization_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        freezer_model_organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// connetto organization owning the row named by `freezer_model_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        freezer_model_organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_commercial_products::commercial_products::archived)]
-        #[same_as(aps_procedures::freezer_models::archived)]
+        #[same_as(aps_freezer_models::freezer_models::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -787,7 +742,15 @@ pub mod commercial_freezer_models_model {
     ::diesel_builders::prelude::unique_index!(
         commercial_freezer_models::namespace_id,
         commercial_freezer_models::id,
-        commercial_freezer_models::archived
+        commercial_freezer_models::organization_namespace_id,
+        commercial_freezer_models::organization_id
+    );
+    ::diesel_builders::prelude::unique_index!(
+        commercial_freezer_models::namespace_id,
+        commercial_freezer_models::id,
+        commercial_freezer_models::archived,
+        commercial_freezer_models::organization_namespace_id,
+        commercial_freezer_models::organization_id
     );
     impl ::diesel_builders::GetColumn<aps_resources::asset_models::namespace_id>
         for CommercialFreezerModel
@@ -827,7 +790,7 @@ pub mod commercial_freezer_models_model {
             &self.id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_procedures::freezer_models::namespace_id>
+    impl ::diesel_builders::GetColumn<aps_freezer_models::freezer_models::namespace_id>
         for CommercialFreezerModel
     {
         fn get_column_ref(
@@ -837,7 +800,9 @@ pub mod commercial_freezer_models_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_procedures::freezer_models::id> for CommercialFreezerModel {
+    impl ::diesel_builders::GetColumn<aps_freezer_models::freezer_models::id>
+        for CommercialFreezerModel
+    {
         fn get_column_ref(
             &self,
         ) -> &<commercial_freezer_models::id as ::diesel_builders::ColumnTyped>::ColumnType
@@ -891,18 +856,6 @@ pub mod commercial_freezer_models_model {
         pub fn key(&self) -> CommercialFreezerModelKey {
             CommercialFreezerModelKey { namespace_id: self.namespace_id, id: self.id }
         }
-        /// Returns the key of the `freezer_models` row that foreign key
-        /// `commercial_freezer_models (freezer_model_namespace_id,
-        /// freezer_model_id) REFERENCES freezer_models (namespace_id, id)`
-        /// references.
-        #[inline]
-        #[must_use]
-        pub fn freezer_model_key(&self) -> ::aps_procedures::FreezerModelKey {
-            ::aps_procedures::FreezerModelKey {
-                namespace_id: self.freezer_model_namespace_id,
-                id: self.freezer_model_id,
-            }
-        }
     }
     /// The primary key of a row of `commercial_freezer_models`.
     #[derive(
@@ -946,8 +899,8 @@ pub mod commercial_freezer_models_model {
             + ::diesel_builders::SetColumn<
                 ::aps_commercial_products::commercial_products::namespace_id,
             > + ::diesel_builders::SetColumn<::aps_commercial_products::commercial_products::id>
-            + ::diesel_builders::SetColumn<::aps_procedures::freezer_models::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_procedures::freezer_models::id>
+            + ::diesel_builders::SetColumn<::aps_freezer_models::freezer_models::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_freezer_models::freezer_models::id>
             + ::diesel_builders::SetColumn<
                 ::aps_physical_asset_models::physical_asset_models::namespace_id,
             > + ::diesel_builders::SetColumn<::aps_physical_asset_models::physical_asset_models::id>
@@ -975,9 +928,9 @@ pub mod commercial_freezer_models_model {
                 ::aps_commercial_products::commercial_products::id,
             >::set_column(self, key.id);
             ::diesel_builders::SetColumn::<
-                ::aps_procedures::freezer_models::namespace_id,
+                ::aps_freezer_models::freezer_models::namespace_id,
             >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<::aps_procedures::freezer_models::id>::set_column(
+            ::diesel_builders::SetColumn::<::aps_freezer_models::freezer_models::id>::set_column(
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<
@@ -1039,8 +992,8 @@ pub mod commercial_freezer_models_model {
                 ::aps_commercial_products::commercial_products::id,
             >
             + ::diesel_builders::TrySetColumn<
-                ::aps_procedures::freezer_models::namespace_id,
-            > + ::diesel_builders::TrySetColumn<::aps_procedures::freezer_models::id>
+                ::aps_freezer_models::freezer_models::namespace_id,
+            > + ::diesel_builders::TrySetColumn<::aps_freezer_models::freezer_models::id>
             + ::diesel_builders::TrySetColumn<
                 ::aps_physical_asset_models::physical_asset_models::namespace_id,
             >
@@ -1080,12 +1033,12 @@ pub mod commercial_freezer_models_model {
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_procedures::freezer_models::namespace_id,
+                ::aps_freezer_models::freezer_models::namespace_id,
             >>::Error,
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_procedures::freezer_models::id,
+                ::aps_freezer_models::freezer_models::id,
             >>::Error,
         >,
         ::validation_errors::ValidationError: From<
@@ -1133,10 +1086,10 @@ pub mod commercial_freezer_models_model {
                 ::aps_commercial_products::commercial_products::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_procedures::freezer_models::namespace_id,
+                ::aps_freezer_models::freezer_models::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_procedures::freezer_models::id,
+                ::aps_freezer_models::freezer_models::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_physical_asset_models::physical_asset_models::namespace_id,
@@ -1165,7 +1118,7 @@ pub mod commercial_freezer_models_model {
             Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
-    impl From<CommercialFreezerModelKey> for ::aps_procedures::FreezerModelKey {
+    impl From<CommercialFreezerModelKey> for ::aps_freezer_models::FreezerModelKey {
         #[inline]
         fn from(key: CommercialFreezerModelKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -1195,96 +1148,6 @@ pub mod commercial_freezer_models_model {
         #[inline]
         fn eq_all(self, key: CommercialFreezerModelKey) -> Self::Output {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
-        }
-    }
-    /// Sets the `freezer_model_namespace_id, freezer_model_id` columns of a
-    /// `commercial_freezer_models` row from one key on its builder.
-    pub trait SetCommercialFreezerModelFreezerModelKey: Sized {
-        /// Sets `freezer_model_namespace_id`, `freezer_model_id` from `key`.
-        fn freezer_model_key_ref(&mut self, key: ::aps_procedures::FreezerModelKey) -> &mut Self;
-        /// Sets `freezer_model_namespace_id`, `freezer_model_id` from `key`.
-        #[inline]
-        #[must_use]
-        fn freezer_model_key(mut self, key: ::aps_procedures::FreezerModelKey) -> Self {
-            self.freezer_model_key_ref(key);
-            self
-        }
-    }
-    impl<T> SetCommercialFreezerModelFreezerModelKey for T
-    where
-        T: ::diesel_builders::SetColumn<commercial_freezer_models::freezer_model_namespace_id>
-            + ::diesel_builders::SetColumn<commercial_freezer_models::freezer_model_id>,
-    {
-        #[inline]
-        fn freezer_model_key_ref(&mut self, key: ::aps_procedures::FreezerModelKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                commercial_freezer_models::freezer_model_namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<commercial_freezer_models::freezer_model_id>::set_column(
-                self, key.id,
-            );
-            self
-        }
-    }
-    /// Checks and sets the `freezer_model_namespace_id, freezer_model_id`
-    /// columns of a `commercial_freezer_models` row from one key on its
-    /// builder.
-    pub trait TrySetCommercialFreezerModelFreezerModelKey: Sized {
-        /// Checks and sets `freezer_model_namespace_id`, `freezer_model_id`
-        /// from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_freezer_model_key_ref(
-            &mut self,
-            key: ::aps_procedures::FreezerModelKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets `freezer_model_namespace_id`, `freezer_model_id`
-        /// from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_freezer_model_key(
-            mut self,
-            key: ::aps_procedures::FreezerModelKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_freezer_model_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetCommercialFreezerModelFreezerModelKey for T
-    where
-        T: ::diesel_builders::TrySetColumn<commercial_freezer_models::freezer_model_namespace_id>
-            + ::diesel_builders::TrySetColumn<commercial_freezer_models::freezer_model_id>,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                commercial_freezer_models::freezer_model_namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError:
-            From<
-                <T as ::diesel_builders::ValidateColumn<
-                    commercial_freezer_models::freezer_model_id,
-                >>::Error,
-            >,
-    {
-        #[inline]
-        fn try_freezer_model_key_ref(
-            &mut self,
-            key: ::aps_procedures::FreezerModelKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                commercial_freezer_models::freezer_model_namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                commercial_freezer_models::freezer_model_id,
-            >::try_set_column(self, key.id)?;
-            Ok(self)
         }
     }
     /// Shape of `commercial_freezer_models` the procedure runner renders.
@@ -1322,6 +1185,20 @@ pub mod commercial_freezer_models_model {
                     unit: None,
                     required: true,
                 },
+                procedure_like::shape::ColumnShape {
+                    name: "physical_asset_model_organization_namespace_id",
+                    label: "Namespace of `physical_asset_model_organization_id`.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "physical_asset_model_organization_id",
+                    label: "connetto organization owning the row named by `physical_asset_model_id`.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
             ],
         };
     ::diesel::allow_tables_to_appear_in_same_query!(
@@ -1334,7 +1211,7 @@ pub mod commercial_freezer_models_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         commercial_freezer_models,
-        ::aps_procedures::freezer_models
+        ::aps_freezer_models::freezer_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         commercial_freezer_models,
@@ -1382,10 +1259,17 @@ pub mod freezers_model {
     )]
     #[table_model(
         foreign_key(
-            (commercial_freezer_lot_namespace_id, commercial_freezer_lot_id),
+            (
+                commercial_freezer_lot_namespace_id,
+                commercial_freezer_lot_id,
+                commercial_freezer_lot_organization_namespace_id,
+                commercial_freezer_lot_organization_id
+            ),
             (
                 ::aps_commercial_freezer_models::commercial_freezer_lots::namespace_id,
-                ::aps_commercial_freezer_models::commercial_freezer_lots::id
+                ::aps_commercial_freezer_models::commercial_freezer_lots::id,
+                ::aps_commercial_freezer_models::commercial_freezer_lots::organization_namespace_id,
+                ::aps_commercial_freezer_models::commercial_freezer_lots::organization_id
             )
         )
     )]
@@ -1394,12 +1278,16 @@ pub mod freezers_model {
             (
                 commercial_freezer_lot_namespace_id,
                 commercial_freezer_lot_id,
-                commercial_freezer_lot_archived
+                commercial_freezer_lot_archived,
+                commercial_freezer_lot_organization_namespace_id,
+                commercial_freezer_lot_organization_id
             ),
             (
                 ::aps_commercial_freezer_models::commercial_freezer_lots::namespace_id,
                 ::aps_commercial_freezer_models::commercial_freezer_lots::id,
-                ::aps_commercial_freezer_models::commercial_freezer_lots::archived
+                ::aps_commercial_freezer_models::commercial_freezer_lots::archived,
+                ::aps_commercial_freezer_models::commercial_freezer_lots::organization_namespace_id,
+                ::aps_commercial_freezer_models::commercial_freezer_lots::organization_id
             )
         )
     )]
@@ -1437,6 +1325,15 @@ pub mod freezers_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         commercial_freezer_lot_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `commercial_freezer_lot_organization_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        commercial_freezer_lot_organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// connetto organization owning the row named by
+        /// `commercial_freezer_lot_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        commercial_freezer_lot_organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
         #[same_as(aps_assets::physical_assets::archived)]
         #[table_model(database_default)]
@@ -1489,20 +1386,6 @@ pub mod freezers_model {
         #[must_use]
         pub fn key(&self) -> FreezerKey {
             FreezerKey { namespace_id: self.namespace_id, id: self.id }
-        }
-        /// Returns the key of the `commercial_freezer_lots` row that foreign
-        /// key `freezers (commercial_freezer_lot_namespace_id,
-        /// commercial_freezer_lot_id) REFERENCES commercial_freezer_lots
-        /// (namespace_id, id)` references.
-        #[inline]
-        #[must_use]
-        pub fn commercial_freezer_lot_key(
-            &self,
-        ) -> ::aps_commercial_freezer_models::CommercialFreezerLotKey {
-            ::aps_commercial_freezer_models::CommercialFreezerLotKey {
-                namespace_id: self.commercial_freezer_lot_namespace_id,
-                id: self.commercial_freezer_lot_id,
-            }
         }
     }
     /// The primary key of a row of `freezers`.
@@ -1702,105 +1585,6 @@ pub mod freezers_model {
         #[inline]
         fn eq_all(self, key: FreezerKey) -> Self::Output {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
-        }
-    }
-    /// Sets the `commercial_freezer_lot_namespace_id,
-    /// commercial_freezer_lot_id` columns of a `freezers` row from one key on
-    /// its builder.
-    pub trait SetFreezerCommercialFreezerLotKey: Sized {
-        /// Sets `commercial_freezer_lot_namespace_id`,
-        /// `commercial_freezer_lot_id` from `key`.
-        fn commercial_freezer_lot_key_ref(
-            &mut self,
-            key: ::aps_commercial_freezer_models::CommercialFreezerLotKey,
-        ) -> &mut Self;
-        /// Sets `commercial_freezer_lot_namespace_id`,
-        /// `commercial_freezer_lot_id` from `key`.
-        #[inline]
-        #[must_use]
-        fn commercial_freezer_lot_key(
-            mut self,
-            key: ::aps_commercial_freezer_models::CommercialFreezerLotKey,
-        ) -> Self {
-            self.commercial_freezer_lot_key_ref(key);
-            self
-        }
-    }
-    impl<T> SetFreezerCommercialFreezerLotKey for T
-    where
-        T: ::diesel_builders::SetColumn<freezers::commercial_freezer_lot_namespace_id>
-            + ::diesel_builders::SetColumn<freezers::commercial_freezer_lot_id>,
-    {
-        #[inline]
-        fn commercial_freezer_lot_key_ref(
-            &mut self,
-            key: ::aps_commercial_freezer_models::CommercialFreezerLotKey,
-        ) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                freezers::commercial_freezer_lot_namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<freezers::commercial_freezer_lot_id>::set_column(
-                self, key.id,
-            );
-            self
-        }
-    }
-    /// Checks and sets the `commercial_freezer_lot_namespace_id,
-    /// commercial_freezer_lot_id` columns of a `freezers` row from one key on
-    /// its builder.
-    pub trait TrySetFreezerCommercialFreezerLotKey: Sized {
-        /// Checks and sets `commercial_freezer_lot_namespace_id`,
-        /// `commercial_freezer_lot_id` from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_commercial_freezer_lot_key_ref(
-            &mut self,
-            key: ::aps_commercial_freezer_models::CommercialFreezerLotKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets `commercial_freezer_lot_namespace_id`,
-        /// `commercial_freezer_lot_id` from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_commercial_freezer_lot_key(
-            mut self,
-            key: ::aps_commercial_freezer_models::CommercialFreezerLotKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_commercial_freezer_lot_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetFreezerCommercialFreezerLotKey for T
-    where
-        T: ::diesel_builders::TrySetColumn<freezers::commercial_freezer_lot_namespace_id>
-            + ::diesel_builders::TrySetColumn<freezers::commercial_freezer_lot_id>,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                freezers::commercial_freezer_lot_namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<freezers::commercial_freezer_lot_id>>::Error,
-        >,
-    {
-        #[inline]
-        fn try_commercial_freezer_lot_key_ref(
-            &mut self,
-            key: ::aps_commercial_freezer_models::CommercialFreezerLotKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                freezers::commercial_freezer_lot_namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<freezers::commercial_freezer_lot_id>::try_set_column(
-                self, key.id,
-            )?;
-            Ok(self)
         }
     }
     ::diesel::allow_tables_to_appear_in_same_query!(freezers, ::aps_assets::assets);

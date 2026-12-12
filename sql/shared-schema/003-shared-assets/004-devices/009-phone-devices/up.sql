@@ -144,7 +144,8 @@ CREATE TABLE commercial_phone_device_lots (
     FOREIGN KEY (namespace_id, id) REFERENCES commercial_geopositioning_device_lots (namespace_id, id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 INSERT INTO table_names (id) VALUES ('commercial_phone_device_lots');
@@ -203,7 +204,11 @@ CREATE TABLE phone_devices (
     commercial_phone_device_lot_namespace_id UUID NOT NULL,
     -- Commercial lot model instantiated by this physical asset.
     commercial_phone_device_lot_id UUID NOT NULL,
-    FOREIGN KEY (commercial_phone_device_lot_namespace_id, commercial_phone_device_lot_id) REFERENCES commercial_phone_device_lots (namespace_id, id),
+    -- Namespace of `commercial_phone_device_lot_organization_id`.
+    commercial_phone_device_lot_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `commercial_phone_device_lot_id`.
+    commercial_phone_device_lot_organization_id UUID NOT NULL,
+    FOREIGN KEY (commercial_phone_device_lot_namespace_id, commercial_phone_device_lot_id, commercial_phone_device_lot_organization_namespace_id, commercial_phone_device_lot_organization_id) REFERENCES commercial_phone_device_lots (namespace_id, id, organization_namespace_id, organization_id),
     CONSTRAINT phone_devices_geopositioning
     FOREIGN KEY (namespace_id, id) REFERENCES geopositioning_devices (namespace_id, id) ON DELETE CASCADE,
     FOREIGN KEY (namespace_id, id, commercial_phone_device_lot_namespace_id, commercial_phone_device_lot_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
@@ -211,7 +216,7 @@ CREATE TABLE phone_devices (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `commercial_phone_device_lot_id`.
     commercial_phone_device_lot_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (commercial_phone_device_lot_namespace_id, commercial_phone_device_lot_id, commercial_phone_device_lot_archived) REFERENCES commercial_phone_device_lots (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (commercial_phone_device_lot_namespace_id, commercial_phone_device_lot_id, commercial_phone_device_lot_archived, commercial_phone_device_lot_organization_namespace_id, commercial_phone_device_lot_organization_id) REFERENCES commercial_phone_device_lots (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `commercial_phone_device_lot_id` and the foreign key check from `commercial_phone_device_lots`.
@@ -260,10 +265,12 @@ GRANT SELECT, INSERT ON phone_device_models TO authenticated, bot_installation, 
 ALTER TABLE phone_device_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE phone_device_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY phone_device_models_select ON phone_device_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY phone_device_models_insert ON phone_device_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY phone_device_models_archived_insert ON phone_device_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY phone_device_models_blocked_select ON phone_device_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -275,10 +282,12 @@ GRANT SELECT, INSERT ON commercial_phone_device_models TO authenticated, bot_ins
 ALTER TABLE commercial_phone_device_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_phone_device_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_phone_device_models_select ON commercial_phone_device_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_phone_device_models_insert ON commercial_phone_device_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY commercial_phone_device_models_archived_insert ON commercial_phone_device_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY commercial_phone_device_models_blocked_select ON commercial_phone_device_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -290,10 +299,12 @@ GRANT SELECT, INSERT ON commercial_phone_device_lots TO authenticated, bot_insta
 ALTER TABLE commercial_phone_device_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_phone_device_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_phone_device_lots_select ON commercial_phone_device_lots FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_phone_device_lots_insert ON commercial_phone_device_lots FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY commercial_phone_device_lots_archived_insert ON commercial_phone_device_lots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY commercial_phone_device_lots_blocked_select ON commercial_phone_device_lots AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -305,11 +316,14 @@ GRANT SELECT, INSERT ON phone_devices TO authenticated, bot_installation, delega
 ALTER TABLE phone_devices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE phone_devices FORCE ROW LEVEL SECURITY;
 CREATE POLICY phone_devices_select ON phone_devices FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY phone_devices_insert ON phone_devices FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (commercial_phone_device_lot_namespace_id, commercial_phone_device_lot_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((commercial_phone_device_lot_organization_namespace_id, commercial_phone_device_lot_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (commercial_phone_device_lot_namespace_id, commercial_phone_device_lot_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY phone_devices_archived_insert ON phone_devices AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT commercial_phone_device_lot_archived);
 CREATE POLICY phone_devices_blocked_select ON phone_devices AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated

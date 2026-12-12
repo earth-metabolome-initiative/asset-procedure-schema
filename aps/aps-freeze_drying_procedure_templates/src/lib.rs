@@ -31,19 +31,33 @@ pub mod freeze_drying_procedure_templates_model {
     )]
     #[table_model(
         foreign_key(
-            (freeze_dried_with_model_namespace_id, freeze_dried_with_model_id),
+            (
+                freeze_dried_with_model_namespace_id,
+                freeze_dried_with_model_id,
+                freeze_dried_with_model_organization_namespace_id,
+                freeze_dried_with_model_organization_id
+            ),
             (
                 ::aps_commercial_products::freeze_dryer_models::namespace_id,
-                ::aps_commercial_products::freeze_dryer_models::id
+                ::aps_commercial_products::freeze_dryer_models::id,
+                ::aps_commercial_products::freeze_dryer_models::organization_namespace_id,
+                ::aps_commercial_products::freeze_dryer_models::organization_id
             )
         )
     )]
     #[table_model(
         foreign_key(
-            (freeze_dried_container_model_namespace_id, freeze_dried_container_model_id),
+            (
+                freeze_dried_container_model_namespace_id,
+                freeze_dried_container_model_id,
+                freeze_dried_container_model_organization_namespace_id,
+                freeze_dried_container_model_organization_id
+            ),
             (
                 ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id
+                ::aps_physical_asset_models::volumetric_container_models::id,
+                ::aps_physical_asset_models::volumetric_container_models::organization_namespace_id,
+                ::aps_physical_asset_models::volumetric_container_models::organization_id
             )
         )
     )]
@@ -104,12 +118,16 @@ pub mod freeze_drying_procedure_templates_model {
             (
                 freeze_dried_with_model_namespace_id,
                 freeze_dried_with_model_id,
-                freeze_dried_with_model_archived
+                freeze_dried_with_model_archived,
+                freeze_dried_with_model_organization_namespace_id,
+                freeze_dried_with_model_organization_id
             ),
             (
                 ::aps_commercial_products::freeze_dryer_models::namespace_id,
                 ::aps_commercial_products::freeze_dryer_models::id,
-                ::aps_commercial_products::freeze_dryer_models::archived
+                ::aps_commercial_products::freeze_dryer_models::archived,
+                ::aps_commercial_products::freeze_dryer_models::organization_namespace_id,
+                ::aps_commercial_products::freeze_dryer_models::organization_id
             )
         )
     )]
@@ -118,12 +136,16 @@ pub mod freeze_drying_procedure_templates_model {
             (
                 freeze_dried_container_model_namespace_id,
                 freeze_dried_container_model_id,
-                freeze_dried_container_model_archived
+                freeze_dried_container_model_archived,
+                freeze_dried_container_model_organization_namespace_id,
+                freeze_dried_container_model_organization_id
             ),
             (
                 ::aps_physical_asset_models::volumetric_container_models::namespace_id,
                 ::aps_physical_asset_models::volumetric_container_models::id,
-                ::aps_physical_asset_models::volumetric_container_models::archived
+                ::aps_physical_asset_models::volumetric_container_models::archived,
+                ::aps_physical_asset_models::volumetric_container_models::organization_namespace_id,
+                ::aps_physical_asset_models::volumetric_container_models::organization_id
             )
         )
     )]
@@ -167,6 +189,15 @@ pub mod freeze_drying_procedure_templates_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         freeze_dried_with_model_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `freeze_dried_with_model_organization_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        freeze_dried_with_model_organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// connetto organization owning the row named by
+        /// `freeze_dried_with_model_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        freeze_dried_with_model_organization_id: ::rosetta_uuid::Uuid,
         /// Required role of the `freeze_dried_with` slot.
         #[table_model(generated)]
         freeze_dried_with_slot_role_id: String,
@@ -186,6 +217,15 @@ pub mod freeze_drying_procedure_templates_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         freeze_dried_container_model_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `freeze_dried_container_model_organization_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        freeze_dried_container_model_organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// connetto organization owning the row named by
+        /// `freeze_dried_container_model_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        freeze_dried_container_model_organization_id: ::rosetta_uuid::Uuid,
         /// Required role of the `freeze_dried_container` slot.
         #[table_model(generated)]
         freeze_dried_container_slot_role_id: String,
@@ -224,7 +264,15 @@ pub mod freeze_drying_procedure_templates_model {
     ::diesel_builders::prelude::unique_index!(
         freeze_drying_procedure_templates::namespace_id,
         freeze_drying_procedure_templates::id,
-        freeze_drying_procedure_templates::archived
+        freeze_drying_procedure_templates::organization_namespace_id,
+        freeze_drying_procedure_templates::organization_id
+    );
+    ::diesel_builders::prelude::unique_index!(
+        freeze_drying_procedure_templates::namespace_id,
+        freeze_drying_procedure_templates::id,
+        freeze_drying_procedure_templates::archived,
+        freeze_drying_procedure_templates::organization_namespace_id,
+        freeze_drying_procedure_templates::organization_id
     );
     impl ::diesel_builders::ValidateColumn<freeze_drying_procedure_templates::temperature_k>
         for <freeze_drying_procedure_templates::table as ::diesel_builders::TableExt>::NewValues
@@ -443,35 +491,6 @@ pub mod freeze_drying_procedure_templates_model {
         pub fn key(&self) -> FreezeDryingProcedureTemplateKey {
             FreezeDryingProcedureTemplateKey { namespace_id: self.namespace_id, id: self.id }
         }
-        /// Returns the key of the `freeze_dryer_models` row that foreign key
-        /// `freeze_drying_procedure_templates
-        /// (freeze_dried_with_model_namespace_id, freeze_dried_with_model_id)
-        /// REFERENCES freeze_dryer_models (namespace_id, id)` references.
-        #[inline]
-        #[must_use]
-        pub fn freeze_dried_with_model_key(
-            &self,
-        ) -> ::aps_commercial_products::FreezeDryerModelKey {
-            ::aps_commercial_products::FreezeDryerModelKey {
-                namespace_id: self.freeze_dried_with_model_namespace_id,
-                id: self.freeze_dried_with_model_id,
-            }
-        }
-        /// Returns the key of the `volumetric_container_models` row that
-        /// foreign key `freeze_drying_procedure_templates
-        /// (freeze_dried_container_model_namespace_id,
-        /// freeze_dried_container_model_id) REFERENCES
-        /// volumetric_container_models (namespace_id, id)` references.
-        #[inline]
-        #[must_use]
-        pub fn freeze_dried_container_model_key(
-            &self,
-        ) -> ::aps_physical_asset_models::VolumetricContainerModelKey {
-            ::aps_physical_asset_models::VolumetricContainerModelKey {
-                namespace_id: self.freeze_dried_container_model_namespace_id,
-                id: self.freeze_dried_container_model_id,
-            }
-        }
     }
     /// The primary key of a row of `freeze_drying_procedure_templates`.
     #[derive(
@@ -659,220 +678,6 @@ pub mod freeze_drying_procedure_templates_model {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
         }
     }
-    /// Sets the `freeze_dried_with_model_namespace_id,
-    /// freeze_dried_with_model_id` columns of a
-    /// `freeze_drying_procedure_templates` row from one key on its builder.
-    pub trait SetFreezeDryingProcedureTemplateFreezeDriedWithModelKey: Sized {
-        /// Sets `freeze_dried_with_model_namespace_id`,
-        /// `freeze_dried_with_model_id` from `key`.
-        fn freeze_dried_with_model_key_ref(
-            &mut self,
-            key: ::aps_commercial_products::FreezeDryerModelKey,
-        ) -> &mut Self;
-        /// Sets `freeze_dried_with_model_namespace_id`,
-        /// `freeze_dried_with_model_id` from `key`.
-        #[inline]
-        #[must_use]
-        fn freeze_dried_with_model_key(
-            mut self,
-            key: ::aps_commercial_products::FreezeDryerModelKey,
-        ) -> Self {
-            self.freeze_dried_with_model_key_ref(key);
-            self
-        }
-    }
-    impl<T> SetFreezeDryingProcedureTemplateFreezeDriedWithModelKey for T
-    where
-        T: ::diesel_builders::SetColumn<
-                freeze_drying_procedure_templates::freeze_dried_with_model_namespace_id,
-            > + ::diesel_builders::SetColumn<
-                freeze_drying_procedure_templates::freeze_dried_with_model_id,
-            >,
-    {
-        #[inline]
-        fn freeze_dried_with_model_key_ref(
-            &mut self,
-            key: ::aps_commercial_products::FreezeDryerModelKey,
-        ) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                freeze_drying_procedure_templates::freeze_dried_with_model_namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                freeze_drying_procedure_templates::freeze_dried_with_model_id,
-            >::set_column(self, key.id);
-            self
-        }
-    }
-    /// Checks and sets the `freeze_dried_with_model_namespace_id,
-    /// freeze_dried_with_model_id` columns of a
-    /// `freeze_drying_procedure_templates` row from one key on its builder.
-    pub trait TrySetFreezeDryingProcedureTemplateFreezeDriedWithModelKey: Sized {
-        /// Checks and sets `freeze_dried_with_model_namespace_id`,
-        /// `freeze_dried_with_model_id` from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_freeze_dried_with_model_key_ref(
-            &mut self,
-            key: ::aps_commercial_products::FreezeDryerModelKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets `freeze_dried_with_model_namespace_id`,
-        /// `freeze_dried_with_model_id` from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_freeze_dried_with_model_key(
-            mut self,
-            key: ::aps_commercial_products::FreezeDryerModelKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_freeze_dried_with_model_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetFreezeDryingProcedureTemplateFreezeDriedWithModelKey for T
-    where
-        T: ::diesel_builders::TrySetColumn<
-                freeze_drying_procedure_templates::freeze_dried_with_model_namespace_id,
-            > + ::diesel_builders::TrySetColumn<
-                freeze_drying_procedure_templates::freeze_dried_with_model_id,
-            >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                freeze_drying_procedure_templates::freeze_dried_with_model_namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                freeze_drying_procedure_templates::freeze_dried_with_model_id,
-            >>::Error,
-        >,
-    {
-        #[inline]
-        fn try_freeze_dried_with_model_key_ref(
-            &mut self,
-            key: ::aps_commercial_products::FreezeDryerModelKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                freeze_drying_procedure_templates::freeze_dried_with_model_namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                freeze_drying_procedure_templates::freeze_dried_with_model_id,
-            >::try_set_column(self, key.id)?;
-            Ok(self)
-        }
-    }
-    /// Sets the `freeze_dried_container_model_namespace_id,
-    /// freeze_dried_container_model_id` columns of a
-    /// `freeze_drying_procedure_templates` row from one key on its builder.
-    pub trait SetFreezeDryingProcedureTemplateFreezeDriedContainerModelKey: Sized {
-        /// Sets `freeze_dried_container_model_namespace_id`,
-        /// `freeze_dried_container_model_id` from `key`.
-        fn freeze_dried_container_model_key_ref(
-            &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
-        ) -> &mut Self;
-        /// Sets `freeze_dried_container_model_namespace_id`,
-        /// `freeze_dried_container_model_id` from `key`.
-        #[inline]
-        #[must_use]
-        fn freeze_dried_container_model_key(
-            mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
-        ) -> Self {
-            self.freeze_dried_container_model_key_ref(key);
-            self
-        }
-    }
-    impl<T> SetFreezeDryingProcedureTemplateFreezeDriedContainerModelKey for T
-    where
-        T: ::diesel_builders::SetColumn<
-                freeze_drying_procedure_templates::freeze_dried_container_model_namespace_id,
-            > + ::diesel_builders::SetColumn<
-                freeze_drying_procedure_templates::freeze_dried_container_model_id,
-            >,
-    {
-        #[inline]
-        fn freeze_dried_container_model_key_ref(
-            &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
-        ) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                freeze_drying_procedure_templates::freeze_dried_container_model_namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                freeze_drying_procedure_templates::freeze_dried_container_model_id,
-            >::set_column(self, key.id);
-            self
-        }
-    }
-    /// Checks and sets the `freeze_dried_container_model_namespace_id,
-    /// freeze_dried_container_model_id` columns of a
-    /// `freeze_drying_procedure_templates` row from one key on its builder.
-    pub trait TrySetFreezeDryingProcedureTemplateFreezeDriedContainerModelKey: Sized {
-        /// Checks and sets `freeze_dried_container_model_namespace_id`,
-        /// `freeze_dried_container_model_id` from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_freeze_dried_container_model_key_ref(
-            &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets `freeze_dried_container_model_namespace_id`,
-        /// `freeze_dried_container_model_id` from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_freeze_dried_container_model_key(
-            mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_freeze_dried_container_model_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetFreezeDryingProcedureTemplateFreezeDriedContainerModelKey for T
-    where
-        T: ::diesel_builders::TrySetColumn<
-                freeze_drying_procedure_templates::freeze_dried_container_model_namespace_id,
-            > + ::diesel_builders::TrySetColumn<
-                freeze_drying_procedure_templates::freeze_dried_container_model_id,
-            >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                freeze_drying_procedure_templates::freeze_dried_container_model_namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                freeze_drying_procedure_templates::freeze_dried_container_model_id,
-            >>::Error,
-        >,
-    {
-        #[inline]
-        fn try_freeze_dried_container_model_key_ref(
-            &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                freeze_drying_procedure_templates::freeze_dried_container_model_namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                freeze_drying_procedure_templates::freeze_dried_container_model_id,
-            >::try_set_column(self, key.id)?;
-            Ok(self)
-        }
-    }
     /// Shape of `freeze_drying_procedure_templates` the procedure runner
     /// renders.
     pub const FREEZE_DRYING_PROCEDURE_TEMPLATES_SHAPE: procedure_like::shape::TemplateShape =
@@ -996,11 +801,15 @@ pub mod freeze_drying_procedures_model {
         foreign_key(
             (
                 freeze_drying_procedure_template_namespace_id,
-                freeze_drying_procedure_template_id
+                freeze_drying_procedure_template_id,
+                freeze_drying_procedure_template_organization_namespace_id,
+                freeze_drying_procedure_template_organization_id
             ),
             (
                 ::aps_freeze_drying_procedure_templates::freeze_drying_procedure_templates::namespace_id,
-                ::aps_freeze_drying_procedure_templates::freeze_drying_procedure_templates::id
+                ::aps_freeze_drying_procedure_templates::freeze_drying_procedure_templates::id,
+                ::aps_freeze_drying_procedure_templates::freeze_drying_procedure_templates::organization_namespace_id,
+                ::aps_freeze_drying_procedure_templates::freeze_drying_procedure_templates::organization_id
             )
         )
     )]
@@ -1009,12 +818,16 @@ pub mod freeze_drying_procedures_model {
             (
                 freeze_drying_procedure_template_namespace_id,
                 freeze_drying_procedure_template_id,
-                freeze_drying_procedure_template_archived
+                freeze_drying_procedure_template_archived,
+                freeze_drying_procedure_template_organization_namespace_id,
+                freeze_drying_procedure_template_organization_id
             ),
             (
                 ::aps_freeze_drying_procedure_templates::freeze_drying_procedure_templates::namespace_id,
                 ::aps_freeze_drying_procedure_templates::freeze_drying_procedure_templates::id,
-                ::aps_freeze_drying_procedure_templates::freeze_drying_procedure_templates::archived
+                ::aps_freeze_drying_procedure_templates::freeze_drying_procedure_templates::archived,
+                ::aps_freeze_drying_procedure_templates::freeze_drying_procedure_templates::organization_namespace_id,
+                ::aps_freeze_drying_procedure_templates::freeze_drying_procedure_templates::organization_id
             )
         )
     )]
@@ -1052,6 +865,15 @@ pub mod freeze_drying_procedures_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         freeze_drying_procedure_template_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `freeze_drying_procedure_template_organization_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        freeze_drying_procedure_template_organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// connetto organization owning the row named by
+        /// `freeze_drying_procedure_template_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        freeze_drying_procedure_template_organization_id: ::rosetta_uuid::Uuid,
         /// Execution status copied from the parent procedure.
         #[same_as(aps_procedures::procedures::status_id)]
         #[table_model(database_default)]
@@ -1217,21 +1039,6 @@ pub mod freeze_drying_procedures_model {
         #[must_use]
         pub fn key(&self) -> FreezeDryingProcedureKey {
             FreezeDryingProcedureKey { namespace_id: self.namespace_id, id: self.id }
-        }
-        /// Returns the key of the `freeze_drying_procedure_templates` row that
-        /// foreign key `freeze_drying_procedures
-        /// (freeze_drying_procedure_template_namespace_id,
-        /// freeze_drying_procedure_template_id) REFERENCES
-        /// freeze_drying_procedure_templates (namespace_id, id)` references.
-        #[inline]
-        #[must_use]
-        pub fn freeze_drying_procedure_template_key(
-            &self,
-        ) -> ::aps_freeze_drying_procedure_templates::FreezeDryingProcedureTemplateKey {
-            ::aps_freeze_drying_procedure_templates::FreezeDryingProcedureTemplateKey {
-                namespace_id: self.freeze_drying_procedure_template_namespace_id,
-                id: self.freeze_drying_procedure_template_id,
-            }
         }
     }
     /// The primary key of a row of `freeze_drying_procedures`.
@@ -1409,113 +1216,6 @@ pub mod freeze_drying_procedures_model {
         #[inline]
         fn eq_all(self, key: FreezeDryingProcedureKey) -> Self::Output {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
-        }
-    }
-    /// Sets the `freeze_drying_procedure_template_namespace_id,
-    /// freeze_drying_procedure_template_id` columns of a
-    /// `freeze_drying_procedures` row from one key on its builder.
-    pub trait SetFreezeDryingProcedureFreezeDryingProcedureTemplateKey: Sized {
-        /// Sets `freeze_drying_procedure_template_namespace_id`,
-        /// `freeze_drying_procedure_template_id` from `key`.
-        fn freeze_drying_procedure_template_key_ref(
-            &mut self,
-            key: ::aps_freeze_drying_procedure_templates::FreezeDryingProcedureTemplateKey,
-        ) -> &mut Self;
-        /// Sets `freeze_drying_procedure_template_namespace_id`,
-        /// `freeze_drying_procedure_template_id` from `key`.
-        #[inline]
-        #[must_use]
-        fn freeze_drying_procedure_template_key(
-            mut self,
-            key: ::aps_freeze_drying_procedure_templates::FreezeDryingProcedureTemplateKey,
-        ) -> Self {
-            self.freeze_drying_procedure_template_key_ref(key);
-            self
-        }
-    }
-    impl<T> SetFreezeDryingProcedureFreezeDryingProcedureTemplateKey for T
-    where
-        T: ::diesel_builders::SetColumn<
-                freeze_drying_procedures::freeze_drying_procedure_template_namespace_id,
-            > + ::diesel_builders::SetColumn<
-                freeze_drying_procedures::freeze_drying_procedure_template_id,
-            >,
-    {
-        #[inline]
-        fn freeze_drying_procedure_template_key_ref(
-            &mut self,
-            key: ::aps_freeze_drying_procedure_templates::FreezeDryingProcedureTemplateKey,
-        ) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                freeze_drying_procedures::freeze_drying_procedure_template_namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                freeze_drying_procedures::freeze_drying_procedure_template_id,
-            >::set_column(self, key.id);
-            self
-        }
-    }
-    /// Checks and sets the `freeze_drying_procedure_template_namespace_id,
-    /// freeze_drying_procedure_template_id` columns of a
-    /// `freeze_drying_procedures` row from one key on its builder.
-    pub trait TrySetFreezeDryingProcedureFreezeDryingProcedureTemplateKey: Sized {
-        /// Checks and sets `freeze_drying_procedure_template_namespace_id`,
-        /// `freeze_drying_procedure_template_id` from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_freeze_drying_procedure_template_key_ref(
-            &mut self,
-            key: ::aps_freeze_drying_procedure_templates::FreezeDryingProcedureTemplateKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets `freeze_drying_procedure_template_namespace_id`,
-        /// `freeze_drying_procedure_template_id` from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_freeze_drying_procedure_template_key(
-            mut self,
-            key: ::aps_freeze_drying_procedure_templates::FreezeDryingProcedureTemplateKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_freeze_drying_procedure_template_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetFreezeDryingProcedureFreezeDryingProcedureTemplateKey for T
-    where
-        T: ::diesel_builders::TrySetColumn<
-                freeze_drying_procedures::freeze_drying_procedure_template_namespace_id,
-            > + ::diesel_builders::TrySetColumn<
-                freeze_drying_procedures::freeze_drying_procedure_template_id,
-            >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                freeze_drying_procedures::freeze_drying_procedure_template_namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                freeze_drying_procedures::freeze_drying_procedure_template_id,
-            >>::Error,
-        >,
-    {
-        #[inline]
-        fn try_freeze_drying_procedure_template_key_ref(
-            &mut self,
-            key: ::aps_freeze_drying_procedure_templates::FreezeDryingProcedureTemplateKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                freeze_drying_procedures::freeze_drying_procedure_template_namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                freeze_drying_procedures::freeze_drying_procedure_template_id,
-            >::try_set_column(self, key.id)?;
-            Ok(self)
         }
     }
     impl procedure_like::ProcedureTableLike for freeze_drying_procedures::table {

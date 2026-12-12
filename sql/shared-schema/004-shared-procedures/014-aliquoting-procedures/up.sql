@@ -31,7 +31,11 @@ CREATE TABLE aliquoting_procedure_templates (
     source_sample_model_namespace_id UUID NOT NULL,
     -- Admissible model for the source sample.
     source_sample_model_id UUID NOT NULL,
-    FOREIGN KEY (source_sample_model_namespace_id, source_sample_model_id) REFERENCES sample_models (namespace_id, id),
+    -- Namespace of `source_sample_model_organization_id`.
+    source_sample_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `source_sample_model_id`.
+    source_sample_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (source_sample_model_namespace_id, source_sample_model_id, source_sample_model_organization_namespace_id, source_sample_model_organization_id) REFERENCES sample_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the source sample.
     source_sample_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
     -- Namespace of `aliquoted_from_slot_id`.
@@ -42,7 +46,11 @@ CREATE TABLE aliquoting_procedure_templates (
     aliquoted_from_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `aliquoted_from` slot.
     aliquoted_from_model_id UUID NOT NULL,
-    FOREIGN KEY (aliquoted_from_model_namespace_id, aliquoted_from_model_id) REFERENCES volumetric_container_models (namespace_id, id),
+    -- Namespace of `aliquoted_from_model_organization_id`.
+    aliquoted_from_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `aliquoted_from_model_id`.
+    aliquoted_from_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (aliquoted_from_model_namespace_id, aliquoted_from_model_id, aliquoted_from_model_organization_namespace_id, aliquoted_from_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `aliquoted_from` slot.
     aliquoted_from_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
     -- Namespace of `aliquoted_into_slot_id`.
@@ -53,7 +61,11 @@ CREATE TABLE aliquoting_procedure_templates (
     aliquoted_into_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `aliquoted_into` slot.
     aliquoted_into_model_id UUID NOT NULL,
-    FOREIGN KEY (aliquoted_into_model_namespace_id, aliquoted_into_model_id) REFERENCES volumetric_container_models (namespace_id, id),
+    -- Namespace of `aliquoted_into_model_organization_id`.
+    aliquoted_into_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `aliquoted_into_model_id`.
+    aliquoted_into_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (aliquoted_into_model_namespace_id, aliquoted_into_model_id, aliquoted_into_model_organization_namespace_id, aliquoted_into_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `aliquoted_into` slot.
     aliquoted_into_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
     -- Namespace of `aliquot_slot_id`.
@@ -64,7 +76,11 @@ CREATE TABLE aliquoting_procedure_templates (
     aliquot_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `aliquot` sample.
     aliquot_model_id UUID NOT NULL,
-    FOREIGN KEY (aliquot_model_namespace_id, aliquot_model_id) REFERENCES sample_models (namespace_id, id),
+    -- Namespace of `aliquot_model_organization_id`.
+    aliquot_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `aliquot_model_id`.
+    aliquot_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (aliquot_model_namespace_id, aliquot_model_id, aliquot_model_organization_namespace_id, aliquot_model_organization_id) REFERENCES sample_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `aliquot` slot.
     aliquot_slot_role_id TEXT GENERATED ALWAYS AS ('produced') STORED NOT NULL,
     -- Namespace of `aliquoted_with_slot_id`.
@@ -75,7 +91,11 @@ CREATE TABLE aliquoting_procedure_templates (
     aliquoted_with_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `aliquoted_with` slot.
     aliquoted_with_model_id UUID NOT NULL,
-    FOREIGN KEY (aliquoted_with_model_namespace_id, aliquoted_with_model_id) REFERENCES volume_measuring_device_models (namespace_id, id),
+    -- Namespace of `aliquoted_with_model_organization_id`.
+    aliquoted_with_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `aliquoted_with_model_id`.
+    aliquoted_with_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (aliquoted_with_model_namespace_id, aliquoted_with_model_id, aliquoted_with_model_organization_namespace_id, aliquoted_with_model_organization_id) REFERENCES volume_measuring_device_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `aliquoted_with` slot.
     aliquoted_with_slot_role_id TEXT GENERATED ALWAYS AS ('instrument') STORED NOT NULL,
     -- Volume in liters.
@@ -108,12 +128,13 @@ CREATE TABLE aliquoting_procedure_templates (
     aliquoted_with_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `source_sample_model_id`.
     source_sample_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (aliquoted_from_model_namespace_id, aliquoted_from_model_id, aliquoted_from_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (aliquoted_into_model_namespace_id, aliquoted_into_model_id, aliquoted_into_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (aliquot_model_namespace_id, aliquot_model_id, aliquot_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (aliquoted_with_model_namespace_id, aliquoted_with_model_id, aliquoted_with_model_archived) REFERENCES volume_measuring_device_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (source_sample_model_namespace_id, source_sample_model_id, source_sample_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
+    FOREIGN KEY (aliquoted_from_model_namespace_id, aliquoted_from_model_id, aliquoted_from_model_archived, aliquoted_from_model_organization_namespace_id, aliquoted_from_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (aliquoted_into_model_namespace_id, aliquoted_into_model_id, aliquoted_into_model_archived, aliquoted_into_model_organization_namespace_id, aliquoted_into_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (aliquot_model_namespace_id, aliquot_model_id, aliquot_model_archived, aliquot_model_organization_namespace_id, aliquot_model_organization_id) REFERENCES sample_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (aliquoted_with_model_namespace_id, aliquoted_with_model_id, aliquoted_with_model_archived, aliquoted_with_model_organization_namespace_id, aliquoted_with_model_organization_id) REFERENCES volume_measuring_device_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (source_sample_model_namespace_id, source_sample_model_id, source_sample_model_archived, source_sample_model_organization_namespace_id, source_sample_model_organization_id) REFERENCES sample_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `aliquot_model_id` and the foreign key check from `sample_models`.
@@ -188,12 +209,22 @@ GRANT SELECT, INSERT, UPDATE (volume_l, volume_l_tolerance_percentage) ON aliquo
 ALTER TABLE aliquoting_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE aliquoting_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY aliquoting_procedure_templates_select ON aliquoting_procedure_templates FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY aliquoting_procedure_templates_insert ON aliquoting_procedure_templates FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (aliquoted_from_model_namespace_id, aliquoted_from_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (aliquoted_into_model_namespace_id, aliquoted_into_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (aliquot_model_namespace_id, aliquot_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (aliquoted_with_model_namespace_id, aliquoted_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (source_sample_model_namespace_id, source_sample_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))) AND ((aliquoted_from_model_organization_namespace_id, aliquoted_from_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (aliquoted_from_model_namespace_id, aliquoted_from_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))) AND ((aliquoted_into_model_organization_namespace_id, aliquoted_into_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (aliquoted_into_model_namespace_id, aliquoted_into_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))) AND ((aliquot_model_organization_namespace_id, aliquot_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (aliquot_model_namespace_id, aliquot_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))) AND ((aliquoted_with_model_organization_namespace_id, aliquoted_with_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (aliquoted_with_model_namespace_id, aliquoted_with_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))) AND ((source_sample_model_organization_namespace_id, source_sample_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (source_sample_model_namespace_id, source_sample_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY aliquoting_procedure_templates_update ON aliquoting_procedure_templates FOR UPDATE TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (aliquoted_into_model_namespace_id, aliquoted_into_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)))
-    WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))) AND ((aliquoted_into_model_organization_namespace_id, aliquoted_into_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (aliquoted_into_model_namespace_id, aliquoted_into_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))))
+    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY aliquoting_procedure_templates_archived_insert ON aliquoting_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT aliquoted_from_model_archived AND NOT aliquoted_into_model_archived AND NOT aliquot_model_archived AND NOT aliquoted_with_model_archived AND NOT source_sample_model_archived);
 CREATE POLICY aliquoting_procedure_templates_archived_update ON aliquoting_procedure_templates AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
@@ -222,7 +253,11 @@ CREATE TABLE aliquoting_procedures (
     aliquoting_procedure_template_namespace_id UUID NOT NULL,
     -- Typed template executed by this procedure.
     aliquoting_procedure_template_id UUID NOT NULL,
-    FOREIGN KEY (aliquoting_procedure_template_namespace_id, aliquoting_procedure_template_id) REFERENCES aliquoting_procedure_templates (namespace_id, id),
+    -- Namespace of `aliquoting_procedure_template_organization_id`.
+    aliquoting_procedure_template_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `aliquoting_procedure_template_id`.
+    aliquoting_procedure_template_organization_id UUID NOT NULL,
+    FOREIGN KEY (aliquoting_procedure_template_namespace_id, aliquoting_procedure_template_id, aliquoting_procedure_template_organization_namespace_id, aliquoting_procedure_template_organization_id) REFERENCES aliquoting_procedure_templates (namespace_id, id, organization_namespace_id, organization_id),
     -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
     -- Measured volume l.
@@ -235,7 +270,7 @@ CREATE TABLE aliquoting_procedures (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `aliquoting_procedure_template_id`.
     aliquoting_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (aliquoting_procedure_template_namespace_id, aliquoting_procedure_template_id, aliquoting_procedure_template_archived) REFERENCES aliquoting_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (aliquoting_procedure_template_namespace_id, aliquoting_procedure_template_id, aliquoting_procedure_template_archived, aliquoting_procedure_template_organization_namespace_id, aliquoting_procedure_template_organization_id) REFERENCES aliquoting_procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `aliquoting_procedure_template_id` and the foreign key check from `aliquoting_procedure_templates`.
@@ -327,13 +362,16 @@ REVOKE EXECUTE ON FUNCTION initialize_aliquoting_procedures_status() FROM PUBLIC
 CREATE TRIGGER aliquoting_procedures_status_initialize BEFORE INSERT ON aliquoting_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_aliquoting_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, aliquoting_procedure_template_namespace_id, aliquoting_procedure_template_id, volume_l, archived, aliquoting_procedure_template_archived), UPDATE (volume_l) ON aliquoting_procedures TO authenticated, bot_installation, delegated;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, aliquoting_procedure_template_namespace_id, aliquoting_procedure_template_id, aliquoting_procedure_template_organization_namespace_id, aliquoting_procedure_template_organization_id, volume_l, archived, aliquoting_procedure_template_archived), UPDATE (volume_l) ON aliquoting_procedures TO authenticated, bot_installation, delegated;
 ALTER TABLE aliquoting_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE aliquoting_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY aliquoting_procedures_select ON aliquoting_procedures FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY aliquoting_procedures_insert ON aliquoting_procedures FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (aliquoting_procedure_template_namespace_id, aliquoting_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))) AND ((aliquoting_procedure_template_organization_namespace_id, aliquoting_procedure_template_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (aliquoting_procedure_template_namespace_id, aliquoting_procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY aliquoting_procedures_archived_insert ON aliquoting_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT aliquoting_procedure_template_archived);
 CREATE POLICY aliquoting_procedures_blocked_select ON aliquoting_procedures AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -357,8 +395,10 @@ CREATE TRIGGER aliquoting_procedures_audit AFTER INSERT OR DELETE ON aliquoting_
 CREATE TRIGGER aliquoting_procedures_update_audit AFTER UPDATE ON aliquoting_procedures
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 CREATE POLICY aliquoting_procedures_update ON aliquoting_procedures FOR UPDATE TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
-    WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
+    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY aliquoting_procedures_archived_update ON aliquoting_procedures AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
 

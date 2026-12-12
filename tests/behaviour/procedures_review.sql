@@ -5,8 +5,8 @@ BEGIN;
 SELECT plan(9);
 SELECT pg_temp.new_model('a6000000-0000-7000-8000-000000000001', 'review model', NULL);
 SELECT pg_temp.add_member('20000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002');
-INSERT INTO user_grants (organization_namespace_id, organization_id, resource_namespace_id, resource_id, user_id, role)
-VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002', 'writer');
+INSERT INTO user_grants (organization_namespace_id, organization_id, resource_namespace_id, resource_id, resource_kind, user_id, role)
+VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', 'organization', '10000000-0000-7000-8000-000000000002', 'writer');
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
 SELECT set_config('app.user_id', '10000000-0000-7000-8000-000000000002', false);
@@ -22,19 +22,19 @@ INSERT INTO resources (namespace_id, id, organization_namespace_id, organization
 SELECT '30000000-0000-7000-8000-000000000002', identifier, '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', '50000000-0000-7000-8000-000000000002', authz.caller_id(), 'ownable', 'project' FROM unnest(ARRAY['c6000000-0000-7000-8000-000000000001'::uuid, 'c6000000-0000-7000-8000-000000000002'::uuid]) identifier;
 INSERT INTO procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name)
 SELECT namespace_id, id, organization_namespace_id, organization_id, parent_namespace_id, parent_id, 'procedure_templates', id::text FROM resources WHERE organization_namespace_id = '30000000-0000-7000-8000-000000000002' AND organization_id = '20000000-0000-7000-8000-000000000002' AND kind = 'ownable';
-INSERT INTO procedure_template_slots (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id, name, asset_model_namespace_id, asset_model_id, role_id, minimum_count, maximum_count)
-VALUES ('30000000-0000-7000-8000-000000000002', 'd6000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', 'c6000000-0000-7000-8000-000000000001', 'input', '30000000-0000-7000-8000-000000000001', 'a6000000-0000-7000-8000-000000000001', 'input', 0, 1);
+INSERT INTO procedure_template_slots (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id, name, asset_model_namespace_id, asset_model_id, asset_model_organization_namespace_id, asset_model_organization_id, role_id, minimum_count, maximum_count)
+VALUES ('30000000-0000-7000-8000-000000000002', 'd6000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', 'c6000000-0000-7000-8000-000000000001', 'input', '30000000-0000-7000-8000-000000000001', 'a6000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', 'input', 0, 1);
 UPDATE procedure_templates SET state_id = 'published' WHERE namespace_id = '30000000-0000-7000-8000-000000000002' AND id = 'c6000000-0000-7000-8000-000000000001';
 INSERT INTO procedure_template_steps (namespace_id, id, organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id, name, position)
 VALUES ('30000000-0000-7000-8000-000000000002', 'e6000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', 'c6000000-0000-7000-8000-000000000002', 'first', 0),
 ('30000000-0000-7000-8000-000000000002', 'e6000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', 'c6000000-0000-7000-8000-000000000002', 'second', 1);
-INSERT INTO procedure_template_step_alternatives (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, organization_namespace_id, organization_id, position)
-SELECT '30000000-0000-7000-8000-000000000002', step, '30000000-0000-7000-8000-000000000002', 'c6000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', 'c6000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', 0
+INSERT INTO procedure_template_step_alternatives (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, child_template_organization_namespace_id, child_template_organization_id, organization_namespace_id, organization_id, position)
+SELECT '30000000-0000-7000-8000-000000000002', step, '30000000-0000-7000-8000-000000000002', 'c6000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', 'c6000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', 0
 FROM unnest(ARRAY['e6000000-0000-7000-8000-000000000001', 'e6000000-0000-7000-8000-000000000002']::uuid[]) step;
 SELECT pg_temp.new_edge('e6000000-0000-7000-8000-000000000001', 'e6000000-0000-7000-8000-000000000002');
 UPDATE procedure_templates SET state_id = 'published' WHERE namespace_id = '30000000-0000-7000-8000-000000000002' AND id = 'c6000000-0000-7000-8000-000000000002';
-INSERT INTO user_grants (organization_namespace_id, organization_id, resource_namespace_id, resource_id, user_id, role)
-VALUES ('30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '10000000-0000-7000-8000-000000000001', 'reader');
+INSERT INTO user_grants (organization_namespace_id, organization_id, resource_namespace_id, resource_id, resource_kind, user_id, role)
+VALUES ('30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', 'organization', '10000000-0000-7000-8000-000000000001', 'reader');
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
 SELECT set_config('app.user_id', '10000000-0000-7000-8000-000000000001', false);

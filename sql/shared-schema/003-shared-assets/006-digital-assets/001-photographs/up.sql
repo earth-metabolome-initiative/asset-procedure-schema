@@ -24,7 +24,8 @@ CREATE TABLE photograph_models (
     FOREIGN KEY (namespace_id, id, mime_type, organization_namespace_id, organization_id) REFERENCES digital_asset_models (namespace_id, id, mime_type, organization_namespace_id, organization_id) ON UPDATE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 INSERT INTO table_names (id) VALUES ('photograph_models');
@@ -81,13 +82,17 @@ CREATE TABLE photographs (
     photograph_model_namespace_id UUID NOT NULL,
     -- Image model instantiated by this photograph.
     photograph_model_id UUID NOT NULL,
-    FOREIGN KEY (photograph_model_namespace_id, photograph_model_id) REFERENCES photograph_models (namespace_id, id),
+    -- Namespace of `photograph_model_organization_id`.
+    photograph_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `photograph_model_id`.
+    photograph_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (photograph_model_namespace_id, photograph_model_id, photograph_model_organization_namespace_id, photograph_model_organization_id) REFERENCES photograph_models (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, photograph_model_namespace_id, photograph_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `photograph_model_id`.
     photograph_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (photograph_model_namespace_id, photograph_model_id, photograph_model_archived) REFERENCES photograph_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (photograph_model_namespace_id, photograph_model_id, photograph_model_archived, photograph_model_organization_namespace_id, photograph_model_organization_id) REFERENCES photograph_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `photograph_model_id` and the foreign key check from `photograph_models`.
@@ -136,11 +141,14 @@ GRANT SELECT, INSERT ON photographs TO authenticated, bot_installation, delegate
 ALTER TABLE photographs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE photographs FORCE ROW LEVEL SECURITY;
 CREATE POLICY photographs_select ON photographs FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY photographs_insert ON photographs FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (photograph_model_namespace_id, photograph_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((photograph_model_organization_namespace_id, photograph_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (photograph_model_namespace_id, photograph_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY photographs_archived_insert ON photographs AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT photograph_model_archived);
 CREATE POLICY photographs_blocked_select ON photographs AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -152,10 +160,12 @@ GRANT SELECT, INSERT ON photograph_models TO authenticated, bot_installation, de
 ALTER TABLE photograph_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE photograph_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY photograph_models_select ON photograph_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY photograph_models_insert ON photograph_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY photograph_models_archived_insert ON photograph_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY photograph_models_blocked_select ON photograph_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated

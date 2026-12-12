@@ -12,10 +12,9 @@ validation-errors.workspace = true
 rosetta-uuid.workspace = true
 regex.workspace = true
 rosetta-utc.workspace = true
-aps-resources.workspace = true
+aps-procedures.workspace = true
 aps-assets.workspace = true
 aps-procedure_templates.workspace = true
-aps-procedures.workspace = true
 aps-organizations.workspace = true
 
 [lints]

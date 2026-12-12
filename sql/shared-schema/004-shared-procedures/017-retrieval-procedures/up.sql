@@ -28,7 +28,11 @@ CREATE TABLE retrieval_procedure_templates (
     retrieved_from_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `retrieved_from` slot.
     retrieved_from_model_id UUID NOT NULL,
-    FOREIGN KEY (retrieved_from_model_namespace_id, retrieved_from_model_id) REFERENCES container_models (namespace_id, id),
+    -- Namespace of `retrieved_from_model_organization_id`.
+    retrieved_from_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `retrieved_from_model_id`.
+    retrieved_from_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (retrieved_from_model_namespace_id, retrieved_from_model_id, retrieved_from_model_organization_namespace_id, retrieved_from_model_organization_id) REFERENCES container_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `retrieved_from` slot.
     retrieved_from_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
     -- Namespace of `retrieved_asset_slot_id`.
@@ -39,7 +43,11 @@ CREATE TABLE retrieval_procedure_templates (
     retrieved_asset_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `retrieved_asset` slot.
     retrieved_asset_model_id UUID NOT NULL,
-    FOREIGN KEY (retrieved_asset_model_namespace_id, retrieved_asset_model_id) REFERENCES physical_asset_models (namespace_id, id),
+    -- Namespace of `retrieved_asset_model_organization_id`.
+    retrieved_asset_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `retrieved_asset_model_id`.
+    retrieved_asset_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (retrieved_asset_model_namespace_id, retrieved_asset_model_id, retrieved_asset_model_organization_namespace_id, retrieved_asset_model_organization_id) REFERENCES physical_asset_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `retrieved_asset` slot.
     retrieved_asset_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
     CHECK ((retrieved_from_slot_namespace_id, retrieved_from_slot_id) <> (retrieved_asset_slot_namespace_id, retrieved_asset_slot_id)),
@@ -55,9 +63,10 @@ CREATE TABLE retrieval_procedure_templates (
     retrieved_from_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `retrieved_asset_model_id`.
     retrieved_asset_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (retrieved_from_model_namespace_id, retrieved_from_model_id, retrieved_from_model_archived) REFERENCES container_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (retrieved_asset_model_namespace_id, retrieved_asset_model_id, retrieved_asset_model_archived) REFERENCES physical_asset_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
+    FOREIGN KEY (retrieved_from_model_namespace_id, retrieved_from_model_id, retrieved_from_model_archived, retrieved_from_model_organization_namespace_id, retrieved_from_model_organization_id) REFERENCES container_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (retrieved_asset_model_namespace_id, retrieved_asset_model_id, retrieved_asset_model_archived, retrieved_asset_model_organization_namespace_id, retrieved_asset_model_organization_id) REFERENCES physical_asset_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `retrieved_asset_model_id` and the foreign key check from `physical_asset_models`.
@@ -117,9 +126,13 @@ GRANT SELECT, INSERT ON retrieval_procedure_templates TO authenticated, bot_inst
 ALTER TABLE retrieval_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE retrieval_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY retrieval_procedure_templates_select ON retrieval_procedure_templates FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY retrieval_procedure_templates_insert ON retrieval_procedure_templates FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (retrieved_from_model_namespace_id, retrieved_from_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (retrieved_asset_model_namespace_id, retrieved_asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))) AND ((retrieved_from_model_organization_namespace_id, retrieved_from_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (retrieved_from_model_namespace_id, retrieved_from_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))) AND ((retrieved_asset_model_organization_namespace_id, retrieved_asset_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (retrieved_asset_model_namespace_id, retrieved_asset_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY retrieval_procedure_templates_archived_insert ON retrieval_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT retrieved_from_model_archived AND NOT retrieved_asset_model_archived);
 CREATE POLICY retrieval_procedure_templates_blocked_select ON retrieval_procedure_templates AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -143,7 +156,11 @@ CREATE TABLE retrieval_procedures (
     retrieval_procedure_template_namespace_id UUID NOT NULL,
     -- Typed template executed by this procedure.
     retrieval_procedure_template_id UUID NOT NULL,
-    FOREIGN KEY (retrieval_procedure_template_namespace_id, retrieval_procedure_template_id) REFERENCES retrieval_procedure_templates (namespace_id, id),
+    -- Namespace of `retrieval_procedure_template_organization_id`.
+    retrieval_procedure_template_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `retrieval_procedure_template_id`.
+    retrieval_procedure_template_organization_id UUID NOT NULL,
+    FOREIGN KEY (retrieval_procedure_template_namespace_id, retrieval_procedure_template_id, retrieval_procedure_template_organization_namespace_id, retrieval_procedure_template_organization_id) REFERENCES retrieval_procedure_templates (namespace_id, id, organization_namespace_id, organization_id),
     -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
     FOREIGN KEY (namespace_id, id, retrieval_procedure_template_namespace_id, retrieval_procedure_template_id, status_id, organization_namespace_id, organization_id)
@@ -153,7 +170,7 @@ CREATE TABLE retrieval_procedures (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `retrieval_procedure_template_id`.
     retrieval_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (retrieval_procedure_template_namespace_id, retrieval_procedure_template_id, retrieval_procedure_template_archived) REFERENCES retrieval_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (retrieval_procedure_template_namespace_id, retrieval_procedure_template_id, retrieval_procedure_template_archived, retrieval_procedure_template_organization_namespace_id, retrieval_procedure_template_organization_id) REFERENCES retrieval_procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `retrieval_procedure_template_id` and the foreign key check from `retrieval_procedure_templates`.
@@ -244,13 +261,16 @@ REVOKE EXECUTE ON FUNCTION initialize_retrieval_procedures_status() FROM PUBLIC;
 CREATE TRIGGER retrieval_procedures_status_initialize BEFORE INSERT ON retrieval_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_retrieval_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, retrieval_procedure_template_namespace_id, retrieval_procedure_template_id, archived, retrieval_procedure_template_archived) ON retrieval_procedures TO authenticated, bot_installation, delegated;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, retrieval_procedure_template_namespace_id, retrieval_procedure_template_id, retrieval_procedure_template_organization_namespace_id, retrieval_procedure_template_organization_id, archived, retrieval_procedure_template_archived) ON retrieval_procedures TO authenticated, bot_installation, delegated;
 ALTER TABLE retrieval_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE retrieval_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY retrieval_procedures_select ON retrieval_procedures FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY retrieval_procedures_insert ON retrieval_procedures FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (retrieval_procedure_template_namespace_id, retrieval_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))) AND ((retrieval_procedure_template_organization_namespace_id, retrieval_procedure_template_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (retrieval_procedure_template_namespace_id, retrieval_procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY retrieval_procedures_archived_insert ON retrieval_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT retrieval_procedure_template_archived);
 CREATE POLICY retrieval_procedures_blocked_select ON retrieval_procedures AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated

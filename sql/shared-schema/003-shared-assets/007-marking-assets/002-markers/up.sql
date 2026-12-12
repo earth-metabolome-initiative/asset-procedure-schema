@@ -27,7 +27,8 @@ CREATE TABLE marker_models (
     organization_id UUID NOT NULL,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 INSERT INTO table_names (id) VALUES ('marker_models');
@@ -84,15 +85,20 @@ CREATE TABLE commercial_marker_models (
     marker_model_namespace_id UUID NOT NULL,
     -- Base marker model represented by this commercial model.
     marker_model_id UUID NOT NULL,
-    FOREIGN KEY (marker_model_namespace_id, marker_model_id) REFERENCES marker_models (namespace_id, id) ON DELETE RESTRICT,
+    -- Namespace of `marker_model_organization_id`.
+    marker_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `marker_model_id`.
+    marker_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (marker_model_namespace_id, marker_model_id, marker_model_organization_namespace_id, marker_model_organization_id) REFERENCES marker_models (namespace_id, id, organization_namespace_id, organization_id) ON DELETE RESTRICT,
     FOREIGN KEY (namespace_id, id) REFERENCES commercial_products (namespace_id, id) ON DELETE CASCADE,
     FOREIGN KEY (namespace_id, id, marker_model_namespace_id, marker_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `marker_model_id`.
     marker_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (marker_model_namespace_id, marker_model_id, marker_model_archived) REFERENCES marker_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
+    FOREIGN KEY (marker_model_namespace_id, marker_model_id, marker_model_archived, marker_model_organization_namespace_id, marker_model_organization_id) REFERENCES marker_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `marker_model_id` and the foreign key check from `marker_models`.
@@ -152,13 +158,17 @@ CREATE TABLE commercial_marker_lots (
     commercial_marker_model_namespace_id UUID NOT NULL,
     -- Commercial marker model from which this lot derives.
     commercial_marker_model_id UUID NOT NULL,
-    FOREIGN KEY (commercial_marker_model_namespace_id, commercial_marker_model_id) REFERENCES commercial_marker_models (namespace_id, id),
-    FOREIGN KEY (namespace_id, id, commercial_marker_model_namespace_id, commercial_marker_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
+    -- Namespace of `parent_model_organization_id`.
+    parent_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `commercial_marker_model_id`.
+    parent_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (commercial_marker_model_namespace_id, commercial_marker_model_id, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES commercial_marker_models (namespace_id, id, organization_namespace_id, organization_id),
+    FOREIGN KEY (namespace_id, id, commercial_marker_model_namespace_id, commercial_marker_model_id, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id, parent_model_organization_namespace_id, parent_model_organization_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `commercial_marker_model_id`.
     commercial_marker_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (commercial_marker_model_namespace_id, commercial_marker_model_id, commercial_marker_model_archived) REFERENCES commercial_marker_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (commercial_marker_model_namespace_id, commercial_marker_model_id, commercial_marker_model_archived, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES commercial_marker_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `commercial_marker_model_id` and the foreign key check from `commercial_marker_models`.
@@ -219,13 +229,17 @@ CREATE TABLE markers (
     marker_model_namespace_id UUID NOT NULL,
     -- Marker model instantiated by this physical asset.
     marker_model_id UUID NOT NULL,
-    FOREIGN KEY (marker_model_namespace_id, marker_model_id) REFERENCES marker_models (namespace_id, id),
+    -- Namespace of `marker_model_organization_id`.
+    marker_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `marker_model_id`.
+    marker_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (marker_model_namespace_id, marker_model_id, marker_model_organization_namespace_id, marker_model_organization_id) REFERENCES marker_models (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, marker_model_namespace_id, marker_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `marker_model_id`.
     marker_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (marker_model_namespace_id, marker_model_id, marker_model_archived) REFERENCES marker_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (marker_model_namespace_id, marker_model_id, marker_model_archived, marker_model_organization_namespace_id, marker_model_organization_id) REFERENCES marker_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `marker_model_id` and the foreign key check from `marker_models`.
@@ -274,10 +288,12 @@ GRANT SELECT, INSERT ON marker_models TO authenticated, bot_installation, delega
 ALTER TABLE marker_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE marker_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY marker_models_select ON marker_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY marker_models_insert ON marker_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY marker_models_archived_insert ON marker_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY marker_models_blocked_select ON marker_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -289,11 +305,14 @@ GRANT SELECT, INSERT ON commercial_marker_models TO authenticated, bot_installat
 ALTER TABLE commercial_marker_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_marker_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_marker_models_select ON commercial_marker_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_marker_models_insert ON commercial_marker_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (marker_model_namespace_id, marker_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((marker_model_organization_namespace_id, marker_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (marker_model_namespace_id, marker_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_marker_models_archived_insert ON commercial_marker_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT marker_model_archived);
 CREATE POLICY commercial_marker_models_blocked_select ON commercial_marker_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -305,11 +324,14 @@ GRANT SELECT, INSERT ON commercial_marker_lots TO authenticated, bot_installatio
 ALTER TABLE commercial_marker_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_marker_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_marker_lots_select ON commercial_marker_lots FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_marker_lots_insert ON commercial_marker_lots FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (commercial_marker_model_namespace_id, commercial_marker_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((parent_model_organization_namespace_id, parent_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (commercial_marker_model_namespace_id, commercial_marker_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_marker_lots_archived_insert ON commercial_marker_lots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT commercial_marker_model_archived);
 CREATE POLICY commercial_marker_lots_blocked_select ON commercial_marker_lots AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -321,11 +343,14 @@ GRANT SELECT, INSERT ON markers TO authenticated, bot_installation, delegated;
 ALTER TABLE markers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE markers FORCE ROW LEVEL SECURITY;
 CREATE POLICY markers_select ON markers FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY markers_insert ON markers FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (marker_model_namespace_id, marker_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((marker_model_organization_namespace_id, marker_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (marker_model_namespace_id, marker_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY markers_archived_insert ON markers AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT marker_model_archived);
 CREATE POLICY markers_blocked_select ON markers AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated

@@ -29,7 +29,11 @@ CREATE TABLE ball_mill_procedure_templates (
     bead_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `bead` slot.
     bead_model_id UUID NOT NULL,
-    FOREIGN KEY (bead_model_namespace_id, bead_model_id) REFERENCES bead_models (namespace_id, id),
+    -- Namespace of `bead_model_organization_id`.
+    bead_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `bead_model_id`.
+    bead_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (bead_model_namespace_id, bead_model_id, bead_model_organization_namespace_id, bead_model_organization_id) REFERENCES bead_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `bead` slot.
     bead_slot_role_id TEXT GENERATED ALWAYS AS ('instrument') STORED NOT NULL,
     -- Namespace of `milled_with_slot_id`.
@@ -40,7 +44,11 @@ CREATE TABLE ball_mill_procedure_templates (
     milled_with_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `milled_with` slot.
     milled_with_model_id UUID NOT NULL,
-    FOREIGN KEY (milled_with_model_namespace_id, milled_with_model_id) REFERENCES ball_mill_machine_models (namespace_id, id),
+    -- Namespace of `milled_with_model_organization_id`.
+    milled_with_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `milled_with_model_id`.
+    milled_with_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (milled_with_model_namespace_id, milled_with_model_id, milled_with_model_organization_namespace_id, milled_with_model_organization_id) REFERENCES ball_mill_machine_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `milled_with` slot.
     milled_with_slot_role_id TEXT GENERATED ALWAYS AS ('instrument') STORED NOT NULL,
     -- Namespace of `milled_container_slot_id`.
@@ -51,7 +59,11 @@ CREATE TABLE ball_mill_procedure_templates (
     milled_container_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `milled_container` slot.
     milled_container_model_id UUID NOT NULL,
-    FOREIGN KEY (milled_container_model_namespace_id, milled_container_model_id) REFERENCES volumetric_container_models (namespace_id, id),
+    -- Namespace of `milled_container_model_organization_id`.
+    milled_container_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `milled_container_model_id`.
+    milled_container_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (milled_container_model_namespace_id, milled_container_model_id, milled_container_model_organization_namespace_id, milled_container_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `milled_container` slot.
     milled_container_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
     -- Target temperature in kelvin.
@@ -82,10 +94,11 @@ CREATE TABLE ball_mill_procedure_templates (
     milled_with_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `milled_container_model_id`.
     milled_container_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (bead_model_namespace_id, bead_model_id, bead_model_archived) REFERENCES bead_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (milled_with_model_namespace_id, milled_with_model_id, milled_with_model_archived) REFERENCES ball_mill_machine_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (milled_container_model_namespace_id, milled_container_model_id, milled_container_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
+    FOREIGN KEY (bead_model_namespace_id, bead_model_id, bead_model_archived, bead_model_organization_namespace_id, bead_model_organization_id) REFERENCES bead_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (milled_with_model_namespace_id, milled_with_model_id, milled_with_model_archived, milled_with_model_organization_namespace_id, milled_with_model_organization_id) REFERENCES ball_mill_machine_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (milled_container_model_namespace_id, milled_container_model_id, milled_container_model_archived, milled_container_model_organization_namespace_id, milled_container_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `bead_model_id` and the foreign key check from `bead_models`.
@@ -157,12 +170,19 @@ GRANT SELECT, INSERT, UPDATE (temperature_k, temperature_tolerance_percentage, d
 ALTER TABLE ball_mill_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ball_mill_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY ball_mill_procedure_templates_select ON ball_mill_procedure_templates FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY ball_mill_procedure_templates_insert ON ball_mill_procedure_templates FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (bead_model_namespace_id, bead_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (milled_with_model_namespace_id, milled_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (milled_container_model_namespace_id, milled_container_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))) AND ((bead_model_organization_namespace_id, bead_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (bead_model_namespace_id, bead_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))) AND ((milled_with_model_organization_namespace_id, milled_with_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (milled_with_model_namespace_id, milled_with_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))) AND ((milled_container_model_organization_namespace_id, milled_container_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (milled_container_model_namespace_id, milled_container_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY ball_mill_procedure_templates_update ON ball_mill_procedure_templates FOR UPDATE TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
-    WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
+    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY ball_mill_procedure_templates_archived_insert ON ball_mill_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT bead_model_archived AND NOT milled_with_model_archived AND NOT milled_container_model_archived);
 CREATE POLICY ball_mill_procedure_templates_archived_update ON ball_mill_procedure_templates AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
@@ -191,7 +211,11 @@ CREATE TABLE ball_mill_procedures (
     ball_mill_procedure_template_namespace_id UUID NOT NULL,
     -- Typed template executed by this procedure.
     ball_mill_procedure_template_id UUID NOT NULL,
-    FOREIGN KEY (ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id) REFERENCES ball_mill_procedure_templates (namespace_id, id),
+    -- Namespace of `ball_mill_procedure_template_organization_id`.
+    ball_mill_procedure_template_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `ball_mill_procedure_template_id`.
+    ball_mill_procedure_template_organization_id UUID NOT NULL,
+    FOREIGN KEY (ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id, ball_mill_procedure_template_organization_namespace_id, ball_mill_procedure_template_organization_id) REFERENCES ball_mill_procedure_templates (namespace_id, id, organization_namespace_id, organization_id),
     -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
     -- Measured temperature k.
@@ -207,7 +231,7 @@ CREATE TABLE ball_mill_procedures (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `ball_mill_procedure_template_id`.
     ball_mill_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id, ball_mill_procedure_template_archived) REFERENCES ball_mill_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id, ball_mill_procedure_template_archived, ball_mill_procedure_template_organization_namespace_id, ball_mill_procedure_template_organization_id) REFERENCES ball_mill_procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `ball_mill_procedure_template_id` and the foreign key check from `ball_mill_procedure_templates`.
@@ -300,13 +324,16 @@ REVOKE EXECUTE ON FUNCTION initialize_ball_mill_procedures_status() FROM PUBLIC;
 CREATE TRIGGER ball_mill_procedures_status_initialize BEFORE INSERT ON ball_mill_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_ball_mill_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id, temperature_k, frequency_hz, archived, ball_mill_procedure_template_archived), UPDATE (temperature_k, frequency_hz) ON ball_mill_procedures TO authenticated, bot_installation, delegated;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id, ball_mill_procedure_template_organization_namespace_id, ball_mill_procedure_template_organization_id, temperature_k, frequency_hz, archived, ball_mill_procedure_template_archived), UPDATE (temperature_k, frequency_hz) ON ball_mill_procedures TO authenticated, bot_installation, delegated;
 ALTER TABLE ball_mill_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ball_mill_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY ball_mill_procedures_select ON ball_mill_procedures FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY ball_mill_procedures_insert ON ball_mill_procedures FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))) AND ((ball_mill_procedure_template_organization_namespace_id, ball_mill_procedure_template_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY ball_mill_procedures_archived_insert ON ball_mill_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT ball_mill_procedure_template_archived);
 CREATE POLICY ball_mill_procedures_blocked_select ON ball_mill_procedures AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -330,7 +357,9 @@ CREATE TRIGGER ball_mill_procedures_audit AFTER INSERT OR DELETE ON ball_mill_pr
 CREATE TRIGGER ball_mill_procedures_update_audit AFTER UPDATE ON ball_mill_procedures
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 CREATE POLICY ball_mill_procedures_update ON ball_mill_procedures FOR UPDATE TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
-    WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
+    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY ball_mill_procedures_archived_update ON ball_mill_procedures AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);

@@ -11,7 +11,6 @@ use std::{
     },
 };
 
-use connetto_schema_lint::sql_traits::structs::Deployment;
 use diesel::{
     Connection, QueryResult, SqliteConnection,
     connection::SimpleConnection,
@@ -102,20 +101,6 @@ fn jsonb_functions() -> JsonbFunctions {
     JsonbFunctions::new("pg_jsonb", "pg_jsonb_text", "pg_jsonb_order")
 }
 
-/// The requests connetto-schema declares, with every resource a role
-/// administers also one it may write and read, and every resource it reads
-/// a template it reads, since `public.readable_templates()` starts from
-/// `authz.resources_with('reader')`.
-fn deployment() -> Deployment {
-    connetto_schema_lint::requests()
-        .with_set_within("authz.resources_with('admin')", "authz.resources_with('writer')")
-        .expect("a set expression")
-        .with_set_within("authz.resources_with('writer')", "authz.resources_with('reader')")
-        .expect("a set expression")
-        .with_set_within("authz.resources_with('reader')", "public.readable_templates()")
-        .expect("a set expression")
-}
-
 /// The PostgreSQL major the replica stands in for, the default of
 /// `tests/Dockerfile`.
 const SERVER_POSTGRES_MAJOR: u16 = 18;
@@ -127,7 +112,7 @@ fn options(kind: CallerKind) -> Pg2SqliteOptions {
         .with_uuid_function_name("uuidv4")
         .with_rls_audit_table_name("rls_audit")
         .with_rls_exemption_function("connetto_write_exempt")
-        .with_deployment(deployment())
+        .with_deployment(connetto_schema_lint::requests())
         .with_acting_role(kind.role())
         .with_server_derived_write_function("server_derived_write")
         .with_jsonb_functions(jsonb_functions())

@@ -33,11 +33,11 @@ pub use aps_camera_models::PhotographProcedure;
 #[doc(no_inline)]
 pub use aps_camera_models::photograph_procedures;
 #[doc(no_inline)]
-pub use aps_centrifuge_procedure_templates;
+pub use aps_centrifuge_models;
 #[doc(no_inline)]
-pub use aps_centrifuge_procedure_templates::CentrifugeProcedure;
+pub use aps_centrifuge_models::CentrifugeProcedure;
 #[doc(no_inline)]
-pub use aps_centrifuge_procedure_templates::centrifuge_procedures;
+pub use aps_centrifuge_models::centrifuge_procedures;
 #[doc(no_inline)]
 pub use aps_freeze_drying_procedure_templates;
 #[doc(no_inline)]
@@ -45,11 +45,11 @@ pub use aps_freeze_drying_procedure_templates::FreezeDryingProcedure;
 #[doc(no_inline)]
 pub use aps_freeze_drying_procedure_templates::freeze_drying_procedures;
 #[doc(no_inline)]
-pub use aps_geolocation_methods;
+pub use aps_freezer_models;
 #[doc(no_inline)]
-pub use aps_geolocation_methods::GeopositioningProcedure;
+pub use aps_freezer_models::FreezingProcedure;
 #[doc(no_inline)]
-pub use aps_geolocation_methods::geopositioning_procedures;
+pub use aps_freezer_models::freezing_procedures;
 #[doc(no_inline)]
 pub use aps_organizations;
 #[doc(no_inline)]
@@ -121,7 +121,7 @@ pub use aps_procedures::ContainerSealingProcedure;
 #[doc(no_inline)]
 pub use aps_procedures::DisposalProcedure;
 #[doc(no_inline)]
-pub use aps_procedures::FreezingProcedure;
+pub use aps_procedures::GeopositioningProcedure;
 #[doc(no_inline)]
 pub use aps_procedures::Procedure;
 #[doc(no_inline)]
@@ -133,7 +133,7 @@ pub use aps_procedures::container_sealing_procedures;
 #[doc(no_inline)]
 pub use aps_procedures::disposal_procedures;
 #[doc(no_inline)]
-pub use aps_procedures::freezing_procedures;
+pub use aps_procedures::geopositioning_procedures;
 #[doc(no_inline)]
 pub use aps_procedures::procedures;
 #[doc(no_inline)]

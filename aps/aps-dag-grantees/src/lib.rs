@@ -25,15 +25,7 @@ pub use aps_assets::Photograph;
 #[doc(no_inline)]
 pub use aps_assets::PhysicalAsset;
 #[doc(no_inline)]
-pub use aps_assets::PipetteTip;
-#[doc(no_inline)]
-pub use aps_assets::PipetteTipModel;
-#[doc(no_inline)]
 pub use aps_assets::ProcedureAsset;
-#[doc(no_inline)]
-pub use aps_assets::VolumeMeasuringDevice;
-#[doc(no_inline)]
-pub use aps_assets::VolumeMeasuringDeviceModel;
 #[doc(no_inline)]
 pub use aps_assets::VolumetricContainer;
 #[doc(no_inline)]
@@ -61,15 +53,7 @@ pub use aps_assets::photographs;
 #[doc(no_inline)]
 pub use aps_assets::physical_assets;
 #[doc(no_inline)]
-pub use aps_assets::pipette_tip_models;
-#[doc(no_inline)]
-pub use aps_assets::pipette_tips;
-#[doc(no_inline)]
 pub use aps_assets::procedure_assets;
-#[doc(no_inline)]
-pub use aps_assets::volume_measuring_device_models;
-#[doc(no_inline)]
-pub use aps_assets::volume_measuring_devices;
 #[doc(no_inline)]
 pub use aps_assets::volumetric_containers;
 #[doc(no_inline)]
@@ -157,15 +141,31 @@ pub use aps_camera_models::photograph_procedure_templates;
 #[doc(no_inline)]
 pub use aps_camera_models::photograph_procedures;
 #[doc(no_inline)]
-pub use aps_centrifuge_procedure_templates;
+pub use aps_centrifuge_models;
 #[doc(no_inline)]
-pub use aps_centrifuge_procedure_templates::CentrifugeProcedure;
+pub use aps_centrifuge_models::Centrifuge;
 #[doc(no_inline)]
-pub use aps_centrifuge_procedure_templates::CentrifugeProcedureTemplate;
+pub use aps_centrifuge_models::CentrifugeModel;
 #[doc(no_inline)]
-pub use aps_centrifuge_procedure_templates::centrifuge_procedure_templates;
+pub use aps_centrifuge_models::CentrifugeProcedure;
 #[doc(no_inline)]
-pub use aps_centrifuge_procedure_templates::centrifuge_procedures;
+pub use aps_centrifuge_models::CentrifugeProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_centrifuge_models::CommercialCentrifugeLot;
+#[doc(no_inline)]
+pub use aps_centrifuge_models::CommercialCentrifugeModel;
+#[doc(no_inline)]
+pub use aps_centrifuge_models::centrifuge_models;
+#[doc(no_inline)]
+pub use aps_centrifuge_models::centrifuge_procedure_templates;
+#[doc(no_inline)]
+pub use aps_centrifuge_models::centrifuge_procedures;
+#[doc(no_inline)]
+pub use aps_centrifuge_models::centrifuges;
+#[doc(no_inline)]
+pub use aps_centrifuge_models::commercial_centrifuge_lots;
+#[doc(no_inline)]
+pub use aps_centrifuge_models::commercial_centrifuge_models;
 #[doc(no_inline)]
 pub use aps_commercial_freezer_models;
 #[doc(no_inline)]
@@ -182,14 +182,6 @@ pub use aps_commercial_freezer_models::commercial_freezer_models;
 pub use aps_commercial_freezer_models::freezers;
 #[doc(no_inline)]
 pub use aps_commercial_products;
-#[doc(no_inline)]
-pub use aps_commercial_products::Centrifuge;
-#[doc(no_inline)]
-pub use aps_commercial_products::CentrifugeModel;
-#[doc(no_inline)]
-pub use aps_commercial_products::CommercialCentrifugeLot;
-#[doc(no_inline)]
-pub use aps_commercial_products::CommercialCentrifugeModel;
 #[doc(no_inline)]
 pub use aps_commercial_products::CommercialFreezeDryerLot;
 #[doc(no_inline)]
@@ -239,17 +231,17 @@ pub use aps_commercial_products::PersonalProtectiveEquipment;
 #[doc(no_inline)]
 pub use aps_commercial_products::PersonalProtectiveEquipmentModel;
 #[doc(no_inline)]
+pub use aps_commercial_products::PipetteTip;
+#[doc(no_inline)]
+pub use aps_commercial_products::PipetteTipModel;
+#[doc(no_inline)]
+pub use aps_commercial_products::VolumeMeasuringDevice;
+#[doc(no_inline)]
+pub use aps_commercial_products::VolumeMeasuringDeviceModel;
+#[doc(no_inline)]
 pub use aps_commercial_products::WeighingDevice;
 #[doc(no_inline)]
 pub use aps_commercial_products::WeighingDeviceModel;
-#[doc(no_inline)]
-pub use aps_commercial_products::centrifuge_models;
-#[doc(no_inline)]
-pub use aps_commercial_products::centrifuges;
-#[doc(no_inline)]
-pub use aps_commercial_products::commercial_centrifuge_lots;
-#[doc(no_inline)]
-pub use aps_commercial_products::commercial_centrifuge_models;
 #[doc(no_inline)]
 pub use aps_commercial_products::commercial_freeze_dryer_lots;
 #[doc(no_inline)]
@@ -299,6 +291,14 @@ pub use aps_commercial_products::personal_protective_equipment_models;
 #[doc(no_inline)]
 pub use aps_commercial_products::personal_protective_equipments;
 #[doc(no_inline)]
+pub use aps_commercial_products::pipette_tip_models;
+#[doc(no_inline)]
+pub use aps_commercial_products::pipette_tips;
+#[doc(no_inline)]
+pub use aps_commercial_products::volume_measuring_device_models;
+#[doc(no_inline)]
+pub use aps_commercial_products::volume_measuring_devices;
+#[doc(no_inline)]
 pub use aps_commercial_products::weighing_device_models;
 #[doc(no_inline)]
 pub use aps_commercial_products::weighing_devices;
@@ -313,19 +313,19 @@ pub use aps_freeze_drying_procedure_templates::freeze_drying_procedure_templates
 #[doc(no_inline)]
 pub use aps_freeze_drying_procedure_templates::freeze_drying_procedures;
 #[doc(no_inline)]
-pub use aps_geolocation_methods;
+pub use aps_freezer_models;
 #[doc(no_inline)]
-pub use aps_geolocation_methods::GeopositioningDeviceModel;
+pub use aps_freezer_models::FreezerModel;
 #[doc(no_inline)]
-pub use aps_geolocation_methods::GeopositioningProcedure;
+pub use aps_freezer_models::FreezingProcedure;
 #[doc(no_inline)]
-pub use aps_geolocation_methods::GeopositioningProcedureTemplate;
+pub use aps_freezer_models::FreezingProcedureTemplate;
 #[doc(no_inline)]
-pub use aps_geolocation_methods::geopositioning_device_models;
+pub use aps_freezer_models::freezer_models;
 #[doc(no_inline)]
-pub use aps_geolocation_methods::geopositioning_procedure_templates;
+pub use aps_freezer_models::freezing_procedure_templates;
 #[doc(no_inline)]
-pub use aps_geolocation_methods::geopositioning_procedures;
+pub use aps_freezer_models::freezing_procedures;
 #[doc(no_inline)]
 pub use aps_organizations;
 #[doc(no_inline)]
@@ -511,11 +511,11 @@ pub use aps_procedures::DisposalProcedure;
 #[doc(no_inline)]
 pub use aps_procedures::DisposalProcedureTemplate;
 #[doc(no_inline)]
-pub use aps_procedures::FreezerModel;
+pub use aps_procedures::GeopositioningDeviceModel;
 #[doc(no_inline)]
-pub use aps_procedures::FreezingProcedure;
+pub use aps_procedures::GeopositioningProcedure;
 #[doc(no_inline)]
-pub use aps_procedures::FreezingProcedureTemplate;
+pub use aps_procedures::GeopositioningProcedureTemplate;
 #[doc(no_inline)]
 pub use aps_procedures::Procedure;
 #[doc(no_inline)]
@@ -533,11 +533,11 @@ pub use aps_procedures::disposal_procedure_templates;
 #[doc(no_inline)]
 pub use aps_procedures::disposal_procedures;
 #[doc(no_inline)]
-pub use aps_procedures::freezer_models;
+pub use aps_procedures::geopositioning_device_models;
 #[doc(no_inline)]
-pub use aps_procedures::freezing_procedure_templates;
+pub use aps_procedures::geopositioning_procedure_templates;
 #[doc(no_inline)]
-pub use aps_procedures::freezing_procedures;
+pub use aps_procedures::geopositioning_procedures;
 #[doc(no_inline)]
 pub use aps_procedures::procedures;
 #[doc(no_inline)]

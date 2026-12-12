@@ -31,19 +31,33 @@ pub mod centrifuge_procedure_templates_model {
     )]
     #[table_model(
         foreign_key(
-            (centrifuged_with_model_namespace_id, centrifuged_with_model_id),
+            (
+                centrifuged_with_model_namespace_id,
+                centrifuged_with_model_id,
+                centrifuged_with_model_organization_namespace_id,
+                centrifuged_with_model_organization_id
+            ),
             (
                 ::aps_commercial_products::centrifuge_models::namespace_id,
-                ::aps_commercial_products::centrifuge_models::id
+                ::aps_commercial_products::centrifuge_models::id,
+                ::aps_commercial_products::centrifuge_models::organization_namespace_id,
+                ::aps_commercial_products::centrifuge_models::organization_id
             )
         )
     )]
     #[table_model(
         foreign_key(
-            (centrifuged_container_model_namespace_id, centrifuged_container_model_id),
+            (
+                centrifuged_container_model_namespace_id,
+                centrifuged_container_model_id,
+                centrifuged_container_model_organization_namespace_id,
+                centrifuged_container_model_organization_id
+            ),
             (
                 ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id
+                ::aps_physical_asset_models::volumetric_container_models::id,
+                ::aps_physical_asset_models::volumetric_container_models::organization_namespace_id,
+                ::aps_physical_asset_models::volumetric_container_models::organization_id
             )
         )
     )]
@@ -104,12 +118,16 @@ pub mod centrifuge_procedure_templates_model {
             (
                 centrifuged_with_model_namespace_id,
                 centrifuged_with_model_id,
-                centrifuged_with_model_archived
+                centrifuged_with_model_archived,
+                centrifuged_with_model_organization_namespace_id,
+                centrifuged_with_model_organization_id
             ),
             (
                 ::aps_commercial_products::centrifuge_models::namespace_id,
                 ::aps_commercial_products::centrifuge_models::id,
-                ::aps_commercial_products::centrifuge_models::archived
+                ::aps_commercial_products::centrifuge_models::archived,
+                ::aps_commercial_products::centrifuge_models::organization_namespace_id,
+                ::aps_commercial_products::centrifuge_models::organization_id
             )
         )
     )]
@@ -118,12 +136,16 @@ pub mod centrifuge_procedure_templates_model {
             (
                 centrifuged_container_model_namespace_id,
                 centrifuged_container_model_id,
-                centrifuged_container_model_archived
+                centrifuged_container_model_archived,
+                centrifuged_container_model_organization_namespace_id,
+                centrifuged_container_model_organization_id
             ),
             (
                 ::aps_physical_asset_models::volumetric_container_models::namespace_id,
                 ::aps_physical_asset_models::volumetric_container_models::id,
-                ::aps_physical_asset_models::volumetric_container_models::archived
+                ::aps_physical_asset_models::volumetric_container_models::archived,
+                ::aps_physical_asset_models::volumetric_container_models::organization_namespace_id,
+                ::aps_physical_asset_models::volumetric_container_models::organization_id
             )
         )
     )]
@@ -167,6 +189,15 @@ pub mod centrifuge_procedure_templates_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         centrifuged_with_model_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `centrifuged_with_model_organization_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        centrifuged_with_model_organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// connetto organization owning the row named by
+        /// `centrifuged_with_model_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        centrifuged_with_model_organization_id: ::rosetta_uuid::Uuid,
         /// Required role of the `centrifuged_with` slot.
         #[table_model(generated)]
         centrifuged_with_slot_role_id: String,
@@ -186,6 +217,15 @@ pub mod centrifuge_procedure_templates_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         centrifuged_container_model_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `centrifuged_container_model_organization_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        centrifuged_container_model_organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// connetto organization owning the row named by
+        /// `centrifuged_container_model_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        centrifuged_container_model_organization_id: ::rosetta_uuid::Uuid,
         /// Required role of the `centrifuged_container` slot.
         #[table_model(generated)]
         centrifuged_container_slot_role_id: String,
@@ -224,7 +264,15 @@ pub mod centrifuge_procedure_templates_model {
     ::diesel_builders::prelude::unique_index!(
         centrifuge_procedure_templates::namespace_id,
         centrifuge_procedure_templates::id,
-        centrifuge_procedure_templates::archived
+        centrifuge_procedure_templates::organization_namespace_id,
+        centrifuge_procedure_templates::organization_id
+    );
+    ::diesel_builders::prelude::unique_index!(
+        centrifuge_procedure_templates::namespace_id,
+        centrifuge_procedure_templates::id,
+        centrifuge_procedure_templates::archived,
+        centrifuge_procedure_templates::organization_namespace_id,
+        centrifuge_procedure_templates::organization_id
     );
     impl ::diesel_builders::ValidateColumn<centrifuge_procedure_templates::temperature_k>
         for <centrifuge_procedure_templates::table as ::diesel_builders::TableExt>::NewValues
@@ -443,33 +491,6 @@ pub mod centrifuge_procedure_templates_model {
         pub fn key(&self) -> CentrifugeProcedureTemplateKey {
             CentrifugeProcedureTemplateKey { namespace_id: self.namespace_id, id: self.id }
         }
-        /// Returns the key of the `centrifuge_models` row that foreign key
-        /// `centrifuge_procedure_templates
-        /// (centrifuged_with_model_namespace_id, centrifuged_with_model_id)
-        /// REFERENCES centrifuge_models (namespace_id, id)` references.
-        #[inline]
-        #[must_use]
-        pub fn centrifuged_with_model_key(&self) -> ::aps_commercial_products::CentrifugeModelKey {
-            ::aps_commercial_products::CentrifugeModelKey {
-                namespace_id: self.centrifuged_with_model_namespace_id,
-                id: self.centrifuged_with_model_id,
-            }
-        }
-        /// Returns the key of the `volumetric_container_models` row that
-        /// foreign key `centrifuge_procedure_templates
-        /// (centrifuged_container_model_namespace_id,
-        /// centrifuged_container_model_id) REFERENCES
-        /// volumetric_container_models (namespace_id, id)` references.
-        #[inline]
-        #[must_use]
-        pub fn centrifuged_container_model_key(
-            &self,
-        ) -> ::aps_physical_asset_models::VolumetricContainerModelKey {
-            ::aps_physical_asset_models::VolumetricContainerModelKey {
-                namespace_id: self.centrifuged_container_model_namespace_id,
-                id: self.centrifuged_container_model_id,
-            }
-        }
     }
     /// The primary key of a row of `centrifuge_procedure_templates`.
     #[derive(
@@ -655,218 +676,6 @@ pub mod centrifuge_procedure_templates_model {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
         }
     }
-    /// Sets the `centrifuged_with_model_namespace_id,
-    /// centrifuged_with_model_id` columns of a `centrifuge_procedure_templates`
-    /// row from one key on its builder.
-    pub trait SetCentrifugeProcedureTemplateCentrifugedWithModelKey: Sized {
-        /// Sets `centrifuged_with_model_namespace_id`,
-        /// `centrifuged_with_model_id` from `key`.
-        fn centrifuged_with_model_key_ref(
-            &mut self,
-            key: ::aps_commercial_products::CentrifugeModelKey,
-        ) -> &mut Self;
-        /// Sets `centrifuged_with_model_namespace_id`,
-        /// `centrifuged_with_model_id` from `key`.
-        #[inline]
-        #[must_use]
-        fn centrifuged_with_model_key(
-            mut self,
-            key: ::aps_commercial_products::CentrifugeModelKey,
-        ) -> Self {
-            self.centrifuged_with_model_key_ref(key);
-            self
-        }
-    }
-    impl<T> SetCentrifugeProcedureTemplateCentrifugedWithModelKey for T
-    where
-        T: ::diesel_builders::SetColumn<
-                centrifuge_procedure_templates::centrifuged_with_model_namespace_id,
-            > + ::diesel_builders::SetColumn<centrifuge_procedure_templates::centrifuged_with_model_id>,
-    {
-        #[inline]
-        fn centrifuged_with_model_key_ref(
-            &mut self,
-            key: ::aps_commercial_products::CentrifugeModelKey,
-        ) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                centrifuge_procedure_templates::centrifuged_with_model_namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                centrifuge_procedure_templates::centrifuged_with_model_id,
-            >::set_column(self, key.id);
-            self
-        }
-    }
-    /// Checks and sets the `centrifuged_with_model_namespace_id,
-    /// centrifuged_with_model_id` columns of a `centrifuge_procedure_templates`
-    /// row from one key on its builder.
-    pub trait TrySetCentrifugeProcedureTemplateCentrifugedWithModelKey: Sized {
-        /// Checks and sets `centrifuged_with_model_namespace_id`,
-        /// `centrifuged_with_model_id` from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_centrifuged_with_model_key_ref(
-            &mut self,
-            key: ::aps_commercial_products::CentrifugeModelKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets `centrifuged_with_model_namespace_id`,
-        /// `centrifuged_with_model_id` from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_centrifuged_with_model_key(
-            mut self,
-            key: ::aps_commercial_products::CentrifugeModelKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_centrifuged_with_model_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetCentrifugeProcedureTemplateCentrifugedWithModelKey for T
-    where
-        T: ::diesel_builders::TrySetColumn<
-                centrifuge_procedure_templates::centrifuged_with_model_namespace_id,
-            > + ::diesel_builders::TrySetColumn<
-                centrifuge_procedure_templates::centrifuged_with_model_id,
-            >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                centrifuge_procedure_templates::centrifuged_with_model_namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                centrifuge_procedure_templates::centrifuged_with_model_id,
-            >>::Error,
-        >,
-    {
-        #[inline]
-        fn try_centrifuged_with_model_key_ref(
-            &mut self,
-            key: ::aps_commercial_products::CentrifugeModelKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                centrifuge_procedure_templates::centrifuged_with_model_namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                centrifuge_procedure_templates::centrifuged_with_model_id,
-            >::try_set_column(self, key.id)?;
-            Ok(self)
-        }
-    }
-    /// Sets the `centrifuged_container_model_namespace_id,
-    /// centrifuged_container_model_id` columns of a
-    /// `centrifuge_procedure_templates` row from one key on its builder.
-    pub trait SetCentrifugeProcedureTemplateCentrifugedContainerModelKey: Sized {
-        /// Sets `centrifuged_container_model_namespace_id`,
-        /// `centrifuged_container_model_id` from `key`.
-        fn centrifuged_container_model_key_ref(
-            &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
-        ) -> &mut Self;
-        /// Sets `centrifuged_container_model_namespace_id`,
-        /// `centrifuged_container_model_id` from `key`.
-        #[inline]
-        #[must_use]
-        fn centrifuged_container_model_key(
-            mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
-        ) -> Self {
-            self.centrifuged_container_model_key_ref(key);
-            self
-        }
-    }
-    impl<T> SetCentrifugeProcedureTemplateCentrifugedContainerModelKey for T
-    where
-        T: ::diesel_builders::SetColumn<
-                centrifuge_procedure_templates::centrifuged_container_model_namespace_id,
-            > + ::diesel_builders::SetColumn<
-                centrifuge_procedure_templates::centrifuged_container_model_id,
-            >,
-    {
-        #[inline]
-        fn centrifuged_container_model_key_ref(
-            &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
-        ) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                centrifuge_procedure_templates::centrifuged_container_model_namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                centrifuge_procedure_templates::centrifuged_container_model_id,
-            >::set_column(self, key.id);
-            self
-        }
-    }
-    /// Checks and sets the `centrifuged_container_model_namespace_id,
-    /// centrifuged_container_model_id` columns of a
-    /// `centrifuge_procedure_templates` row from one key on its builder.
-    pub trait TrySetCentrifugeProcedureTemplateCentrifugedContainerModelKey: Sized {
-        /// Checks and sets `centrifuged_container_model_namespace_id`,
-        /// `centrifuged_container_model_id` from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_centrifuged_container_model_key_ref(
-            &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets `centrifuged_container_model_namespace_id`,
-        /// `centrifuged_container_model_id` from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_centrifuged_container_model_key(
-            mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_centrifuged_container_model_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetCentrifugeProcedureTemplateCentrifugedContainerModelKey for T
-    where
-        T: ::diesel_builders::TrySetColumn<
-                centrifuge_procedure_templates::centrifuged_container_model_namespace_id,
-            > + ::diesel_builders::TrySetColumn<
-                centrifuge_procedure_templates::centrifuged_container_model_id,
-            >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                centrifuge_procedure_templates::centrifuged_container_model_namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                centrifuge_procedure_templates::centrifuged_container_model_id,
-            >>::Error,
-        >,
-    {
-        #[inline]
-        fn try_centrifuged_container_model_key_ref(
-            &mut self,
-            key: ::aps_physical_asset_models::VolumetricContainerModelKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                centrifuge_procedure_templates::centrifuged_container_model_namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                centrifuge_procedure_templates::centrifuged_container_model_id,
-            >::try_set_column(self, key.id)?;
-            Ok(self)
-        }
-    }
     /// Shape of `centrifuge_procedure_templates` the procedure runner renders.
     pub const CENTRIFUGE_PROCEDURE_TEMPLATES_SHAPE: procedure_like::shape::TemplateShape =
         procedure_like::shape::TemplateShape {
@@ -989,11 +798,15 @@ pub mod centrifuge_procedures_model {
         foreign_key(
             (
                 centrifuge_procedure_template_namespace_id,
-                centrifuge_procedure_template_id
+                centrifuge_procedure_template_id,
+                centrifuge_procedure_template_organization_namespace_id,
+                centrifuge_procedure_template_organization_id
             ),
             (
                 ::aps_centrifuge_procedure_templates::centrifuge_procedure_templates::namespace_id,
-                ::aps_centrifuge_procedure_templates::centrifuge_procedure_templates::id
+                ::aps_centrifuge_procedure_templates::centrifuge_procedure_templates::id,
+                ::aps_centrifuge_procedure_templates::centrifuge_procedure_templates::organization_namespace_id,
+                ::aps_centrifuge_procedure_templates::centrifuge_procedure_templates::organization_id
             )
         )
     )]
@@ -1002,12 +815,16 @@ pub mod centrifuge_procedures_model {
             (
                 centrifuge_procedure_template_namespace_id,
                 centrifuge_procedure_template_id,
-                centrifuge_procedure_template_archived
+                centrifuge_procedure_template_archived,
+                centrifuge_procedure_template_organization_namespace_id,
+                centrifuge_procedure_template_organization_id
             ),
             (
                 ::aps_centrifuge_procedure_templates::centrifuge_procedure_templates::namespace_id,
                 ::aps_centrifuge_procedure_templates::centrifuge_procedure_templates::id,
-                ::aps_centrifuge_procedure_templates::centrifuge_procedure_templates::archived
+                ::aps_centrifuge_procedure_templates::centrifuge_procedure_templates::archived,
+                ::aps_centrifuge_procedure_templates::centrifuge_procedure_templates::organization_namespace_id,
+                ::aps_centrifuge_procedure_templates::centrifuge_procedure_templates::organization_id
             )
         )
     )]
@@ -1045,6 +862,15 @@ pub mod centrifuge_procedures_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         centrifuge_procedure_template_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `centrifuge_procedure_template_organization_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        centrifuge_procedure_template_organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// connetto organization owning the row named by
+        /// `centrifuge_procedure_template_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        centrifuge_procedure_template_organization_id: ::rosetta_uuid::Uuid,
         /// Execution status copied from the parent procedure.
         #[same_as(aps_procedures::procedures::status_id)]
         #[table_model(database_default)]
@@ -1208,21 +1034,6 @@ pub mod centrifuge_procedures_model {
         #[must_use]
         pub fn key(&self) -> CentrifugeProcedureKey {
             CentrifugeProcedureKey { namespace_id: self.namespace_id, id: self.id }
-        }
-        /// Returns the key of the `centrifuge_procedure_templates` row that
-        /// foreign key `centrifuge_procedures
-        /// (centrifuge_procedure_template_namespace_id,
-        /// centrifuge_procedure_template_id) REFERENCES
-        /// centrifuge_procedure_templates (namespace_id, id)` references.
-        #[inline]
-        #[must_use]
-        pub fn centrifuge_procedure_template_key(
-            &self,
-        ) -> ::aps_centrifuge_procedure_templates::CentrifugeProcedureTemplateKey {
-            ::aps_centrifuge_procedure_templates::CentrifugeProcedureTemplateKey {
-                namespace_id: self.centrifuge_procedure_template_namespace_id,
-                id: self.centrifuge_procedure_template_id,
-            }
         }
     }
     /// The primary key of a row of `centrifuge_procedures`.
@@ -1401,109 +1212,6 @@ pub mod centrifuge_procedures_model {
         #[inline]
         fn eq_all(self, key: CentrifugeProcedureKey) -> Self::Output {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
-        }
-    }
-    /// Sets the `centrifuge_procedure_template_namespace_id,
-    /// centrifuge_procedure_template_id` columns of a `centrifuge_procedures`
-    /// row from one key on its builder.
-    pub trait SetCentrifugeProcedureCentrifugeProcedureTemplateKey: Sized {
-        /// Sets `centrifuge_procedure_template_namespace_id`,
-        /// `centrifuge_procedure_template_id` from `key`.
-        fn centrifuge_procedure_template_key_ref(
-            &mut self,
-            key: ::aps_centrifuge_procedure_templates::CentrifugeProcedureTemplateKey,
-        ) -> &mut Self;
-        /// Sets `centrifuge_procedure_template_namespace_id`,
-        /// `centrifuge_procedure_template_id` from `key`.
-        #[inline]
-        #[must_use]
-        fn centrifuge_procedure_template_key(
-            mut self,
-            key: ::aps_centrifuge_procedure_templates::CentrifugeProcedureTemplateKey,
-        ) -> Self {
-            self.centrifuge_procedure_template_key_ref(key);
-            self
-        }
-    }
-    impl<T> SetCentrifugeProcedureCentrifugeProcedureTemplateKey for T
-    where
-        T: ::diesel_builders::SetColumn<
-                centrifuge_procedures::centrifuge_procedure_template_namespace_id,
-            > + ::diesel_builders::SetColumn<centrifuge_procedures::centrifuge_procedure_template_id>,
-    {
-        #[inline]
-        fn centrifuge_procedure_template_key_ref(
-            &mut self,
-            key: ::aps_centrifuge_procedure_templates::CentrifugeProcedureTemplateKey,
-        ) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                centrifuge_procedures::centrifuge_procedure_template_namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                centrifuge_procedures::centrifuge_procedure_template_id,
-            >::set_column(self, key.id);
-            self
-        }
-    }
-    /// Checks and sets the `centrifuge_procedure_template_namespace_id,
-    /// centrifuge_procedure_template_id` columns of a `centrifuge_procedures`
-    /// row from one key on its builder.
-    pub trait TrySetCentrifugeProcedureCentrifugeProcedureTemplateKey: Sized {
-        /// Checks and sets `centrifuge_procedure_template_namespace_id`,
-        /// `centrifuge_procedure_template_id` from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_centrifuge_procedure_template_key_ref(
-            &mut self,
-            key: ::aps_centrifuge_procedure_templates::CentrifugeProcedureTemplateKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets `centrifuge_procedure_template_namespace_id`,
-        /// `centrifuge_procedure_template_id` from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_centrifuge_procedure_template_key(
-            mut self,
-            key: ::aps_centrifuge_procedure_templates::CentrifugeProcedureTemplateKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_centrifuge_procedure_template_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetCentrifugeProcedureCentrifugeProcedureTemplateKey for T
-    where
-        T: ::diesel_builders::TrySetColumn<
-                centrifuge_procedures::centrifuge_procedure_template_namespace_id,
-            > + ::diesel_builders::TrySetColumn<centrifuge_procedures::centrifuge_procedure_template_id>,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                centrifuge_procedures::centrifuge_procedure_template_namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                centrifuge_procedures::centrifuge_procedure_template_id,
-            >>::Error,
-        >,
-    {
-        #[inline]
-        fn try_centrifuge_procedure_template_key_ref(
-            &mut self,
-            key: ::aps_centrifuge_procedure_templates::CentrifugeProcedureTemplateKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                centrifuge_procedures::centrifuge_procedure_template_namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                centrifuge_procedures::centrifuge_procedure_template_id,
-            >::try_set_column(self, key.id)?;
-            Ok(self)
         }
     }
     impl procedure_like::ProcedureTableLike for centrifuge_procedures::table {

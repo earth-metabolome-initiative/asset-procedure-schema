@@ -27,7 +27,8 @@ CREATE TABLE personal_protective_equipment_models (
     organization_id UUID NOT NULL,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 INSERT INTO table_names (id) VALUES ('personal_protective_equipment_models');
@@ -84,15 +85,20 @@ CREATE TABLE commercial_personal_protective_equipment_models (
     personal_protective_equipment_model_namespace_id UUID NOT NULL,
     -- Base PPE model represented by this commercial model.
     personal_protective_equipment_model_id UUID NOT NULL,
-    FOREIGN KEY (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id) REFERENCES personal_protective_equipment_models (namespace_id, id) ON DELETE RESTRICT,
+    -- Namespace of `personal_protective_equipment_model_organization_id`.
+    personal_protective_equipment_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `personal_protective_equipment_model_id`.
+    personal_protective_equipment_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id, personal_protective_equipment_model_organization_namespace_id, personal_protective_equipment_model_organization_id) REFERENCES personal_protective_equipment_models (namespace_id, id, organization_namespace_id, organization_id) ON DELETE RESTRICT,
     FOREIGN KEY (namespace_id, id) REFERENCES commercial_products (namespace_id, id) ON DELETE CASCADE,
     FOREIGN KEY (namespace_id, id, personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `personal_protective_equipment_model_id`.
     personal_protective_equipment_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id, personal_protective_equipment_model_archived) REFERENCES personal_protective_equipment_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
+    FOREIGN KEY (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id, personal_protective_equipment_model_archived, personal_protective_equipment_model_organization_namespace_id, personal_protective_equipment_model_organization_id) REFERENCES personal_protective_equipment_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `personal_protective_equipment_model_id` and the foreign key check from `personal_protective_equipment_models`.
@@ -152,13 +158,17 @@ CREATE TABLE commercial_personal_protective_equipment_lots (
     commercial_personal_protective_equipment_model_namespace_id UUID NOT NULL,
     -- Commercial PPE model from which this lot derives.
     commercial_personal_protective_equipment_model_id UUID NOT NULL,
-    FOREIGN KEY (commercial_personal_protective_equipment_model_namespace_id, commercial_personal_protective_equipment_model_id) REFERENCES commercial_personal_protective_equipment_models (namespace_id, id),
-    FOREIGN KEY (namespace_id, id, commercial_personal_protective_equipment_model_namespace_id, commercial_personal_protective_equipment_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
+    -- Namespace of `parent_model_organization_id`.
+    parent_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `commercial_personal_protective_equipment_model_id`.
+    parent_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (commercial_personal_protective_equipment_model_namespace_id, commercial_personal_protective_equipment_model_id, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES commercial_personal_protective_equipment_models (namespace_id, id, organization_namespace_id, organization_id),
+    FOREIGN KEY (namespace_id, id, commercial_personal_protective_equipment_model_namespace_id, commercial_personal_protective_equipment_model_id, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id, parent_model_organization_namespace_id, parent_model_organization_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `commercial_personal_protective_equipment_model_id`.
     commercial_personal_protective_equipment_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (commercial_personal_protective_equipment_model_namespace_id, commercial_personal_protective_equipment_model_id, commercial_personal_protective_equipment_model_archived) REFERENCES commercial_personal_protective_equipment_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (commercial_personal_protective_equipment_model_namespace_id, commercial_personal_protective_equipment_model_id, commercial_personal_protective_equipment_model_archived, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES commercial_personal_protective_equipment_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `commercial_personal_protective_equipment_model_id` and the foreign key check from `commercial_personal_protective_equipment_models`.
@@ -219,13 +229,17 @@ CREATE TABLE personal_protective_equipments (
     personal_protective_equipment_model_namespace_id UUID NOT NULL,
     -- PPE model instantiated by this physical asset.
     personal_protective_equipment_model_id UUID NOT NULL,
-    FOREIGN KEY (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id) REFERENCES personal_protective_equipment_models (namespace_id, id),
+    -- Namespace of `personal_protective_equipment_model_organization_id`.
+    personal_protective_equipment_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `personal_protective_equipment_model_id`.
+    personal_protective_equipment_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id, personal_protective_equipment_model_organization_namespace_id, personal_protective_equipment_model_organization_id) REFERENCES personal_protective_equipment_models (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `personal_protective_equipment_model_id`.
     personal_protective_equipment_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id, personal_protective_equipment_model_archived) REFERENCES personal_protective_equipment_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id, personal_protective_equipment_model_archived, personal_protective_equipment_model_organization_namespace_id, personal_protective_equipment_model_organization_id) REFERENCES personal_protective_equipment_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `personal_protective_equipment_model_id` and the foreign key check from `personal_protective_equipment_models`.
@@ -274,10 +288,12 @@ GRANT SELECT, INSERT ON personal_protective_equipment_models TO authenticated, b
 ALTER TABLE personal_protective_equipment_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE personal_protective_equipment_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY personal_protective_equipment_models_select ON personal_protective_equipment_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY personal_protective_equipment_models_insert ON personal_protective_equipment_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY personal_protective_equipment_models_archived_insert ON personal_protective_equipment_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY personal_protective_equipment_models_blocked_select ON personal_protective_equipment_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -289,11 +305,14 @@ GRANT SELECT, INSERT ON commercial_personal_protective_equipment_models TO authe
 ALTER TABLE commercial_personal_protective_equipment_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_personal_protective_equipment_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_personal_protective_equipment_models_select ON commercial_personal_protective_equipment_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_personal_protective_equipment_models_insert ON commercial_personal_protective_equipment_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((personal_protective_equipment_model_organization_namespace_id, personal_protective_equipment_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_personal_protective_equipment_models_archived_insert ON commercial_personal_protective_equipment_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT personal_protective_equipment_model_archived);
 CREATE POLICY commercial_personal_protective_equipment_models_blocked_select ON commercial_personal_protective_equipment_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -305,11 +324,14 @@ GRANT SELECT, INSERT ON commercial_personal_protective_equipment_lots TO authent
 ALTER TABLE commercial_personal_protective_equipment_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_personal_protective_equipment_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_personal_protective_equipment_lots_select ON commercial_personal_protective_equipment_lots FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_personal_protective_equipment_lots_insert ON commercial_personal_protective_equipment_lots FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (commercial_personal_protective_equipment_model_namespace_id, commercial_personal_protective_equipment_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((parent_model_organization_namespace_id, parent_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (commercial_personal_protective_equipment_model_namespace_id, commercial_personal_protective_equipment_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_personal_protective_equipment_lots_archived_insert ON commercial_personal_protective_equipment_lots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT commercial_personal_protective_equipment_model_archived);
 CREATE POLICY commercial_personal_protective_equipment_lots_blocked_select ON commercial_personal_protective_equipment_lots AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -321,11 +343,14 @@ GRANT SELECT, INSERT ON personal_protective_equipments TO authenticated, bot_ins
 ALTER TABLE personal_protective_equipments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE personal_protective_equipments FORCE ROW LEVEL SECURITY;
 CREATE POLICY personal_protective_equipments_select ON personal_protective_equipments FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY personal_protective_equipments_insert ON personal_protective_equipments FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((personal_protective_equipment_model_organization_namespace_id, personal_protective_equipment_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY personal_protective_equipments_archived_insert ON personal_protective_equipments AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT personal_protective_equipment_model_archived);
 CREATE POLICY personal_protective_equipments_blocked_select ON personal_protective_equipments AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated

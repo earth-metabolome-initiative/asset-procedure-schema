@@ -68,9 +68,9 @@ impl ProcedureTemplateStepNode for ProcedureTemplateStep {
                     parent_template_id: *self.parent_template_id(),
                     successor_step_namespace_id: successor_key.namespace_id,
                     successor_step_id: successor_key.id,
+                    organization_namespace_id: *self.organization_namespace_id(),
+                    organization_id: *self.organization_id(),
                 })
-                .organization_namespace_id(*self.organization_namespace_id())
-                .organization_id(*self.organization_id())
                 .predecessor_position(*self.position())
                 .successor_position(*successor.position())
                 .insert(conn),
@@ -90,8 +90,6 @@ impl ProcedureTemplateStepNode for ProcedureTemplateStep {
         let step = self.key();
         let child_slot_key = child_slot.key();
         let parent_slot_key = parent_slot.key();
-        let child_asset_model = child_slot.asset_model_key();
-        let parent_asset_model = parent_slot.asset_model_key();
         flatten(
             procedure_template_slot_bindings::table::builder()
                 .key(ProcedureTemplateSlotBindingKey {
@@ -101,23 +99,27 @@ impl ProcedureTemplateStepNode for ProcedureTemplateStep {
                     parent_template_id: *self.parent_template_id(),
                     child_slot_namespace_id: child_slot_key.namespace_id,
                     child_slot_id: child_slot_key.id,
+                    organization_namespace_id: *self.organization_namespace_id(),
+                    organization_id: *self.organization_id(),
                 })
                 .child_template_namespace_id(*child_slot.procedure_template_namespace_id())
                 .child_template_id(*child_slot.procedure_template_id())
+                .child_template_organization_namespace_id(*child_slot.organization_namespace_id())
+                .child_template_organization_id(*child_slot.organization_id())
                 .parent_slot_namespace_id(parent_slot_key.namespace_id)
                 .parent_slot_id(parent_slot_key.id)
-                .asset_model_ancestor_key(AssetModelAncestorKey {
-                    descendant_model_namespace_id: parent_asset_model.namespace_id,
-                    descendant_model_id: parent_asset_model.id,
-                    ancestor_model_namespace_id: child_asset_model.namespace_id,
-                    ancestor_model_id: child_asset_model.id,
-                })
+                .parent_asset_model_namespace_id(*parent_slot.asset_model_namespace_id())
+                .parent_asset_model_id(*parent_slot.asset_model_id())
+                .child_asset_model_namespace_id(*child_slot.asset_model_namespace_id())
+                .child_asset_model_id(*child_slot.asset_model_id())
+                .parent_asset_model_organization_namespace_id(
+                    *parent_slot.asset_model_organization_namespace_id(),
+                )
+                .parent_asset_model_organization_id(*parent_slot.asset_model_organization_id())
                 .slot_role_pair_key(SlotRolePairKey {
                     child_role_id: child_slot.role_id().clone(),
                     parent_role_id: parent_slot.role_id().clone(),
                 })
-                .organization_namespace_id(*self.organization_namespace_id())
-                .organization_id(*self.organization_id())
                 .insert(conn),
         )
     }

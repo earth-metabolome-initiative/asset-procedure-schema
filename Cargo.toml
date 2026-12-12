@@ -21,14 +21,14 @@ members = [
   "aps/aps-audit_events",
   "aps/aps-ball_mill_machine_models",
   "aps/aps-camera_models",
+  "aps/aps-centrifuge_models",
   "aps/aps-commercial_products",
-  "aps/aps-centrifuge_procedure_templates",
   "aps/aps-commercial_freezer_models",
   "aps/aps-physical_asset_models",
   "aps/aps-procedures",
   "aps/aps-device_certificate_numbers",
   "aps/aps-freeze_drying_procedure_templates",
-  "aps/aps-geolocation_methods",
+  "aps/aps-freezer_models",
   "aps/aps-platform_audit_events",
   "aps/aps-platform_user_blocks",
   "aps/aps-revoked_device_certificates",
@@ -70,14 +70,14 @@ aps-procedure_template_parameters = { version = "=0.1.0", path = "aps/aps-proced
 aps-audit_events = { version = "=0.1.0", path = "aps/aps-audit_events" }
 aps-ball_mill_machine_models = { version = "=0.1.0", path = "aps/aps-ball_mill_machine_models" }
 aps-camera_models = { version = "=0.1.0", path = "aps/aps-camera_models" }
+aps-centrifuge_models = { version = "=0.1.0", path = "aps/aps-centrifuge_models" }
 aps-commercial_products = { version = "=0.1.0", path = "aps/aps-commercial_products" }
-aps-centrifuge_procedure_templates = { version = "=0.1.0", path = "aps/aps-centrifuge_procedure_templates" }
 aps-commercial_freezer_models = { version = "=0.1.0", path = "aps/aps-commercial_freezer_models" }
 aps-physical_asset_models = { version = "=0.1.0", path = "aps/aps-physical_asset_models" }
 aps-procedures = { version = "=0.1.0", path = "aps/aps-procedures" }
 aps-device_certificate_numbers = { version = "=0.1.0", path = "aps/aps-device_certificate_numbers" }
 aps-freeze_drying_procedure_templates = { version = "=0.1.0", path = "aps/aps-freeze_drying_procedure_templates" }
-aps-geolocation_methods = { version = "=0.1.0", path = "aps/aps-geolocation_methods" }
+aps-freezer_models = { version = "=0.1.0", path = "aps/aps-freezer_models" }
 aps-platform_audit_events = { version = "=0.1.0", path = "aps/aps-platform_audit_events" }
 aps-platform_user_blocks = { version = "=0.1.0", path = "aps/aps-platform_user_blocks" }
 aps-revoked_device_certificates = { version = "=0.1.0", path = "aps/aps-revoked_device_certificates" }

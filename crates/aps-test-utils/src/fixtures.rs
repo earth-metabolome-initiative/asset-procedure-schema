@@ -120,12 +120,13 @@ impl Tenant {
             Err(diesel::result::Error::NotFound) => {
                 user_grants::table::builder()
                     .key(UserGrantKey {
+                        organization_namespace_id: namespace,
+                        organization_id: tenant.organization.id,
                         resource_namespace_id: namespace,
                         resource_id: tenant.organization.id,
+                        resource_kind: ResourceKind::Organization,
                         user_id: tenant.user,
                     })
-                    .organization_namespace_id(namespace)
-                    .organization_id(tenant.organization.id)
                     .role(Role::Admin)
                     .insert(conn)
                     .expect("founder admin grant");
@@ -208,7 +209,11 @@ impl Tenant {
                 .try_name(name)
                 .expect("asset model name");
         if let Some(parent) = parent {
-            builder = builder.parent_model_key(parent);
+            builder = builder
+                .parent_model_namespace_id(Some(parent.namespace_id))
+                .parent_model_id(Some(parent.id))
+                .parent_model_organization_namespace_id(Some(self.organization.namespace_id))
+                .parent_model_organization_id(Some(self.organization.id));
         }
         builder.insert_nested(conn).expect("asset model")
     }

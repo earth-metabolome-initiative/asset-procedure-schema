@@ -1,6 +1,7 @@
 //! The slots a procedure binds itself, those no step binding fills.
 
 use aps_assets::{AssetKey, assets};
+use aps_organizations::OrganizationKey;
 use aps_procedure_templates::{
     ProcedureTemplateSlot, procedure_template_slots, procedure_templates,
 };
@@ -16,8 +17,11 @@ pub(super) struct OwnRow<'graph> {
     pub(super) slot: &'graph ProcedureTemplateSlot,
     /// Model of the asset.
     pub(super) asset_model: AssetModelKey,
-    /// The asset, or `None` for an asset known only by its model.
-    pub(super) asset: Option<AssetKey>,
+    /// Organization owning the model.
+    pub(super) asset_model_organization: OrganizationKey,
+    /// The asset and the organization owning it, or `None` for an asset
+    /// known only by its model.
+    pub(super) asset: Option<(AssetKey, OrganizationKey)>,
 }
 
 /// The slots of the procedure being recorded that its step does not bind,
@@ -77,7 +81,17 @@ impl<'graph> Slots<'graph> {
                 namespace_id: asset.get_column::<assets::model_namespace_id>(),
                 id: asset.get_column::<assets::model_id>(),
             },
-            asset: Some(asset.key()),
+            asset_model_organization: OrganizationKey {
+                namespace_id: asset.get_column::<assets::model_organization_namespace_id>(),
+                id: asset.get_column::<assets::model_organization_id>(),
+            },
+            asset: Some((
+                asset.key(),
+                OrganizationKey {
+                    namespace_id: asset.get_column::<assets::organization_namespace_id>(),
+                    id: asset.get_column::<assets::organization_id>(),
+                },
+            )),
         });
         Ok(self)
     }
@@ -95,7 +109,16 @@ impl<'graph> Slots<'graph> {
         model: &impl GetModel<asset_models::table>,
     ) -> Result<&mut Self, GuidedProcedureError> {
         let slot = self.open_slot(slot)?;
-        self.rows.push(OwnRow { slot, asset_model: model.get_model_ref().key(), asset: None });
+        let model = model.get_model_ref();
+        self.rows.push(OwnRow {
+            slot,
+            asset_model: model.key(),
+            asset_model_organization: OrganizationKey {
+                namespace_id: model.get_column::<asset_models::organization_namespace_id>(),
+                id: model.get_column::<asset_models::organization_id>(),
+            },
+            asset: None,
+        });
         Ok(self)
     }
 

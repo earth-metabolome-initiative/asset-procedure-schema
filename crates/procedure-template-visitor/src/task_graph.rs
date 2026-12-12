@@ -23,6 +23,17 @@ pub(crate) fn child_slot(binding: &ProcedureTemplateSlotBinding) -> ProcedureTem
     }
 }
 
+/// The template `alternative` runs.
+pub(crate) fn alternative_child_template(
+    alternative: &ProcedureTemplateStepAlternative,
+) -> ProcedureTemplateKey {
+    ProcedureTemplateKey {
+        namespace_id: alternative
+            .get_column::<procedure_template_step_alternatives::child_template_namespace_id>(),
+        id: alternative.get_column::<procedure_template_step_alternatives::child_template_id>(),
+    }
+}
+
 /// The slot of the step's parent template whose assets `binding` hands down.
 pub(crate) fn parent_slot(binding: &ProcedureTemplateSlotBinding) -> ProcedureTemplateSlotKey {
     ProcedureTemplateSlotKey {
@@ -73,10 +84,11 @@ impl StepNode {
     /// Panics when the step offers no alternative.
     #[must_use]
     pub fn child_template(&self) -> ProcedureTemplateKey {
-        self.alternatives
-            .first()
-            .unwrap_or_else(|| panic!("step {:?} offers no alternative", self.step.key()))
-            .child_template_key()
+        alternative_child_template(
+            self.alternatives
+                .first()
+                .unwrap_or_else(|| panic!("step {:?} offers no alternative", self.step.key())),
+        )
     }
 
     /// The bindings of the step, sorted by child slot.

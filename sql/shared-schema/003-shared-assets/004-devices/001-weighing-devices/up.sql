@@ -27,7 +27,8 @@ CREATE TABLE weighing_device_models (
     organization_id UUID NOT NULL,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 INSERT INTO table_names (id) VALUES ('weighing_device_models');
@@ -84,15 +85,20 @@ CREATE TABLE commercial_weighing_device_models (
     weighing_device_model_namespace_id UUID NOT NULL,
     -- Base weighing-device model represented by this commercial model.
     weighing_device_model_id UUID NOT NULL,
-    FOREIGN KEY (weighing_device_model_namespace_id, weighing_device_model_id) REFERENCES weighing_device_models (namespace_id, id) ON DELETE RESTRICT,
+    -- Namespace of `weighing_device_model_organization_id`.
+    weighing_device_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `weighing_device_model_id`.
+    weighing_device_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (weighing_device_model_namespace_id, weighing_device_model_id, weighing_device_model_organization_namespace_id, weighing_device_model_organization_id) REFERENCES weighing_device_models (namespace_id, id, organization_namespace_id, organization_id) ON DELETE RESTRICT,
     FOREIGN KEY (namespace_id, id) REFERENCES commercial_products (namespace_id, id) ON DELETE CASCADE,
     FOREIGN KEY (namespace_id, id, weighing_device_model_namespace_id, weighing_device_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `weighing_device_model_id`.
     weighing_device_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (weighing_device_model_namespace_id, weighing_device_model_id, weighing_device_model_archived) REFERENCES weighing_device_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
+    FOREIGN KEY (weighing_device_model_namespace_id, weighing_device_model_id, weighing_device_model_archived, weighing_device_model_organization_namespace_id, weighing_device_model_organization_id) REFERENCES weighing_device_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `weighing_device_model_id` and the foreign key check from `weighing_device_models`.
@@ -152,13 +158,17 @@ CREATE TABLE commercial_weighing_device_lots (
     commercial_weighing_device_model_namespace_id UUID NOT NULL,
     -- Commercial weighing-device model from which this lot derives.
     commercial_weighing_device_model_id UUID NOT NULL,
-    FOREIGN KEY (commercial_weighing_device_model_namespace_id, commercial_weighing_device_model_id) REFERENCES commercial_weighing_device_models (namespace_id, id),
-    FOREIGN KEY (namespace_id, id, commercial_weighing_device_model_namespace_id, commercial_weighing_device_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
+    -- Namespace of `parent_model_organization_id`.
+    parent_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `commercial_weighing_device_model_id`.
+    parent_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (commercial_weighing_device_model_namespace_id, commercial_weighing_device_model_id, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES commercial_weighing_device_models (namespace_id, id, organization_namespace_id, organization_id),
+    FOREIGN KEY (namespace_id, id, commercial_weighing_device_model_namespace_id, commercial_weighing_device_model_id, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id, parent_model_organization_namespace_id, parent_model_organization_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `commercial_weighing_device_model_id`.
     commercial_weighing_device_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (commercial_weighing_device_model_namespace_id, commercial_weighing_device_model_id, commercial_weighing_device_model_archived) REFERENCES commercial_weighing_device_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (commercial_weighing_device_model_namespace_id, commercial_weighing_device_model_id, commercial_weighing_device_model_archived, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES commercial_weighing_device_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `commercial_weighing_device_model_id` and the foreign key check from `commercial_weighing_device_models`.
@@ -219,13 +229,17 @@ CREATE TABLE weighing_devices (
     weighing_device_model_namespace_id UUID NOT NULL,
     -- Weighing-device model instantiated by this physical asset.
     weighing_device_model_id UUID NOT NULL,
-    FOREIGN KEY (weighing_device_model_namespace_id, weighing_device_model_id) REFERENCES weighing_device_models (namespace_id, id),
+    -- Namespace of `weighing_device_model_organization_id`.
+    weighing_device_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `weighing_device_model_id`.
+    weighing_device_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (weighing_device_model_namespace_id, weighing_device_model_id, weighing_device_model_organization_namespace_id, weighing_device_model_organization_id) REFERENCES weighing_device_models (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, weighing_device_model_namespace_id, weighing_device_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `weighing_device_model_id`.
     weighing_device_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (weighing_device_model_namespace_id, weighing_device_model_id, weighing_device_model_archived) REFERENCES weighing_device_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (weighing_device_model_namespace_id, weighing_device_model_id, weighing_device_model_archived, weighing_device_model_organization_namespace_id, weighing_device_model_organization_id) REFERENCES weighing_device_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `weighing_device_model_id` and the foreign key check from `weighing_device_models`.
@@ -274,10 +288,12 @@ GRANT SELECT, INSERT ON weighing_device_models TO authenticated, bot_installatio
 ALTER TABLE weighing_device_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE weighing_device_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY weighing_device_models_select ON weighing_device_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY weighing_device_models_insert ON weighing_device_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY weighing_device_models_archived_insert ON weighing_device_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY weighing_device_models_blocked_select ON weighing_device_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -289,11 +305,14 @@ GRANT SELECT, INSERT ON commercial_weighing_device_models TO authenticated, bot_
 ALTER TABLE commercial_weighing_device_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_weighing_device_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_weighing_device_models_select ON commercial_weighing_device_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_weighing_device_models_insert ON commercial_weighing_device_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (weighing_device_model_namespace_id, weighing_device_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((weighing_device_model_organization_namespace_id, weighing_device_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (weighing_device_model_namespace_id, weighing_device_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_weighing_device_models_archived_insert ON commercial_weighing_device_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT weighing_device_model_archived);
 CREATE POLICY commercial_weighing_device_models_blocked_select ON commercial_weighing_device_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -305,11 +324,14 @@ GRANT SELECT, INSERT ON commercial_weighing_device_lots TO authenticated, bot_in
 ALTER TABLE commercial_weighing_device_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_weighing_device_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_weighing_device_lots_select ON commercial_weighing_device_lots FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_weighing_device_lots_insert ON commercial_weighing_device_lots FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (commercial_weighing_device_model_namespace_id, commercial_weighing_device_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((parent_model_organization_namespace_id, parent_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (commercial_weighing_device_model_namespace_id, commercial_weighing_device_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_weighing_device_lots_archived_insert ON commercial_weighing_device_lots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT commercial_weighing_device_model_archived);
 CREATE POLICY commercial_weighing_device_lots_blocked_select ON commercial_weighing_device_lots AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -321,11 +343,14 @@ GRANT SELECT, INSERT ON weighing_devices TO authenticated, bot_installation, del
 ALTER TABLE weighing_devices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE weighing_devices FORCE ROW LEVEL SECURITY;
 CREATE POLICY weighing_devices_select ON weighing_devices FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY weighing_devices_insert ON weighing_devices FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (weighing_device_model_namespace_id, weighing_device_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((weighing_device_model_organization_namespace_id, weighing_device_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (weighing_device_model_namespace_id, weighing_device_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY weighing_devices_archived_insert ON weighing_devices AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT weighing_device_model_archived);
 CREATE POLICY weighing_devices_blocked_select ON weighing_devices AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated

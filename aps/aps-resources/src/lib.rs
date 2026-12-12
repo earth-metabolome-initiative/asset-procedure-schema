@@ -41,14 +41,36 @@ pub mod asset_models_model {
     )]
     #[table_model(
         foreign_key(
-            (parent_model_namespace_id, parent_model_id),
-            (asset_models::namespace_id, asset_models::id)
+            (
+                parent_model_namespace_id,
+                parent_model_id,
+                parent_model_organization_namespace_id,
+                parent_model_organization_id
+            ),
+            (
+                asset_models::namespace_id,
+                asset_models::id,
+                asset_models::organization_namespace_id,
+                asset_models::organization_id
+            )
         )
     )]
     #[table_model(
         foreign_key(
-            (parent_model_namespace_id, parent_model_id, parent_model_archived),
-            (asset_models::namespace_id, asset_models::id, asset_models::archived)
+            (
+                parent_model_namespace_id,
+                parent_model_id,
+                parent_model_archived,
+                parent_model_organization_namespace_id,
+                parent_model_organization_id
+            ),
+            (
+                asset_models::namespace_id,
+                asset_models::id,
+                asset_models::archived,
+                asset_models::organization_namespace_id,
+                asset_models::organization_id
+            )
         )
     )]
     #[table_model(
@@ -126,6 +148,14 @@ pub mod asset_models_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_model_id: Option<::rosetta_uuid::Uuid>,
+        /// Namespace of `parent_model_organization_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_model_organization_namespace_id: Option<::rosetta_uuid::Uuid>,
+        /// connetto organization owning the row named by `parent_model_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_model_organization_id: Option<::rosetta_uuid::Uuid>,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::resources::archived)]
         #[table_model(database_default)]
@@ -148,13 +178,23 @@ pub mod asset_models_model {
     ::diesel_builders::prelude::unique_index!(
         asset_models::project_namespace_id,
         asset_models::project_id,
-        asset_models::name
+        asset_models::name,
+        asset_models::organization_namespace_id,
+        asset_models::organization_id
     );
     ::diesel_builders::prelude::unique_index!(
         asset_models::namespace_id,
         asset_models::id,
         asset_models::project_namespace_id,
         asset_models::project_id
+    );
+    ::diesel_builders::prelude::unique_index!(
+        asset_models::namespace_id,
+        asset_models::id,
+        asset_models::project_namespace_id,
+        asset_models::project_id,
+        asset_models::organization_namespace_id,
+        asset_models::organization_id
     );
     ::diesel_builders::prelude::unique_index!(
         asset_models::namespace_id,
@@ -173,13 +213,23 @@ pub mod asset_models_model {
         asset_models::id,
         asset_models::parent_model_namespace_id,
         asset_models::parent_model_id,
+        asset_models::parent_model_organization_namespace_id,
+        asset_models::parent_model_organization_id
+    );
+    ::diesel_builders::prelude::unique_index!(
+        asset_models::namespace_id,
+        asset_models::id,
+        asset_models::parent_model_namespace_id,
+        asset_models::parent_model_id,
         asset_models::organization_namespace_id,
         asset_models::organization_id
     );
     ::diesel_builders::prelude::unique_index!(
         asset_models::namespace_id,
         asset_models::id,
-        asset_models::archived
+        asset_models::archived,
+        asset_models::organization_namespace_id,
+        asset_models::organization_id
     );
     impl ::diesel_builders::ValidateColumn<asset_models::name>
         for <asset_models::table as ::diesel_builders::TableExt>::NewValues
@@ -306,6 +356,53 @@ pub mod asset_models_model {
                     ),
                 );
             }
+            if let (
+                Some(parent_model_organization_namespace_id),
+                Some(parent_model_id),
+            ) = (
+                <Self as diesel_builders::MayGetColumn<
+                    asset_models::parent_model_organization_namespace_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    asset_models::parent_model_id,
+                >>::may_get_column_ref(self),
+            )
+                && (*parent_model_organization_namespace_id).is_none()
+                    != (*parent_model_id).is_none()
+            {
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::asset_models::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[
+                            crate::asset_models::parent_model_organization_namespace_id::NAME,
+                            crate::asset_models::parent_model_id::NAME,
+                        ],
+                        "(parent_model_organization_namespace_id IS NULL) = (parent_model_id IS NULL)",
+                    ),
+                );
+            }
+            if let (Some(parent_model_organization_id), Some(parent_model_id)) = (
+                <Self as diesel_builders::MayGetColumn<
+                    asset_models::parent_model_organization_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    asset_models::parent_model_id,
+                >>::may_get_column_ref(self),
+            )
+                && (*parent_model_organization_id).is_none()
+                    != (*parent_model_id).is_none()
+            {
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::asset_models::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[
+                            crate::asset_models::parent_model_organization_id::NAME,
+                            crate::asset_models::parent_model_id::NAME,
+                        ],
+                        "(parent_model_organization_id IS NULL) = (parent_model_id IS NULL)",
+                    ),
+                );
+            }
             if let (Some(parent_model_namespace_id), Some(parent_model_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     asset_models::parent_model_namespace_id,
@@ -403,18 +500,6 @@ pub mod asset_models_model {
             Some(::aps_resources::DrawingKey {
                 namespace_id: self.drawing_namespace_id?,
                 id: self.drawing_id?,
-            })
-        }
-        /// Returns the key of the `asset_models` row that foreign key
-        /// `asset_models (parent_model_namespace_id, parent_model_id)
-        /// REFERENCES asset_models (namespace_id, id)` references, or `None`
-        /// while one of its columns is null.
-        #[inline]
-        #[must_use]
-        pub fn parent_model_key(&self) -> Option<AssetModelKey> {
-            Some(AssetModelKey {
-                namespace_id: self.parent_model_namespace_id?,
-                id: self.parent_model_id?,
             })
         }
     }
@@ -643,93 +728,6 @@ pub mod asset_models_model {
             Ok(self)
         }
     }
-    /// Sets the `parent_model_namespace_id, parent_model_id` columns of a
-    /// `asset_models` row from one key on its builder.
-    pub trait SetAssetModelParentModelKey: Sized {
-        /// Sets `parent_model_namespace_id`, `parent_model_id` from `key`.
-        fn parent_model_key_ref(&mut self, key: AssetModelKey) -> &mut Self;
-        /// Sets `parent_model_namespace_id`, `parent_model_id` from `key`.
-        #[inline]
-        #[must_use]
-        fn parent_model_key(mut self, key: AssetModelKey) -> Self {
-            self.parent_model_key_ref(key);
-            self
-        }
-    }
-    impl<T> SetAssetModelParentModelKey for T
-    where
-        T: ::diesel_builders::SetColumn<asset_models::parent_model_namespace_id>
-            + ::diesel_builders::SetColumn<asset_models::parent_model_id>,
-    {
-        #[inline]
-        fn parent_model_key_ref(&mut self, key: AssetModelKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<asset_models::parent_model_namespace_id>::set_column(
-                self,
-                key.namespace_id,
-            );
-            ::diesel_builders::SetColumn::<asset_models::parent_model_id>::set_column(self, key.id);
-            self
-        }
-    }
-    /// Checks and sets the `parent_model_namespace_id, parent_model_id` columns
-    /// of a `asset_models` row from one key on its builder.
-    pub trait TrySetAssetModelParentModelKey: Sized {
-        /// Checks and sets `parent_model_namespace_id`, `parent_model_id` from
-        /// `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_parent_model_key_ref(
-            &mut self,
-            key: AssetModelKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets `parent_model_namespace_id`, `parent_model_id` from
-        /// `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_parent_model_key(
-            mut self,
-            key: AssetModelKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_parent_model_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetAssetModelParentModelKey for T
-    where
-        T: ::diesel_builders::TrySetColumn<asset_models::parent_model_namespace_id>
-            + ::diesel_builders::TrySetColumn<asset_models::parent_model_id>,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                asset_models::parent_model_namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                asset_models::parent_model_id,
-            >>::Error,
-        >,
-    {
-        #[inline]
-        fn try_parent_model_key_ref(
-            &mut self,
-            key: AssetModelKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                asset_models::parent_model_namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                asset_models::parent_model_id,
-            >::try_set_column(self, key.id)?;
-            Ok(self)
-        }
-    }
     ::diesel::allow_tables_to_appear_in_same_query!(asset_models, ::aps_resources::drawings);
     ::diesel::allow_tables_to_appear_in_same_query!(asset_models, ::aps_resources::resources);
     ::diesel::allow_tables_to_appear_in_same_query!(asset_models, ::aps_resources::table_names);
@@ -815,11 +813,25 @@ pub mod brands_model {
         kind: ::aps_authz_resource_kind::ResourceKind,
     }
     ::diesel_builders::prelude::unique_index!(
+        brands::namespace_id,
+        brands::id,
+        brands::organization_namespace_id,
+        brands::organization_id
+    );
+    ::diesel_builders::prelude::unique_index!(
         brands::project_namespace_id,
         brands::project_id,
-        brands::name
+        brands::name,
+        brands::organization_namespace_id,
+        brands::organization_id
     );
-    ::diesel_builders::prelude::unique_index!(brands::namespace_id, brands::id, brands::archived);
+    ::diesel_builders::prelude::unique_index!(
+        brands::namespace_id,
+        brands::id,
+        brands::archived,
+        brands::organization_namespace_id,
+        brands::organization_id
+    );
     impl ::diesel_builders::ValidateColumn<brands::table_name_id>
         for <brands::table as ::diesel_builders::TableExt>::NewValues
     {
@@ -1104,6 +1116,12 @@ pub mod digital_asset_models_model {
     ::diesel_builders::prelude::unique_index!(
         digital_asset_models::namespace_id,
         digital_asset_models::id,
+        digital_asset_models::organization_namespace_id,
+        digital_asset_models::organization_id
+    );
+    ::diesel_builders::prelude::unique_index!(
+        digital_asset_models::namespace_id,
+        digital_asset_models::id,
         digital_asset_models::mime_type,
         digital_asset_models::organization_namespace_id,
         digital_asset_models::organization_id
@@ -1383,6 +1401,20 @@ pub mod digital_asset_models_model {
                     unit: None,
                     required: true,
                 },
+                procedure_like::shape::ColumnShape {
+                    name: "digital_asset_model_organization_namespace_id",
+                    label: "Namespace of `digital_asset_model_organization_id`.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "digital_asset_model_organization_id",
+                    label: "connetto organization owning the row named by `digital_asset_model_id`.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
             ],
         };
     ::diesel::allow_tables_to_appear_in_same_query!(
@@ -1484,7 +1516,9 @@ pub mod drawings_model {
     ::diesel_builders::prelude::unique_index!(
         drawings::project_namespace_id,
         drawings::project_id,
-        drawings::name
+        drawings::name,
+        drawings::organization_namespace_id,
+        drawings::organization_id
     );
     ::diesel_builders::prelude::unique_index!(
         drawings::namespace_id,
@@ -1782,20 +1816,30 @@ pub mod grants_model {
     /// Resource roles assigned to non-user grantees.
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
-    #[diesel(primary_key(resource_namespace_id, resource_id, grantee_namespace_id, grantee_id))]
+    #[diesel(primary_key(
+        resource_namespace_id,
+        resource_id,
+        resource_kind,
+        organization_namespace_id,
+        organization_id,
+        grantee_namespace_id,
+        grantee_id
+    ))]
     #[table_model(
         foreign_key(
             (
                 organization_namespace_id,
                 organization_id,
                 resource_namespace_id,
-                resource_id
+                resource_id,
+                resource_kind
             ),
             (
                 ::aps_resources::resources::organization_namespace_id,
                 ::aps_resources::resources::organization_id,
                 ::aps_resources::resources::namespace_id,
-                ::aps_resources::resources::id
+                ::aps_resources::resources::id,
+                ::aps_resources::resources::kind
             )
         )
     )]
@@ -1829,6 +1873,10 @@ pub mod grants_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         resource_id: ::rosetta_uuid::Uuid,
+        /// Kind of the resource covered by the grant.
+        #[infallible]
+        #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
+        resource_kind: ::aps_authz_resource_kind::ResourceKind,
         /// Namespace of the organization containing the granted resource.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
@@ -1894,6 +1942,9 @@ pub mod grants_model {
             GrantKey {
                 resource_namespace_id: self.resource_namespace_id,
                 resource_id: self.resource_id,
+                resource_kind: self.resource_kind,
+                organization_namespace_id: self.organization_namespace_id,
+                organization_id: self.organization_id,
                 grantee_namespace_id: self.grantee_namespace_id,
                 grantee_id: self.grantee_id,
             }
@@ -1917,6 +1968,12 @@ pub mod grants_model {
         pub resource_namespace_id: ::rosetta_uuid::Uuid,
         /// The `resource_id` column of the key.
         pub resource_id: ::rosetta_uuid::Uuid,
+        /// The `resource_kind` column of the key.
+        pub resource_kind: ::aps_authz_resource_kind::ResourceKind,
+        /// The `organization_namespace_id` column of the key.
+        pub organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// The `organization_id` column of the key.
+        pub organization_id: ::rosetta_uuid::Uuid,
         /// The `grantee_namespace_id` column of the key.
         pub grantee_namespace_id: ::rosetta_uuid::Uuid,
         /// The `grantee_id` column of the key.
@@ -1939,6 +1996,9 @@ pub mod grants_model {
         T: ::diesel::associations::HasTable<Table = grants::table>
             + ::diesel_builders::SetColumn<grants::resource_namespace_id>
             + ::diesel_builders::SetColumn<grants::resource_id>
+            + ::diesel_builders::SetColumn<grants::resource_kind>
+            + ::diesel_builders::SetColumn<grants::organization_namespace_id>
+            + ::diesel_builders::SetColumn<grants::organization_id>
             + ::diesel_builders::SetColumn<grants::grantee_namespace_id>
             + ::diesel_builders::SetColumn<grants::grantee_id>,
     {
@@ -1949,6 +2009,18 @@ pub mod grants_model {
                 key.resource_namespace_id,
             );
             ::diesel_builders::SetColumn::<grants::resource_id>::set_column(self, key.resource_id);
+            ::diesel_builders::SetColumn::<grants::resource_kind>::set_column(
+                self,
+                key.resource_kind,
+            );
+            ::diesel_builders::SetColumn::<grants::organization_namespace_id>::set_column(
+                self,
+                key.organization_namespace_id,
+            );
+            ::diesel_builders::SetColumn::<grants::organization_id>::set_column(
+                self,
+                key.organization_id,
+            );
             ::diesel_builders::SetColumn::<grants::grantee_namespace_id>::set_column(
                 self,
                 key.grantee_namespace_id,
@@ -1987,12 +2059,22 @@ pub mod grants_model {
         T: ::diesel::associations::HasTable<Table = grants::table>
             + ::diesel_builders::TrySetColumn<grants::resource_namespace_id>
             + ::diesel_builders::TrySetColumn<grants::resource_id>
+            + ::diesel_builders::TrySetColumn<grants::resource_kind>
+            + ::diesel_builders::TrySetColumn<grants::organization_namespace_id>
+            + ::diesel_builders::TrySetColumn<grants::organization_id>
             + ::diesel_builders::TrySetColumn<grants::grantee_namespace_id>
             + ::diesel_builders::TrySetColumn<grants::grantee_id>,
         ::validation_errors::ValidationError:
             From<<T as ::diesel_builders::ValidateColumn<grants::resource_namespace_id>>::Error>,
         ::validation_errors::ValidationError:
             From<<T as ::diesel_builders::ValidateColumn<grants::resource_id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<grants::resource_kind>>::Error>,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<grants::organization_namespace_id>>::Error,
+        >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<grants::organization_id>>::Error>,
         ::validation_errors::ValidationError:
             From<<T as ::diesel_builders::ValidateColumn<grants::grantee_namespace_id>>::Error>,
         ::validation_errors::ValidationError:
@@ -2011,6 +2093,18 @@ pub mod grants_model {
                 self,
                 key.resource_id,
             )?;
+            ::diesel_builders::TrySetColumn::<grants::resource_kind>::try_set_column(
+                self,
+                key.resource_kind,
+            )?;
+            ::diesel_builders::TrySetColumn::<grants::organization_namespace_id>::try_set_column(
+                self,
+                key.organization_namespace_id,
+            )?;
+            ::diesel_builders::TrySetColumn::<grants::organization_id>::try_set_column(
+                self,
+                key.organization_id,
+            )?;
             ::diesel_builders::TrySetColumn::<grants::grantee_namespace_id>::try_set_column(
                 self,
                 key.grantee_namespace_id,
@@ -2026,6 +2120,9 @@ pub mod grants_model {
         for (
             grants::resource_namespace_id,
             grants::resource_id,
+            grants::resource_kind,
+            grants::organization_namespace_id,
+            grants::organization_id,
             grants::grantee_namespace_id,
             grants::grantee_id,
         )
@@ -2033,9 +2130,15 @@ pub mod grants_model {
         type Output = <(
             grants::resource_namespace_id,
             grants::resource_id,
+            grants::resource_kind,
+            grants::organization_namespace_id,
+            grants::organization_id,
             grants::grantee_namespace_id,
             grants::grantee_id,
         ) as ::diesel::expression_methods::EqAll<(
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::aps_authz_resource_kind::ResourceKind,
             ::rosetta_uuid::Uuid,
             ::rosetta_uuid::Uuid,
             ::rosetta_uuid::Uuid,
@@ -2048,6 +2151,9 @@ pub mod grants_model {
                 (
                     key.resource_namespace_id,
                     key.resource_id,
+                    key.resource_kind,
+                    key.organization_namespace_id,
+                    key.organization_id,
                     key.grantee_namespace_id,
                     key.grantee_id,
                 ),
@@ -2127,7 +2233,15 @@ pub mod photograph_models_model {
     ::diesel_builders::prelude::unique_index!(
         photograph_models::namespace_id,
         photograph_models::id,
-        photograph_models::archived
+        photograph_models::organization_namespace_id,
+        photograph_models::organization_id
+    );
+    ::diesel_builders::prelude::unique_index!(
+        photograph_models::namespace_id,
+        photograph_models::id,
+        photograph_models::archived,
+        photograph_models::organization_namespace_id,
+        photograph_models::organization_id
     );
     impl ::diesel_builders::ValidateColumn<photograph_models::mime_type>
         for <photograph_models::table as ::diesel_builders::TableExt>::NewValues
@@ -2456,6 +2570,20 @@ pub mod photograph_models_model {
                 procedure_like::shape::ColumnShape {
                     name: "photograph_model_id",
                     label: "Image model instantiated by this photograph.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "photograph_model_organization_namespace_id",
+                    label: "Namespace of `photograph_model_organization_id`.",
+                    sql_type: procedure_like::shape::SqlType::Uuid,
+                    unit: None,
+                    required: true,
+                },
+                procedure_like::shape::ColumnShape {
+                    name: "photograph_model_organization_id",
+                    label: "connetto organization owning the row named by `photograph_model_id`.",
                     sql_type: procedure_like::shape::SqlType::Uuid,
                     unit: None,
                     required: true,
@@ -3349,7 +3477,14 @@ pub mod user_grants_model {
     )]
     /// Resource roles granted directly to individual users.
     #[diesel(belongs_to(aps_organizations::User, foreign_key = user_id))]
-    #[diesel(primary_key(resource_namespace_id, resource_id, user_id))]
+    #[diesel(primary_key(
+        resource_namespace_id,
+        resource_id,
+        resource_kind,
+        organization_namespace_id,
+        organization_id,
+        user_id
+    ))]
     #[table_model(foreign_key((user_id), (::aps_organizations::users::id)))]
     #[table_model(
         foreign_key(
@@ -3357,13 +3492,15 @@ pub mod user_grants_model {
                 organization_namespace_id,
                 organization_id,
                 resource_namespace_id,
-                resource_id
+                resource_id,
+                resource_kind
             ),
             (
                 ::aps_resources::resources::organization_namespace_id,
                 ::aps_resources::resources::organization_id,
                 ::aps_resources::resources::namespace_id,
-                ::aps_resources::resources::id
+                ::aps_resources::resources::id,
+                ::aps_resources::resources::kind
             )
         )
     )]
@@ -3385,6 +3522,9 @@ pub mod user_grants_model {
         /// Identifier of the resource covered by the user grant.
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         resource_id: ::rosetta_uuid::Uuid,
+        /// Kind of the resource covered by the user grant.
+        #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
+        resource_kind: ::aps_authz_resource_kind::ResourceKind,
         /// Namespace of the organization containing the granted resource.
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
@@ -3412,6 +3552,9 @@ pub mod user_grants_model {
             UserGrantKey {
                 resource_namespace_id: self.resource_namespace_id,
                 resource_id: self.resource_id,
+                resource_kind: self.resource_kind,
+                organization_namespace_id: self.organization_namespace_id,
+                organization_id: self.organization_id,
                 user_id: self.user_id,
             }
         }
@@ -3434,6 +3577,12 @@ pub mod user_grants_model {
         pub resource_namespace_id: ::rosetta_uuid::Uuid,
         /// The `resource_id` column of the key.
         pub resource_id: ::rosetta_uuid::Uuid,
+        /// The `resource_kind` column of the key.
+        pub resource_kind: ::aps_authz_resource_kind::ResourceKind,
+        /// The `organization_namespace_id` column of the key.
+        pub organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// The `organization_id` column of the key.
+        pub organization_id: ::rosetta_uuid::Uuid,
         /// The `user_id` column of the key.
         pub user_id: ::rosetta_uuid::Uuid,
     }
@@ -3454,6 +3603,9 @@ pub mod user_grants_model {
         T: ::diesel::associations::HasTable<Table = user_grants::table>
             + ::diesel_builders::SetColumn<user_grants::resource_namespace_id>
             + ::diesel_builders::SetColumn<user_grants::resource_id>
+            + ::diesel_builders::SetColumn<user_grants::resource_kind>
+            + ::diesel_builders::SetColumn<user_grants::organization_namespace_id>
+            + ::diesel_builders::SetColumn<user_grants::organization_id>
             + ::diesel_builders::SetColumn<user_grants::user_id>,
     {
         #[inline]
@@ -3466,18 +3618,43 @@ pub mod user_grants_model {
                 self,
                 key.resource_id,
             );
+            ::diesel_builders::SetColumn::<user_grants::resource_kind>::set_column(
+                self,
+                key.resource_kind,
+            );
+            ::diesel_builders::SetColumn::<user_grants::organization_namespace_id>::set_column(
+                self,
+                key.organization_namespace_id,
+            );
+            ::diesel_builders::SetColumn::<user_grants::organization_id>::set_column(
+                self,
+                key.organization_id,
+            );
             ::diesel_builders::SetColumn::<user_grants::user_id>::set_column(self, key.user_id);
             self
         }
     }
     impl ::diesel::expression_methods::EqAll<UserGrantKey>
-        for (user_grants::resource_namespace_id, user_grants::resource_id, user_grants::user_id)
+        for (
+            user_grants::resource_namespace_id,
+            user_grants::resource_id,
+            user_grants::resource_kind,
+            user_grants::organization_namespace_id,
+            user_grants::organization_id,
+            user_grants::user_id,
+        )
     {
         type Output = <(
             user_grants::resource_namespace_id,
             user_grants::resource_id,
+            user_grants::resource_kind,
+            user_grants::organization_namespace_id,
+            user_grants::organization_id,
             user_grants::user_id,
         ) as ::diesel::expression_methods::EqAll<(
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::aps_authz_resource_kind::ResourceKind,
             ::rosetta_uuid::Uuid,
             ::rosetta_uuid::Uuid,
             ::rosetta_uuid::Uuid,
@@ -3486,7 +3663,14 @@ pub mod user_grants_model {
         fn eq_all(self, key: UserGrantKey) -> Self::Output {
             ::diesel::expression_methods::EqAll::eq_all(
                 self,
-                (key.resource_namespace_id, key.resource_id, key.user_id),
+                (
+                    key.resource_namespace_id,
+                    key.resource_id,
+                    key.resource_kind,
+                    key.organization_namespace_id,
+                    key.organization_id,
+                    key.user_id,
+                ),
             )
         }
     }

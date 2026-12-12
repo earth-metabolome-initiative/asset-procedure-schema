@@ -11,11 +11,11 @@ $$;
 CREATE FUNCTION pg_temp.column_variable(number INTEGER, column_name TEXT, kind TEXT, asset_slot INTEGER DEFAULT NULL) RETURNS VOID LANGUAGE sql AS $$
   INSERT INTO public.procedure_template_decision_variables (namespace_id, id, organization_namespace_id, organization_id,
     step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, name, value_kind_id,
-    source_step_namespace_id, source_step_id, source_template_namespace_id, source_template_id,
+    source_step_namespace_id, source_step_id, source_template_namespace_id, source_template_id, source_template_organization_namespace_id, source_template_organization_id,
     reading_column_name, source_slot_namespace_id, source_slot_id, asset_column_name)
   SELECT step.namespace_id, pg_temp.source_id(number), step.organization_namespace_id, step.organization_id,
     step.namespace_id, step.id, step.parent_template_namespace_id, step.parent_template_id, format('reading_%s', number), kind,
-    step.namespace_id, pg_temp.source_id(31), step.namespace_id, pg_temp.source_id(11),
+    step.namespace_id, pg_temp.source_id(31), step.namespace_id, pg_temp.source_id(11), step.organization_namespace_id, step.organization_id,
     CASE WHEN asset_slot IS NULL THEN column_name END,
     CASE WHEN asset_slot IS NOT NULL THEN step.namespace_id END, pg_temp.source_id(asset_slot),
     CASE WHEN asset_slot IS NOT NULL THEN column_name END
@@ -53,10 +53,10 @@ INSERT INTO weighing_device_models (namespace_id, id, organization_namespace_id,
   SELECT namespace_id, id, organization_namespace_id, organization_id FROM asset_models WHERE id = pg_temp.source_id(2);
 SELECT pg_temp.new_asset(pg_temp.source_id(3), 'sample label', pg_temp.source_id(1), 'physical_assets');
 SELECT pg_temp.new_asset(pg_temp.source_id(4), 'balance', pg_temp.source_id(2), 'weighing_devices');
-INSERT INTO physical_assets (namespace_id, id, organization_namespace_id, organization_id, physical_asset_model_namespace_id, physical_asset_model_id)
-  SELECT namespace_id, id, organization_namespace_id, organization_id, model_namespace_id, model_id FROM assets WHERE id IN (pg_temp.source_id(3), pg_temp.source_id(4));
-INSERT INTO weighing_devices (namespace_id, id, organization_namespace_id, organization_id, weighing_device_model_namespace_id, weighing_device_model_id)
-  SELECT namespace_id, id, organization_namespace_id, organization_id, model_namespace_id, model_id FROM assets WHERE id = pg_temp.source_id(4);
+INSERT INTO physical_assets (namespace_id, id, organization_namespace_id, organization_id, physical_asset_model_namespace_id, physical_asset_model_id, physical_asset_model_organization_namespace_id, physical_asset_model_organization_id)
+  SELECT namespace_id, id, organization_namespace_id, organization_id, model_namespace_id, model_id, model_organization_namespace_id, model_organization_id FROM assets WHERE id IN (pg_temp.source_id(3), pg_temp.source_id(4));
+INSERT INTO weighing_devices (namespace_id, id, organization_namespace_id, organization_id, weighing_device_model_namespace_id, weighing_device_model_id, weighing_device_model_organization_namespace_id, weighing_device_model_organization_id)
+  SELECT namespace_id, id, organization_namespace_id, organization_id, model_namespace_id, model_id, model_organization_namespace_id, model_organization_id FROM assets WHERE id = pg_temp.source_id(4);
 SELECT pg_temp.new_template(pg_temp.source_id(11), 'weigh', 'weighing_procedure_templates');
 SELECT pg_temp.new_template(pg_temp.source_id(12), 'decide');
 SELECT pg_temp.new_template(pg_temp.source_id(13), 'fallback');
@@ -69,11 +69,11 @@ SELECT pg_temp.new_slot(pg_temp.source_id(24), pg_temp.source_id(13), 'sample', 
 SELECT pg_temp.new_slot(pg_temp.source_id(25), pg_temp.source_id(14), 'sample', pg_temp.source_id(1), 'input', 1, 1);
 SELECT pg_temp.new_slot(pg_temp.source_id(26), pg_temp.source_id(14), 'balance', pg_temp.source_id(2), 'instrument', 1, 1);
 INSERT INTO weighing_procedure_templates (namespace_id, id, organization_namespace_id, organization_id,
-  weighed_asset_slot_namespace_id, weighed_asset_slot_id, weighed_asset_model_namespace_id, weighed_asset_model_id,
-  weighed_with_slot_namespace_id, weighed_with_slot_id, weighed_with_model_namespace_id, weighed_with_model_id)
+  weighed_asset_slot_namespace_id, weighed_asset_slot_id, weighed_asset_model_namespace_id, weighed_asset_model_id, weighed_asset_model_organization_namespace_id, weighed_asset_model_organization_id,
+  weighed_with_slot_namespace_id, weighed_with_slot_id, weighed_with_model_namespace_id, weighed_with_model_id, weighed_with_model_organization_namespace_id, weighed_with_model_organization_id)
   SELECT namespace_id, id, organization_namespace_id, organization_id,
-    namespace_id, pg_temp.source_id(21), namespace_id, pg_temp.source_id(1),
-    namespace_id, pg_temp.source_id(22), namespace_id, pg_temp.source_id(2)
+    namespace_id, pg_temp.source_id(21), namespace_id, pg_temp.source_id(1), organization_namespace_id, organization_id,
+    namespace_id, pg_temp.source_id(22), namespace_id, pg_temp.source_id(2), organization_namespace_id, organization_id
   FROM procedure_templates WHERE id = pg_temp.source_id(11);
 UPDATE procedure_templates SET state_id = 'published' WHERE id IN (pg_temp.source_id(11), pg_temp.source_id(12), pg_temp.source_id(13));
 SELECT pg_temp.new_step(pg_temp.source_id(31), pg_temp.source_id(14), pg_temp.source_id(11), 'weigh', 0);
@@ -110,8 +110,8 @@ SELECT pg_temp.new_procedure(pg_temp.source_id(51), pg_temp.source_id(14), 'in_p
 SELECT pg_temp.bind(pg_temp.source_id(61), pg_temp.source_id(51), pg_temp.source_id(25), pg_temp.source_id(3));
 SELECT pg_temp.bind(pg_temp.source_id(62), pg_temp.source_id(51), pg_temp.source_id(26), pg_temp.source_id(4));
 SELECT pg_temp.new_procedure(pg_temp.source_id(52), pg_temp.source_id(11), 'in_progress', pg_temp.source_id(51), pg_temp.source_id(31), 1, 'weighing_procedures');
-INSERT INTO weighing_procedures (namespace_id, id, organization_namespace_id, organization_id, weighing_procedure_template_namespace_id, weighing_procedure_template_id, mass_kg)
-  SELECT namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id, 2.5 FROM procedures WHERE id = pg_temp.source_id(52);
+INSERT INTO weighing_procedures (namespace_id, id, organization_namespace_id, organization_id, weighing_procedure_template_namespace_id, weighing_procedure_template_id, weighing_procedure_template_organization_namespace_id, weighing_procedure_template_organization_id, mass_kg)
+  SELECT namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id, 2.5 FROM procedures WHERE id = pg_temp.source_id(52);
 SELECT pg_temp.bind(pg_temp.source_id(63), pg_temp.source_id(52), pg_temp.source_id(21), pg_temp.source_id(3));
 SELECT pg_temp.bind(pg_temp.source_id(64), pg_temp.source_id(52), pg_temp.source_id(22), pg_temp.source_id(4));
 UPDATE procedures SET status_id = 'completed', ended_at = now() WHERE id = pg_temp.source_id(52);

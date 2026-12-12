@@ -52,12 +52,12 @@ dependencies = [
  "aps-authz-resource_kind",
  "aps-ball_mill_machine_models",
  "aps-camera_models",
- "aps-centrifuge_procedure_templates",
+ "aps-centrifuge_models",
  "aps-commercial_freezer_models",
  "aps-commercial_products",
  "aps-device_certificate_numbers",
  "aps-freeze_drying_procedure_templates",
- "aps-geolocation_methods",
+ "aps-freezer_models",
  "aps-organizations",
  "aps-physical_asset_models",
  "aps-platform_audit_events",
@@ -236,7 +236,6 @@ dependencies = [
  "aps-assets",
  "aps-authz-resource_kind",
  "aps-commercial_products",
- "aps-geolocation_methods",
  "aps-physical_asset_models",
  "aps-procedure_templates",
  "aps-procedures",
@@ -250,9 +249,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "aps-centrifuge_procedure_templates"
+name = "aps-centrifuge_models"
 version = "0.1.0"
 dependencies = [
+ "aps-assets",
  "aps-authz-resource_kind",
  "aps-commercial_products",
  "aps-physical_asset_models",
@@ -274,8 +274,8 @@ dependencies = [
  "aps-assets",
  "aps-authz-resource_kind",
  "aps-commercial_products",
+ "aps-freezer_models",
  "aps-physical_asset_models",
- "aps-procedures",
  "aps-resources",
  "diesel",
  "diesel-builders",
@@ -291,7 +291,7 @@ version = "0.1.0"
 dependencies = [
  "aps-assets",
  "aps-authz-resource_kind",
- "aps-geolocation_methods",
+ "aps-freezer_models",
  "aps-physical_asset_models",
  "aps-procedures",
  "aps-resources",
@@ -326,11 +326,11 @@ dependencies = [
  "aps-assets",
  "aps-ball_mill_machine_models",
  "aps-camera_models",
- "aps-centrifuge_procedure_templates",
+ "aps-centrifuge_models",
  "aps-commercial_freezer_models",
  "aps-commercial_products",
  "aps-freeze_drying_procedure_templates",
- "aps-geolocation_methods",
+ "aps-freezer_models",
  "aps-organizations",
  "aps-physical_asset_models",
  "aps-procedure_template_parameters",
@@ -355,11 +355,11 @@ dependencies = [
  "aps-assets",
  "aps-ball_mill_machine_models",
  "aps-camera_models",
- "aps-centrifuge_procedure_templates",
+ "aps-centrifuge_models",
  "aps-commercial_freezer_models",
  "aps-commercial_products",
  "aps-freeze_drying_procedure_templates",
- "aps-geolocation_methods",
+ "aps-freezer_models",
  "aps-physical_asset_models",
  "aps-procedure_template_parameters",
  "aps-procedure_templates",
@@ -376,9 +376,9 @@ dependencies = [
  "aps-assets",
  "aps-ball_mill_machine_models",
  "aps-camera_models",
- "aps-centrifuge_procedure_templates",
+ "aps-centrifuge_models",
  "aps-freeze_drying_procedure_templates",
- "aps-geolocation_methods",
+ "aps-freezer_models",
  "aps-organizations",
  "aps-procedure_template_parameters",
  "aps-procedures",
@@ -416,7 +416,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "aps-geolocation_methods"
+name = "aps-freezer_models"
 version = "0.1.0"
 dependencies = [
  "aps-authz-resource_kind",
@@ -427,10 +427,8 @@ dependencies = [
  "diesel",
  "diesel-builders",
  "procedure-like",
- "rosetta-utc",
  "rosetta-uuid",
  "serde",
- "sqlitegis",
  "validation-errors",
 ]
 
@@ -504,7 +502,6 @@ dependencies = [
  "aps-organizations",
  "aps-procedure_templates",
  "aps-procedures",
- "aps-resources",
  "diesel",
  "diesel-builders",
  "regex",
@@ -545,6 +542,7 @@ dependencies = [
  "rosetta-utc",
  "rosetta-uuid",
  "serde",
+ "sqlitegis",
  "validation-errors",
 ]
 
@@ -1035,7 +1033,7 @@ dependencies = [
 [[package]]
 name = "connetto-schema-lint"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-schema?rev=7e7635a6ffc16e88fbb266e1f33110a8f9c6012d#7e7635a6ffc16e88fbb266e1f33110a8f9c6012d"
+source = "git+https://github.com/connetto-rs/connetto-schema?rev=88a0099517e915b1d036a63c4f1e7afdaa042a98#88a0099517e915b1d036a63c4f1e7afdaa042a98"
 dependencies = [
  "connetto-schema-source",
  "sql-traits",
@@ -1046,7 +1044,7 @@ dependencies = [
 [[package]]
 name = "connetto-schema-source"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-schema?rev=7e7635a6ffc16e88fbb266e1f33110a8f9c6012d#7e7635a6ffc16e88fbb266e1f33110a8f9c6012d"
+source = "git+https://github.com/connetto-rs/connetto-schema?rev=88a0099517e915b1d036a63c4f1e7afdaa042a98#88a0099517e915b1d036a63c4f1e7afdaa042a98"
 
 [[package]]
 name = "constant_time_eq"
@@ -2445,11 +2443,11 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 [[package]]
 name = "pg2sqlite"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?rev=313441a2ee4159ddbdae49055da7456e269484bd#313441a2ee4159ddbdae49055da7456e269484bd"
+source = "git+https://github.com/connetto-rs/pg2sqlite?rev=3904145f8b18ea30dd32f1c12d34a052dcae5b3f#3904145f8b18ea30dd32f1c12d34a052dcae5b3f"
 dependencies = [
  "diesel",
  "libsqlite3-sys",
- "pg2sqlite-runtime 0.1.0 (git+https://github.com/connetto-rs/pg2sqlite?rev=313441a2ee4159ddbdae49055da7456e269484bd)",
+ "pg2sqlite-runtime 0.1.0 (git+https://github.com/connetto-rs/pg2sqlite?rev=3904145f8b18ea30dd32f1c12d34a052dcae5b3f)",
  "recursive",
  "sql-traits",
  "sql-values 0.9.0",
@@ -2465,7 +2463,7 @@ dependencies = [
 [[package]]
 name = "pg2sqlite-runtime"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#313441a2ee4159ddbdae49055da7456e269484bd"
+source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#3904145f8b18ea30dd32f1c12d34a052dcae5b3f"
 dependencies = [
  "diesel",
  "diesel-dynamic-schema",
@@ -2475,7 +2473,7 @@ dependencies = [
 [[package]]
 name = "pg2sqlite-runtime"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?rev=313441a2ee4159ddbdae49055da7456e269484bd#313441a2ee4159ddbdae49055da7456e269484bd"
+source = "git+https://github.com/connetto-rs/pg2sqlite?rev=3904145f8b18ea30dd32f1c12d34a052dcae5b3f#3904145f8b18ea30dd32f1c12d34a052dcae5b3f"
 dependencies = [
  "diesel",
  "diesel-dynamic-schema",
@@ -3383,7 +3381,7 @@ dependencies = [
 [[package]]
 name = "sql-traits"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/sql-traits?branch=main#d1cef43175b3d5fc97a5c27bd5fc41547b1bddc8"
+source = "git+https://github.com/connetto-rs/sql-traits?branch=main#e62786e25e33958dd17adf69ebf315e27215c08a"
 dependencies = [
  "geometric-traits",
  "once_cell",
@@ -3442,11 +3440,12 @@ checksum = "fd6b5280ed2593d07b2816ec531821c15c306903bcca224716f1fbcc2bbfedfe"
 [[package]]
 name = "sqlippy"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/SQLippy?branch=main#ea335d6d935b7f052e56c1d79e7b858d3d806a2e"
+source = "git+https://github.com/connetto-rs/SQLippy?branch=main#971dd080d98b796a5c6a11695bdc7563862279ea"
 dependencies = [
  "heck",
  "inflection-rs",
  "sql-traits",
+ "sql-values 0.9.0",
  "sqlparser",
  "sqlparser-expr-eval",
  "sqlparser-plpgsql",
@@ -3523,7 +3522,7 @@ dependencies = [
 [[package]]
 name = "sqlparser-expr-eval"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/sqlparser-expr-eval?branch=main#6ad59dd34fda952f851178f2f05b4ad85922cd15"
+source = "git+https://github.com/connetto-rs/sqlparser-expr-eval?branch=main#e549540068e8767604084ebb0f897460cfc50fd5"
 dependencies = [
  "quine-mc_cluskey",
  "recursive",

@@ -10,7 +10,7 @@ use crate::table_rules::{descendant, named_root, typed};
 
 declare_rule!(
     AssetModelColumnNaming,
-    "Columns referencing asset model identities in typed subtypes end in `_model_namespace_id` and `_model_id`, except archive companions.",
+    "Columns referencing asset model identities in typed subtypes end in `_model_namespace_id` and `_model_id`, and those holding the organization of the model end in `_model_organization_namespace_id` and `_model_organization_id`, except archive companions.",
     "asset_model_column_naming",
     "CREATE TABLE asset_models (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id)); CREATE TABLE procedure_templates (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id)); CREATE TABLE typed (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates(namespace_id, id), tool_namespace_id INT, tool_id INT, FOREIGN KEY (tool_namespace_id, tool_id) REFERENCES asset_models(namespace_id, id));",
     "CREATE TABLE asset_models (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id)); CREATE TABLE procedure_templates (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id)); CREATE TABLE typed (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates(namespace_id, id), tool_model_namespace_id INT, tool_model_id INT, FOREIGN KEY (tool_model_namespace_id, tool_model_id) REFERENCES asset_models(namespace_id, id));"
@@ -37,6 +37,8 @@ impl<DB: DatabaseLike> ColumnRule for AssetModelColumnNaming<DB> {
                     .map(ColumnLike::column_name)
                 {
                     Some("archived") => continue,
+                    Some("organization_namespace_id") => "_model_organization_namespace_id",
+                    Some("organization_id") => "_model_organization_id",
                     Some(name) if name == "namespace_id" || name.ends_with("_namespace_id") => {
                         "_model_namespace_id"
                     }

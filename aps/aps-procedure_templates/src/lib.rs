@@ -123,6 +123,14 @@ pub mod asset_model_ancestors_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_model_id: Option<::rosetta_uuid::Uuid>,
     }
+    ::diesel_builders::prelude::unique_index!(
+        asset_model_ancestors::descendant_model_namespace_id,
+        asset_model_ancestors::descendant_model_id,
+        asset_model_ancestors::ancestor_model_namespace_id,
+        asset_model_ancestors::ancestor_model_id,
+        asset_model_ancestors::organization_namespace_id,
+        asset_model_ancestors::organization_id
+    );
     impl ::diesel_builders::ValidateRecord<asset_model_ancestors::table>
         for <asset_model_ancestors::table as ::diesel_builders::TableExt>::NewValues
     {
@@ -654,7 +662,9 @@ pub mod procedure_template_slot_bindings_model {
         parent_template_namespace_id,
         parent_template_id,
         child_slot_namespace_id,
-        child_slot_id
+        child_slot_id,
+        organization_namespace_id,
+        organization_id
     ))]
     #[table_model(
         foreign_key(
@@ -682,7 +692,9 @@ pub mod procedure_template_slot_bindings_model {
                 child_template_namespace_id,
                 child_template_id,
                 organization_namespace_id,
-                organization_id
+                organization_id,
+                child_template_organization_namespace_id,
+                child_template_organization_id
             ),
             (
                 ::aps_procedure_templates::procedure_template_step_alternatives::step_namespace_id,
@@ -692,7 +704,9 @@ pub mod procedure_template_slot_bindings_model {
                 ::aps_procedure_templates::procedure_template_step_alternatives::child_template_namespace_id,
                 ::aps_procedure_templates::procedure_template_step_alternatives::child_template_id,
                 ::aps_procedure_templates::procedure_template_step_alternatives::organization_namespace_id,
-                ::aps_procedure_templates::procedure_template_step_alternatives::organization_id
+                ::aps_procedure_templates::procedure_template_step_alternatives::organization_id,
+                ::aps_procedure_templates::procedure_template_step_alternatives::child_template_organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_step_alternatives::child_template_organization_id
             )
         )
     )]
@@ -705,31 +719,9 @@ pub mod procedure_template_slot_bindings_model {
                 child_template_id,
                 child_asset_model_namespace_id,
                 child_asset_model_id,
-                child_role_id
-            ),
-            (
-                ::aps_procedure_templates::procedure_template_slots::namespace_id,
-                ::aps_procedure_templates::procedure_template_slots::id,
-                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
-                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
-                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
-                ::aps_procedure_templates::procedure_template_slots::role_id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
-            (
-                parent_slot_namespace_id,
-                parent_slot_id,
-                parent_template_namespace_id,
-                parent_template_id,
-                parent_asset_model_namespace_id,
-                parent_asset_model_id,
-                parent_role_id,
-                organization_namespace_id,
-                organization_id
+                child_role_id,
+                child_template_organization_namespace_id,
+                child_template_organization_id
             ),
             (
                 ::aps_procedure_templates::procedure_template_slots::namespace_id,
@@ -747,16 +739,50 @@ pub mod procedure_template_slot_bindings_model {
     #[table_model(
         foreign_key(
             (
+                parent_slot_namespace_id,
+                parent_slot_id,
+                parent_template_namespace_id,
+                parent_template_id,
+                parent_asset_model_namespace_id,
+                parent_asset_model_id,
+                parent_role_id,
+                organization_namespace_id,
+                organization_id,
+                parent_asset_model_organization_namespace_id,
+                parent_asset_model_organization_id
+            ),
+            (
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_organization_id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
                 parent_asset_model_namespace_id,
                 parent_asset_model_id,
                 child_asset_model_namespace_id,
-                child_asset_model_id
+                child_asset_model_id,
+                parent_asset_model_organization_namespace_id,
+                parent_asset_model_organization_id
             ),
             (
                 ::aps_procedure_templates::asset_model_ancestors::descendant_model_namespace_id,
                 ::aps_procedure_templates::asset_model_ancestors::descendant_model_id,
                 ::aps_procedure_templates::asset_model_ancestors::ancestor_model_namespace_id,
-                ::aps_procedure_templates::asset_model_ancestors::ancestor_model_id
+                ::aps_procedure_templates::asset_model_ancestors::ancestor_model_id,
+                ::aps_procedure_templates::asset_model_ancestors::organization_namespace_id,
+                ::aps_procedure_templates::asset_model_ancestors::organization_id
             )
         )
     )]
@@ -772,18 +798,18 @@ pub mod procedure_template_slot_bindings_model {
     #[table_model(
         foreign_key(
             (
-                organization_namespace_id,
-                organization_id,
                 parent_template_namespace_id,
                 parent_template_id,
-                archived
+                archived,
+                organization_namespace_id,
+                organization_id
             ),
             (
-                ::aps_resources::resources::organization_namespace_id,
-                ::aps_resources::resources::organization_id,
-                ::aps_resources::resources::namespace_id,
-                ::aps_resources::resources::id,
-                ::aps_resources::resources::archived
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::archived,
+                ::aps_procedure_templates::procedure_templates::organization_namespace_id,
+                ::aps_procedure_templates::procedure_templates::organization_id
             )
         )
     )]
@@ -813,6 +839,12 @@ pub mod procedure_template_slot_bindings_model {
         /// Alternative of the step whose slot is bound.
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         child_template_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `child_template_organization_id`.
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        child_template_organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// connetto organization owning the row named by `child_template_id`.
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        child_template_organization_id: ::rosetta_uuid::Uuid,
         /// Namespace of `parent_slot_id`.
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_slot_namespace_id: ::rosetta_uuid::Uuid,
@@ -831,6 +863,13 @@ pub mod procedure_template_slot_bindings_model {
         /// Model of the parent slot, equal to or below the child slot's.
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_asset_model_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `parent_asset_model_organization_id`.
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_asset_model_organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// connetto organization owning the row named by
+        /// `parent_asset_model_id`.
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_asset_model_organization_id: ::rosetta_uuid::Uuid,
         /// Role of the child slot.
         child_role_id: String,
         /// Role of the parent slot.
@@ -857,22 +896,8 @@ pub mod procedure_template_slot_bindings_model {
                 parent_template_id: self.parent_template_id,
                 child_slot_namespace_id: self.child_slot_namespace_id,
                 child_slot_id: self.child_slot_id,
-            }
-        }
-        /// Returns the key of the `asset_model_ancestors` row that foreign key
-        /// `procedure_template_slot_bindings (parent_asset_model_namespace_id,
-        /// parent_asset_model_id, child_asset_model_namespace_id,
-        /// child_asset_model_id) REFERENCES asset_model_ancestors
-        /// (descendant_model_namespace_id, descendant_model_id,
-        /// ancestor_model_namespace_id, ancestor_model_id)` references.
-        #[inline]
-        #[must_use]
-        pub fn asset_model_ancestor_key(&self) -> ::aps_procedure_templates::AssetModelAncestorKey {
-            ::aps_procedure_templates::AssetModelAncestorKey {
-                descendant_model_namespace_id: self.parent_asset_model_namespace_id,
-                descendant_model_id: self.parent_asset_model_id,
-                ancestor_model_namespace_id: self.child_asset_model_namespace_id,
-                ancestor_model_id: self.child_asset_model_id,
+                organization_namespace_id: self.organization_namespace_id,
+                organization_id: self.organization_id,
             }
         }
         /// Returns the key of the `slot_role_pairs` row that foreign key
@@ -914,6 +939,10 @@ pub mod procedure_template_slot_bindings_model {
         pub child_slot_namespace_id: ::rosetta_uuid::Uuid,
         /// The `child_slot_id` column of the key.
         pub child_slot_id: ::rosetta_uuid::Uuid,
+        /// The `organization_namespace_id` column of the key.
+        pub organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// The `organization_id` column of the key.
+        pub organization_id: ::rosetta_uuid::Uuid,
     }
     /// Sets the primary key of a `procedure_template_slot_bindings` row from
     /// one key on its builder.
@@ -937,7 +966,10 @@ pub mod procedure_template_slot_bindings_model {
                 procedure_template_slot_bindings::parent_template_namespace_id,
             > + ::diesel_builders::SetColumn<procedure_template_slot_bindings::parent_template_id>
             + ::diesel_builders::SetColumn<procedure_template_slot_bindings::child_slot_namespace_id>
-            + ::diesel_builders::SetColumn<procedure_template_slot_bindings::child_slot_id>,
+            + ::diesel_builders::SetColumn<procedure_template_slot_bindings::child_slot_id>
+            + ::diesel_builders::SetColumn<
+                procedure_template_slot_bindings::organization_namespace_id,
+            > + ::diesel_builders::SetColumn<procedure_template_slot_bindings::organization_id>,
     {
         #[inline]
         fn key_ref(&mut self, key: ProcedureTemplateSlotBindingKey) -> &mut Self {
@@ -960,6 +992,12 @@ pub mod procedure_template_slot_bindings_model {
             ::diesel_builders::SetColumn::<
                 procedure_template_slot_bindings::child_slot_id,
             >::set_column(self, key.child_slot_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_slot_bindings::organization_namespace_id,
+            >::set_column(self, key.organization_namespace_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_slot_bindings::organization_id,
+            >::set_column(self, key.organization_id);
             self
         }
     }
@@ -971,6 +1009,8 @@ pub mod procedure_template_slot_bindings_model {
             procedure_template_slot_bindings::parent_template_id,
             procedure_template_slot_bindings::child_slot_namespace_id,
             procedure_template_slot_bindings::child_slot_id,
+            procedure_template_slot_bindings::organization_namespace_id,
+            procedure_template_slot_bindings::organization_id,
         )
     {
         type Output = <(
@@ -980,7 +1020,11 @@ pub mod procedure_template_slot_bindings_model {
             procedure_template_slot_bindings::parent_template_id,
             procedure_template_slot_bindings::child_slot_namespace_id,
             procedure_template_slot_bindings::child_slot_id,
+            procedure_template_slot_bindings::organization_namespace_id,
+            procedure_template_slot_bindings::organization_id,
         ) as ::diesel::expression_methods::EqAll<(
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
             ::rosetta_uuid::Uuid,
             ::rosetta_uuid::Uuid,
             ::rosetta_uuid::Uuid,
@@ -999,59 +1043,10 @@ pub mod procedure_template_slot_bindings_model {
                     key.parent_template_id,
                     key.child_slot_namespace_id,
                     key.child_slot_id,
+                    key.organization_namespace_id,
+                    key.organization_id,
                 ),
             )
-        }
-    }
-    /// Sets the `parent_asset_model_namespace_id, parent_asset_model_id,
-    /// child_asset_model_namespace_id, child_asset_model_id` columns of a
-    /// `procedure_template_slot_bindings` row from one key on its builder.
-    pub trait SetProcedureTemplateSlotBindingAssetModelAncestorKey: Sized {
-        /// Sets `parent_asset_model_namespace_id`, `parent_asset_model_id`,
-        /// `child_asset_model_namespace_id`, `child_asset_model_id` from `key`.
-        fn asset_model_ancestor_key_ref(
-            &mut self,
-            key: ::aps_procedure_templates::AssetModelAncestorKey,
-        ) -> &mut Self;
-        /// Sets `parent_asset_model_namespace_id`, `parent_asset_model_id`,
-        /// `child_asset_model_namespace_id`, `child_asset_model_id` from `key`.
-        #[inline]
-        #[must_use]
-        fn asset_model_ancestor_key(
-            mut self,
-            key: ::aps_procedure_templates::AssetModelAncestorKey,
-        ) -> Self {
-            self.asset_model_ancestor_key_ref(key);
-            self
-        }
-    }
-    impl<T> SetProcedureTemplateSlotBindingAssetModelAncestorKey for T
-    where
-        T: ::diesel_builders::SetColumn<
-                procedure_template_slot_bindings::parent_asset_model_namespace_id,
-            > + ::diesel_builders::SetColumn<procedure_template_slot_bindings::parent_asset_model_id>
-            + ::diesel_builders::SetColumn<
-                procedure_template_slot_bindings::child_asset_model_namespace_id,
-            > + ::diesel_builders::SetColumn<procedure_template_slot_bindings::child_asset_model_id>,
-    {
-        #[inline]
-        fn asset_model_ancestor_key_ref(
-            &mut self,
-            key: ::aps_procedure_templates::AssetModelAncestorKey,
-        ) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                procedure_template_slot_bindings::parent_asset_model_namespace_id,
-            >::set_column(self, key.descendant_model_namespace_id);
-            ::diesel_builders::SetColumn::<
-                procedure_template_slot_bindings::parent_asset_model_id,
-            >::set_column(self, key.descendant_model_id);
-            ::diesel_builders::SetColumn::<
-                procedure_template_slot_bindings::child_asset_model_namespace_id,
-            >::set_column(self, key.ancestor_model_namespace_id);
-            ::diesel_builders::SetColumn::<
-                procedure_template_slot_bindings::child_asset_model_id,
-            >::set_column(self, key.ancestor_model_id);
-            self
         }
     }
     /// Sets the `child_role_id, parent_role_id` columns of a
@@ -1107,10 +1102,6 @@ pub mod procedure_template_slot_bindings_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_slot_bindings,
-        ::aps_resources::resources
-    );
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        procedure_template_slot_bindings,
         ::aps_procedure_templates::slot_role_pairs
     );
 }
@@ -1160,10 +1151,17 @@ pub mod procedure_template_slots_model {
     )]
     #[table_model(
         foreign_key(
-            (asset_model_namespace_id, asset_model_id),
+            (
+                asset_model_namespace_id,
+                asset_model_id,
+                asset_model_organization_namespace_id,
+                asset_model_organization_id
+            ),
             (
                 ::aps_resources::asset_models::namespace_id,
-                ::aps_resources::asset_models::id
+                ::aps_resources::asset_models::id,
+                ::aps_resources::asset_models::organization_namespace_id,
+                ::aps_resources::asset_models::organization_id
             )
         )
     )]
@@ -1209,29 +1207,37 @@ pub mod procedure_template_slots_model {
     )]
     #[table_model(
         foreign_key(
-            (asset_model_namespace_id, asset_model_id, asset_model_archived),
+            (
+                asset_model_namespace_id,
+                asset_model_id,
+                asset_model_archived,
+                asset_model_organization_namespace_id,
+                asset_model_organization_id
+            ),
             (
                 ::aps_resources::asset_models::namespace_id,
                 ::aps_resources::asset_models::id,
-                ::aps_resources::asset_models::archived
+                ::aps_resources::asset_models::archived,
+                ::aps_resources::asset_models::organization_namespace_id,
+                ::aps_resources::asset_models::organization_id
             )
         )
     )]
     #[table_model(
         foreign_key(
             (
-                organization_namespace_id,
-                organization_id,
                 procedure_template_namespace_id,
                 procedure_template_id,
-                archived
+                archived,
+                organization_namespace_id,
+                organization_id
             ),
             (
-                ::aps_resources::resources::organization_namespace_id,
-                ::aps_resources::resources::organization_id,
-                ::aps_resources::resources::namespace_id,
-                ::aps_resources::resources::id,
-                ::aps_resources::resources::archived
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::archived,
+                ::aps_procedure_templates::procedure_templates::organization_namespace_id,
+                ::aps_procedure_templates::procedure_templates::organization_id
             )
         )
     )]
@@ -1273,6 +1279,14 @@ pub mod procedure_template_slots_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         asset_model_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `asset_model_organization_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        asset_model_organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// connetto organization owning the row named by `asset_model_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        asset_model_organization_id: ::rosetta_uuid::Uuid,
         /// What the procedure does to the bound assets.
         #[infallible]
         role_id: String,
@@ -1316,15 +1330,22 @@ pub mod procedure_template_slots_model {
         asset_model_archived: bool,
     }
     ::diesel_builders::prelude::unique_index!(
-        procedure_template_slots::procedure_template_namespace_id,
-        procedure_template_slots::procedure_template_id,
-        procedure_template_slots::name
-    );
-    ::diesel_builders::prelude::unique_index!(
         procedure_template_slots::namespace_id,
         procedure_template_slots::id,
         procedure_template_slots::procedure_template_namespace_id,
         procedure_template_slots::procedure_template_id,
+        procedure_template_slots::asset_model_namespace_id,
+        procedure_template_slots::asset_model_id,
+        procedure_template_slots::role_id,
+        procedure_template_slots::organization_namespace_id,
+        procedure_template_slots::organization_id,
+        procedure_template_slots::asset_model_organization_namespace_id,
+        procedure_template_slots::asset_model_organization_id
+    );
+    ::diesel_builders::prelude::unique_index!(
+        procedure_template_slots::procedure_template_namespace_id,
+        procedure_template_slots::procedure_template_id,
+        procedure_template_slots::name,
         procedure_template_slots::organization_namespace_id,
         procedure_template_slots::organization_id
     );
@@ -1333,8 +1354,8 @@ pub mod procedure_template_slots_model {
         procedure_template_slots::id,
         procedure_template_slots::procedure_template_namespace_id,
         procedure_template_slots::procedure_template_id,
-        procedure_template_slots::asset_model_namespace_id,
-        procedure_template_slots::asset_model_id
+        procedure_template_slots::organization_namespace_id,
+        procedure_template_slots::organization_id
     );
     ::diesel_builders::prelude::unique_index!(
         procedure_template_slots::namespace_id,
@@ -1628,17 +1649,6 @@ pub mod procedure_template_slots_model {
         pub fn key(&self) -> ProcedureTemplateSlotKey {
             ProcedureTemplateSlotKey { namespace_id: self.namespace_id, id: self.id }
         }
-        /// Returns the key of the `asset_models` row that foreign key
-        /// `procedure_template_slots (asset_model_namespace_id, asset_model_id)
-        /// REFERENCES asset_models (namespace_id, id)` references.
-        #[inline]
-        #[must_use]
-        pub fn asset_model_key(&self) -> ::aps_resources::AssetModelKey {
-            ::aps_resources::AssetModelKey {
-                namespace_id: self.asset_model_namespace_id,
-                id: self.asset_model_id,
-            }
-        }
     }
     /// The primary key of a row of `procedure_template_slots`.
     #[derive(
@@ -1755,95 +1765,6 @@ pub mod procedure_template_slots_model {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
         }
     }
-    /// Sets the `asset_model_namespace_id, asset_model_id` columns of a
-    /// `procedure_template_slots` row from one key on its builder.
-    pub trait SetProcedureTemplateSlotAssetModelKey: Sized {
-        /// Sets `asset_model_namespace_id`, `asset_model_id` from `key`.
-        fn asset_model_key_ref(&mut self, key: ::aps_resources::AssetModelKey) -> &mut Self;
-        /// Sets `asset_model_namespace_id`, `asset_model_id` from `key`.
-        #[inline]
-        #[must_use]
-        fn asset_model_key(mut self, key: ::aps_resources::AssetModelKey) -> Self {
-            self.asset_model_key_ref(key);
-            self
-        }
-    }
-    impl<T> SetProcedureTemplateSlotAssetModelKey for T
-    where
-        T: ::diesel_builders::SetColumn<procedure_template_slots::asset_model_namespace_id>
-            + ::diesel_builders::SetColumn<procedure_template_slots::asset_model_id>,
-    {
-        #[inline]
-        fn asset_model_key_ref(&mut self, key: ::aps_resources::AssetModelKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                procedure_template_slots::asset_model_namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<procedure_template_slots::asset_model_id>::set_column(
-                self, key.id,
-            );
-            self
-        }
-    }
-    /// Checks and sets the `asset_model_namespace_id, asset_model_id` columns
-    /// of a `procedure_template_slots` row from one key on its builder.
-    pub trait TrySetProcedureTemplateSlotAssetModelKey: Sized {
-        /// Checks and sets `asset_model_namespace_id`, `asset_model_id` from
-        /// `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_asset_model_key_ref(
-            &mut self,
-            key: ::aps_resources::AssetModelKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets `asset_model_namespace_id`, `asset_model_id` from
-        /// `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_asset_model_key(
-            mut self,
-            key: ::aps_resources::AssetModelKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_asset_model_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetProcedureTemplateSlotAssetModelKey for T
-    where
-        T: ::diesel_builders::TrySetColumn<procedure_template_slots::asset_model_namespace_id>
-            + ::diesel_builders::TrySetColumn<procedure_template_slots::asset_model_id>,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                procedure_template_slots::asset_model_namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError:
-            From<
-                <T as ::diesel_builders::ValidateColumn<
-                    procedure_template_slots::asset_model_id,
-                >>::Error,
-            >,
-    {
-        #[inline]
-        fn try_asset_model_key_ref(
-            &mut self,
-            key: ::aps_resources::AssetModelKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                procedure_template_slots::asset_model_namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                procedure_template_slots::asset_model_id,
-            >::try_set_column(self, key.id)?;
-            Ok(self)
-        }
-    }
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_slots,
         ::aps_resources::asset_models
@@ -1851,10 +1772,6 @@ pub mod procedure_template_slots_model {
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_slots,
         ::aps_procedure_templates::procedure_templates
-    );
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        procedure_template_slots,
-        ::aps_resources::resources
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_slots,
@@ -1963,10 +1880,17 @@ pub mod procedure_template_step_alternatives_model {
     )]
     #[table_model(
         foreign_key(
-            (child_template_namespace_id, child_template_id),
+            (
+                child_template_namespace_id,
+                child_template_id,
+                child_template_organization_namespace_id,
+                child_template_organization_id
+            ),
             (
                 ::aps_procedure_templates::procedure_templates::namespace_id,
-                ::aps_procedure_templates::procedure_templates::id
+                ::aps_procedure_templates::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::organization_namespace_id,
+                ::aps_procedure_templates::procedure_templates::organization_id
             )
         )
     )]
@@ -1992,29 +1916,37 @@ pub mod procedure_template_step_alternatives_model {
     )]
     #[table_model(
         foreign_key(
-            (child_template_namespace_id, child_template_id, child_template_archived),
+            (
+                child_template_namespace_id,
+                child_template_id,
+                child_template_archived,
+                child_template_organization_namespace_id,
+                child_template_organization_id
+            ),
             (
                 ::aps_procedure_templates::procedure_templates::namespace_id,
                 ::aps_procedure_templates::procedure_templates::id,
-                ::aps_procedure_templates::procedure_templates::archived
+                ::aps_procedure_templates::procedure_templates::archived,
+                ::aps_procedure_templates::procedure_templates::organization_namespace_id,
+                ::aps_procedure_templates::procedure_templates::organization_id
             )
         )
     )]
     #[table_model(
         foreign_key(
             (
-                organization_namespace_id,
-                organization_id,
                 parent_template_namespace_id,
                 parent_template_id,
-                archived
+                archived,
+                organization_namespace_id,
+                organization_id
             ),
             (
-                ::aps_resources::resources::organization_namespace_id,
-                ::aps_resources::resources::organization_id,
-                ::aps_resources::resources::namespace_id,
-                ::aps_resources::resources::id,
-                ::aps_resources::resources::archived
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::archived,
+                ::aps_procedure_templates::procedure_templates::organization_namespace_id,
+                ::aps_procedure_templates::procedure_templates::organization_id
             )
         )
     )]
@@ -2044,6 +1976,14 @@ pub mod procedure_template_step_alternatives_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         child_template_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `child_template_organization_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        child_template_organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// connetto organization owning the row named by `child_template_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        child_template_organization_id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
@@ -2071,7 +2011,21 @@ pub mod procedure_template_step_alternatives_model {
         procedure_template_step_alternatives::step_id,
         procedure_template_step_alternatives::parent_template_namespace_id,
         procedure_template_step_alternatives::parent_template_id,
-        procedure_template_step_alternatives::position
+        procedure_template_step_alternatives::child_template_namespace_id,
+        procedure_template_step_alternatives::child_template_id,
+        procedure_template_step_alternatives::organization_namespace_id,
+        procedure_template_step_alternatives::organization_id,
+        procedure_template_step_alternatives::child_template_organization_namespace_id,
+        procedure_template_step_alternatives::child_template_organization_id
+    );
+    ::diesel_builders::prelude::unique_index!(
+        procedure_template_step_alternatives::step_namespace_id,
+        procedure_template_step_alternatives::step_id,
+        procedure_template_step_alternatives::parent_template_namespace_id,
+        procedure_template_step_alternatives::parent_template_id,
+        procedure_template_step_alternatives::position,
+        procedure_template_step_alternatives::organization_namespace_id,
+        procedure_template_step_alternatives::organization_id
     );
     ::diesel_builders::prelude::unique_index!(
         procedure_template_step_alternatives::step_namespace_id,
@@ -2184,18 +2138,6 @@ pub mod procedure_template_step_alternatives_model {
                 parent_template_id: self.parent_template_id,
                 child_template_namespace_id: self.child_template_namespace_id,
                 child_template_id: self.child_template_id,
-            }
-        }
-        /// Returns the key of the `procedure_templates` row that foreign key
-        /// `procedure_template_step_alternatives (child_template_namespace_id,
-        /// child_template_id) REFERENCES procedure_templates (namespace_id,
-        /// id)` references.
-        #[inline]
-        #[must_use]
-        pub fn child_template_key(&self) -> ::aps_procedure_templates::ProcedureTemplateKey {
-            ::aps_procedure_templates::ProcedureTemplateKey {
-                namespace_id: self.child_template_namespace_id,
-                id: self.child_template_id,
             }
         }
     }
@@ -2411,106 +2353,6 @@ pub mod procedure_template_step_alternatives_model {
             )
         }
     }
-    /// Sets the `child_template_namespace_id, child_template_id` columns of a
-    /// `procedure_template_step_alternatives` row from one key on its builder.
-    pub trait SetProcedureTemplateStepAlternativeChildTemplateKey: Sized {
-        /// Sets `child_template_namespace_id`, `child_template_id` from `key`.
-        fn child_template_key_ref(
-            &mut self,
-            key: ::aps_procedure_templates::ProcedureTemplateKey,
-        ) -> &mut Self;
-        /// Sets `child_template_namespace_id`, `child_template_id` from `key`.
-        #[inline]
-        #[must_use]
-        fn child_template_key(
-            mut self,
-            key: ::aps_procedure_templates::ProcedureTemplateKey,
-        ) -> Self {
-            self.child_template_key_ref(key);
-            self
-        }
-    }
-    impl<T> SetProcedureTemplateStepAlternativeChildTemplateKey for T
-    where
-        T: ::diesel_builders::SetColumn<
-                procedure_template_step_alternatives::child_template_namespace_id,
-            > + ::diesel_builders::SetColumn<procedure_template_step_alternatives::child_template_id>,
-    {
-        #[inline]
-        fn child_template_key_ref(
-            &mut self,
-            key: ::aps_procedure_templates::ProcedureTemplateKey,
-        ) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                procedure_template_step_alternatives::child_template_namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                procedure_template_step_alternatives::child_template_id,
-            >::set_column(self, key.id);
-            self
-        }
-    }
-    /// Checks and sets the `child_template_namespace_id, child_template_id`
-    /// columns of a `procedure_template_step_alternatives` row from one key on
-    /// its builder.
-    pub trait TrySetProcedureTemplateStepAlternativeChildTemplateKey: Sized {
-        /// Checks and sets `child_template_namespace_id`, `child_template_id`
-        /// from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_child_template_key_ref(
-            &mut self,
-            key: ::aps_procedure_templates::ProcedureTemplateKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets `child_template_namespace_id`, `child_template_id`
-        /// from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_child_template_key(
-            mut self,
-            key: ::aps_procedure_templates::ProcedureTemplateKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_child_template_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetProcedureTemplateStepAlternativeChildTemplateKey for T
-    where
-        T: ::diesel_builders::TrySetColumn<
-                procedure_template_step_alternatives::child_template_namespace_id,
-            > + ::diesel_builders::TrySetColumn<procedure_template_step_alternatives::child_template_id>,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                procedure_template_step_alternatives::child_template_namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                procedure_template_step_alternatives::child_template_id,
-            >>::Error,
-        >,
-    {
-        #[inline]
-        fn try_child_template_key_ref(
-            &mut self,
-            key: ::aps_procedure_templates::ProcedureTemplateKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                procedure_template_step_alternatives::child_template_namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                procedure_template_step_alternatives::child_template_id,
-            >::try_set_column(self, key.id)?;
-            Ok(self)
-        }
-    }
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_step_alternatives,
         ::aps_procedure_templates::procedure_template_steps
@@ -2518,10 +2360,6 @@ pub mod procedure_template_step_alternatives_model {
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_step_alternatives,
         ::aps_procedure_templates::procedure_templates
-    );
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        procedure_template_step_alternatives,
-        ::aps_resources::resources
     );
 }
 pub use procedure_template_step_alternatives_model::*;
@@ -2553,7 +2391,9 @@ pub mod procedure_template_step_edges_model {
         parent_template_namespace_id,
         parent_template_id,
         successor_step_namespace_id,
-        successor_step_id
+        successor_step_id,
+        organization_namespace_id,
+        organization_id
     ))]
     #[table_model(
         foreign_key(
@@ -2618,18 +2458,18 @@ pub mod procedure_template_step_edges_model {
     #[table_model(
         foreign_key(
             (
-                organization_namespace_id,
-                organization_id,
                 parent_template_namespace_id,
                 parent_template_id,
-                archived
+                archived,
+                organization_namespace_id,
+                organization_id
             ),
             (
-                ::aps_resources::resources::organization_namespace_id,
-                ::aps_resources::resources::organization_id,
-                ::aps_resources::resources::namespace_id,
-                ::aps_resources::resources::id,
-                ::aps_resources::resources::archived
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::archived,
+                ::aps_procedure_templates::procedure_templates::organization_namespace_id,
+                ::aps_procedure_templates::procedure_templates::organization_id
             )
         )
     )]
@@ -2716,6 +2556,8 @@ pub mod procedure_template_step_edges_model {
                 parent_template_id: self.parent_template_id,
                 successor_step_namespace_id: self.successor_step_namespace_id,
                 successor_step_id: self.successor_step_id,
+                organization_namespace_id: self.organization_namespace_id,
+                organization_id: self.organization_id,
             }
         }
     }
@@ -2745,6 +2587,10 @@ pub mod procedure_template_step_edges_model {
         pub successor_step_namespace_id: ::rosetta_uuid::Uuid,
         /// The `successor_step_id` column of the key.
         pub successor_step_id: ::rosetta_uuid::Uuid,
+        /// The `organization_namespace_id` column of the key.
+        pub organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// The `organization_id` column of the key.
+        pub organization_id: ::rosetta_uuid::Uuid,
     }
     /// Sets the primary key of a `procedure_template_step_edges` row from one
     /// key on its builder.
@@ -2769,7 +2615,9 @@ pub mod procedure_template_step_edges_model {
                 procedure_template_step_edges::parent_template_namespace_id,
             > + ::diesel_builders::SetColumn<procedure_template_step_edges::parent_template_id>
             + ::diesel_builders::SetColumn<procedure_template_step_edges::successor_step_namespace_id>
-            + ::diesel_builders::SetColumn<procedure_template_step_edges::successor_step_id>,
+            + ::diesel_builders::SetColumn<procedure_template_step_edges::successor_step_id>
+            + ::diesel_builders::SetColumn<procedure_template_step_edges::organization_namespace_id>
+            + ::diesel_builders::SetColumn<procedure_template_step_edges::organization_id>,
     {
         #[inline]
         fn key_ref(&mut self, key: ProcedureTemplateStepEdgeKey) -> &mut Self {
@@ -2791,6 +2639,12 @@ pub mod procedure_template_step_edges_model {
             ::diesel_builders::SetColumn::<
                 procedure_template_step_edges::successor_step_id,
             >::set_column(self, key.successor_step_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_step_edges::organization_namespace_id,
+            >::set_column(self, key.organization_namespace_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_step_edges::organization_id,
+            >::set_column(self, key.organization_id);
             self
         }
     }
@@ -2833,7 +2687,10 @@ pub mod procedure_template_step_edges_model {
             > + ::diesel_builders::TrySetColumn<procedure_template_step_edges::parent_template_id>
             + ::diesel_builders::TrySetColumn<
                 procedure_template_step_edges::successor_step_namespace_id,
-            > + ::diesel_builders::TrySetColumn<procedure_template_step_edges::successor_step_id>,
+            > + ::diesel_builders::TrySetColumn<procedure_template_step_edges::successor_step_id>
+            + ::diesel_builders::TrySetColumn<
+                procedure_template_step_edges::organization_namespace_id,
+            > + ::diesel_builders::TrySetColumn<procedure_template_step_edges::organization_id>,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 procedure_template_step_edges::predecessor_step_namespace_id,
@@ -2862,6 +2719,16 @@ pub mod procedure_template_step_edges_model {
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 procedure_template_step_edges::successor_step_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_template_step_edges::organization_namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_template_step_edges::organization_id,
             >>::Error,
         >,
     {
@@ -2888,6 +2755,12 @@ pub mod procedure_template_step_edges_model {
             ::diesel_builders::TrySetColumn::<
                 procedure_template_step_edges::successor_step_id,
             >::try_set_column(self, key.successor_step_id)?;
+            ::diesel_builders::TrySetColumn::<
+                procedure_template_step_edges::organization_namespace_id,
+            >::try_set_column(self, key.organization_namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                procedure_template_step_edges::organization_id,
+            >::try_set_column(self, key.organization_id)?;
             Ok(self)
         }
     }
@@ -2899,6 +2772,8 @@ pub mod procedure_template_step_edges_model {
             procedure_template_step_edges::parent_template_id,
             procedure_template_step_edges::successor_step_namespace_id,
             procedure_template_step_edges::successor_step_id,
+            procedure_template_step_edges::organization_namespace_id,
+            procedure_template_step_edges::organization_id,
         )
     {
         type Output = <(
@@ -2908,7 +2783,11 @@ pub mod procedure_template_step_edges_model {
             procedure_template_step_edges::parent_template_id,
             procedure_template_step_edges::successor_step_namespace_id,
             procedure_template_step_edges::successor_step_id,
+            procedure_template_step_edges::organization_namespace_id,
+            procedure_template_step_edges::organization_id,
         ) as ::diesel::expression_methods::EqAll<(
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
             ::rosetta_uuid::Uuid,
             ::rosetta_uuid::Uuid,
             ::rosetta_uuid::Uuid,
@@ -2927,6 +2806,8 @@ pub mod procedure_template_step_edges_model {
                     key.parent_template_id,
                     key.successor_step_namespace_id,
                     key.successor_step_id,
+                    key.organization_namespace_id,
+                    key.organization_id,
                 ),
             )
         }
@@ -2938,10 +2819,6 @@ pub mod procedure_template_step_edges_model {
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_step_edges,
         ::aps_procedure_templates::procedure_templates
-    );
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        procedure_template_step_edges,
-        ::aps_resources::resources
     );
 }
 pub use procedure_template_step_edges_model::*;
@@ -3009,18 +2886,18 @@ pub mod procedure_template_steps_model {
     #[table_model(
         foreign_key(
             (
-                organization_namespace_id,
-                organization_id,
                 parent_template_namespace_id,
                 parent_template_id,
-                archived
+                archived,
+                organization_namespace_id,
+                organization_id
             ),
             (
-                ::aps_resources::resources::organization_namespace_id,
-                ::aps_resources::resources::organization_id,
-                ::aps_resources::resources::namespace_id,
-                ::aps_resources::resources::id,
-                ::aps_resources::resources::archived
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::archived,
+                ::aps_procedure_templates::procedure_templates::organization_namespace_id,
+                ::aps_procedure_templates::procedure_templates::organization_id
             )
         )
     )]
@@ -3101,7 +2978,9 @@ pub mod procedure_template_steps_model {
     ::diesel_builders::prelude::unique_index!(
         procedure_template_steps::parent_template_namespace_id,
         procedure_template_steps::parent_template_id,
-        procedure_template_steps::name
+        procedure_template_steps::name,
+        procedure_template_steps::organization_namespace_id,
+        procedure_template_steps::organization_id
     );
     ::diesel_builders::prelude::unique_index!(
         procedure_template_steps::namespace_id,
@@ -3408,10 +3287,6 @@ pub mod procedure_template_steps_model {
         procedure_template_steps,
         ::aps_procedure_templates::procedure_templates
     );
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        procedure_template_steps,
-        ::aps_resources::resources
-    );
 }
 pub use procedure_template_steps_model::*;
 pub mod procedure_templates_model {
@@ -3489,12 +3364,16 @@ pub mod procedure_templates_model {
             (
                 previous_version_namespace_id,
                 previous_version_id,
-                previous_version_archived
+                previous_version_archived,
+                organization_namespace_id,
+                organization_id
             ),
             (
                 procedure_templates::namespace_id,
                 procedure_templates::id,
-                procedure_templates::archived
+                procedure_templates::archived,
+                procedure_templates::organization_namespace_id,
+                procedure_templates::organization_id
             )
         )
     )]
@@ -3578,10 +3457,19 @@ pub mod procedure_templates_model {
         previous_version_archived: bool,
     }
     ::diesel_builders::prelude::unique_index!(
+        procedure_templates::namespace_id,
+        procedure_templates::id,
+        procedure_templates::archived,
+        procedure_templates::organization_namespace_id,
+        procedure_templates::organization_id
+    );
+    ::diesel_builders::prelude::unique_index!(
         procedure_templates::project_namespace_id,
         procedure_templates::project_id,
         procedure_templates::name,
-        procedure_templates::version
+        procedure_templates::version,
+        procedure_templates::organization_namespace_id,
+        procedure_templates::organization_id
     );
     ::diesel_builders::prelude::unique_index!(
         procedure_templates::namespace_id,

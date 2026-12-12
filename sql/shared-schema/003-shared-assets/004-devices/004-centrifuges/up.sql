@@ -27,7 +27,8 @@ CREATE TABLE centrifuge_models (
     organization_id UUID NOT NULL,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 INSERT INTO table_names (id) VALUES ('centrifuge_models');
@@ -84,15 +85,20 @@ CREATE TABLE commercial_centrifuge_models (
     centrifuge_model_namespace_id UUID NOT NULL,
     -- Base centrifuge model represented by this commercial model.
     centrifuge_model_id UUID NOT NULL,
-    FOREIGN KEY (centrifuge_model_namespace_id, centrifuge_model_id) REFERENCES centrifuge_models (namespace_id, id) ON DELETE RESTRICT,
+    -- Namespace of `centrifuge_model_organization_id`.
+    centrifuge_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `centrifuge_model_id`.
+    centrifuge_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (centrifuge_model_namespace_id, centrifuge_model_id, centrifuge_model_organization_namespace_id, centrifuge_model_organization_id) REFERENCES centrifuge_models (namespace_id, id, organization_namespace_id, organization_id) ON DELETE RESTRICT,
     FOREIGN KEY (namespace_id, id) REFERENCES commercial_products (namespace_id, id) ON DELETE CASCADE,
     FOREIGN KEY (namespace_id, id, centrifuge_model_namespace_id, centrifuge_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `centrifuge_model_id`.
     centrifuge_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (centrifuge_model_namespace_id, centrifuge_model_id, centrifuge_model_archived) REFERENCES centrifuge_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
+    FOREIGN KEY (centrifuge_model_namespace_id, centrifuge_model_id, centrifuge_model_archived, centrifuge_model_organization_namespace_id, centrifuge_model_organization_id) REFERENCES centrifuge_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `centrifuge_model_id` and the foreign key check from `centrifuge_models`.
@@ -152,14 +158,19 @@ CREATE TABLE commercial_centrifuge_lots (
     commercial_centrifuge_model_namespace_id UUID NOT NULL,
     -- Commercial centrifuge model from which this lot derives.
     commercial_centrifuge_model_id UUID NOT NULL,
-    FOREIGN KEY (commercial_centrifuge_model_namespace_id, commercial_centrifuge_model_id) REFERENCES commercial_centrifuge_models (namespace_id, id),
-    FOREIGN KEY (namespace_id, id, commercial_centrifuge_model_namespace_id, commercial_centrifuge_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
+    -- Namespace of `parent_model_organization_id`.
+    parent_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `commercial_centrifuge_model_id`.
+    parent_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (commercial_centrifuge_model_namespace_id, commercial_centrifuge_model_id, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES commercial_centrifuge_models (namespace_id, id, organization_namespace_id, organization_id),
+    FOREIGN KEY (namespace_id, id, commercial_centrifuge_model_namespace_id, commercial_centrifuge_model_id, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id, parent_model_organization_namespace_id, parent_model_organization_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `commercial_centrifuge_model_id`.
     commercial_centrifuge_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (commercial_centrifuge_model_namespace_id, commercial_centrifuge_model_id, commercial_centrifuge_model_archived) REFERENCES commercial_centrifuge_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
+    FOREIGN KEY (commercial_centrifuge_model_namespace_id, commercial_centrifuge_model_id, commercial_centrifuge_model_archived, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES commercial_centrifuge_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `commercial_centrifuge_model_id` and the foreign key check from `commercial_centrifuge_models`.
@@ -220,13 +231,17 @@ CREATE TABLE centrifuges (
     commercial_centrifuge_lot_namespace_id UUID NOT NULL,
     -- Commercial lot model instantiated by this physical asset.
     commercial_centrifuge_lot_id UUID NOT NULL,
-    FOREIGN KEY (commercial_centrifuge_lot_namespace_id, commercial_centrifuge_lot_id) REFERENCES commercial_centrifuge_lots (namespace_id, id),
+    -- Namespace of `commercial_centrifuge_lot_organization_id`.
+    commercial_centrifuge_lot_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `commercial_centrifuge_lot_id`.
+    commercial_centrifuge_lot_organization_id UUID NOT NULL,
+    FOREIGN KEY (commercial_centrifuge_lot_namespace_id, commercial_centrifuge_lot_id, commercial_centrifuge_lot_organization_namespace_id, commercial_centrifuge_lot_organization_id) REFERENCES commercial_centrifuge_lots (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, commercial_centrifuge_lot_namespace_id, commercial_centrifuge_lot_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `commercial_centrifuge_lot_id`.
     commercial_centrifuge_lot_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (commercial_centrifuge_lot_namespace_id, commercial_centrifuge_lot_id, commercial_centrifuge_lot_archived) REFERENCES commercial_centrifuge_lots (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (commercial_centrifuge_lot_namespace_id, commercial_centrifuge_lot_id, commercial_centrifuge_lot_archived, commercial_centrifuge_lot_organization_namespace_id, commercial_centrifuge_lot_organization_id) REFERENCES commercial_centrifuge_lots (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `commercial_centrifuge_lot_id` and the foreign key check from `commercial_centrifuge_lots`.
@@ -275,10 +290,12 @@ GRANT SELECT, INSERT ON centrifuge_models TO authenticated, bot_installation, de
 ALTER TABLE centrifuge_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE centrifuge_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY centrifuge_models_select ON centrifuge_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY centrifuge_models_insert ON centrifuge_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY centrifuge_models_archived_insert ON centrifuge_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY centrifuge_models_blocked_select ON centrifuge_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -290,11 +307,14 @@ GRANT SELECT, INSERT ON commercial_centrifuge_models TO authenticated, bot_insta
 ALTER TABLE commercial_centrifuge_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_centrifuge_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_centrifuge_models_select ON commercial_centrifuge_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_centrifuge_models_insert ON commercial_centrifuge_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (centrifuge_model_namespace_id, centrifuge_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((centrifuge_model_organization_namespace_id, centrifuge_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (centrifuge_model_namespace_id, centrifuge_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_centrifuge_models_archived_insert ON commercial_centrifuge_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT centrifuge_model_archived);
 CREATE POLICY commercial_centrifuge_models_blocked_select ON commercial_centrifuge_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -306,11 +326,14 @@ GRANT SELECT, INSERT ON commercial_centrifuge_lots TO authenticated, bot_install
 ALTER TABLE commercial_centrifuge_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_centrifuge_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_centrifuge_lots_select ON commercial_centrifuge_lots FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_centrifuge_lots_insert ON commercial_centrifuge_lots FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (commercial_centrifuge_model_namespace_id, commercial_centrifuge_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((parent_model_organization_namespace_id, parent_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (commercial_centrifuge_model_namespace_id, commercial_centrifuge_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_centrifuge_lots_archived_insert ON commercial_centrifuge_lots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT commercial_centrifuge_model_archived);
 CREATE POLICY commercial_centrifuge_lots_blocked_select ON commercial_centrifuge_lots AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -322,11 +345,14 @@ GRANT SELECT, INSERT ON centrifuges TO authenticated, bot_installation, delegate
 ALTER TABLE centrifuges ENABLE ROW LEVEL SECURITY;
 ALTER TABLE centrifuges FORCE ROW LEVEL SECURITY;
 CREATE POLICY centrifuges_select ON centrifuges FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY centrifuges_insert ON centrifuges FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (commercial_centrifuge_lot_namespace_id, commercial_centrifuge_lot_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((commercial_centrifuge_lot_organization_namespace_id, commercial_centrifuge_lot_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (commercial_centrifuge_lot_namespace_id, commercial_centrifuge_lot_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY centrifuges_archived_insert ON centrifuges AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT commercial_centrifuge_lot_archived);
 CREATE POLICY centrifuges_blocked_select ON centrifuges AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated

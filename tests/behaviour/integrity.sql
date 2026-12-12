@@ -24,9 +24,9 @@ INSERT INTO resources (namespace_id, id, organization_namespace_id, organization
     ('30000000-0000-7000-8000-000000000002', 'b7000000-0000-7000-8000-000000000090', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', '50000000-0000-7000-8000-000000000002', authz.caller_id(), 'ownable', 'project');
 INSERT INTO asset_models (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name)
   VALUES ('30000000-0000-7000-8000-000000000002', 'a7000000-0000-7000-8000-000000000090', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', '50000000-0000-7000-8000-000000000002', 'asset_models', 'their tube');
-INSERT INTO assets (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, model_namespace_id, model_id, name)
+INSERT INTO assets (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, model_namespace_id, model_id, model_organization_namespace_id, model_organization_id, name)
   VALUES ('30000000-0000-7000-8000-000000000002', 'b7000000-0000-7000-8000-000000000090', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', '50000000-0000-7000-8000-000000000002', 'assets',
-    '30000000-0000-7000-8000-000000000002', 'a7000000-0000-7000-8000-000000000090', 'their tube one');
+    '30000000-0000-7000-8000-000000000002', 'a7000000-0000-7000-8000-000000000090', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', 'their tube one');
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
 RESET ROLE;
@@ -168,9 +168,9 @@ SELECT throws_ok($statement$SELECT lock_asset(pg_temp.ns('b7000000-0000-7000-800
 
 SELECT throws_ok($statement$SELECT pg_temp.create_ownable('a7000000-0000-7000-8000-000000000060');
     SELECT pg_temp.create_ownable('a7000000-0000-7000-8000-000000000061');
-    INSERT INTO asset_models (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name, parent_model_namespace_id, parent_model_id)
-      VALUES ('30000000-0000-7000-8000-000000000001', 'a7000000-0000-7000-8000-000000000060', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'asset_models', 'chicken', '30000000-0000-7000-8000-000000000001', 'a7000000-0000-7000-8000-000000000061'),
-        ('30000000-0000-7000-8000-000000000001', 'a7000000-0000-7000-8000-000000000061', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'asset_models', 'egg', '30000000-0000-7000-8000-000000000001', 'a7000000-0000-7000-8000-000000000060');
+    INSERT INTO asset_models (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name, parent_model_namespace_id, parent_model_id, parent_model_organization_namespace_id, parent_model_organization_id)
+      VALUES ('30000000-0000-7000-8000-000000000001', 'a7000000-0000-7000-8000-000000000060', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'asset_models', 'chicken', '30000000-0000-7000-8000-000000000001', 'a7000000-0000-7000-8000-000000000061', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001'),
+        ('30000000-0000-7000-8000-000000000001', 'a7000000-0000-7000-8000-000000000061', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'asset_models', 'egg', '30000000-0000-7000-8000-000000000001', 'a7000000-0000-7000-8000-000000000060', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001');
     SET CONSTRAINTS ALL IMMEDIATE$statement$,
   '23514', NULL, 'two models cannot be each other''s parent');
 
@@ -189,9 +189,9 @@ SELECT throws_ok($statement$INSERT INTO digital_asset_models (namespace_id, id, 
   '23514', 'row a7000000-0000-7000-8000-000000000070 of digital_asset_models is not on the table path of physical_asset_models',
   'a physical model cannot also be a digital model');
 SELECT throws_ok($statement$SELECT pg_temp.create_ownable('a7000000-0000-7000-8000-000000000072');
-    INSERT INTO asset_models (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name, parent_model_namespace_id, parent_model_id)
+    INSERT INTO asset_models (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name, parent_model_namespace_id, parent_model_id, parent_model_organization_namespace_id, parent_model_organization_id)
       VALUES ('30000000-0000-7000-8000-000000000001', 'a7000000-0000-7000-8000-000000000072', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001',
-        'physical_asset_models', 'printed scan', '30000000-0000-7000-8000-000000000001', 'a7000000-0000-7000-8000-000000000071')$statement$,
+        'physical_asset_models', 'printed scan', '30000000-0000-7000-8000-000000000001', 'a7000000-0000-7000-8000-000000000071', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001')$statement$,
   '23514', 'asset model a7000000-0000-7000-8000-000000000072 of table physical_asset_models cannot have parent a7000000-0000-7000-8000-000000000071 of table digital_asset_models',
   'a physical model cannot specialise a digital model');
 

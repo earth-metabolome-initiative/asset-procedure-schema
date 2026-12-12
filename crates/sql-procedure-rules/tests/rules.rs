@@ -6,9 +6,10 @@ use sqlippy::prelude::*;
 use sqlparser::dialect::PostgreSqlDialect;
 
 const ROOTS: &str = "CREATE TABLE procedure_templates (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id)); CREATE TABLE procedures (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID, procedure_template_namespace_id UUID, procedure_template_id UUID, status_id TEXT, UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id), UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id));";
-const TEMPLATE: &str = "CREATE TABLE weighing_procedure_templates (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates(namespace_id, id), organization_namespace_id UUID, organization_id UUID, weighed_slot_namespace_id UUID, weighed_slot_id UUID, weighed_model_namespace_id UUID, weighed_model_id UUID, weighed_slot_role_id TEXT, FOREIGN KEY (weighed_slot_namespace_id, weighed_slot_id, namespace_id, id, weighed_model_namespace_id, weighed_model_id, weighed_slot_role_id, organization_namespace_id, organization_id) REFERENCES procedure_template_slots(namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id)); CREATE TRIGGER guard BEFORE INSERT OR UPDATE OR DELETE ON weighing_procedure_templates FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();";
+const TEMPLATE: &str = "CREATE TABLE weighing_procedure_templates (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates(namespace_id, id), organization_namespace_id UUID, organization_id UUID, UNIQUE (namespace_id, id, organization_namespace_id, organization_id), weighed_slot_namespace_id UUID, weighed_slot_id UUID, weighed_model_namespace_id UUID, weighed_model_id UUID, weighed_slot_role_id TEXT, FOREIGN KEY (weighed_slot_namespace_id, weighed_slot_id, namespace_id, id, weighed_model_namespace_id, weighed_model_id, weighed_slot_role_id, organization_namespace_id, organization_id) REFERENCES procedure_template_slots(namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id)); CREATE TRIGGER guard BEFORE INSERT OR UPDATE OR DELETE ON weighing_procedure_templates FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();";
 const SLOTS: &str = "CREATE TABLE procedure_template_slots (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID, procedure_template_namespace_id UUID, procedure_template_id UUID, asset_model_namespace_id UUID, asset_model_id UUID, role_id TEXT, UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id), UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id));";
-const PROCEDURE: &str = "CREATE TABLE weighing_procedures (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedures(namespace_id, id), organization_namespace_id UUID, organization_id UUID, weighing_procedure_template_namespace_id UUID, weighing_procedure_template_id UUID, FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id) REFERENCES weighing_procedure_templates(namespace_id, id), status_id TEXT, FOREIGN KEY (namespace_id, id, weighing_procedure_template_namespace_id, weighing_procedure_template_id, status_id, organization_namespace_id, organization_id) REFERENCES procedures(namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED); CREATE TRIGGER guard BEFORE INSERT OR UPDATE OR DELETE ON weighing_procedures FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();";
+const TEMPLATE_KEY: &str = "FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id, weighing_procedure_template_organization_namespace_id, weighing_procedure_template_organization_id) REFERENCES weighing_procedure_templates(namespace_id, id, organization_namespace_id, organization_id)";
+const PROCEDURE: &str = "CREATE TABLE weighing_procedures (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedures(namespace_id, id), organization_namespace_id UUID, organization_id UUID, weighing_procedure_template_namespace_id UUID, weighing_procedure_template_id UUID, weighing_procedure_template_organization_namespace_id UUID, weighing_procedure_template_organization_id UUID, FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id, weighing_procedure_template_organization_namespace_id, weighing_procedure_template_organization_id) REFERENCES weighing_procedure_templates(namespace_id, id, organization_namespace_id, organization_id), status_id TEXT, FOREIGN KEY (namespace_id, id, weighing_procedure_template_namespace_id, weighing_procedure_template_id, status_id, organization_namespace_id, organization_id) REFERENCES procedures(namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED); CREATE TRIGGER guard BEFORE INSERT OR UPDATE OR DELETE ON weighing_procedures FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();";
 const SUPPORT: &str = "CREATE ROLE authenticated; CREATE ROLE bot_installation; CREATE ROLE delegated; CREATE ROLE unrelated; CREATE FUNCTION guard_procedure_template_subtype() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$; CREATE FUNCTION guard_procedure_subtype() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$; CREATE FUNCTION wrong_guard() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;";
 
 fn check(rule: impl TableRule<Database = ParserDB> + 'static, sql: &str, violation: Option<&str>) {
@@ -137,8 +138,13 @@ fn procedure_status() {
             "status-copy foreign key",
         ),
         (
-            "REFERENCES weighing_procedure_templates(namespace_id, id)",
-            "REFERENCES procedure_templates(namespace_id, id)",
+            TEMPLATE_KEY,
+            "FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id) REFERENCES procedure_templates(namespace_id, id)",
+            "typed template foreign key",
+        ),
+        (
+            TEMPLATE_KEY,
+            "FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id) REFERENCES weighing_procedure_templates(namespace_id, id)",
             "typed template foreign key",
         ),
         ("guard_procedure_subtype()", "wrong_guard()", "guard_procedure_subtype"),
@@ -151,11 +157,13 @@ fn procedure_status() {
 #[test]
 fn typed_template_key_requires_namespace() {
     let schema = format!("{ROOTS}{SLOTS}{TEMPLATE}{PROCEDURE}").replace(
-        "FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id) REFERENCES weighing_procedure_templates(namespace_id, id)",
-        "FOREIGN KEY (weighing_procedure_template_id) REFERENCES weighing_procedure_templates(id)",
+        TEMPLATE_KEY,
+        "FOREIGN KEY (weighing_procedure_template_id, weighing_procedure_template_organization_namespace_id, weighing_procedure_template_organization_id) REFERENCES weighing_procedure_templates(id, organization_namespace_id, organization_id)",
     );
-    let schema =
-        schema.replace("weighed_slot_role_id TEXT,", "weighed_slot_role_id TEXT, UNIQUE (id),");
+    let schema = schema.replace(
+        "weighed_slot_role_id TEXT,",
+        "weighed_slot_role_id TEXT, UNIQUE (id, organization_namespace_id, organization_id),",
+    );
     check(TypedProcedureSubtype::default(), &schema, Some("typed template foreign key"));
 }
 
@@ -199,6 +207,36 @@ fn model_names() {
         let namespace_column = "weighed_model_namespace_id";
         let schema = format!(
             "{ROOTS} CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id)); CREATE TABLE weighing_procedure_templates (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates(namespace_id, id), {namespace_column} UUID, {name} UUID, FOREIGN KEY ({namespace_column}, {name}) REFERENCES asset_models(namespace_id, id));"
+        );
+        let database = ParserDB::parse::<PostgreSqlDialect>(&schema).unwrap();
+        let mut constrainer = GenericConstrainer::default();
+        constrainer.register_column_rule(Box::new(AssetModelColumnNaming::default()));
+        if let Some(message) = violation {
+            let error = constrainer.validate_schema(&database).unwrap_err().to_string();
+            assert!(error.contains(message), "{error}");
+        } else {
+            constrainer.validate_schema(&database).unwrap();
+        }
+    }
+}
+
+#[test]
+fn model_organization_names() {
+    for (namespace_column, column, violation) in [
+        ("weighed_model_organization_namespace_id", "weighed_model_organization_id", None),
+        (
+            "weighed_organization_namespace_id",
+            "weighed_model_organization_id",
+            Some("must end with _model_organization_namespace_id"),
+        ),
+        (
+            "weighed_model_organization_namespace_id",
+            "weighed_organization_id",
+            Some("must end with _model_organization_id"),
+        ),
+    ] {
+        let schema = format!(
+            "{ROOTS} CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID, UNIQUE (namespace_id, id, organization_namespace_id, organization_id)); CREATE TABLE weighing_procedure_templates (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates(namespace_id, id), weighed_model_namespace_id UUID, weighed_model_id UUID, {namespace_column} UUID, {column} UUID, FOREIGN KEY (weighed_model_namespace_id, weighed_model_id, {namespace_column}, {column}) REFERENCES asset_models(namespace_id, id, organization_namespace_id, organization_id));"
         );
         let database = ParserDB::parse::<PostgreSqlDialect>(&schema).unwrap();
         let mut constrainer = GenericConstrainer::default();

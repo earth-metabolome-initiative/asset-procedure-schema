@@ -29,6 +29,8 @@ CREATE TABLE container_models (
     organization_id UUID NOT NULL,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
@@ -92,24 +94,28 @@ CREATE TABLE container_compatibility_rules (
     container_model_namespace_id UUID NOT NULL,
     -- Container model that receives contained assets.
     container_model_id UUID NOT NULL,
-    FOREIGN KEY (container_model_namespace_id, container_model_id) REFERENCES container_models (namespace_id, id) ON DELETE RESTRICT,
+    FOREIGN KEY (container_model_namespace_id, container_model_id, organization_namespace_id, organization_id) REFERENCES container_models (namespace_id, id, organization_namespace_id, organization_id) ON DELETE RESTRICT,
     -- Namespace of `contained_asset_model_id`.
     contained_asset_model_namespace_id UUID NOT NULL,
     -- Physical asset model allowed inside the container model.
     contained_asset_model_id UUID NOT NULL,
-    FOREIGN KEY (contained_asset_model_namespace_id, contained_asset_model_id) REFERENCES physical_asset_models (namespace_id, id) ON DELETE RESTRICT,
+    -- Namespace of `contained_asset_model_organization_id`.
+    contained_asset_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `contained_asset_model_id`.
+    contained_asset_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (contained_asset_model_namespace_id, contained_asset_model_id, contained_asset_model_organization_namespace_id, contained_asset_model_organization_id) REFERENCES physical_asset_models (namespace_id, id, organization_namespace_id, organization_id) ON DELETE RESTRICT,
     -- Maximum allowed count of `contained_asset_model_id` in the container.
     quantity SMALLINT NOT NULL DEFAULT 1 CHECK (quantity > 0),
     -- Whether a template slot or a placement relies on the rule, which
     -- then keeps its quantity and stays.
     in_use BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (container_model_namespace_id, container_model_id, project_namespace_id, project_id, contained_asset_model_namespace_id, contained_asset_model_id),
+    UNIQUE (container_model_namespace_id, container_model_id, project_namespace_id, project_id, contained_asset_model_namespace_id, contained_asset_model_id, organization_namespace_id, organization_id),
     CHECK (
     (container_model_namespace_id, container_model_id) <> (contained_asset_model_namespace_id, contained_asset_model_id)
     ),
     FOREIGN KEY (namespace_id, id, project_namespace_id, project_id) REFERENCES resources (namespace_id, id, parent_namespace_id, parent_id) ON UPDATE CASCADE ON DELETE CASCADE,
     -- Moving a container model moves its rules in the same transaction.
-    FOREIGN KEY (container_model_namespace_id, container_model_id, project_namespace_id, project_id) REFERENCES asset_models (namespace_id, id, project_namespace_id, project_id) DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (container_model_namespace_id, container_model_id, project_namespace_id, project_id, organization_namespace_id, organization_id) REFERENCES asset_models (namespace_id, id, project_namespace_id, project_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, container_model_namespace_id, container_model_id, container_model_archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
@@ -120,7 +126,7 @@ CREATE TABLE container_compatibility_rules (
     -- Archive state of the row named by `contained_asset_model_id`.
     contained_asset_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (container_model_namespace_id, container_model_id, container_model_archived) REFERENCES container_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (contained_asset_model_namespace_id, contained_asset_model_id, contained_asset_model_archived) REFERENCES physical_asset_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (contained_asset_model_namespace_id, contained_asset_model_id, contained_asset_model_archived, contained_asset_model_organization_namespace_id, contained_asset_model_organization_id) REFERENCES physical_asset_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, kind, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `contained_asset_model_id` and the foreign key check from `physical_asset_models`.
@@ -227,7 +233,8 @@ CREATE TABLE volumetric_container_models (
     in_use BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 INSERT INTO table_names (id) VALUES ('volumetric_container_models');
@@ -347,13 +354,17 @@ CREATE TABLE containers (
     container_model_namespace_id UUID NOT NULL,
     -- Container model instantiated by this physical container.
     container_model_id UUID NOT NULL,
-    FOREIGN KEY (container_model_namespace_id, container_model_id) REFERENCES container_models (namespace_id, id),
+    -- Namespace of `container_model_organization_id`.
+    container_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `container_model_id`.
+    container_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (container_model_namespace_id, container_model_id, container_model_organization_namespace_id, container_model_organization_id) REFERENCES container_models (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, container_model_namespace_id, container_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `container_model_id`.
     container_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (container_model_namespace_id, container_model_id, container_model_archived) REFERENCES container_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (container_model_namespace_id, container_model_id, container_model_archived, container_model_organization_namespace_id, container_model_organization_id) REFERENCES container_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `container_model_id` and the foreign key check from `container_models`.
@@ -414,13 +425,17 @@ CREATE TABLE volumetric_containers (
     volumetric_container_model_namespace_id UUID NOT NULL,
     -- Volumetric model instantiated by this container.
     volumetric_container_model_id UUID NOT NULL,
-    FOREIGN KEY (volumetric_container_model_namespace_id, volumetric_container_model_id) REFERENCES volumetric_container_models (namespace_id, id),
+    -- Namespace of `volumetric_container_model_organization_id`.
+    volumetric_container_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `volumetric_container_model_id`.
+    volumetric_container_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (volumetric_container_model_namespace_id, volumetric_container_model_id, volumetric_container_model_organization_namespace_id, volumetric_container_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, volumetric_container_model_namespace_id, volumetric_container_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `volumetric_container_model_id`.
     volumetric_container_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (volumetric_container_model_namespace_id, volumetric_container_model_id, volumetric_container_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (volumetric_container_model_namespace_id, volumetric_container_model_id, volumetric_container_model_archived, volumetric_container_model_organization_namespace_id, volumetric_container_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `volumetric_container_model_id` and the foreign key check from `volumetric_container_models`.
@@ -479,7 +494,8 @@ CREATE TABLE container_sealer_models (
     organization_id UUID NOT NULL,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 INSERT INTO table_names (id) VALUES ('container_sealer_models');
@@ -524,10 +540,12 @@ GRANT SELECT, INSERT ON container_models TO authenticated, bot_installation, del
 ALTER TABLE container_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE container_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY container_models_select ON container_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY container_models_insert ON container_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY container_models_archived_insert ON container_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY container_models_blocked_select ON container_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -536,24 +554,32 @@ CREATE POLICY container_models_blocked_insert ON container_models AS RESTRICTIVE
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 REVOKE ALL ON container_compatibility_rules FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, container_model_namespace_id, container_model_id, contained_asset_model_namespace_id, contained_asset_model_id, quantity), UPDATE (quantity)
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, container_model_namespace_id, container_model_id, contained_asset_model_namespace_id, contained_asset_model_id, contained_asset_model_organization_namespace_id, contained_asset_model_organization_id, quantity), UPDATE (quantity)
     ON container_compatibility_rules TO authenticated, bot_installation, delegated;
 ALTER TABLE container_compatibility_rules ENABLE ROW LEVEL SECURITY;
 ALTER TABLE container_compatibility_rules FORCE ROW LEVEL SECURITY;
 CREATE POLICY container_compatibility_rules_select ON container_compatibility_rules FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
-        OR (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        OR ((organization_namespace_id, organization_id, 'project'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (project_namespace_id, project_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
         OR (container_model_namespace_id, container_model_id) IN (SELECT * FROM public.readable_models()));
 CREATE POLICY container_compatibility_rules_insert ON container_compatibility_rules FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (container_model_namespace_id, container_model_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (contained_asset_model_namespace_id, contained_asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((organization_namespace_id, organization_id, 'project'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (project_namespace_id, project_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (container_model_namespace_id, container_model_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((contained_asset_model_organization_namespace_id, contained_asset_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (contained_asset_model_namespace_id, contained_asset_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY container_compatibility_rules_update ON container_compatibility_rules FOR UPDATE TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (container_model_namespace_id, container_model_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
-    WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR ((namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))
+            AND (container_model_namespace_id, container_model_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
+    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY container_compatibility_rules_archived_insert ON container_compatibility_rules AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT container_model_archived AND NOT contained_asset_model_archived);
 CREATE POLICY container_compatibility_rules_archived_update ON container_compatibility_rules AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
@@ -570,13 +596,17 @@ GRANT SELECT, INSERT, UPDATE (mass_kg) ON weighed_container_models TO authentica
 ALTER TABLE weighed_container_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE weighed_container_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY weighed_container_models_select ON weighed_container_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY weighed_container_models_insert ON weighed_container_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY weighed_container_models_update ON weighed_container_models FOR UPDATE TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
-    WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
+    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY weighed_container_models_archived_insert ON weighed_container_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY weighed_container_models_archived_update ON weighed_container_models AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
@@ -593,13 +623,17 @@ GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_
 ALTER TABLE volumetric_container_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE volumetric_container_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY volumetric_container_models_select ON volumetric_container_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY volumetric_container_models_insert ON volumetric_container_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY volumetric_container_models_update ON volumetric_container_models FOR UPDATE TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
-    WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
+    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY volumetric_container_models_archived_insert ON volumetric_container_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY volumetric_container_models_archived_update ON volumetric_container_models AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
@@ -616,11 +650,14 @@ GRANT SELECT, INSERT ON containers TO authenticated, bot_installation, delegated
 ALTER TABLE containers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE containers FORCE ROW LEVEL SECURITY;
 CREATE POLICY containers_select ON containers FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY containers_insert ON containers FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (container_model_namespace_id, container_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((container_model_organization_namespace_id, container_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (container_model_namespace_id, container_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY containers_archived_insert ON containers AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT container_model_archived);
 CREATE POLICY containers_blocked_select ON containers AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -632,11 +669,14 @@ GRANT SELECT, INSERT ON volumetric_containers TO authenticated, bot_installation
 ALTER TABLE volumetric_containers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE volumetric_containers FORCE ROW LEVEL SECURITY;
 CREATE POLICY volumetric_containers_select ON volumetric_containers FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY volumetric_containers_insert ON volumetric_containers FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (volumetric_container_model_namespace_id, volumetric_container_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((volumetric_container_model_organization_namespace_id, volumetric_container_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (volumetric_container_model_namespace_id, volumetric_container_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY volumetric_containers_archived_insert ON volumetric_containers AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT volumetric_container_model_archived);
 CREATE POLICY volumetric_containers_blocked_select ON volumetric_containers AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -648,10 +688,12 @@ GRANT SELECT, INSERT ON container_sealer_models TO authenticated, bot_installati
 ALTER TABLE container_sealer_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE container_sealer_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY container_sealer_models_select ON container_sealer_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY container_sealer_models_insert ON container_sealer_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY container_sealer_models_archived_insert ON container_sealer_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY container_sealer_models_blocked_select ON container_sealer_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -663,10 +705,12 @@ GRANT SELECT, INSERT ON weighed_volumetric_container_models TO authenticated, bo
 ALTER TABLE weighed_volumetric_container_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE weighed_volumetric_container_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY weighed_volumetric_container_models_select ON weighed_volumetric_container_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY weighed_volumetric_container_models_insert ON weighed_volumetric_container_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY weighed_volumetric_container_models_archived_insert ON weighed_volumetric_container_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY weighed_volumetric_container_models_blocked_select ON weighed_volumetric_container_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated

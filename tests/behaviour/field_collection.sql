@@ -29,16 +29,16 @@ CREATE FUNCTION pg_temp.physical_model(model UUID, model_name TEXT, parent UUID,
 $$;
 CREATE FUNCTION pg_temp.physical_asset(asset UUID, asset_name TEXT, model UUID, asset_table public.table_kind) RETURNS VOID LANGUAGE sql AS $$
   SELECT pg_temp.new_asset(asset, asset_name, model, asset_table);
-  INSERT INTO public.physical_assets (namespace_id, id, organization_namespace_id, organization_id, physical_asset_model_namespace_id, physical_asset_model_id)
-    VALUES ((SELECT authz.caller_namespace()), asset, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', pg_temp.ns(model), model);
+  INSERT INTO public.physical_assets (namespace_id, id, organization_namespace_id, organization_id, physical_asset_model_namespace_id, physical_asset_model_id, physical_asset_model_organization_namespace_id, physical_asset_model_organization_id)
+    VALUES ((SELECT authz.caller_namespace()), asset, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', pg_temp.ns(model), model, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001');
 $$;
 -- A photograph of the field photo model.
 CREATE FUNCTION pg_temp.photo(asset UUID, asset_name TEXT) RETURNS VOID LANGUAGE sql AS $$
   SELECT pg_temp.new_asset(asset, asset_name, pg_temp.u('aa', 7), 'photographs');
-  INSERT INTO public.digital_assets (namespace_id, id, organization_namespace_id, organization_id, digital_asset_model_namespace_id, digital_asset_model_id)
-    VALUES ((SELECT authz.caller_namespace()), asset, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', pg_temp.ns(pg_temp.u('aa', 7)), pg_temp.u('aa', 7));
-  INSERT INTO public.photographs (namespace_id, id, organization_namespace_id, organization_id, photograph_model_namespace_id, photograph_model_id)
-    VALUES ((SELECT authz.caller_namespace()), asset, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', pg_temp.ns(pg_temp.u('aa', 7)), pg_temp.u('aa', 7));
+  INSERT INTO public.digital_assets (namespace_id, id, organization_namespace_id, organization_id, digital_asset_model_namespace_id, digital_asset_model_id, digital_asset_model_organization_namespace_id, digital_asset_model_organization_id)
+    VALUES ((SELECT authz.caller_namespace()), asset, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', pg_temp.ns(pg_temp.u('aa', 7)), pg_temp.u('aa', 7), '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001');
+  INSERT INTO public.photographs (namespace_id, id, organization_namespace_id, organization_id, photograph_model_namespace_id, photograph_model_id, photograph_model_organization_namespace_id, photograph_model_organization_id)
+    VALUES ((SELECT authz.caller_namespace()), asset, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', pg_temp.ns(pg_temp.u('aa', 7)), pg_temp.u('aa', 7), '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001');
 $$;
 -- A planned run of `template` at `step` of `parent`, with its typed row when `run_table` names one.
 CREATE FUNCTION pg_temp.run(run UUID, template UUID, parent UUID, step UUID, run_table public.table_kind DEFAULT 'procedures')
@@ -46,8 +46,9 @@ RETURNS VOID LANGUAGE plpgsql AS $$
 BEGIN
   PERFORM pg_temp.new_procedure(run, template, 'planned', parent, step, 1, run_table);
   IF run_table <> 'procedures' THEN
-    EXECUTE format('INSERT INTO public.%I (namespace_id, id, organization_namespace_id, organization_id, %I, %I) VALUES ($1, $2, $3, $4, $5, $6)',
-        run_table, left(run_table::text, -1) || '_template_namespace_id', left(run_table::text, -1) || '_template_id')
+    EXECUTE format('INSERT INTO public.%I (namespace_id, id, organization_namespace_id, organization_id, %I, %I, %I, %I) VALUES ($1, $2, $3, $4, $5, $6, $3, $4)',
+        run_table, left(run_table::text, -1) || '_template_namespace_id', left(run_table::text, -1) || '_template_id',
+        left(run_table::text, -1) || '_template_organization_namespace_id', left(run_table::text, -1) || '_template_organization_id')
       USING pg_temp.ns(run), run, '30000000-0000-7000-8000-000000000001'::uuid, '20000000-0000-7000-8000-000000000001'::uuid, pg_temp.ns(template), template;
   END IF;
 END
@@ -87,23 +88,23 @@ SELECT pg_temp.physical_model(pg_temp.u('aa', 4), 'phone camera', NULL, 'camera_
 INSERT INTO camera_models (namespace_id, id, organization_namespace_id, organization_id) VALUES (:'ns', pg_temp.u('aa', 4), :'ns', :'org');
 SELECT pg_temp.physical_model(pg_temp.u('aa', 5), 'field phone', pg_temp.u('aa', 4), 'commercial_camera_models');
 INSERT INTO camera_models (namespace_id, id, organization_namespace_id, organization_id) VALUES (:'ns', pg_temp.u('aa', 5), :'ns', :'org');
-INSERT INTO commercial_products (namespace_id, id, organization_namespace_id, organization_id, brand_namespace_id, brand_id) VALUES (:'ns', pg_temp.u('aa', 5), :'ns', :'org', :'ns', pg_temp.u('ac', 1));
-INSERT INTO commercial_camera_models (namespace_id, id, organization_namespace_id, organization_id, camera_model_namespace_id, camera_model_id)
-  VALUES (:'ns', pg_temp.u('aa', 5), :'ns', :'org', :'ns', pg_temp.u('aa', 4));
+INSERT INTO commercial_products (namespace_id, id, organization_namespace_id, organization_id, brand_namespace_id, brand_id, brand_organization_namespace_id, brand_organization_id) VALUES (:'ns', pg_temp.u('aa', 5), :'ns', :'org', :'ns', pg_temp.u('ac', 1), :'ns', :'org');
+INSERT INTO commercial_camera_models (namespace_id, id, organization_namespace_id, organization_id, camera_model_namespace_id, camera_model_id, camera_model_organization_namespace_id, camera_model_organization_id)
+  VALUES (:'ns', pg_temp.u('aa', 5), :'ns', :'org', :'ns', pg_temp.u('aa', 4), :'ns', :'org');
 SELECT pg_temp.physical_model(pg_temp.u('aa', 6), 'field phone lot', pg_temp.u('aa', 5), 'commercial_camera_lots');
 INSERT INTO camera_models (namespace_id, id, organization_namespace_id, organization_id) VALUES (:'ns', pg_temp.u('aa', 6), :'ns', :'org');
-INSERT INTO commercial_product_lots (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, lot, product_model_namespace_id, product_model_id)
-  VALUES (:'ns', pg_temp.u('aa', 6), :'ns', :'org', :'ns', '50000000-0000-7000-8000-000000000001', 'Lot 1', :'ns', pg_temp.u('aa', 5));
-INSERT INTO commercial_camera_lots (namespace_id, id, organization_namespace_id, organization_id, commercial_camera_model_namespace_id, commercial_camera_model_id)
-  VALUES (:'ns', pg_temp.u('aa', 6), :'ns', :'org', :'ns', pg_temp.u('aa', 5));
+INSERT INTO commercial_product_lots (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, lot, product_model_namespace_id, product_model_id, parent_model_organization_namespace_id, parent_model_organization_id)
+  VALUES (:'ns', pg_temp.u('aa', 6), :'ns', :'org', :'ns', '50000000-0000-7000-8000-000000000001', 'Lot 1', :'ns', pg_temp.u('aa', 5), :'ns', :'org');
+INSERT INTO commercial_camera_lots (namespace_id, id, organization_namespace_id, organization_id, commercial_camera_model_namespace_id, commercial_camera_model_id, parent_model_organization_namespace_id, parent_model_organization_id)
+  VALUES (:'ns', pg_temp.u('aa', 6), :'ns', :'org', :'ns', pg_temp.u('aa', 5), :'ns', :'org');
 SELECT pg_temp.new_model(pg_temp.u('aa', 7), 'field photo', NULL, 'photograph_models');
 INSERT INTO digital_asset_models (namespace_id, id, organization_namespace_id, organization_id, mime_type) VALUES (:'ns', pg_temp.u('aa', 7), :'ns', :'org', 'image/jpeg');
 INSERT INTO photograph_models (namespace_id, id, organization_namespace_id, organization_id, mime_type) VALUES (:'ns', pg_temp.u('aa', 7), :'ns', :'org', 'image/jpeg');
 SELECT pg_temp.physical_model(pg_temp.u('aa', 8), 'plant', NULL, 'sample_source_models');
 INSERT INTO sample_source_models (namespace_id, id, organization_namespace_id, organization_id) VALUES (:'ns', pg_temp.u('aa', 8), :'ns', :'org');
 SELECT pg_temp.physical_model(pg_temp.u('aa', 9), 'leaf tissue', NULL, 'sample_models');
-INSERT INTO sample_models (namespace_id, id, organization_namespace_id, organization_id, sample_source_model_namespace_id, sample_source_model_id)
-  VALUES (:'ns', pg_temp.u('aa', 9), :'ns', :'org', :'ns', pg_temp.u('aa', 8));
+INSERT INTO sample_models (namespace_id, id, organization_namespace_id, organization_id, sample_source_model_namespace_id, sample_source_model_id, sample_source_model_organization_namespace_id, sample_source_model_organization_id)
+  VALUES (:'ns', pg_temp.u('aa', 9), :'ns', :'org', :'ns', pg_temp.u('aa', 8), :'ns', :'org');
 SELECT pg_temp.physical_model(pg_temp.u('aa', 10), 'coffee filter', NULL, 'packaging_models');
 INSERT INTO packaging_models (namespace_id, id, organization_namespace_id, organization_id) VALUES (:'ns', pg_temp.u('aa', 10), :'ns', :'org');
 SELECT pg_temp.physical_model(pg_temp.u('aa', 11), 'vented cap', NULL, 'container_sealer_models');
@@ -112,9 +113,9 @@ INSERT INTO container_sealer_models (namespace_id, id, organization_namespace_id
 SELECT pg_temp.create_ownable(pg_temp.u('ab', 1));
 SELECT pg_temp.create_ownable(pg_temp.u('ab', 2));
 INSERT INTO container_compatibility_rules (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id,
-    container_model_namespace_id, container_model_id, contained_asset_model_namespace_id, contained_asset_model_id, quantity)
-  VALUES (:'ns', pg_temp.u('ab', 1), :'ns', :'org', :'ns', '50000000-0000-7000-8000-000000000001', 'container_compatibility_rules', :'ns', pg_temp.u('aa', 1), :'ns', pg_temp.u('aa', 9), 1),
-    (:'ns', pg_temp.u('ab', 2), :'ns', :'org', :'ns', '50000000-0000-7000-8000-000000000001', 'container_compatibility_rules', :'ns', pg_temp.u('aa', 2), :'ns', pg_temp.u('aa', 1), 10);
+    container_model_namespace_id, container_model_id, contained_asset_model_namespace_id, contained_asset_model_id, contained_asset_model_organization_namespace_id, contained_asset_model_organization_id, quantity)
+  VALUES (:'ns', pg_temp.u('ab', 1), :'ns', :'org', :'ns', '50000000-0000-7000-8000-000000000001', 'container_compatibility_rules', :'ns', pg_temp.u('aa', 1), :'ns', pg_temp.u('aa', 9), :'ns', :'org', 1),
+    (:'ns', pg_temp.u('ab', 2), :'ns', :'org', :'ns', '50000000-0000-7000-8000-000000000001', 'container_compatibility_rules', :'ns', pg_temp.u('aa', 2), :'ns', pg_temp.u('aa', 1), :'ns', :'org', 10);
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
 
@@ -142,9 +143,9 @@ SELECT pg_temp.new_template(pg_temp.u('ca', 6), 'photograph ecosystem', 'photogr
 SELECT pg_temp.new_slot(pg_temp.u('da', 6), pg_temp.u('ca', 6), 'photographed_with', pg_temp.u('aa', 4), 'instrument', 1, 1);
 SELECT pg_temp.new_slot(pg_temp.u('da', 7), pg_temp.u('ca', 6), 'photograph', pg_temp.u('aa', 7), 'produced', 1, 1);
 INSERT INTO photograph_procedure_templates (namespace_id, id, organization_namespace_id, organization_id, photographed_with_slot_namespace_id,
-    photographed_with_slot_id, photographed_with_model_namespace_id, photographed_with_model_id, photograph_slot_namespace_id, photograph_slot_id,
-    photograph_model_namespace_id, photograph_model_id)
-  VALUES (:'ns', pg_temp.u('ca', 6), :'ns', :'org', :'ns', pg_temp.u('da', 6), :'ns', pg_temp.u('aa', 4), :'ns', pg_temp.u('da', 7), :'ns', pg_temp.u('aa', 7));
+    photographed_with_slot_id, photographed_with_model_namespace_id, photographed_with_model_id, photographed_with_model_organization_namespace_id, photographed_with_model_organization_id, photograph_slot_namespace_id, photograph_slot_id,
+    photograph_model_namespace_id, photograph_model_id, photograph_model_organization_namespace_id, photograph_model_organization_id)
+  VALUES (:'ns', pg_temp.u('ca', 6), :'ns', :'org', :'ns', pg_temp.u('da', 6), :'ns', pg_temp.u('aa', 4), :'ns', :'org', :'ns', pg_temp.u('da', 7), :'ns', pg_temp.u('aa', 7), :'ns', :'org');
 SELECT pg_temp.new_template(pg_temp.u('ca', 7), 'photograph plant', 'photograph_procedure_templates');
 SELECT pg_temp.new_template(pg_temp.u('ca', 8), 'pairing photo', 'photograph_procedure_templates');
 SELECT pg_temp.new_slot(pg_temp.u('da', n * 3 + 2), pg_temp.u('ca', n), 'photographed_with', pg_temp.u('aa', 4), 'instrument', 1, 1),
@@ -152,11 +153,11 @@ SELECT pg_temp.new_slot(pg_temp.u('da', n * 3 + 2), pg_temp.u('ca', n), 'photogr
   pg_temp.new_slot(pg_temp.u('da', n * 3 + 4), pg_temp.u('ca', n), 'photograph', pg_temp.u('aa', 7), 'produced', 1, 1)
   FROM generate_series(7, 8) n;
 INSERT INTO photograph_procedure_templates (namespace_id, id, organization_namespace_id, organization_id, photographed_with_slot_namespace_id,
-    photographed_with_slot_id, photographed_with_model_namespace_id, photographed_with_model_id, photographed_asset_slot_namespace_id,
-    photographed_asset_slot_id, photographed_asset_model_namespace_id, photographed_asset_model_id, photograph_slot_namespace_id, photograph_slot_id,
-    photograph_model_namespace_id, photograph_model_id)
-  SELECT :'ns', pg_temp.u('ca', n), :'ns', :'org', :'ns', pg_temp.u('da', n * 3 + 2), :'ns', pg_temp.u('aa', 4), :'ns', pg_temp.u('da', n * 3 + 3),
-    :'ns', pg_temp.u('aa', 8), :'ns', pg_temp.u('da', n * 3 + 4), :'ns', pg_temp.u('aa', 7)
+    photographed_with_slot_id, photographed_with_model_namespace_id, photographed_with_model_id, photographed_with_model_organization_namespace_id, photographed_with_model_organization_id, photographed_asset_slot_namespace_id,
+    photographed_asset_slot_id, photographed_asset_model_namespace_id, photographed_asset_model_id, photographed_asset_model_organization_namespace_id, photographed_asset_model_organization_id, photograph_slot_namespace_id, photograph_slot_id,
+    photograph_model_namespace_id, photograph_model_id, photograph_model_organization_namespace_id, photograph_model_organization_id)
+  SELECT :'ns', pg_temp.u('ca', n), :'ns', :'org', :'ns', pg_temp.u('da', n * 3 + 2), :'ns', pg_temp.u('aa', 4), :'ns', :'org', :'ns', pg_temp.u('da', n * 3 + 3),
+    :'ns', pg_temp.u('aa', 8), :'ns', :'org', :'ns', pg_temp.u('da', n * 3 + 4), :'ns', pg_temp.u('aa', 7), :'ns', :'org'
   FROM generate_series(7, 8) n;
 INSERT INTO procedure_template_parameters (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id,
     procedure_template_id, name, value_kind_id, required)
@@ -165,10 +166,10 @@ SELECT pg_temp.new_template(pg_temp.u('ca', 9), 'cut', 'harvesting_procedure_tem
 SELECT pg_temp.new_slot(pg_temp.u('da', 30), pg_temp.u('ca', 9), 'sample_source', pg_temp.u('aa', 8), 'input', 1, 1);
 SELECT pg_temp.new_slot(pg_temp.u('da', 31), pg_temp.u('ca', 9), 'sample', pg_temp.u('aa', 9), 'produced', 1, 1);
 INSERT INTO harvesting_procedure_templates (namespace_id, id, organization_namespace_id, organization_id, sample_source_slot_namespace_id,
-    sample_source_slot_id, sample_source_model_namespace_id, sample_source_model_id, sample_slot_namespace_id, sample_slot_id, sample_model_namespace_id,
-    sample_model_id, source_family_model_namespace_id, source_family_model_id)
-  VALUES (:'ns', pg_temp.u('ca', 9), :'ns', :'org', :'ns', pg_temp.u('da', 30), :'ns', pg_temp.u('aa', 8), :'ns', pg_temp.u('da', 31), :'ns',
-    pg_temp.u('aa', 9), :'ns', pg_temp.u('aa', 8));
+    sample_source_slot_id, sample_source_model_namespace_id, sample_source_model_id, sample_source_model_organization_namespace_id, sample_source_model_organization_id, sample_slot_namespace_id, sample_slot_id, sample_model_namespace_id,
+    sample_model_id, sample_model_organization_namespace_id, sample_model_organization_id, source_family_model_namespace_id, source_family_model_id, source_family_model_organization_namespace_id, source_family_model_organization_id)
+  VALUES (:'ns', pg_temp.u('ca', 9), :'ns', :'org', :'ns', pg_temp.u('da', 30), :'ns', pg_temp.u('aa', 8), :'ns', :'org', :'ns', pg_temp.u('da', 31), :'ns',
+    pg_temp.u('aa', 9), :'ns', :'org', :'ns', pg_temp.u('aa', 8), :'ns', :'org');
 INSERT INTO procedure_template_parameters (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id,
     procedure_template_id, name, value_kind_id, quantity_kind_id, required, minimum_number, range_enforcement_id)
   VALUES (:'ns', pg_temp.u('7a', 6), :'ns', :'org', :'ns', pg_temp.u('ca', 9), 'amount collected', 'number', 'mass', TRUE, 0.0005, 'strict');
@@ -176,26 +177,26 @@ SELECT pg_temp.new_template(pg_temp.u('ca', 10), 'wrap', 'packaging_procedure_te
 SELECT pg_temp.new_slot(pg_temp.u('da', 32), pg_temp.u('ca', 10), 'packaged_with', pg_temp.u('aa', 10), 'input', 1, 1);
 SELECT pg_temp.new_slot(pg_temp.u('da', 33), pg_temp.u('ca', 10), 'sample', pg_temp.u('aa', 9), 'input', 1, 1);
 INSERT INTO packaging_procedure_templates (namespace_id, id, organization_namespace_id, organization_id, packaged_with_slot_namespace_id,
-    packaged_with_slot_id, packaged_with_model_namespace_id, packaged_with_model_id, sample_slot_namespace_id, sample_slot_id, sample_model_namespace_id,
-    sample_model_id)
-  VALUES (:'ns', pg_temp.u('ca', 10), :'ns', :'org', :'ns', pg_temp.u('da', 32), :'ns', pg_temp.u('aa', 10), :'ns', pg_temp.u('da', 33), :'ns', pg_temp.u('aa', 9));
+    packaged_with_slot_id, packaged_with_model_namespace_id, packaged_with_model_id, packaged_with_model_organization_namespace_id, packaged_with_model_organization_id, sample_slot_namespace_id, sample_slot_id, sample_model_namespace_id,
+    sample_model_id, sample_model_organization_namespace_id, sample_model_organization_id)
+  VALUES (:'ns', pg_temp.u('ca', 10), :'ns', :'org', :'ns', pg_temp.u('da', 32), :'ns', pg_temp.u('aa', 10), :'ns', :'org', :'ns', pg_temp.u('da', 33), :'ns', pg_temp.u('aa', 9), :'ns', :'org');
 SELECT pg_temp.new_template(pg_temp.u('ca', 11), 'tube and scan', 'container_sealing_procedure_templates');
 SELECT pg_temp.new_slot(pg_temp.u('da', 34), pg_temp.u('ca', 11), 'sealable_container', pg_temp.u('aa', 1), 'input', 1, 1);
 SELECT pg_temp.new_slot(pg_temp.u('da', 35), pg_temp.u('ca', 11), 'sealed_with', pg_temp.u('aa', 11), 'input', 1, 1);
 SELECT pg_temp.new_slot(pg_temp.u('da', 36), pg_temp.u('ca', 11), 'sample', pg_temp.u('aa', 9), 'input', 1, 1);
 UPDATE procedure_template_slots SET placed_into_slot_namespace_id = :'ns', placed_into_slot_id = pg_temp.u('da', 34) WHERE id = pg_temp.u('da', 36);
 INSERT INTO container_sealing_procedure_templates (namespace_id, id, organization_namespace_id, organization_id, sealable_container_slot_namespace_id,
-    sealable_container_slot_id, sealable_container_model_namespace_id, sealable_container_model_id, sealed_with_slot_namespace_id, sealed_with_slot_id,
-    sealed_with_model_namespace_id, sealed_with_model_id)
-  VALUES (:'ns', pg_temp.u('ca', 11), :'ns', :'org', :'ns', pg_temp.u('da', 34), :'ns', pg_temp.u('aa', 1), :'ns', pg_temp.u('da', 35), :'ns', pg_temp.u('aa', 11));
+    sealable_container_slot_id, sealable_container_model_namespace_id, sealable_container_model_id, sealable_container_model_organization_namespace_id, sealable_container_model_organization_id, sealed_with_slot_namespace_id, sealed_with_slot_id,
+    sealed_with_model_namespace_id, sealed_with_model_id, sealed_with_model_organization_namespace_id, sealed_with_model_organization_id)
+  VALUES (:'ns', pg_temp.u('ca', 11), :'ns', :'org', :'ns', pg_temp.u('da', 34), :'ns', pg_temp.u('aa', 1), :'ns', :'org', :'ns', pg_temp.u('da', 35), :'ns', pg_temp.u('aa', 11), :'ns', :'org');
 SELECT pg_temp.new_template(pg_temp.u('ca', 12), 'preserve', 'storage_procedure_templates');
 SELECT pg_temp.new_slot(pg_temp.u('da', 37), pg_temp.u('ca', 12), 'stored_asset', pg_temp.u('aa', 1), 'input', 1, 1);
 SELECT pg_temp.new_slot(pg_temp.u('da', 38), pg_temp.u('ca', 12), 'stored_into', pg_temp.u('aa', 2), 'input', 1, 1);
 UPDATE procedure_template_slots SET placed_into_slot_namespace_id = :'ns', placed_into_slot_id = pg_temp.u('da', 38) WHERE id = pg_temp.u('da', 37);
 INSERT INTO storage_procedure_templates (namespace_id, id, organization_namespace_id, organization_id, stored_asset_slot_namespace_id, stored_asset_slot_id,
-    stored_asset_model_namespace_id, stored_asset_model_id, stored_into_slot_namespace_id, stored_into_slot_id, stored_into_model_namespace_id,
-    stored_into_model_id, temperature_k)
-  VALUES (:'ns', pg_temp.u('ca', 12), :'ns', :'org', :'ns', pg_temp.u('da', 37), :'ns', pg_temp.u('aa', 1), :'ns', pg_temp.u('da', 38), :'ns', pg_temp.u('aa', 2), 194.65);
+    stored_asset_model_namespace_id, stored_asset_model_id, stored_asset_model_organization_namespace_id, stored_asset_model_organization_id, stored_into_slot_namespace_id, stored_into_slot_id, stored_into_model_namespace_id,
+    stored_into_model_id, stored_into_model_organization_namespace_id, stored_into_model_organization_id, temperature_k)
+  VALUES (:'ns', pg_temp.u('ca', 12), :'ns', :'org', :'ns', pg_temp.u('da', 37), :'ns', pg_temp.u('aa', 1), :'ns', :'org', :'ns', pg_temp.u('da', 38), :'ns', pg_temp.u('aa', 2), :'ns', :'org', 194.65);
 SELECT lives_ok($statement$UPDATE procedure_templates SET state_id = 'published' WHERE id IN (SELECT pg_temp.u('ca', n) FROM generate_series(1, 12) n);
   SET CONSTRAINTS ALL IMMEDIATE$statement$, 'every step template of the basic collection publishes');
 SET CONSTRAINTS ALL DEFERRED;
@@ -275,25 +276,25 @@ SET CONSTRAINTS ALL DEFERRED;
 -- Assets: ba1 and ba2 tubes, ba3 the box, ba4 its dry ice, ba5 the phone, ba6 to ba10 photographs, ba11 and ba12 plants,
 -- ba13 and ba14 leaf samples, ba15 and ba16 filters, ba17 and ba18 caps.
 SELECT pg_temp.physical_asset(pg_temp.u('ba', n), 'tube ' || n, pg_temp.u('aa', 1), 'volumetric_containers') FROM generate_series(1, 2) n;
-INSERT INTO containers (namespace_id, id, organization_namespace_id, organization_id, container_model_namespace_id, container_model_id)
-  SELECT :'ns', pg_temp.u('ba', n), :'ns', :'org', :'ns', pg_temp.u('aa', 1) FROM generate_series(1, 2) n;
-INSERT INTO volumetric_containers (namespace_id, id, organization_namespace_id, organization_id, volumetric_container_model_namespace_id, volumetric_container_model_id)
-  SELECT :'ns', pg_temp.u('ba', n), :'ns', :'org', :'ns', pg_temp.u('aa', 1) FROM generate_series(1, 2) n;
+INSERT INTO containers (namespace_id, id, organization_namespace_id, organization_id, container_model_namespace_id, container_model_id, container_model_organization_namespace_id, container_model_organization_id)
+  SELECT :'ns', pg_temp.u('ba', n), :'ns', :'org', :'ns', pg_temp.u('aa', 1), :'ns', :'org' FROM generate_series(1, 2) n;
+INSERT INTO volumetric_containers (namespace_id, id, organization_namespace_id, organization_id, volumetric_container_model_namespace_id, volumetric_container_model_id, volumetric_container_model_organization_namespace_id, volumetric_container_model_organization_id)
+  SELECT :'ns', pg_temp.u('ba', n), :'ns', :'org', :'ns', pg_temp.u('aa', 1), :'ns', :'org' FROM generate_series(1, 2) n;
 SELECT pg_temp.physical_asset(pg_temp.u('ba', 3), 'transport box', pg_temp.u('aa', 2), 'containers');
-INSERT INTO containers (namespace_id, id, organization_namespace_id, organization_id, container_model_namespace_id, container_model_id)
-  VALUES (:'ns', pg_temp.u('ba', 3), :'ns', :'org', :'ns', pg_temp.u('aa', 2));
+INSERT INTO containers (namespace_id, id, organization_namespace_id, organization_id, container_model_namespace_id, container_model_id, container_model_organization_namespace_id, container_model_organization_id)
+  VALUES (:'ns', pg_temp.u('ba', 3), :'ns', :'org', :'ns', pg_temp.u('aa', 2), :'ns', :'org');
 SELECT pg_temp.physical_asset(pg_temp.u('ba', 4), 'dry ice load', pg_temp.u('aa', 3), 'physical_assets');
 SELECT pg_temp.physical_asset(pg_temp.u('ba', 5), 'field phone', pg_temp.u('aa', 6), 'cameras');
-INSERT INTO cameras (namespace_id, id, organization_namespace_id, organization_id, commercial_camera_lot_namespace_id, commercial_camera_lot_id)
-  VALUES (:'ns', pg_temp.u('ba', 5), :'ns', :'org', :'ns', pg_temp.u('aa', 6));
+INSERT INTO cameras (namespace_id, id, organization_namespace_id, organization_id, commercial_camera_lot_namespace_id, commercial_camera_lot_id, commercial_camera_lot_organization_namespace_id, commercial_camera_lot_organization_id)
+  VALUES (:'ns', pg_temp.u('ba', 5), :'ns', :'org', :'ns', pg_temp.u('aa', 6), :'ns', :'org');
 SELECT pg_temp.photo(pg_temp.u('ba', n), 'photo ' || n) FROM generate_series(6, 10) n;
 SELECT pg_temp.physical_asset(pg_temp.u('ba', n), 'plant ' || n, pg_temp.u('aa', 8), 'sample_sources') FROM generate_series(11, 12) n;
-INSERT INTO sample_sources (namespace_id, id, organization_namespace_id, organization_id, sample_source_model_namespace_id, sample_source_model_id)
-  SELECT :'ns', pg_temp.u('ba', n), :'ns', :'org', :'ns', pg_temp.u('aa', 8) FROM generate_series(11, 12) n;
+INSERT INTO sample_sources (namespace_id, id, organization_namespace_id, organization_id, sample_source_model_namespace_id, sample_source_model_id, sample_source_model_organization_namespace_id, sample_source_model_organization_id)
+  SELECT :'ns', pg_temp.u('ba', n), :'ns', :'org', :'ns', pg_temp.u('aa', 8), :'ns', :'org' FROM generate_series(11, 12) n;
 SELECT pg_temp.physical_asset(pg_temp.u('ba', n), 'leaf sample ' || n, pg_temp.u('aa', 9), 'samples') FROM generate_series(13, 14) n;
-INSERT INTO samples (namespace_id, id, organization_namespace_id, organization_id, sample_model_namespace_id, sample_model_id, sample_source_model_namespace_id,
-    sample_source_model_id)
-  SELECT :'ns', pg_temp.u('ba', n), :'ns', :'org', :'ns', pg_temp.u('aa', 9), :'ns', pg_temp.u('aa', 8) FROM generate_series(13, 14) n;
+INSERT INTO samples (namespace_id, id, organization_namespace_id, organization_id, sample_model_namespace_id, sample_model_id, sample_model_organization_namespace_id, sample_model_organization_id, sample_source_model_namespace_id,
+    sample_source_model_id, sample_source_model_organization_namespace_id, sample_source_model_organization_id)
+  SELECT :'ns', pg_temp.u('ba', n), :'ns', :'org', :'ns', pg_temp.u('aa', 9), :'ns', :'org', :'ns', pg_temp.u('aa', 8), :'ns', :'org' FROM generate_series(13, 14) n;
 SELECT pg_temp.physical_asset(pg_temp.u('ba', n), 'filter ' || n, pg_temp.u('aa', 10), 'physical_assets') FROM generate_series(15, 16) n;
 SELECT pg_temp.physical_asset(pg_temp.u('ba', n), 'cap ' || n, pg_temp.u('aa', 11), 'physical_assets') FROM generate_series(17, 18) n;
 SET CONSTRAINTS ALL IMMEDIATE;
@@ -360,7 +361,7 @@ SELECT pg_temp.bind_model(pg_temp.u('9b', 1), pg_temp.u('fa', 12), pg_temp.u('da
 SELECT pg_temp.move(pg_temp.u('fa', 12), 'in_progress', pg_temp.at(45));
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
-SELECT lives_ok($statement$UPDATE procedure_assets SET asset_namespace_id = pg_temp.ns(pg_temp.u('ba', 13)), asset_id = pg_temp.u('ba', 13) WHERE id = pg_temp.u('9b', 1);
+SELECT lives_ok($statement$UPDATE procedure_assets SET asset_namespace_id = pg_temp.ns(pg_temp.u('ba', 13)), asset_id = pg_temp.u('ba', 13), asset_organization_namespace_id = '30000000-0000-7000-8000-000000000001', asset_organization_id = '20000000-0000-7000-8000-000000000001' WHERE id = pg_temp.u('9b', 1);
   SELECT pg_temp.record_number(pg_temp.u('fa', 12), pg_temp.u('7a', 6), 0.002);
   SELECT pg_temp.move(pg_temp.u('fa', 12), 'completed', pg_temp.at(46)); SET CONSTRAINTS ALL IMMEDIATE$statement$,
   'C11 cuts the first sample within the expected amount');
@@ -408,7 +409,7 @@ SELECT pg_temp.run(pg_temp.u('fa', 33), pg_temp.u('ca', 9), pg_temp.u('fa', 30),
 SELECT pg_temp.bind(gen_random_uuid(), pg_temp.u('fa', 33), pg_temp.u('da', 30), pg_temp.u('ba', 12));
 SELECT pg_temp.bind_model(pg_temp.u('9b', 2), pg_temp.u('fa', 33), pg_temp.u('da', 31), NULL, pg_temp.u('aa', 9));
 SELECT pg_temp.move(pg_temp.u('fa', 33), 'in_progress', pg_temp.at(60));
-UPDATE procedure_assets SET asset_namespace_id = pg_temp.ns(pg_temp.u('ba', 14)), asset_id = pg_temp.u('ba', 14) WHERE id = pg_temp.u('9b', 2);
+UPDATE procedure_assets SET asset_namespace_id = pg_temp.ns(pg_temp.u('ba', 14)), asset_id = pg_temp.u('ba', 14), asset_organization_namespace_id = '30000000-0000-7000-8000-000000000001', asset_organization_id = '20000000-0000-7000-8000-000000000001' WHERE id = pg_temp.u('9b', 2);
 SELECT pg_temp.record_number(pg_temp.u('fa', 33), pg_temp.u('7a', 6), 0.0001);
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;

@@ -1724,7 +1724,7 @@ CREATE POLICY procedure_asset_choice_inputs_scope_insert ON procedure_asset_choi
     AND (SELECT authz.scope_allows('procedure_asset_choice_inputs', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_asset_choices', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_decision_variables', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('resources', 'read'::authz.list_verb)));
+    AND (SELECT authz.scope_allows('procedures', 'read'::authz.list_verb)));
 
 CREATE POLICY procedure_asset_choice_inputs_scope_update ON procedure_asset_choice_inputs AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('procedure_asset_choice_inputs', 'update'::authz.list_verb))
@@ -1740,8 +1740,7 @@ CREATE POLICY procedure_asset_choices_scope_insert ON procedure_asset_choices AS
     AND (SELECT authz.scope_allows('procedure_asset_choices', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_assets', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_step_alternatives', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('procedures', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('resources', 'read'::authz.list_verb)));
+    AND (SELECT authz.scope_allows('procedures', 'read'::authz.list_verb)));
 
 CREATE POLICY procedure_asset_choices_scope_update ON procedure_asset_choices AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('procedure_asset_choices', 'update'::authz.list_verb))
@@ -1757,7 +1756,7 @@ CREATE POLICY procedure_asset_outcome_inputs_scope_insert ON procedure_asset_out
     AND (SELECT authz.scope_allows('procedure_asset_outcome_inputs', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_asset_outcomes', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_decision_variables', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('resources', 'read'::authz.list_verb)));
+    AND (SELECT authz.scope_allows('procedures', 'read'::authz.list_verb)));
 
 CREATE POLICY procedure_asset_outcome_inputs_scope_update ON procedure_asset_outcome_inputs AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('procedure_asset_outcome_inputs', 'update'::authz.list_verb))
@@ -1776,7 +1775,6 @@ CREATE POLICY procedure_asset_outcomes_scope_insert ON procedure_asset_outcomes 
     AND (SELECT authz.scope_allows('procedure_assets', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_steps', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedures', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('resources', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('users', 'read'::authz.list_verb)));
 
 CREATE POLICY procedure_asset_outcomes_scope_update ON procedure_asset_outcomes AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
@@ -1795,8 +1793,7 @@ CREATE POLICY procedure_assets_scope_insert ON procedure_assets AS RESTRICTIVE F
     AND (SELECT authz.scope_allows('asset_models', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('assets', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_slots', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('procedures', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('resources', 'read'::authz.list_verb)));
+    AND (SELECT authz.scope_allows('procedures', 'read'::authz.list_verb)));
 
 CREATE POLICY procedure_assets_scope_update ON procedure_assets AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('procedure_assets', 'update'::authz.list_verb))
@@ -1818,8 +1815,7 @@ CREATE POLICY procedure_parameter_values_scope_insert ON procedure_parameter_val
   WITH CHECK ((SELECT authz.scope_allows('procedure_parameter_values', 'insert'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_parameter_values', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_parameters', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('procedures', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('resources', 'read'::authz.list_verb)));
+    AND (SELECT authz.scope_allows('procedures', 'read'::authz.list_verb)));
 
 CREATE POLICY procedure_parameter_values_scope_update ON procedure_parameter_values AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('procedure_parameter_values', 'update'::authz.list_verb))
@@ -1856,8 +1852,7 @@ CREATE POLICY procedure_template_decision_variables_scope_insert ON procedure_te
     AND (SELECT authz.scope_allows('procedure_template_slots', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_step_alternatives', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_steps', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('procedure_templates', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('resources', 'read'::authz.list_verb)));
+    AND (SELECT authz.scope_allows('procedure_templates', 'read'::authz.list_verb)));
 
 CREATE POLICY procedure_template_decision_variables_scope_update ON procedure_template_decision_variables AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('procedure_template_decision_variables', 'update'::authz.list_verb))
@@ -1878,8 +1873,7 @@ CREATE POLICY procedure_template_parameters_scope_insert ON procedure_template_p
     AND (SELECT authz.scope_allows('parameter_value_kinds', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_templates', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('quantity_kinds', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('range_enforcements', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('resources', 'read'::authz.list_verb)));
+    AND (SELECT authz.scope_allows('range_enforcements', 'read'::authz.list_verb)));
 
 CREATE POLICY procedure_template_parameters_scope_update ON procedure_template_parameters AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('procedure_template_parameters', 'update'::authz.list_verb))
@@ -1904,7 +1898,6 @@ CREATE POLICY procedure_template_slot_bindings_scope_insert ON procedure_templat
     AND (SELECT authz.scope_allows('procedure_template_slots', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_step_alternatives', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_templates', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('resources', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('slot_role_pairs', 'read'::authz.list_verb)));
 
 CREATE POLICY procedure_template_slot_bindings_scope_update ON procedure_template_slot_bindings AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
@@ -1925,7 +1918,6 @@ CREATE POLICY procedure_template_slots_scope_insert ON procedure_template_slots 
     AND (SELECT authz.scope_allows('procedure_template_slots', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('asset_models', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_templates', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('resources', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('slot_roles', 'read'::authz.list_verb)));
 
 CREATE POLICY procedure_template_slots_scope_update ON procedure_template_slots AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
@@ -1960,8 +1952,7 @@ CREATE POLICY procedure_template_step_alternatives_scope_insert ON procedure_tem
   WITH CHECK ((SELECT authz.scope_allows('procedure_template_step_alternatives', 'insert'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_step_alternatives', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_steps', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('procedure_templates', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('resources', 'read'::authz.list_verb)));
+    AND (SELECT authz.scope_allows('procedure_templates', 'read'::authz.list_verb)));
 
 CREATE POLICY procedure_template_step_alternatives_scope_update ON procedure_template_step_alternatives AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('procedure_template_step_alternatives', 'update'::authz.list_verb))
@@ -1980,8 +1971,7 @@ CREATE POLICY procedure_template_step_edges_scope_insert ON procedure_template_s
   WITH CHECK ((SELECT authz.scope_allows('procedure_template_step_edges', 'insert'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_step_edges', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_steps', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('procedure_templates', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('resources', 'read'::authz.list_verb)));
+    AND (SELECT authz.scope_allows('procedure_templates', 'read'::authz.list_verb)));
 
 CREATE POLICY procedure_template_step_edges_scope_update ON procedure_template_step_edges AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('procedure_template_step_edges', 'update'::authz.list_verb))
@@ -2001,8 +1991,7 @@ CREATE POLICY procedure_template_step_parameters_scope_insert ON procedure_templ
     AND (SELECT authz.scope_allows('procedure_template_step_parameters', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_parameters', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_step_alternatives', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('procedure_templates', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('resources', 'read'::authz.list_verb)));
+    AND (SELECT authz.scope_allows('procedure_templates', 'read'::authz.list_verb)));
 
 CREATE POLICY procedure_template_step_parameters_scope_update ON procedure_template_step_parameters AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('procedure_template_step_parameters', 'update'::authz.list_verb))
@@ -2021,8 +2010,7 @@ CREATE POLICY procedure_template_steps_scope_insert ON procedure_template_steps 
   WITH CHECK ((SELECT authz.scope_allows('procedure_template_steps', 'insert'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_steps', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_slots', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('procedure_templates', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('resources', 'read'::authz.list_verb)));
+    AND (SELECT authz.scope_allows('procedure_templates', 'read'::authz.list_verb)));
 
 CREATE POLICY procedure_template_steps_scope_update ON procedure_template_steps AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('procedure_template_steps', 'update'::authz.list_verb))

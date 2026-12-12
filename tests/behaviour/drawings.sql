@@ -61,16 +61,16 @@ INSERT INTO drawings (namespace_id, id, organization_namespace_id, organization_
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
 SELECT pg_temp.add_member('20000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002');
-INSERT INTO user_grants (organization_namespace_id, organization_id, resource_namespace_id, resource_id, user_id, role)
-  VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'b7000000-0000-7000-8000-000000000012', '10000000-0000-7000-8000-000000000002', 'reader');
+INSERT INTO user_grants (organization_namespace_id, organization_id, resource_namespace_id, resource_id, resource_kind, user_id, role)
+  VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'b7000000-0000-7000-8000-000000000012', 'ownable', '10000000-0000-7000-8000-000000000002', 'reader');
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
 SELECT set_config('app.user_id', '10000000-0000-7000-8000-000000000002', true);
 SELECT results_eq($$SELECT drawing.name FROM asset_model_drawing('30000000-0000-7000-8000-000000000001', 'b7000000-0000-7000-8000-000000000012') resolved JOIN drawings drawing ON (drawing.namespace_id, drawing.id) = (resolved.drawing_namespace_id, resolved.drawing_id)$$, $$VALUES ('plant'::text)$$, 'a reader of a model reads the drawing it inherits');
 SELECT results_eq($$SELECT name FROM drawings$$, $$VALUES ('plant'::text)$$, 'a reader of a model reads no other drawing');
 SELECT set_config('app.user_id', '10000000-0000-7000-8000-000000000001', true);
-INSERT INTO user_grants (organization_namespace_id, organization_id, resource_namespace_id, resource_id, user_id, role)
-  VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002', 'writer');
+INSERT INTO user_grants (organization_namespace_id, organization_id, resource_namespace_id, resource_id, resource_kind, user_id, role)
+  VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'project', '10000000-0000-7000-8000-000000000002', 'writer');
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
 SELECT set_config('app.user_id', '10000000-0000-7000-8000-000000000002', true);

@@ -29,10 +29,16 @@ CREATE TABLE geopositioning_procedure_templates (
     geopositioned_with_model_namespace_id UUID,
     -- Admissible model for the `geopositioned_with` slot.
     geopositioned_with_model_id UUID,
+    -- Namespace of `geopositioned_with_model_organization_id`.
+    geopositioned_with_model_organization_namespace_id UUID,
+    -- connetto organization owning the row named by `geopositioned_with_model_id`.
+    geopositioned_with_model_organization_id UUID,
+    CHECK ((geopositioned_with_model_organization_namespace_id IS NULL) = (geopositioned_with_model_id IS NULL)),
+    CHECK ((geopositioned_with_model_organization_id IS NULL) = (geopositioned_with_model_id IS NULL)),
     CHECK ((geopositioned_with_slot_id IS NULL) = (geopositioned_with_slot_namespace_id IS NULL)
         AND (geopositioned_with_slot_id IS NULL) = (geopositioned_with_model_namespace_id IS NULL)
         AND (geopositioned_with_slot_id IS NULL) = (geopositioned_with_model_id IS NULL)),
-    FOREIGN KEY (geopositioned_with_model_namespace_id, geopositioned_with_model_id) REFERENCES geopositioning_device_models (namespace_id, id),
+    FOREIGN KEY (geopositioned_with_model_namespace_id, geopositioned_with_model_id, geopositioned_with_model_organization_namespace_id, geopositioned_with_model_organization_id) REFERENCES geopositioning_device_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `geopositioned_with` slot, absent with the slot.
     geopositioned_with_slot_role_id TEXT GENERATED ALWAYS AS (CASE WHEN geopositioned_with_slot_id IS NOT NULL THEN 'instrument' END) STORED,
     -- Namespace of `geopositioned_asset_slot_id`.
@@ -44,10 +50,16 @@ CREATE TABLE geopositioning_procedure_templates (
     geopositioned_asset_model_namespace_id UUID,
     -- Admissible model for the `geopositioned_asset` slot.
     geopositioned_asset_model_id UUID,
+    -- Namespace of `geopositioned_asset_model_organization_id`.
+    geopositioned_asset_model_organization_namespace_id UUID,
+    -- connetto organization owning the row named by `geopositioned_asset_model_id`.
+    geopositioned_asset_model_organization_id UUID,
+    CHECK ((geopositioned_asset_model_organization_namespace_id IS NULL) = (geopositioned_asset_model_id IS NULL)),
+    CHECK ((geopositioned_asset_model_organization_id IS NULL) = (geopositioned_asset_model_id IS NULL)),
     CHECK ((geopositioned_asset_slot_id IS NULL) = (geopositioned_asset_slot_namespace_id IS NULL)
         AND (geopositioned_asset_slot_id IS NULL) = (geopositioned_asset_model_namespace_id IS NULL)
         AND (geopositioned_asset_slot_id IS NULL) = (geopositioned_asset_model_id IS NULL)),
-    FOREIGN KEY (geopositioned_asset_model_namespace_id, geopositioned_asset_model_id) REFERENCES physical_asset_models (namespace_id, id),
+    FOREIGN KEY (geopositioned_asset_model_namespace_id, geopositioned_asset_model_id, geopositioned_asset_model_organization_namespace_id, geopositioned_asset_model_organization_id) REFERENCES physical_asset_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `geopositioned_asset` slot, absent with the slot.
     geopositioned_asset_slot_role_id TEXT GENERATED ALWAYS AS (CASE WHEN geopositioned_asset_slot_id IS NOT NULL THEN 'input' END) STORED,
     FOREIGN KEY (geopositioned_with_slot_namespace_id, geopositioned_with_slot_id, namespace_id, id, geopositioned_with_model_namespace_id, geopositioned_with_model_id, geopositioned_with_slot_role_id, organization_namespace_id, organization_id)
@@ -60,9 +72,10 @@ CREATE TABLE geopositioning_procedure_templates (
     geopositioned_with_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `geopositioned_asset_model_id`.
     geopositioned_asset_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (geopositioned_with_model_namespace_id, geopositioned_with_model_id, geopositioned_with_model_archived) REFERENCES geopositioning_device_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (geopositioned_asset_model_namespace_id, geopositioned_asset_model_id, geopositioned_asset_model_archived) REFERENCES physical_asset_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
+    FOREIGN KEY (geopositioned_with_model_namespace_id, geopositioned_with_model_id, geopositioned_with_model_archived, geopositioned_with_model_organization_namespace_id, geopositioned_with_model_organization_id) REFERENCES geopositioning_device_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (geopositioned_asset_model_namespace_id, geopositioned_asset_model_id, geopositioned_asset_model_archived, geopositioned_asset_model_organization_namespace_id, geopositioned_asset_model_organization_id) REFERENCES physical_asset_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `geopositioned_asset_model_id` and the foreign key check from `physical_asset_models`.
@@ -127,11 +140,15 @@ GRANT SELECT, INSERT ON geopositioning_procedure_templates TO authenticated, bot
 ALTER TABLE geopositioning_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE geopositioning_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY geopositioning_procedure_templates_select ON geopositioning_procedure_templates FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY geopositioning_procedure_templates_insert ON geopositioning_procedure_templates FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (geopositioned_with_model_id IS NULL OR (geopositioned_with_model_namespace_id, geopositioned_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)))
-        AND (geopositioned_asset_model_id IS NULL OR (geopositioned_asset_model_namespace_id, geopositioned_asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (geopositioned_with_model_id IS NULL OR ((geopositioned_with_model_organization_namespace_id, geopositioned_with_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (geopositioned_with_model_namespace_id, geopositioned_with_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))))
+        AND (geopositioned_asset_model_id IS NULL OR ((geopositioned_asset_model_organization_namespace_id, geopositioned_asset_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (geopositioned_asset_model_namespace_id, geopositioned_asset_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))));
 CREATE POLICY geopositioning_procedure_templates_archived_insert ON geopositioning_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT geopositioned_with_model_archived AND NOT geopositioned_asset_model_archived);
 CREATE POLICY geopositioning_procedure_templates_blocked_select ON geopositioning_procedure_templates AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -155,7 +172,11 @@ CREATE TABLE geopositioning_procedures (
     geopositioning_procedure_template_namespace_id UUID NOT NULL,
     -- Typed template executed by this procedure.
     geopositioning_procedure_template_id UUID NOT NULL,
-    FOREIGN KEY (geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id) REFERENCES geopositioning_procedure_templates (namespace_id, id),
+    -- Namespace of `geopositioning_procedure_template_organization_id`.
+    geopositioning_procedure_template_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `geopositioning_procedure_template_id`.
+    geopositioning_procedure_template_organization_id UUID NOT NULL,
+    FOREIGN KEY (geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id, geopositioning_procedure_template_organization_namespace_id, geopositioning_procedure_template_organization_id) REFERENCES geopositioning_procedure_templates (namespace_id, id, organization_namespace_id, organization_id),
     -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
     -- Measured position in the WGS 84 reference system.
@@ -182,7 +203,7 @@ CREATE TABLE geopositioning_procedures (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `geopositioning_procedure_template_id`.
     geopositioning_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id, geopositioning_procedure_template_archived) REFERENCES geopositioning_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id, geopositioning_procedure_template_archived, geopositioning_procedure_template_organization_namespace_id, geopositioning_procedure_template_organization_id) REFERENCES geopositioning_procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `geopositioning_procedure_template_id` and the foreign key check from `geopositioning_procedure_templates`.
@@ -283,17 +304,22 @@ REVOKE EXECUTE ON FUNCTION initialize_geopositioning_procedures_status() FROM PU
 CREATE TRIGGER geopositioning_procedures_status_initialize BEFORE INSERT ON geopositioning_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_geopositioning_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id, location, method_id, horizontal_accuracy_m, altitude_m, vertical_accuracy_m, fixed_at, archived, geopositioning_procedure_template_archived),
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id, geopositioning_procedure_template_organization_namespace_id, geopositioning_procedure_template_organization_id, location, method_id, horizontal_accuracy_m, altitude_m, vertical_accuracy_m, fixed_at, archived, geopositioning_procedure_template_archived),
     UPDATE (location, method_id, horizontal_accuracy_m, altitude_m, vertical_accuracy_m, fixed_at) ON geopositioning_procedures TO authenticated, bot_installation, delegated;
 ALTER TABLE geopositioning_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE geopositioning_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY geopositioning_procedures_select ON geopositioning_procedures FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY geopositioning_procedures_insert ON geopositioning_procedures FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))) AND ((geopositioning_procedure_template_organization_namespace_id, geopositioning_procedure_template_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY geopositioning_procedures_update ON geopositioning_procedures FOR UPDATE TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
-    WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
+    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY geopositioning_procedures_archived_insert ON geopositioning_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT geopositioning_procedure_template_archived);
 CREATE POLICY geopositioning_procedures_archived_update ON geopositioning_procedures AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated

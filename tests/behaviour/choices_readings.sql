@@ -68,9 +68,9 @@ UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('ca',
 SELECT pg_temp.new_template(pg_temp.u('ca', 20), 'survey');
 SELECT pg_temp.new_step(pg_temp.u('ea', 1), pg_temp.u('ca', 20), pg_temp.u('ca', 1), 'measure water', 0);
 INSERT INTO procedure_template_step_parameters (step_namespace_id, step_id, parameter_namespace_id, parameter_id, parent_template_namespace_id,
-    parent_template_id, child_template_namespace_id, child_template_id, value_kind_id, organization_namespace_id, organization_id, number_value)
+    parent_template_id, child_template_namespace_id, child_template_id, child_template_organization_namespace_id, child_template_organization_id, value_kind_id, organization_namespace_id, organization_id, number_value)
   VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('ea', 1), '30000000-0000-7000-8000-000000000001', pg_temp.u('7a', 2),
-    '30000000-0000-7000-8000-000000000001', pg_temp.u('ca', 20), '30000000-0000-7000-8000-000000000001', pg_temp.u('ca', 1), 'number',
+    '30000000-0000-7000-8000-000000000001', pg_temp.u('ca', 20), '30000000-0000-7000-8000-000000000001', pg_temp.u('ca', 1), '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', 'number',
     '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', 20);
 UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('ca', 20);
 SET CONSTRAINTS ALL IMMEDIATE;

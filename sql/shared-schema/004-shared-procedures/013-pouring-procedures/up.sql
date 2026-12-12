@@ -31,7 +31,11 @@ CREATE TABLE pouring_procedure_templates (
     source_sample_model_namespace_id UUID NOT NULL,
     -- Admissible model for the source sample.
     source_sample_model_id UUID NOT NULL,
-    FOREIGN KEY (source_sample_model_namespace_id, source_sample_model_id) REFERENCES sample_models (namespace_id, id),
+    -- Namespace of `source_sample_model_organization_id`.
+    source_sample_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `source_sample_model_id`.
+    source_sample_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (source_sample_model_namespace_id, source_sample_model_id, source_sample_model_organization_namespace_id, source_sample_model_organization_id) REFERENCES sample_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the source sample.
     source_sample_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
     -- Namespace of `measured_with_slot_id`.
@@ -42,7 +46,11 @@ CREATE TABLE pouring_procedure_templates (
     measured_with_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `measured_with` slot.
     measured_with_model_id UUID NOT NULL,
-    FOREIGN KEY (measured_with_model_namespace_id, measured_with_model_id) REFERENCES volume_measuring_device_models (namespace_id, id),
+    -- Namespace of `measured_with_model_organization_id`.
+    measured_with_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `measured_with_model_id`.
+    measured_with_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (measured_with_model_namespace_id, measured_with_model_id, measured_with_model_organization_namespace_id, measured_with_model_organization_id) REFERENCES volume_measuring_device_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `measured_with` slot.
     measured_with_slot_role_id TEXT GENERATED ALWAYS AS ('instrument') STORED NOT NULL,
     -- Namespace of `poured_from_slot_id`.
@@ -53,7 +61,11 @@ CREATE TABLE pouring_procedure_templates (
     poured_from_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `poured_from` slot.
     poured_from_model_id UUID NOT NULL,
-    FOREIGN KEY (poured_from_model_namespace_id, poured_from_model_id) REFERENCES volumetric_container_models (namespace_id, id),
+    -- Namespace of `poured_from_model_organization_id`.
+    poured_from_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `poured_from_model_id`.
+    poured_from_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (poured_from_model_namespace_id, poured_from_model_id, poured_from_model_organization_namespace_id, poured_from_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `poured_from` slot.
     poured_from_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
     -- Namespace of `poured_into_slot_id`.
@@ -64,7 +76,11 @@ CREATE TABLE pouring_procedure_templates (
     poured_into_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `poured_into` slot.
     poured_into_model_id UUID NOT NULL,
-    FOREIGN KEY (poured_into_model_namespace_id, poured_into_model_id) REFERENCES volumetric_container_models (namespace_id, id),
+    -- Namespace of `poured_into_model_organization_id`.
+    poured_into_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `poured_into_model_id`.
+    poured_into_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (poured_into_model_namespace_id, poured_into_model_id, poured_into_model_organization_namespace_id, poured_into_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `poured_into` slot.
     poured_into_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
     -- Namespace of `poured_sample_slot_id`.
@@ -75,7 +91,11 @@ CREATE TABLE pouring_procedure_templates (
     poured_sample_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `poured_sample` sample.
     poured_sample_model_id UUID NOT NULL,
-    FOREIGN KEY (poured_sample_model_namespace_id, poured_sample_model_id) REFERENCES sample_models (namespace_id, id),
+    -- Namespace of `poured_sample_model_organization_id`.
+    poured_sample_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `poured_sample_model_id`.
+    poured_sample_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (poured_sample_model_namespace_id, poured_sample_model_id, poured_sample_model_organization_namespace_id, poured_sample_model_organization_id) REFERENCES sample_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `poured_sample` slot.
     poured_sample_slot_role_id TEXT GENERATED ALWAYS AS ('produced') STORED NOT NULL,
     -- Volume in liters.
@@ -108,12 +128,13 @@ CREATE TABLE pouring_procedure_templates (
     poured_sample_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `source_sample_model_id`.
     source_sample_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (measured_with_model_namespace_id, measured_with_model_id, measured_with_model_archived) REFERENCES volume_measuring_device_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (poured_from_model_namespace_id, poured_from_model_id, poured_from_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (poured_into_model_namespace_id, poured_into_model_id, poured_into_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (poured_sample_model_namespace_id, poured_sample_model_id, poured_sample_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (source_sample_model_namespace_id, source_sample_model_id, source_sample_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
+    FOREIGN KEY (measured_with_model_namespace_id, measured_with_model_id, measured_with_model_archived, measured_with_model_organization_namespace_id, measured_with_model_organization_id) REFERENCES volume_measuring_device_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (poured_from_model_namespace_id, poured_from_model_id, poured_from_model_archived, poured_from_model_organization_namespace_id, poured_from_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (poured_into_model_namespace_id, poured_into_model_id, poured_into_model_archived, poured_into_model_organization_namespace_id, poured_into_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (poured_sample_model_namespace_id, poured_sample_model_id, poured_sample_model_archived, poured_sample_model_organization_namespace_id, poured_sample_model_organization_id) REFERENCES sample_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (source_sample_model_namespace_id, source_sample_model_id, source_sample_model_archived, source_sample_model_organization_namespace_id, source_sample_model_organization_id) REFERENCES sample_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `measured_with_model_id` and the foreign key check from `volume_measuring_device_models`.
@@ -188,12 +209,22 @@ GRANT SELECT, INSERT, UPDATE (volume_l, volume_l_tolerance_percentage) ON pourin
 ALTER TABLE pouring_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pouring_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY pouring_procedure_templates_select ON pouring_procedure_templates FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY pouring_procedure_templates_insert ON pouring_procedure_templates FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (measured_with_model_namespace_id, measured_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (poured_from_model_namespace_id, poured_from_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (poured_into_model_namespace_id, poured_into_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (poured_sample_model_namespace_id, poured_sample_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (source_sample_model_namespace_id, source_sample_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))) AND ((measured_with_model_organization_namespace_id, measured_with_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (measured_with_model_namespace_id, measured_with_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))) AND ((poured_from_model_organization_namespace_id, poured_from_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (poured_from_model_namespace_id, poured_from_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))) AND ((poured_into_model_organization_namespace_id, poured_into_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (poured_into_model_namespace_id, poured_into_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))) AND ((poured_sample_model_organization_namespace_id, poured_sample_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (poured_sample_model_namespace_id, poured_sample_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))) AND ((source_sample_model_organization_namespace_id, source_sample_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (source_sample_model_namespace_id, source_sample_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY pouring_procedure_templates_update ON pouring_procedure_templates FOR UPDATE TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (poured_into_model_namespace_id, poured_into_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)))
-    WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))) AND ((poured_into_model_organization_namespace_id, poured_into_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (poured_into_model_namespace_id, poured_into_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))))
+    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY pouring_procedure_templates_archived_insert ON pouring_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT measured_with_model_archived AND NOT poured_from_model_archived AND NOT poured_into_model_archived AND NOT poured_sample_model_archived AND NOT source_sample_model_archived);
 CREATE POLICY pouring_procedure_templates_archived_update ON pouring_procedure_templates AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
@@ -222,7 +253,11 @@ CREATE TABLE pouring_procedures (
     pouring_procedure_template_namespace_id UUID NOT NULL,
     -- Typed template executed by this procedure.
     pouring_procedure_template_id UUID NOT NULL,
-    FOREIGN KEY (pouring_procedure_template_namespace_id, pouring_procedure_template_id) REFERENCES pouring_procedure_templates (namespace_id, id),
+    -- Namespace of `pouring_procedure_template_organization_id`.
+    pouring_procedure_template_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `pouring_procedure_template_id`.
+    pouring_procedure_template_organization_id UUID NOT NULL,
+    FOREIGN KEY (pouring_procedure_template_namespace_id, pouring_procedure_template_id, pouring_procedure_template_organization_namespace_id, pouring_procedure_template_organization_id) REFERENCES pouring_procedure_templates (namespace_id, id, organization_namespace_id, organization_id),
     -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
     -- Measured volume l.
@@ -235,7 +270,7 @@ CREATE TABLE pouring_procedures (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `pouring_procedure_template_id`.
     pouring_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (pouring_procedure_template_namespace_id, pouring_procedure_template_id, pouring_procedure_template_archived) REFERENCES pouring_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (pouring_procedure_template_namespace_id, pouring_procedure_template_id, pouring_procedure_template_archived, pouring_procedure_template_organization_namespace_id, pouring_procedure_template_organization_id) REFERENCES pouring_procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `pouring_procedure_template_id` and the foreign key check from `pouring_procedure_templates`.
@@ -327,13 +362,16 @@ REVOKE EXECUTE ON FUNCTION initialize_pouring_procedures_status() FROM PUBLIC;
 CREATE TRIGGER pouring_procedures_status_initialize BEFORE INSERT ON pouring_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_pouring_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, pouring_procedure_template_namespace_id, pouring_procedure_template_id, volume_l, archived, pouring_procedure_template_archived), UPDATE (volume_l) ON pouring_procedures TO authenticated, bot_installation, delegated;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, pouring_procedure_template_namespace_id, pouring_procedure_template_id, pouring_procedure_template_organization_namespace_id, pouring_procedure_template_organization_id, volume_l, archived, pouring_procedure_template_archived), UPDATE (volume_l) ON pouring_procedures TO authenticated, bot_installation, delegated;
 ALTER TABLE pouring_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pouring_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY pouring_procedures_select ON pouring_procedures FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY pouring_procedures_insert ON pouring_procedures FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (pouring_procedure_template_namespace_id, pouring_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))) AND ((pouring_procedure_template_organization_namespace_id, pouring_procedure_template_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (pouring_procedure_template_namespace_id, pouring_procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY pouring_procedures_archived_insert ON pouring_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT pouring_procedure_template_archived);
 CREATE POLICY pouring_procedures_blocked_select ON pouring_procedures AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -357,8 +395,10 @@ CREATE TRIGGER pouring_procedures_audit AFTER INSERT OR DELETE ON pouring_proced
 CREATE TRIGGER pouring_procedures_update_audit AFTER UPDATE ON pouring_procedures
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 CREATE POLICY pouring_procedures_update ON pouring_procedures FOR UPDATE TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
-    WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
+    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY pouring_procedures_archived_update ON pouring_procedures AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
 

@@ -17,7 +17,9 @@ Containers, commercial products, samples, devices, supplies, photographs and mar
 
 Every table grants `SELECT`, `INSERT` and `DELETE` to `app`, with column-level `UPDATE` only for mutable non-key fields. Enable and force row-level security on each table.
 
-Use permissive `<table>_select`, `<table>_insert`, `<table>_update` and `<table>_delete` policies with `id IN (SELECT * FROM authz.resources_with('<role>'::authz.role))`. The roles are `reader`, `writer`, `writer` and `admin`, respectively, and the update policy exists only when an update grant exists.
+Use permissive `<table>_select`, `<table>_insert`, `<table>_update` and `<table>_delete` policies with `(organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('<role>'::authz.role)) OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('<role>'::authz.role, TRUE))`. The roles are `reader`, `writer`, `writer` and `admin`, respectively, and the update policy exists only when an update grant exists.
+
+A reference to a row that another organization may own holds that organization in `<reference>_organization_namespace_id` and `<reference>_organization_id`, and every key to the named row carries the pair. The insert and update policies apply the same test to the pair and to the reference with the role `reader`. A commercial lot names its commercial model as `parent_model`, so its pair is `parent_model_organization_namespace_id` and `parent_model_organization_id`.
 
 Add restrictive `<table>_archived_insert`, `<table>_archived_update` and `<table>_archived_delete` policies using `NOT archived` and `NOT <reference>_archived` for granted writes. Each reference copy defaults to `FALSE` and keys `(<reference>_id, <reference>_archived)` to `<table> (id, archived)` with `ON UPDATE CASCADE`, backed by `UNIQUE (id, archived)` on the target. Mutable references reset their copy to `FALSE` before updates.
 
@@ -41,7 +43,7 @@ Put one short meaning-focused comment above each table and column for generated 
 Use PK-extension identities, organization/resource foreign keys, client-generated identifiers and unit-suffixed DOUBLE PRECISION quantities.
 Register every table in table_names.
 Grant only mutable columns for updates and enable and force RLS on every table.
-Add reader/writer/admin policies through authz.resources_with, restrictive archived write policies, and a restrictive organization-blocked policy for all commands.
+Add reader/writer/admin policies through authz.organization_kinds_with and authz.residual_read_resources, the organization pair of every reference to a row another organization may own, restrictive archived write policies, and a restrictive organization-blocked policy for all commands.
 Keep identity-defining model references immutable and retain composite model consistency foreign keys.
 No trigger may write another table.
 Add behavior coverage and report changed files, schema decisions and checks actually run.

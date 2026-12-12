@@ -68,13 +68,7 @@ impl Schema {
     #[must_use]
     pub fn findings(&self) -> Vec<Error<ParserDB>> {
         let mut deployment = connetto_schema_lint::deployment(&self.cluster)
-            .with_clock_tolerance(Duration::from_secs(5 * 60))
-            .with_set_within("authz.resources_with('admin')", "authz.resources_with('writer')")
-            .expect("a set expression")
-            .with_set_within("authz.resources_with('writer')", "authz.resources_with('reader')")
-            .expect("a set expression")
-            .with_set_within("authz.resources_with('reader')", "public.readable_templates()")
-            .expect("a set expression");
+            .with_clock_tolerance(Duration::from_secs(5 * 60));
         let shared = SHARED
             .iter()
             .map(|(table, _reason)| named(&self.database, table).expect("a shared APS table"))

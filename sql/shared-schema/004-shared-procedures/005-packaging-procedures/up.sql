@@ -28,7 +28,11 @@ CREATE TABLE packaging_procedure_templates (
     packaged_with_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `packaged_with` slot.
     packaged_with_model_id UUID NOT NULL,
-    FOREIGN KEY (packaged_with_model_namespace_id, packaged_with_model_id) REFERENCES packaging_models (namespace_id, id),
+    -- Namespace of `packaged_with_model_organization_id`.
+    packaged_with_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `packaged_with_model_id`.
+    packaged_with_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (packaged_with_model_namespace_id, packaged_with_model_id, packaged_with_model_organization_namespace_id, packaged_with_model_organization_id) REFERENCES packaging_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `packaged_with` slot.
     packaged_with_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
     -- Namespace of `sample_slot_id`.
@@ -39,7 +43,11 @@ CREATE TABLE packaging_procedure_templates (
     sample_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `sample` slot.
     sample_model_id UUID NOT NULL,
-    FOREIGN KEY (sample_model_namespace_id, sample_model_id) REFERENCES sample_models (namespace_id, id),
+    -- Namespace of `sample_model_organization_id`.
+    sample_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `sample_model_id`.
+    sample_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (sample_model_namespace_id, sample_model_id, sample_model_organization_namespace_id, sample_model_organization_id) REFERENCES sample_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `sample` slot.
     sample_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
     FOREIGN KEY (packaged_with_slot_namespace_id, packaged_with_slot_id, namespace_id, id, packaged_with_model_namespace_id, packaged_with_model_id, packaged_with_slot_role_id, organization_namespace_id, organization_id)
@@ -52,9 +60,10 @@ CREATE TABLE packaging_procedure_templates (
     packaged_with_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `sample_model_id`.
     sample_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (packaged_with_model_namespace_id, packaged_with_model_id, packaged_with_model_archived) REFERENCES packaging_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (sample_model_namespace_id, sample_model_id, sample_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
+    FOREIGN KEY (packaged_with_model_namespace_id, packaged_with_model_id, packaged_with_model_archived, packaged_with_model_organization_namespace_id, packaged_with_model_organization_id) REFERENCES packaging_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (sample_model_namespace_id, sample_model_id, sample_model_archived, sample_model_organization_namespace_id, sample_model_organization_id) REFERENCES sample_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `packaged_with_model_id` and the foreign key check from `packaging_models`.
@@ -119,9 +128,13 @@ GRANT SELECT, INSERT ON packaging_procedure_templates TO authenticated, bot_inst
 ALTER TABLE packaging_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE packaging_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY packaging_procedure_templates_select ON packaging_procedure_templates FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY packaging_procedure_templates_insert ON packaging_procedure_templates FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (packaged_with_model_namespace_id, packaged_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (sample_model_namespace_id, sample_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))) AND ((packaged_with_model_organization_namespace_id, packaged_with_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (packaged_with_model_namespace_id, packaged_with_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))) AND ((sample_model_organization_namespace_id, sample_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (sample_model_namespace_id, sample_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY packaging_procedure_templates_archived_insert ON packaging_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT packaged_with_model_archived AND NOT sample_model_archived);
 CREATE POLICY packaging_procedure_templates_blocked_select ON packaging_procedure_templates AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -145,7 +158,11 @@ CREATE TABLE packaging_procedures (
     packaging_procedure_template_namespace_id UUID NOT NULL,
     -- Typed template executed by this procedure.
     packaging_procedure_template_id UUID NOT NULL,
-    FOREIGN KEY (packaging_procedure_template_namespace_id, packaging_procedure_template_id) REFERENCES packaging_procedure_templates (namespace_id, id),
+    -- Namespace of `packaging_procedure_template_organization_id`.
+    packaging_procedure_template_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `packaging_procedure_template_id`.
+    packaging_procedure_template_organization_id UUID NOT NULL,
+    FOREIGN KEY (packaging_procedure_template_namespace_id, packaging_procedure_template_id, packaging_procedure_template_organization_namespace_id, packaging_procedure_template_organization_id) REFERENCES packaging_procedure_templates (namespace_id, id, organization_namespace_id, organization_id),
     -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
     FOREIGN KEY (namespace_id, id, packaging_procedure_template_namespace_id, packaging_procedure_template_id, status_id, organization_namespace_id, organization_id)
@@ -155,7 +172,7 @@ CREATE TABLE packaging_procedures (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `packaging_procedure_template_id`.
     packaging_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (packaging_procedure_template_namespace_id, packaging_procedure_template_id, packaging_procedure_template_archived) REFERENCES packaging_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (packaging_procedure_template_namespace_id, packaging_procedure_template_id, packaging_procedure_template_archived, packaging_procedure_template_organization_namespace_id, packaging_procedure_template_organization_id) REFERENCES packaging_procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 -- Supports lookups by `packaging_procedure_template_id` and the foreign key check from `packaging_procedure_templates`.
@@ -248,13 +265,16 @@ REVOKE EXECUTE ON FUNCTION initialize_packaging_procedures_status() FROM PUBLIC;
 CREATE TRIGGER packaging_procedures_status_initialize BEFORE INSERT ON packaging_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_packaging_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, packaging_procedure_template_namespace_id, packaging_procedure_template_id, archived, packaging_procedure_template_archived) ON packaging_procedures TO authenticated, bot_installation, delegated;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, packaging_procedure_template_namespace_id, packaging_procedure_template_id, packaging_procedure_template_organization_namespace_id, packaging_procedure_template_organization_id, archived, packaging_procedure_template_archived) ON packaging_procedures TO authenticated, bot_installation, delegated;
 ALTER TABLE packaging_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE packaging_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY packaging_procedures_select ON packaging_procedures FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY packaging_procedures_insert ON packaging_procedures FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (packaging_procedure_template_namespace_id, packaging_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))) AND ((packaging_procedure_template_organization_namespace_id, packaging_procedure_template_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (packaging_procedure_template_namespace_id, packaging_procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY packaging_procedures_archived_insert ON packaging_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT packaging_procedure_template_archived);
 CREATE POLICY packaging_procedures_blocked_select ON packaging_procedures AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated

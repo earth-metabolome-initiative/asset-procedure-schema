@@ -12,7 +12,7 @@ declare_rule!(
     "Typed procedures copy their template and status under a deferred key and use `guard_procedure_subtype`.",
     "typed_procedure_subtype",
     "CREATE TABLE procedures (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id)); CREATE TABLE typed (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedures(namespace_id, id));",
-    "CREATE FUNCTION guard_procedure_subtype() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$; CREATE TABLE procedure_templates (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id)); CREATE TABLE typed_templates (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates(namespace_id, id)); CREATE TABLE procedures (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id), organization_namespace_id INT, organization_id INT, procedure_template_namespace_id INT, procedure_template_id INT, status_id TEXT, UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id)); CREATE TABLE typed (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedures(namespace_id, id), organization_namespace_id INT, organization_id INT, template_namespace_id INT, template_id INT, FOREIGN KEY (template_namespace_id, template_id) REFERENCES typed_templates(namespace_id, id), status_id TEXT, FOREIGN KEY (namespace_id, id, template_namespace_id, template_id, status_id, organization_namespace_id, organization_id) REFERENCES procedures(namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED); CREATE TRIGGER guard BEFORE INSERT OR UPDATE OR DELETE ON typed FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();"
+    "CREATE FUNCTION guard_procedure_subtype() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$; CREATE TABLE procedure_templates (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id)); CREATE TABLE typed_templates (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates(namespace_id, id), organization_namespace_id INT, organization_id INT, UNIQUE (namespace_id, id, organization_namespace_id, organization_id)); CREATE TABLE procedures (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id), organization_namespace_id INT, organization_id INT, procedure_template_namespace_id INT, procedure_template_id INT, status_id TEXT, UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id)); CREATE TABLE typed (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedures(namespace_id, id), organization_namespace_id INT, organization_id INT, template_namespace_id INT, template_id INT, template_organization_namespace_id INT, template_organization_id INT, FOREIGN KEY (template_namespace_id, template_id, template_organization_namespace_id, template_organization_id) REFERENCES typed_templates(namespace_id, id, organization_namespace_id, organization_id), status_id TEXT, FOREIGN KEY (namespace_id, id, template_namespace_id, template_id, status_id, organization_namespace_id, organization_id) REFERENCES procedures(namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED); CREATE TRIGGER guard BEFORE INSERT OR UPDATE OR DELETE ON typed FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();"
 );
 
 impl<DB: DatabaseLike> TableRule for TypedTemplateSubtype<DB> {
@@ -125,12 +125,12 @@ impl<DB: DatabaseLike> TableRule for TypedProcedureSubtype<DB> {
             let Some(template_column) = columns.next() else {
                 continue;
             };
-            if columns.next().is_some()
-                || !template_key
-                    .referenced_columns(database)?
-                    .map(ColumnLike::column_name)
-                    .eq(["namespace_id", "id"])
-            {
+            if !template_key.referenced_columns(database)?.map(ColumnLike::column_name).eq([
+                "namespace_id",
+                "id",
+                "organization_namespace_id",
+                "organization_id",
+            ]) {
                 continue;
             }
             typed_template = true;
@@ -169,7 +169,7 @@ impl<DB: DatabaseLike> TableRule for TypedProcedureSubtype<DB> {
             reporter.table(
                 table,
                 "Typed procedure requires a typed template foreign key.".into(),
-                "Reference the typed template primary key (namespace_id, id).".into(),
+                "Reference the typed template key (namespace_id, id, organization_namespace_id, organization_id).".into(),
             )?;
         } else if !status_copy {
             reporter.table(table, "Typed procedure requires a deferred status-copy foreign key.".into(), "Reference procedures (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED, with a trigger copying status updates.".into())?;
