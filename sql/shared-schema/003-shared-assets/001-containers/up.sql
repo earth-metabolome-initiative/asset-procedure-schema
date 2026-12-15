@@ -62,7 +62,7 @@ END;
 $$;
 ALTER FUNCTION require_container_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_container_models_row() FROM PUBLIC;
-REVOKE ALL ON container_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON container_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON container_models TO aps_writer;
 -- Requires the `container_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER container_models_row AFTER INSERT ON asset_models
@@ -204,7 +204,7 @@ END;
 $$;
 ALTER FUNCTION require_weighed_container_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_weighed_container_models_row() FROM PUBLIC;
-REVOKE ALL ON weighed_container_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON weighed_container_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON weighed_container_models TO aps_writer;
 -- Requires the `weighed_container_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER weighed_container_models_row AFTER INSERT ON asset_models
@@ -273,7 +273,7 @@ END;
 $$;
 ALTER FUNCTION require_volumetric_container_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_volumetric_container_models_row() FROM PUBLIC;
-REVOKE ALL ON volumetric_container_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON volumetric_container_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON volumetric_container_models TO aps_writer;
 -- Requires the `volumetric_container_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER volumetric_container_models_row AFTER INSERT ON asset_models
@@ -328,7 +328,7 @@ END;
 $$;
 ALTER FUNCTION require_weighed_volumetric_container_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_weighed_volumetric_container_models_row() FROM PUBLIC;
-REVOKE ALL ON weighed_volumetric_container_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON weighed_volumetric_container_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON weighed_volumetric_container_models TO aps_writer;
 -- Requires the `weighed_volumetric_container_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER weighed_volumetric_container_models_row AFTER INSERT ON asset_models
@@ -399,7 +399,7 @@ END;
 $$;
 ALTER FUNCTION require_containers_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_containers_row() FROM PUBLIC;
-REVOKE ALL ON containers FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON containers FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON containers TO aps_writer;
 -- Requires the `containers` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER containers_row AFTER INSERT ON assets
@@ -470,7 +470,7 @@ END;
 $$;
 ALTER FUNCTION require_volumetric_containers_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_volumetric_containers_row() FROM PUBLIC;
-REVOKE ALL ON volumetric_containers FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON volumetric_containers FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON volumetric_containers TO aps_writer;
 -- Requires the `volumetric_containers` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER volumetric_containers_row AFTER INSERT ON assets
@@ -526,7 +526,7 @@ END;
 $$;
 ALTER FUNCTION require_container_sealer_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_container_sealer_models_row() FROM PUBLIC;
-REVOKE ALL ON container_sealer_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON container_sealer_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON container_sealer_models TO aps_writer;
 -- Requires the `container_sealer_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER container_sealer_models_row AFTER INSERT ON asset_models
@@ -553,7 +553,7 @@ CREATE POLICY container_models_blocked_select ON container_models AS RESTRICTIVE
 CREATE POLICY container_models_blocked_insert ON container_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-REVOKE ALL ON container_compatibility_rules FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON container_compatibility_rules FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, container_model_namespace_id, container_model_id, contained_asset_model_namespace_id, contained_asset_model_id, contained_asset_model_organization_namespace_id, contained_asset_model_organization_id, quantity), UPDATE (quantity)
     ON container_compatibility_rules TO authenticated, bot_installation, delegated;
 ALTER TABLE container_compatibility_rules ENABLE ROW LEVEL SECURITY;

@@ -518,128 +518,9 @@ CREATE INDEX ON procedure_template_step_parameters (parameter_namespace_id, para
 CREATE INDEX ON procedure_template_step_parameters (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, organization_namespace_id, organization_id);
 INSERT INTO table_names (id) VALUES ('procedure_template_step_parameters');
 
--- A named reading of a source step used by a deciding step's expressions.
-CREATE TABLE procedure_template_decision_variables (
-    -- Namespace this row's identifier lives in.
-    namespace_id UUID NOT NULL,
-    -- Identifier of the variable.
-    id UUID NOT NULL,
-    PRIMARY KEY (namespace_id, id),
-    -- Namespace of `organization_id`.
-    organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the parent template.
-    organization_id UUID NOT NULL,
-    -- Namespace of `step_id`.
-    step_namespace_id UUID NOT NULL,
-    -- Step whose decisions read the variable.
-    step_id UUID NOT NULL,
-    -- Namespace of `parent_template_id`.
-    parent_template_namespace_id UUID NOT NULL,
-    -- Template both steps belong to.
-    parent_template_id UUID NOT NULL,
-    FOREIGN KEY (parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id) REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
-    -- Name the expressions use, unique within the step.
-    name TEXT NOT NULL CHECK ((name ~ '^[a-z_][a-z0-9_]*$') AND length(name) <= 63),
-    -- Kind of the source value.
-    value_kind_id TEXT NOT NULL REFERENCES parameter_value_kinds (id),
-    -- Namespace of `source_step_id`.
-    source_step_namespace_id UUID NOT NULL,
-    -- Step whose run records the value.
-    source_step_id UUID NOT NULL,
-    -- Namespace of `source_template_id`.
-    source_template_namespace_id UUID NOT NULL,
-    -- Alternative of the source step supplying the reading.
-    source_template_id UUID NOT NULL,
-    -- Namespace of `source_template_organization_id`.
-    source_template_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `source_template_id`.
-    source_template_organization_id UUID NOT NULL,
-    -- Namespace of `parameter_id`.
-    parameter_namespace_id UUID,
-    -- Parameter whose recorded value the variable reads.
-    parameter_id UUID,
-    -- Column of the source alternative's run.
-    reading_column_name TEXT CHECK ((reading_column_name ~ '^[a-z_][a-z0-9_]*$') AND length(reading_column_name) <= 63),
-    -- Namespace of `source_slot_id`.
-    source_slot_namespace_id UUID,
-    -- Slot whose bound asset supplies the property.
-    source_slot_id UUID,
-    -- Column of the bound asset.
-    asset_column_name TEXT CHECK ((asset_column_name ~ '^[a-z_][a-z0-9_]*$') AND length(asset_column_name) <= 63),
-    CHECK ((parameter_namespace_id IS NULL) = (parameter_id IS NULL)),
-    CHECK ((source_slot_namespace_id IS NULL) = (source_slot_id IS NULL)),
-    CHECK ((source_slot_id IS NULL) = (asset_column_name IS NULL)),
-    CHECK ((parameter_id IS NOT NULL AND reading_column_name IS NULL AND asset_column_name IS NULL)
-        OR (parameter_id IS NULL AND reading_column_name IS NOT NULL AND asset_column_name IS NULL)
-        OR (parameter_id IS NULL AND reading_column_name IS NULL AND asset_column_name IS NOT NULL)),
-    FOREIGN KEY (source_slot_namespace_id, source_slot_id, source_template_namespace_id, source_template_id, source_template_organization_namespace_id, source_template_organization_id)
-        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (source_step_namespace_id, source_step_id, parent_template_namespace_id, parent_template_id, source_slot_namespace_id, source_slot_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_slot_bindings (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_slot_namespace_id, child_slot_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
-    UNIQUE (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, name, organization_namespace_id, organization_id),
-    UNIQUE (namespace_id, id, step_namespace_id, step_id, value_kind_id),
-    FOREIGN KEY (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_template_steps (namespace_id, id, parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (source_step_namespace_id, source_step_id, parent_template_namespace_id, parent_template_id, source_template_namespace_id, source_template_id, organization_namespace_id, organization_id, source_template_organization_namespace_id, source_template_organization_id)
-        REFERENCES procedure_template_step_alternatives (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, organization_namespace_id, organization_id, child_template_organization_namespace_id, child_template_organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (parameter_namespace_id, parameter_id, source_template_namespace_id, source_template_id, value_kind_id, source_template_organization_namespace_id, source_template_organization_id)
-        REFERENCES procedure_template_parameters (namespace_id, id, procedure_template_namespace_id, procedure_template_id, value_kind_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
-    -- Archive state inherited from this resource.
-    archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (parent_template_namespace_id, parent_template_id, archived, organization_namespace_id, organization_id) REFERENCES procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
-);
--- Supports lookups by `step_id`, `parent_template_id` and `organization_id`, and the foreign key check from `procedure_template_steps`.
-CREATE INDEX ON procedure_template_decision_variables (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id);
--- Supports lookups by `source_step_id`, `parent_template_id`, `source_template_id` and `organization_id`, and the foreign key check from `procedure_template_step_alternatives`.
-CREATE INDEX ON procedure_template_decision_variables (source_step_namespace_id, source_step_id, parent_template_namespace_id, parent_template_id, source_template_namespace_id, source_template_id, organization_namespace_id, organization_id);
--- Supports lookups by `parameter_id`, `source_template_id` and `value_kind_id`, and the foreign key check from `procedure_template_parameters`.
-CREATE INDEX ON procedure_template_decision_variables (parameter_namespace_id, parameter_id, source_template_namespace_id, source_template_id, value_kind_id);
--- Supports lookups by `source_slot_id`, `source_template_id` and `organization_id`, and the foreign key check from `procedure_template_slots`.
-CREATE INDEX ON procedure_template_decision_variables (source_slot_namespace_id, source_slot_id, source_template_namespace_id, source_template_id, organization_namespace_id, organization_id);
--- Supports lookups by `source_step_id`, `parent_template_id` and `source_slot_id`, and the foreign key check from `procedure_template_slot_bindings`.
-CREATE INDEX ON procedure_template_decision_variables (source_step_namespace_id, source_step_id, parent_template_namespace_id, parent_template_id, source_slot_namespace_id, source_slot_id, organization_namespace_id, organization_id);
--- Supports lookups by `organization_id` and `parent_template_id`, and the foreign key check from `resources`.
-CREATE INDEX ON procedure_template_decision_variables (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id);
--- Supports lookups by `parent_template_id` and the cascade from `procedure_templates`.
-CREATE INDEX ON procedure_template_decision_variables (parent_template_namespace_id, parent_template_id);
--- Supports lookups by `value_kind_id` and the foreign key check from `parameter_value_kinds`.
-CREATE INDEX ON procedure_template_decision_variables (value_kind_id);
-INSERT INTO table_names (id) VALUES ('procedure_template_decision_variables');
-
--- Resolves a reading column on the instance table or one of its ancestors.
-CREATE FUNCTION decision_reading_column(model_table public.table_kind, column_name TEXT, completed_reading BOOLEAN)
-RETURNS TABLE (table_name TEXT, value_kind_id TEXT, required BOOLEAN)
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT path.ancestor_table_name_id::text,
-        CASE attribute.atttypid
-            WHEN 'int2'::regtype THEN 'number' WHEN 'int4'::regtype THEN 'number' WHEN 'int8'::regtype THEN 'number'
-            WHEN 'float4'::regtype THEN 'number' WHEN 'float8'::regtype THEN 'number' WHEN 'numeric'::regtype THEN 'number'
-            WHEN 'text'::regtype THEN 'text' WHEN 'varchar'::regtype THEN 'text' WHEN 'bpchar'::regtype THEN 'text'
-            WHEN 'bool'::regtype THEN 'boolean'
-        END,
-        attribute.attnotnull OR (completed_reading AND EXISTS (
-            SELECT 1 FROM pg_catalog.pg_constraint required_value
-            WHERE required_value.conrelid = attribute.attrelid AND required_value.contype = 'c' AND required_value.convalidated
-              AND pg_catalog.pg_get_expr(required_value.conbin, required_value.conrelid)
-                = format('((status_id <> ''completed''::text) OR (%I IS NOT NULL))', column_name)))
-    FROM public.table_name_ancestors path
-    JOIN pg_catalog.pg_namespace schema ON schema.nspname = 'public'
-    JOIN pg_catalog.pg_class relation ON relation.relnamespace = schema.oid AND relation.relname = path.ancestor_table_name_id::text
-    JOIN pg_catalog.pg_attribute attribute ON attribute.attrelid = relation.oid AND attribute.attname = column_name
-        AND attribute.attnum > 0 AND NOT attribute.attisdropped
-    WHERE path.descendant_table_name_id = public.instance_table_name(model_table)
-    ORDER BY (SELECT count(*) FROM public.table_name_ancestors ancestors WHERE ancestors.descendant_table_name_id = path.ancestor_table_name_id) DESC,
-        path.ancestor_table_name_id
-    LIMIT 1
-$$;
-ALTER FUNCTION decision_reading_column(public.table_kind, TEXT, BOOLEAN) OWNER TO aps_writer;
-REVOKE EXECUTE ON FUNCTION decision_reading_column(public.table_kind, TEXT, BOOLEAN) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION decision_reading_column(public.table_kind, TEXT, BOOLEAN) TO authenticated, bot_installation, delegated;
-
 -- Requires a template to record something (slots, steps, parameters or the
--- value its typed table holds), executable steps, complete and ordered slot
--- effects, and decisions reading required values of steps that precede them,
--- before publication.
+-- value its typed table holds), executable steps, and complete and ordered
+-- slot effects before publication.
 CREATE FUNCTION require_publishable_procedure_template(template_namespace_id UUID, template_id UUID) RETURNS VOID
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -771,66 +652,6 @@ BEGIN
             USING ERRCODE = 'check_violation';
     END IF;
     IF EXISTS (
-        SELECT 1 FROM public.procedure_template_decision_variables variable
-        JOIN public.procedure_template_parameters parameter ON (parameter.namespace_id, parameter.id) = (variable.parameter_namespace_id, variable.parameter_id)
-        WHERE (variable.parent_template_namespace_id, variable.parent_template_id) = (template_namespace_id, template_id) AND NOT parameter.required
-    ) THEN
-        RAISE EXCEPTION 'procedure template % has a decision variable whose reading is not required', template_id
-            USING ERRCODE = 'check_violation';
-    END IF;
-    IF EXISTS (
-        SELECT 1 FROM public.procedure_template_decision_variables variable
-        JOIN public.procedure_templates source ON (source.namespace_id, source.id) = (variable.source_template_namespace_id, variable.source_template_id)
-        LEFT JOIN public.procedure_template_slots slot ON (slot.namespace_id, slot.id) = (variable.source_slot_namespace_id, variable.source_slot_id)
-        LEFT JOIN public.asset_models model ON (model.namespace_id, model.id) = (slot.asset_model_namespace_id, slot.asset_model_id)
-        LEFT JOIN LATERAL public.decision_reading_column(
-            CASE WHEN variable.reading_column_name IS NOT NULL THEN source.table_name_id ELSE model.table_name_id END,
-            coalesce(variable.reading_column_name, variable.asset_column_name), variable.reading_column_name IS NOT NULL) reading ON TRUE
-        WHERE (variable.parent_template_namespace_id, variable.parent_template_id) = (template_namespace_id, template_id)
-          AND variable.parameter_id IS NULL
-          AND (reading.value_kind_id IS DISTINCT FROM variable.value_kind_id OR reading.required IS DISTINCT FROM TRUE
-            OR (variable.source_slot_id IS NOT NULL AND slot.minimum_count = 0))
-    ) THEN
-        RAISE EXCEPTION 'procedure template % has a decision column that is absent, optional or of another value kind', template_id
-            USING ERRCODE = 'check_violation';
-    END IF;
-    IF EXISTS (
-        SELECT 1 FROM public.procedure_template_decision_variables variable
-        JOIN public.procedure_template_slots slot ON (slot.namespace_id, slot.id) = (variable.source_slot_namespace_id, variable.source_slot_id)
-        JOIN public.procedure_template_slot_bindings binding ON (binding.step_namespace_id, binding.step_id, binding.parent_template_namespace_id, binding.parent_template_id, binding.child_slot_namespace_id, binding.child_slot_id, binding.organization_namespace_id, binding.organization_id)
-            = (variable.source_step_namespace_id, variable.source_step_id, variable.parent_template_namespace_id, variable.parent_template_id, variable.source_slot_namespace_id, variable.source_slot_id, variable.organization_namespace_id, variable.organization_id)
-        JOIN public.procedure_template_steps deciding ON (deciding.namespace_id, deciding.id) = (variable.step_namespace_id, variable.step_id)
-        WHERE (variable.parent_template_namespace_id, variable.parent_template_id) = (template_namespace_id, template_id)
-          AND variable.source_slot_id IS NOT NULL
-          AND slot.maximum_count IS DISTINCT FROM 1
-          AND (binding.parent_slot_namespace_id, binding.parent_slot_id) IS DISTINCT FROM (deciding.flow_slot_namespace_id, deciding.flow_slot_id)
-    ) THEN
-        RAISE EXCEPTION 'procedure template % has a decision property without a single asset or the deciding flow binding', template_id
-            USING ERRCODE = 'check_violation';
-    END IF;
-    IF EXISTS (
-        WITH RECURSIVE paths (predecessor_step_namespace_id, predecessor_step_id, successor_step_namespace_id, successor_step_id) AS (
-            SELECT edge.predecessor_step_namespace_id, edge.predecessor_step_id, edge.successor_step_namespace_id, edge.successor_step_id
-            FROM public.procedure_template_step_edges edge WHERE (edge.parent_template_namespace_id, edge.parent_template_id) = (template_namespace_id, template_id)
-            UNION
-            SELECT path.predecessor_step_namespace_id, path.predecessor_step_id, edge.successor_step_namespace_id, edge.successor_step_id
-            FROM paths path
-            JOIN public.procedure_template_step_edges edge ON (edge.predecessor_step_namespace_id, edge.predecessor_step_id) = (path.successor_step_namespace_id, path.successor_step_id)
-            WHERE (edge.parent_template_namespace_id, edge.parent_template_id) = (template_namespace_id, template_id)
-        )
-        SELECT 1 FROM public.procedure_template_decision_variables variable
-        JOIN public.procedure_template_steps deciding ON (deciding.namespace_id, deciding.id) = (variable.step_namespace_id, variable.step_id)
-        WHERE (variable.parent_template_namespace_id, variable.parent_template_id) = (template_namespace_id, template_id)
-          AND NOT ((variable.source_step_namespace_id, variable.source_step_id) = (deciding.namespace_id, deciding.id) AND deciding.repeated)
-          AND NOT EXISTS (
-              SELECT 1 FROM paths path
-              WHERE (path.predecessor_step_namespace_id, path.predecessor_step_id) = (variable.source_step_namespace_id, variable.source_step_id)
-                AND (path.successor_step_namespace_id, path.successor_step_id) = (deciding.namespace_id, deciding.id))
-    ) THEN
-        RAISE EXCEPTION 'procedure template % has a decision variable read from a step that does not precede the decision', template_id
-            USING ERRCODE = 'check_violation';
-    END IF;
-    IF EXISTS (
         WITH RECURSIVE paths (predecessor_step_namespace_id, predecessor_step_id, successor_step_namespace_id, successor_step_id) AS (
             SELECT edge.predecessor_step_namespace_id, edge.predecessor_step_id, edge.successor_step_namespace_id, edge.successor_step_id
             FROM public.procedure_template_step_edges edge WHERE (edge.parent_template_namespace_id, edge.parent_template_id) = (template_namespace_id, template_id)
@@ -916,18 +737,17 @@ BEGIN
     PERFORM template.id FROM public.procedure_templates template WHERE (template.namespace_id, template.id) = (locked_template_namespace_id, locked_template_id) FOR NO KEY UPDATE;
 END;
 $$;
-REVOKE ALL ON procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT, UPDATE (id) ON procedure_templates TO aps_writer;
-REVOKE ALL ON procedure_template_slots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
-REVOKE ALL ON procedure_template_steps FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
-REVOKE ALL ON procedure_template_step_alternatives FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
-REVOKE ALL ON procedure_template_step_edges FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
-REVOKE ALL ON procedure_template_slot_bindings FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
-REVOKE ALL ON procedure_template_parameters FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
-REVOKE ALL ON procedure_template_step_parameters FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
-REVOKE ALL ON procedure_template_decision_variables FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON procedure_template_slots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
+REVOKE ALL ON procedure_template_steps FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
+REVOKE ALL ON procedure_template_step_alternatives FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
+REVOKE ALL ON procedure_template_step_edges FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
+REVOKE ALL ON procedure_template_slot_bindings FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
+REVOKE ALL ON procedure_template_parameters FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
+REVOKE ALL ON procedure_template_step_parameters FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON procedure_template_slots, procedure_template_steps, procedure_template_step_alternatives, procedure_template_step_edges, procedure_template_slot_bindings,
-    procedure_template_parameters, procedure_template_step_parameters, procedure_template_decision_variables TO aps_writer;
+    procedure_template_parameters, procedure_template_step_parameters TO aps_writer;
 ALTER FUNCTION lock_procedure_template(UUID, UUID) OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION lock_procedure_template(UUID, UUID) FROM PUBLIC;
 
@@ -1078,19 +898,6 @@ CREATE TRIGGER procedure_template_steps_guard_update AFTER UPDATE OF namespace_i
         OR OLD.decision_overridable IS DISTINCT FROM NEW.decision_overridable
         OR OLD.waits_for_batch IS DISTINCT FROM NEW.waits_for_batch
         OR OLD.blocking IS DISTINCT FROM NEW.blocking) EXECUTE FUNCTION guard_procedure_template_step_relation();
--- Rejects a decision variable added to or removed from a published template.
-CREATE TRIGGER procedure_template_decision_variables_guard AFTER INSERT OR DELETE ON procedure_template_decision_variables
-    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_step_relation();
--- Rejects a changed decision variable of a published template.
-CREATE TRIGGER procedure_template_decision_variables_guard_update AFTER UPDATE OF namespace_id, id, step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, name, value_kind_id, source_step_namespace_id, source_step_id, source_template_namespace_id, source_template_id, parameter_namespace_id, parameter_id ON procedure_template_decision_variables
-    FOR EACH ROW WHEN ((OLD.namespace_id, OLD.id) IS DISTINCT FROM (NEW.namespace_id, NEW.id)
-        OR (OLD.step_namespace_id, OLD.step_id) IS DISTINCT FROM (NEW.step_namespace_id, NEW.step_id)
-        OR (OLD.parent_template_namespace_id, OLD.parent_template_id) IS DISTINCT FROM (NEW.parent_template_namespace_id, NEW.parent_template_id)
-        OR OLD.name IS DISTINCT FROM NEW.name
-        OR OLD.value_kind_id IS DISTINCT FROM NEW.value_kind_id
-        OR (OLD.source_step_namespace_id, OLD.source_step_id) IS DISTINCT FROM (NEW.source_step_namespace_id, NEW.source_step_id)
-        OR (OLD.source_template_namespace_id, OLD.source_template_id) IS DISTINCT FROM (NEW.source_template_namespace_id, NEW.source_template_id)
-        OR (OLD.parameter_namespace_id, OLD.parameter_id) IS DISTINCT FROM (NEW.parameter_namespace_id, NEW.parameter_id)) EXECUTE FUNCTION guard_procedure_template_step_relation();
 -- Rejects a step edge added to or removed from a template that is not a draft.
 CREATE TRIGGER procedure_template_step_edges_guard AFTER INSERT OR DELETE ON procedure_template_step_edges
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_step_relation();
@@ -1285,37 +1092,6 @@ CREATE POLICY procedure_template_step_alternatives_blocked ON procedure_template
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, UPDATE (name), DELETE ON procedure_template_decision_variables TO authenticated, bot_installation, delegated;
-ALTER TABLE procedure_template_decision_variables ENABLE ROW LEVEL SECURITY;
-ALTER TABLE procedure_template_decision_variables FORCE ROW LEVEL SECURITY;
-CREATE POLICY procedure_template_decision_variables_select ON procedure_template_decision_variables FOR SELECT TO authenticated, bot_installation, delegated
-    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
-            OR (parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
-        OR (parent_template_namespace_id, parent_template_id) IN (SELECT * FROM public.readable_templates()));
-CREATE POLICY procedure_template_decision_variables_insert ON procedure_template_decision_variables FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-            OR (parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
-        AND ((source_template_organization_namespace_id, source_template_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
-            OR (source_template_namespace_id, source_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
-CREATE POLICY procedure_template_decision_variables_update ON procedure_template_decision_variables FOR UPDATE TO authenticated, bot_installation, delegated
-    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-        OR (parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
-    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-        OR (parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
-CREATE POLICY procedure_template_decision_variables_delete ON procedure_template_decision_variables FOR DELETE TO authenticated, bot_installation, delegated
-    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-        OR (parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
-CREATE POLICY procedure_template_decision_variables_archived_insert ON procedure_template_decision_variables AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (NOT archived);
-CREATE POLICY procedure_template_decision_variables_archived_update ON procedure_template_decision_variables AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
-    USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY procedure_template_decision_variables_archived_delete ON procedure_template_decision_variables AS RESTRICTIVE FOR DELETE TO authenticated, bot_installation, delegated
-    USING (NOT archived);
-CREATE POLICY procedure_template_decision_variables_blocked ON procedure_template_decision_variables AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-
 GRANT SELECT, INSERT, DELETE ON procedure_template_step_edges TO authenticated, bot_installation, delegated;
 ALTER TABLE procedure_template_step_edges ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_step_edges FORCE ROW LEVEL SECURITY;
@@ -1448,12 +1224,6 @@ CREATE TRIGGER procedure_template_step_alternatives_audit AFTER INSERT OR DELETE
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
 -- Records every changed alternative in connetto's `audit_events`.
 CREATE TRIGGER procedure_template_step_alternatives_update_audit AFTER UPDATE ON procedure_template_step_alternatives
-    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
--- Records every new or deleted decision variable in connetto's `audit_events`.
-CREATE TRIGGER procedure_template_decision_variables_audit AFTER INSERT OR DELETE ON procedure_template_decision_variables
-    FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
--- Records every changed decision variable in connetto's `audit_events`.
-CREATE TRIGGER procedure_template_decision_variables_update_audit AFTER UPDATE ON procedure_template_decision_variables
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 -- Records every new or deleted `procedure_template_step_edges` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_template_step_edges_audit AFTER INSERT OR DELETE ON procedure_template_step_edges

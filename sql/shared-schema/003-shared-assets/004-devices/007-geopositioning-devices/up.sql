@@ -59,7 +59,7 @@ END;
 $$;
 ALTER FUNCTION require_geopositioning_device_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_geopositioning_device_models_row() FROM PUBLIC;
-REVOKE ALL ON geopositioning_device_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON geopositioning_device_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON geopositioning_device_models TO aps_writer;
 -- Requires the `geopositioning_device_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER geopositioning_device_models_row AFTER INSERT ON asset_models
@@ -131,7 +131,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_geopositioning_device_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_geopositioning_device_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_geopositioning_device_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON commercial_geopositioning_device_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON commercial_geopositioning_device_models TO aps_writer;
 -- Requires the `commercial_geopositioning_device_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_geopositioning_device_models_row AFTER INSERT ON asset_models
@@ -205,7 +205,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_geopositioning_device_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_geopositioning_device_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_geopositioning_device_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON commercial_geopositioning_device_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON commercial_geopositioning_device_lots TO aps_writer;
 -- Requires the `commercial_geopositioning_device_lots` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_geopositioning_device_lots_row AFTER INSERT ON asset_models
@@ -276,7 +276,7 @@ END;
 $$;
 ALTER FUNCTION require_geopositioning_devices_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_geopositioning_devices_row() FROM PUBLIC;
-REVOKE ALL ON geopositioning_devices FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON geopositioning_devices FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON geopositioning_devices TO aps_writer;
 -- Requires the `geopositioning_devices` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER geopositioning_devices_row AFTER INSERT ON assets

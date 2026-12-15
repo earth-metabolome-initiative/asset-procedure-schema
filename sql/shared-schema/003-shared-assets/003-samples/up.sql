@@ -58,7 +58,7 @@ END;
 $$;
 ALTER FUNCTION require_sample_source_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_sample_source_models_row() FROM PUBLIC;
-REVOKE ALL ON sample_source_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON sample_source_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON sample_source_models TO aps_writer;
 -- Requires the `sample_source_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER sample_source_models_row AFTER INSERT ON asset_models
@@ -129,7 +129,7 @@ END;
 $$;
 ALTER FUNCTION require_sample_sources_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_sample_sources_row() FROM PUBLIC;
-REVOKE ALL ON sample_sources FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON sample_sources FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON sample_sources TO aps_writer;
 -- Requires the `sample_sources` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER sample_sources_row AFTER INSERT ON assets
@@ -200,7 +200,7 @@ END;
 $$;
 ALTER FUNCTION require_sample_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_sample_models_row() FROM PUBLIC;
-REVOKE ALL ON sample_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON sample_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON sample_models TO aps_writer;
 -- Requires the `sample_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER sample_models_row AFTER INSERT ON asset_models
@@ -314,7 +314,7 @@ END;
 $$;
 ALTER FUNCTION require_samples_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_samples_row() FROM PUBLIC;
-REVOKE ALL ON samples FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON samples FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON samples TO aps_writer;
 -- Requires the `samples` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER samples_row AFTER INSERT ON assets

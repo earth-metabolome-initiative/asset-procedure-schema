@@ -59,7 +59,7 @@ END;
 $$;
 ALTER FUNCTION require_freeze_dryer_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_freeze_dryer_models_row() FROM PUBLIC;
-REVOKE ALL ON freeze_dryer_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON freeze_dryer_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON freeze_dryer_models TO aps_writer;
 -- Requires the `freeze_dryer_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER freeze_dryer_models_row AFTER INSERT ON asset_models
@@ -131,7 +131,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_freeze_dryer_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_freeze_dryer_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_freeze_dryer_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON commercial_freeze_dryer_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON commercial_freeze_dryer_models TO aps_writer;
 -- Requires the `commercial_freeze_dryer_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_freeze_dryer_models_row AFTER INSERT ON asset_models
@@ -205,7 +205,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_freeze_dryer_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_freeze_dryer_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_freeze_dryer_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON commercial_freeze_dryer_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON commercial_freeze_dryer_lots TO aps_writer;
 -- Requires the `commercial_freeze_dryer_lots` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_freeze_dryer_lots_row AFTER INSERT ON asset_models
@@ -276,7 +276,7 @@ END;
 $$;
 ALTER FUNCTION require_freeze_dryers_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_freeze_dryers_row() FROM PUBLIC;
-REVOKE ALL ON freeze_dryers FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON freeze_dryers FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON freeze_dryers TO aps_writer;
 -- Requires the `freeze_dryers` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER freeze_dryers_row AFTER INSERT ON assets

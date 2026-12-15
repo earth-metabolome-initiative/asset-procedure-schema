@@ -1,7 +1,11 @@
 //! The `SQLippy` gate the APS schema passes before the builder generates
 //! code from it.
 
-use std::{collections::HashSet, path::Path, time::Duration};
+use std::{
+    collections::HashSet,
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use sql_traits::{
     prelude::ParserDB,
@@ -17,42 +21,61 @@ use crate::shape::named;
 pub struct Schema {
     /// The cluster bootstraps connetto-schema and APS provision roles with.
     pub cluster: ParserDB,
-    /// The cluster bootstraps, connetto-schema and every APS slice.
+    /// The cluster bootstraps, connetto-schema with its layer `layers/connetto`
+    /// and every APS slice.
     pub database: ParserDB,
-    /// Tables connetto-schema declares.
+    /// Tables connetto-schema and its layer declare.
     connetto_tables: HashSet<String>,
 }
 
+/// The slices of connetto-schema's layer `layers/connetto` in their
+/// application order, without its privileged deployment scripts.
+///
+/// # Panics
+///
+/// Panics if the layer directory cannot be read.
+pub(crate) fn layer_slices(root: &Path) -> Vec<PathBuf> {
+    let mut slices = std::fs::read_dir(root.join("connetto-schema/layers/connetto"))
+        .expect("the connetto layer, is the submodule checked out?")
+        .map(|entry| entry.expect("a connetto layer entry").path())
+        .filter(|path| path.is_dir() && !path.ends_with("privileged"))
+        .map(|path| path.join("up.sql"))
+        .collect::<Vec<_>>();
+    slices.sort();
+    slices
+}
+
 impl Schema {
-    /// Parses the cluster bootstraps, connetto-schema and the APS slices under
-    /// the repository `root`, in the order `tests/run.sh` applies them.
+    /// Parses the cluster bootstraps, connetto-schema, its layer
+    /// `layers/connetto` and the APS slices under the repository `root`, in
+    /// the order `tests/run.sh` applies them.
     ///
     /// # Panics
     ///
     /// Panics if a slice cannot be read or parsed.
     #[must_use]
     pub fn load(root: &Path) -> Self {
-        let connetto_cluster_path = root.join("connetto-schema/cluster");
-        let aps_cluster_path = root.join("cluster");
-        let connetto_path = root.join("connetto-schema/sql");
-        let aps_path = root.join("sql");
-        let cluster = ParserDB::from_paths::<PostgreSqlDialect>(&[
-            connetto_cluster_path.as_path(),
-            aps_cluster_path.as_path(),
-        ])
-        .expect("the cluster bootstraps parse");
-        let connetto = ParserDB::from_paths::<PostgreSqlDialect>(&[
-            connetto_cluster_path.as_path(),
-            connetto_path.as_path(),
-        ])
-        .expect("connetto-schema parses");
-        let database = ParserDB::from_paths::<PostgreSqlDialect>(&[
-            connetto_cluster_path.as_path(),
-            aps_cluster_path.as_path(),
-            connetto_path.as_path(),
-            aps_path.as_path(),
-        ])
-        .expect("the APS schema parses");
+        let connetto_cluster = root.join("connetto-schema/cluster");
+        let layer_roles = root.join("connetto-schema/layers/connetto/roles.sql");
+        let aps_cluster = root.join("cluster");
+        let parse = |paths: &[PathBuf], what: &str| {
+            ParserDB::from_paths::<PostgreSqlDialect>(
+                &paths.iter().map(PathBuf::as_path).collect::<Vec<_>>(),
+            )
+            .unwrap_or_else(|error| panic!("{what} does not parse: {error:?}"))
+        };
+        let cluster = parse(
+            &[connetto_cluster.clone(), layer_roles.clone(), aps_cluster.clone()],
+            "the cluster bootstrap",
+        );
+        let mut connetto_paths =
+            vec![connetto_cluster.clone(), layer_roles.clone(), root.join("connetto-schema/sql")];
+        connetto_paths.extend(layer_slices(root));
+        let connetto = parse(&connetto_paths, "connetto-schema");
+        let mut database_paths = vec![connetto_cluster, layer_roles, aps_cluster];
+        database_paths.extend(connetto_paths.into_iter().skip(2));
+        database_paths.push(root.join("sql"));
+        let database = parse(&database_paths, "the APS schema");
         let connetto_tables =
             connetto.tables().map(|table| table.table_name().to_owned()).collect();
         Self { cluster, database, connetto_tables }
@@ -67,7 +90,7 @@ impl Schema {
     /// Panics if the columns or the ancestry of a table cannot be looked up.
     #[must_use]
     pub fn findings(&self) -> Vec<Error<ParserDB>> {
-        let mut deployment = connetto_schema_lint::deployment(&self.cluster)
+        let mut deployment = connetto_schema_lint::layer_deployment(&self.cluster)
             .with_clock_tolerance(Duration::from_secs(5 * 60));
         let shared = SHARED
             .iter()
@@ -93,7 +116,15 @@ impl Schema {
                 );
             }
         }
-        let mut constrainer = connetto_schema_lint::constrainer(deployment);
+        let mut constrainer = connetto_schema_lint::layer_constrainer(deployment);
+        // F6 states an absent bound of a number by its own infinity.
+        for column in ["minimum_float", "maximum_float"] {
+            constrainer.allow_column(
+                "non_finite_number_allowed",
+                TargetName::new("value_declarations", false),
+                column,
+            );
+        }
         // The three update keys follow their parent's update permission.
         for &(table, foreign_key, event) in ALLOWED_CASCADES {
             constrainer.allow_referential_action(
@@ -156,16 +187,16 @@ const SHARED: &[(&str, &str)] = &[
         "A run may execute an alternative of a step of a shared template",
     ),
     (
-        "procedure_template_decision_variables",
-        "A decision input may name a variable of a step of a shared template",
-    ),
-    (
         "procedure_template_parameters",
         "A value or a step parameter may name a parameter of a shared template",
     ),
     (
         "procedure_template_step_parameters",
         "A run reads the value a step of a shared template fixes for a parameter",
+    ),
+    (
+        "value_declarations",
+        "A variable, a value or a property may name a declaration of a shared model or template",
     ),
 ];
 

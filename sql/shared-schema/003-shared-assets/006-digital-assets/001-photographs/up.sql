@@ -56,7 +56,7 @@ END;
 $$;
 ALTER FUNCTION require_photograph_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_photograph_models_row() FROM PUBLIC;
-REVOKE ALL ON photograph_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON photograph_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON photograph_models TO aps_writer;
 -- Requires the `photograph_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER photograph_models_row AFTER INSERT ON asset_models
@@ -127,7 +127,7 @@ END;
 $$;
 ALTER FUNCTION require_photographs_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_photographs_row() FROM PUBLIC;
-REVOKE ALL ON photographs FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON photographs FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON photographs TO aps_writer;
 -- Requires the `photographs` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER photographs_row AFTER INSERT ON assets

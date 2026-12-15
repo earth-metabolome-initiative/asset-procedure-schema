@@ -3,14 +3,11 @@
 
 use std::collections::BTreeMap;
 
-use aps_procedure_template_parameters::{
-    ProcedureTemplateParameter, procedure_template_parameters, procedure_template_step_parameters,
-};
 use aps_procedure_templates::{
-    ProcedureTemplate, ProcedureTemplateKey, ProcedureTemplateSlot, ProcedureTemplateSlotKey,
-    procedure_template_slot_bindings, procedure_template_slots,
-    procedure_template_step_alternatives, procedure_template_step_edges, procedure_template_steps,
-    procedure_templates,
+    ProcedureTemplate, ProcedureTemplateKey, ProcedureTemplateParameter, ProcedureTemplateSlot,
+    ProcedureTemplateSlotKey, procedure_template_parameters, procedure_template_slot_bindings,
+    procedure_template_slots, procedure_template_step_alternatives, procedure_template_step_edges,
+    procedure_template_step_parameters, procedure_template_steps, procedure_templates,
 };
 use diesel_builders::{GetColumnExt, GetModel, LoadFirst, LoadMany};
 

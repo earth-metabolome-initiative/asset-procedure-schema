@@ -59,7 +59,7 @@ END;
 $$;
 ALTER FUNCTION require_camera_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_camera_models_row() FROM PUBLIC;
-REVOKE ALL ON camera_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON camera_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON camera_models TO aps_writer;
 -- Requires the `camera_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER camera_models_row AFTER INSERT ON asset_models
@@ -131,7 +131,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_camera_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_camera_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_camera_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON commercial_camera_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON commercial_camera_models TO aps_writer;
 -- Requires the `commercial_camera_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_camera_models_row AFTER INSERT ON asset_models
@@ -205,7 +205,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_camera_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_camera_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_camera_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON commercial_camera_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON commercial_camera_lots TO aps_writer;
 -- Requires the `commercial_camera_lots` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_camera_lots_row AFTER INSERT ON asset_models
@@ -276,7 +276,7 @@ END;
 $$;
 ALTER FUNCTION require_cameras_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_cameras_row() FROM PUBLIC;
-REVOKE ALL ON cameras FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON cameras FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON cameras TO aps_writer;
 -- Requires the `cameras` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER cameras_row AFTER INSERT ON assets

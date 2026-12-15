@@ -19,7 +19,7 @@ $$;
 GRANT EXECUTE ON FUNCTION pg_temp.u(TEXT, INTEGER), pg_temp.publish(UUID), pg_temp.new_parameter(UUID, UUID, TEXT, BOOLEAN)
   TO authenticated, bot_installation, delegated;
 SET ROLE authenticated;
-SELECT plan(13);
+SELECT plan(10);
 
 SELECT pg_temp.new_model(pg_temp.u('aa', 1), 'sample', NULL);
 SET CONSTRAINTS ALL IMMEDIATE;
@@ -96,7 +96,7 @@ SELECT throws_ok($statement$UPDATE procedure_template_steps SET decision_express
   '23514', NULL, 'only a repeated step carries a decision expression');
 SET CONSTRAINTS ALL DEFERRED;
 
--- A repeated drying step deciding on its own iteration's moisture, then weighing.
+-- A repeated drying step deciding on its own iteration, then weighing.
 SELECT pg_temp.new_template(pg_temp.u('ca', 14), 'dry until dry');
 SELECT pg_temp.new_slot(pg_temp.u('da', 14), pg_temp.u('ca', 14), 'samples', pg_temp.u('aa', 1), 'input', 1, 8);
 SELECT pg_temp.new_step(pg_temp.u('ea', 14), pg_temp.u('ca', 14), pg_temp.u('ca', 1), 'dry', 0);
@@ -106,33 +106,8 @@ UPDATE procedure_template_steps SET repeated = TRUE, decision_expression = 'mois
     flow_slot_namespace_id = pg_temp.ns(pg_temp.u('da', 14)), flow_slot_id = pg_temp.u('da', 14) WHERE id = pg_temp.u('ea', 14);
 SELECT pg_temp.new_binding(pg_temp.u('ea', 14), pg_temp.u('da', 1), pg_temp.u('da', 14));
 SELECT pg_temp.new_binding(pg_temp.u('ea', 15), pg_temp.u('da', 3), pg_temp.u('da', 14));
-SELECT pg_temp.new_variable(pg_temp.u('8a', 1), pg_temp.u('ea', 14), 'colour', pg_temp.u('ea', 14), pg_temp.u('7a', 2));
-SELECT throws_ok($statement$SELECT pg_temp.publish(pg_temp.u('ca', 14)); SET CONSTRAINTS ALL IMMEDIATE$statement$, '23514',
-  'procedure template ca000000-0000-7000-8000-000000000014 has a decision variable whose reading is not required',
-  'a decision variable reads a required parameter');
-SET CONSTRAINTS ALL DEFERRED;
-DELETE FROM procedure_template_decision_variables WHERE id = pg_temp.u('8a', 1);
-SELECT throws_ok($statement$SELECT pg_temp.new_variable(pg_temp.u('8a', 2), pg_temp.u('ea', 14), 'moisture', pg_temp.u('ea', 15), pg_temp.u('7a', 1));
-  SET CONSTRAINTS ALL IMMEDIATE$statement$, '23503', NULL,
-  'a decision variable reads a parameter of its source step''s template');
-SET CONSTRAINTS ALL DEFERRED;
-SELECT lives_ok($statement$SELECT pg_temp.new_variable(pg_temp.u('8a', 3), pg_temp.u('ea', 14), 'moisture', pg_temp.u('ea', 14), pg_temp.u('7a', 1));
-  SELECT pg_temp.publish(pg_temp.u('ca', 14)); SET CONSTRAINTS ALL IMMEDIATE$statement$, 'a repeated step reading its own iteration publishes');
-SET CONSTRAINTS ALL DEFERRED;
-
--- Weighing decides on a reading of a step that does not precede it.
-SELECT pg_temp.new_template(pg_temp.u('ca', 15), 'decides before reading');
-SELECT pg_temp.new_slot(pg_temp.u('da', 15), pg_temp.u('ca', 15), 'samples', pg_temp.u('aa', 1), 'input', 1, 8);
-SELECT pg_temp.new_step(pg_temp.u('ea', 16), pg_temp.u('ca', 15), pg_temp.u('ca', 3), 'weigh', 0);
-SELECT pg_temp.new_step(pg_temp.u('ea', 17), pg_temp.u('ca', 15), pg_temp.u('ca', 1), 'dry', 1);
-UPDATE procedure_template_steps SET repeated = TRUE, decision_expression = 'moisture > 10',
-    flow_slot_namespace_id = pg_temp.ns(pg_temp.u('da', 15)), flow_slot_id = pg_temp.u('da', 15) WHERE id = pg_temp.u('ea', 16);
-SELECT pg_temp.new_binding(pg_temp.u('ea', 16), pg_temp.u('da', 3), pg_temp.u('da', 15));
-SELECT pg_temp.new_binding(pg_temp.u('ea', 17), pg_temp.u('da', 1), pg_temp.u('da', 15));
-SELECT pg_temp.new_variable(pg_temp.u('8a', 4), pg_temp.u('ea', 16), 'moisture', pg_temp.u('ea', 17), pg_temp.u('7a', 1));
-SELECT throws_ok($statement$SELECT pg_temp.publish(pg_temp.u('ca', 15)); SET CONSTRAINTS ALL IMMEDIATE$statement$, '23514',
-  'procedure template ca000000-0000-7000-8000-000000000015 has a decision variable read from a step that does not precede the decision',
-  'a decision variable reads a step preceding the decision');
+SELECT lives_ok($statement$SELECT pg_temp.publish(pg_temp.u('ca', 14)); SET CONSTRAINTS ALL IMMEDIATE$statement$,
+  'a repeated step with a decision expression publishes');
 SET CONSTRAINTS ALL DEFERRED;
 
 -- The sample stack: each iteration of the loop produces one sample of the parent's growing slot.

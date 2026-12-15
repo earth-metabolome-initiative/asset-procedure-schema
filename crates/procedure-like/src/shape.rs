@@ -15,6 +15,8 @@ pub enum SqlType {
     Uuid,
     /// `TIMESTAMPTZ`.
     Timestamptz,
+    /// `BYTEA`.
+    Bytea,
 }
 
 /// Unit of a shaped column, read from the suffix of its name.

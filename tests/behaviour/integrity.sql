@@ -245,7 +245,11 @@ SELECT is_empty($query$
       SELECT 1 FROM pg_depend dependency
       WHERE dependency.classid = 'pg_class'::regclass AND dependency.objid = relation.oid AND dependency.deptype = 'e'
     )
+    AND (relation.relname, attribute.attname, probe) NOT IN (
+      ('value_declarations', 'minimum_float', '-Infinity'),
+      ('value_declarations', 'maximum_float', 'Infinity')
+    )
     AND pg_temp.float_column_accepts(relation.relname, attribute.attname, probe)
-$query$, 'every APS DOUBLE PRECISION column refuses NaN and both infinities');
+$query$, 'every APS DOUBLE PRECISION column refuses NaN and both infinities, except the infinity stating an absent bound of a number');
 SELECT * FROM finish();
 ROLLBACK;

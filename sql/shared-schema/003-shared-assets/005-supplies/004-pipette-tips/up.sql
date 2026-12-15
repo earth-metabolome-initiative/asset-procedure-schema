@@ -59,7 +59,7 @@ END;
 $$;
 ALTER FUNCTION require_pipette_tip_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_pipette_tip_models_row() FROM PUBLIC;
-REVOKE ALL ON pipette_tip_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON pipette_tip_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON pipette_tip_models TO aps_writer;
 -- Requires the `pipette_tip_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER pipette_tip_models_row AFTER INSERT ON asset_models
@@ -131,7 +131,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_pipette_tip_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_pipette_tip_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_pipette_tip_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON commercial_pipette_tip_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON commercial_pipette_tip_models TO aps_writer;
 -- Requires the `commercial_pipette_tip_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_pipette_tip_models_row AFTER INSERT ON asset_models
@@ -203,7 +203,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_pipette_tip_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_pipette_tip_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_pipette_tip_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON commercial_pipette_tip_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON commercial_pipette_tip_lots TO aps_writer;
 -- Requires the `commercial_pipette_tip_lots` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_pipette_tip_lots_row AFTER INSERT ON asset_models
@@ -274,7 +274,7 @@ END;
 $$;
 ALTER FUNCTION require_pipette_tips_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_pipette_tips_row() FROM PUBLIC;
-REVOKE ALL ON pipette_tips FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON pipette_tips FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON pipette_tips TO aps_writer;
 -- Requires the `pipette_tips` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER pipette_tips_row AFTER INSERT ON assets

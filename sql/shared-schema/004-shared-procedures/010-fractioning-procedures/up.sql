@@ -203,7 +203,7 @@ CREATE CONSTRAINT TRIGGER fractioning_procedure_templates_row AFTER INSERT ON pr
 CREATE CONSTRAINT TRIGGER fractioning_procedure_templates_kept AFTER DELETE ON fractioning_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_fractioning_procedure_templates_row();
 
-REVOKE ALL ON fractioning_procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON fractioning_procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT, INSERT, UPDATE (mass_kg, tolerance_percentage) ON fractioning_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE fractioning_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fractioning_procedure_templates FORCE ROW LEVEL SECURITY;
@@ -301,7 +301,7 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON fractioning_procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON fractioning_procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT UPDATE (status_id) ON fractioning_procedures TO aps_writer;
 ALTER FUNCTION copy_fractioning_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_fractioning_procedures_status() FROM PUBLIC;

@@ -59,7 +59,7 @@ END;
 $$;
 ALTER FUNCTION require_mass_spectrometer_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_mass_spectrometer_models_row() FROM PUBLIC;
-REVOKE ALL ON mass_spectrometer_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON mass_spectrometer_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON mass_spectrometer_models TO aps_writer;
 -- Requires the `mass_spectrometer_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER mass_spectrometer_models_row AFTER INSERT ON asset_models
@@ -131,7 +131,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_mass_spectrometer_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_mass_spectrometer_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_mass_spectrometer_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON commercial_mass_spectrometer_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON commercial_mass_spectrometer_models TO aps_writer;
 -- Requires the `commercial_mass_spectrometer_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_mass_spectrometer_models_row AFTER INSERT ON asset_models
@@ -205,7 +205,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_mass_spectrometer_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_mass_spectrometer_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_mass_spectrometer_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON commercial_mass_spectrometer_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON commercial_mass_spectrometer_lots TO aps_writer;
 -- Requires the `commercial_mass_spectrometer_lots` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_mass_spectrometer_lots_row AFTER INSERT ON asset_models
@@ -276,7 +276,7 @@ END;
 $$;
 ALTER FUNCTION require_mass_spectrometers_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_mass_spectrometers_row() FROM PUBLIC;
-REVOKE ALL ON mass_spectrometers FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON mass_spectrometers FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON mass_spectrometers TO aps_writer;
 -- Requires the `mass_spectrometers` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER mass_spectrometers_row AFTER INSERT ON assets

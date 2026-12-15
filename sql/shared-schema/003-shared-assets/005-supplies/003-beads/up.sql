@@ -55,7 +55,7 @@ END;
 $$;
 ALTER FUNCTION require_bead_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_bead_models_row() FROM PUBLIC;
-REVOKE ALL ON bead_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON bead_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON bead_models TO aps_writer;
 -- Requires the `bead_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER bead_models_row AFTER INSERT ON asset_models

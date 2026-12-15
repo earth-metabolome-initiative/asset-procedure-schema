@@ -56,7 +56,7 @@ END;
 $$;
 ALTER FUNCTION require_panel_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_panel_models_row() FROM PUBLIC;
-REVOKE ALL ON panel_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON panel_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON panel_models TO aps_writer;
 -- Requires the `panel_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER panel_models_row AFTER INSERT ON asset_models
@@ -127,7 +127,7 @@ END;
 $$;
 ALTER FUNCTION require_panels_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_panels_row() FROM PUBLIC;
-REVOKE ALL ON panels FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON panels FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON panels TO aps_writer;
 -- Requires the `panels` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER panels_row AFTER INSERT ON assets

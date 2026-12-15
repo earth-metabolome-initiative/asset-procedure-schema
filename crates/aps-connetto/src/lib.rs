@@ -3,12 +3,12 @@
 //! and in the browser.
 
 use aps_assets::{Asset, AssetKey, ProcedureAsset, ProcedureAssetKey, assets, procedure_assets};
-use aps_procedure_template_parameters::{
-    ProcedureParameterValue, ProcedureTemplateParameterKey, procedure_parameter_values,
-};
 use aps_procedure_templates::{
-    Procedure, ProcedureKey, ProcedureTemplate, ProcedureTemplateKey, asset_model_ancestors,
-    procedure_templates, procedures,
+    ProcedureTemplate, ProcedureTemplateKey, ProcedureTemplateParameterKey, asset_model_ancestors,
+    procedure_templates,
+};
+use aps_procedures::{
+    Procedure, ProcedureKey, ProcedureParameterValue, procedure_parameter_values, procedures,
 };
 use aps_resources::{AssetModelKey, ResourceKey};
 use connetto_client::{KeyedSpec, LiveQuery, LiveSpec, Watchable};

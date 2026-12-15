@@ -11,26 +11,37 @@ members = [
   "crates/procedure-like",
   "crates/aps-connetto",
   "aps/aps-account_events",
-  "aps/aps-users",
+  "aps/aps-organizations",
   "aps/aps-sample_models",
   "aps/aps-app_blocks",
   "aps/aps-assets",
   "aps/aps-procedure_templates",
   "aps/aps-resources",
-  "aps/aps-procedure_template_parameters",
   "aps/aps-audit_events",
   "aps/aps-ball_mill_machine_models",
-  "aps/aps-commercial_products",
-  "aps/aps-catalog_function_uses",
+  "aps/aps-camera_models",
   "aps/aps-centrifuge_models",
-  "aps/aps-commercial_freezer_models",
-  "aps/aps-commercial_mass_spectrometer_models",
+  "aps/aps-commercial_products",
+  "aps/aps-connetto_courier_notices",
+  "aps/aps-connetto_epoch",
+  "aps/aps-connetto_file_chunks",
+  "aps/aps-connetto_file_manifests",
+  "aps/aps-connetto_file_traffic_days",
+  "aps/aps-connetto_oplog_commits",
+  "aps/aps-connetto_oplog_entries",
+  "aps/aps-connetto_oplog_refusals",
+  "aps/aps-connetto_oplog_rules",
+  "aps/aps-connetto_oplog_xids",
+  "aps/aps-connetto_policy_changes",
+  "aps/aps-connetto_writers",
+  "aps/aps-connetto_sync_events",
+  "aps/aps-physical_asset_models",
+  "aps/aps-procedures",
   "aps/aps-decision_kinds",
   "aps/aps-device_certificate_numbers",
-  "aps/aps-digital_asset_models",
-  "aps/aps-weighing_device_models",
+  "aps/aps-fractioning_procedure_templates",
   "aps/aps-freeze_drying_procedure_templates",
-  "aps/aps-grantees",
+  "aps/aps-freezing_procedure_templates",
   "aps/aps-origin_presences",
   "aps/aps-platform_audit_events",
   "aps/aps-platform_user_blocks",
@@ -40,6 +51,12 @@ members = [
   "aps/aps-stop_kinds",
   "aps/aps-user_blocks",
   "aps/aps-variable_directions",
+  "aps/aps-weighing_procedure_templates",
+  "aps/aps-public-connetto_change_op",
+  "aps/aps-public-connetto_chunk_state",
+  "aps/aps-public-connetto_settle_outcome",
+  "aps/aps-public-connetto_settle_path",
+  "aps/aps-public-connetto_sync_operation",
   "aps/aps-authz-account_operation",
   "aps/aps-authz-audit_operation",
   "aps/aps-authz-device_attestation",
@@ -56,6 +73,7 @@ members = [
   "aps/aps-dag-login_sessions",
   "aps/aps-dag-resources",
   "aps/aps-dag-users",
+  "aps/aps-dag-value_declarations",
 ]
 
 [workspace.package]
@@ -67,26 +85,37 @@ aps-test-utils = { path = "crates/aps-test-utils" }
 procedure-template-visitor = { path = "crates/procedure-template-visitor" }
 procedure-like = { path = "crates/procedure-like" }
 aps-account_events = { version = "=0.1.0", path = "aps/aps-account_events" }
-aps-users = { version = "=0.1.0", path = "aps/aps-users" }
+aps-organizations = { version = "=0.1.0", path = "aps/aps-organizations" }
 aps-sample_models = { version = "=0.1.0", path = "aps/aps-sample_models" }
 aps-app_blocks = { version = "=0.1.0", path = "aps/aps-app_blocks" }
 aps-assets = { version = "=0.1.0", path = "aps/aps-assets" }
 aps-procedure_templates = { version = "=0.1.0", path = "aps/aps-procedure_templates" }
 aps-resources = { version = "=0.1.0", path = "aps/aps-resources" }
-aps-procedure_template_parameters = { version = "=0.1.0", path = "aps/aps-procedure_template_parameters" }
 aps-audit_events = { version = "=0.1.0", path = "aps/aps-audit_events" }
 aps-ball_mill_machine_models = { version = "=0.1.0", path = "aps/aps-ball_mill_machine_models" }
-aps-commercial_products = { version = "=0.1.0", path = "aps/aps-commercial_products" }
-aps-catalog_function_uses = { version = "=0.1.0", path = "aps/aps-catalog_function_uses" }
+aps-camera_models = { version = "=0.1.0", path = "aps/aps-camera_models" }
 aps-centrifuge_models = { version = "=0.1.0", path = "aps/aps-centrifuge_models" }
-aps-commercial_freezer_models = { version = "=0.1.0", path = "aps/aps-commercial_freezer_models" }
-aps-commercial_mass_spectrometer_models = { version = "=0.1.0", path = "aps/aps-commercial_mass_spectrometer_models" }
+aps-commercial_products = { version = "=0.1.0", path = "aps/aps-commercial_products" }
+aps-connetto_courier_notices = { version = "=0.1.0", path = "aps/aps-connetto_courier_notices" }
+aps-connetto_epoch = { version = "=0.1.0", path = "aps/aps-connetto_epoch" }
+aps-connetto_file_chunks = { version = "=0.1.0", path = "aps/aps-connetto_file_chunks" }
+aps-connetto_file_manifests = { version = "=0.1.0", path = "aps/aps-connetto_file_manifests" }
+aps-connetto_file_traffic_days = { version = "=0.1.0", path = "aps/aps-connetto_file_traffic_days" }
+aps-connetto_oplog_commits = { version = "=0.1.0", path = "aps/aps-connetto_oplog_commits" }
+aps-connetto_oplog_entries = { version = "=0.1.0", path = "aps/aps-connetto_oplog_entries" }
+aps-connetto_oplog_refusals = { version = "=0.1.0", path = "aps/aps-connetto_oplog_refusals" }
+aps-connetto_oplog_rules = { version = "=0.1.0", path = "aps/aps-connetto_oplog_rules" }
+aps-connetto_oplog_xids = { version = "=0.1.0", path = "aps/aps-connetto_oplog_xids" }
+aps-connetto_policy_changes = { version = "=0.1.0", path = "aps/aps-connetto_policy_changes" }
+aps-connetto_writers = { version = "=0.1.0", path = "aps/aps-connetto_writers" }
+aps-connetto_sync_events = { version = "=0.1.0", path = "aps/aps-connetto_sync_events" }
+aps-physical_asset_models = { version = "=0.1.0", path = "aps/aps-physical_asset_models" }
+aps-procedures = { version = "=0.1.0", path = "aps/aps-procedures" }
 aps-decision_kinds = { version = "=0.1.0", path = "aps/aps-decision_kinds" }
 aps-device_certificate_numbers = { version = "=0.1.0", path = "aps/aps-device_certificate_numbers" }
-aps-digital_asset_models = { version = "=0.1.0", path = "aps/aps-digital_asset_models" }
-aps-weighing_device_models = { version = "=0.1.0", path = "aps/aps-weighing_device_models" }
+aps-fractioning_procedure_templates = { version = "=0.1.0", path = "aps/aps-fractioning_procedure_templates" }
 aps-freeze_drying_procedure_templates = { version = "=0.1.0", path = "aps/aps-freeze_drying_procedure_templates" }
-aps-grantees = { version = "=0.1.0", path = "aps/aps-grantees" }
+aps-freezing_procedure_templates = { version = "=0.1.0", path = "aps/aps-freezing_procedure_templates" }
 aps-origin_presences = { version = "=0.1.0", path = "aps/aps-origin_presences" }
 aps-platform_audit_events = { version = "=0.1.0", path = "aps/aps-platform_audit_events" }
 aps-platform_user_blocks = { version = "=0.1.0", path = "aps/aps-platform_user_blocks" }
@@ -96,6 +125,22 @@ aps-step_cases = { version = "=0.1.0", path = "aps/aps-step_cases" }
 aps-stop_kinds = { version = "=0.1.0", path = "aps/aps-stop_kinds" }
 aps-user_blocks = { version = "=0.1.0", path = "aps/aps-user_blocks" }
 aps-variable_directions = { version = "=0.1.0", path = "aps/aps-variable_directions" }
+aps-weighing_procedure_templates = { version = "=0.1.0", path = "aps/aps-weighing_procedure_templates" }
+aps-public-connetto_change_op = { version = "=0.1.0", path = "aps/aps-public-connetto_change_op", features = [
+  "sqlite",
+] }
+aps-public-connetto_chunk_state = { version = "=0.1.0", path = "aps/aps-public-connetto_chunk_state", features = [
+  "sqlite",
+] }
+aps-public-connetto_settle_outcome = { version = "=0.1.0", path = "aps/aps-public-connetto_settle_outcome", features = [
+  "sqlite",
+] }
+aps-public-connetto_settle_path = { version = "=0.1.0", path = "aps/aps-public-connetto_settle_path", features = [
+  "sqlite",
+] }
+aps-public-connetto_sync_operation = { version = "=0.1.0", path = "aps/aps-public-connetto_sync_operation", features = [
+  "sqlite",
+] }
 aps-authz-account_operation = { version = "=0.1.0", path = "aps/aps-authz-account_operation", features = [
   "sqlite",
 ] }
@@ -135,6 +180,7 @@ rosetta-utc = { version = "0.3.0", features = [
   "postgres",
   "sqlite",
 ] }
+rosetta-time = { version = "0.1.1", features = ["diesel", "serde", "sqlite"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = { version = "1.0" }
 regex = { version = "1.12" }
@@ -156,8 +202,8 @@ rosetta-uuid = { version = "0.2.0", features = [
 [patch.crates-io]
 sqlparser = { git = "https://github.com/apache/datafusion-sqlparser-rs", branch = "main" }
 sql-values = { git = "https://github.com/connetto-rs/sql-values", branch = "main" }
-diesel = { git = "https://github.com/diesel-rs/diesel", branch = "upstream/sqlite-table-valued-functions-dynamic" }
-sqlstate = { git = "https://github.com/diesel-rs/diesel", branch = "upstream/sqlite-table-valued-functions-dynamic" }
+diesel = { git = "https://github.com/diesel-rs/diesel", branch = "upstream/sqlite-table-function-registration" }
+sqlstate = { git = "https://github.com/diesel-rs/diesel", branch = "upstream/sqlite-table-function-registration" }
 
 [workspace.lints.rust]
 unused_macro_rules = "forbid"

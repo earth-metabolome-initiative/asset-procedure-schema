@@ -38,6 +38,7 @@ impl SqlType {
             "UUID" => Self::Uuid,
             "TIMESTAMPTZ" | "TIMESTAMP WITH TIME ZONE" => Self::Timestamptz,
             "GEOGRAPHY(POINT, 4326)" => Self::GeographyPoint,
+            "BYTEA" => Self::Bytea,
             other => panic!("`{}` has the unshaped type `{other}`", column.column_name()),
         }
     }
@@ -384,6 +385,8 @@ pub enum SqlType {
     Uuid,
     /// `TIMESTAMPTZ`.
     Timestamptz,
+    /// `BYTEA`.
+    Bytea,
 }
 
 /// Unit of a shaped column, read from the suffix of its name.

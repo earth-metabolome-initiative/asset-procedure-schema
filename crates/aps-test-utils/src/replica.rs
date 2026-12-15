@@ -133,17 +133,25 @@ fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// Every file the replica translates, in the order PostgreSQL applies them:
-/// the connetto-schema and APS cluster roles, the connetto-schema slices,
-/// then every APS slice in path order.
-fn sources() -> Vec<PathBuf> {
-    let root = repository();
-    let mut connetto: Vec<PathBuf> = std::fs::read_dir(root.join("connetto-schema/sql"))
+/// The `up.sql` slices directly under `directory`, in path order.
+fn slices_under(directory: &Path) -> Vec<PathBuf> {
+    let mut slices: Vec<PathBuf> = std::fs::read_dir(directory)
         .expect("connetto-schema slices, is the submodule checked out?")
         .map(|entry| entry.expect("connetto-schema slice").path().join("up.sql"))
         .filter(|path| path.exists())
         .collect();
-    connetto.sort();
+    slices.sort();
+    slices
+}
+
+/// Every file the replica translates, in the order PostgreSQL applies them:
+/// the connetto-schema, connetto layer and APS cluster roles, the
+/// connetto-schema slices, the slices of `layers/connetto`, then every APS
+/// slice in path order.
+fn sources() -> Vec<PathBuf> {
+    let root = repository();
+    let connetto = slices_under(&root.join("connetto-schema/sql"));
+    let layer = slices_under(&root.join("connetto-schema/layers/connetto"));
     let mut aps = Vec::new();
     let mut directories = vec![root.join("sql")];
     while let Some(directory) = directories.pop() {
@@ -157,9 +165,13 @@ fn sources() -> Vec<PathBuf> {
         }
     }
     aps.sort();
-    let mut all =
-        vec![root.join("connetto-schema/cluster/roles.sql"), root.join("cluster/roles.sql")];
+    let mut all = vec![
+        root.join("connetto-schema/cluster/roles.sql"),
+        root.join("connetto-schema/layers/connetto/roles.sql"),
+        root.join("cluster/roles.sql"),
+    ];
     all.extend(connetto);
+    all.extend(layer);
     all.extend(aps);
     all
 }

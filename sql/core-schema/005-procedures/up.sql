@@ -394,57 +394,6 @@ CREATE INDEX ON procedure_asset_outcomes (outcome_id);
 CREATE INDEX ON procedure_asset_outcomes (proposed_outcome_id);
 INSERT INTO table_names (id) VALUES ('procedure_asset_outcomes');
 
--- A value a decision read for one of its step's decision variables, as the
--- device uploaded it with the outcome.
-CREATE TABLE procedure_asset_outcome_inputs (
-    -- Namespace of `parent_procedure_id`.
-    parent_procedure_namespace_id UUID NOT NULL,
-    -- Parent run of the outcome.
-    parent_procedure_id UUID NOT NULL,
-    -- Namespace of `step_id`.
-    step_namespace_id UUID NOT NULL,
-    -- Deciding step of the outcome.
-    step_id UUID NOT NULL,
-    -- Namespace of `flowing_binding_id`.
-    flowing_binding_namespace_id UUID NOT NULL,
-    -- Parent run's binding the outcome decides.
-    flowing_binding_id UUID NOT NULL,
-    -- Iteration the outcome ends.
-    iteration BIGINT NOT NULL,
-    -- Namespace of `variable_id`.
-    variable_namespace_id UUID NOT NULL,
-    -- Decision variable of the step the value was read for.
-    variable_id UUID NOT NULL,
-    -- Namespace of `organization_id`.
-    organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the parent run.
-    organization_id UUID NOT NULL,
-    -- Kind of the variable's value.
-    value_kind_id TEXT NOT NULL,
-    -- Value of a number variable.
-    number_value DOUBLE PRECISION CHECK (number_value > '-Infinity'::double precision AND number_value < 'Infinity'::double precision),
-    -- Value of a text variable.
-    text_value TEXT CHECK (text_value <> '' AND length(text_value) <= 8192),
-    -- Value of a boolean variable.
-    boolean_value BOOLEAN,
-    PRIMARY KEY (parent_procedure_namespace_id, parent_procedure_id, step_namespace_id, step_id, flowing_binding_namespace_id, flowing_binding_id, iteration, organization_namespace_id, organization_id, variable_namespace_id, variable_id),
-    CHECK ((number_value IS NOT NULL) = (value_kind_id = 'number')),
-    CHECK ((text_value IS NOT NULL) = (value_kind_id = 'text')),
-    CHECK ((boolean_value IS NOT NULL) = (value_kind_id = 'boolean')),
-    FOREIGN KEY (parent_procedure_namespace_id, parent_procedure_id, step_namespace_id, step_id, flowing_binding_namespace_id, flowing_binding_id, iteration, organization_namespace_id, organization_id)
-        REFERENCES procedure_asset_outcomes (parent_procedure_namespace_id, parent_procedure_id, step_namespace_id, step_id, flowing_binding_namespace_id, flowing_binding_id, iteration, organization_namespace_id, organization_id) ON DELETE CASCADE,
-    FOREIGN KEY (variable_namespace_id, variable_id, step_namespace_id, step_id, value_kind_id)
-        REFERENCES procedure_template_decision_variables (namespace_id, id, step_namespace_id, step_id, value_kind_id) ON DELETE RESTRICT,
-    -- Archive state inherited from this resource.
-    archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (organization_namespace_id, organization_id, parent_procedure_namespace_id, parent_procedure_id, archived) REFERENCES procedures (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
-);
--- Supports lookups by `variable_id`, `step_id` and `value_kind_id`, and the foreign key check from `procedure_template_decision_variables`.
-CREATE INDEX ON procedure_asset_outcome_inputs (variable_namespace_id, variable_id, step_namespace_id, step_id, value_kind_id);
--- Supports lookups by `organization_id`, `parent_procedure_id` and `archived`, and the foreign key check from `resources`.
-CREATE INDEX ON procedure_asset_outcome_inputs (organization_namespace_id, organization_id, parent_procedure_namespace_id, parent_procedure_id, archived);
-INSERT INTO table_names (id) VALUES ('procedure_asset_outcome_inputs');
-
 -- The alternative a run of an alternative step took for an asset flowing
 -- through it, with the alternative the step's expressions proposed on the
 -- device and why the performer took another. No proposal means the
@@ -521,57 +470,6 @@ CREATE INDEX ON procedure_asset_choices (flowing_binding_namespace_id, flowing_b
 CREATE INDEX ON procedure_asset_choices (organization_namespace_id, organization_id, run_namespace_id, run_id, archived);
 INSERT INTO table_names (id) VALUES ('procedure_asset_choices');
 
--- A value the evaluation of a choice read for one of its step's decision
--- variables, as the device uploaded it with the run.
-CREATE TABLE procedure_asset_choice_inputs (
-    -- Namespace of `run_id`.
-    run_namespace_id UUID NOT NULL,
-    -- Run of the choice.
-    run_id UUID NOT NULL,
-    -- Namespace of `flowing_binding_id`.
-    flowing_binding_namespace_id UUID NOT NULL,
-    -- Parent run's binding the choice was made for.
-    flowing_binding_id UUID NOT NULL,
-    -- Namespace of `step_id`.
-    step_namespace_id UUID NOT NULL,
-    -- Step of the choice.
-    step_id UUID NOT NULL,
-    -- Namespace of `variable_id`.
-    variable_namespace_id UUID NOT NULL,
-    -- Decision variable of the step the value was read for.
-    variable_id UUID NOT NULL,
-    -- Namespace of `organization_id`.
-    organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the run.
-    organization_id UUID NOT NULL,
-    -- Kind of the variable's value.
-    value_kind_id TEXT NOT NULL,
-    -- Value of a number variable.
-    number_value DOUBLE PRECISION CHECK (number_value > '-Infinity'::double precision AND number_value < 'Infinity'::double precision),
-    -- Value of a text variable.
-    text_value TEXT CHECK (text_value <> '' AND length(text_value) <= 8192),
-    -- Value of a boolean variable.
-    boolean_value BOOLEAN,
-    PRIMARY KEY (run_namespace_id, run_id, flowing_binding_namespace_id, flowing_binding_id, variable_namespace_id, variable_id, organization_namespace_id, organization_id),
-    CHECK ((number_value IS NOT NULL) = (value_kind_id = 'number')),
-    CHECK ((text_value IS NOT NULL) = (value_kind_id = 'text')),
-    CHECK ((boolean_value IS NOT NULL) = (value_kind_id = 'boolean')),
-    FOREIGN KEY (run_namespace_id, run_id, flowing_binding_namespace_id, flowing_binding_id, step_namespace_id, step_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_asset_choices (run_namespace_id, run_id, flowing_binding_namespace_id, flowing_binding_id, step_namespace_id, step_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
-    FOREIGN KEY (variable_namespace_id, variable_id, step_namespace_id, step_id, value_kind_id)
-        REFERENCES procedure_template_decision_variables (namespace_id, id, step_namespace_id, step_id, value_kind_id) ON DELETE RESTRICT,
-    -- Archive state inherited from this resource.
-    archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (organization_namespace_id, organization_id, run_namespace_id, run_id, archived) REFERENCES procedures (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
-);
--- Supports lookups by `run_id`, `flowing_binding_id`, `step_id` and `organization_id`, and the cascade from `procedure_asset_choices`.
-CREATE INDEX ON procedure_asset_choice_inputs (run_namespace_id, run_id, flowing_binding_namespace_id, flowing_binding_id, step_namespace_id, step_id, organization_namespace_id, organization_id);
--- Supports lookups by `variable_id`, `step_id` and `value_kind_id`, and the foreign key check from `procedure_template_decision_variables`.
-CREATE INDEX ON procedure_asset_choice_inputs (variable_namespace_id, variable_id, step_namespace_id, step_id, value_kind_id);
--- Supports lookups by `organization_id`, `run_id` and `archived`, and the foreign key check from `resources`.
-CREATE INDEX ON procedure_asset_choice_inputs (organization_namespace_id, organization_id, run_namespace_id, run_id, archived);
-INSERT INTO table_names (id) VALUES ('procedure_asset_choice_inputs');
-
 -- Locks a procedure row of an organization before checking its dependents.
 CREATE FUNCTION lock_procedure(locked_organization_namespace_id UUID, locked_organization_id UUID, locked_procedure_namespace_id UUID, locked_procedure_id UUID) RETURNS VOID
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -582,16 +480,14 @@ BEGIN
         FOR NO KEY UPDATE;
 END;
 $$;
-REVOKE ALL ON procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT, UPDATE (id, status_id, ended_at) ON procedures TO aps_writer;
-REVOKE ALL ON procedure_assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
-REVOKE ALL ON procedure_parameter_values FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
-REVOKE ALL ON procedure_asset_outcomes FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
-REVOKE ALL ON procedure_asset_outcome_inputs FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
-REVOKE ALL ON procedure_asset_choices FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
-REVOKE ALL ON procedure_asset_choice_inputs FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
-GRANT SELECT ON procedure_assets, procedure_parameter_values, procedure_asset_outcomes, procedure_asset_outcome_inputs, procedure_asset_choices,
-    procedure_asset_choice_inputs, memberships TO aps_writer;
+REVOKE ALL ON procedure_assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
+REVOKE ALL ON procedure_parameter_values FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
+REVOKE ALL ON procedure_asset_outcomes FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
+REVOKE ALL ON procedure_asset_choices FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
+GRANT SELECT ON procedure_assets, procedure_parameter_values, procedure_asset_outcomes, procedure_asset_choices,
+    memberships TO aps_writer;
 ALTER FUNCTION lock_procedure(UUID, UUID, UUID, UUID) OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION lock_procedure(UUID, UUID, UUID, UUID) FROM PUBLIC;
 
@@ -1456,7 +1352,7 @@ CREATE INDEX ON asset_uses (procedure_namespace_id, procedure_id);
 -- Supports lookups by `status_id`.
 CREATE INDEX ON asset_uses (status_id);
 INSERT INTO table_names (id) VALUES ('asset_uses');
-REVOKE ALL ON asset_uses FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON asset_uses FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT, INSERT, UPDATE, DELETE ON asset_uses TO aps_writer;
 
 -- Lists the assets whose ledgers the caller reads, which are the assets the
@@ -1509,7 +1405,7 @@ CREATE TABLE asset_lifecycle_facts (
     FOREIGN KEY (asset_namespace_id, asset_id, asset_organization_namespace_id, asset_organization_id) REFERENCES assets (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE
 );
 INSERT INTO table_names (id) VALUES ('asset_lifecycle_facts');
-REVOKE ALL ON asset_lifecycle_facts FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON asset_lifecycle_facts FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT, INSERT, DELETE ON asset_lifecycle_facts TO aps_writer;
 GRANT SELECT ON asset_lifecycle_facts TO authenticated, bot_installation, delegated;
 ALTER TABLE asset_lifecycle_facts ENABLE ROW LEVEL SECURITY;
@@ -1995,137 +1891,6 @@ REVOKE EXECUTE ON FUNCTION check_outcome_deviations() FROM PUBLIC;
 CREATE CONSTRAINT TRIGGER procedure_asset_outcomes_deviations AFTER INSERT ON procedure_asset_outcomes
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.run_id IS NOT NULL) EXECUTE FUNCTION check_outcome_deviations();
 
--- Reads the latest completed source run for the decision's flowing binding.
-CREATE FUNCTION stored_decision_reading(checked_parent_namespace_id UUID, checked_parent_id UUID, checked_step_namespace_id UUID, checked_step_id UUID,
-    checked_flowing_namespace_id UUID, checked_flowing_id UUID, checked_iteration BIGINT, checked_variable_namespace_id UUID, checked_variable_id UUID)
-RETURNS TABLE (number_value DOUBLE PRECISION, text_value TEXT, boolean_value BOOLEAN)
-LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
-DECLARE
-    variable public.procedure_template_decision_variables;
-    source_run RECORD;
-    source_asset RECORD;
-    reading_table TEXT;
-    reading_column TEXT;
-    reading_namespace_id UUID;
-    reading_id UUID;
-    model_table public.table_kind;
-BEGIN
-    SELECT declared.* INTO variable FROM public.procedure_template_decision_variables declared
-    WHERE (declared.namespace_id, declared.id) = (checked_variable_namespace_id, checked_variable_id)
-      AND (declared.step_namespace_id, declared.step_id) = (checked_step_namespace_id, checked_step_id);
-    IF NOT FOUND THEN
-        RETURN;
-    END IF;
-    SELECT run.namespace_id, run.id, run.procedure_template_namespace_id, run.procedure_template_id INTO source_run
-    FROM public.procedures run
-    JOIN public.procedure_template_steps source ON (source.namespace_id, source.id) = (variable.source_step_namespace_id, variable.source_step_id)
-    WHERE (run.parent_procedure_namespace_id, run.parent_procedure_id) = (checked_parent_namespace_id, checked_parent_id)
-      AND (run.step_namespace_id, run.step_id) = (source.namespace_id, source.id) AND run.status_id = 'completed'
-      AND ((source.namespace_id, source.id) <> (checked_step_namespace_id, checked_step_id) OR run.iteration = checked_iteration)
-      AND (source.flow_slot_id IS NULL OR EXISTS (
-          SELECT 1 FROM public.procedure_assets child
-          WHERE (child.procedure_namespace_id, child.procedure_id) = (run.namespace_id, run.id)
-            AND (child.parent_procedure_asset_namespace_id, child.parent_procedure_asset_id) = (checked_flowing_namespace_id, checked_flowing_id)))
-    ORDER BY run.iteration DESC, run.ended_at DESC
-    LIMIT 1;
-    IF NOT FOUND OR (source_run.procedure_template_namespace_id, source_run.procedure_template_id)
-        IS DISTINCT FROM (variable.source_template_namespace_id, variable.source_template_id) THEN
-        RETURN;
-    END IF;
-    IF variable.parameter_id IS NOT NULL THEN
-        RETURN QUERY SELECT reading.number_value, reading.text_value, reading.boolean_value
-        FROM public.procedure_parameter_values reading
-        WHERE (reading.procedure_namespace_id, reading.procedure_id) = (source_run.namespace_id, source_run.id)
-          AND (reading.parameter_namespace_id, reading.parameter_id) = (variable.parameter_namespace_id, variable.parameter_id);
-        RETURN;
-    END IF;
-    IF variable.reading_column_name IS NOT NULL THEN
-        SELECT template.table_name_id INTO model_table FROM public.procedure_templates template
-        WHERE (template.namespace_id, template.id) = (variable.source_template_namespace_id, variable.source_template_id);
-        reading_namespace_id := source_run.namespace_id;
-        reading_id := source_run.id;
-        reading_column := variable.reading_column_name;
-    ELSE
-        SELECT child.asset_namespace_id, child.asset_id, model.table_name_id INTO source_asset
-        FROM public.procedure_assets child
-        JOIN public.procedure_template_slots slot ON (slot.namespace_id, slot.id) = (child.slot_namespace_id, child.slot_id)
-        JOIN public.asset_models model ON (model.namespace_id, model.id) = (slot.asset_model_namespace_id, slot.asset_model_id)
-        WHERE (child.procedure_namespace_id, child.procedure_id) = (source_run.namespace_id, source_run.id)
-          AND (child.slot_namespace_id, child.slot_id) = (variable.source_slot_namespace_id, variable.source_slot_id)
-          AND (slot.maximum_count = 1 OR (child.parent_procedure_asset_namespace_id, child.parent_procedure_asset_id)
-            = (checked_flowing_namespace_id, checked_flowing_id));
-        IF NOT FOUND THEN
-            RETURN;
-        END IF;
-        model_table := source_asset.table_name_id;
-        reading_namespace_id := source_asset.asset_namespace_id;
-        reading_id := source_asset.asset_id;
-        reading_column := variable.asset_column_name;
-    END IF;
-    SELECT reading.table_name INTO reading_table
-    FROM public.decision_reading_column(model_table, reading_column, variable.reading_column_name IS NOT NULL) reading
-    WHERE reading.value_kind_id = variable.value_kind_id AND reading.required;
-    IF NOT FOUND THEN
-        RETURN;
-    END IF;
-    RETURN QUERY EXECUTE format('SELECT %s, %s, %s FROM public.%I WHERE namespace_id = $1 AND id = $2',
-        CASE WHEN variable.value_kind_id = 'number' THEN format('%I::double precision', reading_column) ELSE 'NULL::double precision' END,
-        CASE WHEN variable.value_kind_id = 'text' THEN format('%I::text', reading_column) ELSE 'NULL::text' END,
-        CASE WHEN variable.value_kind_id = 'boolean' THEN format('%I::boolean', reading_column) ELSE 'NULL::boolean' END,
-        reading_table) USING reading_namespace_id, reading_id;
-END;
-$$;
-ALTER FUNCTION stored_decision_reading(UUID, UUID, UUID, UUID, UUID, UUID, BIGINT, UUID, UUID) OWNER TO aps_writer;
-REVOKE EXECUTE ON FUNCTION stored_decision_reading(UUID, UUID, UUID, UUID, UUID, UUID, BIGINT, UUID, UUID) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION stored_decision_reading(UUID, UUID, UUID, UUID, UUID, UUID, BIGINT, UUID, UUID) TO authenticated, bot_installation, delegated;
-
--- Rejects a decision input under a parent that is not in progress, and one
--- differing from the reading it names.
-CREATE FUNCTION check_procedure_asset_outcome_input() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-BEGIN
-    PERFORM public.lock_procedure(NEW.organization_namespace_id, NEW.organization_id, NEW.parent_procedure_namespace_id, NEW.parent_procedure_id);
-    IF NOT EXISTS (
-        SELECT 1 FROM public.procedures parent
-        WHERE (parent.namespace_id, parent.id, parent.organization_namespace_id, parent.organization_id) = (NEW.parent_procedure_namespace_id, NEW.parent_procedure_id, NEW.organization_namespace_id, NEW.organization_id) AND parent.status_id = 'in_progress'
-    ) THEN
-        RAISE EXCEPTION 'procedure % is not in progress, so the outcomes of its assets cannot change', NEW.parent_procedure_id
-            USING ERRCODE = 'check_violation';
-    END IF;
-    IF NOT EXISTS (
-        SELECT 1 FROM public.stored_decision_reading(NEW.parent_procedure_namespace_id, NEW.parent_procedure_id, NEW.step_namespace_id, NEW.step_id,
-            NEW.flowing_binding_namespace_id, NEW.flowing_binding_id, NEW.iteration, NEW.variable_namespace_id, NEW.variable_id) reading
-        WHERE (reading.number_value, reading.text_value, reading.boolean_value) IS NOT DISTINCT FROM (NEW.number_value, NEW.text_value, NEW.boolean_value)
-    ) THEN
-        RAISE EXCEPTION 'decision input % of binding % differs from the stored reading', NEW.variable_id, NEW.flowing_binding_id
-            USING ERRCODE = 'check_violation';
-    END IF;
-    RETURN NULL;
-END;
-$$;
-ALTER FUNCTION check_procedure_asset_outcome_input() OWNER TO aps_writer;
-REVOKE EXECUTE ON FUNCTION check_procedure_asset_outcome_input() FROM PUBLIC;
--- Rejects a decision input under a closed parent or differing from its reading.
-CREATE TRIGGER procedure_asset_outcome_inputs_check AFTER INSERT ON procedure_asset_outcome_inputs
-    FOR EACH ROW EXECUTE FUNCTION check_procedure_asset_outcome_input();
-
--- Lists the decision inputs under a parent run that differ from the reading
--- stored now, each a reading corrected after a decision read it.
-CREATE FUNCTION procedure_outcome_mismatches(checked_parent_namespace_id UUID, checked_parent_id UUID)
-RETURNS TABLE (step_id UUID, flowing_binding_id UUID, iteration BIGINT, variable_id UUID)
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT recorded.step_id, recorded.flowing_binding_id, recorded.iteration, recorded.variable_id
-    FROM public.procedure_asset_outcome_inputs recorded
-    WHERE (recorded.parent_procedure_namespace_id, recorded.parent_procedure_id) = (checked_parent_namespace_id, checked_parent_id)
-      AND NOT EXISTS (
-          SELECT 1 FROM public.stored_decision_reading(recorded.parent_procedure_namespace_id, recorded.parent_procedure_id, recorded.step_namespace_id, recorded.step_id,
-              recorded.flowing_binding_namespace_id, recorded.flowing_binding_id, recorded.iteration, recorded.variable_namespace_id, recorded.variable_id) reading
-          WHERE (reading.number_value, reading.text_value, reading.boolean_value) IS NOT DISTINCT FROM (recorded.number_value, recorded.text_value, recorded.boolean_value)
-      )
-$$;
-ALTER FUNCTION procedure_outcome_mismatches(UUID, UUID) OWNER TO aps_writer;
-REVOKE EXECUTE ON FUNCTION procedure_outcome_mismatches(UUID, UUID) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION procedure_outcome_mismatches(UUID, UUID) TO authenticated, bot_installation, delegated;
-
 -- Rejects a choice under a parent that is not in progress, by a run of
 -- another step, on a step with a single alternative, for a binding the run
 -- does not take through the step's flow slot, and an override on a step
@@ -2212,38 +1977,6 @@ REVOKE EXECUTE ON FUNCTION require_procedure_asset_choice() FROM PUBLIC;
 CREATE CONSTRAINT TRIGGER procedure_assets_choice AFTER INSERT ON procedure_assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.parent_procedure_asset_id IS NOT NULL) EXECUTE FUNCTION require_procedure_asset_choice();
 
--- Rejects a choice input under a parent that is not in progress, and one
--- differing from the reading it names at the run's iteration.
-CREATE FUNCTION check_procedure_asset_choice_input() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE
-    choosing_run public.procedures;
-BEGIN
-    SELECT * INTO choosing_run FROM public.procedures run WHERE (run.namespace_id, run.id, run.organization_namespace_id, run.organization_id) = (NEW.run_namespace_id, NEW.run_id, NEW.organization_namespace_id, NEW.organization_id);
-    PERFORM public.lock_procedure(NEW.organization_namespace_id, NEW.organization_id, choosing_run.parent_procedure_namespace_id, choosing_run.parent_procedure_id);
-    IF NOT EXISTS (
-        SELECT 1 FROM public.procedures parent
-        WHERE (parent.namespace_id, parent.id, parent.organization_namespace_id, parent.organization_id) = (choosing_run.parent_procedure_namespace_id, choosing_run.parent_procedure_id, NEW.organization_namespace_id, NEW.organization_id) AND parent.status_id = 'in_progress'
-    ) THEN
-        RAISE EXCEPTION 'procedure % is not in progress, so the choices of its steps cannot change', choosing_run.parent_procedure_id
-            USING ERRCODE = 'check_violation';
-    END IF;
-    IF NOT EXISTS (
-        SELECT 1 FROM public.stored_decision_reading(choosing_run.parent_procedure_namespace_id, choosing_run.parent_procedure_id, NEW.step_namespace_id, NEW.step_id,
-            NEW.flowing_binding_namespace_id, NEW.flowing_binding_id, choosing_run.iteration, NEW.variable_namespace_id, NEW.variable_id) reading
-        WHERE (reading.number_value, reading.text_value, reading.boolean_value) IS NOT DISTINCT FROM (NEW.number_value, NEW.text_value, NEW.boolean_value)
-    ) THEN
-        RAISE EXCEPTION 'choice input % of binding % differs from the stored reading', NEW.variable_id, NEW.flowing_binding_id
-            USING ERRCODE = 'check_violation';
-    END IF;
-    RETURN NULL;
-END;
-$$;
-ALTER FUNCTION check_procedure_asset_choice_input() OWNER TO aps_writer;
-REVOKE EXECUTE ON FUNCTION check_procedure_asset_choice_input() FROM PUBLIC;
--- Rejects a choice input under a closed parent or differing from its reading.
-CREATE TRIGGER procedure_asset_choice_inputs_check AFTER INSERT ON procedure_asset_choice_inputs
-    FOR EACH ROW EXECUTE FUNCTION check_procedure_asset_choice_input();
-
 GRANT SELECT, INSERT ON procedure_asset_outcomes TO authenticated, bot_installation, delegated;
 ALTER TABLE procedure_asset_outcomes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_asset_outcomes FORCE ROW LEVEL SECURITY;
@@ -2270,22 +2003,6 @@ CREATE POLICY procedure_asset_outcomes_blocked ON procedure_asset_outcomes AS RE
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT ON procedure_asset_outcome_inputs TO authenticated, bot_installation, delegated;
-ALTER TABLE procedure_asset_outcome_inputs ENABLE ROW LEVEL SECURITY;
-ALTER TABLE procedure_asset_outcome_inputs FORCE ROW LEVEL SECURITY;
-CREATE POLICY procedure_asset_outcome_inputs_select ON procedure_asset_outcome_inputs FOR SELECT TO authenticated, bot_installation, delegated
-    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
-        OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
-CREATE POLICY procedure_asset_outcome_inputs_insert ON procedure_asset_outcome_inputs FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-        OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
-        AND (variable_namespace_id, variable_id) IN (SELECT variable.namespace_id, variable.id FROM public.procedure_template_decision_variables variable));
-CREATE POLICY procedure_asset_outcome_inputs_archived_insert ON procedure_asset_outcome_inputs AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (NOT archived);
-CREATE POLICY procedure_asset_outcome_inputs_blocked ON procedure_asset_outcome_inputs AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-
 GRANT SELECT, INSERT ON procedure_asset_choices TO authenticated, bot_installation, delegated;
 ALTER TABLE procedure_asset_choices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_asset_choices FORCE ROW LEVEL SECURITY;
@@ -2305,22 +2022,6 @@ CREATE POLICY procedure_asset_choices_insert ON procedure_asset_choices FOR INSE
 CREATE POLICY procedure_asset_choices_archived_insert ON procedure_asset_choices AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY procedure_asset_choices_blocked ON procedure_asset_choices AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
-    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
-    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-
-GRANT SELECT, INSERT ON procedure_asset_choice_inputs TO authenticated, bot_installation, delegated;
-ALTER TABLE procedure_asset_choice_inputs ENABLE ROW LEVEL SECURITY;
-ALTER TABLE procedure_asset_choice_inputs FORCE ROW LEVEL SECURITY;
-CREATE POLICY procedure_asset_choice_inputs_select ON procedure_asset_choice_inputs FOR SELECT TO authenticated, bot_installation, delegated
-    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
-        OR (run_namespace_id, run_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
-CREATE POLICY procedure_asset_choice_inputs_insert ON procedure_asset_choice_inputs FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-        OR (run_namespace_id, run_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
-        AND (variable_namespace_id, variable_id) IN (SELECT variable.namespace_id, variable.id FROM public.procedure_template_decision_variables variable));
-CREATE POLICY procedure_asset_choice_inputs_archived_insert ON procedure_asset_choice_inputs AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (NOT archived);
-CREATE POLICY procedure_asset_choice_inputs_blocked ON procedure_asset_choice_inputs AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
@@ -2598,23 +2299,11 @@ CREATE TRIGGER procedure_asset_outcomes_audit AFTER INSERT OR DELETE ON procedur
 -- Records every changed outcome in connetto's `audit_events`.
 CREATE TRIGGER procedure_asset_outcomes_update_audit AFTER UPDATE ON procedure_asset_outcomes
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
--- Records every new or deleted outcome input in connetto's `audit_events`.
-CREATE TRIGGER procedure_asset_outcome_inputs_audit AFTER INSERT OR DELETE ON procedure_asset_outcome_inputs
-    FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
--- Records every changed outcome input in connetto's `audit_events`.
-CREATE TRIGGER procedure_asset_outcome_inputs_update_audit AFTER UPDATE ON procedure_asset_outcome_inputs
-    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 -- Records every new or deleted choice in connetto's `audit_events`.
 CREATE TRIGGER procedure_asset_choices_audit AFTER INSERT OR DELETE ON procedure_asset_choices
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
 -- Records every changed choice in connetto's `audit_events`.
 CREATE TRIGGER procedure_asset_choices_update_audit AFTER UPDATE ON procedure_asset_choices
-    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
--- Records every new or deleted choice input in connetto's `audit_events`.
-CREATE TRIGGER procedure_asset_choice_inputs_audit AFTER INSERT OR DELETE ON procedure_asset_choice_inputs
-    FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
--- Records every changed choice input in connetto's `audit_events`.
-CREATE TRIGGER procedure_asset_choice_inputs_update_audit AFTER UPDATE ON procedure_asset_choice_inputs
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 
 -- Clears the archive flag a binding copied from its previous asset.

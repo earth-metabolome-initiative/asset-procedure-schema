@@ -309,7 +309,7 @@ END;
 $$;
 ALTER FUNCTION require_physical_asset_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_physical_asset_models_row() FROM PUBLIC;
-REVOKE ALL ON physical_asset_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON physical_asset_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON physical_asset_models TO aps_writer;
 -- Requires the `physical_asset_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER physical_asset_models_row AFTER INSERT ON asset_models
@@ -367,7 +367,7 @@ END;
 $$;
 ALTER FUNCTION require_digital_asset_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_digital_asset_models_row() FROM PUBLIC;
-REVOKE ALL ON digital_asset_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON digital_asset_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON digital_asset_models TO aps_writer;
 -- Requires the `digital_asset_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER digital_asset_models_row AFTER INSERT ON asset_models
@@ -478,11 +478,11 @@ END;
 $$;
 GRANT USAGE ON SCHEMA authz TO aps_writer;
 GRANT EXECUTE ON FUNCTION authz.organization_kinds_with(authz.role), authz.residual_read_resources(authz.role, BOOLEAN), authz.caller_id(), authz.blocking_organizations(), authz.scope_allows(TEXT, authz.list_verb) TO aps_writer;
-REVOKE ALL ON asset_model_ancestors FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
-REVOKE ALL ON asset_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON asset_model_ancestors FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
+REVOKE ALL ON asset_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON asset_models, asset_model_ancestors TO aps_writer;
 GRANT INSERT ON asset_model_ancestors TO aps_writer;
-REVOKE ALL ON assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT, UPDATE (id) ON assets TO aps_writer;
 ALTER FUNCTION lock_asset(UUID, UUID) OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION lock_asset(UUID, UUID) FROM PUBLIC;
@@ -544,7 +544,7 @@ END;
 $$;
 ALTER FUNCTION require_physical_assets_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_physical_assets_row() FROM PUBLIC;
-REVOKE ALL ON physical_assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON physical_assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON physical_assets TO aps_writer;
 -- Requires the `physical_assets` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER physical_assets_row AFTER INSERT ON assets
@@ -578,7 +578,10 @@ CREATE TABLE digital_assets (
     FOREIGN KEY (namespace_id, id, digital_asset_model_namespace_id, digital_asset_model_id, organization_namespace_id, organization_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id, organization_namespace_id, organization_id),
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    -- Content identity of the file the asset is, attached to the asset before the asset names it.
+    file_id BYTEA NOT NULL,
+    CONSTRAINT digital_assets_file_id_fkey FOREIGN KEY (namespace_id, id, file_id) REFERENCES connetto_file_attachments (resource_namespace_id, resource_id, file_id) ON DELETE RESTRICT
 );
 -- Supports lookups by `digital_asset_model_id` and the foreign key check from `digital_asset_models`.
 CREATE INDEX ON digital_assets (digital_asset_model_namespace_id, digital_asset_model_id);
@@ -611,7 +614,7 @@ END;
 $$;
 ALTER FUNCTION require_digital_assets_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_digital_assets_row() FROM PUBLIC;
-REVOKE ALL ON digital_assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON digital_assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON digital_assets TO aps_writer;
 -- Requires the `digital_assets` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER digital_assets_row AFTER INSERT ON assets
@@ -620,6 +623,244 @@ CREATE CONSTRAINT TRIGGER digital_assets_row AFTER INSERT ON assets
 -- Keeps a asset from losing its `digital_assets` row.
 CREATE CONSTRAINT TRIGGER digital_assets_kept AFTER DELETE ON digital_assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_digital_assets_row();
+
+-- What a value holds and the limits it keeps, declared by a model property, a template variable or a catalog function parameter.
+CREATE TABLE value_declarations (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
+    -- Identifier of the declaration.
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    -- Namespace of `organization_id`, `NULL` exactly where the declaration has no owner.
+    organization_namespace_id UUID,
+    -- connetto organization owning the declaration, `NULL` for a catalog function parameter.
+    organization_id UUID,
+    -- Namespace of `resource_id`.
+    resource_namespace_id UUID,
+    -- Resource owning the declaration, `NULL` for a catalog function parameter.
+    resource_id UUID,
+    CHECK ((organization_namespace_id IS NULL) = (organization_id IS NULL) AND (organization_id IS NULL) = (resource_namespace_id IS NULL)
+        AND (resource_namespace_id IS NULL) = (resource_id IS NULL)),
+    FOREIGN KEY (organization_namespace_id, organization_id, resource_namespace_id, resource_id) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id) ON DELETE CASCADE,
+    -- Table holding the row that declares this value.
+    table_name_id public.table_kind NOT NULL REFERENCES table_names (id),
+    -- Kind of the value.
+    value_kind_id TEXT NOT NULL,
+    -- Storage of `value_kind_id`.
+    storage_id public.value_storage NOT NULL,
+    FOREIGN KEY (value_kind_id, storage_id) REFERENCES value_kinds (id, storage_id),
+    -- Whether the value may be absent.
+    nullable BOOLEAN NOT NULL DEFAULT FALSE,
+    -- Kind of quantity a number measures.
+    quantity_kind_id TEXT REFERENCES quantity_kinds (id),
+    -- UCUM code of the unit a number is held in.
+    unit TEXT CHECK (unit <> '' AND length(unit) <= 63),
+    -- Least number admitted, `-Infinity` without a lower bound.
+    minimum_float DOUBLE PRECISION CHECK (minimum_float < 'Infinity'::DOUBLE PRECISION),
+    -- Greatest number admitted, `Infinity` without an upper bound.
+    maximum_float DOUBLE PRECISION CHECK (maximum_float > '-Infinity'::DOUBLE PRECISION AND maximum_float <= 'Infinity'::DOUBLE PRECISION),
+    -- Tolerance of a number, as a percentage of the value.
+    tolerance_percentage DOUBLE PRECISION CONSTRAINT value_declarations_tolerance_percentage CHECK (tolerance_percentage > 0.0 AND tolerance_percentage <= 100.0),
+    -- Whether a number or an integer outside its bounds is refused or flagged.
+    range_enforcement_id TEXT REFERENCES range_enforcements (id),
+    -- Number proposed when none is given.
+    default_float DOUBLE PRECISION CHECK (default_float > '-Infinity'::DOUBLE PRECISION AND default_float < 'Infinity'::DOUBLE PRECISION),
+    -- Least integer admitted.
+    minimum_integer BIGINT,
+    -- Greatest integer admitted.
+    maximum_integer BIGINT,
+    -- Integer proposed when none is given.
+    default_integer BIGINT,
+    -- Boolean proposed when none is given.
+    default_boolean BOOLEAN,
+    -- Greatest number of characters of a text.
+    maximum_length INTEGER,
+    -- Text proposed when none is given.
+    default_text TEXT CHECK (default_text <> '' AND length(default_text) <= 65536),
+    -- Whether an instant is compared with the clock of the server.
+    clock_checked BOOLEAN,
+    -- Namespace of `asset_model_id`.
+    asset_model_namespace_id UUID,
+    -- Model an asset, a model or a collection of assets belongs to.
+    asset_model_id UUID,
+    CHECK ((asset_model_namespace_id IS NULL) = (asset_model_id IS NULL)),
+    FOREIGN KEY (asset_model_namespace_id, asset_model_id) REFERENCES asset_models (namespace_id, id) DEFERRABLE INITIALLY DEFERRED,
+    -- Namespace of `typing_declaration_id`.
+    typing_declaration_namespace_id UUID,
+    -- Declaration of a model whose value is the model of this asset.
+    typing_declaration_id UUID,
+    CHECK ((typing_declaration_namespace_id IS NULL) = (typing_declaration_id IS NULL)),
+    -- Kind of `typing_declaration_id`, `asset_model` where it is named.
+    typing_declaration_value_kind_id TEXT GENERATED ALWAYS AS (CASE WHEN typing_declaration_id IS NOT NULL THEN 'asset_model' END) STORED,
+    -- Storage of `typing_declaration_id`, `asset_model` where it is named.
+    typing_declaration_storage_id public.value_storage GENERATED ALWAYS AS (CASE WHEN typing_declaration_id IS NOT NULL THEN 'asset_model'::public.value_storage END) STORED,
+    CONSTRAINT value_declarations_typing_declaration_fkey FOREIGN KEY (typing_declaration_namespace_id, typing_declaration_id, typing_declaration_value_kind_id, typing_declaration_storage_id) REFERENCES value_declarations (namespace_id, id, value_kind_id, storage_id) DEFERRABLE INITIALLY DEFERRED,
+    -- Role an asset or a collection of assets plays in its step.
+    role_id TEXT REFERENCES slot_roles (id),
+    -- Whether an asset must be named.
+    requires_asset BOOLEAN,
+    -- Namespace of `placed_into_declaration_id`.
+    placed_into_declaration_namespace_id UUID,
+    -- Declaration of the asset this asset is placed into.
+    placed_into_declaration_id UUID,
+    CHECK ((placed_into_declaration_namespace_id IS NULL) = (placed_into_declaration_id IS NULL)),
+    -- Kind of `placed_into_declaration_id`, `asset` where it is named.
+    placed_into_declaration_value_kind_id TEXT GENERATED ALWAYS AS (CASE WHEN placed_into_declaration_id IS NOT NULL THEN 'asset' END) STORED,
+    -- Storage of `placed_into_declaration_id`, `asset` where it is named.
+    placed_into_declaration_storage_id public.value_storage GENERATED ALWAYS AS (CASE WHEN placed_into_declaration_id IS NOT NULL THEN 'asset'::public.value_storage END) STORED,
+    CONSTRAINT value_declarations_placed_into_declaration_fkey FOREIGN KEY (placed_into_declaration_namespace_id, placed_into_declaration_id, placed_into_declaration_value_kind_id, placed_into_declaration_storage_id) REFERENCES value_declarations (namespace_id, id, value_kind_id, storage_id) DEFERRABLE INITIALLY DEFERRED,
+    -- Namespace of `retrieved_from_declaration_id`.
+    retrieved_from_declaration_namespace_id UUID,
+    -- Declaration of the asset this asset is retrieved from.
+    retrieved_from_declaration_id UUID,
+    CHECK ((retrieved_from_declaration_namespace_id IS NULL) = (retrieved_from_declaration_id IS NULL)),
+    -- Kind of `retrieved_from_declaration_id`, `asset` where it is named.
+    retrieved_from_declaration_value_kind_id TEXT GENERATED ALWAYS AS (CASE WHEN retrieved_from_declaration_id IS NOT NULL THEN 'asset' END) STORED,
+    -- Storage of `retrieved_from_declaration_id`, `asset` where it is named.
+    retrieved_from_declaration_storage_id public.value_storage GENERATED ALWAYS AS (CASE WHEN retrieved_from_declaration_id IS NOT NULL THEN 'asset'::public.value_storage END) STORED,
+    CONSTRAINT value_declarations_retrieved_from_declaration_fkey FOREIGN KEY (retrieved_from_declaration_namespace_id, retrieved_from_declaration_id, retrieved_from_declaration_value_kind_id, retrieved_from_declaration_storage_id) REFERENCES value_declarations (namespace_id, id, value_kind_id, storage_id) DEFERRABLE INITIALLY DEFERRED,
+    -- Fewest assets a collection holds.
+    minimum_count INTEGER,
+    -- Most assets a collection holds.
+    maximum_count INTEGER,
+    -- Whether a collection with fewer assets than `minimum_count` fails its step.
+    shortfall_fails BOOLEAN,
+    UNIQUE (namespace_id, id, table_name_id),
+    UNIQUE (namespace_id, id, value_kind_id, storage_id),
+    UNIQUE (namespace_id, id, resource_namespace_id, resource_id),
+    UNIQUE (namespace_id, id, value_kind_id, storage_id, resource_namespace_id, resource_id)
+);
+-- Supports lookups by `resource_id` and the foreign key check from `resources`.
+CREATE INDEX ON value_declarations (resource_namespace_id, resource_id);
+-- Supports lookups by `table_name_id` and the foreign key check from `table_names`.
+CREATE INDEX ON value_declarations (table_name_id);
+-- Supports the foreign key check from `value_kinds`.
+CREATE INDEX ON value_declarations (value_kind_id, storage_id);
+-- Supports the foreign key check from `quantity_kinds`.
+CREATE INDEX ON value_declarations (quantity_kind_id);
+-- Supports the foreign key check from `range_enforcements`.
+CREATE INDEX ON value_declarations (range_enforcement_id);
+-- Supports lookups by `asset_model_id` and the foreign key check from `asset_models`.
+CREATE INDEX ON value_declarations (asset_model_namespace_id, asset_model_id);
+-- Supports lookups by `typing_declaration_id` and its foreign key check.
+CREATE INDEX ON value_declarations (typing_declaration_namespace_id, typing_declaration_id);
+-- Supports the foreign key check from `slot_roles`.
+CREATE INDEX ON value_declarations (role_id);
+-- Supports lookups by `placed_into_declaration_id` and its foreign key check.
+CREATE INDEX ON value_declarations (placed_into_declaration_namespace_id, placed_into_declaration_id);
+-- Supports lookups by `retrieved_from_declaration_id` and its foreign key check.
+CREATE INDEX ON value_declarations (retrieved_from_declaration_namespace_id, retrieved_from_declaration_id);
+INSERT INTO table_names (id) VALUES ('value_declarations'), ('model_property_declarations'), ('catalog_function_parameters');
+INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id) VALUES
+    ('value_declarations', 'value_declarations'),
+    ('model_property_declarations', 'value_declarations'), ('model_property_declarations', 'model_property_declarations'),
+    ('catalog_function_parameters', 'value_declarations'), ('catalog_function_parameters', 'catalog_function_parameters');
+
+-- One choice a declaration of kind `choice` offers.
+CREATE TABLE declaration_choices (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
+    -- Identifier of the choice.
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    -- Namespace of `declaration_id`.
+    declaration_namespace_id UUID NOT NULL,
+    -- Declaration offering the choice.
+    declaration_id UUID NOT NULL,
+    -- Constant `choice`, the kind of `declaration_id`.
+    declaration_value_kind_id TEXT NOT NULL GENERATED ALWAYS AS ('choice') STORED,
+    -- Constant `text`, the storage of `declaration_id`.
+    declaration_storage_id public.value_storage NOT NULL GENERATED ALWAYS AS ('text'::public.value_storage) STORED,
+    -- Namespace of `resource_id`.
+    resource_namespace_id UUID NOT NULL,
+    -- Resource owning the declaration.
+    resource_id UUID NOT NULL,
+    FOREIGN KEY (resource_namespace_id, resource_id) REFERENCES resources (namespace_id, id) ON DELETE CASCADE,
+    CONSTRAINT declaration_choices_declaration_fkey FOREIGN KEY (declaration_namespace_id, declaration_id, declaration_value_kind_id, declaration_storage_id, resource_namespace_id, resource_id) REFERENCES value_declarations (namespace_id, id, value_kind_id, storage_id, resource_namespace_id, resource_id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    -- Text of the choice.
+    choice TEXT NOT NULL CHECK (choice <> '' AND length(choice) <= 255),
+    -- Place of the choice among the choices of its declaration.
+    position INTEGER NOT NULL,
+    -- Whether the choice is proposed when none is given.
+    is_default BOOLEAN NOT NULL DEFAULT FALSE,
+    CONSTRAINT declaration_choices_declaration_choice_key UNIQUE (declaration_namespace_id, declaration_id, choice),
+    CONSTRAINT declaration_choices_declaration_position_key UNIQUE (declaration_namespace_id, declaration_id, position)
+);
+-- Holds at most one default choice per declaration.
+CREATE UNIQUE INDEX declaration_choices_one_default ON declaration_choices (declaration_namespace_id, declaration_id) WHERE is_default;
+-- Supports lookups by `resource_id` and the foreign key check from `resources`.
+CREATE INDEX ON declaration_choices (resource_namespace_id, resource_id);
+
+-- A property a model declares for itself or for its assets.
+CREATE TABLE model_property_declarations (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
+    -- Identifier of the declaration this row specialises.
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    -- Constant `model_property_declarations`, the table of this row.
+    table_name_id public.table_kind NOT NULL GENERATED ALWAYS AS ('model_property_declarations'::public.table_kind) STORED,
+    FOREIGN KEY (namespace_id, id, table_name_id) REFERENCES value_declarations (namespace_id, id, table_name_id) ON DELETE CASCADE,
+    -- Namespace of `model_id`.
+    model_namespace_id UUID NOT NULL,
+    -- Model declaring the property, which owns the declaration.
+    model_id UUID NOT NULL,
+    FOREIGN KEY (model_namespace_id, model_id) REFERENCES asset_models (namespace_id, id) ON DELETE CASCADE,
+    CONSTRAINT model_property_declarations_declaration_owner_fkey FOREIGN KEY (namespace_id, id, model_namespace_id, model_id) REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) ON DELETE CASCADE,
+    -- Name of the property.
+    name TEXT NOT NULL CHECK (name <> '' AND length(name) <= 255),
+    -- What the property describes.
+    description TEXT CHECK (description <> '' AND length(description) <= 8192),
+    -- Whether each asset of the model holds its own value.
+    applies_to_assets BOOLEAN NOT NULL DEFAULT FALSE,
+    CONSTRAINT model_property_declarations_model_name_key UNIQUE (model_namespace_id, model_id, name)
+);
+
+-- A parameter of a catalog function, keyed in the reserved namespace of catalog parameters.
+CREATE TABLE catalog_function_parameters (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
+    -- Identifier of the declaration this row specialises.
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    -- Constant `catalog_function_parameters`, the table of this row.
+    table_name_id public.table_kind NOT NULL GENERATED ALWAYS AS ('catalog_function_parameters'::public.table_kind) STORED,
+    FOREIGN KEY (namespace_id, id, table_name_id) REFERENCES value_declarations (namespace_id, id, table_name_id) ON DELETE CASCADE,
+    -- Function taking the parameter.
+    catalog_function_id TEXT NOT NULL REFERENCES catalog_functions (id),
+    -- Place of the parameter among the parameters of its function.
+    position INTEGER NOT NULL,
+    -- Name of the parameter.
+    name TEXT NOT NULL CHECK (name <> '' AND length(name) <= 255),
+    -- Label shown for the parameter.
+    label TEXT NOT NULL CHECK (label <> '' AND length(label) <= 255),
+    -- What the parameter receives.
+    description TEXT NOT NULL CHECK (description <> '' AND length(description) <= 4096),
+    -- Whether the argument names a property.
+    names_property BOOLEAN NOT NULL DEFAULT FALSE,
+    -- How the unit of the argument is judged.
+    unit_rule_id TEXT NOT NULL REFERENCES unit_rules (id),
+    -- Position of the parameter whose unit this parameter follows.
+    unit_position INTEGER,
+    -- Whether the argument must be on a ratio scale.
+    ratio_scale BOOLEAN NOT NULL DEFAULT FALSE,
+    UNIQUE (catalog_function_id, position),
+    FOREIGN KEY (catalog_function_id, unit_position) REFERENCES catalog_function_parameters (catalog_function_id, position)
+);
+-- Supports the foreign key check from `unit_rules`.
+CREATE INDEX ON catalog_function_parameters (unit_rule_id);
+-- Supports the foreign key check of `unit_position`.
+CREATE INDEX ON catalog_function_parameters (catalog_function_id, unit_position);
+
+ALTER TABLE value_declarations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE value_declarations FORCE ROW LEVEL SECURITY;
+ALTER TABLE declaration_choices ENABLE ROW LEVEL SECURITY;
+ALTER TABLE declaration_choices FORCE ROW LEVEL SECURITY;
+ALTER TABLE model_property_declarations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE model_property_declarations FORCE ROW LEVEL SECURITY;
+ALTER TABLE catalog_function_parameters ENABLE ROW LEVEL SECURITY;
+ALTER TABLE catalog_function_parameters FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON value_declarations, declaration_choices, model_property_declarations, catalog_function_parameters FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 
 GRANT SELECT, INSERT, UPDATE (name, description, drawing_namespace_id, drawing_id, drawing_part) ON asset_models TO authenticated, bot_installation, delegated;
 ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY;
@@ -710,7 +951,7 @@ ALTER FUNCTION named_drawings() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION named_drawings() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION named_drawings() TO authenticated, bot_installation, delegated;
 
-REVOKE ALL ON drawings FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON drawings FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT, INSERT, UPDATE (name, description, svg) ON drawings TO authenticated, bot_installation, delegated;
 ALTER TABLE drawings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE drawings FORCE ROW LEVEL SECURITY;
@@ -862,7 +1103,8 @@ CREATE POLICY digital_assets_insert ON digital_assets FOR INSERT TO authenticate
         AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
             OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
         AND ((digital_asset_model_organization_namespace_id, digital_asset_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
-            OR (digital_asset_model_namespace_id, digital_asset_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+            OR (digital_asset_model_namespace_id, digital_asset_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        AND (namespace_id, id, file_id) IN (SELECT attachment.resource_namespace_id, attachment.resource_id, attachment.file_id FROM public.connetto_file_attachments attachment));
 CREATE POLICY digital_assets_archived_insert ON digital_assets AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY digital_assets_blocked_select ON digital_assets AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated

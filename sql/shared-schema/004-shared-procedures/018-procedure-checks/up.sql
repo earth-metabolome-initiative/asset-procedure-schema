@@ -14,7 +14,7 @@ GRANT SELECT, UPDATE (in_use) ON volumetric_container_models TO aps_writer;
 -- Lists measured deviations visible to the caller.
 CREATE FUNCTION procedure_deviations(checked_procedure_namespace_id UUID, checked_procedure_id UUID) RETURNS SETOF TEXT
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-SELECT deviation FROM public.procedure_parameter_deviations(checked_procedure_namespace_id, checked_procedure_id) deviation
+SELECT parameter.name FROM public.procedure_parameter_values recorded JOIN public.procedure_template_parameters parameter ON (parameter.namespace_id, parameter.id) = (recorded.parameter_namespace_id, recorded.parameter_id) WHERE (recorded.procedure_namespace_id, recorded.procedure_id) = (checked_procedure_namespace_id, checked_procedure_id) AND (recorded.number_value < parameter.minimum_number OR recorded.number_value > parameter.maximum_number OR abs(recorded.number_value - recorded.instructed_number_value) > abs(recorded.instructed_number_value) * coalesce(parameter.tolerance_percentage, 0.0) / 100.0 OR recorded.text_value <> recorded.instructed_text_value OR recorded.boolean_value <> recorded.instructed_boolean_value)
 UNION ALL
 SELECT 'pressure_pa'::text FROM public.freeze_drying_procedures measured JOIN public.freeze_drying_procedure_templates template ON (template.namespace_id, template.id) = (measured.freeze_drying_procedure_template_namespace_id, measured.freeze_drying_procedure_template_id) WHERE (measured.namespace_id, measured.id) = (checked_procedure_namespace_id, checked_procedure_id) AND abs(measured.pressure_pa - template.pressure_pa) > template.pressure_pa * template.pressure_pa_tolerance_percentage / 100.0
 UNION ALL

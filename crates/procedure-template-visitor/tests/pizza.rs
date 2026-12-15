@@ -4,9 +4,8 @@
 use core::convert::Infallible;
 
 use aps_assets::procedure_assets;
-use aps_procedure_templates::{
-    ProcedureTemplateKey, disposal_procedures, procedure_template_slots, procedures,
-};
+use aps_procedure_templates::{ProcedureTemplateKey, procedure_template_slots};
+use aps_procedures::{disposal_procedures, procedures};
 use aps_test_utils::{Pizza, Replica, Tenant};
 use aps_traits::validation::validated;
 use diesel::{

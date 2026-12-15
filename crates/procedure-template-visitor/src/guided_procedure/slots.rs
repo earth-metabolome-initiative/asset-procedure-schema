@@ -1,7 +1,7 @@
 //! The slots a procedure binds itself, those no step binding fills.
 
 use aps_assets::{AssetKey, assets};
-use aps_grantees::OrganizationKey;
+use aps_organizations::OrganizationKey;
 use aps_procedure_templates::{
     ProcedureTemplateSlot, procedure_template_slots, procedure_templates,
 };

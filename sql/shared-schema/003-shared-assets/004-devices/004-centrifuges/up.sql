@@ -59,7 +59,7 @@ END;
 $$;
 ALTER FUNCTION require_centrifuge_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_centrifuge_models_row() FROM PUBLIC;
-REVOKE ALL ON centrifuge_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON centrifuge_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON centrifuge_models TO aps_writer;
 -- Requires the `centrifuge_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER centrifuge_models_row AFTER INSERT ON asset_models
@@ -131,7 +131,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_centrifuge_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_centrifuge_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_centrifuge_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON commercial_centrifuge_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON commercial_centrifuge_models TO aps_writer;
 -- Requires the `commercial_centrifuge_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_centrifuge_models_row AFTER INSERT ON asset_models
@@ -205,7 +205,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_centrifuge_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_centrifuge_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_centrifuge_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON commercial_centrifuge_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON commercial_centrifuge_lots TO aps_writer;
 -- Requires the `commercial_centrifuge_lots` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_centrifuge_lots_row AFTER INSERT ON asset_models
@@ -276,7 +276,7 @@ END;
 $$;
 ALTER FUNCTION require_centrifuges_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_centrifuges_row() FROM PUBLIC;
-REVOKE ALL ON centrifuges FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON centrifuges FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON centrifuges TO aps_writer;
 -- Requires the `centrifuges` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER centrifuges_row AFTER INSERT ON assets

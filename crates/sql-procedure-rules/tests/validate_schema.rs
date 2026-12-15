@@ -24,16 +24,23 @@ fn validate_schema() {
     let mut connetto = Vec::new();
     migrations(&root.join("connetto-schema/sql"), &mut connetto);
     connetto.sort();
+    let mut layer = Vec::new();
+    migrations(&root.join("connetto-schema/layers/connetto"), &mut layer);
+    layer.sort();
     let mut domain = Vec::new();
     migrations(&root.join("sql"), &mut domain);
     domain.sort();
     assert!(!connetto.is_empty() && !domain.is_empty());
-    let paths: Vec<_> =
-        [root.join("connetto-schema/cluster/roles.sql"), root.join("cluster/roles.sql")]
-            .into_iter()
-            .chain(connetto)
-            .chain(domain)
-            .collect();
+    let paths: Vec<_> = [
+        root.join("connetto-schema/cluster/roles.sql"),
+        root.join("connetto-schema/layers/connetto/roles.sql"),
+        root.join("cluster/roles.sql"),
+    ]
+    .into_iter()
+    .chain(connetto)
+    .chain(layer)
+    .chain(domain)
+    .collect();
     let paths: Vec<_> = paths.iter().map(PathBuf::as_path).collect();
     let database = ParserDB::from_paths::<PostgreSqlDialect>(&paths).unwrap();
     let mut constrainer = GenericConstrainer::<ParserDB>::default();

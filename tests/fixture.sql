@@ -20,7 +20,6 @@ CREATE FUNCTION pg_temp.ns(row_id UUID) RETURNS UUID LANGUAGE sql STABLE SECURIT
     UNION ALL SELECT slot.namespace_id FROM public.procedure_template_slots slot WHERE slot.id = row_id
     UNION ALL SELECT step.namespace_id FROM public.procedure_template_steps step WHERE step.id = row_id
     UNION ALL SELECT parameter.namespace_id FROM public.procedure_template_parameters parameter WHERE parameter.id = row_id
-    UNION ALL SELECT variable.namespace_id FROM public.procedure_template_decision_variables variable WHERE variable.id = row_id
     UNION ALL SELECT binding.namespace_id FROM public.procedure_assets binding WHERE binding.id = row_id
   ) found
 $$;
@@ -82,6 +81,17 @@ RETURNS VOID LANGUAGE sql AS $$
       '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', asset_table, pg_temp.ns(model), model,
       pg_temp.organization_ns(model), pg_temp.organization(model), asset_name);
 $$;
+-- The identity of the file `attach_file` attaches to `asset`.
+CREATE FUNCTION pg_temp.file_id(asset UUID) RETURNS BYTEA LANGUAGE sql IMMUTABLE AS $$
+  SELECT sha256(asset::text::bytea)
+$$;
+-- Attaches a file to `asset` as the caller, before its `digital_assets` row names it.
+CREATE FUNCTION pg_temp.attach_file(asset UUID) RETURNS VOID LANGUAGE sql AS $$
+  INSERT INTO public.connetto_file_attachments (organization_namespace_id, organization_id, resource_namespace_id, resource_id, file_id,
+      attached_by_user_id)
+    VALUES (pg_temp.organization_ns(asset), pg_temp.organization(asset), pg_temp.ns(asset), asset, pg_temp.file_id(asset),
+      (SELECT authz.user_id()));
+$$;
 CREATE FUNCTION pg_temp.new_template(template UUID, template_name TEXT, template_table public.table_kind DEFAULT 'procedure_templates')
 RETURNS VOID LANGUAGE sql AS $$
   SELECT pg_temp.create_ownable(template);
@@ -115,19 +125,6 @@ CREATE FUNCTION pg_temp.new_step(step UUID, parent UUID, child UUID, step_name T
     VALUES ((SELECT authz.caller_namespace()), step, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
       pg_temp.ns(parent), parent, step_name, step_position);
   SELECT pg_temp.new_alternative(step, child, 0);
-$$;
--- A decision variable of `deciding` reading `parameter` as `source` records it.
-CREATE FUNCTION pg_temp.new_variable(variable UUID, deciding UUID, variable_name TEXT, source UUID, parameter UUID) RETURNS VOID LANGUAGE sql AS $$
-  INSERT INTO public.procedure_template_decision_variables (namespace_id, id, organization_namespace_id, organization_id, step_namespace_id,
-      step_id, parent_template_namespace_id, parent_template_id, name, value_kind_id, source_step_namespace_id, source_step_id,
-      source_template_namespace_id, source_template_id, source_template_organization_namespace_id, source_template_organization_id,
-      parameter_namespace_id, parameter_id)
-    SELECT (SELECT authz.caller_namespace()), variable, step_row.organization_namespace_id, step_row.organization_id, step_row.namespace_id,
-      step_row.id, step_row.parent_template_namespace_id, step_row.parent_template_id, variable_name, read.value_kind_id, pg_temp.ns(source),
-      source, read.procedure_template_namespace_id, read.procedure_template_id, pg_temp.organization_ns(read.procedure_template_id),
-      pg_temp.organization(read.procedure_template_id), read.namespace_id, read.id
-    FROM public.procedure_template_steps step_row, public.procedure_template_parameters read
-    WHERE step_row.id = deciding AND read.id = parameter;
 $$;
 CREATE FUNCTION pg_temp.new_edge(predecessor UUID, successor UUID) RETURNS VOID LANGUAGE sql AS $$
   INSERT INTO public.procedure_template_step_edges
@@ -230,26 +227,16 @@ CREATE FUNCTION pg_temp.decide(parent UUID, step UUID, flowing UUID, iteration B
       parent_run.organization_id, outcome, pg_temp.ns(run), run, proposed, override, reason, authz.caller_id(), now()
     FROM public.procedures parent_run WHERE parent_run.id = parent;
 $$;
--- Records the number a decision read for `variable`.
-CREATE FUNCTION pg_temp.decide_input(parent UUID, step UUID, flowing UUID, iteration BIGINT, variable UUID, read DOUBLE PRECISION)
-RETURNS VOID LANGUAGE sql AS $$
-  INSERT INTO public.procedure_asset_outcome_inputs (parent_procedure_namespace_id, parent_procedure_id, step_namespace_id, step_id,
-      flowing_binding_namespace_id, flowing_binding_id, iteration, variable_namespace_id, variable_id, organization_namespace_id,
-      organization_id, value_kind_id, number_value)
-    SELECT parent_run.namespace_id, parent_run.id, pg_temp.ns(step), step, pg_temp.ns(flowing), flowing, decide_input.iteration, pg_temp.ns(variable),
-      variable, parent_run.organization_namespace_id, parent_run.organization_id, 'number', read
-    FROM public.procedures parent_run WHERE parent_run.id = parent;
-$$;
 GRANT EXECUTE ON FUNCTION pg_temp.ns(UUID), pg_temp.organization_ns(UUID), pg_temp.organization(UUID), pg_temp.create_ownable(UUID),
   pg_temp.add_member(UUID, UUID),
   pg_temp.new_model(UUID, TEXT, UUID, public.table_kind), pg_temp.new_drawing(UUID, TEXT, TEXT), pg_temp.new_asset(UUID, TEXT, UUID, public.table_kind),
+  pg_temp.file_id(UUID), pg_temp.attach_file(UUID),
   pg_temp.new_template(UUID, TEXT, public.table_kind), pg_temp.new_slot(UUID, UUID, TEXT, UUID, TEXT, INTEGER, INTEGER),
   pg_temp.new_alternative(UUID, UUID, INTEGER), pg_temp.new_step(UUID, UUID, UUID, TEXT, INTEGER),
-  pg_temp.new_variable(UUID, UUID, TEXT, UUID, UUID), pg_temp.new_edge(UUID, UUID), pg_temp.new_binding(UUID, UUID, UUID),
+  pg_temp.new_edge(UUID, UUID), pg_temp.new_binding(UUID, UUID, UUID),
   pg_temp.new_procedure(UUID, UUID, TEXT, UUID, UUID, BIGINT, public.table_kind), pg_temp.bind_model(UUID, UUID, UUID, UUID, UUID, UUID),
   pg_temp.bind(UUID, UUID, UUID, UUID), pg_temp.record_number(UUID, UUID, DOUBLE PRECISION, TEXT),
-  pg_temp.decide(UUID, UUID, UUID, BIGINT, TEXT, UUID, TEXT, TEXT, TEXT),
-  pg_temp.decide_input(UUID, UUID, UUID, BIGINT, UUID, DOUBLE PRECISION) TO authenticated, bot_installation, delegated;
+  pg_temp.decide(UUID, UUID, UUID, BIGINT, TEXT, UUID, TEXT, TEXT, TEXT) TO authenticated, bot_installation, delegated;
 
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
 SET ROLE authenticated;

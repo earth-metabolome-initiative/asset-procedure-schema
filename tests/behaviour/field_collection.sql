@@ -35,8 +35,9 @@ $$;
 -- A photograph of the field photo model.
 CREATE FUNCTION pg_temp.photo(asset UUID, asset_name TEXT) RETURNS VOID LANGUAGE sql AS $$
   SELECT pg_temp.new_asset(asset, asset_name, pg_temp.u('aa', 7), 'photographs');
-  INSERT INTO public.digital_assets (namespace_id, id, organization_namespace_id, organization_id, digital_asset_model_namespace_id, digital_asset_model_id, digital_asset_model_organization_namespace_id, digital_asset_model_organization_id)
-    VALUES ((SELECT authz.caller_namespace()), asset, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', pg_temp.ns(pg_temp.u('aa', 7)), pg_temp.u('aa', 7), '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001');
+  SELECT pg_temp.attach_file(asset);
+  INSERT INTO public.digital_assets (namespace_id, id, organization_namespace_id, organization_id, digital_asset_model_namespace_id, digital_asset_model_id, digital_asset_model_organization_namespace_id, digital_asset_model_organization_id, file_id)
+    VALUES ((SELECT authz.caller_namespace()), asset, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', pg_temp.ns(pg_temp.u('aa', 7)), pg_temp.u('aa', 7), '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', pg_temp.file_id(asset));
   INSERT INTO public.photographs (namespace_id, id, organization_namespace_id, organization_id, photograph_model_namespace_id, photograph_model_id, photograph_model_organization_namespace_id, photograph_model_organization_id)
     VALUES ((SELECT authz.caller_namespace()), asset, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', pg_temp.ns(pg_temp.u('aa', 7)), pg_temp.u('aa', 7), '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001');
 $$;

@@ -232,10 +232,10 @@ CREATE INDEX ON move_exits (container_namespace_id, container_id);
 -- Supports finding the exits the removals of a procedure took.
 CREATE INDEX ON move_exits (removal_procedure_namespace_id, removal_procedure_id);
 INSERT INTO table_names (id) VALUES ('move_exits');
-REVOKE ALL ON asset_moves, container_occupancies, move_exits FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON asset_moves, container_occupancies, move_exits FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT, INSERT, UPDATE, DELETE ON asset_moves TO aps_writer;
 GRANT SELECT, INSERT ON container_occupancies, move_exits TO aps_writer;
-REVOKE ALL ON asset_move_kinds FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON asset_move_kinds FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON asset_move_kinds TO aps_writer;
 
 -- Lists the assets whose enclosures the caller reads, those of the caller's

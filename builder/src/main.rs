@@ -22,8 +22,8 @@ use sql_procedure_rules::table_rules::{PROCEDURE_TEMPLATES_TABLE_NAME, PROCEDURE
 /// The diesel repository.
 const DIESEL_GIT: &str = "https://github.com/diesel-rs/diesel";
 /// The diesel branch carrying SQLite table-valued functions and their
-/// run-time declaration, diesel-rs/diesel#5395 and #5396.
-const DIESEL_TABLE_FUNCTIONS: &str = "upstream/sqlite-table-valued-functions-dynamic";
+/// run-time columns, diesel-rs/diesel#5441, #5445 and #5448.
+const DIESEL_TABLE_FUNCTIONS: &str = "upstream/sqlite-table-function-registration";
 
 /// Returns the table named `name`.
 ///

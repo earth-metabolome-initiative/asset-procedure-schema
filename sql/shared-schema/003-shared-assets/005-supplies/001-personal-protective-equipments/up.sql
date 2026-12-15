@@ -59,7 +59,7 @@ END;
 $$;
 ALTER FUNCTION require_personal_protective_equipment_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_personal_protective_equipment_models_row() FROM PUBLIC;
-REVOKE ALL ON personal_protective_equipment_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON personal_protective_equipment_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON personal_protective_equipment_models TO aps_writer;
 -- Requires the `personal_protective_equipment_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER personal_protective_equipment_models_row AFTER INSERT ON asset_models
@@ -131,7 +131,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_personal_protective_equipment_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_personal_protective_equipment_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_personal_protective_equipment_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON commercial_personal_protective_equipment_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON commercial_personal_protective_equipment_models TO aps_writer;
 -- Requires the `commercial_personal_protective_equipment_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_personal_protective_equipment_models_row AFTER INSERT ON asset_models
@@ -203,7 +203,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_personal_protective_equipment_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_personal_protective_equipment_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_personal_protective_equipment_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON commercial_personal_protective_equipment_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON commercial_personal_protective_equipment_lots TO aps_writer;
 -- Requires the `commercial_personal_protective_equipment_lots` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_personal_protective_equipment_lots_row AFTER INSERT ON asset_models
@@ -274,7 +274,7 @@ END;
 $$;
 ALTER FUNCTION require_personal_protective_equipments_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_personal_protective_equipments_row() FROM PUBLIC;
-REVOKE ALL ON personal_protective_equipments FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON personal_protective_equipments FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON personal_protective_equipments TO aps_writer;
 -- Requires the `personal_protective_equipments` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER personal_protective_equipments_row AFTER INSERT ON assets

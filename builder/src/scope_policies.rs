@@ -50,16 +50,21 @@ fn sources(directory: &Path, destination: &Path, paths: &mut Vec<PathBuf>) -> io
 pub(crate) fn update(root: &Path, write: bool) -> io::Result<()> {
     let destination = root.join(SLICE);
     let connetto_cluster = root.join("connetto-schema/cluster");
-    let connetto_schema = root.join("connetto-schema/sql");
-    let connetto = ParserDB::from_paths::<PostgreSqlDialect>(&[
-        connetto_cluster.as_path(),
-        connetto_schema.as_path(),
-    ])
+    let layer_roles = root.join("connetto-schema/layers/connetto/roles.sql");
+    let mut connetto_paths =
+        vec![connetto_cluster.clone(), layer_roles.clone(), root.join("connetto-schema/sql")];
+    connetto_paths.extend(crate::gate::layer_slices(root));
+    let connetto = ParserDB::from_paths::<PostgreSqlDialect>(
+        &connetto_paths.iter().map(PathBuf::as_path).collect::<Vec<_>>(),
+    )
     .map_err(io::Error::other)?;
     let connetto_tables = connetto.tables().map(|table| table.table_name()).collect::<HashSet<_>>();
-    let mut paths = vec![connetto_cluster, root.join("cluster"), connetto_schema];
-    sources(&root.join("sql"), &destination, &mut paths)?;
-    paths.sort_unstable();
+    let mut aps = Vec::new();
+    sources(&root.join("sql"), &destination, &mut aps)?;
+    aps.sort_unstable();
+    let mut paths = vec![connetto_cluster, layer_roles, root.join("cluster")];
+    paths.extend(connetto_paths.into_iter().skip(2));
+    paths.extend(aps);
     let paths = paths.iter().map(PathBuf::as_path).collect::<Vec<_>>();
     let database = ParserDB::from_paths::<PostgreSqlDialect>(&paths).map_err(io::Error::other)?;
     let mut tables = Vec::new();

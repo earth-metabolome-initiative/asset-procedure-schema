@@ -25,6 +25,8 @@ pub enum ColumnValue {
     Uuid(Uuid),
     /// A `TIMESTAMPTZ` value.
     Timestamptz(TimestampUTC),
+    /// A `BYTEA` value.
+    Bytea(Vec<u8>),
 }
 
 impl ColumnValue {
@@ -37,6 +39,7 @@ impl ColumnValue {
             Self::GeographyPoint(_) => SqlType::GeographyPoint,
             Self::Uuid(_) => SqlType::Uuid,
             Self::Timestamptz(_) => SqlType::Timestamptz,
+            Self::Bytea(_) => SqlType::Bytea,
         }
     }
 }
@@ -84,6 +87,7 @@ column_value_types!(
     GeographyPoint(GeographyValue),
     Uuid(Uuid),
     Timestamptz(TimestampUTC),
+    Bytea(Vec<u8>),
 );
 
 /// `value` as the Rust type `T` of `table.column`.

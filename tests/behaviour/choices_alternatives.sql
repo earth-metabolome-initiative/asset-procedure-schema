@@ -2,8 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 -- Runs of an alternative step over flowing samples, each recording per sample the alternative the expressions
--- proposed, the reason a performer took another and the readings the evaluation read (O9 of
--- plans/field-collection-build.md).
+-- proposed and the reason a performer took another (O9 of plans/field-collection-build.md).
 \ir ../fixture.sql
 RESET ROLE;
 CREATE FUNCTION pg_temp.u(prefix TEXT, number INTEGER) RETURNS UUID LANGUAGE sql IMMUTABLE AS $$
@@ -31,21 +30,11 @@ CREATE FUNCTION pg_temp.choose(run UUID, number INTEGER, proposed UUID, override
     JOIN public.procedure_assets flowing ON (flowing.procedure_namespace_id, flowing.procedure_id) = (run_row.parent_procedure_namespace_id, run_row.parent_procedure_id)
     WHERE run_row.id = run AND flowing.asset_id = pg_temp.u('ba', number);
 $$;
--- Records the number the evaluation of `run`'s choice for sample `number` read for `variable`.
-CREATE FUNCTION pg_temp.choice_input(run UUID, number INTEGER, variable UUID, read DOUBLE PRECISION) RETURNS VOID LANGUAGE sql AS $$
-  INSERT INTO public.procedure_asset_choice_inputs (run_namespace_id, run_id, flowing_binding_namespace_id, flowing_binding_id,
-      step_namespace_id, step_id, variable_namespace_id, variable_id, organization_namespace_id, organization_id, value_kind_id, number_value)
-    SELECT run_row.namespace_id, run_row.id, flowing.namespace_id, flowing.id, run_row.step_namespace_id, run_row.step_id,
-      pg_temp.ns(variable), variable, run_row.organization_namespace_id, run_row.organization_id, 'number', read
-    FROM public.procedures run_row
-    JOIN public.procedure_assets flowing ON (flowing.procedure_namespace_id, flowing.procedure_id) = (run_row.parent_procedure_namespace_id, run_row.parent_procedure_id)
-    WHERE run_row.id = run AND flowing.asset_id = pg_temp.u('ba', number);
-$$;
 GRANT EXECUTE ON FUNCTION pg_temp.u(TEXT, INTEGER), pg_temp.publish(UUID), pg_temp.flow(UUID, UUID, INTEGER),
-  pg_temp.choose(UUID, INTEGER, UUID, TEXT), pg_temp.choice_input(UUID, INTEGER, UUID, DOUBLE PRECISION)
+  pg_temp.choose(UUID, INTEGER, UUID, TEXT)
   TO authenticated, bot_installation, delegated;
 SET ROLE authenticated;
-SELECT plan(11);
+SELECT plan(9);
 
 SELECT pg_temp.new_model(pg_temp.u('aa', 1), 'sample', NULL);
 SELECT pg_temp.new_asset(pg_temp.u('ba', n), 'sample ' || n, pg_temp.u('aa', 1)) FROM generate_series(1, 3) n;
@@ -79,7 +68,6 @@ SELECT pg_temp.new_edge(pg_temp.u('ea', 1), pg_temp.u('ea', 2));
 SELECT pg_temp.new_binding(pg_temp.u('ea', 1), pg_temp.u('da', 1), pg_temp.u('da', 9));
 SELECT pg_temp.new_binding(pg_temp.u('ea', 2), pg_temp.u('da', 2), pg_temp.u('da', 9));
 SELECT pg_temp.new_binding(pg_temp.u('ea', 2), pg_temp.u('da', 3), pg_temp.u('da', 9));
-SELECT pg_temp.new_variable(pg_temp.u('fa', 1), pg_temp.u('ea', 2), 'moisture', pg_temp.u('ea', 1), pg_temp.u('7a', 1));
 SELECT pg_temp.publish(pg_temp.u('ca', 9));
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
@@ -95,9 +83,8 @@ SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
 
 SELECT lives_ok($$SELECT pg_temp.new_procedure(pg_temp.u('f3', 1), pg_temp.u('ca', 2), 'in_progress', pg_temp.u('f1', 1), pg_temp.u('ea', 2));
-  SELECT pg_temp.flow(pg_temp.u('f3', 1), pg_temp.u('da', 2), 1); SELECT pg_temp.choose(pg_temp.u('f3', 1), 1, pg_temp.u('ca', 2));
-  SELECT pg_temp.choice_input(pg_temp.u('f3', 1), 1, pg_temp.u('fa', 1), 8); SET CONSTRAINTS ALL IMMEDIATE$$,
-  'a run takes the alternative the expressions proposed for its sample, with the reading they read');
+  SELECT pg_temp.flow(pg_temp.u('f3', 1), pg_temp.u('da', 2), 1); SELECT pg_temp.choose(pg_temp.u('f3', 1), 1, pg_temp.u('ca', 2)); SET CONSTRAINTS ALL IMMEDIATE$$,
+  'a run takes the alternative the expressions proposed for its sample');
 SET CONSTRAINTS ALL DEFERRED;
 SELECT is((SELECT (proposed_template_id, chosen_template_id, override_reason) FROM procedure_asset_choices WHERE run_id = pg_temp.u('f3', 1)),
   (pg_temp.u('ca', 2), pg_temp.u('ca', 2), NULL::text), 'the choice keeps the proposal and the alternative taken');
@@ -106,16 +93,9 @@ SELECT throws_ok($$SELECT pg_temp.new_procedure(pg_temp.u('f3', 2), pg_temp.u('c
   '23514', 'new row for relation "procedure_asset_choices" violates check constraint "procedure_asset_choices_check1"', 'taking another alternative than the proposed one needs a reason');
 SELECT lives_ok($$SELECT pg_temp.new_procedure(pg_temp.u('f3', 2), pg_temp.u('ca', 3), 'in_progress', pg_temp.u('f1', 1), pg_temp.u('ea', 2));
   SELECT pg_temp.flow(pg_temp.u('f3', 2), pg_temp.u('da', 3), 2);
-  SELECT pg_temp.choose(pg_temp.u('f3', 2), 2, pg_temp.u('ca', 2), 'the fine mill is broken');
-  SELECT pg_temp.choice_input(pg_temp.u('f3', 2), 2, pg_temp.u('fa', 1), 12); SET CONSTRAINTS ALL IMMEDIATE$$,
+  SELECT pg_temp.choose(pg_temp.u('f3', 2), 2, pg_temp.u('ca', 2), 'the fine mill is broken'); SET CONSTRAINTS ALL IMMEDIATE$$,
   'a performer takes another alternative with a reason');
 SET CONSTRAINTS ALL DEFERRED;
-SELECT throws_ok($$SELECT pg_temp.choice_input(pg_temp.u('f3', 1), 1, pg_temp.u('fa', 1), 9)$$,
-  '23505', NULL, 'a choice reads each variable once');
-SELECT throws_ok($$SELECT pg_temp.new_procedure(pg_temp.u('f3', 3), pg_temp.u('ca', 3), 'in_progress', pg_temp.u('f1', 1), pg_temp.u('ea', 2));
-  SELECT pg_temp.flow(pg_temp.u('f3', 3), pg_temp.u('da', 3), 3); SELECT pg_temp.choose(pg_temp.u('f3', 3), 3, pg_temp.u('ca', 3));
-  SELECT pg_temp.choice_input(pg_temp.u('f3', 3), 3, pg_temp.u('fa', 1), 9)$$,
-  '23514', 'choice input fa000000-0000-7000-8000-000000000001 of binding ab000000-0000-7000-8000-000000000003 differs from the stored reading', 'a choice input equals the stored reading');
 SELECT throws_ok($$SELECT pg_temp.new_procedure(pg_temp.u('f3', 3), pg_temp.u('ca', 3), 'in_progress', pg_temp.u('f1', 1), pg_temp.u('ea', 2));
   SELECT pg_temp.flow(pg_temp.u('f3', 3), pg_temp.u('da', 3), 3); SET CONSTRAINTS ALL IMMEDIATE$$,
   '23514', 'procedure f3000000-0000-7000-8000-000000000003 takes binding ab000000-0000-7000-8000-000000000003 through an alternative step without recording its choice', 'a run of an alternative step records the choice for each sample it takes');

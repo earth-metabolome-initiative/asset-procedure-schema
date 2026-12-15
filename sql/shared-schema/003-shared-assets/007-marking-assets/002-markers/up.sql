@@ -59,7 +59,7 @@ END;
 $$;
 ALTER FUNCTION require_marker_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_marker_models_row() FROM PUBLIC;
-REVOKE ALL ON marker_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON marker_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON marker_models TO aps_writer;
 -- Requires the `marker_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER marker_models_row AFTER INSERT ON asset_models
@@ -131,7 +131,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_marker_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_marker_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_marker_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON commercial_marker_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON commercial_marker_models TO aps_writer;
 -- Requires the `commercial_marker_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_marker_models_row AFTER INSERT ON asset_models
@@ -203,7 +203,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_marker_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_marker_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_marker_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON commercial_marker_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON commercial_marker_lots TO aps_writer;
 -- Requires the `commercial_marker_lots` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_marker_lots_row AFTER INSERT ON asset_models
@@ -274,7 +274,7 @@ END;
 $$;
 ALTER FUNCTION require_markers_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_markers_row() FROM PUBLIC;
-REVOKE ALL ON markers FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON markers FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON markers TO aps_writer;
 -- Requires the `markers` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER markers_row AFTER INSERT ON assets

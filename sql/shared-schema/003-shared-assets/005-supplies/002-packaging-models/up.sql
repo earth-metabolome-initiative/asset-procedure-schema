@@ -53,7 +53,7 @@ END;
 $$;
 ALTER FUNCTION require_packaging_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_packaging_models_row() FROM PUBLIC;
-REVOKE ALL ON packaging_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON packaging_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON packaging_models TO aps_writer;
 -- Requires the `packaging_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER packaging_models_row AFTER INSERT ON asset_models

@@ -150,6 +150,7 @@ impl ValueColumn {
             SqlType::GeographyPoint => quote! { ::sqlitegis::diesel::GeographyValue },
             SqlType::Uuid => quote! { ::rosetta_uuid::Uuid },
             SqlType::Timestamptz => quote! { ::rosetta_utc::TimestampUTC },
+            SqlType::Bytea => quote! { ::std::vec::Vec<u8> },
         };
         Ok(Self {
             name: name.to_owned(),

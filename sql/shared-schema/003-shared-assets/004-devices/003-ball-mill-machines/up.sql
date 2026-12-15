@@ -59,7 +59,7 @@ END;
 $$;
 ALTER FUNCTION require_ball_mill_machine_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_ball_mill_machine_models_row() FROM PUBLIC;
-REVOKE ALL ON ball_mill_machine_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON ball_mill_machine_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON ball_mill_machine_models TO aps_writer;
 -- Requires the `ball_mill_machine_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER ball_mill_machine_models_row AFTER INSERT ON asset_models
@@ -131,7 +131,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_ball_mill_machine_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_ball_mill_machine_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_ball_mill_machine_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON commercial_ball_mill_machine_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON commercial_ball_mill_machine_models TO aps_writer;
 -- Requires the `commercial_ball_mill_machine_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_ball_mill_machine_models_row AFTER INSERT ON asset_models
@@ -205,7 +205,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_ball_mill_machine_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_ball_mill_machine_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_ball_mill_machine_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON commercial_ball_mill_machine_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON commercial_ball_mill_machine_lots TO aps_writer;
 -- Requires the `commercial_ball_mill_machine_lots` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_ball_mill_machine_lots_row AFTER INSERT ON asset_models
@@ -276,7 +276,7 @@ END;
 $$;
 ALTER FUNCTION require_ball_mill_machines_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_ball_mill_machines_row() FROM PUBLIC;
-REVOKE ALL ON ball_mill_machines FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON ball_mill_machines FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON ball_mill_machines TO aps_writer;
 -- Requires the `ball_mill_machines` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER ball_mill_machines_row AFTER INSERT ON assets

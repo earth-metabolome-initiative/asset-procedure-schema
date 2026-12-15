@@ -23,7 +23,7 @@ $$;
 GRANT EXECUTE ON FUNCTION pg_temp.u(TEXT, INTEGER), pg_temp.publish(UUID), pg_temp.close(UUID, TEXT, TEXT), pg_temp.flow(UUID, UUID, INTEGER)
   TO authenticated, bot_installation, delegated;
 SET ROLE authenticated;
-SELECT plan(47);
+SELECT plan(44);
 
 SELECT pg_temp.new_model(pg_temp.u('aa', 1), 'sample', NULL);
 SELECT pg_temp.new_asset(pg_temp.u('ba', n), 'sample ' || n, pg_temp.u('aa', 1)) FROM generate_series(1, 8) n;
@@ -69,7 +69,6 @@ UPDATE procedure_template_steps SET waits_for_batch = FALSE WHERE id = pg_temp.u
 SELECT pg_temp.new_edge(pg_temp.u('ea', 1), pg_temp.u('ea', 2));
 SELECT pg_temp.new_edge(pg_temp.u('ea', 1), pg_temp.u('ea', 3));
 SELECT pg_temp.new_binding(pg_temp.u('ea', n), pg_temp.u('da', n), pg_temp.u('da', 20)) FROM generate_series(1, 6) n;
-SELECT pg_temp.new_variable(pg_temp.u('8a', 1), pg_temp.u('ea', 1), 'moisture', pg_temp.u('ea', 1), pg_temp.u('7a', 1));
 SELECT pg_temp.publish(pg_temp.u('ca', 20));
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
@@ -131,13 +130,7 @@ SET CONSTRAINTS ALL DEFERRED;
 SELECT throws_ok($statement$SELECT pg_temp.decide(pg_temp.u('fa', 20), pg_temp.u('ea', 1), pg_temp.u('9a', 4), 1, 'done', pg_temp.u('fa', 1), NULL, 'again'); SET CONSTRAINTS ALL IMMEDIATE$statement$,
   '23514', NULL, 'S3: overriding the expression''s proposal needs a reason');
 SET CONSTRAINTS ALL DEFERRED;
-SELECT throws_ok($statement$SELECT pg_temp.decide(pg_temp.u('fa', 20), pg_temp.u('ea', 1), pg_temp.u('9a', 1), 1, 'again', pg_temp.u('fa', 1), NULL, 'again');
-  SELECT pg_temp.decide_input(pg_temp.u('fa', 20), pg_temp.u('ea', 1), pg_temp.u('9a', 1), 1, pg_temp.u('8a', 1), 50); SET CONSTRAINTS ALL IMMEDIATE$statement$,
-  '23514', 'decision input 8a000000-0000-7000-8000-000000000001 of binding 9a000000-0000-7000-8000-000000000001 differs from the stored reading',
-  'the server checks a decision''s inputs against the stored readings');
-SET CONSTRAINTS ALL DEFERRED;
 SELECT lives_ok($statement$SELECT pg_temp.decide(pg_temp.u('fa', 20), pg_temp.u('ea', 1), pg_temp.u('9a', n), 1, 'again', pg_temp.u('fa', 1), NULL, 'again') FROM generate_series(1, 3) n;
-  SELECT pg_temp.decide_input(pg_temp.u('fa', 20), pg_temp.u('ea', 1), pg_temp.u('9a', n), 1, pg_temp.u('8a', 1), 12) FROM generate_series(1, 3) n;
   SELECT pg_temp.decide(pg_temp.u('fa', 20), pg_temp.u('ea', 1), pg_temp.u('9a', 4), 1, 'done', pg_temp.u('fa', 1), NULL, 'again', 'dry to the touch');
   SELECT pg_temp.decide(pg_temp.u('fa', 20), pg_temp.u('ea', 1), pg_temp.u('9a', n), 1, 'done', pg_temp.u('fa', 1)) FROM generate_series(5, 7) n;
   SELECT pg_temp.decide(pg_temp.u('fa', 20), pg_temp.u('ea', 1), pg_temp.u('9a', 8), 1, 'failed', pg_temp.u('fa', 1), 'mould'); SET CONSTRAINTS ALL IMMEDIATE$statement$,
@@ -313,13 +306,6 @@ SELECT is((SELECT array_agg(binding.asset_id ORDER BY binding.asset_id) FROM pro
     JOIN procedure_assets binding ON (binding.namespace_id, binding.id) = (outcome.flowing_binding_namespace_id, outcome.flowing_binding_id)
     WHERE outcome.outcome_id = 'failed'), ARRAY[pg_temp.u('ba', 2), pg_temp.u('ba', 5), pg_temp.u('ba', 6), pg_temp.u('ba', 8)],
   'each failed sample keeps its record and the step that failed it');
-
--- D9: a reading corrected after a decision read it is stored, and the mismatch is listed.
-SELECT lives_ok($statement$UPDATE procedure_parameter_values SET number_value = 9 WHERE procedure_id = pg_temp.u('fa', 1); SET CONSTRAINTS ALL IMMEDIATE$statement$,
-  'D9: a reading a decision read can be corrected');
-SET CONSTRAINTS ALL DEFERRED;
-SELECT is((SELECT count(*) FROM procedure_outcome_mismatches(pg_temp.ns(pg_temp.u('fa', 20)), pg_temp.u('fa', 20))), 3::bigint,
-  'D9: each decision whose input no longer matches the reading is listed as a deviation');
 
 SELECT * FROM finish();
 ROLLBACK;

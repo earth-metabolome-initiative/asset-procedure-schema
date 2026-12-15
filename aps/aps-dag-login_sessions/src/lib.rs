@@ -1,10 +1,10 @@
 #[doc(no_inline)]
-pub use aps_users;
+pub use aps_organizations;
 #[doc(no_inline)]
-pub use aps_users::LoginProviderToken;
+pub use aps_organizations::LoginProviderToken;
 #[doc(no_inline)]
-pub use aps_users::LoginSession;
+pub use aps_organizations::LoginSession;
 #[doc(no_inline)]
-pub use aps_users::login_provider_tokens;
+pub use aps_organizations::login_provider_tokens;
 #[doc(no_inline)]
-pub use aps_users::login_sessions;
+pub use aps_organizations::login_sessions;

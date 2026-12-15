@@ -56,7 +56,7 @@ END;
 $$;
 ALTER FUNCTION require_coolant_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_coolant_models_row() FROM PUBLIC;
-REVOKE ALL ON coolant_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON coolant_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON coolant_models TO aps_writer;
 -- Requires the `coolant_models` row of a model inserted as a coolant.
 CREATE CONSTRAINT TRIGGER coolant_models_row AFTER INSERT ON asset_models
