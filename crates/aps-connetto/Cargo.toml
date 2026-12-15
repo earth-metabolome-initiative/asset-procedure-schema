@@ -8,17 +8,17 @@ aps-assets.workspace = true
 aps-procedure_templates.workspace = true
 aps-procedures.workspace = true
 aps-resources.workspace = true
-connetto-core = { git = "https://github.com/connetto-rs/connetto-rs", rev = "bb4f29977890f5cfc074012ad5d6ac60aa70b2d8", default-features = false }
+connetto-core = { git = "https://github.com/connetto-rs/connetto-rs", rev = "fc1223bfb4cf15d63f2da63ffdad77a9dd503de2", default-features = false }
 diesel = { workspace = true, features = ["sqlite"] }
 diesel-builders.workspace = true
 serde.workspace = true
 
 # The browser build injects its own transport, so it leaves the native one off.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-connetto-client = { git = "https://github.com/connetto-rs/connetto-rs", rev = "bb4f29977890f5cfc074012ad5d6ac60aa70b2d8", default-features = false }
+connetto-client = { git = "https://github.com/connetto-rs/connetto-rs", rev = "fc1223bfb4cf15d63f2da63ffdad77a9dd503de2", default-features = false }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-connetto-client = { git = "https://github.com/connetto-rs/connetto-rs", rev = "bb4f29977890f5cfc074012ad5d6ac60aa70b2d8" }
+connetto-client = { git = "https://github.com/connetto-rs/connetto-rs", rev = "fc1223bfb4cf15d63f2da63ffdad77a9dd503de2" }
 
 [lints]
 workspace = true

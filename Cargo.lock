@@ -1269,7 +1269,7 @@ dependencies = [
 [[package]]
 name = "connetto-client"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-rs?rev=bb4f29977890f5cfc074012ad5d6ac60aa70b2d8#bb4f29977890f5cfc074012ad5d6ac60aa70b2d8"
+source = "git+https://github.com/connetto-rs/connetto-rs?rev=fc1223bfb4cf15d63f2da63ffdad77a9dd503de2#fc1223bfb4cf15d63f2da63ffdad77a9dd503de2"
 dependencies = [
  "base64",
  "connetto-core",
@@ -1294,6 +1294,7 @@ dependencies = [
  "sqlite-diff-rs",
  "sqlite-wasm-rs",
  "sqlparser",
+ "sqlparser-walk",
  "subql",
  "thiserror 2.0.21",
  "tokio",
@@ -1308,7 +1309,7 @@ dependencies = [
 [[package]]
 name = "connetto-core"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-rs?rev=bb4f29977890f5cfc074012ad5d6ac60aa70b2d8#bb4f29977890f5cfc074012ad5d6ac60aa70b2d8"
+source = "git+https://github.com/connetto-rs/connetto-rs?rev=fc1223bfb4cf15d63f2da63ffdad77a9dd503de2#fc1223bfb4cf15d63f2da63ffdad77a9dd503de2"
 dependencies = [
  "diesel",
  "futures-util",
