@@ -1,7 +1,7 @@
 //! The slot whose procedure rows a step's slot inherits, found by following
 //! the slot bindings of the steps upwards.
 
-use aps_procedure_templates::ProcedureTemplateSlot;
+use aps_resources::ProcedureTemplateSlot;
 
 use crate::{ProcedureTemplateGraph, StepNode, task_graph::parent_slot};
 

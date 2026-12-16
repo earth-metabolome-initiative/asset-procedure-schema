@@ -11,9 +11,12 @@ flowchart TB
   style v0 rx: 3px, ry: 3px 
   v1@{shape: rounded, label: "model_property_declarations"}
   style v1 rx: 3px, ry: 3px 
-  v2@{shape: rounded, label: "value_declarations"}
+  v2@{shape: rounded, label: "procedure_template_variables"}
   style v2 rx: 3px, ry: 3px 
+  v3@{shape: rounded, label: "value_declarations"}
+  style v3 rx: 3px, ry: 3px 
   v0 ---> v0
-  v0 ---> v2
-  v1 ---> v2
-  v2 ---> v2
+  v0 ---> v3
+  v1 ---> v3
+  v2 ---> v3
+  v3 ---> v3

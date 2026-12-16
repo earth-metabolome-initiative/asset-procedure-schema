@@ -61,7 +61,8 @@ SELECT pg_temp.new_slot(pg_temp.u('da', 9), pg_temp.u('ca', 9), 'samples', pg_te
 SELECT pg_temp.new_step(pg_temp.u('ea', 1), pg_temp.u('ca', 9), pg_temp.u('ca', 1), 'dry', 0);
 SELECT pg_temp.new_step(pg_temp.u('ea', 2), pg_temp.u('ca', 9), pg_temp.u('ca', 2), 'grind', 1);
 SELECT pg_temp.new_alternative(pg_temp.u('ea', 2), pg_temp.u('ca', 3), 1);
-UPDATE procedure_template_step_alternatives SET expression = 'moisture < 10' WHERE step_id = pg_temp.u('ea', 2) AND position = 0;
+SELECT pg_temp.new_rule(pg_temp.u('6a', 1), pg_temp.u('ca', 9), 'moisture < 10');
+SELECT pg_temp.alternative_rule(pg_temp.u('ea', 2), 0, pg_temp.u('6a', 1));
 UPDATE procedure_template_steps SET flow_slot_namespace_id = pg_temp.ns(pg_temp.u('da', 9)), flow_slot_id = pg_temp.u('da', 9)
   WHERE id IN (pg_temp.u('ea', 1), pg_temp.u('ea', 2));
 SELECT pg_temp.new_edge(pg_temp.u('ea', 1), pg_temp.u('ea', 2));

@@ -64,7 +64,9 @@ SELECT pg_temp.new_step(pg_temp.u('ea', 6), pg_temp.u('ca', 20), pg_temp.u('ca',
 UPDATE procedure_template_steps SET optional = TRUE WHERE id IN (pg_temp.u('ea', 4), pg_temp.u('ea', 5), pg_temp.u('ea', 6));
 UPDATE procedure_template_steps SET flow_slot_namespace_id = pg_temp.ns(pg_temp.u('da', 20)), flow_slot_id = pg_temp.u('da', 20)
   WHERE id IN (SELECT pg_temp.u('ea', n) FROM generate_series(1, 6) n);
-UPDATE procedure_template_steps SET repeated = TRUE, decision_expression = 'moisture > 10' WHERE id = pg_temp.u('ea', 1);
+SELECT pg_temp.new_rule(pg_temp.u('6a', 1), pg_temp.u('ca', 20), 'moisture > 10');
+UPDATE procedure_template_steps SET repeated = TRUE WHERE id = pg_temp.u('ea', 1);
+SELECT pg_temp.decision_rule(pg_temp.u('ea', 1), pg_temp.u('6a', 1));
 UPDATE procedure_template_steps SET waits_for_batch = FALSE WHERE id = pg_temp.u('ea', 2);
 SELECT pg_temp.new_edge(pg_temp.u('ea', 1), pg_temp.u('ea', 2));
 SELECT pg_temp.new_edge(pg_temp.u('ea', 1), pg_temp.u('ea', 3));

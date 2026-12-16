@@ -39,6 +39,12 @@ CREATE TABLE procedure_templates (
     CHECK ((previous_version_id IS NULL) = (version = 1)),
     CHECK ((previous_version_id IS NULL) = (previous_version IS NULL)),
     CHECK (version = previous_version + 1),
+    -- Namespace of `first_version_id`.
+    first_version_namespace_id UUID NOT NULL,
+    -- First version of the template, the template itself on a first version.
+    first_version_id UUID NOT NULL,
+    FOREIGN KEY (first_version_namespace_id, first_version_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     UNIQUE (project_namespace_id, project_id, name, version, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
@@ -58,12 +64,83 @@ CREATE TABLE procedure_templates (
 );
 -- Supports lookups by `previous_version_id` and the foreign key check from `procedure_templates`.
 CREATE INDEX ON procedure_templates (previous_version_namespace_id, previous_version_id);
+-- Supports lookups by `first_version_id` and the foreign key check from `procedure_templates`.
+CREATE INDEX ON procedure_templates (first_version_namespace_id, first_version_id, organization_namespace_id, organization_id);
 -- Supports lookups by `state_id` and the foreign key check from `procedure_template_states`.
 CREATE INDEX ON procedure_templates (state_id);
 -- Supports lookups by `table_name_id` and the foreign key check from `table_names`.
 CREATE INDEX ON procedure_templates (table_name_id);
 INSERT INTO table_names (id) VALUES ('procedure_templates');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id) VALUES ('procedure_templates', 'procedure_templates');
+
+-- A variable of a template, which each run of the template holds under its name.
+CREATE TABLE procedure_template_variables (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
+    -- Identifier of the declaration this row specialises.
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    -- Constant `procedure_template_variables`, the table of this row.
+    table_name_id public.table_kind NOT NULL GENERATED ALWAYS AS ('procedure_template_variables'::public.table_kind) STORED,
+    FOREIGN KEY (namespace_id, id, table_name_id) REFERENCES value_declarations (namespace_id, id, table_name_id) ON DELETE CASCADE,
+    -- Namespace of `procedure_template_id`.
+    procedure_template_namespace_id UUID NOT NULL,
+    -- Template declaring the variable, which owns the declaration.
+    procedure_template_id UUID NOT NULL,
+    FOREIGN KEY (procedure_template_namespace_id, procedure_template_id) REFERENCES procedure_templates (namespace_id, id) ON DELETE CASCADE,
+    CONSTRAINT procedure_template_variables_declaration_owner_fkey FOREIGN KEY (namespace_id, id, procedure_template_namespace_id, procedure_template_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) ON DELETE CASCADE,
+    -- Name of the variable, which the rules of the template read.
+    name TEXT NOT NULL CHECK (name <> '' AND length(name) <= 255),
+    -- What the variable holds.
+    description TEXT CHECK (description <> '' AND length(description) <= 8192),
+    -- Whether the variable is an input, an output or local.
+    direction_id TEXT NOT NULL REFERENCES variable_directions (id),
+    -- Whether the variable may be written once its run closed.
+    fillable_after_close BOOLEAN NOT NULL DEFAULT FALSE,
+    -- Namespace of `previous_of_variable_id`.
+    previous_of_variable_namespace_id UUID,
+    -- Variable of the template whose value on the pass before this variable
+    -- holds on each pass of a repeated step.
+    previous_of_variable_id UUID,
+    CHECK ((previous_of_variable_namespace_id IS NULL) = (previous_of_variable_id IS NULL)),
+    CONSTRAINT procedure_template_variables_previous_of_variable_fkey FOREIGN KEY (previous_of_variable_namespace_id, previous_of_variable_id,
+        procedure_template_namespace_id, procedure_template_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) DEFERRABLE INITIALLY DEFERRED,
+    CONSTRAINT procedure_template_variables_template_name_key UNIQUE (procedure_template_namespace_id, procedure_template_id, name)
+);
+-- Supports the foreign key check from `variable_directions`.
+CREATE INDEX ON procedure_template_variables (direction_id);
+-- Supports lookups by `previous_of_variable_id` and its foreign key check.
+CREATE INDEX ON procedure_template_variables (previous_of_variable_namespace_id, previous_of_variable_id);
+INSERT INTO table_names (id) VALUES ('procedure_template_variables');
+INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id) VALUES
+    ('procedure_template_variables', 'value_declarations'), ('procedure_template_variables', 'procedure_template_variables');
+
+-- A rule of a template, a boolean expression read in the frame of a run of that template.
+CREATE TABLE procedure_template_rules (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
+    -- Identifier of the rule.
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the template.
+    organization_id UUID NOT NULL,
+    -- Namespace of `procedure_template_id`.
+    procedure_template_namespace_id UUID NOT NULL,
+    -- Template whose frame the rule reads.
+    procedure_template_id UUID NOT NULL,
+    FOREIGN KEY (procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
+    -- Text of the rule.
+    expression TEXT NOT NULL CHECK (expression <> '' AND length(expression) <= 8192),
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id)
+);
+-- Supports lookups by `procedure_template_id` and the cascade from `procedure_templates`.
+CREATE INDEX ON procedure_template_rules (procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id);
 
 -- A slot is a place in the procedure that assets fill, typed by the most
 -- general admissible asset model and by the role the assets play. A slot may
@@ -180,14 +257,43 @@ CREATE TABLE procedure_template_steps (
     -- of the step at a time, and up to the bound child slot's maximum per run.
     flow_slot_id UUID,
     CHECK ((flow_slot_namespace_id IS NULL) = (flow_slot_id IS NULL)),
+    -- Namespace of `for_each_variable_id`.
+    for_each_variable_namespace_id UUID,
+    -- Collection variable of the parent template whose assets run the step,
+    -- one sample or one load per run.
+    for_each_variable_id UUID,
+    CHECK ((for_each_variable_namespace_id IS NULL) = (for_each_variable_id IS NULL)),
+    -- Kind of `for_each_variable_id`, `asset_collection` where it is named.
+    for_each_variable_value_kind_id TEXT GENERATED ALWAYS AS (CASE WHEN for_each_variable_id IS NOT NULL THEN 'asset_collection' END) STORED,
+    -- Storage of `for_each_variable_id`, `asset_collection` where it is named.
+    for_each_variable_storage_id public.value_storage GENERATED ALWAYS AS (CASE WHEN for_each_variable_id IS NOT NULL THEN 'asset_collection'::public.value_storage END) STORED,
+    CONSTRAINT procedure_template_steps_for_each_variable_fkey FOREIGN KEY (for_each_variable_namespace_id, for_each_variable_id, for_each_variable_value_kind_id,
+        for_each_variable_storage_id, parent_template_namespace_id, parent_template_id)
+        REFERENCES value_declarations (namespace_id, id, value_kind_id, storage_id, resource_namespace_id, resource_id) DEFERRABLE INITIALLY DEFERRED,
     -- Whether every asset runs the step again until a decision says done.
     repeated BOOLEAN NOT NULL DEFAULT FALSE,
-    -- SQL boolean expression over the step's decision variables, true when
-    -- an asset runs the step again. The device evaluates it and proposes the
-    -- decision.
-    decision_expression TEXT CHECK (decision_expression <> '' AND length(decision_expression) <= 8192),
-    CHECK (decision_expression IS NULL OR repeated),
-    -- Whether the performer may decide otherwise than the expression proposes.
+    -- Namespace of `decision_rule_id`.
+    decision_rule_namespace_id UUID,
+    -- Rule true when an asset runs the step again. The device evaluates it
+    -- and proposes the decision.
+    decision_rule_id UUID,
+    CHECK ((decision_rule_namespace_id IS NULL) = (decision_rule_id IS NULL)),
+    CONSTRAINT procedure_template_steps_decision_rule_repeated CHECK (decision_rule_id IS NULL OR repeated),
+    CONSTRAINT procedure_template_steps_decision_rule_fkey FOREIGN KEY (decision_rule_namespace_id, decision_rule_id, parent_template_namespace_id, parent_template_id,
+        organization_namespace_id, organization_id)
+        REFERENCES procedure_template_rules (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id)
+        DEFERRABLE INITIALLY DEFERRED,
+    -- Namespace of `failure_rule_id`.
+    failure_rule_namespace_id UUID,
+    -- Rule true when a sample ready at the step fails there. The device
+    -- evaluates it and proposes the failure decision.
+    failure_rule_id UUID,
+    CHECK ((failure_rule_namespace_id IS NULL) = (failure_rule_id IS NULL)),
+    CONSTRAINT procedure_template_steps_failure_rule_fkey FOREIGN KEY (failure_rule_namespace_id, failure_rule_id, parent_template_namespace_id, parent_template_id,
+        organization_namespace_id, organization_id)
+        REFERENCES procedure_template_rules (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id)
+        DEFERRABLE INITIALLY DEFERRED,
+    -- Whether the performer may decide otherwise than the rule proposes.
     decision_overridable BOOLEAN NOT NULL DEFAULT TRUE,
     -- Whether a run starts only once every asset of the batch closed at the
     -- predecessor steps, instead of each asset as it arrives.
@@ -206,11 +312,17 @@ CREATE TABLE procedure_template_steps (
 );
 -- Supports lookups by `flow_slot_id` and `parent_template_id`, and the foreign key check from `procedure_template_slots`.
 CREATE INDEX ON procedure_template_steps (flow_slot_namespace_id, flow_slot_id, parent_template_namespace_id, parent_template_id);
+-- Supports lookups by `for_each_variable_id` and the foreign key check from `value_declarations`.
+CREATE INDEX ON procedure_template_steps (for_each_variable_namespace_id, for_each_variable_id);
+-- Supports the foreign key check from `procedure_template_rules` of `decision_rule_id`.
+CREATE INDEX ON procedure_template_steps (decision_rule_namespace_id, decision_rule_id);
+-- Supports the foreign key check from `procedure_template_rules` of `failure_rule_id`.
+CREATE INDEX ON procedure_template_steps (failure_rule_namespace_id, failure_rule_id);
 INSERT INTO table_names (id) VALUES ('procedure_template_steps');
 
 -- A child template a step may run. A run of the step runs one alternative,
--- the first in `position` order whose expression holds, or the one its
--- performer chooses. The last alternative carries no expression.
+-- the first in `position` order whose rule holds, or the one its performer
+-- chooses. The last alternative carries no rule.
 CREATE TABLE procedure_template_step_alternatives (
     -- Namespace of `step_id`.
     step_namespace_id UUID NOT NULL,
@@ -234,11 +346,17 @@ CREATE TABLE procedure_template_step_alternatives (
     organization_namespace_id UUID NOT NULL,
     -- connetto organization owning the parent template.
     organization_id UUID NOT NULL,
-    -- Order in which the alternatives' expressions are tried.
+    -- Order in which the alternatives' rules are tried.
     position INTEGER NOT NULL CHECK (position >= 0),
-    -- SQL boolean expression over the step's decision variables choosing this
-    -- alternative when it holds.
-    expression TEXT CHECK (expression <> '' AND length(expression) <= 8192),
+    -- Namespace of `rule_id`.
+    rule_namespace_id UUID,
+    -- Rule choosing this alternative when it holds.
+    rule_id UUID,
+    CONSTRAINT procedure_template_step_alternatives_rule_pair CHECK ((rule_namespace_id IS NULL) = (rule_id IS NULL)),
+    CONSTRAINT procedure_template_step_alternatives_rule_fkey FOREIGN KEY (rule_namespace_id, rule_id, parent_template_namespace_id, parent_template_id,
+        organization_namespace_id, organization_id)
+        REFERENCES procedure_template_rules (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id)
+        DEFERRABLE INITIALLY DEFERRED,
     PRIMARY KEY (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id),
     UNIQUE (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, organization_namespace_id, organization_id, child_template_organization_namespace_id, child_template_organization_id),
     UNIQUE (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, position, organization_namespace_id, organization_id),
@@ -259,6 +377,8 @@ CREATE INDEX ON procedure_template_step_alternatives (organization_namespace_id,
 CREATE INDEX ON procedure_template_step_alternatives (parent_template_namespace_id, parent_template_id);
 -- Supports lookups by `child_template_id` and `child_template_archived`, and the foreign key check from `procedure_templates`.
 CREATE INDEX ON procedure_template_step_alternatives (child_template_namespace_id, child_template_id, child_template_archived);
+-- Supports the foreign key check from `procedure_template_rules`.
+CREATE INDEX ON procedure_template_step_alternatives (rule_namespace_id, rule_id);
 INSERT INTO table_names (id) VALUES ('procedure_template_step_alternatives');
 
 -- The successor step starts only after the predecessor completes. A
@@ -518,6 +638,519 @@ CREATE INDEX ON procedure_template_step_parameters (parameter_namespace_id, para
 CREATE INDEX ON procedure_template_step_parameters (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, organization_namespace_id, organization_id);
 INSERT INTO table_names (id) VALUES ('procedure_template_step_parameters');
 
+-- A variable of a template that reads or writes a property of the model or
+-- the asset another variable of that template holds.
+CREATE TABLE procedure_template_property_variables (
+    -- Namespace of `variable_id`.
+    variable_namespace_id UUID NOT NULL,
+    -- Variable reading or writing the property.
+    variable_id UUID NOT NULL,
+    PRIMARY KEY (variable_namespace_id, variable_id),
+    -- Namespace of `resource_id`.
+    resource_namespace_id UUID NOT NULL,
+    -- Template owning both variables.
+    resource_id UUID NOT NULL,
+    FOREIGN KEY (resource_namespace_id, resource_id) REFERENCES resources (namespace_id, id) ON DELETE CASCADE,
+    CONSTRAINT procedure_template_property_variables_variable_fkey FOREIGN KEY (variable_namespace_id, variable_id, resource_namespace_id, resource_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    -- Namespace of `asset_variable_id`.
+    asset_variable_namespace_id UUID NOT NULL,
+    -- Variable holding the model or the asset whose property is read.
+    asset_variable_id UUID NOT NULL,
+    CONSTRAINT procedure_template_property_variables_asset_variable_fkey FOREIGN KEY (asset_variable_namespace_id, asset_variable_id, resource_namespace_id, resource_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) DEFERRABLE INITIALLY DEFERRED,
+    -- Namespace of `property_id`.
+    property_namespace_id UUID NOT NULL,
+    -- Property declaration the variable reads or writes.
+    property_id UUID NOT NULL,
+    CONSTRAINT procedure_template_property_variables_property_fkey FOREIGN KEY (property_namespace_id, property_id)
+        REFERENCES model_property_declarations (namespace_id, id) DEFERRABLE INITIALLY DEFERRED,
+    -- Whether the run writes the property of its asset.
+    writes BOOLEAN NOT NULL DEFAULT FALSE
+);
+-- Supports lookups by `asset_variable_id` and its foreign key check.
+CREATE INDEX ON procedure_template_property_variables (asset_variable_namespace_id, asset_variable_id);
+-- Supports lookups by `property_id` and the foreign key check from `model_property_declarations`.
+CREATE INDEX ON procedure_template_property_variables (property_namespace_id, property_id);
+-- Supports lookups by `resource_id` and the foreign key check from `resources`.
+CREATE INDEX ON procedure_template_property_variables (resource_namespace_id, resource_id);
+
+-- Binds a variable of a template a step calls to a variable of the template
+-- the step belongs to.
+CREATE TABLE procedure_template_call_bindings (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
+    -- Identifier of the binding.
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the parent template.
+    organization_id UUID NOT NULL,
+    -- Namespace of `step_id`.
+    step_namespace_id UUID NOT NULL,
+    -- Step calling the template.
+    step_id UUID NOT NULL,
+    -- Namespace of `parent_template_id`.
+    parent_template_namespace_id UUID NOT NULL,
+    -- Template the step belongs to.
+    parent_template_id UUID NOT NULL,
+    FOREIGN KEY (parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
+    -- Namespace of `child_template_id`.
+    child_template_namespace_id UUID NOT NULL,
+    -- Template the step calls, one of its alternatives.
+    child_template_id UUID NOT NULL,
+    CONSTRAINT procedure_template_call_bindings_alternative_fkey FOREIGN KEY (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id,
+        child_template_namespace_id, child_template_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_step_alternatives (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id,
+            child_template_namespace_id, child_template_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
+    -- Namespace of `child_variable_id`.
+    child_variable_namespace_id UUID NOT NULL,
+    -- Variable of the called template.
+    child_variable_id UUID NOT NULL,
+    CONSTRAINT procedure_template_call_bindings_child_variable_fkey FOREIGN KEY (child_variable_namespace_id, child_variable_id, child_template_namespace_id, child_template_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) DEFERRABLE INITIALLY DEFERRED,
+    -- Namespace of `parent_variable_id`.
+    parent_variable_namespace_id UUID NOT NULL,
+    -- Variable of the template the step belongs to.
+    parent_variable_id UUID NOT NULL,
+    CONSTRAINT procedure_template_call_bindings_parent_variable_fkey FOREIGN KEY (parent_variable_namespace_id, parent_variable_id, parent_template_namespace_id, parent_template_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) DEFERRABLE INITIALLY DEFERRED,
+    CONSTRAINT procedure_template_call_bindings_child_variable_key UNIQUE (step_namespace_id, step_id, child_variable_namespace_id, child_variable_id, organization_namespace_id, organization_id)
+);
+-- Supports lookups by `parent_template_id` and the cascade from `procedure_templates`.
+CREATE INDEX ON procedure_template_call_bindings (parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id);
+-- Supports the foreign key check from `procedure_template_step_alternatives`.
+CREATE INDEX ON procedure_template_call_bindings (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id);
+-- Supports lookups by `child_variable_id` and its foreign key check.
+CREATE INDEX ON procedure_template_call_bindings (child_variable_namespace_id, child_variable_id);
+-- Supports lookups by `parent_variable_id` and its foreign key check.
+CREATE INDEX ON procedure_template_call_bindings (parent_variable_namespace_id, parent_variable_id);
+
+-- A name a rule reads, a variable of the rule's template or a built-in.
+CREATE TABLE procedure_template_rule_reads (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
+    -- Identifier of the read.
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the template of the rule.
+    organization_id UUID NOT NULL,
+    -- Namespace of `rule_id`.
+    rule_namespace_id UUID NOT NULL,
+    -- Rule reading the name.
+    rule_id UUID NOT NULL,
+    FOREIGN KEY (rule_namespace_id, rule_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_rules (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
+    -- Name as the text of the rule writes it.
+    name TEXT NOT NULL CHECK (name <> '' AND length(name) <= 255),
+    CONSTRAINT procedure_template_rule_reads_rule_name_key UNIQUE (rule_namespace_id, rule_id, name, organization_namespace_id, organization_id)
+);
+
+-- Two numbers a rule compares or adds, named once with the lesser name on the left.
+CREATE TABLE procedure_template_rule_number_pairs (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
+    -- Identifier of the pair.
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the template of the rule.
+    organization_id UUID NOT NULL,
+    -- Namespace of `rule_id`.
+    rule_namespace_id UUID NOT NULL,
+    -- Rule comparing or adding the two numbers.
+    rule_id UUID NOT NULL,
+    -- Name of the first number.
+    left_name TEXT NOT NULL CHECK (left_name <> '' AND length(left_name) <= 255),
+    -- Name of the second number.
+    right_name TEXT NOT NULL CHECK (right_name <> '' AND length(right_name) <= 255),
+    CONSTRAINT procedure_template_rule_number_pairs_left_name_fkey FOREIGN KEY (rule_namespace_id, rule_id, left_name, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_rule_reads (rule_namespace_id, rule_id, name, organization_namespace_id, organization_id) ON DELETE CASCADE,
+    CONSTRAINT procedure_template_rule_number_pairs_right_name_fkey FOREIGN KEY (rule_namespace_id, rule_id, right_name, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_rule_reads (rule_namespace_id, rule_id, name, organization_namespace_id, organization_id) ON DELETE CASCADE,
+    CONSTRAINT procedure_template_rule_number_pairs_rule_names_key UNIQUE (rule_namespace_id, rule_id, left_name, organization_namespace_id, organization_id, right_name)
+);
+-- Supports the foreign key check of `right_name`.
+CREATE INDEX ON procedure_template_rule_number_pairs (rule_namespace_id, rule_id, right_name, organization_namespace_id, organization_id);
+
+-- A variable whose value a catalog function computes from other variables of its template.
+CREATE TABLE procedure_template_derived_variables (
+    -- Namespace of `variable_id`.
+    variable_namespace_id UUID NOT NULL,
+    -- Variable holding the computed value.
+    variable_id UUID NOT NULL,
+    PRIMARY KEY (variable_namespace_id, variable_id),
+    -- Namespace of `resource_id`.
+    resource_namespace_id UUID NOT NULL,
+    -- Template owning the variable.
+    resource_id UUID NOT NULL,
+    FOREIGN KEY (resource_namespace_id, resource_id) REFERENCES resources (namespace_id, id) ON DELETE CASCADE,
+    CONSTRAINT procedure_template_derived_variables_variable_fkey FOREIGN KEY (variable_namespace_id, variable_id, resource_namespace_id, resource_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    -- Function computing the value.
+    catalog_function_id TEXT NOT NULL REFERENCES catalog_functions (id),
+    -- Namespace of `instructs_variable_id`.
+    instructs_variable_namespace_id UUID,
+    -- Input of the template whose instructed value the computed value is.
+    instructs_variable_id UUID,
+    CHECK ((instructs_variable_namespace_id IS NULL) = (instructs_variable_id IS NULL)),
+    CONSTRAINT procedure_template_derived_variables_instructs_variable_fkey FOREIGN KEY (instructs_variable_namespace_id, instructs_variable_id, resource_namespace_id, resource_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) DEFERRABLE INITIALLY DEFERRED,
+    CONSTRAINT procedure_template_derived_variables_instructs_variable_key UNIQUE (instructs_variable_namespace_id, instructs_variable_id),
+    UNIQUE (variable_namespace_id, variable_id, resource_namespace_id, resource_id)
+);
+-- Supports the foreign key check from `catalog_functions`.
+CREATE INDEX ON procedure_template_derived_variables (catalog_function_id);
+-- Supports lookups by `resource_id` and the foreign key check from `resources`.
+CREATE INDEX ON procedure_template_derived_variables (resource_namespace_id, resource_id);
+
+-- A variable passed to the function of a derived variable at a position.
+CREATE TABLE procedure_template_derived_arguments (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
+    -- Identifier of the argument.
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    -- Namespace of `derived_variable_id`.
+    derived_variable_namespace_id UUID NOT NULL,
+    -- Derived variable whose function takes the argument.
+    derived_variable_id UUID NOT NULL,
+    -- Position of the parameter the argument fills.
+    position INTEGER NOT NULL,
+    UNIQUE (derived_variable_namespace_id, derived_variable_id, position),
+    -- Namespace of `resource_id`.
+    resource_namespace_id UUID NOT NULL,
+    -- Template owning the derived variable and the argument.
+    resource_id UUID NOT NULL,
+    FOREIGN KEY (resource_namespace_id, resource_id) REFERENCES resources (namespace_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (derived_variable_namespace_id, derived_variable_id, resource_namespace_id, resource_id)
+        REFERENCES procedure_template_derived_variables (variable_namespace_id, variable_id, resource_namespace_id, resource_id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    -- Namespace of `argument_variable_id`.
+    argument_variable_namespace_id UUID NOT NULL,
+    -- Variable passed as the argument.
+    argument_variable_id UUID NOT NULL,
+    CONSTRAINT procedure_template_derived_arguments_argument_variable_fkey FOREIGN KEY (argument_variable_namespace_id, argument_variable_id, resource_namespace_id, resource_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) DEFERRABLE INITIALLY DEFERRED
+);
+-- Supports lookups by `argument_variable_id` and its foreign key check.
+CREATE INDEX ON procedure_template_derived_arguments (argument_variable_namespace_id, argument_variable_id);
+-- Supports lookups by `resource_id` and the foreign key check from `resources`.
+CREATE INDEX ON procedure_template_derived_arguments (resource_namespace_id, resource_id);
+
+-- A constraint catalog function a run of the template meets at completion.
+CREATE TABLE procedure_template_constraints (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
+    -- Identifier of the constraint.
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the template.
+    organization_id UUID NOT NULL,
+    -- Namespace of `procedure_template_id`.
+    procedure_template_namespace_id UUID NOT NULL,
+    -- Template whose runs meet the constraint.
+    procedure_template_id UUID NOT NULL,
+    FOREIGN KEY (procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
+    -- Function the runs meet.
+    catalog_function_id TEXT NOT NULL REFERENCES catalog_functions (id),
+    UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id)
+);
+-- Supports lookups by `procedure_template_id` and the cascade from `procedure_templates`.
+CREATE INDEX ON procedure_template_constraints (procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id);
+-- Supports the foreign key check from `catalog_functions`.
+CREATE INDEX ON procedure_template_constraints (catalog_function_id);
+
+-- An argument of a template constraint at a position, a variable of the
+-- template or a fixed value that `procedure_template_constraint_argument_values` holds.
+CREATE TABLE procedure_template_constraint_arguments (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
+    -- Identifier of the argument.
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    -- Namespace of `constraint_id`.
+    constraint_namespace_id UUID NOT NULL,
+    -- Constraint taking the argument.
+    constraint_id UUID NOT NULL,
+    -- Position of the parameter the argument fills.
+    position INTEGER NOT NULL,
+    UNIQUE (constraint_namespace_id, constraint_id, position),
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the template.
+    organization_id UUID NOT NULL,
+    -- Namespace of `procedure_template_id`.
+    procedure_template_namespace_id UUID NOT NULL,
+    -- Template of the constraint.
+    procedure_template_id UUID NOT NULL,
+    FOREIGN KEY (constraint_namespace_id, constraint_id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_constraints (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
+    -- Namespace of `variable_id`.
+    variable_namespace_id UUID,
+    -- Variable passed as the argument, absent for a fixed value.
+    variable_id UUID,
+    CHECK ((variable_namespace_id IS NULL) = (variable_id IS NULL)),
+    CONSTRAINT procedure_template_constraint_arguments_variable_fkey FOREIGN KEY (variable_namespace_id, variable_id, procedure_template_namespace_id, procedure_template_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) DEFERRABLE INITIALLY DEFERRED
+);
+-- Supports lookups by `variable_id` and its foreign key check.
+CREATE INDEX ON procedure_template_constraint_arguments (variable_namespace_id, variable_id);
+
+-- What a template does for the samples of a step on a pause, a failure or a
+-- resume, stated for one step or, without a step, for every step of the template.
+CREATE TABLE procedure_template_statements (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
+    -- Identifier of the statement.
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the template.
+    organization_id UUID NOT NULL,
+    -- Namespace of `procedure_template_id`.
+    procedure_template_namespace_id UUID NOT NULL,
+    -- Template stating the statement.
+    procedure_template_id UUID NOT NULL,
+    FOREIGN KEY (procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
+    -- Namespace of `step_id`.
+    step_namespace_id UUID,
+    -- Step the statement covers, absent on the statement of the whole template.
+    step_id UUID,
+    CHECK ((step_namespace_id IS NULL) = (step_id IS NULL)),
+    CONSTRAINT procedure_template_statements_step_fkey FOREIGN KEY (step_namespace_id, step_id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_steps (namespace_id, id, parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
+    -- Case the statement answers.
+    case_id TEXT NOT NULL REFERENCES step_cases (id),
+    -- What the statement does.
+    action_id TEXT NOT NULL REFERENCES statement_actions (id),
+    -- Instruction a person follows under the action `instruction`.
+    instruction TEXT CHECK (instruction <> '' AND length(instruction) <= 65536),
+    -- Namespace of `statement_step_id`.
+    statement_step_namespace_id UUID,
+    -- Step taking the samples under the action `step`.
+    statement_step_id UUID,
+    CHECK ((statement_step_namespace_id IS NULL) = (statement_step_id IS NULL)),
+    CONSTRAINT procedure_template_statements_statement_step_fkey FOREIGN KEY (statement_step_namespace_id, statement_step_id, procedure_template_namespace_id, procedure_template_id,
+        organization_namespace_id, organization_id)
+        REFERENCES procedure_template_steps (namespace_id, id, parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED
+);
+-- Holds one statement of the whole template per case.
+CREATE UNIQUE INDEX procedure_template_statements_template_case_key ON procedure_template_statements
+    (procedure_template_namespace_id, procedure_template_id, case_id, organization_namespace_id, organization_id) WHERE step_id IS NULL;
+-- Holds one statement per step and case.
+CREATE UNIQUE INDEX procedure_template_statements_step_case_key ON procedure_template_statements
+    (step_namespace_id, step_id, case_id, organization_namespace_id, organization_id) WHERE step_id IS NOT NULL;
+-- Supports lookups by `procedure_template_id` and the cascade from `procedure_templates`.
+CREATE INDEX ON procedure_template_statements (procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id);
+-- Supports the foreign key check from `step_cases`.
+CREATE INDEX ON procedure_template_statements (case_id);
+-- Supports the foreign key check from `statement_actions`.
+CREATE INDEX ON procedure_template_statements (action_id);
+-- Supports lookups by `statement_step_id` and its foreign key check.
+CREATE INDEX ON procedure_template_statements (statement_step_namespace_id, statement_step_id);
+-- Supports the foreign key check from `procedure_template_steps` of `step_id`.
+CREATE INDEX ON procedure_template_statements (step_namespace_id, step_id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id);
+
+-- Where an input of a template must or must not come from, a variable of
+-- another template, or for `hidden` the run whose value its recorders must not read.
+CREATE TABLE procedure_template_origin_requirements (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
+    -- Identifier of the requirement.
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the requiring template.
+    organization_id UUID NOT NULL,
+    -- Namespace of `procedure_template_id`.
+    procedure_template_namespace_id UUID NOT NULL,
+    -- Template whose input the requirement constrains.
+    procedure_template_id UUID NOT NULL,
+    FOREIGN KEY (procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
+    -- Namespace of `input_variable_id`.
+    input_variable_namespace_id UUID NOT NULL,
+    -- Input the requirement constrains.
+    input_variable_id UUID NOT NULL,
+    CONSTRAINT procedure_template_origin_requirements_input_variable_fkey FOREIGN KEY (input_variable_namespace_id, input_variable_id, procedure_template_namespace_id, procedure_template_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) DEFERRABLE INITIALLY DEFERRED,
+    -- Namespace of `required_template_id`.
+    required_template_namespace_id UUID NOT NULL,
+    -- Template of the required variable, standing for every version sharing its first version.
+    required_template_id UUID NOT NULL,
+    -- Namespace of `required_variable_id`.
+    required_variable_namespace_id UUID NOT NULL,
+    -- Variable of the origin run.
+    required_variable_id UUID NOT NULL,
+    CONSTRAINT procedure_template_origin_requirements_required_variable_fkey FOREIGN KEY (required_variable_namespace_id, required_variable_id, required_template_namespace_id,
+        required_template_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) DEFERRABLE INITIALLY DEFERRED,
+    -- Whether the origin is required, forbidden or hidden.
+    presence_id TEXT NOT NULL REFERENCES origin_presences (id),
+    -- Whether the history reaches the assets the asset was made from.
+    through_sources BOOLEAN NOT NULL DEFAULT FALSE,
+    -- Longest time in seconds from the end of the origin run to the start of the requiring run.
+    maximum_age INTEGER,
+    -- Whether a run not meeting the requirement needs a reason or is a deviation.
+    range_enforcement_id TEXT NOT NULL REFERENCES range_enforcements (id),
+    -- Namespace of `hidden_variable_id`.
+    hidden_variable_namespace_id UUID,
+    -- Variable of the origin run its recorders must not read, under `hidden`.
+    hidden_variable_id UUID,
+    CHECK ((hidden_variable_namespace_id IS NULL) = (hidden_variable_id IS NULL)),
+    CONSTRAINT procedure_template_origin_requirements_hidden_variable_fkey FOREIGN KEY (hidden_variable_namespace_id, hidden_variable_id, required_template_namespace_id, required_template_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) DEFERRABLE INITIALLY DEFERRED,
+    UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id, required_template_id, organization_namespace_id, organization_id)
+);
+-- Supports lookups by `procedure_template_id` and the cascade from `procedure_templates`.
+CREATE INDEX ON procedure_template_origin_requirements (procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id);
+-- Supports lookups by `input_variable_id` and its foreign key check.
+CREATE INDEX ON procedure_template_origin_requirements (input_variable_namespace_id, input_variable_id);
+-- Supports lookups by `required_variable_id` and its foreign key check.
+CREATE INDEX ON procedure_template_origin_requirements (required_variable_namespace_id, required_variable_id);
+-- Supports lookups by `hidden_variable_id` and its foreign key check.
+CREATE INDEX ON procedure_template_origin_requirements (hidden_variable_namespace_id, hidden_variable_id);
+-- Supports the foreign key check from `origin_presences`.
+CREATE INDEX ON procedure_template_origin_requirements (presence_id);
+-- Supports the foreign key check from `range_enforcements`.
+CREATE INDEX ON procedure_template_origin_requirements (range_enforcement_id);
+
+-- A constraint catalog function the origin run of a requirement meets.
+CREATE TABLE procedure_template_origin_conditions (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
+    -- Identifier of the condition.
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the requiring template.
+    organization_id UUID NOT NULL,
+    -- Namespace of `requirement_id`.
+    requirement_namespace_id UUID NOT NULL,
+    -- Requirement the condition narrows.
+    requirement_id UUID NOT NULL,
+    -- Namespace of `procedure_template_id`.
+    procedure_template_namespace_id UUID NOT NULL,
+    -- Requiring template.
+    procedure_template_id UUID NOT NULL,
+    -- Namespace of `required_template_id`.
+    required_template_namespace_id UUID NOT NULL,
+    -- Template of the required variable.
+    required_template_id UUID NOT NULL,
+    FOREIGN KEY (requirement_namespace_id, requirement_id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id, required_template_id,
+        organization_namespace_id, organization_id)
+        REFERENCES procedure_template_origin_requirements (namespace_id, id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id,
+            required_template_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
+    -- Function the origin run meets.
+    catalog_function_id TEXT NOT NULL REFERENCES catalog_functions (id),
+    UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id, required_template_id, organization_namespace_id, organization_id)
+);
+-- Supports lookups by `requirement_id` and the cascade from `procedure_template_origin_requirements`.
+CREATE INDEX ON procedure_template_origin_conditions (requirement_namespace_id, requirement_id);
+-- Supports the foreign key check from `catalog_functions`.
+CREATE INDEX ON procedure_template_origin_conditions (catalog_function_id);
+
+-- An argument of an origin condition at a position, a variable of the origin
+-- run, a variable of the requiring template or a fixed value that
+-- `procedure_template_origin_condition_values` holds.
+CREATE TABLE procedure_template_origin_condition_arguments (
+    -- Namespace this row's identifier lives in.
+    namespace_id UUID NOT NULL,
+    -- Identifier of the argument.
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    -- Namespace of `condition_id`.
+    condition_namespace_id UUID NOT NULL,
+    -- Condition taking the argument.
+    condition_id UUID NOT NULL,
+    -- Position of the parameter the argument fills.
+    position INTEGER NOT NULL,
+    UNIQUE (condition_namespace_id, condition_id, position),
+    -- Namespace of `organization_id`.
+    organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the requiring template.
+    organization_id UUID NOT NULL,
+    -- Namespace of `procedure_template_id`.
+    procedure_template_namespace_id UUID NOT NULL,
+    -- Requiring template.
+    procedure_template_id UUID NOT NULL,
+    -- Namespace of `required_template_id`.
+    required_template_namespace_id UUID NOT NULL,
+    -- Template of the required variable.
+    required_template_id UUID NOT NULL,
+    FOREIGN KEY (condition_namespace_id, condition_id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id, required_template_id,
+        organization_namespace_id, organization_id)
+        REFERENCES procedure_template_origin_conditions (namespace_id, id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id,
+            required_template_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
+    -- Namespace of `origin_variable_id`.
+    origin_variable_namespace_id UUID,
+    -- Variable of the origin run passed as the argument.
+    origin_variable_id UUID,
+    CHECK ((origin_variable_namespace_id IS NULL) = (origin_variable_id IS NULL)),
+    CONSTRAINT procedure_template_origin_condition_arguments_origin_fkey FOREIGN KEY (origin_variable_namespace_id, origin_variable_id, required_template_namespace_id,
+        required_template_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) DEFERRABLE INITIALLY DEFERRED,
+    -- Namespace of `requiring_variable_id`.
+    requiring_variable_namespace_id UUID,
+    -- Variable of the requiring template passed as the argument.
+    requiring_variable_id UUID,
+    CHECK ((requiring_variable_namespace_id IS NULL) = (requiring_variable_id IS NULL)),
+    CONSTRAINT procedure_template_origin_condition_arguments_requiring_fkey FOREIGN KEY (requiring_variable_namespace_id, requiring_variable_id,
+        procedure_template_namespace_id, procedure_template_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) DEFERRABLE INITIALLY DEFERRED
+);
+-- Supports lookups by `origin_variable_id` and its foreign key check.
+CREATE INDEX ON procedure_template_origin_condition_arguments (origin_variable_namespace_id, origin_variable_id);
+-- Supports lookups by `requiring_variable_id` and its foreign key check.
+CREATE INDEX ON procedure_template_origin_condition_arguments (requiring_variable_namespace_id, requiring_variable_id);
+
+ALTER TABLE procedure_template_variables ENABLE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_variables FORCE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_rules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_rules FORCE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_property_variables ENABLE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_property_variables FORCE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_call_bindings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_call_bindings FORCE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_rule_reads ENABLE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_rule_reads FORCE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_rule_number_pairs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_rule_number_pairs FORCE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_derived_variables ENABLE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_derived_variables FORCE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_derived_arguments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_derived_arguments FORCE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_constraints ENABLE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_constraints FORCE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_constraint_arguments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_constraint_arguments FORCE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_statements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_statements FORCE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_origin_requirements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_origin_requirements FORCE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_origin_conditions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_origin_conditions FORCE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_origin_condition_arguments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_origin_condition_arguments FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON procedure_template_variables, procedure_template_rules, procedure_template_property_variables,
+    procedure_template_call_bindings, procedure_template_rule_reads, procedure_template_rule_number_pairs, procedure_template_derived_variables,
+    procedure_template_derived_arguments, procedure_template_constraints, procedure_template_constraint_arguments, procedure_template_statements,
+    procedure_template_origin_requirements, procedure_template_origin_conditions, procedure_template_origin_condition_arguments
+    FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service,
+    connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
+
 -- Requires a template to record something (slots, steps, parameters or the
 -- value its typed table holds), executable steps, and complete and ordered
 -- slot effects before publication.
@@ -555,12 +1188,12 @@ BEGIN
     END IF;
     IF EXISTS (
         SELECT 1 FROM public.procedure_template_step_alternatives alternative
-        WHERE (alternative.parent_template_namespace_id, alternative.parent_template_id) = (template_namespace_id, template_id) AND alternative.expression IS NOT NULL
+        WHERE (alternative.parent_template_namespace_id, alternative.parent_template_id) = (template_namespace_id, template_id) AND alternative.rule_id IS NOT NULL
           AND NOT EXISTS (
               SELECT 1 FROM public.procedure_template_step_alternatives later
               WHERE (later.step_namespace_id, later.step_id) = (alternative.step_namespace_id, alternative.step_id) AND later.position > alternative.position)
     ) THEN
-        RAISE EXCEPTION 'procedure template % has a step whose last alternative carries an expression', template_id
+        RAISE EXCEPTION 'procedure template % has a step whose last alternative carries a rule', template_id
             USING ERRCODE = 'check_violation';
     END IF;
     IF EXISTS (
@@ -581,7 +1214,7 @@ BEGIN
     END IF;
     IF EXISTS (
         SELECT 1 FROM public.procedure_template_steps step
-        WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id) AND step.flow_slot_id IS NULL
+        WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id) AND step.flow_slot_id IS NULL AND step.for_each_variable_id IS NULL
           AND (step.repeated OR (SELECT count(*) FROM public.procedure_template_step_alternatives alternative WHERE (alternative.step_namespace_id, alternative.step_id) = (step.namespace_id, step.id)) > 1)
     ) THEN
         RAISE EXCEPTION 'procedure template % has an alternative or repeated step without a flow slot', template_id
@@ -861,12 +1494,12 @@ REVOKE EXECUTE ON FUNCTION guard_procedure_template_step_alternative() FROM PUBL
 CREATE TRIGGER procedure_template_step_alternatives_guard AFTER INSERT OR DELETE ON procedure_template_step_alternatives
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_step_alternative();
 -- Rejects a changed alternative of a published template.
-CREATE TRIGGER procedure_template_step_alternatives_guard_update AFTER UPDATE OF step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, position, expression ON procedure_template_step_alternatives
+CREATE TRIGGER procedure_template_step_alternatives_guard_update AFTER UPDATE OF step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, position, rule_namespace_id, rule_id ON procedure_template_step_alternatives
     FOR EACH ROW WHEN ((OLD.step_namespace_id, OLD.step_id) IS DISTINCT FROM (NEW.step_namespace_id, NEW.step_id)
         OR (OLD.parent_template_namespace_id, OLD.parent_template_id) IS DISTINCT FROM (NEW.parent_template_namespace_id, NEW.parent_template_id)
         OR (OLD.child_template_namespace_id, OLD.child_template_id) IS DISTINCT FROM (NEW.child_template_namespace_id, NEW.child_template_id)
         OR OLD.position IS DISTINCT FROM NEW.position
-        OR OLD.expression IS DISTINCT FROM NEW.expression) EXECUTE FUNCTION guard_procedure_template_step_alternative();
+        OR (OLD.rule_namespace_id, OLD.rule_id) IS DISTINCT FROM (NEW.rule_namespace_id, NEW.rule_id)) EXECUTE FUNCTION guard_procedure_template_step_alternative();
 
 -- Guards a row whose `parent_template_id` names the template it belongs to.
 CREATE FUNCTION guard_procedure_template_step_relation() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -885,7 +1518,7 @@ REVOKE EXECUTE ON FUNCTION guard_procedure_template_step_relation() FROM PUBLIC;
 CREATE TRIGGER procedure_template_steps_guard AFTER INSERT OR DELETE ON procedure_template_steps
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_step_relation();
 -- Rejects a changed step of a template that is not a draft.
-CREATE TRIGGER procedure_template_steps_guard_update AFTER UPDATE OF namespace_id, id, parent_template_namespace_id, parent_template_id, name, description, position, optional, flow_slot_namespace_id, flow_slot_id, repeated, decision_expression, decision_overridable, waits_for_batch, blocking ON procedure_template_steps
+CREATE TRIGGER procedure_template_steps_guard_update AFTER UPDATE OF namespace_id, id, parent_template_namespace_id, parent_template_id, name, description, position, optional, flow_slot_namespace_id, flow_slot_id, for_each_variable_namespace_id, for_each_variable_id, repeated, decision_rule_namespace_id, decision_rule_id, failure_rule_namespace_id, failure_rule_id, decision_overridable, waits_for_batch, blocking ON procedure_template_steps
     FOR EACH ROW WHEN ((OLD.namespace_id, OLD.id) IS DISTINCT FROM (NEW.namespace_id, NEW.id)
         OR (OLD.parent_template_namespace_id, OLD.parent_template_id) IS DISTINCT FROM (NEW.parent_template_namespace_id, NEW.parent_template_id)
         OR OLD.name IS DISTINCT FROM NEW.name
@@ -893,8 +1526,10 @@ CREATE TRIGGER procedure_template_steps_guard_update AFTER UPDATE OF namespace_i
         OR OLD.position IS DISTINCT FROM NEW.position
         OR OLD.optional IS DISTINCT FROM NEW.optional
         OR (OLD.flow_slot_namespace_id, OLD.flow_slot_id) IS DISTINCT FROM (NEW.flow_slot_namespace_id, NEW.flow_slot_id)
+        OR (OLD.for_each_variable_namespace_id, OLD.for_each_variable_id) IS DISTINCT FROM (NEW.for_each_variable_namespace_id, NEW.for_each_variable_id)
         OR OLD.repeated IS DISTINCT FROM NEW.repeated
-        OR OLD.decision_expression IS DISTINCT FROM NEW.decision_expression
+        OR (OLD.decision_rule_namespace_id, OLD.decision_rule_id) IS DISTINCT FROM (NEW.decision_rule_namespace_id, NEW.decision_rule_id)
+        OR (OLD.failure_rule_namespace_id, OLD.failure_rule_id) IS DISTINCT FROM (NEW.failure_rule_namespace_id, NEW.failure_rule_id)
         OR OLD.decision_overridable IS DISTINCT FROM NEW.decision_overridable
         OR OLD.waits_for_batch IS DISTINCT FROM NEW.waits_for_batch
         OR OLD.blocking IS DISTINCT FROM NEW.blocking) EXECUTE FUNCTION guard_procedure_template_step_relation();
@@ -976,7 +1611,10 @@ CREATE POLICY procedure_templates_insert ON procedure_templates FOR INSERT TO au
         AND ((organization_namespace_id, organization_id, 'project'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
             OR (project_namespace_id, project_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
         AND (previous_version_id IS NULL OR ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
-            OR (previous_version_namespace_id, previous_version_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))));
+            OR (previous_version_namespace_id, previous_version_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))))
+        AND ((first_version_namespace_id, first_version_id) = (namespace_id, id)
+            OR (organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (first_version_namespace_id, first_version_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY procedure_templates_update ON procedure_templates FOR UPDATE TO authenticated, bot_installation, delegated
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
         OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
@@ -1031,7 +1669,9 @@ CREATE POLICY procedure_template_slots_blocked ON procedure_template_slots AS RE
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, UPDATE (name, description, position, optional, flow_slot_namespace_id, flow_slot_id, repeated, decision_expression, decision_overridable, waits_for_batch, blocking), DELETE
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id, name, description, position,
+        optional, flow_slot_namespace_id, flow_slot_id, repeated, decision_overridable, waits_for_batch, blocking, archived),
+    UPDATE (name, description, position, optional, flow_slot_namespace_id, flow_slot_id, repeated, decision_overridable, waits_for_batch, blocking), DELETE
     ON procedure_template_steps TO authenticated, bot_installation, delegated;
 ALTER TABLE procedure_template_steps ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_steps FORCE ROW LEVEL SECURITY;
@@ -1061,7 +1701,10 @@ CREATE POLICY procedure_template_steps_blocked ON procedure_template_steps AS RE
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, UPDATE (position, expression), DELETE ON procedure_template_step_alternatives TO authenticated, bot_installation, delegated;
+GRANT SELECT, INSERT (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id,
+        child_template_organization_namespace_id, child_template_organization_id, organization_namespace_id, organization_id, position, archived,
+        child_template_archived),
+    UPDATE (position), DELETE ON procedure_template_step_alternatives TO authenticated, bot_installation, delegated;
 ALTER TABLE procedure_template_step_alternatives ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_step_alternatives FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedure_template_step_alternatives_select ON procedure_template_step_alternatives FOR SELECT TO authenticated, bot_installation, delegated

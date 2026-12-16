@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(34);
+SELECT plan(70);
 
 SELECT set_eq($$SELECT id, storage_id::text FROM value_kinds$$,
   $$VALUES ('number', 'float'), ('integer', 'integer'), ('boolean', 'boolean'), ('text', 'text'), ('choice', 'text'), ('molecular_formula', 'text'),
@@ -47,12 +47,17 @@ CREATE FUNCTION pg_temp.declare(declaration JSONB) RETURNS VOID LANGUAGE sql AS 
   INSERT INTO public.value_declarations (namespace_id, id, organization_namespace_id, organization_id, resource_namespace_id, resource_id,
       table_name_id, value_kind_id, storage_id, quantity_kind_id, unit, minimum_float, maximum_float, tolerance_percentage,
       range_enforcement_id, default_float, minimum_integer, maximum_integer, default_integer, default_boolean, maximum_length,
-      default_text, clock_checked)
+      default_text, clock_checked, nullable, asset_model_namespace_id, asset_model_id, typing_declaration_namespace_id, typing_declaration_id,
+      role_id, requires_asset, placed_into_declaration_namespace_id, placed_into_declaration_id, retrieved_from_declaration_namespace_id,
+      retrieved_from_declaration_id, minimum_count, maximum_count, shortfall_fails)
     SELECT declared.namespace_id, declared.id, declared.organization_namespace_id, declared.organization_id, declared.resource_namespace_id,
       declared.resource_id, declared.table_name_id, declared.value_kind_id, declared.storage_id, declared.quantity_kind_id, declared.unit,
       declared.minimum_float, declared.maximum_float, declared.tolerance_percentage, declared.range_enforcement_id, declared.default_float,
       declared.minimum_integer, declared.maximum_integer, declared.default_integer, declared.default_boolean, declared.maximum_length,
-      declared.default_text, declared.clock_checked
+      declared.default_text, declared.clock_checked, coalesce(declared.nullable, false), declared.asset_model_namespace_id, declared.asset_model_id,
+      declared.typing_declaration_namespace_id, declared.typing_declaration_id, declared.role_id, declared.requires_asset,
+      declared.placed_into_declaration_namespace_id, declared.placed_into_declaration_id, declared.retrieved_from_declaration_namespace_id,
+      declared.retrieved_from_declaration_id, declared.minimum_count, declared.maximum_count, declared.shortfall_fails
     FROM jsonb_populate_record(NULL::public.value_declarations, declaration) declared;
 $$;
 -- A property of `model` named `property_name`, with the kind and the limits `limits` states.
@@ -148,5 +153,357 @@ SELECT lives_ok($$
 SELECT is((SELECT count(*) FROM value_declarations WHERE table_name_id = 'catalog_function_parameters'
     AND organization_id IS NULL AND resource_id IS NULL), 2::BIGINT,
   'a parameter declaration names no owner and belongs to no organization');
+
+-- Names a row of the template cases by its kind prefix and number.
+CREATE FUNCTION pg_temp.u(prefix TEXT, number INTEGER) RETURNS UUID LANGUAGE sql IMMUTABLE AS $$
+  SELECT (prefix || '000000-0000-7000-8000-' || lpad(number::text, 12, '0'))::uuid
+$$;
+-- A variable of `template` named `variable_name`, with the kind and the limits `limits` states.
+CREATE FUNCTION pg_temp.variable(variable UUID, template UUID, variable_name TEXT, direction TEXT, limits JSONB) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.declare(jsonb_build_object('namespace_id', '30000000-0000-7000-8000-000000000001', 'id', variable,
+      'organization_namespace_id', '30000000-0000-7000-8000-000000000001', 'organization_id', '20000000-0000-7000-8000-000000000001',
+      'resource_namespace_id', '30000000-0000-7000-8000-000000000001', 'resource_id', template, 'table_name_id', 'procedure_template_variables')
+    || limits);
+  INSERT INTO public.procedure_template_variables (namespace_id, id, procedure_template_namespace_id, procedure_template_id, name, direction_id)
+    VALUES ('30000000-0000-7000-8000-000000000001', variable, '30000000-0000-7000-8000-000000000001', template, variable_name, direction);
+$$;
+-- Binds `child_variable` of the alternative `child` of `step` to `parent_variable`.
+CREATE FUNCTION pg_temp.call_binding(binding UUID, step UUID, child UUID, child_variable UUID, parent_variable UUID) RETURNS VOID LANGUAGE sql AS $$
+  INSERT INTO public.procedure_template_call_bindings (namespace_id, id, organization_namespace_id, organization_id, step_namespace_id, step_id,
+      parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, child_variable_namespace_id,
+      child_variable_id, parent_variable_namespace_id, parent_variable_id)
+    SELECT '30000000-0000-7000-8000-000000000001', binding, step_row.organization_namespace_id, step_row.organization_id, step_row.namespace_id,
+      step_row.id, step_row.parent_template_namespace_id, step_row.parent_template_id, '30000000-0000-7000-8000-000000000001', child,
+      '30000000-0000-7000-8000-000000000001', child_variable, '30000000-0000-7000-8000-000000000001', parent_variable
+    FROM public.procedure_template_steps step_row WHERE step_row.id = step;
+$$;
+-- A rule of `template` reading each of `names`.
+CREATE FUNCTION pg_temp.rule(rule UUID, template UUID, rule_expression TEXT, names TEXT[]) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.new_rule(rule, template, rule_expression);
+  INSERT INTO public.procedure_template_rule_reads (namespace_id, id, organization_namespace_id, organization_id, rule_namespace_id, rule_id, name)
+    SELECT '30000000-0000-7000-8000-000000000001', gen_random_uuid(), '30000000-0000-7000-8000-000000000001',
+      '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', rule, read_name
+    FROM unnest(names) read_name;
+$$;
+-- A requirement of `template` on its input `input_variable`, naming `required_variable` of `required_template`.
+CREATE FUNCTION pg_temp.requirement(requirement UUID, template UUID, input_variable UUID, required_template UUID, required_variable UUID,
+    presence TEXT, details JSONB) RETURNS VOID LANGUAGE sql AS $$
+  INSERT INTO public.procedure_template_origin_requirements (namespace_id, id, organization_namespace_id, organization_id,
+      procedure_template_namespace_id, procedure_template_id, input_variable_namespace_id, input_variable_id, required_template_namespace_id,
+      required_template_id, required_variable_namespace_id, required_variable_id, presence_id, through_sources, maximum_age,
+      range_enforcement_id, hidden_variable_namespace_id, hidden_variable_id)
+    VALUES ('30000000-0000-7000-8000-000000000001', requirement, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
+      '30000000-0000-7000-8000-000000000001', template, '30000000-0000-7000-8000-000000000001', input_variable,
+      '30000000-0000-7000-8000-000000000001', required_template, '30000000-0000-7000-8000-000000000001', required_variable, presence,
+      coalesce((details ->> 'through_sources')::boolean, false), (details ->> 'maximum_age')::integer,
+      coalesce(details ->> 'range_enforcement_id', 'strict'),
+      CASE WHEN details ? 'hidden_variable_id' THEN '30000000-0000-7000-8000-000000000001'::uuid END, (details ->> 'hidden_variable_id')::uuid);
+$$;
+CREATE FUNCTION pg_temp.publish(template UUID) RETURNS VOID LANGUAGE sql AS $$
+  UPDATE public.procedure_templates SET state_id = 'published' WHERE id = template;
+$$;
+-- A required number parameter, which lets a template holding only variables publish under the slot model.
+CREATE FUNCTION pg_temp.parameter(parameter UUID, template UUID) RETURNS VOID LANGUAGE sql AS $$
+  INSERT INTO public.procedure_template_parameters (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id,
+      procedure_template_id, name, value_kind_id, quantity_kind_id, required)
+    VALUES ('30000000-0000-7000-8000-000000000001', parameter, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
+      '30000000-0000-7000-8000-000000000001', template, 'note', 'number', 'ratio', FALSE);
+$$;
+GRANT EXECUTE ON FUNCTION pg_temp.u(TEXT, INTEGER), pg_temp.publish(UUID), pg_temp.parameter(UUID, UUID) TO authenticated;
+
+-- Leaf templates: weighing a sample, weighing it again, drying it, allocating an animal to a group and measuring it.
+SET ROLE authenticated;
+SELECT pg_temp.new_template(pg_temp.u('cb', n), template_name)
+  FROM (VALUES (1, 'weigh'), (2, 'weigh again'), (3, 'dry'), (20, 'allocate to group'), (21, 'measure infarct size')) leaf (n, template_name);
+SELECT pg_temp.parameter(pg_temp.u('7b', n), pg_temp.u('cb', n)) FROM unnest(ARRAY[1, 2, 3, 20, 21]) n;
+RESET ROLE;
+SELECT lives_ok($$
+  SELECT pg_temp.variable(pg_temp.u('b1', 1), pg_temp.u('cb', 1), 'sample', 'input',
+    '{"value_kind_id": "asset", "storage_id": "asset", "asset_model_namespace_id": "30000000-0000-7000-8000-000000000001",
+      "asset_model_id": "a1000000-0000-7000-8000-000000000001", "role_id": "input", "requires_asset": false}');
+  SELECT pg_temp.variable(pg_temp.u('b1', 2), pg_temp.u('cb', 1), 'mass', 'output',
+    '{"value_kind_id": "number", "storage_id": "float", "quantity_kind_id": "mass", "unit": "mg", "minimum_float": 0, "maximum_float": "Infinity"}');
+  SELECT pg_temp.variable(pg_temp.u('b1', 11), pg_temp.u('cb', 2), 'sample', 'input',
+    '{"value_kind_id": "asset", "storage_id": "asset", "asset_model_namespace_id": "30000000-0000-7000-8000-000000000001",
+      "asset_model_id": "a1000000-0000-7000-8000-000000000001", "role_id": "input", "requires_asset": false}');
+  SELECT pg_temp.variable(pg_temp.u('b1', 12), pg_temp.u('cb', 2), 'mass', 'output',
+    '{"value_kind_id": "number", "storage_id": "float", "quantity_kind_id": "mass", "unit": "mg", "minimum_float": 0, "maximum_float": "Infinity"}');
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'two templates each declare a variable named mass, and an asset input carries its model and its role');
+SELECT lives_ok($$
+  SELECT pg_temp.variable(pg_temp.u('b1', 3), pg_temp.u('cb', 1), 'previous mass', 'local',
+    '{"value_kind_id": "number", "storage_id": "float", "quantity_kind_id": "mass", "unit": "mg", "minimum_float": 0, "maximum_float": "Infinity",
+      "nullable": true}');
+  UPDATE procedure_template_variables SET previous_of_variable_namespace_id = '30000000-0000-7000-8000-000000000001', previous_of_variable_id = pg_temp.u('b1', 2)
+    WHERE id = pg_temp.u('b1', 3);
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'a nullable local holds the previous value of an output of its kind in its template');
+SELECT lives_ok($$
+  SELECT pg_temp.variable(pg_temp.u('b1', 21), pg_temp.u('cb', 3), 'sample', 'input',
+    '{"value_kind_id": "asset", "storage_id": "asset", "asset_model_namespace_id": "30000000-0000-7000-8000-000000000001",
+      "asset_model_id": "a1000000-0000-7000-8000-000000000001", "role_id": "input", "requires_asset": false}');
+  SELECT pg_temp.variable(pg_temp.u('b1', 22), pg_temp.u('cb', 3), 'moisture', 'output',
+    '{"value_kind_id": "number", "storage_id": "float", "quantity_kind_id": "ratio", "unit": "%", "minimum_float": 0, "maximum_float": 100}');
+  SELECT pg_temp.variable(pg_temp.u('b1', 51), pg_temp.u('cb', 20), 'group', 'output', '{"value_kind_id": "text", "storage_id": "text", "maximum_length": 64}');
+  SELECT pg_temp.variable(pg_temp.u('b1', 52), pg_temp.u('cb', 20), 'weight', 'output',
+    '{"value_kind_id": "number", "storage_id": "float", "quantity_kind_id": "mass", "unit": "g", "minimum_float": 0, "maximum_float": "Infinity"}');
+  SELECT pg_temp.variable(pg_temp.u('b1', 53), pg_temp.u('cb', 20), 'animal', 'input',
+    '{"value_kind_id": "asset", "storage_id": "asset", "asset_model_namespace_id": "30000000-0000-7000-8000-000000000001",
+      "asset_model_id": "a1000000-0000-7000-8000-000000000001", "role_id": "input", "requires_asset": true}');
+  SELECT pg_temp.variable(pg_temp.u('b1', 61), pg_temp.u('cb', 21), 'animal', 'input',
+    '{"value_kind_id": "asset", "storage_id": "asset", "asset_model_namespace_id": "30000000-0000-7000-8000-000000000001",
+      "asset_model_id": "a1000000-0000-7000-8000-000000000001", "role_id": "input", "requires_asset": true}');
+  SELECT pg_temp.variable(pg_temp.u('b1', 62), pg_temp.u('cb', 21), 'body weight', 'input',
+    '{"value_kind_id": "number", "storage_id": "float", "quantity_kind_id": "mass", "unit": "g", "minimum_float": 0, "maximum_float": "Infinity"}');
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'the leaf templates declare their inputs and outputs');
+SET ROLE authenticated;
+SELECT lives_ok($$SELECT pg_temp.publish(pg_temp.u('cb', n)) FROM unnest(ARRAY[1, 2, 3, 20, 21]) n; SET CONSTRAINTS ALL IMMEDIATE$$,
+  'the leaf templates holding variables publish');
+SET CONSTRAINTS ALL DEFERRED;
+
+-- The protocol weighs each sample of a collection, by one of two alternatives, then dries each until dry.
+SELECT pg_temp.new_template(pg_temp.u('cb', 10), 'protocol');
+SELECT pg_temp.new_step(pg_temp.u('b3', 1), pg_temp.u('cb', 10), pg_temp.u('cb', 1), 'weigh each', 0);
+SELECT pg_temp.new_alternative(pg_temp.u('b3', 1), pg_temp.u('cb', 2), 1);
+SELECT pg_temp.new_step(pg_temp.u('b3', 2), pg_temp.u('cb', 10), pg_temp.u('cb', 3), 'dry until dry', 1);
+SELECT pg_temp.new_step(pg_temp.u('b3', 3), pg_temp.u('cb', 10), pg_temp.u('cb', 2), 'store in freezer', 2);
+SELECT pg_temp.new_step(pg_temp.u('b3', 4), pg_temp.u('cb', 10), pg_temp.u('cb', 2), 'take out of freezer', 3);
+SELECT lives_ok($$SELECT pg_temp.new_edge(pg_temp.u('b3', 1), pg_temp.u('b3', 2)); SET CONSTRAINTS ALL IMMEDIATE$$,
+  'an edge follows the step order');
+SET CONSTRAINTS ALL DEFERRED;
+RESET ROLE;
+SELECT lives_ok($$
+  SELECT pg_temp.variable(pg_temp.u('b1', 32), pg_temp.u('cb', 10), 'rotor', 'input',
+    '{"value_kind_id": "asset", "storage_id": "asset", "asset_model_namespace_id": "30000000-0000-7000-8000-000000000001",
+      "asset_model_id": "a1000000-0000-7000-8000-000000000002", "role_id": "instrument", "requires_asset": true}');
+  SELECT pg_temp.variable(pg_temp.u('b1', 31), pg_temp.u('cb', 10), 'samples', 'input',
+    '{"value_kind_id": "asset_collection", "storage_id": "asset_collection", "asset_model_namespace_id": "30000000-0000-7000-8000-000000000001",
+      "asset_model_id": "a1000000-0000-7000-8000-000000000001", "role_id": "input", "minimum_count": 0, "maximum_count": 8,
+      "shortfall_fails": true, "placed_into_declaration_namespace_id": "30000000-0000-7000-8000-000000000001",
+      "placed_into_declaration_id": "b1000000-0000-7000-8000-000000000032"}');
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'a collection input of up to eight samples names its model, its role and the rotor of its template that holds it');
+SELECT lives_ok($$
+  SELECT pg_temp.variable(pg_temp.u('b1', 41), pg_temp.u('cb', 10), 'animal model', 'input',
+    '{"value_kind_id": "asset_model", "storage_id": "asset_model", "asset_model_namespace_id": "30000000-0000-7000-8000-000000000001",
+      "asset_model_id": "a1000000-0000-7000-8000-000000000001"}');
+  SELECT pg_temp.variable(pg_temp.u('b1', 42), pg_temp.u('cb', 10), 'specimen', 'input',
+    '{"value_kind_id": "asset", "storage_id": "asset", "typing_declaration_namespace_id": "30000000-0000-7000-8000-000000000001",
+      "typing_declaration_id": "b1000000-0000-7000-8000-000000000041", "role_id": "input", "requires_asset": false}');
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'an asset input is typed by a model variable of its template, which names its ancestor model');
+SELECT lives_ok($$
+  SELECT pg_temp.variable(pg_temp.u('b1', 33), pg_temp.u('cb', 10), 'rotor volume', 'local',
+    '{"value_kind_id": "number", "storage_id": "float", "quantity_kind_id": "volume", "unit": "mL", "minimum_float": 0, "maximum_float": "Infinity"}');
+  INSERT INTO procedure_template_property_variables (variable_namespace_id, variable_id, resource_namespace_id, resource_id, asset_variable_namespace_id,
+      asset_variable_id, property_namespace_id, property_id)
+    VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 33), '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10),
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 32), '30000000-0000-7000-8000-000000000001', 'a2000000-0000-7000-8000-000000000001');
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'a local reads a property declared on an ancestor of the model of an asset variable of its template, with its kind and unit');
+SELECT lives_ok($$
+  SELECT pg_temp.variable(pg_temp.u('b1', 34), pg_temp.u('cb', 10), 'mass', 'output',
+    '{"value_kind_id": "number", "storage_id": "float", "quantity_kind_id": "mass", "unit": "g", "minimum_float": 0, "maximum_float": "Infinity",
+      "nullable": true}');
+  SELECT pg_temp.variable(pg_temp.u('b1', 35), pg_temp.u('cb', 10), 'tissue_mass', 'local',
+    '{"value_kind_id": "number", "storage_id": "float", "quantity_kind_id": "mass", "unit": "mg", "minimum_float": 0, "maximum_float": "Infinity",
+      "nullable": true}');
+  SELECT pg_temp.variable(pg_temp.u('b1', 36), pg_temp.u('cb', 10), 'buffer_mass', 'local',
+    '{"value_kind_id": "number", "storage_id": "float", "quantity_kind_id": "mass", "unit": "mg", "minimum_float": 0, "maximum_float": "Infinity",
+      "default_float": 0}');
+  SELECT pg_temp.variable(pg_temp.u('b1', 40), pg_temp.u('cb', 10), 'moisture', 'local',
+    '{"value_kind_id": "number", "storage_id": "float", "quantity_kind_id": "ratio", "unit": "%", "minimum_float": 0, "maximum_float": 100,
+      "nullable": true}');
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'the protocol declares its output and its locals');
+SELECT lives_ok($$
+  UPDATE procedure_template_steps SET for_each_variable_namespace_id = '30000000-0000-7000-8000-000000000001', for_each_variable_id = pg_temp.u('b1', 31)
+    WHERE id IN (pg_temp.u('b3', 1), pg_temp.u('b3', 2), pg_temp.u('b3', 3), pg_temp.u('b3', 4));
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'a step names its samples by a collection variable of its template');
+SELECT is((SELECT (for_each_variable_value_kind_id, for_each_variable_storage_id)::text FROM procedure_template_steps WHERE id = pg_temp.u('b3', 1)),
+  '(asset_collection,asset_collection)', 'a step iterating a variable keys it as a collection');
+SELECT lives_ok($$
+  SELECT pg_temp.call_binding(pg_temp.u('b4', 1), pg_temp.u('b3', 1), pg_temp.u('cb', 1), pg_temp.u('b1', 1), pg_temp.u('b1', 31));
+  SELECT pg_temp.call_binding(pg_temp.u('b4', 3), pg_temp.u('b3', 2), pg_temp.u('cb', 3), pg_temp.u('b1', 21), pg_temp.u('b1', 31));
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'the asset input of a callee binds to the collection its step iterates');
+SELECT lives_ok($$
+  SELECT pg_temp.call_binding(pg_temp.u('b4', 2), pg_temp.u('b3', 1), pg_temp.u('cb', 1), pg_temp.u('b1', 2), pg_temp.u('b1', 34));
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'an output of a callee in mg binds to one output of the caller in g');
+SELECT lives_ok($$
+  SELECT pg_temp.call_binding(pg_temp.u('b4', 11), pg_temp.u('b3', 1), pg_temp.u('cb', 2), pg_temp.u('b1', 11), pg_temp.u('b1', 31));
+  SELECT pg_temp.call_binding(pg_temp.u('b4', 12), pg_temp.u('b3', 1), pg_temp.u('cb', 2), pg_temp.u('b1', 12), pg_temp.u('b1', 34));
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'the second alternative binds the same parent variables as the first');
+SELECT lives_ok($$
+  SELECT pg_temp.call_binding(pg_temp.u('b4', 4), pg_temp.u('b3', 2), pg_temp.u('cb', 3), pg_temp.u('b1', 22), pg_temp.u('b1', 40));
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'an output of a callee binds to a local the rules of the caller read');
+SELECT lives_ok($$
+  SELECT pg_temp.rule(pg_temp.u('b2', 1), pg_temp.u('cb', 10), 'tissue_mass < buffer_mass', ARRAY['tissue_mass', 'buffer_mass']);
+  INSERT INTO procedure_template_rule_number_pairs (namespace_id, id, organization_namespace_id, organization_id, rule_namespace_id, rule_id,
+      left_name, right_name)
+    VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('b5', 1), '30000000-0000-7000-8000-000000000001',
+      '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', pg_temp.u('b2', 1), 'buffer_mass', 'tissue_mass');
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'a rule reads each local once by name and lists the pair of numbers it compares');
+SELECT lives_ok($$
+  SELECT pg_temp.rule(pg_temp.u('b2', 2), pg_temp.u('cb', 10), 'iteration > 3', ARRAY['iteration']);
+  SELECT pg_temp.rule(pg_temp.u('b2', 3), pg_temp.u('cb', 10), 'moisture > 10', ARRAY['moisture']);
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'a rule reads the built-in iteration, and another a local a callee writes');
+SELECT lives_ok($$
+  UPDATE procedure_template_step_alternatives SET rule_namespace_id = '30000000-0000-7000-8000-000000000001', rule_id = pg_temp.u('b2', 1)
+    WHERE step_id = pg_temp.u('b3', 1) AND position = 0;
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'the first alternative carries a rule of its template and the last none');
+SELECT lives_ok($$
+  UPDATE procedure_template_steps SET failure_rule_namespace_id = '30000000-0000-7000-8000-000000000001', failure_rule_id = pg_temp.u('b2', 2)
+    WHERE id = pg_temp.u('b3', 1);
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'a step over a collection carries a failure rule');
+SELECT lives_ok($$
+  UPDATE procedure_template_steps SET repeated = TRUE, decision_rule_namespace_id = '30000000-0000-7000-8000-000000000001',
+      decision_rule_id = pg_temp.u('b2', 3)
+    WHERE id = pg_temp.u('b3', 2);
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'a repeated step carries its decision rule');
+SELECT is((SELECT rule_id FROM procedure_template_step_alternatives WHERE step_id = pg_temp.u('b3', 3)), NULL,
+  'a plain call has one alternative and no rule');
+
+-- What the protocol does for the samples of a step on a pause, a failure and a resume.
+CREATE FUNCTION pg_temp.statement(statement UUID, covered_step UUID, step_case TEXT, action TEXT, instruction_text TEXT, statement_step UUID)
+RETURNS VOID LANGUAGE sql AS $$
+  INSERT INTO public.procedure_template_statements (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id,
+      procedure_template_id, step_namespace_id, step_id, case_id, action_id, instruction, statement_step_namespace_id, statement_step_id)
+    VALUES ('30000000-0000-7000-8000-000000000001', statement, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10), CASE WHEN covered_step IS NOT NULL THEN '30000000-0000-7000-8000-000000000001'::uuid END,
+      covered_step, step_case, action, instruction_text, CASE WHEN statement_step IS NOT NULL THEN '30000000-0000-7000-8000-000000000001'::uuid END,
+      statement_step);
+$$;
+SELECT lives_ok($$
+  SELECT pg_temp.statement(pg_temp.u('b6', 1), NULL, 'pause', 'nothing', NULL, NULL);
+  SELECT pg_temp.statement(pg_temp.u('b6', 2), NULL, 'failure', 'instruction', 'Discard the sample.', NULL);
+  SELECT pg_temp.statement(pg_temp.u('b6', 3), NULL, 'resume', 'nothing', NULL, NULL);
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'the template states one statement for each case, doing nothing or instructing');
+SELECT lives_ok($$
+  SELECT pg_temp.statement(pg_temp.u('b6', 4), pg_temp.u('b3', 1), 'pause', 'step', NULL, pg_temp.u('b3', 3));
+  SELECT pg_temp.statement(pg_temp.u('b6', 5), pg_temp.u('b3', 1), 'resume', 'step', NULL, pg_temp.u('b3', 4));
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'a step overrides the pause and the resume of its template by steps of the template over the same collection, outside the edges');
+SELECT lives_ok($$
+  SELECT pg_temp.statement(pg_temp.u('b6', 6), pg_temp.u('b3', 2), 'pause', 'lost', NULL, NULL);
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'a pause statement declares the samples lost');
+SELECT is((SELECT count(*) FROM procedure_template_step_edges WHERE successor_step_id IN (pg_temp.u('b3', 3), pg_temp.u('b3', 4))
+    OR predecessor_step_id IN (pg_temp.u('b3', 3), pg_temp.u('b3', 4))), 0::BIGINT, 'the statement steps have no edge');
+
+-- A derived variable instructing an input, and a constraint over a variable and a fixed value.
+SELECT lives_ok($$
+  SELECT pg_temp.variable(pg_temp.u('b1', 37), pg_temp.u('cb', 10), 'amount', 'input',
+    '{"value_kind_id": "number", "storage_id": "float", "quantity_kind_id": "mass", "unit": "mg", "minimum_float": 0, "maximum_float": "Infinity"}');
+  SELECT pg_temp.variable(pg_temp.u('b1', 38), pg_temp.u('cb', 10), 'recipe_amount', 'local',
+    '{"value_kind_id": "number", "storage_id": "float", "quantity_kind_id": "mass", "unit": "mg", "minimum_float": 0, "maximum_float": "Infinity",
+      "nullable": true}');
+  INSERT INTO procedure_template_derived_variables (variable_namespace_id, variable_id, resource_namespace_id, resource_id, catalog_function_id,
+      instructs_variable_namespace_id, instructs_variable_id)
+    VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 38), '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10),
+      'example_derived', '30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 37));
+  INSERT INTO procedure_template_derived_arguments (namespace_id, id, derived_variable_namespace_id, derived_variable_id, position, resource_namespace_id,
+      resource_id, argument_variable_namespace_id, argument_variable_id)
+    VALUES ('30000000-0000-7000-8000-000000000001', gen_random_uuid(), '30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 38), 1, '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10),
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 35));
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'a nullable derived variable over a nullable argument instructs an input of its template of the kind of its result');
+SELECT lives_ok($$
+  INSERT INTO procedure_template_constraints (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id,
+      procedure_template_id, catalog_function_id)
+    VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('b9', 1), '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10), 'at_least');
+  INSERT INTO procedure_template_constraint_arguments (namespace_id, id, constraint_namespace_id, constraint_id, position, organization_namespace_id,
+      organization_id, procedure_template_namespace_id, procedure_template_id, variable_namespace_id, variable_id) VALUES
+    ('30000000-0000-7000-8000-000000000001', gen_random_uuid(), '30000000-0000-7000-8000-000000000001', pg_temp.u('b9', 1), 1, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10), '30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 35)),
+    ('30000000-0000-7000-8000-000000000001', gen_random_uuid(), '30000000-0000-7000-8000-000000000001', pg_temp.u('b9', 1), 2, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10), NULL, NULL);
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'a constraint takes a variable of its template at one position and a fixed value at the other');
+
+-- Origin requirements of measuring on allocating: a recent weight, no history of treatment, and a hidden group.
+SELECT lives_ok($$
+  SELECT pg_temp.requirement(pg_temp.u('b7', 1), pg_temp.u('cb', 21), pg_temp.u('b1', 62), pg_temp.u('cb', 20), pg_temp.u('b1', 52), 'required',
+    '{"maximum_age": 86400, "range_enforcement_id": "guideline"}');
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'an input requires an output of its kind of another template, at most a day old');
+SELECT lives_ok($$
+  SELECT pg_temp.requirement(pg_temp.u('b7', 2), pg_temp.u('cb', 21), pg_temp.u('b1', 61), pg_temp.u('cb', 20), pg_temp.u('b1', 53), 'forbidden',
+    '{"through_sources": true}');
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'an asset input forbids a history through its sources');
+SELECT lives_ok($$
+  SELECT pg_temp.requirement(pg_temp.u('b7', 3), pg_temp.u('cb', 21), pg_temp.u('b1', 61), pg_temp.u('cb', 20), pg_temp.u('b1', 53), 'hidden',
+    '{"through_sources": true, "hidden_variable_id": "b1000000-0000-7000-8000-000000000051"}');
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'a hidden requirement names the group of the allocating run as the value to hide, with no age');
+SELECT lives_ok($$
+  INSERT INTO procedure_template_origin_conditions (namespace_id, id, organization_namespace_id, organization_id, requirement_namespace_id,
+      requirement_id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id, required_template_id, catalog_function_id)
+    SELECT '30000000-0000-7000-8000-000000000001', condition_id, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('b7', 1), '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 21),
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 20), 'at_least'
+    FROM unnest(ARRAY[pg_temp.u('b8', 1), pg_temp.u('b8', 2)]) condition_id;
+  INSERT INTO procedure_template_origin_condition_arguments (namespace_id, id, condition_namespace_id, condition_id, position, organization_namespace_id,
+      organization_id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id, required_template_id,
+      origin_variable_namespace_id, origin_variable_id, requiring_variable_namespace_id, requiring_variable_id)
+    SELECT '30000000-0000-7000-8000-000000000001', gen_random_uuid(), '30000000-0000-7000-8000-000000000001', condition_id, argument_position, '30000000-0000-7000-8000-000000000001',
+      '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 21), '30000000-0000-7000-8000-000000000001',
+      pg_temp.u('cb', 20), CASE WHEN origin_variable IS NOT NULL THEN '30000000-0000-7000-8000-000000000001'::uuid END, origin_variable,
+      CASE WHEN requiring_variable IS NOT NULL THEN '30000000-0000-7000-8000-000000000001'::uuid END, requiring_variable
+    FROM (VALUES (pg_temp.u('b8', 1), 1, pg_temp.u('b1', 52), NULL::uuid), (pg_temp.u('b8', 1), 2, NULL, pg_temp.u('b1', 62)),
+      (pg_temp.u('b8', 2), 1, pg_temp.u('b1', 52), NULL), (pg_temp.u('b8', 2), 2, NULL, NULL)) argument (condition_id, argument_position,
+      origin_variable, requiring_variable);
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'a requirement narrows its origin by constraints whose arguments each name an origin variable, a requiring variable or a fixed value');
+
+SET ROLE authenticated;
+SELECT lives_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10)); SET CONSTRAINTS ALL IMMEDIATE$$,
+  'a template authored with variables, calls, rules, statements, a derived variable and a constraint publishes');
+SET CONSTRAINTS ALL DEFERRED;
+
+-- A caller of the published protocol binds its output onward, and one parent calls the allocating and the measuring templates.
+SELECT pg_temp.new_template(pg_temp.u('cb', 22), 'study');
+SELECT pg_temp.new_step(pg_temp.u('b3', 21), pg_temp.u('cb', 22), pg_temp.u('cb', 10), 'run the protocol', 0);
+SELECT pg_temp.new_step(pg_temp.u('b3', 22), pg_temp.u('cb', 22), pg_temp.u('cb', 20), 'allocate', 1);
+SELECT pg_temp.new_step(pg_temp.u('b3', 23), pg_temp.u('cb', 22), pg_temp.u('cb', 21), 'measure', 2);
+SELECT pg_temp.new_edge(pg_temp.u('b3', 22), pg_temp.u('b3', 23));
+RESET ROLE;
+SELECT lives_ok($$
+  SELECT pg_temp.variable(pg_temp.u('b1', 71), pg_temp.u('cb', 22), 'mass', 'output',
+    '{"value_kind_id": "number", "storage_id": "float", "quantity_kind_id": "mass", "unit": "g", "minimum_float": 0, "maximum_float": "Infinity",
+      "nullable": true}');
+  SELECT pg_temp.call_binding(pg_temp.u('b4', 21), pg_temp.u('b3', 21), pg_temp.u('cb', 10), pg_temp.u('b1', 34), pg_temp.u('b1', 71));
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'a published callee is called and the output its own callee writes crosses the call to the caller');
+SET ROLE authenticated;
+SELECT lives_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 22)); SET CONSTRAINTS ALL IMMEDIATE$$,
+  'one parent calling the allocating and the measuring templates publishes');
+SET CONSTRAINTS ALL DEFERRED;
+
+-- A second version of the protocol keeps the first as its first version.
+SELECT pg_temp.create_ownable(pg_temp.u('cb', 11));
+SELECT lives_ok($$
+  INSERT INTO procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name,
+      version, previous_version_namespace_id, previous_version_id, previous_version, first_version_namespace_id, first_version_id)
+    VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 11), '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
+      '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'procedure_templates', 'protocol', 2,
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10), 1, '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10));
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'a later version names the first version of its predecessor');
+SELECT is((SELECT (first_version_id = id) FROM procedure_templates WHERE id = pg_temp.u('cb', 10)), true, 'a first version names itself');
+RESET ROLE;
 SELECT * FROM finish();
 ROLLBACK;

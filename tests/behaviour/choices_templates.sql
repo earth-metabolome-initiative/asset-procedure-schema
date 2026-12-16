@@ -45,7 +45,8 @@ SELECT pg_temp.new_template(pg_temp.u('ca', 10), 'unbound alternative');
 SELECT pg_temp.new_slot(pg_temp.u('da', 10), pg_temp.u('ca', 10), 'samples', pg_temp.u('aa', 1), 'input', 1, 8);
 SELECT pg_temp.new_step(pg_temp.u('ea', 10), pg_temp.u('ca', 10), pg_temp.u('ca', 1), 'dry', 0);
 SELECT pg_temp.new_alternative(pg_temp.u('ea', 10), pg_temp.u('ca', 2), 1);
-UPDATE procedure_template_step_alternatives SET expression = 'true' WHERE step_id = pg_temp.u('ea', 10) AND position = 0;
+SELECT pg_temp.new_rule(pg_temp.u('6a', 10), pg_temp.u('ca', 10), 'true');
+SELECT pg_temp.alternative_rule(pg_temp.u('ea', 10), 0, pg_temp.u('6a', 10));
 UPDATE procedure_template_steps SET flow_slot_namespace_id = pg_temp.ns(pg_temp.u('da', 10)), flow_slot_id = pg_temp.u('da', 10) WHERE id = pg_temp.u('ea', 10);
 SELECT pg_temp.new_binding(pg_temp.u('ea', 10), pg_temp.u('da', 1), pg_temp.u('da', 10));
 SELECT throws_ok($statement$SELECT pg_temp.publish(pg_temp.u('ca', 10)); SET CONSTRAINTS ALL IMMEDIATE$statement$, '23514',
@@ -56,18 +57,19 @@ SELECT lives_ok($statement$SELECT pg_temp.new_binding(pg_temp.u('ea', 10), pg_te
   SELECT pg_temp.publish(pg_temp.u('ca', 10)); SET CONSTRAINTS ALL IMMEDIATE$statement$, 'an alternative step publishes once every alternative binds its slots');
 SET CONSTRAINTS ALL DEFERRED;
 
--- The last alternative is the one taken when no expression holds, so it has none.
+-- The last alternative is the one taken when no rule holds, so it has none.
 SELECT pg_temp.new_template(pg_temp.u('ca', 11), 'guarded fallback');
 SELECT pg_temp.new_slot(pg_temp.u('da', 11), pg_temp.u('ca', 11), 'samples', pg_temp.u('aa', 1), 'input', 1, 8);
 SELECT pg_temp.new_step(pg_temp.u('ea', 11), pg_temp.u('ca', 11), pg_temp.u('ca', 1), 'dry', 0);
 SELECT pg_temp.new_alternative(pg_temp.u('ea', 11), pg_temp.u('ca', 2), 1);
-UPDATE procedure_template_step_alternatives SET expression = 'true' WHERE step_id = pg_temp.u('ea', 11);
+SELECT pg_temp.new_rule(pg_temp.u('6a', 11), pg_temp.u('ca', 11), 'true');
+SELECT pg_temp.alternative_rule(pg_temp.u('ea', 11), 1, pg_temp.u('6a', 11));
 UPDATE procedure_template_steps SET flow_slot_namespace_id = pg_temp.ns(pg_temp.u('da', 11)), flow_slot_id = pg_temp.u('da', 11) WHERE id = pg_temp.u('ea', 11);
 SELECT pg_temp.new_binding(pg_temp.u('ea', 11), pg_temp.u('da', 1), pg_temp.u('da', 11));
 SELECT pg_temp.new_binding(pg_temp.u('ea', 11), pg_temp.u('da', 2), pg_temp.u('da', 11));
 SELECT throws_ok($statement$SELECT pg_temp.publish(pg_temp.u('ca', 11)); SET CONSTRAINTS ALL IMMEDIATE$statement$, '23514',
-  'procedure template ca000000-0000-7000-8000-000000000011 has a step whose last alternative carries an expression',
-  'the last alternative carries no expression');
+  'procedure template ca000000-0000-7000-8000-000000000011 has a step whose last alternative carries a rule',
+  'the last alternative carries no rule');
 SET CONSTRAINTS ALL DEFERRED;
 
 -- Alternatives and repetition decide per asset, so they flow the assets of a parent slot.
@@ -75,7 +77,8 @@ SELECT pg_temp.new_template(pg_temp.u('ca', 12), 'alternatives without flow');
 SELECT pg_temp.new_slot(pg_temp.u('da', 12), pg_temp.u('ca', 12), 'samples', pg_temp.u('aa', 1), 'input', 1, 8);
 SELECT pg_temp.new_step(pg_temp.u('ea', 12), pg_temp.u('ca', 12), pg_temp.u('ca', 1), 'dry', 0);
 SELECT pg_temp.new_alternative(pg_temp.u('ea', 12), pg_temp.u('ca', 2), 1);
-UPDATE procedure_template_step_alternatives SET expression = 'true' WHERE step_id = pg_temp.u('ea', 12) AND position = 0;
+SELECT pg_temp.new_rule(pg_temp.u('6a', 12), pg_temp.u('ca', 12), 'true');
+SELECT pg_temp.alternative_rule(pg_temp.u('ea', 12), 0, pg_temp.u('6a', 12));
 SELECT pg_temp.new_binding(pg_temp.u('ea', 12), pg_temp.u('da', 1), pg_temp.u('da', 12));
 SELECT pg_temp.new_binding(pg_temp.u('ea', 12), pg_temp.u('da', 2), pg_temp.u('da', 12));
 SELECT throws_ok($statement$SELECT pg_temp.publish(pg_temp.u('ca', 12)); SET CONSTRAINTS ALL IMMEDIATE$statement$, '23514',
@@ -92,8 +95,9 @@ SELECT throws_ok($statement$SELECT pg_temp.publish(pg_temp.u('ca', 13)); SET CON
   'a repeated step needs a flow slot');
 SET CONSTRAINTS ALL DEFERRED;
 
-SELECT throws_ok($statement$UPDATE procedure_template_steps SET decision_expression = 'moisture > 10' WHERE id = pg_temp.u('ea', 12); SET CONSTRAINTS ALL IMMEDIATE$statement$,
-  '23514', NULL, 'only a repeated step carries a decision expression');
+SELECT pg_temp.new_rule(pg_temp.u('6a', 13), pg_temp.u('ca', 12), 'moisture > 10');
+SELECT throws_ok($statement$SELECT pg_temp.decision_rule(pg_temp.u('ea', 12), pg_temp.u('6a', 13)); SET CONSTRAINTS ALL IMMEDIATE$statement$,
+  '23514', NULL, 'only a repeated step carries a decision rule');
 SET CONSTRAINTS ALL DEFERRED;
 
 -- A repeated drying step deciding on its own iteration, then weighing.
@@ -102,12 +106,14 @@ SELECT pg_temp.new_slot(pg_temp.u('da', 14), pg_temp.u('ca', 14), 'samples', pg_
 SELECT pg_temp.new_step(pg_temp.u('ea', 14), pg_temp.u('ca', 14), pg_temp.u('ca', 1), 'dry', 0);
 SELECT pg_temp.new_step(pg_temp.u('ea', 15), pg_temp.u('ca', 14), pg_temp.u('ca', 3), 'weigh', 1);
 SELECT pg_temp.new_edge(pg_temp.u('ea', 14), pg_temp.u('ea', 15));
-UPDATE procedure_template_steps SET repeated = TRUE, decision_expression = 'moisture > 10',
-    flow_slot_namespace_id = pg_temp.ns(pg_temp.u('da', 14)), flow_slot_id = pg_temp.u('da', 14) WHERE id = pg_temp.u('ea', 14);
+SELECT pg_temp.new_rule(pg_temp.u('6a', 14), pg_temp.u('ca', 14), 'moisture > 10');
+UPDATE procedure_template_steps SET repeated = TRUE, flow_slot_namespace_id = pg_temp.ns(pg_temp.u('da', 14)), flow_slot_id = pg_temp.u('da', 14)
+  WHERE id = pg_temp.u('ea', 14);
+SELECT pg_temp.decision_rule(pg_temp.u('ea', 14), pg_temp.u('6a', 14));
 SELECT pg_temp.new_binding(pg_temp.u('ea', 14), pg_temp.u('da', 1), pg_temp.u('da', 14));
 SELECT pg_temp.new_binding(pg_temp.u('ea', 15), pg_temp.u('da', 3), pg_temp.u('da', 14));
 SELECT lives_ok($statement$SELECT pg_temp.publish(pg_temp.u('ca', 14)); SET CONSTRAINTS ALL IMMEDIATE$statement$,
-  'a repeated step with a decision expression publishes');
+  'a repeated step with a decision rule publishes');
 SET CONSTRAINTS ALL DEFERRED;
 
 -- The sample stack: each iteration of the loop produces one sample of the parent's growing slot.

@@ -1,6 +1,6 @@
 //! The containment rules of container models.
 
-use aps_organizations::*;
+use aps_grantees::*;
 use aps_physical_asset_models::*;
 use aps_resources::*;
 use diesel_builders::{BuildableTable, BuilderResult, GetModel, Insert, TableBuilder};

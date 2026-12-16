@@ -11,17 +11,17 @@ members = [
   "crates/procedure-like",
   "crates/aps-connetto",
   "aps/aps-account_events",
-  "aps/aps-organizations",
+  "aps/aps-users",
   "aps/aps-sample_models",
   "aps/aps-app_blocks",
   "aps/aps-assets",
-  "aps/aps-procedure_templates",
   "aps/aps-resources",
   "aps/aps-audit_events",
   "aps/aps-ball_mill_machine_models",
-  "aps/aps-camera_models",
-  "aps/aps-centrifuge_models",
   "aps/aps-commercial_products",
+  "aps/aps-value_declarations",
+  "aps/aps-centrifuge_models",
+  "aps/aps-commercial_freezer_models",
   "aps/aps-connetto_courier_notices",
   "aps/aps-connetto_epoch",
   "aps/aps-connetto_file_chunks",
@@ -36,22 +36,18 @@ members = [
   "aps/aps-connetto_writers",
   "aps/aps-connetto_sync_events",
   "aps/aps-physical_asset_models",
-  "aps/aps-procedures",
   "aps/aps-decision_kinds",
   "aps/aps-device_certificate_numbers",
-  "aps/aps-fractioning_procedure_templates",
+  "aps/aps-weighing_device_models",
   "aps/aps-freeze_drying_procedure_templates",
-  "aps/aps-freezing_procedure_templates",
-  "aps/aps-origin_presences",
+  "aps/aps-geolocation_methods",
+  "aps/aps-grantees",
+  "aps/aps-photograph_procedure_templates",
   "aps/aps-platform_audit_events",
   "aps/aps-platform_user_blocks",
   "aps/aps-revoked_device_certificates",
-  "aps/aps-statement_actions",
-  "aps/aps-step_cases",
   "aps/aps-stop_kinds",
   "aps/aps-user_blocks",
-  "aps/aps-variable_directions",
-  "aps/aps-weighing_procedure_templates",
   "aps/aps-public-connetto_change_op",
   "aps/aps-public-connetto_chunk_state",
   "aps/aps-public-connetto_settle_outcome",
@@ -85,17 +81,17 @@ aps-test-utils = { path = "crates/aps-test-utils" }
 procedure-template-visitor = { path = "crates/procedure-template-visitor" }
 procedure-like = { path = "crates/procedure-like" }
 aps-account_events = { version = "=0.1.0", path = "aps/aps-account_events" }
-aps-organizations = { version = "=0.1.0", path = "aps/aps-organizations" }
+aps-users = { version = "=0.1.0", path = "aps/aps-users" }
 aps-sample_models = { version = "=0.1.0", path = "aps/aps-sample_models" }
 aps-app_blocks = { version = "=0.1.0", path = "aps/aps-app_blocks" }
 aps-assets = { version = "=0.1.0", path = "aps/aps-assets" }
-aps-procedure_templates = { version = "=0.1.0", path = "aps/aps-procedure_templates" }
 aps-resources = { version = "=0.1.0", path = "aps/aps-resources" }
 aps-audit_events = { version = "=0.1.0", path = "aps/aps-audit_events" }
 aps-ball_mill_machine_models = { version = "=0.1.0", path = "aps/aps-ball_mill_machine_models" }
-aps-camera_models = { version = "=0.1.0", path = "aps/aps-camera_models" }
-aps-centrifuge_models = { version = "=0.1.0", path = "aps/aps-centrifuge_models" }
 aps-commercial_products = { version = "=0.1.0", path = "aps/aps-commercial_products" }
+aps-value_declarations = { version = "=0.1.0", path = "aps/aps-value_declarations" }
+aps-centrifuge_models = { version = "=0.1.0", path = "aps/aps-centrifuge_models" }
+aps-commercial_freezer_models = { version = "=0.1.0", path = "aps/aps-commercial_freezer_models" }
 aps-connetto_courier_notices = { version = "=0.1.0", path = "aps/aps-connetto_courier_notices" }
 aps-connetto_epoch = { version = "=0.1.0", path = "aps/aps-connetto_epoch" }
 aps-connetto_file_chunks = { version = "=0.1.0", path = "aps/aps-connetto_file_chunks" }
@@ -110,22 +106,18 @@ aps-connetto_policy_changes = { version = "=0.1.0", path = "aps/aps-connetto_pol
 aps-connetto_writers = { version = "=0.1.0", path = "aps/aps-connetto_writers" }
 aps-connetto_sync_events = { version = "=0.1.0", path = "aps/aps-connetto_sync_events" }
 aps-physical_asset_models = { version = "=0.1.0", path = "aps/aps-physical_asset_models" }
-aps-procedures = { version = "=0.1.0", path = "aps/aps-procedures" }
 aps-decision_kinds = { version = "=0.1.0", path = "aps/aps-decision_kinds" }
 aps-device_certificate_numbers = { version = "=0.1.0", path = "aps/aps-device_certificate_numbers" }
-aps-fractioning_procedure_templates = { version = "=0.1.0", path = "aps/aps-fractioning_procedure_templates" }
+aps-weighing_device_models = { version = "=0.1.0", path = "aps/aps-weighing_device_models" }
 aps-freeze_drying_procedure_templates = { version = "=0.1.0", path = "aps/aps-freeze_drying_procedure_templates" }
-aps-freezing_procedure_templates = { version = "=0.1.0", path = "aps/aps-freezing_procedure_templates" }
-aps-origin_presences = { version = "=0.1.0", path = "aps/aps-origin_presences" }
+aps-geolocation_methods = { version = "=0.1.0", path = "aps/aps-geolocation_methods" }
+aps-grantees = { version = "=0.1.0", path = "aps/aps-grantees" }
+aps-photograph_procedure_templates = { version = "=0.1.0", path = "aps/aps-photograph_procedure_templates" }
 aps-platform_audit_events = { version = "=0.1.0", path = "aps/aps-platform_audit_events" }
 aps-platform_user_blocks = { version = "=0.1.0", path = "aps/aps-platform_user_blocks" }
 aps-revoked_device_certificates = { version = "=0.1.0", path = "aps/aps-revoked_device_certificates" }
-aps-statement_actions = { version = "=0.1.0", path = "aps/aps-statement_actions" }
-aps-step_cases = { version = "=0.1.0", path = "aps/aps-step_cases" }
 aps-stop_kinds = { version = "=0.1.0", path = "aps/aps-stop_kinds" }
 aps-user_blocks = { version = "=0.1.0", path = "aps/aps-user_blocks" }
-aps-variable_directions = { version = "=0.1.0", path = "aps/aps-variable_directions" }
-aps-weighing_procedure_templates = { version = "=0.1.0", path = "aps/aps-weighing_procedure_templates" }
 aps-public-connetto_change_op = { version = "=0.1.0", path = "aps/aps-public-connetto_change_op", features = [
   "sqlite",
 ] }

@@ -20,6 +20,7 @@ CREATE FUNCTION pg_temp.ns(row_id UUID) RETURNS UUID LANGUAGE sql STABLE SECURIT
     UNION ALL SELECT slot.namespace_id FROM public.procedure_template_slots slot WHERE slot.id = row_id
     UNION ALL SELECT step.namespace_id FROM public.procedure_template_steps step WHERE step.id = row_id
     UNION ALL SELECT parameter.namespace_id FROM public.procedure_template_parameters parameter WHERE parameter.id = row_id
+    UNION ALL SELECT rule.namespace_id FROM public.procedure_template_rules rule WHERE rule.id = row_id
     UNION ALL SELECT binding.namespace_id FROM public.procedure_assets binding WHERE binding.id = row_id
   ) found
 $$;
@@ -96,9 +97,9 @@ CREATE FUNCTION pg_temp.new_template(template UUID, template_name TEXT, template
 RETURNS VOID LANGUAGE sql AS $$
   SELECT pg_temp.create_ownable(template);
   INSERT INTO public.procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id,
-      table_name_id, name)
+      table_name_id, name, first_version_namespace_id, first_version_id)
     VALUES ((SELECT authz.caller_namespace()), template, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
-      '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', template_table, template_name);
+      '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', template_table, template_name, (SELECT authz.caller_namespace()), template);
 $$;
 CREATE FUNCTION pg_temp.new_slot(slot UUID, template UUID, slot_name TEXT, model UUID, role TEXT, minimum INTEGER, maximum INTEGER)
 RETURNS VOID LANGUAGE sql AS $$
@@ -108,6 +109,22 @@ RETURNS VOID LANGUAGE sql AS $$
     VALUES ((SELECT authz.caller_namespace()), slot, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
       pg_temp.ns(template), template, slot_name, pg_temp.ns(model), model, pg_temp.organization_ns(model), pg_temp.organization(model),
       role, minimum, maximum);
+$$;
+-- A rule of `template`, written as the owner since no client role writes the rule tables.
+CREATE FUNCTION pg_temp.new_rule(rule UUID, template UUID, rule_expression TEXT) RETURNS VOID LANGUAGE sql SECURITY DEFINER AS $$
+  INSERT INTO public.procedure_template_rules (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id,
+      procedure_template_id, expression)
+    VALUES (pg_temp.ns(template), rule, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
+      pg_temp.ns(template), template, rule_expression);
+$$;
+-- Guards the alternative at `alternative_position` of `step` by `rule`, written as the owner since no client role writes a rule key.
+CREATE FUNCTION pg_temp.alternative_rule(step UUID, alternative_position INTEGER, rule UUID) RETURNS VOID LANGUAGE sql SECURITY DEFINER AS $$
+  UPDATE public.procedure_template_step_alternatives SET rule_namespace_id = pg_temp.ns(rule), rule_id = rule
+    WHERE step_id = step AND position = alternative_position;
+$$;
+-- Decides the repetition of `step` by `rule`, written as the owner since no client role writes a rule key.
+CREATE FUNCTION pg_temp.decision_rule(step UUID, rule UUID) RETURNS VOID LANGUAGE sql SECURITY DEFINER AS $$
+  UPDATE public.procedure_template_steps SET decision_rule_namespace_id = pg_temp.ns(rule), decision_rule_id = rule WHERE id = step;
 $$;
 CREATE FUNCTION pg_temp.new_alternative(step UUID, child UUID, alternative_position INTEGER) RETURNS VOID LANGUAGE sql AS $$
   INSERT INTO public.procedure_template_step_alternatives (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id,
@@ -232,6 +249,7 @@ GRANT EXECUTE ON FUNCTION pg_temp.ns(UUID), pg_temp.organization_ns(UUID), pg_te
   pg_temp.new_model(UUID, TEXT, UUID, public.table_kind), pg_temp.new_drawing(UUID, TEXT, TEXT), pg_temp.new_asset(UUID, TEXT, UUID, public.table_kind),
   pg_temp.file_id(UUID), pg_temp.attach_file(UUID),
   pg_temp.new_template(UUID, TEXT, public.table_kind), pg_temp.new_slot(UUID, UUID, TEXT, UUID, TEXT, INTEGER, INTEGER),
+  pg_temp.new_rule(UUID, UUID, TEXT), pg_temp.alternative_rule(UUID, INTEGER, UUID), pg_temp.decision_rule(UUID, UUID),
   pg_temp.new_alternative(UUID, UUID, INTEGER), pg_temp.new_step(UUID, UUID, UUID, TEXT, INTEGER),
   pg_temp.new_edge(UUID, UUID), pg_temp.new_binding(UUID, UUID, UUID),
   pg_temp.new_procedure(UUID, UUID, TEXT, UUID, UUID, BIGINT, public.table_kind), pg_temp.bind_model(UUID, UUID, UUID, UUID, UUID, UUID),

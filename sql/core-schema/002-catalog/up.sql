@@ -122,6 +122,7 @@ CREATE TYPE public.table_kind AS ENUM (
     'procedure_template_step_edges',
     'procedure_template_step_parameters',
     'procedure_template_steps',
+    'procedure_template_variables',
     'procedure_templates',
     'procedures',
     'retrieval_procedure_templates',

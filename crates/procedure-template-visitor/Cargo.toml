@@ -4,10 +4,9 @@ version = "0.1.0"
 edition.workspace = true
 
 [dependencies]
+aps-value_declarations.workspace = true
 aps-assets.workspace = true
-aps-organizations.workspace = true
-aps-procedure_templates.workspace = true
-aps-procedures.workspace = true
+aps-grantees.workspace = true
 aps-resources.workspace = true
 aps-traits.workspace = true
 diesel.workspace = true
@@ -19,6 +18,7 @@ thiserror = "2.0"
 validation-errors.workspace = true
 
 [dev-dependencies]
+aps-physical_asset_models.workspace = true
 aps-test-utils.workspace = true
 
 [lints]

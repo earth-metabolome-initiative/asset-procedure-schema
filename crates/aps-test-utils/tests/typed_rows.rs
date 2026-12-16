@@ -3,12 +3,8 @@
 
 use aps::{
     AssetColumns, ProcedureColumns, TypedRows,
-    aps_assets::AssetKey,
-    aps_procedure_templates::{
-        ProcedureTemplateKey, ProcedureTemplateSlotKey, ProcedureTemplateStepKey,
-    },
-    aps_procedures::ProcedureKey,
-    aps_resources::AssetModelKey,
+    aps_assets::{AssetKey, ProcedureKey, ProcedureTemplateStepKey},
+    aps_resources::{AssetModelKey, ProcedureTemplateKey, ProcedureTemplateSlotKey},
     asset_models, containers, procedures, resources, storage_procedures,
 };
 use aps_test_utils::{Replica, Tenant};

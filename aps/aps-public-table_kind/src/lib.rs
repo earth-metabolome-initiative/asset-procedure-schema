@@ -252,6 +252,8 @@ pub enum TableKind {
     ProcedureTemplateStepParameters,
     #[serde(rename = "procedure_template_steps")]
     ProcedureTemplateSteps,
+    #[serde(rename = "procedure_template_variables")]
+    ProcedureTemplateVariables,
     #[serde(rename = "procedure_templates")]
     ProcedureTemplates,
     #[serde(rename = "procedures")]
@@ -428,6 +430,7 @@ impl ::diesel::serialize::ToSql<self::sql_types::TableKind, ::diesel::pg::Pg> fo
             Self::ProcedureTemplateStepEdges => b"procedure_template_step_edges",
             Self::ProcedureTemplateStepParameters => b"procedure_template_step_parameters",
             Self::ProcedureTemplateSteps => b"procedure_template_steps",
+            Self::ProcedureTemplateVariables => b"procedure_template_variables",
             Self::ProcedureTemplates => b"procedure_templates",
             Self::Procedures => b"procedures",
             Self::RetrievalProcedureTemplates => b"retrieval_procedure_templates",
@@ -588,6 +591,7 @@ impl ::diesel::deserialize::FromSql<self::sql_types::TableKind, ::diesel::pg::Pg
             b"procedure_template_step_edges" => Ok(Self::ProcedureTemplateStepEdges),
             b"procedure_template_step_parameters" => Ok(Self::ProcedureTemplateStepParameters),
             b"procedure_template_steps" => Ok(Self::ProcedureTemplateSteps),
+            b"procedure_template_variables" => Ok(Self::ProcedureTemplateVariables),
             b"procedure_templates" => Ok(Self::ProcedureTemplates),
             b"procedures" => Ok(Self::Procedures),
             b"retrieval_procedure_templates" => Ok(Self::RetrievalProcedureTemplates),
@@ -752,6 +756,7 @@ impl ::diesel::serialize::ToSql<self::sql_types::TableKind, ::diesel::sqlite::Sq
             Self::ProcedureTemplateStepEdges => "procedure_template_step_edges",
             Self::ProcedureTemplateStepParameters => "procedure_template_step_parameters",
             Self::ProcedureTemplateSteps => "procedure_template_steps",
+            Self::ProcedureTemplateVariables => "procedure_template_variables",
             Self::ProcedureTemplates => "procedure_templates",
             Self::Procedures => "procedures",
             Self::RetrievalProcedureTemplates => "retrieval_procedure_templates",
@@ -912,6 +917,7 @@ impl ::diesel::deserialize::FromSql<self::sql_types::TableKind, ::diesel::sqlite
             "procedure_template_step_edges" => Ok(Self::ProcedureTemplateStepEdges),
             "procedure_template_step_parameters" => Ok(Self::ProcedureTemplateStepParameters),
             "procedure_template_steps" => Ok(Self::ProcedureTemplateSteps),
+            "procedure_template_variables" => Ok(Self::ProcedureTemplateVariables),
             "procedure_templates" => Ok(Self::ProcedureTemplates),
             "procedures" => Ok(Self::Procedures),
             "retrieval_procedure_templates" => Ok(Self::RetrievalProcedureTemplates),
