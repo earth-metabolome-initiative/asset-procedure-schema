@@ -235,14 +235,23 @@ CREATE FUNCTION pg_temp.record_number(procedure UUID, parameter UUID, recorded D
 $$;
 -- Records the outcome of a flowing asset, named by its parent binding, at an iteration of a step.
 CREATE FUNCTION pg_temp.decide(parent UUID, step UUID, flowing UUID, iteration BIGINT, outcome TEXT, run UUID, reason TEXT DEFAULT NULL,
-    proposed TEXT DEFAULT NULL, override TEXT DEFAULT NULL) RETURNS VOID LANGUAGE sql AS $$
-  INSERT INTO public.procedure_asset_outcomes (parent_procedure_namespace_id, parent_procedure_id, step_namespace_id, step_id,
-      parent_template_namespace_id, parent_template_id, flowing_binding_namespace_id, flowing_binding_id, iteration, organization_namespace_id,
-      organization_id, outcome_id, run_namespace_id, run_id, proposed_outcome_id, override_reason, note, decided_by_id, decided_at)
-    SELECT parent_run.namespace_id, parent_run.id, pg_temp.ns(step), step, parent_run.procedure_template_namespace_id,
-      parent_run.procedure_template_id, pg_temp.ns(flowing), flowing, decide.iteration, parent_run.organization_namespace_id,
-      parent_run.organization_id, outcome, pg_temp.ns(run), run, proposed, override, reason, authz.caller_id(), now()
-    FROM public.procedures parent_run WHERE parent_run.id = parent;
+    proposed TEXT DEFAULT NULL, override TEXT DEFAULT NULL) RETURNS VOID LANGUAGE plpgsql AS $$
+DECLARE
+  decision public.procedure_decisions;
+BEGIN
+  INSERT INTO public.procedure_decisions (namespace_id, id, parent_procedure_namespace_id, parent_procedure_id, step_namespace_id, step_id,
+      parent_template_namespace_id, parent_template_id, for_each_asset_namespace_id, for_each_asset_id, iteration, organization_namespace_id,
+      organization_id, decision_kind_id, attempt, override_reason, decided_by_id, decided_at)
+    SELECT parent_run.namespace_id, gen_random_uuid(), parent_run.namespace_id, parent_run.id, pg_temp.ns(step), step,
+      parent_run.procedure_template_namespace_id, parent_run.procedure_template_id, binding.asset_namespace_id, binding.asset_id,
+      decide.iteration, parent_run.organization_namespace_id, parent_run.organization_id, 'loop', 1, override, authz.caller_id(), now()
+    FROM public.procedures parent_run
+    JOIN public.procedure_assets binding ON binding.id = flowing
+    WHERE parent_run.id = parent
+    RETURNING * INTO decision;
+  INSERT INTO public.procedure_loop_decisions (namespace_id, id, organization_namespace_id, organization_id, outcome_id, proposed_outcome_id, note)
+    VALUES (decision.namespace_id, decision.id, decision.organization_namespace_id, decision.organization_id, outcome, proposed, reason);
+END;
 $$;
 GRANT EXECUTE ON FUNCTION pg_temp.ns(UUID), pg_temp.organization_ns(UUID), pg_temp.organization(UUID), pg_temp.create_ownable(UUID),
   pg_temp.add_member(UUID, UUID),

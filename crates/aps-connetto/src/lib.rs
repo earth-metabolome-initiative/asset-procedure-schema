@@ -2,15 +2,15 @@
 //! serializable descriptor that builds the same typed Diesel query natively
 //! and in the browser.
 
-use aps_assets::{
-    Asset, AssetKey, Procedure, ProcedureAsset, ProcedureAssetKey, ProcedureKey,
-    ProcedureParameterValue, asset_model_ancestors, assets, procedure_assets,
-    procedure_parameter_values, procedures,
+use aps_assets::{Asset, AssetKey, assets};
+use aps_procedure_assets::{
+    ProcedureAsset, ProcedureAssetKey, asset_model_ancestors, procedure_assets,
 };
-use aps_resources::{
-    AssetModelKey, ProcedureTemplate, ProcedureTemplateKey, ResourceKey, procedure_templates,
+use aps_procedure_templates::{
+    Procedure, ProcedureKey, ProcedureParameterValue, ProcedureTemplate, ProcedureTemplateKey,
+    ProcedureTemplateParameterKey, procedure_parameter_values, procedure_templates, procedures,
 };
-use aps_value_declarations::ProcedureTemplateParameterKey;
+use aps_resources::{AssetModelKey, ResourceKey};
 use connetto_client::{KeyedSpec, LiveQuery, LiveSpec, Watchable};
 use connetto_core::traits::{MaybeSend, Transport};
 use diesel::prelude::*;

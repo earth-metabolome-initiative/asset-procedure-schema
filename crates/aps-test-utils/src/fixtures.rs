@@ -6,10 +6,9 @@ use std::fmt::Debug;
 use aps_authz_membership_state::MembershipState;
 use aps_authz_resource_kind::ResourceKind;
 use aps_authz_role::Role;
-use aps_grantees::*;
-use aps_physical_asset_models::*;
-use aps_resources::{SetAssetModelOrganizationId, SetAssetModelOrganizationNamespaceId, *};
-use aps_users::*;
+use aps_organizations::*;
+use aps_procedure_templates::*;
+use aps_resources::*;
 use diesel::{
     Connection, Insertable, RunQueryDsl, query_builder::InsertStatement,
     query_dsl::methods::ExecuteDsl,

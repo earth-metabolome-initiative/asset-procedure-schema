@@ -861,7 +861,8 @@ CREATE TABLE procedure_template_constraints (
         REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     -- Function the runs meet.
     catalog_function_id TEXT NOT NULL REFERENCES catalog_functions (id),
-    UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id)
+    UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, catalog_function_id, organization_namespace_id, organization_id)
 );
 -- Supports lookups by `procedure_template_id` and the cascade from `procedure_templates`.
 CREATE INDEX ON procedure_template_constraints (procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id);
@@ -1055,7 +1056,8 @@ CREATE TABLE procedure_template_origin_conditions (
             required_template_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     -- Function the origin run meets.
     catalog_function_id TEXT NOT NULL REFERENCES catalog_functions (id),
-    UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id, required_template_id, organization_namespace_id, organization_id)
+    UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id, required_template_id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, catalog_function_id, organization_namespace_id, organization_id)
 );
 -- Supports lookups by `requirement_id` and the cascade from `procedure_template_origin_requirements`.
 CREATE INDEX ON procedure_template_origin_conditions (requirement_namespace_id, requirement_id);

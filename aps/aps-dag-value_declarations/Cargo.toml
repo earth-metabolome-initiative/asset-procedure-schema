@@ -6,15 +6,9 @@ description = "Re-exports the crates of the value_declarations table and of the 
 
 [dependencies]
 aps-sample_models.workspace = true
-aps-assets.workspace = true
-aps-ball_mill_machine_models.workspace = true
-aps-value_declarations.workspace = true
-aps-centrifuge_models.workspace = true
-aps-physical_asset_models.workspace = true
-aps-weighing_device_models.workspace = true
-aps-freeze_drying_procedure_templates.workspace = true
-aps-geolocation_methods.workspace = true
-aps-photograph_procedure_templates.workspace = true
+aps-procedure_templates.workspace = true
+aps-procedure_assets.workspace = true
+aps-digital_asset_models.workspace = true
 
 [lints]
 workspace = true

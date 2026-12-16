@@ -728,7 +728,10 @@ CREATE TABLE value_declarations (
     UNIQUE (namespace_id, id, table_name_id),
     UNIQUE (namespace_id, id, value_kind_id, storage_id),
     UNIQUE (namespace_id, id, resource_namespace_id, resource_id),
-    UNIQUE (namespace_id, id, value_kind_id, storage_id, resource_namespace_id, resource_id)
+    UNIQUE (namespace_id, id, value_kind_id, storage_id, resource_namespace_id, resource_id),
+    UNIQUE (namespace_id, id, role_id),
+    UNIQUE (namespace_id, id, maximum_length),
+    UNIQUE (namespace_id, id, clock_checked)
 );
 -- Supports lookups by `resource_id` and the foreign key check from `resources`.
 CREATE INDEX ON value_declarations (resource_namespace_id, resource_id);
@@ -845,6 +848,7 @@ CREATE TABLE catalog_function_parameters (
     -- Whether the argument must be on a ratio scale.
     ratio_scale BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (catalog_function_id, position),
+    UNIQUE (namespace_id, id, catalog_function_id, position),
     FOREIGN KEY (catalog_function_id, unit_position) REFERENCES catalog_function_parameters (catalog_function_id, position)
 );
 -- Supports the foreign key check from `unit_rules`.

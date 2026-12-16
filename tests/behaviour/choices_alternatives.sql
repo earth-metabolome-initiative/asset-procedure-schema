@@ -17,18 +17,29 @@ CREATE FUNCTION pg_temp.flow(run UUID, slot UUID, number INTEGER) RETURNS VOID L
 $$;
 -- Records that `run` took the parent's binding of sample `number` choosing its own template, with the
 -- alternative template the expressions `proposed` and the `override` reason.
-CREATE FUNCTION pg_temp.choose(run UUID, number INTEGER, proposed UUID, override TEXT DEFAULT NULL) RETURNS VOID LANGUAGE sql AS $$
-  INSERT INTO public.procedure_asset_choices (run_namespace_id, run_id, parent_procedure_namespace_id, parent_procedure_id,
-      step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, chosen_template_namespace_id, chosen_template_id,
-      flowing_binding_namespace_id, flowing_binding_id, organization_namespace_id, organization_id,
-      proposed_template_namespace_id, proposed_template_id, override_reason)
-    SELECT run_row.namespace_id, run_row.id, run_row.parent_procedure_namespace_id, run_row.parent_procedure_id,
-      run_row.step_namespace_id, run_row.step_id, run_row.parent_template_namespace_id, run_row.parent_template_id,
-      run_row.procedure_template_namespace_id, run_row.procedure_template_id, flowing.namespace_id, flowing.id,
-      run_row.organization_namespace_id, run_row.organization_id, pg_temp.ns(proposed), proposed, override
-    FROM public.procedures run_row
-    JOIN public.procedure_assets flowing ON (flowing.procedure_namespace_id, flowing.procedure_id) = (run_row.parent_procedure_namespace_id, run_row.parent_procedure_id)
-    WHERE run_row.id = run AND flowing.asset_id = pg_temp.u('ba', number);
+CREATE FUNCTION pg_temp.choose(run UUID, number INTEGER, proposed UUID, override TEXT DEFAULT NULL) RETURNS VOID LANGUAGE plpgsql AS $$
+DECLARE
+  decision public.procedure_decisions;
+  choosing_run public.procedures;
+BEGIN
+  SELECT * INTO choosing_run FROM public.procedures WHERE id = run;
+  INSERT INTO public.procedure_decisions (namespace_id, id, parent_procedure_namespace_id, parent_procedure_id,
+      step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, for_each_asset_namespace_id, for_each_asset_id,
+      organization_namespace_id, organization_id, decision_kind_id, attempt, iteration, override_reason, decided_by_id, decided_at)
+    SELECT choosing_run.namespace_id, gen_random_uuid(), choosing_run.parent_procedure_namespace_id, choosing_run.parent_procedure_id,
+      choosing_run.step_namespace_id, choosing_run.step_id, choosing_run.parent_template_namespace_id, choosing_run.parent_template_id,
+      flowing.asset_namespace_id, flowing.asset_id, choosing_run.organization_namespace_id, choosing_run.organization_id,
+      'branch', 1, choosing_run.iteration, override, authz.caller_id(), now()
+    FROM public.procedure_assets flowing
+    WHERE (flowing.procedure_namespace_id, flowing.procedure_id) = (choosing_run.parent_procedure_namespace_id, choosing_run.parent_procedure_id)
+      AND flowing.asset_id = pg_temp.u('ba', number)
+    RETURNING * INTO decision;
+  INSERT INTO public.procedure_branch_decisions (namespace_id, id, organization_namespace_id, organization_id, step_namespace_id, step_id,
+      parent_template_namespace_id, parent_template_id, chosen_template_namespace_id, chosen_template_id, proposed_template_namespace_id, proposed_template_id)
+    VALUES (decision.namespace_id, decision.id, decision.organization_namespace_id, decision.organization_id, decision.step_namespace_id, decision.step_id,
+      decision.parent_template_namespace_id, decision.parent_template_id, choosing_run.procedure_template_namespace_id, choosing_run.procedure_template_id,
+      pg_temp.ns(proposed), proposed);
+END;
 $$;
 GRANT EXECUTE ON FUNCTION pg_temp.u(TEXT, INTEGER), pg_temp.publish(UUID), pg_temp.flow(UUID, UUID, INTEGER),
   pg_temp.choose(UUID, INTEGER, UUID, TEXT)
@@ -87,11 +98,11 @@ SELECT lives_ok($$SELECT pg_temp.new_procedure(pg_temp.u('f3', 1), pg_temp.u('ca
   SELECT pg_temp.flow(pg_temp.u('f3', 1), pg_temp.u('da', 2), 1); SELECT pg_temp.choose(pg_temp.u('f3', 1), 1, pg_temp.u('ca', 2)); SET CONSTRAINTS ALL IMMEDIATE$$,
   'a run takes the alternative the expressions proposed for its sample');
 SET CONSTRAINTS ALL DEFERRED;
-SELECT is((SELECT (proposed_template_id, chosen_template_id, override_reason) FROM procedure_asset_choices WHERE run_id = pg_temp.u('f3', 1)),
+SELECT is((SELECT (proposed_template_id, chosen_template_id, override_reason) FROM procedure_branch_decisions JOIN procedure_decisions USING (namespace_id, id) WHERE for_each_asset_id = pg_temp.u('ba', 1)),
   (pg_temp.u('ca', 2), pg_temp.u('ca', 2), NULL::text), 'the choice keeps the proposal and the alternative taken');
 SELECT throws_ok($$SELECT pg_temp.new_procedure(pg_temp.u('f3', 2), pg_temp.u('ca', 3), 'in_progress', pg_temp.u('f1', 1), pg_temp.u('ea', 2));
   SELECT pg_temp.flow(pg_temp.u('f3', 2), pg_temp.u('da', 3), 2); SELECT pg_temp.choose(pg_temp.u('f3', 2), 2, pg_temp.u('ca', 2))$$,
-  '23514', 'new row for relation "procedure_asset_choices" violates check constraint "procedure_asset_choices_check1"', 'taking another alternative than the proposed one needs a reason');
+  '23514', 'taking another alternative needs a reason', 'taking another alternative than the proposed one needs a reason');
 SELECT lives_ok($$SELECT pg_temp.new_procedure(pg_temp.u('f3', 2), pg_temp.u('ca', 3), 'in_progress', pg_temp.u('f1', 1), pg_temp.u('ea', 2));
   SELECT pg_temp.flow(pg_temp.u('f3', 2), pg_temp.u('da', 3), 2);
   SELECT pg_temp.choose(pg_temp.u('f3', 2), 2, pg_temp.u('ca', 2), 'the fine mill is broken'); SET CONSTRAINTS ALL IMMEDIATE$$,
@@ -103,7 +114,7 @@ SELECT throws_ok($$SELECT pg_temp.new_procedure(pg_temp.u('f3', 3), pg_temp.u('c
 SET CONSTRAINTS ALL DEFERRED;
 SELECT throws_ok($$SELECT pg_temp.new_procedure(pg_temp.u('f3', 3), pg_temp.u('ca', 3), 'in_progress', pg_temp.u('f1', 1), pg_temp.u('ea', 2));
   SELECT pg_temp.flow(pg_temp.u('f3', 3), pg_temp.u('da', 3), 3); SELECT pg_temp.choose(pg_temp.u('f3', 3), 1, pg_temp.u('ca', 3))$$,
-  '23514', 'procedure f3000000-0000-7000-8000-000000000003 does not take binding ab000000-0000-7000-8000-000000000001 through step ea000000-0000-7000-8000-000000000002', 'a choice names a sample its run takes');
+  '23505', NULL, 'a sample has one branch decision per step and iteration');
 SELECT throws_ok($$SELECT pg_temp.choose(pg_temp.u('f2', 3), 3, pg_temp.u('ca', 1))$$,
   '23514', 'step ea000000-0000-7000-8000-000000000001 has a single alternative, so its runs choose none', 'a step with one alternative records no choice');
 SELECT lives_ok($$SELECT pg_temp.new_procedure(pg_temp.u('f3', 3), pg_temp.u('ca', 3), 'planned', pg_temp.u('f1', 1), pg_temp.u('ea', 2));
@@ -112,7 +123,7 @@ SELECT lives_ok($$SELECT pg_temp.new_procedure(pg_temp.u('f3', 3), pg_temp.u('ca
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'a skipped run of an alternative step takes its sample without a choice');
 SET CONSTRAINTS ALL DEFERRED;
-SELECT throws_ok($$UPDATE procedure_asset_choices SET override_reason = 'later' WHERE run_id = pg_temp.u('f3', 1)$$,
+SELECT throws_ok($$UPDATE procedure_decisions SET override_reason = 'later' WHERE for_each_asset_id = pg_temp.u('ba', 1)$$,
   '42501', NULL, 'a recorded choice does not change');
 RESET ROLE;
 SELECT * FROM finish();

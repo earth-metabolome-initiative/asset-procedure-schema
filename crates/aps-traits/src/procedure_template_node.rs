@@ -1,7 +1,7 @@
 //! The slots and steps a procedure template declares.
 
-use aps_assets::*;
-use aps_resources::{GetAssetModelOrganizationId, GetAssetModelOrganizationNamespaceId, *};
+use aps_procedure_templates::*;
+use aps_resources::*;
 use diesel::{
     Connection, QueryDsl, RunQueryDsl,
     dsl::{Eq, Find, Update},
@@ -40,7 +40,7 @@ pub trait ProcedureTemplateNode: GetModel<procedure_templates::table> {
     /// # Example
     ///
     /// ```rust
-    /// use aps_assets::*;
+    /// use aps_procedure_templates::*;
     /// use aps_resources::*;
     /// use aps_test_utils::{Replica, Tenant};
     /// use aps_traits::{ProcedureTemplateNode, SlotRole};
@@ -107,7 +107,7 @@ pub trait ProcedureTemplateNode: GetModel<procedure_templates::table> {
     /// # Example
     ///
     /// ```rust
-    /// use aps_assets::*;
+    /// use aps_procedure_templates::*;
     /// use aps_resources::*;
     /// use aps_test_utils::{Replica, Tenant};
     /// use aps_traits::{ProcedureTemplateNode, SlotRole};

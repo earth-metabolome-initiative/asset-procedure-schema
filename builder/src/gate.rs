@@ -187,6 +187,10 @@ const SHARED: &[(&str, &str)] = &[
         "A run may execute an alternative of a step of a shared template",
     ),
     (
+        "procedure_template_origin_requirements",
+        "A run checks the origin requirements of a shared template",
+    ),
+    (
         "procedure_template_parameters",
         "A value or a step parameter may name a parameter of a shared template",
     ),

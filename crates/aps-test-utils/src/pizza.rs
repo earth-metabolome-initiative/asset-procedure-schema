@@ -3,12 +3,12 @@
 
 use std::fmt::Debug;
 
-use aps_assets::{
-    procedure_template_slot_bindings, procedure_template_step_alternatives,
-    procedure_template_step_edges, procedure_template_steps,
+use aps_procedure_assets::procedure_template_slot_bindings;
+use aps_procedure_templates::{
+    procedure_template_slots, procedure_template_step_alternatives, procedure_template_step_edges,
+    procedure_template_steps, procedure_templates,
 };
-use aps_physical_asset_models::physical_asset_models;
-use aps_resources::{procedure_template_slots, procedure_templates, resources};
+use aps_resources::{physical_asset_models, resources};
 use aps_traits::{
     IntoValidationError, ProcedureTemplateNode, ProcedureTemplateStepNode, Publish, SlotRole,
 };

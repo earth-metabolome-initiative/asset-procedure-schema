@@ -1,12 +1,16 @@
 //! Builder executable that validates the APS schema and generates the `aps/`
 //! crates.
-use std::{path::Path, process::Command};
+use std::{
+    collections::{HashMap, HashSet},
+    path::Path,
+    process::Command,
+};
 
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
 use sql_traits::{
     prelude::{IdentifierCase, ParserDB, TargetName},
-    traits::{DatabaseLike, TableLike},
+    traits::{DatabaseLike, ForeignKeyLike, TableLike},
 };
 use sqlparser::ast::CreateTable;
 use synql::prelude::*;
@@ -93,34 +97,78 @@ fn generate_shape(
 }
 
 /// Pairs of tables that no foreign key relates but a query joins, each
-/// allowed in one query beside its first table. `aps-connetto` joins `assets`
-/// to `asset_model_ancestors` to list the assets a slot's model accepts.
+/// allowed in one query. `aps-connetto` joins `assets` to
+/// `asset_model_ancestors` to list the assets a slot's model accepts.
 const JOINED_WITHOUT_FOREIGN_KEY: &[(&str, &str)] = &[("assets", "asset_model_ancestors")];
 
-/// Callback allowing each pair of [`JOINED_WITHOUT_FOREIGN_KEY`] whose first
-/// table is `first_table` in one query.
+/// Whether the crate of `from` depends on the crate of `to`, directly or
+/// through other crates, as the foreign keys of their tables make it.
+fn crate_reaches(
+    from: &CreateTable,
+    to: &CreateTable,
+    db: &ParserDB,
+    workspace: &Workspace,
+) -> Result<bool, synql::Error> {
+    let mut dependencies: HashMap<String, HashSet<String>> = HashMap::new();
+    for host in db.tables() {
+        let host_crate = host.crate_ident(workspace).to_string();
+        for foreign_key in host.foreign_keys(db)? {
+            let referenced_crate =
+                foreign_key.referenced_table(db)?.crate_ident(workspace).to_string();
+            if referenced_crate != host_crate {
+                dependencies.entry(host_crate.clone()).or_default().insert(referenced_crate);
+            }
+        }
+    }
+    let target = to.crate_ident(workspace).to_string();
+    let mut visited = HashSet::new();
+    let mut pending = vec![from.crate_ident(workspace).to_string()];
+    while let Some(current) = pending.pop() {
+        if current == target {
+            return Ok(true);
+        }
+        if visited.insert(current.clone()) {
+            pending.extend(dependencies.get(&current).into_iter().flatten().cloned());
+        }
+    }
+    Ok(false)
+}
+
+/// Callback allowing each pair of [`JOINED_WITHOUT_FOREIGN_KEY`] holding
+/// `host_table` in one query, emitted in the crate depending on the crate of
+/// the other table of the pair, which alone may name both.
 ///
 /// # Panics
 ///
-/// Panics if the second table of a pair is not found in the database.
+/// Panics if a table of a pair is not found in the database.
 fn generate_join_allowances(
-    first_table: &CreateTable,
+    host_table: &CreateTable,
     db: &ParserDB,
     workspace: &Workspace,
 ) -> Result<Option<TokenStream>, synql::Error> {
-    let first_ident = first_table.table_snake_ident();
-    let allowances = JOINED_WITHOUT_FOREIGN_KEY
-        .iter()
-        .filter(|(first, _)| *first == first_table.table_name())
-        .map(|(_, second)| {
-            let second_table = table(db, second)?;
-            let second_crate_ident = second_table.crate_ident(workspace);
-            let second_ident = second_table.table_snake_ident();
-            Ok(quote! {
-                ::diesel::allow_tables_to_appear_in_same_query!(#first_ident, #second_crate_ident::#second_ident);
-            })
-        })
-        .collect::<Result<Vec<_>, synql::Error>>()?;
+    let host_ident = host_table.table_snake_ident();
+    let mut allowances = Vec::new();
+    for &(first, second) in JOINED_WITHOUT_FOREIGN_KEY {
+        let other_name = match host_table.table_name() {
+            name if name == first => second,
+            name if name == second => first,
+            _ => continue,
+        };
+        let other_table = table(db, other_name)?;
+        let hosts_pair = if host_table.crate_ident(workspace) == other_table.crate_ident(workspace)
+        {
+            host_table.table_name() == first
+        } else {
+            crate_reaches(host_table, other_table, db, workspace)?
+        };
+        if hosts_pair {
+            let other_crate_ident = other_table.crate_ident(workspace);
+            let other_ident = other_table.table_snake_ident();
+            allowances.push(quote! {
+                ::diesel::allow_tables_to_appear_in_same_query!(#host_ident, #other_crate_ident::#other_ident);
+            });
+        }
+    }
     Ok((!allowances.is_empty()).then(|| quote! { #(#allowances)* }))
 }
 

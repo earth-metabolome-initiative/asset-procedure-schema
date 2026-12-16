@@ -23,7 +23,7 @@ $$;
 GRANT EXECUTE ON FUNCTION pg_temp.u(TEXT, INTEGER), pg_temp.publish(UUID), pg_temp.close(UUID, TEXT, TEXT), pg_temp.flow(UUID, UUID, INTEGER)
   TO authenticated, bot_installation, delegated;
 SET ROLE authenticated;
-SELECT plan(44);
+SELECT plan(45);
 
 SELECT pg_temp.new_model(pg_temp.u('aa', 1), 'sample', NULL);
 SELECT pg_temp.new_asset(pg_temp.u('ba', n), 'sample ' || n, pg_temp.u('aa', 1)) FROM generate_series(1, 8) n;
@@ -79,6 +79,10 @@ SELECT pg_temp.new_procedure(pg_temp.u('fa', 20), pg_temp.u('ca', 20), 'in_progr
 UPDATE procedures SET started_at = now() - interval '1 day' WHERE id = pg_temp.u('fa', 20);
 SELECT pg_temp.bind(pg_temp.u('9a', n), pg_temp.u('fa', 20), pg_temp.u('da', 20), pg_temp.u('ba', n)) FROM generate_series(1, 8) n;
 SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+
+SELECT throws_ok($statement$SELECT pg_temp.decide(pg_temp.u('fa', 20), pg_temp.u('ea', 1), pg_temp.u('9a', 1), 1, 'done', NULL)$statement$,
+  '23514', NULL, 'a loop decision needs a completed run');
 SET CONSTRAINTS ALL DEFERRED;
 
 -- S0, not reached: weighing sample 1 before drying closed for it.
@@ -304,8 +308,8 @@ SELECT lives_ok($statement$SELECT pg_temp.close(pg_temp.u('fa', 51), 'completed'
   SELECT pg_temp.decide(pg_temp.u('fa', 20), pg_temp.u('ea', 6), pg_temp.u('9a', 5), 1, 'failed', pg_temp.u('fa', 51), 'spilled'); SET CONSTRAINTS ALL IMMEDIATE$statement$,
   'D10d: the performer goes on with fewer where the designer allows it');
 SET CONSTRAINTS ALL DEFERRED;
-SELECT is((SELECT array_agg(binding.asset_id ORDER BY binding.asset_id) FROM procedure_asset_outcomes outcome
-    JOIN procedure_assets binding ON (binding.namespace_id, binding.id) = (outcome.flowing_binding_namespace_id, outcome.flowing_binding_id)
+SELECT is((SELECT array_agg(decision.for_each_asset_id ORDER BY decision.for_each_asset_id) FROM procedure_decisions decision
+    JOIN procedure_loop_decisions outcome USING (namespace_id, id)
     WHERE outcome.outcome_id = 'failed'), ARRAY[pg_temp.u('ba', 2), pg_temp.u('ba', 5), pg_temp.u('ba', 6), pg_temp.u('ba', 8)],
   'each failed sample keeps its record and the step that failed it');
 

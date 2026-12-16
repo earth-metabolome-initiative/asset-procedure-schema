@@ -85,7 +85,7 @@ SELECT pg_temp.new_procedure('f0000000-0000-7000-8000-000000000004', 'c0000000-0
 SET ROLE delegated;
 SET LOCAL app.bot_list = 'resources:read,resources:insert,procedures:read,procedures:insert,procedures:update,procedure_templates:read,procedure_template_step_alternatives:read,table_names:read,app_installations:read';
 SELECT throws_ok($$UPDATE procedures SET status_id = 'in_progress', started_at = now(), performed_by_id = authz.user_id() WHERE id = 'f0000000-0000-7000-8000-000000000002'$$, '42501', NULL, 'delegated update requires status catalog read scope');
-SET LOCAL app.bot_list = 'resources:read,resources:insert,procedures:read,procedures:insert,procedures:update,procedure_templates:read,procedure_template_step_alternatives:read,procedure_statuses:read,table_names:read,app_installations:read';
+SET LOCAL app.bot_list = 'resources:read,resources:insert,procedures:read,procedures:insert,procedures:update,procedure_templates:read,procedure_template_step_alternatives:read,procedure_statuses:read,table_names:read,app_installations:read,asset_collection_elements:read';
 SELECT lives_ok($$UPDATE procedures SET status_id = 'in_progress', started_at = now(), performed_by_id = authz.user_id() WHERE id = 'f0000000-0000-7000-8000-000000000002'$$, 'delegated caller starts as the consenting user');
 SELECT is((SELECT performed_by_id FROM procedures WHERE id = 'f0000000-0000-7000-8000-000000000002'), :'founder'::uuid, 'delegated performer is the consenting user');
 SELECT throws_ok($$UPDATE procedures SET performed_by_id = '10000000-0000-7000-8000-000000000002' WHERE id = 'f0000000-0000-7000-8000-000000000002'$$, '23514', NULL, 'delegated caller cannot spoof a user performer');
