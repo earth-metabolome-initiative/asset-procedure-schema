@@ -33216,6 +33216,62 @@ pub mod value_declarations_model {
                     "(retrieved_from_declaration_namespace_id IS NULL) = (retrieved_from_declaration_id IS NULL)",
                 ));
             }
+            if let (
+                Some(value_kind_id),
+                Some(minimum_float),
+                Some(maximum_float),
+                Some(quantity_kind_id),
+                Some(unit),
+                Some(tolerance_percentage),
+                Some(default_float),
+            ) = (
+                <Self as diesel_builders::MayGetColumn<
+                    value_declarations::value_kind_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    value_declarations::minimum_float,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    value_declarations::maximum_float,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    value_declarations::quantity_kind_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    value_declarations::unit,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    value_declarations::tolerance_percentage,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    value_declarations::default_float,
+                >>::may_get_column_ref(self),
+            )
+                && !((((value_kind_id.as_str() == "number")
+                    && (*minimum_float).is_some()) && (*maximum_float).is_some())
+                    || (((((((value_kind_id.as_str() != "number")
+                        && (*minimum_float).is_none()) && (*maximum_float).is_none())
+                        && quantity_kind_id.as_deref().is_none())
+                        && unit.as_deref().is_none())
+                        && (*tolerance_percentage).is_none())
+                        && (*default_float).is_none()))
+            {
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::value_declarations::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[
+                            crate::value_declarations::value_kind_id::NAME,
+                            crate::value_declarations::minimum_float::NAME,
+                            crate::value_declarations::maximum_float::NAME,
+                            crate::value_declarations::quantity_kind_id::NAME,
+                            crate::value_declarations::unit::NAME,
+                            crate::value_declarations::tolerance_percentage::NAME,
+                            crate::value_declarations::default_float::NAME,
+                        ],
+                        "(value_kind_id = 'number' AND minimum_float IS NOT NULL AND maximum_float IS NOT NULL) OR (value_kind_id <> 'number' AND minimum_float IS NULL AND maximum_float IS NULL AND quantity_kind_id IS NULL AND unit IS NULL AND tolerance_percentage IS NULL AND default_float IS NULL)",
+                    ),
+                );
+            }
             Ok(())
         }
     }

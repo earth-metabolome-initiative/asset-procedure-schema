@@ -648,7 +648,7 @@ CREATE TABLE value_declarations (
     value_kind_id TEXT NOT NULL,
     -- Storage of `value_kind_id`.
     storage_id public.value_storage NOT NULL,
-    FOREIGN KEY (value_kind_id, storage_id) REFERENCES value_kinds (id, storage_id),
+    CONSTRAINT value_declarations_kind_storage_fkey FOREIGN KEY (value_kind_id, storage_id) REFERENCES value_kinds (id, storage_id),
     -- Whether the value may be absent.
     nullable BOOLEAN NOT NULL DEFAULT FALSE,
     -- Kind of quantity a number measures.
@@ -725,6 +725,10 @@ CREATE TABLE value_declarations (
     maximum_count INTEGER,
     -- Whether a collection with fewer assets than `minimum_count` fails its step.
     shortfall_fails BOOLEAN,
+    CONSTRAINT value_declarations_number_columns CHECK (
+        (value_kind_id = 'number' AND minimum_float IS NOT NULL AND maximum_float IS NOT NULL)
+        OR (value_kind_id <> 'number' AND minimum_float IS NULL AND maximum_float IS NULL
+            AND quantity_kind_id IS NULL AND unit IS NULL AND tolerance_percentage IS NULL AND default_float IS NULL)),
     UNIQUE (namespace_id, id, table_name_id),
     UNIQUE (namespace_id, id, value_kind_id, storage_id),
     UNIQUE (namespace_id, id, resource_namespace_id, resource_id),

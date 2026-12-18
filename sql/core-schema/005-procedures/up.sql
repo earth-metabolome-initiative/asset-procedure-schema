@@ -65,7 +65,7 @@ CREATE TABLE public.values (
     -- `bound_asset_model_id` where `bound_asset_id` is present.
     bound_asset_model_copy_id UUID GENERATED ALWAYS AS (CASE WHEN bound_asset_id IS NOT NULL THEN bound_asset_model_id END) STORED,
     CHECK ((bound_asset_id IS NULL) = (bound_asset_model_copy_namespace_id IS NULL) AND (bound_asset_id IS NULL) = (bound_asset_model_copy_id IS NULL)),
-    FOREIGN KEY (bound_asset_namespace_id, bound_asset_id, bound_asset_model_copy_namespace_id, bound_asset_model_copy_id)
+    CONSTRAINT values_asset_fkey FOREIGN KEY (bound_asset_namespace_id, bound_asset_id, bound_asset_model_copy_namespace_id, bound_asset_model_copy_id)
         REFERENCES assets (namespace_id, id, model_namespace_id, model_id) DEFERRABLE INITIALLY DEFERRED,
     -- Role of the declaration, copied from it.
     role_id TEXT,

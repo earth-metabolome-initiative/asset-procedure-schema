@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(70);
+SELECT plan(90);
 
 SELECT set_eq($$SELECT id, storage_id::text FROM value_kinds$$,
   $$VALUES ('number', 'float'), ('integer', 'integer'), ('boolean', 'boolean'), ('text', 'text'), ('choice', 'text'), ('molecular_formula', 'text'),
@@ -505,5 +505,150 @@ SELECT lives_ok($$
   'a later version names the first version of its predecessor');
 SELECT is((SELECT (first_version_id = id) FROM procedure_templates WHERE id = pg_temp.u('cb', 10)), true, 'a first version names itself');
 RESET ROLE;
+
+SAVEPOINT kind_storage;
+SELECT throws_ok($$SELECT pg_temp.property(pg_temp.u('e1', 1), 'a1000000-0000-7000-8000-000000000001', 'wrong storage',
+    '{"value_kind_id":"uuid","storage_id":"text"}')$$, '23503',
+  'insert or update on table "value_declarations" violates foreign key constraint "value_declarations_kind_storage_fkey"',
+  'T1 refuses a kind paired with another storage');
+ROLLBACK TO kind_storage;
+
+CREATE FUNCTION pg_temp.store_property(value_id UUID, declaration UUID, payload JSONB) RETURNS VOID LANGUAGE sql AS $$
+  INSERT INTO public.values (namespace_id, id, organization_namespace_id, organization_id, resource_namespace_id, resource_id, table_name_id,
+      declaration_namespace_id, declaration_id, declaration_resource_namespace_id, declaration_resource_id, value_kind_id, storage_id,
+      maximum_length, text_value, uuid_value, point_value, bound_asset_model_namespace_id, bound_asset_model_id, bound_asset_namespace_id, bound_asset_id)
+    SELECT declared.namespace_id, value_id, declared.organization_namespace_id, declared.organization_id, declared.resource_namespace_id,
+      declared.resource_id, 'model_property_values', declared.namespace_id, declared.id, declared.resource_namespace_id, declared.resource_id,
+      declared.value_kind_id, declared.storage_id, declared.maximum_length, payload ->> 'text', (payload ->> 'uuid')::uuid,
+      ST_GeogFromText(payload ->> 'point'), (payload ->> 'model_namespace')::uuid, (payload ->> 'model')::uuid,
+      (payload ->> 'asset_namespace')::uuid, (payload ->> 'asset')::uuid
+    FROM value_declarations declared WHERE declared.id = declaration;
+  INSERT INTO model_property_values (namespace_id, id, organization_namespace_id, organization_id, asset_model_namespace_id, asset_model_id,
+      declaration_namespace_id, declaration_id, declaration_model_namespace_id, declaration_model_id)
+    SELECT namespace_id, value_id, organization_namespace_id, organization_id, resource_namespace_id, resource_id,
+      namespace_id, id, resource_namespace_id, resource_id FROM value_declarations WHERE id = declaration;
+$$;
+
+SELECT lives_ok($$
+  INSERT INTO value_kinds (id, storage_id) VALUES ('external_code', 'text');
+  SELECT pg_temp.property(pg_temp.u('e1', 2), 'a1000000-0000-7000-8000-000000000001', 'external code',
+    '{"value_kind_id":"external_code","storage_id":"text","maximum_length":64}');
+  SELECT pg_temp.store_property(pg_temp.u('e2', 2), pg_temp.u('e1', 2), '{"text":"ABC-123"}');
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'T2 adds a text kind without adding a payload column');
+SELECT is((SELECT text_value FROM public.values WHERE id = pg_temp.u('e2', 2)), 'ABC-123',
+  'T2 reads the later kind through text storage');
+SELECT lives_ok($$SELECT pg_temp.store_property(pg_temp.u('e2', 4), 'a2000000-0000-7000-8000-000000000011',
+    '{"uuid":"ffffffff-ffff-4fff-8fff-ffffffffffff"}'); SET CONSTRAINTS ALL IMMEDIATE$$,
+  'T4 and T6 store an external identifier without a database reference');
+SELECT is((SELECT uuid_value FROM public.values WHERE id = pg_temp.u('e2', 4)), 'ffffffff-ffff-4fff-8fff-ffffffffffff'::uuid,
+  'T4 and T6 retain the UUID payload');
+SELECT lives_ok($$SELECT pg_temp.store_property(pg_temp.u('e2', 5), 'a2000000-0000-7000-8000-000000000010',
+    '{"point":"SRID=4326;POINT(9 45)"}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'T5 stores a point');
+SELECT is((SELECT ST_AsText(point_value::geometry) FROM public.values WHERE id = pg_temp.u('e2', 5)), 'POINT(9 45)',
+  'T5 reads the stored point');
+SELECT lives_ok($$SELECT pg_temp.store_property(pg_temp.u('e2', 401), 'a2000000-0000-7000-8000-000000000012',
+    '{"text":"{\"gradient\":[10,20]}"}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'T401 stores a JSON model property');
+SELECT is((SELECT text_value FROM public.values WHERE id = pg_temp.u('e2', 401)), '{"gradient":[10,20]}',
+  'T401 reads the JSON model property');
+
+SELECT pg_temp.property(pg_temp.u('e1', 4), 'a1000000-0000-7000-8000-000000000001', 'referenced asset',
+  '{"value_kind_id":"asset","storage_id":"asset","asset_model_namespace_id":"30000000-0000-7000-8000-000000000001",
+    "asset_model_id":"a1000000-0000-7000-8000-000000000001","role_id":"input","requires_asset":true}');
+SAVEPOINT asset_reference;
+SELECT throws_ok($$SELECT pg_temp.store_property(pg_temp.u('e2', 44), pg_temp.u('e1', 4),
+    '{"model_namespace":"30000000-0000-7000-8000-000000000001","model":"a1000000-0000-7000-8000-000000000001",
+      "asset_namespace":"30000000-0000-7000-8000-000000000001","asset":"ffffffff-ffff-4fff-8fff-ffffffffffff"}');
+    SET CONSTRAINTS ALL IMMEDIATE$$, '23503',
+  'insert or update on table "values" violates foreign key constraint "values_asset_fkey"',
+  'T4 refuses an asset identifier without a referenced asset');
+ROLLBACK TO asset_reference;
+
+SELECT lives_ok($$UPDATE value_declarations SET minimum_float = 1, maximum_float = 100
+    WHERE id = 'a4000000-0000-7000-8000-000000000001'; SET CONSTRAINTS ALL IMMEDIATE$$,
+  'T404 a number parameter holds a positive lower bound and an upper bound');
+SAVEPOINT parameter_bounds;
+SELECT throws_ok($$UPDATE value_declarations SET value_kind_id = 'text', storage_id = 'text', maximum_float = NULL
+    WHERE id = 'a4000000-0000-7000-8000-000000000001'$$, '23514',
+  'new row for relation "value_declarations" violates check constraint "value_declarations_number_columns"',
+  'T404 refuses a lower number bound on a text parameter');
+ROLLBACK TO parameter_bounds;
+SELECT throws_ok($$UPDATE value_declarations SET value_kind_id = 'text', storage_id = 'text', minimum_float = NULL
+    WHERE id = 'a4000000-0000-7000-8000-000000000001'$$, '23514',
+  'new row for relation "value_declarations" violates check constraint "value_declarations_number_columns"',
+  'T404 refuses an upper number bound on a text parameter');
+ROLLBACK TO parameter_bounds;
+SELECT throws_ok($$UPDATE catalog_function_parameters SET unit_rule_id = 'undeclared'
+    WHERE id = 'a4000000-0000-7000-8000-000000000001'$$, '23503',
+  'insert or update on table "catalog_function_parameters" violates foreign key constraint "catalog_function_parameters_unit_rule_id_fkey"',
+  'T607 refuses an undeclared unit rule');
+
+SET ROLE authenticated;
+SELECT pg_temp.new_template(pg_temp.u('ec', 90), 'JSON consumer');
+SELECT pg_temp.parameter(pg_temp.u('e7', 90), pg_temp.u('ec', 90));
+RESET ROLE;
+SELECT pg_temp.variable(pg_temp.u('e1', 90), pg_temp.u('ec', 90), 'settings', 'input',
+  '{"value_kind_id":"json","storage_id":"text","maximum_length":4096}');
+SELECT pg_temp.publish(pg_temp.u('ec', 90));
+SET ROLE authenticated;
+SELECT pg_temp.new_template(pg_temp.u('ec', number), 'stored ' || kind)
+  FROM (VALUES (5, 'point'), (6, 'uuid'), (401, 'json')) cases(number, kind);
+SELECT pg_temp.new_step(pg_temp.u('e3', number), pg_temp.u('ec', number), pg_temp.u('ec', 90), 'inspect', 0)
+  FROM unnest(ARRAY[5, 6, 401]) number;
+RESET ROLE;
+SELECT pg_temp.variable(pg_temp.u('e1', number), pg_temp.u('ec', number), 'stored', 'input',
+    jsonb_build_object('value_kind_id', kind, 'storage_id', storage))
+  FROM (VALUES (5, 'point', 'point'), (6, 'uuid', 'uuid'), (401, 'json', 'text')) cases(number, kind, storage);
+SELECT pg_temp.variable(pg_temp.u('e4', number), pg_temp.u('ec', number), 'readable', 'input',
+  '{"value_kind_id":"boolean","storage_id":"boolean","default_boolean":true}')
+  FROM unnest(ARRAY[5, 6, 401]) number;
+SELECT pg_temp.rule(pg_temp.u('e5', number), pg_temp.u('ec', number), 'stored IS NOT NULL', ARRAY['stored'])
+  FROM unnest(ARRAY[5, 6, 401]) number;
+UPDATE procedure_template_steps SET failure_rule_namespace_id = namespace_id, failure_rule_id = pg_temp.u('e5', 5)
+  WHERE id = pg_temp.u('e3', 5);
+UPDATE procedure_template_steps SET decision_rule_namespace_id = namespace_id, decision_rule_id = pg_temp.u('e5', 6),
+  repeated = true WHERE id = pg_temp.u('e3', 6);
+SELECT pg_temp.variable(pg_temp.u('e6', number), pg_temp.u('ec', number), 'samples', 'input',
+  '{"value_kind_id":"asset_collection","storage_id":"asset_collection","asset_model_namespace_id":"30000000-0000-7000-8000-000000000001",
+    "asset_model_id":"a1000000-0000-7000-8000-000000000001","role_id":"input","minimum_count":0,"maximum_count":10,"shortfall_fails":false}')
+  FROM unnest(ARRAY[6, 401]) number;
+UPDATE procedure_template_steps SET for_each_variable_namespace_id = namespace_id,
+  for_each_variable_id = CASE id WHEN pg_temp.u('e3', 6) THEN pg_temp.u('e6', 6) ELSE pg_temp.u('e6', 401) END
+  WHERE id IN (pg_temp.u('e3', 6), pg_temp.u('e3', 401));
+UPDATE procedure_template_step_alternatives SET rule_namespace_id = step_namespace_id, rule_id = pg_temp.u('e5', 401)
+  WHERE step_id = pg_temp.u('e3', 401);
+SET ROLE authenticated;
+SELECT pg_temp.new_alternative(pg_temp.u('e3', 401), pg_temp.u('cb', 1), 1);
+RESET ROLE;
+
+SELECT lives_ok($$
+  INSERT INTO public.values (namespace_id, id, organization_namespace_id, organization_id, resource_namespace_id, resource_id, table_name_id,
+      declaration_namespace_id, declaration_id, declaration_resource_namespace_id, declaration_resource_id, value_kind_id, storage_id,
+      maximum_length, text_value)
+    VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('e2', 402), '30000000-0000-7000-8000-000000000001',
+      '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', pg_temp.u('ec', 401),
+      'procedure_template_argument_values', '30000000-0000-7000-8000-000000000001', pg_temp.u('e1', 90),
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('ec', 90), 'json', 'text', 4096, '{"gradient":[10,20]}');
+  INSERT INTO procedure_template_argument_values (namespace_id, id, organization_namespace_id, organization_id, parent_template_namespace_id,
+      parent_template_id, step_namespace_id, step_id, child_template_namespace_id, child_template_id, child_variable_namespace_id, child_variable_id)
+    VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('e2', 402), '30000000-0000-7000-8000-000000000001',
+      '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', pg_temp.u('ec', 401),
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('e3', 401), '30000000-0000-7000-8000-000000000001', pg_temp.u('ec', 90),
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('e1', 90));
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'T401 stores a JSON fixed argument');
+SELECT is((SELECT stored.text_value FROM public.values stored JOIN procedure_template_argument_values argument
+    USING (namespace_id, id) WHERE argument.id = pg_temp.u('e2', 402)), '{"gradient":[10,20]}',
+  'T401 reads the JSON fixed argument');
+
+SAVEPOINT unreadable_rule;
+SELECT throws_ok(format('SELECT pg_temp.publish(%L)', pg_temp.u('ec', number)), '23514',
+    label || ' of step inspect of procedure template stored ' || kind || ' reads stored, whose kind no rule reads',
+    'T' || number || ' refuses a rule reading ' || kind || ' at publication')
+  FROM (VALUES (5, 'point', 'Failure rule'), (6, 'uuid', 'Decision rule'), (401, 'json', 'Condition of branch 0')) cases(number, kind, label);
+ROLLBACK TO unreadable_rule;
+UPDATE procedure_template_rule_reads SET name = 'readable' WHERE rule_id IN (pg_temp.u('e5', 5), pg_temp.u('e5', 6), pg_temp.u('e5', 401));
+UPDATE procedure_template_rules SET expression = 'readable' WHERE id IN (pg_temp.u('e5', 5), pg_temp.u('e5', 6), pg_temp.u('e5', 401));
+SELECT lives_ok($$SELECT pg_temp.publish(pg_temp.u('ec', number)) FROM unnest(ARRAY[5, 6, 401]) number; SET CONSTRAINTS ALL IMMEDIATE$$,
+  'T5 T6 T401 publish stored kinds when the rules read a boolean');
+
 SELECT * FROM finish();
 ROLLBACK;

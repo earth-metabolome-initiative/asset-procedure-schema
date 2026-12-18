@@ -31,6 +31,7 @@ aps-traits.workspace = true
 
 [dev-dependencies]
 aps = { path = "../../aps/aps" }
+aps-public-value_storage.workspace = true
 procedure-like.workspace = true
 rosetta-utc.workspace = true
 

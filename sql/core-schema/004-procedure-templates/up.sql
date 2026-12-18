@@ -1160,7 +1160,41 @@ CREATE FUNCTION require_publishable_procedure_template(template_namespace_id UUI
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     has_steps BOOLEAN := EXISTS (SELECT 1 FROM public.procedure_template_steps step WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id));
+    unreadable RECORD;
 BEGIN
+    WITH rule_uses AS (
+        SELECT step.namespace_id AS step_namespace_id, step.id AS step_id, step.failure_rule_namespace_id AS rule_namespace_id,
+            step.failure_rule_id AS rule_id, 'Failure rule' AS label
+        FROM public.procedure_template_steps step
+        WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
+            AND step.failure_rule_id IS NOT NULL
+        UNION ALL
+        SELECT step.namespace_id, step.id, step.decision_rule_namespace_id, step.decision_rule_id, 'Decision rule'
+        FROM public.procedure_template_steps step
+        WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
+            AND step.decision_rule_id IS NOT NULL
+        UNION ALL
+        SELECT alternative.step_namespace_id, alternative.step_id, alternative.rule_namespace_id, alternative.rule_id,
+            'Condition of branch ' || alternative.position::TEXT
+        FROM public.procedure_template_step_alternatives alternative
+        WHERE (alternative.parent_template_namespace_id, alternative.parent_template_id) = (template_namespace_id, template_id)
+            AND alternative.rule_id IS NOT NULL
+    )
+    SELECT rule_use.label, step.name AS step_name, template.name AS template_name, reading.name AS variable_name INTO unreadable
+    FROM rule_uses rule_use
+    JOIN public.procedure_template_steps step ON (step.namespace_id, step.id) = (rule_use.step_namespace_id, rule_use.step_id)
+    JOIN public.procedure_templates template ON (template.namespace_id, template.id) = (step.parent_template_namespace_id, step.parent_template_id)
+    JOIN public.procedure_template_rule_reads reading ON (reading.rule_namespace_id, reading.rule_id) = (rule_use.rule_namespace_id, rule_use.rule_id)
+    JOIN public.procedure_template_variables variable ON (variable.procedure_template_namespace_id, variable.procedure_template_id)
+        = (template_namespace_id, template_id) AND variable.name = reading.name
+    JOIN public.value_declarations declaration ON (declaration.namespace_id, declaration.id) = (variable.namespace_id, variable.id)
+    WHERE declaration.storage_id IN ('point'::public.value_storage, 'uuid'::public.value_storage) OR declaration.value_kind_id = 'json'
+    ORDER BY step.name, rule_use.label, reading.name
+    LIMIT 1;
+    IF FOUND THEN
+        RAISE EXCEPTION '% of step % of procedure template % reads %, whose kind no rule reads',
+            unreadable.label, unreadable.step_name, unreadable.template_name, unreadable.variable_name USING ERRCODE = 'check_violation';
+    END IF;
     IF NOT has_steps
         AND NOT EXISTS (SELECT 1 FROM public.procedure_template_slots slot WHERE (slot.procedure_template_namespace_id, slot.procedure_template_id) = (template_namespace_id, template_id))
         AND NOT EXISTS (SELECT 1 FROM public.procedure_template_parameters parameter WHERE (parameter.procedure_template_namespace_id, parameter.procedure_template_id) = (template_namespace_id, template_id))
@@ -1316,6 +1350,7 @@ BEGIN
 END;
 $$;
 ALTER FUNCTION require_publishable_procedure_template(UUID, UUID) OWNER TO aps_writer;
+GRANT SELECT ON value_declarations, procedure_template_variables, procedure_template_rule_reads TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_publishable_procedure_template(UUID, UUID) FROM PUBLIC;
 
 -- Guards the life of a template. It is inserted as a draft whose previous

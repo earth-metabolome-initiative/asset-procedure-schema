@@ -700,6 +700,7 @@ dependencies = [
  "aps-procedure_assets",
  "aps-procedure_templates",
  "aps-public-table_kind",
+ "aps-public-value_storage",
  "aps-resources",
  "aps-traits",
  "connetto-schema-lint",
