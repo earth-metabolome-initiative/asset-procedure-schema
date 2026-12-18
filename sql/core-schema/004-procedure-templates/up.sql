@@ -934,6 +934,10 @@ CREATE TABLE procedure_template_statements (
     case_id TEXT NOT NULL REFERENCES step_cases (id),
     -- What the statement does.
     action_id TEXT NOT NULL REFERENCES statement_actions (id),
+    CONSTRAINT procedure_template_statements_action_payload CHECK (
+        (action_id = 'instruction') = (instruction IS NOT NULL)
+        AND (action_id = 'step') = (statement_step_id IS NOT NULL)),
+    CONSTRAINT procedure_template_statements_lost_pause CHECK (action_id <> 'lost' OR case_id = 'pause'),
     -- Instruction a person follows under the action `instruction`.
     instruction TEXT CHECK (instruction <> '' AND length(instruction) <= 65536),
     -- Namespace of `statement_step_id`.
@@ -1161,6 +1165,8 @@ LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     has_steps BOOLEAN := EXISTS (SELECT 1 FROM public.procedure_template_steps step WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id));
     unreadable RECORD;
+    invalid_step UUID;
+    statement_use RECORD;
 BEGIN
     WITH rule_uses AS (
         SELECT step.namespace_id AS step_namespace_id, step.id AS step_id, step.failure_rule_namespace_id AS rule_namespace_id,
@@ -1194,6 +1200,160 @@ BEGIN
     IF FOUND THEN
         RAISE EXCEPTION '% of step % of procedure template % reads %, whose kind no rule reads',
             unreadable.label, unreadable.step_name, unreadable.template_name, unreadable.variable_name USING ERRCODE = 'check_violation';
+    END IF;
+    SELECT step.id INTO invalid_step
+    FROM public.procedure_template_steps step
+    JOIN public.procedure_template_step_alternatives alternative
+      ON (alternative.step_namespace_id, alternative.step_id) = (step.namespace_id, step.id)
+    WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
+      AND step.for_each_variable_id IS NOT NULL
+      AND (SELECT count(*) FROM public.procedure_template_call_bindings binding
+           JOIN public.procedure_template_variables variable
+             ON (variable.namespace_id, variable.id) = (binding.child_variable_namespace_id, binding.child_variable_id)
+           WHERE (binding.step_namespace_id, binding.step_id) = (step.namespace_id, step.id)
+             AND (binding.child_template_namespace_id, binding.child_template_id) =
+                 (alternative.child_template_namespace_id, alternative.child_template_id)
+             AND (binding.parent_variable_namespace_id, binding.parent_variable_id) =
+                 (step.for_each_variable_namespace_id, step.for_each_variable_id)
+             AND variable.direction_id = 'input') <> 1
+    ORDER BY step.id LIMIT 1;
+    IF FOUND THEN
+        RAISE EXCEPTION 'procedure template % has a callee of step % that does not bind exactly one input to its collection',
+            template_id, invalid_step USING ERRCODE = '23514';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_template_steps step
+        JOIN public.procedure_template_call_bindings binding
+          ON (binding.step_namespace_id, binding.step_id) = (step.namespace_id, step.id)
+         AND (binding.parent_variable_namespace_id, binding.parent_variable_id) =
+             (step.for_each_variable_namespace_id, step.for_each_variable_id)
+        JOIN public.procedure_template_variables variable
+          ON (variable.namespace_id, variable.id) = (binding.child_variable_namespace_id, binding.child_variable_id)
+        JOIN public.value_declarations child ON (child.namespace_id, child.id) = (variable.namespace_id, variable.id)
+        JOIN public.value_declarations batch
+          ON (batch.namespace_id, batch.id) = (step.for_each_variable_namespace_id, step.for_each_variable_id)
+        WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
+          AND variable.direction_id = 'input'
+          AND NOT EXISTS (
+              SELECT 1 FROM public.asset_model_ancestors ancestor
+              WHERE (ancestor.descendant_model_namespace_id, ancestor.descendant_model_id) = (batch.asset_model_namespace_id, batch.asset_model_id)
+                AND (ancestor.ancestor_model_namespace_id, ancestor.ancestor_model_id) = (child.asset_model_namespace_id, child.asset_model_id))
+    ) THEN
+        RAISE EXCEPTION 'procedure template % binds a load input whose element model does not hold the model of the batch',
+            template_id USING ERRCODE = '23514';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_template_steps step
+        JOIN public.procedure_template_call_bindings binding
+          ON (binding.step_namespace_id, binding.step_id) = (step.namespace_id, step.id)
+         AND (binding.parent_variable_namespace_id, binding.parent_variable_id) =
+             (step.for_each_variable_namespace_id, step.for_each_variable_id)
+        JOIN public.procedure_template_variables variable
+          ON (variable.namespace_id, variable.id) = (binding.child_variable_namespace_id, binding.child_variable_id)
+        JOIN public.value_declarations child ON (child.namespace_id, child.id) = (variable.namespace_id, variable.id)
+        JOIN public.value_declarations batch
+          ON (batch.namespace_id, batch.id) = (step.for_each_variable_namespace_id, step.for_each_variable_id)
+        WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
+          AND variable.direction_id = 'input'
+          AND NOT EXISTS (SELECT 1 FROM public.slot_role_pairs pair WHERE pair.child_role_id = child.role_id AND pair.parent_role_id = batch.role_id)
+    ) THEN
+        RAISE EXCEPTION 'binding roles are incompatible' USING ERRCODE = '23514';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_template_variables variable
+        JOIN public.value_declarations declaration
+          ON (declaration.namespace_id, declaration.id) = (variable.namespace_id, variable.id)
+        LEFT JOIN public.procedure_template_variables holder
+          ON (holder.namespace_id, holder.id) = (declaration.placed_into_declaration_namespace_id, declaration.placed_into_declaration_id)
+        WHERE (variable.procedure_template_namespace_id, variable.procedure_template_id) = (template_namespace_id, template_id)
+          AND declaration.placed_into_declaration_id IS NOT NULL
+          AND (holder.procedure_template_namespace_id, holder.procedure_template_id) IS DISTINCT FROM (template_namespace_id, template_id)
+    ) THEN
+        RAISE EXCEPTION 'holder variable belongs to another template' USING ERRCODE = '23514';
+    END IF;
+    IF EXISTS (
+        WITH RECURSIVE chains AS (
+            SELECT variable.namespace_id, variable.id, holder.holder_namespace_id, holder.holder_id
+            FROM public.procedure_template_variables variable
+            JOIN public.value_declarations declaration
+              ON (declaration.namespace_id, declaration.id) = (variable.namespace_id, variable.id)
+            CROSS JOIN LATERAL (VALUES
+                (declaration.placed_into_declaration_namespace_id, declaration.placed_into_declaration_id),
+                (declaration.retrieved_from_declaration_namespace_id, declaration.retrieved_from_declaration_id)
+            ) holder (holder_namespace_id, holder_id)
+            WHERE (variable.procedure_template_namespace_id, variable.procedure_template_id) = (template_namespace_id, template_id)
+              AND holder.holder_id IS NOT NULL
+            UNION
+            SELECT chain.namespace_id, chain.id, holder.holder_namespace_id, holder.holder_id
+            FROM chains chain
+            JOIN public.value_declarations declaration
+              ON (declaration.namespace_id, declaration.id) = (chain.holder_namespace_id, chain.holder_id)
+            CROSS JOIN LATERAL (VALUES
+                (declaration.placed_into_declaration_namespace_id, declaration.placed_into_declaration_id),
+                (declaration.retrieved_from_declaration_namespace_id, declaration.retrieved_from_declaration_id)
+            ) holder (holder_namespace_id, holder_id)
+            WHERE holder.holder_id IS NOT NULL
+        )
+        SELECT 1 FROM chains chain WHERE (chain.namespace_id, chain.id) = (chain.holder_namespace_id, chain.holder_id)
+    ) THEN
+        RAISE EXCEPTION 'holder variable contains itself' USING ERRCODE = '23514';
+    END IF;
+    FOR statement_use IN
+        SELECT covered.namespace_id, covered.id, covered.for_each_variable_namespace_id, covered.for_each_variable_id,
+            action.namespace_id AS action_namespace_id, action.id AS action_id,
+            action.for_each_variable_namespace_id AS action_collection_namespace_id,
+            action.for_each_variable_id AS action_collection_id
+        FROM public.procedure_template_steps covered
+        JOIN public.procedure_template_statements statement
+          ON (statement.procedure_template_namespace_id, statement.procedure_template_id) = (template_namespace_id, template_id)
+         AND ((statement.step_namespace_id, statement.step_id) = (covered.namespace_id, covered.id)
+              OR (statement.step_id IS NULL AND NOT EXISTS (
+                  SELECT 1 FROM public.procedure_template_statements specific
+                  WHERE (specific.step_namespace_id, specific.step_id) = (covered.namespace_id, covered.id)
+                    AND specific.case_id = statement.case_id)))
+        JOIN public.procedure_template_steps action
+          ON (action.namespace_id, action.id) = (statement.statement_step_namespace_id, statement.statement_step_id)
+        WHERE (covered.parent_template_namespace_id, covered.parent_template_id) = (template_namespace_id, template_id)
+          AND statement.statement_step_id IS NOT NULL
+        ORDER BY covered.id, action.id
+    LOOP
+        IF (statement_use.namespace_id, statement_use.id) = (statement_use.action_namespace_id, statement_use.action_id) THEN
+            RAISE EXCEPTION 'procedure template % has statement step % covered by its own statement',
+                template_id, statement_use.action_id USING ERRCODE = '23514';
+        END IF;
+        IF (statement_use.for_each_variable_namespace_id, statement_use.for_each_variable_id) IS DISTINCT FROM
+           (statement_use.action_collection_namespace_id, statement_use.action_collection_id) THEN
+            RAISE EXCEPTION 'procedure template % has statement step % iterating another collection than step %',
+                template_id, statement_use.action_id, statement_use.id USING ERRCODE = '23514';
+        END IF;
+        IF EXISTS (
+            SELECT 1 FROM public.procedure_template_step_edges edge
+            WHERE (edge.predecessor_step_namespace_id, edge.predecessor_step_id) = (statement_use.action_namespace_id, statement_use.action_id)
+               OR (edge.successor_step_namespace_id, edge.successor_step_id) = (statement_use.action_namespace_id, statement_use.action_id)
+        ) THEN
+            RAISE EXCEPTION 'procedure template % has statement step % with an edge',
+                template_id, statement_use.action_id USING ERRCODE = '23514';
+        END IF;
+    END LOOP;
+    SELECT step.id INTO invalid_step
+    FROM public.procedure_template_steps step
+    LEFT JOIN public.procedure_template_statements own_pause
+      ON (own_pause.step_namespace_id, own_pause.step_id) = (step.namespace_id, step.id) AND own_pause.case_id = 'pause'
+    LEFT JOIN public.procedure_template_statements template_pause
+      ON (template_pause.procedure_template_namespace_id, template_pause.procedure_template_id) = (template_namespace_id, template_id)
+     AND template_pause.step_id IS NULL AND template_pause.case_id = 'pause'
+    LEFT JOIN public.procedure_template_statements own_resume
+      ON (own_resume.step_namespace_id, own_resume.step_id) = (step.namespace_id, step.id) AND own_resume.case_id = 'resume'
+    LEFT JOIN public.procedure_template_statements template_resume
+      ON (template_resume.procedure_template_namespace_id, template_resume.procedure_template_id) = (template_namespace_id, template_id)
+     AND template_resume.step_id IS NULL AND template_resume.case_id = 'resume'
+    WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
+      AND coalesce(own_pause.action_id, template_pause.action_id) = 'step'
+      AND coalesce(own_resume.action_id, template_resume.action_id) IN ('instruction', 'nothing')
+    ORDER BY step.id LIMIT 1;
+    IF FOUND THEN
+        RAISE EXCEPTION 'procedure template % stores samples at step % and names no step to take them out',
+            template_id, invalid_step USING ERRCODE = '23514';
     END IF;
     IF NOT has_steps
         AND NOT EXISTS (SELECT 1 FROM public.procedure_template_slots slot WHERE (slot.procedure_template_namespace_id, slot.procedure_template_id) = (template_namespace_id, template_id))
@@ -1350,7 +1510,7 @@ BEGIN
 END;
 $$;
 ALTER FUNCTION require_publishable_procedure_template(UUID, UUID) OWNER TO aps_writer;
-GRANT SELECT ON value_declarations, procedure_template_variables, procedure_template_rule_reads TO aps_writer;
+GRANT SELECT ON value_declarations, procedure_template_variables, procedure_template_rule_reads, procedure_template_call_bindings, procedure_template_statements, slot_role_pairs TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_publishable_procedure_template(UUID, UUID) FROM PUBLIC;
 
 -- Guards the life of a template. It is inserted as a draft whose previous

@@ -823,6 +823,32 @@ CREATE TABLE model_property_declarations (
     CONSTRAINT model_property_declarations_model_name_key UNIQUE (model_namespace_id, model_id, name)
 );
 
+-- Rejects a property whose name an ancestor of its model already declares.
+CREATE FUNCTION require_uninherited_property_name() RETURNS TRIGGER
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.asset_model_ancestors ancestor
+        JOIN public.model_property_declarations property
+          ON (property.model_namespace_id, property.model_id) =
+             (ancestor.ancestor_model_namespace_id, ancestor.ancestor_model_id)
+        WHERE (ancestor.descendant_model_namespace_id, ancestor.descendant_model_id) =
+              (NEW.model_namespace_id, NEW.model_id)
+          AND (ancestor.ancestor_model_namespace_id, ancestor.ancestor_model_id) <>
+              (NEW.model_namespace_id, NEW.model_id)
+          AND property.name = NEW.name
+    ) THEN
+        RAISE EXCEPTION 'property name is already inherited' USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION require_uninherited_property_name() FROM PUBLIC;
+-- Rejects a property that redeclares an inherited name.
+CREATE TRIGGER model_property_declarations_inherited_name
+    BEFORE INSERT OR UPDATE OF model_namespace_id, model_id, name ON model_property_declarations
+    FOR EACH ROW EXECUTE FUNCTION require_uninherited_property_name();
+
 -- A parameter of a catalog function, keyed in the reserved namespace of catalog parameters.
 CREATE TABLE catalog_function_parameters (
     -- Namespace this row's identifier lives in.

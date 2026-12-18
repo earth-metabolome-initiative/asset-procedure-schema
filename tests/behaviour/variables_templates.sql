@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(90);
+SELECT plan(122);
 
 SELECT set_eq($$SELECT id, storage_id::text FROM value_kinds$$,
   $$VALUES ('number', 'float'), ('integer', 'integer'), ('boolean', 'boolean'), ('text', 'text'), ('choice', 'text'), ('molecular_formula', 'text'),
@@ -389,18 +389,18 @@ SELECT lives_ok($$
   SELECT pg_temp.statement(pg_temp.u('b6', 2), NULL, 'failure', 'instruction', 'Discard the sample.', NULL);
   SELECT pg_temp.statement(pg_temp.u('b6', 3), NULL, 'resume', 'nothing', NULL, NULL);
   SET CONSTRAINTS ALL IMMEDIATE$$,
-  'the template states one statement for each case, doing nothing or instructing');
+  'T64 T66 T70 the template states each case with an instruction or explicit no action');
 SELECT lives_ok($$
   SELECT pg_temp.statement(pg_temp.u('b6', 4), pg_temp.u('b3', 1), 'pause', 'step', NULL, pg_temp.u('b3', 3));
   SELECT pg_temp.statement(pg_temp.u('b6', 5), pg_temp.u('b3', 1), 'resume', 'step', NULL, pg_temp.u('b3', 4));
   SET CONSTRAINTS ALL IMMEDIATE$$,
-  'a step overrides the pause and the resume of its template by steps of the template over the same collection, outside the edges');
+  'T64 T67 T68 T71 T73 T431 a step overrides pause and resume with steps outside its coverage over its collection');
 SELECT lives_ok($$
   SELECT pg_temp.statement(pg_temp.u('b6', 6), pg_temp.u('b3', 2), 'pause', 'lost', NULL, NULL);
   SET CONSTRAINTS ALL IMMEDIATE$$,
-  'a pause statement declares the samples lost');
+  'T65 a pause statement declares the samples lost');
 SELECT is((SELECT count(*) FROM procedure_template_step_edges WHERE successor_step_id IN (pg_temp.u('b3', 3), pg_temp.u('b3', 4))
-    OR predecessor_step_id IN (pg_temp.u('b3', 3), pg_temp.u('b3', 4))), 0::BIGINT, 'the statement steps have no edge');
+    OR predecessor_step_id IN (pg_temp.u('b3', 3), pg_temp.u('b3', 4))), 0::BIGINT, 'T72 the statement steps have no edge');
 
 -- A derived variable instructing an input, and a constraint over a variable and a fixed value.
 SELECT lives_ok($$
@@ -468,6 +468,145 @@ SELECT lives_ok($$
       origin_variable, requiring_variable);
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'a requirement narrows its origin by constraints whose arguments each name an origin variable, a requiring variable or a fixed value');
+
+SELECT pg_temp.call_binding(pg_temp.u('b4', 31), pg_temp.u('b3', 3), pg_temp.u('cb', 2), pg_temp.u('b1', 11), pg_temp.u('b1', 31));
+SELECT pg_temp.call_binding(pg_temp.u('b4', 32), pg_temp.u('b3', 4), pg_temp.u('cb', 2), pg_temp.u('b1', 11), pg_temp.u('b1', 31));
+SELECT lives_ok($$SELECT require_publishable_procedure_template('30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10))$$,
+  'T150 T151 T152 each alternative binds one compatible input to its collection');
+SAVEPOINT load_publication;
+DELETE FROM procedure_template_call_bindings WHERE id = pg_temp.u('b4', 1);
+SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10))$$, '23514',
+  'procedure template cb000000-0000-7000-8000-000000000010 has a callee of step b3000000-0000-7000-8000-000000000001 that does not bind exactly one input to its collection',
+  'T150 refuses zero flow inputs');
+ROLLBACK TO load_publication;
+SELECT pg_temp.variable(pg_temp.u('e1', 150), pg_temp.u('cb', 1), 'second sample', 'input',
+  '{"value_kind_id":"asset","storage_id":"asset","asset_model_namespace_id":"30000000-0000-7000-8000-000000000001",
+    "asset_model_id":"a1000000-0000-7000-8000-000000000001","role_id":"input","requires_asset":false}');
+SELECT pg_temp.call_binding(pg_temp.u('e4', 150), pg_temp.u('b3', 1), pg_temp.u('cb', 1), pg_temp.u('e1', 150), pg_temp.u('b1', 31));
+SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10))$$, '23514',
+  'procedure template cb000000-0000-7000-8000-000000000010 has a callee of step b3000000-0000-7000-8000-000000000001 that does not bind exactly one input to its collection',
+  'T150 refuses two flow inputs');
+ROLLBACK TO load_publication;
+UPDATE value_declarations SET asset_model_id = 'a1000000-0000-7000-8000-000000000002' WHERE id = pg_temp.u('b1', 31);
+SELECT lives_ok($$SELECT require_publishable_procedure_template('30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10))$$,
+  'T151 accepts an ancestor model for the load input');
+ROLLBACK TO load_publication;
+UPDATE value_declarations SET asset_model_id = 'a1000000-0000-7000-8000-000000000002' WHERE id = pg_temp.u('b1', 1);
+SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10))$$, '23514',
+  'procedure template cb000000-0000-7000-8000-000000000010 binds a load input whose element model does not hold the model of the batch',
+  'T151 refuses a narrower load input model');
+ROLLBACK TO load_publication;
+SET ROLE authenticated;
+SELECT pg_temp.new_model(pg_temp.u('e9', 151), 'unrelated model', NULL);
+RESET ROLE;
+UPDATE value_declarations SET asset_model_id = pg_temp.u('e9', 151) WHERE id = pg_temp.u('b1', 1);
+SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10))$$, '23514',
+  'procedure template cb000000-0000-7000-8000-000000000010 binds a load input whose element model does not hold the model of the batch',
+  'T151 refuses an unrelated load input model');
+ROLLBACK TO load_publication;
+UPDATE value_declarations SET role_id = 'instrument' WHERE id = pg_temp.u('b1', 1);
+SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10))$$, '23514',
+  'binding roles are incompatible', 'T152 refuses an incompatible load input role');
+ROLLBACK TO load_publication;
+
+SELECT lives_ok($$SELECT require_publishable_procedure_template('30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10))$$,
+  'T386 a holder chain terminates');
+SAVEPOINT holder_publication;
+UPDATE value_declarations SET placed_into_declaration_namespace_id = namespace_id, placed_into_declaration_id = id
+  WHERE id = pg_temp.u('b1', 32);
+SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10))$$, '23514',
+  'holder variable contains itself', 'T386 refuses a direct holder cycle');
+ROLLBACK TO holder_publication;
+UPDATE value_declarations SET placed_into_declaration_namespace_id = namespace_id, placed_into_declaration_id = pg_temp.u('b1', 42)
+  WHERE id = pg_temp.u('b1', 32);
+UPDATE value_declarations SET retrieved_from_declaration_namespace_id = namespace_id, retrieved_from_declaration_id = pg_temp.u('b1', 32)
+  WHERE id = pg_temp.u('b1', 42);
+SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10))$$, '23514',
+  'holder variable contains itself', 'T386 refuses an indirect holder cycle');
+ROLLBACK TO holder_publication;
+SELECT lives_ok($$SELECT require_publishable_procedure_template('30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10))$$,
+  'T385 a collection input names the rotor variable of its template');
+SELECT throws_ok($$UPDATE value_declarations SET placed_into_declaration_id = pg_temp.u('b1', 33) WHERE id = pg_temp.u('b1', 31);
+    SET CONSTRAINTS ALL IMMEDIATE$$, '23503',
+  'insert or update on table "value_declarations" violates foreign key constraint "value_declarations_placed_into_declaration_fkey"',
+  'T385 refuses a scalar holder');
+SET CONSTRAINTS ALL DEFERRED;
+ROLLBACK TO holder_publication;
+UPDATE value_declarations SET placed_into_declaration_id = pg_temp.u('b1', 53) WHERE id = pg_temp.u('b1', 31);
+SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10))$$, '23514',
+  'holder variable belongs to another template', 'T385 refuses a holder from another template');
+ROLLBACK TO holder_publication;
+
+SAVEPOINT statement_checks;
+SELECT throws_ok($$UPDATE procedure_template_statements SET instruction = NULL WHERE id = pg_temp.u('b6', 2)$$, '23514',
+  'new row for relation "procedure_template_statements" violates check constraint "procedure_template_statements_action_payload"',
+  'T64 refuses an instruction without text');
+SELECT throws_ok($$UPDATE procedure_template_statements SET statement_step_namespace_id = NULL, statement_step_id = NULL
+    WHERE id = pg_temp.u('b6', 4)$$, '23514',
+  'new row for relation "procedure_template_statements" violates check constraint "procedure_template_statements_action_payload"',
+  'T64 refuses a step action without its step');
+SELECT throws_ok($$UPDATE procedure_template_statements SET instruction = 'Unexpected text' WHERE id = pg_temp.u('b6', 1)$$, '23514',
+  'new row for relation "procedure_template_statements" violates check constraint "procedure_template_statements_action_payload"',
+  'T64 refuses text on another action');
+SELECT throws_ok($$UPDATE procedure_template_statements SET action_id = 'nothing' WHERE id = pg_temp.u('b6', 4)$$, '23514',
+  'new row for relation "procedure_template_statements" violates check constraint "procedure_template_statements_action_payload"',
+  'T64 refuses a step on another action');
+ROLLBACK TO statement_checks;
+SELECT throws_ok(format('UPDATE procedure_template_statements SET case_id = %L WHERE id = %L', step_case, pg_temp.u('b6', 6)), '23514',
+  'new row for relation "procedure_template_statements" violates check constraint "procedure_template_statements_lost_pause"',
+  'T65 refuses lost on ' || step_case) FROM unnest(ARRAY['failure', 'resume']) step_case;
+ROLLBACK TO statement_checks;
+SELECT throws_ok($$SELECT pg_temp.statement(pg_temp.u('e6', 66), NULL, 'pause', 'nothing', NULL, NULL)$$, '23505',
+  'duplicate key value violates unique constraint "procedure_template_statements_template_case_key"',
+  'T66 refuses two template statements for one case');
+SELECT throws_ok($$SELECT pg_temp.statement(pg_temp.u('e6', 67), pg_temp.u('b3', 1), 'pause', 'nothing', NULL, NULL)$$, '23505',
+  'duplicate key value violates unique constraint "procedure_template_statements_step_case_key"',
+  'T67 refuses two step statements for one case');
+SET ROLE authenticated;
+SELECT pg_temp.new_template(pg_temp.u('cb', 64), 'foreign statement steps');
+SELECT pg_temp.new_step(pg_temp.u('b3', 64), pg_temp.u('cb', 64), pg_temp.u('cb', 1), 'foreign step', 0);
+RESET ROLE;
+SELECT throws_ok($$UPDATE procedure_template_statements SET step_id = pg_temp.u('b3', 64) WHERE id = pg_temp.u('b6', 4);
+    SET CONSTRAINTS ALL IMMEDIATE$$, '23503',
+  'insert or update on table "procedure_template_statements" violates foreign key constraint "procedure_template_statements_step_fkey"',
+  'T68 refuses a covered step of another template');
+SELECT throws_ok($$UPDATE procedure_template_statements SET statement_step_id = pg_temp.u('b3', 64) WHERE id = pg_temp.u('b6', 4);
+    SET CONSTRAINTS ALL IMMEDIATE$$, '23503',
+  'insert or update on table "procedure_template_statements" violates foreign key constraint "procedure_template_statements_statement_step_fkey"',
+  'T68 refuses an action step of another template');
+ROLLBACK TO statement_checks;
+SELECT pg_temp.variable(pg_temp.u('e1', 71), pg_temp.u('cb', 10), 'other samples', 'input',
+  '{"value_kind_id":"asset_collection","storage_id":"asset_collection","asset_model_namespace_id":"30000000-0000-7000-8000-000000000001",
+    "asset_model_id":"a1000000-0000-7000-8000-000000000001","role_id":"input","minimum_count":0,"maximum_count":8,"shortfall_fails":false}');
+UPDATE procedure_template_steps SET for_each_variable_id = pg_temp.u('e1', 71) WHERE id = pg_temp.u('b3', 3);
+UPDATE procedure_template_call_bindings SET parent_variable_id = pg_temp.u('e1', 71) WHERE id = pg_temp.u('b4', 31);
+SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10))$$, '23514',
+  'procedure template cb000000-0000-7000-8000-000000000010 has statement step b3000000-0000-7000-8000-000000000003 iterating another collection than step b3000000-0000-7000-8000-000000000001',
+  'T71 refuses a statement step iterating another collection');
+ROLLBACK TO statement_checks;
+SET ROLE authenticated;
+SELECT pg_temp.new_edge(pg_temp.u('b3', 2), pg_temp.u('b3', 3));
+RESET ROLE;
+SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10))$$, '23514',
+  'procedure template cb000000-0000-7000-8000-000000000010 has statement step b3000000-0000-7000-8000-000000000003 with an edge',
+  'T72 refuses an edge on a statement step');
+ROLLBACK TO statement_checks;
+UPDATE procedure_template_statements SET step_id = pg_temp.u('b3', 3) WHERE id = pg_temp.u('b6', 4);
+SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10))$$, '23514',
+  'procedure template cb000000-0000-7000-8000-000000000010 has statement step b3000000-0000-7000-8000-000000000003 covered by its own statement',
+  'T73 refuses a statement covering its action step');
+ROLLBACK TO statement_checks;
+UPDATE procedure_template_statements SET action_id = 'nothing', statement_step_namespace_id = NULL, statement_step_id = NULL
+  WHERE id = pg_temp.u('b6', 5);
+SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10))$$, '23514',
+  'procedure template cb000000-0000-7000-8000-000000000010 stores samples at step b3000000-0000-7000-8000-000000000001 and names no step to take them out',
+  'T431 refuses a no-action resume beside a pause step');
+UPDATE procedure_template_statements SET action_id = 'instruction', instruction = 'Take out samples.'
+  WHERE id = pg_temp.u('b6', 5);
+SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10))$$, '23514',
+  'procedure template cb000000-0000-7000-8000-000000000010 stores samples at step b3000000-0000-7000-8000-000000000001 and names no step to take them out',
+  'T431 refuses an instruction resume beside a pause step');
+ROLLBACK TO statement_checks;
 
 SET ROLE authenticated;
 SELECT lives_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10)); SET CONSTRAINTS ALL IMMEDIATE$$,
@@ -588,6 +727,9 @@ SELECT pg_temp.parameter(pg_temp.u('e7', 90), pg_temp.u('ec', 90));
 RESET ROLE;
 SELECT pg_temp.variable(pg_temp.u('e1', 90), pg_temp.u('ec', 90), 'settings', 'input',
   '{"value_kind_id":"json","storage_id":"text","maximum_length":4096}');
+SELECT pg_temp.variable(pg_temp.u('e6', 90), pg_temp.u('ec', 90), 'sample', 'input',
+  '{"value_kind_id":"asset","storage_id":"asset","asset_model_namespace_id":"30000000-0000-7000-8000-000000000001",
+    "asset_model_id":"a1000000-0000-7000-8000-000000000001","role_id":"input","requires_asset":false}');
 SELECT pg_temp.publish(pg_temp.u('ec', 90));
 SET ROLE authenticated;
 SELECT pg_temp.new_template(pg_temp.u('ec', number), 'stored ' || kind)
@@ -639,6 +781,10 @@ SELECT is((SELECT stored.text_value FROM public.values stored JOIN procedure_tem
     USING (namespace_id, id) WHERE argument.id = pg_temp.u('e2', 402)), '{"gradient":[10,20]}',
   'T401 reads the JSON fixed argument');
 
+SELECT pg_temp.call_binding(pg_temp.u('e4', number), pg_temp.u('e3', number), pg_temp.u('ec', 90), pg_temp.u('e6', 90), pg_temp.u('e6', number))
+  FROM unnest(ARRAY[6, 401]) number;
+SELECT pg_temp.call_binding(pg_temp.u('e4', 402), pg_temp.u('e3', 401), pg_temp.u('cb', 1), pg_temp.u('b1', 1), pg_temp.u('e6', 401));
+
 SAVEPOINT unreadable_rule;
 SELECT throws_ok(format('SELECT pg_temp.publish(%L)', pg_temp.u('ec', number)), '23514',
     label || ' of step inspect of procedure template stored ' || kind || ' reads stored, whose kind no rule reads',
@@ -649,6 +795,22 @@ UPDATE procedure_template_rule_reads SET name = 'readable' WHERE rule_id IN (pg_
 UPDATE procedure_template_rules SET expression = 'readable' WHERE id IN (pg_temp.u('e5', 5), pg_temp.u('e5', 6), pg_temp.u('e5', 401));
 SELECT lives_ok($$SELECT pg_temp.publish(pg_temp.u('ec', number)) FROM unnest(ARRAY[5, 6, 401]) number; SET CONSTRAINTS ALL IMMEDIATE$$,
   'T5 T6 T401 publish stored kinds when the rules read a boolean');
+
+SELECT lives_ok($$SELECT pg_temp.property(pg_temp.u('e1', 377), 'a1000000-0000-7000-8000-000000000001', 'different property',
+    '{"value_kind_id":"boolean","storage_id":"boolean"}'); SET CONSTRAINTS ALL IMMEDIATE$$,
+  'T377 declares different property names on one model');
+SELECT throws_ok($$SELECT pg_temp.property(pg_temp.u('e2', 377), 'a1000000-0000-7000-8000-000000000001', 'different property',
+    '{"value_kind_id":"boolean","storage_id":"boolean"}'); SET CONSTRAINTS ALL IMMEDIATE$$, '23505',
+  'duplicate key value violates unique constraint "model_property_declarations_model_name_key"',
+  'T377 refuses the same property name on one model');
+SELECT is((SELECT count(*) FROM model_property_declarations property
+    JOIN asset_model_ancestors ancestor ON (ancestor.ancestor_model_namespace_id, ancestor.ancestor_model_id) =
+      (property.model_namespace_id, property.model_id)
+    WHERE ancestor.descendant_model_id = 'a1000000-0000-7000-8000-000000000002' AND property.name = 'different property'), 1::bigint,
+  'T378 a descendant inherits its ancestor property');
+SELECT throws_ok($$SELECT pg_temp.property(pg_temp.u('e1', 378), 'a1000000-0000-7000-8000-000000000002', 'different property',
+    '{"value_kind_id":"boolean","storage_id":"boolean"}'); SET CONSTRAINTS ALL IMMEDIATE$$, '23514',
+  'property name is already inherited', 'T378 refuses redeclaring an inherited property name');
 
 SELECT * FROM finish();
 ROLLBACK;

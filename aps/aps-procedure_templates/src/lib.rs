@@ -24511,6 +24511,66 @@ pub mod procedure_template_statements_model {
                     ),
                 );
             }
+            if let (Some(action_id), Some(instruction), Some(statement_step_id)) =
+                (
+                    <Self as diesel_builders::MayGetColumn<
+                        procedure_template_statements::action_id,
+                    >>::may_get_column_ref(self),
+                    <Self as diesel_builders::MayGetColumn<
+                        procedure_template_statements::instruction,
+                    >>::may_get_column_ref(self),
+                    <Self as diesel_builders::MayGetColumn<
+                        procedure_template_statements::statement_step_id,
+                    >>::may_get_column_ref(self),
+                )
+            {
+                if (action_id.as_str() == "instruction") != instruction.as_deref().is_some() {
+                    return Err(
+                        ::validation_errors::ValidationError::check_violated(
+                            <crate::procedure_template_statements::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                            &[
+                                crate::procedure_template_statements::action_id::NAME,
+                                crate::procedure_template_statements::instruction::NAME,
+                            ],
+                            "(action_id = 'instruction') = (instruction IS NOT NULL)",
+                        ),
+                    );
+                }
+                if (action_id.as_str() == "step") != (*statement_step_id).is_some() {
+                    return Err(
+                        ::validation_errors::ValidationError::check_violated(
+                            <crate::procedure_template_statements::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                            &[
+                                crate::procedure_template_statements::action_id::NAME,
+                                crate::procedure_template_statements::statement_step_id::NAME,
+                            ],
+                            "(action_id = 'step') = (statement_step_id IS NOT NULL)",
+                        ),
+                    );
+                }
+            }
+            if let (Some(action_id), Some(case_id)) =
+                (
+                    <Self as diesel_builders::MayGetColumn<
+                        procedure_template_statements::action_id,
+                    >>::may_get_column_ref(self),
+                    <Self as diesel_builders::MayGetColumn<
+                        procedure_template_statements::case_id,
+                    >>::may_get_column_ref(self),
+                )
+                && !((action_id.as_str() != "lost") || (case_id.as_str() == "pause"))
+            {
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::procedure_template_statements::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[
+                            crate::procedure_template_statements::action_id::NAME,
+                            crate::procedure_template_statements::case_id::NAME,
+                        ],
+                        "action_id <> 'lost' OR case_id = 'pause'",
+                    ),
+                );
+            }
             if let (Some(statement_step_namespace_id), Some(statement_step_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_statements::statement_step_namespace_id,

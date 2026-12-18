@@ -177,6 +177,9 @@ INSERT INTO procedure_template_parameters (namespace_id, id, organization_namesp
   SELECT '30000000-0000-7000-8000-000000000001', pg_temp.u('7b', number), '30000000-0000-7000-8000-000000000001',
     '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', number),
     'note', 'number', 'ratio', false FROM unnest(ARRAY[1, 2, 3, 11]) number;
+SELECT pg_temp.variable(21, 2, 'sample', 'input',
+  jsonb_build_object('value_kind_id', 'asset', 'storage_id', 'asset', 'role_id', 'input', 'requires_asset', false)
+  || pg_temp.key('asset_model', pg_temp.u('d2', 1)));
 UPDATE procedure_templates SET state_id = 'published' WHERE id IN (pg_temp.u('cb', 1), pg_temp.u('cb', 2), pg_temp.u('cb', 3));
 SET ROLE authenticated;
 SELECT pg_temp.new_step(pg_temp.u('b3', 1), pg_temp.u('cb', 10), pg_temp.u('cb', 1), 'weigh each', 0);
@@ -257,6 +260,12 @@ SELECT lives_ok($$
 SET CONSTRAINTS ALL DEFERRED;
 
 UPDATE procedure_templates SET state_id = 'published' WHERE id IN (pg_temp.u('cb', 11), pg_temp.u('cb', 12));
+SELECT pg_temp.insert_row('procedure_template_call_bindings', pg_temp.entity(pg_temp.u('b4', binding))
+  || pg_temp.key('parent_template', pg_temp.u('cb', 10)) || pg_temp.key('step', pg_temp.u('b3', step))
+  || pg_temp.key('child_template', pg_temp.u('cb', child)) || pg_temp.key('child_variable', pg_temp.u('b1', variable))
+  || pg_temp.key('parent_variable', pg_temp.u('b1', 31)))
+  FROM (VALUES (1, 1, 1, 11), (2, 1, 2, 21), (3, 2, 3, 41), (4, 3, 1, 11), (5, 4, 1, 11), (6, 5, 1, 11))
+    bindings(binding, step, child, variable);
 UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 10);
 SELECT pg_temp.start_run(pg_temp.u('cc', 10), pg_temp.u('cb', 10), 'in_progress', NULL, NULL);
 SELECT pg_temp.start_run(pg_temp.u('cc', 1), pg_temp.u('cb', 1), 'in_progress', NULL, NULL);
