@@ -3719,6 +3719,70 @@ ALTER FUNCTION readable_models() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION readable_models() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION readable_models() TO authenticated, bot_installation, delegated;
 
+GRANT SELECT, INSERT ON value_declarations TO authenticated, bot_installation, delegated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON declaration_choices, model_property_declarations, procedure_template_variables
+    TO authenticated, bot_installation, delegated;
+GRANT SELECT ON catalog_function_parameters TO authenticated, bot_installation, delegated;
+
+CREATE POLICY value_declarations_select ON value_declarations FOR SELECT TO authenticated, bot_installation, delegated
+    USING (table_name_id = 'catalog_function_parameters'
+        OR (table_name_id = 'procedure_template_variables'
+            AND (resource_namespace_id, resource_id) IN (SELECT * FROM public.readable_templates()))
+        OR (table_name_id = 'model_property_declarations'
+            AND (resource_namespace_id, resource_id) IN (SELECT * FROM public.readable_models())));
+CREATE POLICY value_declarations_insert ON value_declarations FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.granted_resources('writer'::authz.role, false)))
+        AND (asset_model_id IS NULL OR (asset_model_namespace_id, asset_model_id) IN (SELECT * FROM public.readable_models())));
+CREATE POLICY value_declarations_blocked ON value_declarations AS RESTRICTIVE TO authenticated, bot_installation, delegated
+    USING (organization_id IS NULL OR NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+CREATE POLICY procedure_template_variables_select ON procedure_template_variables FOR SELECT TO authenticated, bot_installation, delegated
+    USING ((procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM public.readable_templates()));
+CREATE POLICY model_property_declarations_select ON model_property_declarations FOR SELECT TO authenticated, bot_installation, delegated
+    USING ((model_namespace_id, model_id) IN (SELECT * FROM public.readable_models()));
+CREATE POLICY declaration_choices_select ON declaration_choices FOR SELECT TO authenticated, bot_installation, delegated
+    USING ((resource_namespace_id, resource_id) IN (SELECT * FROM public.readable_templates())
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM public.readable_models()));
+CREATE POLICY catalog_function_parameters_select ON catalog_function_parameters FOR SELECT TO authenticated, bot_installation, delegated
+    USING (true);
+
+CREATE POLICY procedure_template_variables_insert ON procedure_template_variables FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.granted_resources('writer'::authz.role, false)));
+CREATE POLICY procedure_template_variables_update ON procedure_template_variables FOR UPDATE TO authenticated, bot_installation, delegated
+    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.granted_resources('writer'::authz.role, false)));
+CREATE POLICY procedure_template_variables_delete ON procedure_template_variables FOR DELETE TO authenticated, bot_installation, delegated
+    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.granted_resources('writer'::authz.role, false)));
+CREATE POLICY procedure_template_variables_blocked ON procedure_template_variables AS RESTRICTIVE TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+CREATE POLICY model_property_declarations_insert ON model_property_declarations FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (model_namespace_id, model_id) IN (SELECT * FROM authz.granted_resources('writer'::authz.role, false)));
+CREATE POLICY model_property_declarations_update ON model_property_declarations FOR UPDATE TO authenticated, bot_installation, delegated
+    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (model_namespace_id, model_id) IN (SELECT * FROM authz.granted_resources('writer'::authz.role, false)));
+CREATE POLICY model_property_declarations_delete ON model_property_declarations FOR DELETE TO authenticated, bot_installation, delegated
+    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (model_namespace_id, model_id) IN (SELECT * FROM authz.granted_resources('writer'::authz.role, false)));
+CREATE POLICY model_property_declarations_blocked ON model_property_declarations AS RESTRICTIVE TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+CREATE POLICY declaration_choices_insert ON declaration_choices FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.granted_resources('writer'::authz.role, false)));
+CREATE POLICY declaration_choices_update ON declaration_choices FOR UPDATE TO authenticated, bot_installation, delegated
+    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.granted_resources('writer'::authz.role, false)));
+CREATE POLICY declaration_choices_delete ON declaration_choices FOR DELETE TO authenticated, bot_installation, delegated
+    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.granted_resources('writer'::authz.role, false)));
+CREATE POLICY declaration_choices_blocked ON declaration_choices AS RESTRICTIVE TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
 CREATE POLICY asset_models_select ON asset_models FOR SELECT TO authenticated, bot_installation, delegated
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
         OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))

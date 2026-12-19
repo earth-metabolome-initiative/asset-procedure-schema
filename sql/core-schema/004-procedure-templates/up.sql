@@ -83,13 +83,23 @@ CREATE TABLE procedure_template_variables (
     -- Constant `procedure_template_variables`, the table of this row.
     table_name_id public.table_kind NOT NULL GENERATED ALWAYS AS ('procedure_template_variables'::public.table_kind) STORED,
     FOREIGN KEY (namespace_id, id, table_name_id) REFERENCES value_declarations (namespace_id, id, table_name_id) ON DELETE CASCADE,
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    FOREIGN KEY (namespace_id, id, archived)
+        REFERENCES value_declarations (namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    previous_of_variable_archived BOOLEAN NOT NULL DEFAULT FALSE,
+    FOREIGN KEY (previous_of_variable_namespace_id, previous_of_variable_id, previous_of_variable_archived)
+        REFERENCES value_declarations (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     -- Namespace of `procedure_template_id`.
     procedure_template_namespace_id UUID NOT NULL,
     -- Template declaring the variable, which owns the declaration.
     procedure_template_id UUID NOT NULL,
     FOREIGN KEY (procedure_template_namespace_id, procedure_template_id) REFERENCES procedure_templates (namespace_id, id) ON DELETE CASCADE,
-    CONSTRAINT procedure_template_variables_declaration_owner_fkey FOREIGN KEY (namespace_id, id, procedure_template_namespace_id, procedure_template_id)
-        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) ON DELETE CASCADE,
+    organization_namespace_id UUID NOT NULL,
+    organization_id UUID NOT NULL,
+    CONSTRAINT procedure_template_variables_declaration_owner_fkey
+        FOREIGN KEY (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id)
+        ON UPDATE CASCADE ON DELETE CASCADE,
     -- Name of the variable, which the rules of the template read.
     name TEXT NOT NULL CHECK (name <> '' AND length(name) <= 255),
     -- What the variable holds.
@@ -116,6 +126,42 @@ CREATE INDEX ON procedure_template_variables (previous_of_variable_namespace_id,
 INSERT INTO table_names (id) VALUES ('procedure_template_variables');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id) VALUES
     ('procedure_template_variables', 'value_declarations'), ('procedure_template_variables', 'procedure_template_variables');
+
+CREATE FUNCTION check_previous_variable() RETURNS TRIGGER
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_template_variables variable
+        JOIN public.procedure_template_variables previous
+          ON (previous.namespace_id, previous.id) = (variable.previous_of_variable_namespace_id, variable.previous_of_variable_id)
+        JOIN public.value_declarations declaration ON (declaration.namespace_id, declaration.id) = (variable.namespace_id, variable.id)
+        JOIN public.value_declarations previous_declaration ON (previous_declaration.namespace_id, previous_declaration.id) = (previous.namespace_id, previous.id)
+        WHERE ((variable.namespace_id, variable.id) = (NEW.namespace_id, NEW.id)
+            OR (previous.namespace_id, previous.id) = (NEW.namespace_id, NEW.id))
+          AND declaration.value_kind_id <> previous_declaration.value_kind_id
+    ) THEN
+        RAISE EXCEPTION 'previous variable kind differs' USING ERRCODE = '23514';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_template_variables variable
+        JOIN public.procedure_template_variables previous
+          ON (previous.namespace_id, previous.id) = (variable.previous_of_variable_namespace_id, variable.previous_of_variable_id)
+        WHERE ((variable.namespace_id, variable.id) = (NEW.namespace_id, NEW.id)
+            OR (previous.namespace_id, previous.id) = (NEW.namespace_id, NEW.id))
+          AND (previous.direction_id = 'input' OR (variable.namespace_id, variable.id) = (previous.namespace_id, previous.id))
+    ) THEN
+        RAISE EXCEPTION 'previous variable is an input or itself' USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION check_previous_variable() FROM PUBLIC;
+CREATE TRIGGER procedure_template_variables_previous
+    AFTER INSERT OR UPDATE ON procedure_template_variables
+    FOR EACH ROW EXECUTE FUNCTION check_previous_variable();
+CREATE TRIGGER value_declarations_previous
+    AFTER UPDATE OF value_kind_id ON value_declarations
+    FOR EACH ROW EXECUTE FUNCTION check_previous_variable();
 
 -- A rule of a template, a boolean expression read in the frame of a run of that template.
 CREATE TABLE procedure_template_rules (

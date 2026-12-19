@@ -641,7 +641,11 @@ CREATE TABLE value_declarations (
     resource_id UUID,
     CHECK ((organization_namespace_id IS NULL) = (organization_id IS NULL) AND (organization_id IS NULL) = (resource_namespace_id IS NULL)
         AND (resource_namespace_id IS NULL) = (resource_id IS NULL)),
-    FOREIGN KEY (organization_namespace_id, organization_id, resource_namespace_id, resource_id) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id) ON DELETE CASCADE,
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    UNIQUE (namespace_id, id, archived),
+    FOREIGN KEY (organization_namespace_id, organization_id, resource_namespace_id, resource_id, archived)
+        REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived)
+        ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
     -- Table holding the row that declares this value.
     table_name_id public.table_kind NOT NULL REFERENCES table_names (id),
     -- Kind of the value.
@@ -649,10 +653,26 @@ CREATE TABLE value_declarations (
     -- Storage of `value_kind_id`.
     storage_id public.value_storage NOT NULL,
     CONSTRAINT value_declarations_kind_storage_fkey FOREIGN KEY (value_kind_id, storage_id) REFERENCES value_kinds (id, storage_id),
+    asset_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
+    typing_declaration_archived BOOLEAN NOT NULL DEFAULT FALSE,
+    placed_into_declaration_archived BOOLEAN NOT NULL DEFAULT FALSE,
+    retrieved_from_declaration_archived BOOLEAN NOT NULL DEFAULT FALSE,
+    FOREIGN KEY (asset_model_namespace_id, asset_model_id, asset_model_archived)
+        REFERENCES resources (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (typing_declaration_namespace_id, typing_declaration_id, typing_declaration_archived)
+        REFERENCES value_declarations (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (placed_into_declaration_namespace_id, placed_into_declaration_id, placed_into_declaration_archived)
+        REFERENCES value_declarations (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (retrieved_from_declaration_namespace_id, retrieved_from_declaration_id, retrieved_from_declaration_archived)
+        REFERENCES value_declarations (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     -- Whether the value may be absent.
     nullable BOOLEAN NOT NULL DEFAULT FALSE,
     -- Kind of quantity a number measures.
-    quantity_kind_id TEXT REFERENCES quantity_kinds (id),
+    quantity_kind_id TEXT,
+    -- UCUM code copied from the named quantity kind.
+    ucum_code TEXT,
+    CHECK ((quantity_kind_id IS NULL) = (ucum_code IS NULL)),
+    FOREIGN KEY (quantity_kind_id, ucum_code) REFERENCES quantity_kinds (id, ucum_code),
     -- UCUM code of the unit a number is held in.
     unit TEXT CHECK (unit <> '' AND length(unit) <= 63),
     -- Least number admitted, `-Infinity` without a lower bound.
@@ -660,11 +680,11 @@ CREATE TABLE value_declarations (
     -- Greatest number admitted, `Infinity` without an upper bound.
     maximum_float DOUBLE PRECISION CHECK (maximum_float > '-Infinity'::DOUBLE PRECISION AND maximum_float <= 'Infinity'::DOUBLE PRECISION),
     -- Tolerance of a number, as a percentage of the value.
-    tolerance_percentage DOUBLE PRECISION CONSTRAINT value_declarations_tolerance_percentage CHECK (tolerance_percentage > 0.0 AND tolerance_percentage <= 100.0),
+    tolerance_percentage DOUBLE PRECISION CONSTRAINT value_declarations_tolerance_positive CHECK (tolerance_percentage > 0.0 AND tolerance_percentage <= 100.0),
     -- Whether a number or an integer outside its bounds is refused or flagged.
     range_enforcement_id TEXT REFERENCES range_enforcements (id),
     -- Number proposed when none is given.
-    default_float DOUBLE PRECISION CHECK (default_float > '-Infinity'::DOUBLE PRECISION AND default_float < 'Infinity'::DOUBLE PRECISION),
+    default_float DOUBLE PRECISION,
     -- Least integer admitted.
     minimum_integer BIGINT,
     -- Greatest integer admitted.
@@ -695,6 +715,9 @@ CREATE TABLE value_declarations (
     -- Storage of `typing_declaration_id`, `asset_model` where it is named.
     typing_declaration_storage_id public.value_storage GENERATED ALWAYS AS (CASE WHEN typing_declaration_id IS NOT NULL THEN 'asset_model'::public.value_storage END) STORED,
     CONSTRAINT value_declarations_typing_declaration_fkey FOREIGN KEY (typing_declaration_namespace_id, typing_declaration_id, typing_declaration_value_kind_id, typing_declaration_storage_id) REFERENCES value_declarations (namespace_id, id, value_kind_id, storage_id) DEFERRABLE INITIALLY DEFERRED,
+    CONSTRAINT value_declarations_typing_declaration_owner_fkey
+        FOREIGN KEY (typing_declaration_namespace_id, typing_declaration_id, resource_namespace_id, resource_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) DEFERRABLE INITIALLY DEFERRED,
     -- Role an asset or a collection of assets plays in its step.
     role_id TEXT REFERENCES slot_roles (id),
     -- Whether an asset must be named.
@@ -729,9 +752,48 @@ CREATE TABLE value_declarations (
         (value_kind_id = 'number' AND minimum_float IS NOT NULL AND maximum_float IS NOT NULL)
         OR (value_kind_id <> 'number' AND minimum_float IS NULL AND maximum_float IS NULL
             AND quantity_kind_id IS NULL AND unit IS NULL AND tolerance_percentage IS NULL AND default_float IS NULL)),
+    CONSTRAINT value_declarations_float_bounds CHECK (minimum_float <= maximum_float),
+    CONSTRAINT value_declarations_float_default CHECK (
+        default_float > '-Infinity'::DOUBLE PRECISION AND default_float < 'Infinity'::DOUBLE PRECISION
+        AND default_float >= minimum_float AND default_float <= maximum_float),
+    CONSTRAINT value_declarations_integer_columns CHECK (
+        (value_kind_id = 'integer' AND minimum_integer IS NOT NULL AND maximum_integer IS NOT NULL)
+        OR (value_kind_id <> 'integer' AND minimum_integer IS NULL AND maximum_integer IS NULL AND default_integer IS NULL)),
+    CONSTRAINT value_declarations_integer_bounds CHECK (minimum_integer <= maximum_integer),
+    CONSTRAINT value_declarations_integer_default CHECK (default_integer >= minimum_integer AND default_integer <= maximum_integer),
+    CONSTRAINT value_declarations_boolean_columns CHECK (value_kind_id = 'boolean' OR default_boolean IS NULL),
+    CONSTRAINT value_declarations_maximum_length CHECK (maximum_length BETWEEN 1 AND 65536),
+    CONSTRAINT value_declarations_text_columns CHECK (
+        (storage_id = 'text' AND value_kind_id NOT IN ('choice', 'molecular_formula') AND maximum_length IS NOT NULL
+            AND (value_kind_id <> 'json' OR default_text IS NULL))
+        OR ((storage_id <> 'text' OR value_kind_id IN ('choice', 'molecular_formula')) AND maximum_length IS NULL AND default_text IS NULL)),
+    CONSTRAINT value_declarations_text_default CHECK (length(default_text) <= maximum_length),
+    CONSTRAINT value_declarations_instant_columns CHECK ((value_kind_id = 'instant') = (clock_checked IS NOT NULL)),
+    CONSTRAINT value_declarations_model_columns CHECK (
+        (table_name_id = 'catalog_function_parameters' AND asset_model_id IS NULL AND typing_declaration_id IS NULL)
+        OR (table_name_id <> 'catalog_function_parameters' AND (
+            (value_kind_id = 'asset' AND (asset_model_id IS NULL) <> (typing_declaration_id IS NULL))
+            OR (value_kind_id IN ('asset_model', 'asset_collection') AND asset_model_id IS NOT NULL AND typing_declaration_id IS NULL)
+            OR (value_kind_id NOT IN ('asset', 'asset_model', 'asset_collection') AND asset_model_id IS NULL AND typing_declaration_id IS NULL)))),
+    CONSTRAINT value_declarations_role_columns CHECK (
+        ((value_kind_id IN ('asset', 'asset_collection') AND table_name_id <> 'catalog_function_parameters') = (role_id IS NOT NULL))
+        AND ((value_kind_id = 'asset' AND table_name_id <> 'catalog_function_parameters') = (requires_asset IS NOT NULL))),
+    CONSTRAINT value_declarations_counts CHECK (
+        (value_kind_id = 'asset_collection' AND minimum_count IS NOT NULL AND maximum_count IS NOT NULL
+            AND shortfall_fails IS NOT NULL AND minimum_count >= 0 AND minimum_count <= maximum_count)
+        OR (value_kind_id <> 'asset_collection' AND minimum_count IS NULL AND maximum_count IS NULL AND shortfall_fails IS NULL)),
+    CONSTRAINT value_declarations_strict_bound CHECK (
+        value_kind_id <> 'number' OR range_enforcement_id <> 'strict'
+        OR minimum_float > '-Infinity'::DOUBLE PRECISION OR maximum_float < 'Infinity'::DOUBLE PRECISION),
+    CONSTRAINT value_declarations_owner_presence CHECK (
+        (table_name_id = 'catalog_function_parameters') = (resource_id IS NULL)),
+    CONSTRAINT value_declarations_unit_ucum CHECK (ucum_is_strict(unit)),
+    CONSTRAINT value_declarations_unit_kind CHECK (
+        CASE WHEN ucum_is_strict(unit) THEN ucum_is_commensurable(unit, ucum_code) ELSE TRUE END),
     UNIQUE (namespace_id, id, table_name_id),
     UNIQUE (namespace_id, id, value_kind_id, storage_id),
     UNIQUE (namespace_id, id, resource_namespace_id, resource_id),
+    UNIQUE (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, value_kind_id, storage_id, resource_namespace_id, resource_id),
     UNIQUE (namespace_id, id, role_id),
     UNIQUE (namespace_id, id, maximum_length),
@@ -783,7 +845,19 @@ CREATE TABLE declaration_choices (
     -- Resource owning the declaration.
     resource_id UUID NOT NULL,
     FOREIGN KEY (resource_namespace_id, resource_id) REFERENCES resources (namespace_id, id) ON DELETE CASCADE,
-    CONSTRAINT declaration_choices_declaration_fkey FOREIGN KEY (declaration_namespace_id, declaration_id, declaration_value_kind_id, declaration_storage_id, resource_namespace_id, resource_id) REFERENCES value_declarations (namespace_id, id, value_kind_id, storage_id, resource_namespace_id, resource_id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    organization_namespace_id UUID NOT NULL,
+    organization_id UUID NOT NULL,
+    CONSTRAINT declaration_choices_declaration_fkey
+        FOREIGN KEY (declaration_namespace_id, declaration_id, declaration_value_kind_id, declaration_storage_id, resource_namespace_id, resource_id)
+        REFERENCES value_declarations (namespace_id, id, value_kind_id, storage_id, resource_namespace_id, resource_id)
+        ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    CONSTRAINT declaration_choices_declaration_owner_fkey
+        FOREIGN KEY (declaration_namespace_id, declaration_id, resource_namespace_id, resource_id, organization_namespace_id, organization_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id)
+        ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    FOREIGN KEY (declaration_namespace_id, declaration_id, archived)
+        REFERENCES value_declarations (namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
     -- Text of the choice.
     choice TEXT NOT NULL CHECK (choice <> '' AND length(choice) <= 255),
     -- Place of the choice among the choices of its declaration.
@@ -808,12 +882,20 @@ CREATE TABLE model_property_declarations (
     -- Constant `model_property_declarations`, the table of this row.
     table_name_id public.table_kind NOT NULL GENERATED ALWAYS AS ('model_property_declarations'::public.table_kind) STORED,
     FOREIGN KEY (namespace_id, id, table_name_id) REFERENCES value_declarations (namespace_id, id, table_name_id) ON DELETE CASCADE,
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    FOREIGN KEY (namespace_id, id, archived)
+        REFERENCES value_declarations (namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
     -- Namespace of `model_id`.
     model_namespace_id UUID NOT NULL,
     -- Model declaring the property, which owns the declaration.
     model_id UUID NOT NULL,
     FOREIGN KEY (model_namespace_id, model_id) REFERENCES asset_models (namespace_id, id) ON DELETE CASCADE,
-    CONSTRAINT model_property_declarations_declaration_owner_fkey FOREIGN KEY (namespace_id, id, model_namespace_id, model_id) REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) ON DELETE CASCADE,
+    organization_namespace_id UUID NOT NULL,
+    organization_id UUID NOT NULL,
+    CONSTRAINT model_property_declarations_declaration_owner_fkey
+        FOREIGN KEY (namespace_id, id, model_namespace_id, model_id, organization_namespace_id, organization_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id)
+        ON UPDATE CASCADE ON DELETE CASCADE,
     -- Name of the property.
     name TEXT NOT NULL CHECK (name <> '' AND length(name) <= 255),
     -- What the property describes.
@@ -840,6 +922,19 @@ BEGIN
     ) THEN
         RAISE EXCEPTION 'property name is already inherited' USING ERRCODE = '23514';
     END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.asset_model_ancestors descendant
+        JOIN public.model_property_declarations property
+          ON (property.model_namespace_id, property.model_id) =
+             (descendant.descendant_model_namespace_id, descendant.descendant_model_id)
+        WHERE (descendant.ancestor_model_namespace_id, descendant.ancestor_model_id) =
+              (NEW.model_namespace_id, NEW.model_id)
+          AND (descendant.descendant_model_namespace_id, descendant.descendant_model_id) <>
+              (NEW.model_namespace_id, NEW.model_id)
+          AND property.name = NEW.name
+    ) THEN
+        RAISE EXCEPTION 'property name is already declared below' USING ERRCODE = '23514';
+    END IF;
     RETURN NEW;
 END;
 $$;
@@ -859,6 +954,9 @@ CREATE TABLE catalog_function_parameters (
     -- Constant `catalog_function_parameters`, the table of this row.
     table_name_id public.table_kind NOT NULL GENERATED ALWAYS AS ('catalog_function_parameters'::public.table_kind) STORED,
     FOREIGN KEY (namespace_id, id, table_name_id) REFERENCES value_declarations (namespace_id, id, table_name_id) ON DELETE CASCADE,
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    FOREIGN KEY (namespace_id, id, archived)
+        REFERENCES value_declarations (namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
     -- Function taking the parameter.
     catalog_function_id TEXT NOT NULL REFERENCES catalog_functions (id),
     -- Place of the parameter among the parameters of its function.

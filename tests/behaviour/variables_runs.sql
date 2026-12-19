@@ -46,12 +46,13 @@ END
 $$;
 CREATE FUNCTION pg_temp.declare(identifier UUID, resource UUID, owner_table TEXT, limits JSONB) RETURNS VOID LANGUAGE sql AS $$
   SELECT pg_temp.insert_row('value_declarations', pg_temp.entity(identifier) || pg_temp.key('resource', resource)
-    || jsonb_build_object('table_name_id', owner_table) || limits)
+    || jsonb_build_object('table_name_id', owner_table, 'ucum_code',
+        (SELECT ucum_code FROM quantity_kinds WHERE id = limits->>'quantity_kind_id')) || limits)
 $$;
 CREATE FUNCTION pg_temp.variable(number INTEGER, template INTEGER, variable_name TEXT, direction TEXT, limits JSONB) RETURNS VOID LANGUAGE sql AS $$
   SELECT pg_temp.declare(pg_temp.u('b1', number), pg_temp.u('cb', template), 'procedure_template_variables', limits);
   SELECT pg_temp.insert_row('procedure_template_variables',
-    (pg_temp.entity(pg_temp.u('b1', number)) - 'organization_namespace_id' - 'organization_id')
+    (pg_temp.entity(pg_temp.u('b1', number)))
     || pg_temp.key('procedure_template', pg_temp.u('cb', template)) || jsonb_build_object('name', variable_name, 'direction_id', direction))
 $$;
 CREATE FUNCTION pg_temp.value(identifier UUID, declaration UUID, resource UUID, owner_table TEXT, payload JSONB) RETURNS VOID LANGUAGE sql AS $$
@@ -119,9 +120,11 @@ SELECT lives_ok($$
     (9, 'colour', '{"value_kind_id":"choice","storage_id":"text"}'),
     (10, 'gradient', '{"value_kind_id":"json","storage_id":"text","maximum_length":4096}')
   ) declarations(number, name, limits);
-  INSERT INTO declaration_choices (namespace_id, id, declaration_namespace_id, declaration_id, resource_namespace_id, resource_id, choice, position, is_default)
+  INSERT INTO declaration_choices (namespace_id, id, declaration_namespace_id, declaration_id, resource_namespace_id, resource_id, choice, position, is_default,
+      organization_namespace_id, organization_id)
     VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('a3', 1), '30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 9),
-      '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 1), 'blue', 1, true);
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 1), 'blue', 1, true,
+      '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001');
   SELECT pg_temp.variable(11, 1, 'sample', 'input',
     jsonb_build_object('value_kind_id', 'asset', 'storage_id', 'asset', 'role_id', 'input', 'requires_asset', false)
     || pg_temp.key('asset_model', pg_temp.u('d2', 1)));
@@ -595,7 +598,7 @@ SELECT lives_ok($$
   SELECT pg_temp.declare(pg_temp.u('b6', 1), pg_temp.u('d2', 1), 'model_property_declarations',
     '{"value_kind_id":"number","storage_id":"float","unit":"mL","quantity_kind_id":"volume","minimum_float":0,"maximum_float":100}');
   SELECT pg_temp.insert_row('model_property_declarations',
-    (pg_temp.entity(pg_temp.u('b6', 1)) - 'organization_namespace_id' - 'organization_id')
+    (pg_temp.entity(pg_temp.u('b6', 1)))
     || pg_temp.key('model', pg_temp.u('d2', 1)) || '{"name":"capacity"}');
   SELECT pg_temp.value(pg_temp.u('a1', 401), pg_temp.u('b6', 1), pg_temp.u('d2', 1), 'model_property_values', '{"float_value":10}');
   SELECT pg_temp.value(pg_temp.u('a1', 402), pg_temp.u('b6', 1), pg_temp.u('d2', 2), 'model_property_values', '{"float_value":15}');
@@ -608,7 +611,7 @@ SELECT lives_ok($$
   SELECT pg_temp.declare(pg_temp.u('b6', 2), pg_temp.u('d2', 1), 'model_property_declarations',
     '{"value_kind_id":"number","storage_id":"float","unit":"mg","quantity_kind_id":"mass","minimum_float":0,"maximum_float":100}');
   SELECT pg_temp.insert_row('model_property_declarations',
-    (pg_temp.entity(pg_temp.u('b6', 2)) - 'organization_namespace_id' - 'organization_id')
+    (pg_temp.entity(pg_temp.u('b6', 2)))
     || pg_temp.key('model', pg_temp.u('d2', 1)) || '{"name":"tare","applies_to_assets":true}');
   SELECT pg_temp.value(pg_temp.u('a1', 403), pg_temp.u('b6', 2), pg_temp.u('da', 1), 'asset_property_values', '{"float_value":2}');
   SELECT pg_temp.value(pg_temp.u('a1', 404), pg_temp.u('b6', 2), pg_temp.u('da', 1), 'asset_property_values', '{"float_value":2.1}');
@@ -890,8 +893,9 @@ SELECT lives_ok($$
     || '{"organization_id":"20000000-0000-7000-8000-000000000002","table_name_id":"procedure_template_variables","value_kind_id":"number",
       "storage_id":"float","unit":"mg","minimum_float":0,"maximum_float":100}');
   SELECT pg_temp.insert_row('procedure_template_variables',
-    (pg_temp.entity(pg_temp.u('b1', 90)) - 'organization_namespace_id' - 'organization_id')
-    || pg_temp.key('procedure_template', pg_temp.u('cb', 20)) || '{"name":"reference mass","direction_id":"output"}');
+    (pg_temp.entity(pg_temp.u('b1', 90)))
+    || pg_temp.key('procedure_template', pg_temp.u('cb', 20))
+    || '{"organization_id":"20000000-0000-7000-8000-000000000002","name":"reference mass","direction_id":"output"}');
   SELECT pg_temp.insert_row('procedure_template_parameters', pg_temp.entity(pg_temp.u('7b', 20))
     || pg_temp.key('procedure_template', pg_temp.u('cb', 20))
     || '{"organization_id":"20000000-0000-7000-8000-000000000002","name":"note","value_kind_id":"number","quantity_kind_id":"ratio","required":false}');

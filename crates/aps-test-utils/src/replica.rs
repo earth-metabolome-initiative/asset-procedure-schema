@@ -385,6 +385,7 @@ impl Replica {
         sqlitegis::sqlite::register_on_every_new_connection();
         let mut connection =
             SqliteConnection::establish(":memory:").expect("in-memory SQLite database");
+        ucumber::sqlite::register(&mut connection).expect("UCUM functions");
         jsonb_functions().register(&mut connection).expect("jsonb functions");
         regex_functions().register(&mut connection).expect("regex functions");
         pg_lower_utils::register_impl(&mut connection, |text: Option<String>| {

@@ -331,7 +331,9 @@ CREATE TABLE quantity_kinds (
     -- Symbol displayed beside a stored value.
     unit_symbol TEXT NOT NULL CHECK (unit_symbol <> '' AND length(unit_symbol) <= 63),
     -- UCUM code of the stored unit.
-    ucum_code TEXT NOT NULL CHECK (ucum_code <> '' AND length(ucum_code) <= 63)
+    ucum_code TEXT NOT NULL CHECK (ucum_code <> '' AND length(ucum_code) <= 63),
+    CONSTRAINT quantity_kinds_ucum_code CHECK (ucum_is_strict(ucum_code)),
+    UNIQUE (id, ucum_code)
 );
 INSERT INTO quantity_kinds (id, unit_symbol, ucum_code) VALUES
     ('mass', 'kg', 'kg'), ('volume', 'L', 'L'), ('temperature', 'K', 'K'),

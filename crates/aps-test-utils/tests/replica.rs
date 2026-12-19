@@ -115,6 +115,7 @@ fn insert_declaration(
     table: TableKind,
     kind: &str,
     storage: ValueStorage,
+    model: Option<(Uuid, Uuid)>,
 ) -> QueryResult<Uuid> {
     let declaration = Uuid::new_v4();
     let organization = tenant.organization();
@@ -131,7 +132,20 @@ fn insert_declaration(
             value_declarations::storage_id.eq(storage),
             value_declarations::minimum_float.eq((kind == "number").then_some(1.0)),
             value_declarations::maximum_float.eq((kind == "number").then_some(100.0)),
-            value_declarations::maximum_length.eq((storage == ValueStorage::Text).then_some(4096)),
+            value_declarations::maximum_length.eq(
+                (storage == ValueStorage::Text && !matches!(kind, "choice" | "molecular_formula"))
+                    .then_some(4096),
+            ),
+            value_declarations::minimum_integer.eq((kind == "integer").then_some(i64::MIN)),
+            value_declarations::maximum_integer.eq((kind == "integer").then_some(i64::MAX)),
+            value_declarations::clock_checked.eq((kind == "instant").then_some(false)),
+            value_declarations::asset_model_namespace_id.eq(model.map(|(namespace, _)| namespace)),
+            value_declarations::asset_model_id.eq(model.map(|(_, identifier)| identifier)),
+            value_declarations::role_id.eq(matches!(kind, "asset" | "asset_collection").then_some("input")),
+            value_declarations::requires_asset.eq((kind == "asset").then_some(false)),
+            value_declarations::minimum_count.eq((kind == "asset_collection").then_some(0)),
+            value_declarations::maximum_count.eq((kind == "asset_collection").then_some(8)),
+            value_declarations::shortfall_fails.eq((kind == "asset_collection").then_some(false)),
         ))
         .execute(connection)?;
     Ok(declaration)
@@ -151,6 +165,7 @@ fn insert_property(
         TableKind::ModelPropertyDeclarations,
         kind,
         storage,
+        matches!(kind, "asset" | "asset_model" | "asset_collection").then_some((tenant.namespace(), model)),
     )?;
     insert_into(model_property_declarations::table)
         .values((
@@ -159,6 +174,8 @@ fn insert_property(
             model_property_declarations::model_namespace_id.eq(tenant.namespace()),
             model_property_declarations::model_id.eq(model),
             model_property_declarations::name.eq(kind),
+            model_property_declarations::organization_namespace_id.eq(tenant.organization().namespace_id),
+            model_property_declarations::organization_id.eq(tenant.organization().id),
         ))
         .execute(connection)?;
     Ok(declaration)
@@ -389,7 +406,18 @@ fn insert_variable(
         TableKind::ProcedureTemplateVariables,
         kind,
         storage,
+        None,
     )?;
+    insert_variable_row(connection, tenant, template, variable, name)
+}
+
+fn insert_variable_row(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    template: Uuid,
+    variable: Uuid,
+    name: &str,
+) -> QueryResult<Uuid> {
     insert_into(procedure_template_variables::table)
         .values((
             procedure_template_variables::namespace_id.eq(tenant.namespace()),
@@ -398,6 +426,8 @@ fn insert_variable(
             procedure_template_variables::procedure_template_id.eq(template),
             procedure_template_variables::name.eq(name),
             procedure_template_variables::direction_id.eq("input"),
+            procedure_template_variables::organization_namespace_id.eq(tenant.organization().namespace_id),
+            procedure_template_variables::organization_id.eq(tenant.organization().id),
         ))
         .execute(connection)?;
     Ok(variable)
@@ -813,19 +843,16 @@ fn insert_asset_variable(
     } else {
         ("asset", ValueStorage::Asset)
     };
-    let variable = insert_variable(connection, tenant, template, name, kind, storage)?;
-    update(value_declarations::table.find((tenant.namespace(), variable)))
-        .set((
-            value_declarations::asset_model_namespace_id.eq(tenant.namespace()),
-            value_declarations::asset_model_id.eq(model),
-            value_declarations::role_id.eq("input"),
-            value_declarations::requires_asset.eq((!collection).then_some(false)),
-            value_declarations::minimum_count.eq(collection.then_some(0)),
-            value_declarations::maximum_count.eq(collection.then_some(8)),
-            value_declarations::shortfall_fails.eq(collection.then_some(false)),
-        ))
-        .execute(connection)?;
-    Ok(variable)
+    let variable = insert_declaration(
+        connection,
+        tenant,
+        template,
+        TableKind::ProcedureTemplateVariables,
+        kind,
+        storage,
+        Some((tenant.namespace(), model)),
+    )?;
+    insert_variable_row(connection, tenant, template, variable, name)
 }
 
 fn insert_call_binding(
@@ -1657,7 +1684,7 @@ fn t377_model_property_names_are_unique() {
 }
 
 #[test]
-fn t378_descendants_inherit_property_names() {
+fn t378_t417_property_names_are_free_along_the_model_line() {
     let (mut replica, tenant, model) = lookup_replica();
     let descendant = Uuid::new_v4();
     replica
@@ -1694,7 +1721,679 @@ fn t378_descendants_inherit_property_names() {
             .expect_err("inherited property name"),
         "property name is already inherited",
     );
+    assert_message(
+        replica.deliver(|connection| {
+            insert_property(connection, &tenant, model, "text", ValueStorage::Text)
+        }).expect_err("descendant property name"),
+        "property name is already declared below",
+    );
 }
+
+#[test]
+fn t24_t25_t26_t28_t29_asset_typing_uses_a_model_in_its_template() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (asset, typing, scalar, other) = replica.deliver(|connection| {
+        let template = insert_template(connection, &tenant, "typed assets")?;
+        let other_template = insert_template(connection, &tenant, "other typed assets")?;
+        let typing = insert_declaration(connection, &tenant, template, TableKind::ProcedureTemplateVariables,
+            "asset_model", ValueStorage::AssetModel, Some((tenant.namespace(), model)))?;
+        insert_variable_row(connection, &tenant, template, typing, "model")?;
+        let other = insert_declaration(connection, &tenant, other_template, TableKind::ProcedureTemplateVariables,
+            "asset_model", ValueStorage::AssetModel, Some((tenant.namespace(), model)))?;
+        insert_variable_row(connection, &tenant, other_template, other, "model")?;
+        let scalar = insert_variable(connection, &tenant, template, "flag", "boolean", ValueStorage::Boolean)?;
+        let asset = insert_asset_variable(connection, &tenant, template, model, "sample", false)?;
+        update(value_declarations::table.find((tenant.namespace(), asset)))
+            .set((
+                value_declarations::asset_model_namespace_id.eq(None::<Uuid>),
+                value_declarations::asset_model_id.eq(None::<Uuid>),
+                value_declarations::typing_declaration_namespace_id.eq(tenant.namespace()),
+                value_declarations::typing_declaration_id.eq(typing),
+            ))
+            .execute(connection)?;
+        Ok((asset, typing, scalar, other))
+    }).expect("asset typed by its template model variable");
+    for invalid in [scalar, other] {
+        assert_foreign_key(replica.deliver(|connection| {
+            update(value_declarations::table.find((tenant.namespace(), asset)))
+                .set(value_declarations::typing_declaration_id.eq(invalid))
+                .execute(connection)
+        }).expect_err("invalid typing variable"));
+    }
+    assert_message(replica.deliver(|connection| {
+        update(value_declarations::table.find((tenant.namespace(), asset)))
+            .set((
+                value_declarations::asset_model_namespace_id.eq(tenant.namespace()),
+                value_declarations::asset_model_id.eq(model),
+            ))
+            .execute(connection)
+    }).expect_err("both typing sources"), "value_declarations_model_columns");
+    assert_message(replica.deliver(|connection| {
+        update(value_declarations::table.find((tenant.namespace(), typing)))
+            .set((
+                value_declarations::asset_model_namespace_id.eq(None::<Uuid>),
+                value_declarations::asset_model_id.eq(None::<Uuid>),
+                value_declarations::typing_declaration_namespace_id.eq(tenant.namespace()),
+                value_declarations::typing_declaration_id.eq(typing),
+            ))
+            .execute(connection)
+    }).expect_err("model variable without a fixed model"), "value_declarations_model_columns");
+}
+
+#[test]
+fn t31_t32_t33_previous_variables_keep_kind_template_and_direction() {
+    let (mut replica, tenant, _) = lookup_replica();
+    let (source, previous, scalar, other) = replica.deliver(|connection| {
+        let template = insert_template(connection, &tenant, "previous values")?;
+        let other_template = insert_template(connection, &tenant, "other previous values")?;
+        let source = insert_variable(connection, &tenant, template, "mass", "number", ValueStorage::Float)?;
+        let previous = insert_variable(connection, &tenant, template, "previous mass", "number", ValueStorage::Float)?;
+        let scalar = insert_variable(connection, &tenant, template, "flag", "boolean", ValueStorage::Boolean)?;
+        let other = insert_variable(connection, &tenant, other_template, "mass", "number", ValueStorage::Float)?;
+        update(procedure_template_variables::table.filter(procedure_template_variables::id.eq_any([source, scalar, other])))
+            .set(procedure_template_variables::direction_id.eq("output"))
+            .execute(connection)?;
+        update(procedure_template_variables::table.find((tenant.namespace(), previous)))
+            .set((
+                procedure_template_variables::direction_id.eq("local"),
+                procedure_template_variables::previous_of_variable_namespace_id.eq(tenant.namespace()),
+                procedure_template_variables::previous_of_variable_id.eq(source),
+            ))
+            .execute(connection)?;
+        Ok((source, previous, scalar, other))
+    }).expect("local follows an output of its kind and template");
+    assert_message(replica.deliver(|connection| {
+        update(procedure_template_variables::table.find((tenant.namespace(), previous)))
+            .set(procedure_template_variables::previous_of_variable_id.eq(scalar))
+            .execute(connection)
+    }).expect_err("different kind"), "previous variable kind differs");
+    assert_foreign_key(replica.deliver(|connection| {
+        update(procedure_template_variables::table.find((tenant.namespace(), previous)))
+            .set(procedure_template_variables::previous_of_variable_id.eq(other))
+            .execute(connection)
+    }).expect_err("different template"));
+    assert_message(replica.deliver(|connection| {
+        update(procedure_template_variables::table.find((tenant.namespace(), source)))
+            .set(procedure_template_variables::direction_id.eq("input"))
+            .execute(connection)
+    }).expect_err("input source"), "previous variable is an input or itself");
+    assert_message(replica.deliver(|connection| {
+        update(procedure_template_variables::table.find((tenant.namespace(), previous)))
+            .set(procedure_template_variables::previous_of_variable_id.eq(previous))
+            .execute(connection)
+    }).expect_err("self-reference"), "previous variable is an input or itself");
+}
+
+fn insert_choice(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    model: Uuid,
+    declaration: Uuid,
+    text: &str,
+    position: i32,
+    default: bool,
+) -> QueryResult<Uuid> {
+    let choice = Uuid::new_v4();
+    insert_into(aps::declaration_choices::table)
+        .values((
+            aps::declaration_choices::namespace_id.eq(tenant.namespace()),
+            aps::declaration_choices::id.eq(choice),
+            aps::declaration_choices::declaration_namespace_id.eq(tenant.namespace()),
+            aps::declaration_choices::declaration_id.eq(declaration),
+            aps::declaration_choices::resource_namespace_id.eq(tenant.namespace()),
+            aps::declaration_choices::resource_id.eq(model),
+            aps::declaration_choices::choice.eq(text),
+            aps::declaration_choices::position.eq(position),
+            aps::declaration_choices::is_default.eq(default),
+            aps::declaration_choices::organization_namespace_id.eq(tenant.organization().namespace_id),
+            aps::declaration_choices::organization_id.eq(tenant.organization().id),
+        ))
+        .execute(connection)?;
+    Ok(choice)
+}
+
+macro_rules! choice_unique {
+    ($name:ident, $change:expr) => {
+        #[test]
+        fn $name() {
+            let (mut replica, tenant, model) = lookup_replica();
+            let second = replica.deliver(|connection| {
+                let declaration = insert_property(connection, &tenant, model, "choice", ValueStorage::Text)?;
+                insert_choice(connection, &tenant, model, declaration, "red", 1, true)?;
+                insert_choice(connection, &tenant, model, declaration, "green", 2, false)
+            }).expect("distinct choices with one default");
+            let error = replica.deliver(|connection| {
+                update(aps::declaration_choices::table.find((tenant.namespace(), second)))
+                    .set($change)
+                    .execute(connection)
+            }).expect_err("duplicate choice attribute");
+            assert!(matches!(error, Error::DatabaseError(DatabaseErrorKind::UniqueViolation, _)), "{error}");
+        }
+    };
+}
+
+choice_unique!(t20_choice_text_is_unique, aps::declaration_choices::choice.eq("red"));
+choice_unique!(t21_choice_positions_are_unique, aps::declaration_choices::position.eq(1));
+choice_unique!(t22_choice_defaults_are_unique, aps::declaration_choices::is_default.eq(true));
+
+#[test]
+fn t23_choice_rows_name_choice_declarations() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (choice, text) = replica.deliver(|connection| {
+        let declaration = insert_property(connection, &tenant, model, "choice", ValueStorage::Text)?;
+        let choice = insert_choice(connection, &tenant, model, declaration, "red", 1, false)?;
+        let text = insert_property(connection, &tenant, model, "text", ValueStorage::Text)?;
+        Ok((choice, text))
+    }).expect("choice and text declarations");
+    assert_foreign_key(replica.deliver(|connection| {
+        update(aps::declaration_choices::table.find((tenant.namespace(), choice)))
+            .set(aps::declaration_choices::declaration_id.eq(text))
+            .execute(connection)
+    }).expect_err("choice of a text declaration"));
+}
+
+#[test]
+fn t416_choices_copy_the_declaration_owner() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (choice, other) = replica.deliver(|connection| {
+        let declaration = insert_property(connection, &tenant, model, "choice", ValueStorage::Text)?;
+        let choice = insert_choice(connection, &tenant, model, declaration, "red", 1, false)?;
+        let other = insert_template(connection, &tenant, "other owner")?;
+        Ok((choice, other))
+    }).expect("choice with its declaration owner");
+    assert_foreign_key(replica.deliver(|connection| {
+        update(aps::declaration_choices::table.find((tenant.namespace(), choice)))
+            .set(aps::declaration_choices::resource_id.eq(other))
+            .execute(connection)
+    }).expect_err("different declaration owner"));
+}
+
+#[test]
+fn t8_t9_names_are_local_to_templates() {
+    let (mut replica, tenant, _) = lookup_replica();
+    let template = replica.deliver(|connection| {
+        let first = insert_template(connection, &tenant, "first")?;
+        let second = insert_template(connection, &tenant, "second")?;
+        insert_variable(connection, &tenant, first, "mass", "number", ValueStorage::Float)?;
+        insert_variable(connection, &tenant, second, "mass", "number", ValueStorage::Float)?;
+        Ok(first)
+    }).expect("same name in different templates");
+    let error = replica.deliver(|connection| {
+        insert_variable(connection, &tenant, template, "mass", "number", ValueStorage::Float)
+    }).expect_err("duplicate name in one template");
+    assert!(matches!(error, Error::DatabaseError(DatabaseErrorKind::UniqueViolation, _)), "{error}");
+}
+
+#[test]
+fn t415_variables_copy_the_declaration_owner() {
+    let (mut replica, tenant, _) = lookup_replica();
+    let (variable, other) = replica.deliver(|connection| {
+        let template = insert_template(connection, &tenant, "owner")?;
+        let other = insert_template(connection, &tenant, "other")?;
+        let variable = insert_variable(connection, &tenant, template, "mass", "number", ValueStorage::Float)?;
+        Ok((variable, other))
+    }).expect("variable with its declaration owner");
+    assert_foreign_key(replica.deliver(|connection| {
+        update(procedure_template_variables::table.find((tenant.namespace(), variable)))
+            .set(procedure_template_variables::procedure_template_id.eq(other))
+            .execute(connection)
+    }).expect_err("different variable owner"));
+}
+
+#[test]
+fn t408_t641_quantity_codes_are_strict_ucum() {
+    let mut replica = Replica::new();
+    for unit in ["m2", "m", "m.s", "s.m"] {
+        replica.deliver(|connection| {
+            insert_into(aps::quantity_kinds::table)
+                .values((
+                    aps::quantity_kinds::id.eq(format!("strict_{unit}")),
+                    aps::quantity_kinds::ucum_code.eq(unit),
+                ))
+                .execute(connection)
+        }).expect("strict UCUM code");
+    }
+    for unit in ["not_a_unit", "m+2", "m02", "m1", "(m)"] {
+        assert_message(replica.deliver(|connection| {
+            insert_into(aps::quantity_kinds::table)
+                .values((
+                    aps::quantity_kinds::id.eq("invalid"),
+                    aps::quantity_kinds::ucum_code.eq(unit),
+                ))
+                .execute(connection)
+        }).expect_err("invalid UCUM code"), "quantity_kinds_ucum_code");
+    }
+}
+
+#[test]
+fn t406_t641_number_units_accept_strict_spellings() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let declaration = replica.deliver(|connection| {
+        insert_property(connection, &tenant, model, "number", ValueStorage::Float)
+    }).expect("number declaration");
+    for unit in ["uL", "Cel", "mg/kg/min", "{rpm}", "m2", "m", "m.s", "s.m"] {
+        replica.deliver(|connection| {
+            update(value_declarations::table.find((tenant.namespace(), declaration)))
+                .set(value_declarations::unit.eq(unit))
+                .execute(connection)
+        }).expect("strict UCUM unit");
+    }
+}
+
+#[test]
+fn t407_number_units_match_named_kinds() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let declaration = replica.deliver(|connection| {
+        let declaration = insert_property(connection, &tenant, model, "number", ValueStorage::Float)?;
+        update(value_declarations::table.find((tenant.namespace(), declaration)))
+            .set((
+                value_declarations::unit.eq("mg"),
+                value_declarations::quantity_kind_id.eq("mass"),
+                value_declarations::ucum_code.eq("kg"),
+            ))
+            .execute(connection)?;
+        Ok(declaration)
+    }).expect("mass in milligrams");
+    assert_message(replica.deliver(|connection| {
+        update(value_declarations::table.find((tenant.namespace(), declaration)))
+            .set(value_declarations::unit.eq("s"))
+            .execute(connection)
+    }).expect_err("mass measured in seconds"), "value_declarations_unit_kind");
+}
+
+#[test]
+fn t609_parameter_declarations_have_no_owner_and_are_readable() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let key = replica.deliver(|connection| {
+        let key = insert_parameter(connection)?;
+        update(value_declarations::table.find(key))
+            .set(value_declarations::unit.eq("mg"))
+            .execute(connection)?;
+        update(catalog_function_parameters::table.find(key))
+            .set(catalog_function_parameters::unit_rule_id.eq("unit"))
+            .execute(connection)?;
+        Ok(key)
+    }).expect("ownerless parameter declaration with its bounds and unit");
+    let reader = replica.deliver(|connection| Ok(Tenant::insert(connection))).expect("reader");
+    replica.act_as(Some(reader.user()));
+    let declaration = value_declarations::table.find(key)
+        .select((value_declarations::value_kind_id, value_declarations::minimum_float,
+            value_declarations::maximum_float, value_declarations::unit, value_declarations::resource_id))
+        .first::<(String, Option<f64>, Option<f64>, Option<String>, Option<Uuid>)>(replica.connection())
+        .expect("catalog parameter without grants");
+    assert_eq!(declaration, ("number".to_owned(), Some(1.0), Some(100.0), Some("mg".to_owned()), None));
+    assert_message(replica.deliver(|connection| {
+        update(value_declarations::table.find(key))
+            .set((
+                value_declarations::organization_namespace_id.eq(tenant.organization().namespace_id),
+                value_declarations::organization_id.eq(tenant.organization().id),
+                value_declarations::resource_namespace_id.eq(tenant.namespace()),
+                value_declarations::resource_id.eq(model),
+            ))
+            .execute(connection)
+    }).expect_err("owned catalog parameter"), "value_declarations_owner_presence");
+    let property = replica.deliver(|connection| {
+        insert_property(connection, &tenant, model, "boolean", ValueStorage::Boolean)
+    }).expect("owned property");
+    assert_message(replica.deliver(|connection| {
+        update(value_declarations::table.find((tenant.namespace(), property)))
+            .set((
+                value_declarations::organization_namespace_id.eq(None::<Uuid>),
+                value_declarations::organization_id.eq(None::<Uuid>),
+                value_declarations::resource_namespace_id.eq(None::<Uuid>),
+                value_declarations::resource_id.eq(None::<Uuid>),
+            ))
+            .execute(connection)
+    }).expect_err("ownerless property"), "value_declarations_owner_presence");
+}
+
+#[test]
+fn t420_archiving_owners_archives_declarations() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (template, variable, property) = replica.deliver(|connection| {
+        let template = insert_template(connection, &tenant, "archive declarations")?;
+        let variable = insert_variable(connection, &tenant, template, "flag", "boolean", ValueStorage::Boolean)?;
+        let property = insert_property(connection, &tenant, model, "boolean", ValueStorage::Boolean)?;
+        Ok((template, variable, property))
+    }).expect("unfrozen declarations");
+    for resource in [template, model] {
+        replica.deliver(|connection| {
+            update(resources::table.find((tenant.namespace(), resource)))
+                .set(resources::archived_at.eq(rosetta_utc::TimestampUTC::now()))
+                .execute(connection)
+        }).expect("archive owning resource");
+    }
+    for declaration in [variable, property] {
+        assert!(value_declarations::table.find((tenant.namespace(), declaration))
+            .select(value_declarations::archived).first::<bool>(replica.connection()).expect("declaration archive"));
+    }
+    assert!(procedure_template_variables::table.find((tenant.namespace(), variable))
+        .select(procedure_template_variables::archived).first::<bool>(replica.connection()).expect("variable archive"));
+    assert!(model_property_declarations::table.find((tenant.namespace(), property))
+        .select(model_property_declarations::archived).first::<bool>(replica.connection()).expect("property archive"));
+}
+
+fn grant_reader(
+    connection: &mut SqliteConnection,
+    owner: &Tenant,
+    resource: Uuid,
+    reader: Uuid,
+) -> QueryResult<usize> {
+    insert_into(aps::user_grants::table)
+        .values((
+            aps::user_grants::organization_namespace_id.eq(owner.organization().namespace_id),
+            aps::user_grants::organization_id.eq(owner.organization().id),
+            aps::user_grants::resource_namespace_id.eq(owner.namespace()),
+            aps::user_grants::resource_id.eq(resource),
+            aps::user_grants::resource_kind.eq(ResourceKind::Ownable),
+            aps::user_grants::user_id.eq(reader),
+            aps::user_grants::role.eq(aps_authz_role::Role::Reader),
+        ))
+        .execute(connection)
+}
+
+#[test]
+fn t418_model_declarations_require_model_reader_access() {
+    let (mut replica, owner, model) = lookup_replica();
+    let (author, template) = replica.deliver(|connection| {
+        let author = Tenant::insert(connection);
+        let template = insert_template(connection, &author, "shared model declaration")?;
+        Ok((author, template))
+    }).expect("another organization");
+    replica.act_as(Some(author.user()));
+    assert_message(replica.write(|connection| {
+        insert_declaration(connection, &author, template, TableKind::ProcedureTemplateVariables,
+            "asset_model", ValueStorage::AssetModel, Some((owner.namespace(), model)))
+    }).expect_err("unreadable model"), "new row violates row-level security policy for table \"value_declarations\"");
+    replica.deliver(|connection| grant_reader(connection, &owner, model, author.user())).expect("share model");
+    replica.write(|connection| {
+        let declaration = insert_declaration(connection, &author, template, TableKind::ProcedureTemplateVariables,
+            "asset_model", ValueStorage::AssetModel, Some((owner.namespace(), model)))?;
+        insert_variable_row(connection, &author, template, declaration, "model")
+    }).expect("readable model from another organization");
+}
+
+#[test]
+fn t419_declarations_are_read_with_templates_and_models() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (reader, parent, child, descendant, run, property) = replica.deliver(|connection| {
+        let reader = Tenant::insert(connection);
+        let parent = insert_template(connection, &tenant, "readable parent")?;
+        let child = insert_template(connection, &tenant, "called child")?;
+        insert_variable(connection, &tenant, parent, "parent flag", "boolean", ValueStorage::Boolean)?;
+        insert_variable(connection, &tenant, child, "child flag", "boolean", ValueStorage::Boolean)?;
+        update(procedure_templates::table.find((tenant.namespace(), child)))
+            .set(procedure_templates::state_id.eq("published")).execute(connection)?;
+        let organization = tenant.organization();
+        let step = Uuid::new_v4();
+        insert_into(procedure_template_steps::table).values((
+            procedure_template_steps::namespace_id.eq(tenant.namespace()),
+            procedure_template_steps::id.eq(step),
+            procedure_template_steps::organization_namespace_id.eq(organization.namespace_id),
+            procedure_template_steps::organization_id.eq(organization.id),
+            procedure_template_steps::parent_template_namespace_id.eq(tenant.namespace()),
+            procedure_template_steps::parent_template_id.eq(parent),
+            procedure_template_steps::name.eq("call"),
+            procedure_template_steps::position.eq(0),
+        )).execute(connection)?;
+        insert_into(procedure_template_step_alternatives::table).values((
+            procedure_template_step_alternatives::step_namespace_id.eq(tenant.namespace()),
+            procedure_template_step_alternatives::step_id.eq(step),
+            procedure_template_step_alternatives::organization_namespace_id.eq(organization.namespace_id),
+            procedure_template_step_alternatives::organization_id.eq(organization.id),
+            procedure_template_step_alternatives::parent_template_namespace_id.eq(tenant.namespace()),
+            procedure_template_step_alternatives::parent_template_id.eq(parent),
+            procedure_template_step_alternatives::child_template_namespace_id.eq(tenant.namespace()),
+            procedure_template_step_alternatives::child_template_id.eq(child),
+            procedure_template_step_alternatives::child_template_organization_namespace_id.eq(organization.namespace_id),
+            procedure_template_step_alternatives::child_template_organization_id.eq(organization.id),
+            procedure_template_step_alternatives::position.eq(0),
+        )).execute(connection)?;
+        let property = insert_property(connection, &tenant, model, "boolean", ValueStorage::Boolean)?;
+        let descendant = Uuid::new_v4();
+        insert_resource(connection, &tenant, descendant)?;
+        insert_into(asset_models::table).values((
+            asset_models::namespace_id.eq(tenant.namespace()),
+            asset_models::id.eq(descendant),
+            asset_models::organization_namespace_id.eq(organization.namespace_id),
+            asset_models::organization_id.eq(organization.id),
+            asset_models::project_namespace_id.eq(tenant.project().namespace_id),
+            asset_models::project_id.eq(tenant.project().id),
+            asset_models::table_name_id.eq(TableKind::AssetModels),
+            asset_models::name.eq("readable descendant"),
+            asset_models::parent_model_namespace_id.eq(tenant.namespace()),
+            asset_models::parent_model_id.eq(model),
+            asset_models::parent_model_organization_namespace_id.eq(organization.namespace_id),
+            asset_models::parent_model_organization_id.eq(organization.id),
+        )).execute(connection)?;
+        let run = Uuid::new_v4();
+        insert_resource(connection, &tenant, run)?;
+        insert_into(aps::procedures::table).values((
+            aps::procedures::namespace_id.eq(tenant.namespace()),
+            aps::procedures::id.eq(run),
+            aps::procedures::organization_namespace_id.eq(organization.namespace_id),
+            aps::procedures::organization_id.eq(organization.id),
+            aps::procedures::project_namespace_id.eq(tenant.project().namespace_id),
+            aps::procedures::project_id.eq(tenant.project().id),
+            aps::procedures::table_name_id.eq(TableKind::Procedures),
+            aps::procedures::procedure_template_namespace_id.eq(tenant.namespace()),
+            aps::procedures::procedure_template_id.eq(child),
+            aps::procedures::root_procedure_namespace_id.eq(tenant.namespace()),
+            aps::procedures::root_procedure_id.eq(run),
+        )).execute(connection)?;
+        grant_reader(connection, &tenant, run, reader.user())?;
+        Ok((reader, parent, child, descendant, run, property))
+    }).expect("called template, model ancestry and a shared run");
+    replica.act_as(Some(reader.user()));
+    assert_eq!(aps::procedures::table.find((tenant.namespace(), run)).count()
+        .get_result::<i64>(replica.connection()).expect("shared run"), 1);
+    assert_eq!(value_declarations::table.filter(value_declarations::resource_id.eq(child)).count()
+        .get_result::<i64>(replica.connection()).expect("run-only declaration visibility"), 0);
+    assert_eq!(procedure_template_variables::table.filter(procedure_template_variables::procedure_template_id.eq(child)).count()
+        .get_result::<i64>(replica.connection()).expect("run-only variable visibility"), 0);
+    replica.deliver(|connection| {
+        grant_reader(connection, &tenant, parent, reader.user())?;
+        grant_reader(connection, &tenant, descendant, reader.user())
+    }).expect("share parent template and descendant model");
+    assert_eq!(value_declarations::table.filter(value_declarations::resource_id.eq_any([parent, child])).count()
+        .get_result::<i64>(replica.connection()).expect("called declarations"), 2);
+    assert_eq!(procedure_template_variables::table.filter(procedure_template_variables::procedure_template_id.eq_any([parent, child])).count()
+        .get_result::<i64>(replica.connection()).expect("called variables"), 2);
+    assert_eq!(value_declarations::table.find((tenant.namespace(), property)).count()
+        .get_result::<i64>(replica.connection()).expect("ancestor property declaration"), 1);
+    assert_eq!(model_property_declarations::table.find((tenant.namespace(), property)).count()
+        .get_result::<i64>(replica.connection()).expect("ancestor property"), 1);
+}
+
+macro_rules! declaration_check {
+    ($name:ident, $kind:literal, $storage:ident, $accepted:expr, [$($rejected:expr),+], $constraint:literal) => {
+        #[test]
+        fn $name() {
+            let (mut replica, tenant, model) = lookup_replica();
+            let declaration = replica
+                .deliver(|connection| {
+                    let declaration = insert_property(
+                        connection, &tenant, model, $kind, ValueStorage::$storage,
+                    )?;
+                    update(value_declarations::table.find((tenant.namespace(), declaration)))
+                        .set($accepted)
+                        .execute(connection)?;
+                    Ok(declaration)
+                })
+                .expect("accepted declaration");
+            $(
+                assert_message(
+                    replica.deliver(|connection| {
+                        update(value_declarations::table.find((tenant.namespace(), declaration)))
+                            .set($rejected)
+                            .execute(connection)
+                    }).expect_err("refused declaration"),
+                    $constraint,
+                );
+            )+
+        }
+    };
+}
+
+declaration_check!(
+    t8_declaration_kinds_share_limits, "text", Text,
+    value_declarations::maximum_length.eq(64),
+    [value_declarations::minimum_float.eq(0.0)],
+    "value_declarations_number_columns"
+);
+declaration_check!(
+    t10_number_bounds_are_ordered, "number", Float,
+    (value_declarations::minimum_float.eq(f64::NEG_INFINITY), value_declarations::maximum_float.eq(f64::INFINITY)),
+    [(value_declarations::minimum_float.eq(2.0), value_declarations::maximum_float.eq(1.0))],
+    "value_declarations_float_bounds"
+);
+declaration_check!(
+    t11_number_defaults_respect_bounds, "number", Float,
+    value_declarations::default_float.eq(50.0),
+    [value_declarations::default_float.eq(101.0)],
+    "value_declarations_float_default"
+);
+declaration_check!(
+    t12_number_defaults_are_finite, "number", Float,
+    value_declarations::default_float.eq(50.0),
+    [value_declarations::default_float.eq(f64::INFINITY)],
+    "value_declarations_float_default"
+);
+declaration_check!(
+    t13_integer_bounds_are_ordered, "integer", Integer,
+    (value_declarations::minimum_integer.eq(i64::MIN), value_declarations::maximum_integer.eq(i64::MAX)),
+    [(value_declarations::minimum_integer.eq(2_i64), value_declarations::maximum_integer.eq(1_i64))],
+    "value_declarations_integer_bounds"
+);
+declaration_check!(
+    t14_integer_defaults_respect_bounds, "integer", Integer,
+    (value_declarations::minimum_integer.eq(0_i64), value_declarations::maximum_integer.eq(10_i64), value_declarations::default_integer.eq(5_i64)),
+    [value_declarations::default_integer.eq(11_i64)],
+    "value_declarations_integer_default"
+);
+declaration_check!(
+    t15_boolean_defaults_use_their_kind, "boolean", Boolean,
+    value_declarations::default_boolean.eq(true),
+    [(value_declarations::value_kind_id.eq("uuid"), value_declarations::storage_id.eq(ValueStorage::Uuid))],
+    "value_declarations_boolean_columns"
+);
+declaration_check!(
+    t16_text_limits_have_bounded_size, "text", Text,
+    value_declarations::maximum_length.eq(65536),
+    [value_declarations::maximum_length.eq(0), value_declarations::maximum_length.eq(65537)],
+    "value_declarations_maximum_length"
+);
+declaration_check!(
+    t16_t17_text_defaults_fit, "text", Text,
+    (value_declarations::maximum_length.eq(1), value_declarations::default_text.eq("a")),
+    [value_declarations::default_text.eq("ab")],
+    "value_declarations_text_default"
+);
+declaration_check!(
+    t19_instants_carry_clock_policy, "instant", Instant,
+    value_declarations::clock_checked.eq(false),
+    [value_declarations::clock_checked.eq(None::<bool>),
+        (value_declarations::value_kind_id.eq("uuid"), value_declarations::storage_id.eq(ValueStorage::Uuid))],
+    "value_declarations_instant_columns"
+);
+declaration_check!(
+    t24_asset_typing_requires_one_source, "asset", Asset,
+    value_declarations::requires_asset.eq(false),
+    [(value_declarations::asset_model_namespace_id.eq(None::<Uuid>), value_declarations::asset_model_id.eq(None::<Uuid>))],
+    "value_declarations_model_columns"
+);
+declaration_check!(
+    t27_asset_roles_are_present, "asset", Asset,
+    value_declarations::role_id.eq("input"),
+    [value_declarations::role_id.eq(None::<&str>)],
+    "value_declarations_role_columns"
+);
+declaration_check!(
+    t27_collection_roles_are_present, "asset_collection", AssetCollection,
+    value_declarations::role_id.eq("input"),
+    [value_declarations::role_id.eq(None::<&str>)],
+    "value_declarations_role_columns"
+);
+declaration_check!(
+    t27_scalar_declarations_have_no_role, "text", Text,
+    value_declarations::maximum_length.eq(64),
+    [value_declarations::role_id.eq("input")],
+    "value_declarations_role_columns"
+);
+declaration_check!(
+    t28_asset_requirement_is_kind_specific, "text", Text,
+    value_declarations::maximum_length.eq(1),
+    [value_declarations::requires_asset.eq(false)],
+    "value_declarations_role_columns"
+);
+declaration_check!(
+    t30_collection_counts_are_ordered, "asset_collection", AssetCollection,
+    (value_declarations::minimum_count.eq(0), value_declarations::maximum_count.eq(8)),
+    [value_declarations::minimum_count.eq(-1), value_declarations::maximum_count.eq(-1)],
+    "value_declarations_counts"
+);
+declaration_check!(
+    t34_formula_declarations_have_no_default, "molecular_formula", Text,
+    value_declarations::default_text.eq(None::<&str>),
+    [value_declarations::default_text.eq("H2O")],
+    "value_declarations_text_columns"
+);
+declaration_check!(
+    t405_json_declarations_have_text_limits_without_defaults, "json", Text,
+    value_declarations::maximum_length.eq(4096),
+    [value_declarations::maximum_length.eq(None::<i32>), value_declarations::default_text.eq("{}")],
+    "value_declarations_text_columns"
+);
+declaration_check!(
+    t406_number_units_are_ucum, "number", Float,
+    value_declarations::unit.eq("uL"),
+    [value_declarations::unit.eq("not_a_unit")],
+    "value_declarations_unit_ucum"
+);
+declaration_check!(
+    t409_integers_have_no_unit, "integer", Integer,
+    value_declarations::unit.eq(None::<&str>),
+    [value_declarations::unit.eq("m")],
+    "value_declarations_number_columns"
+);
+declaration_check!(
+    t412_strict_numbers_need_a_finite_bound, "number", Float,
+    value_declarations::range_enforcement_id.eq("strict"),
+    [(value_declarations::minimum_float.eq(f64::NEG_INFINITY), value_declarations::maximum_float.eq(f64::INFINITY))],
+    "value_declarations_strict_bound"
+);
+declaration_check!(
+    t413_tolerances_belong_to_numbers, "number", Float,
+    value_declarations::tolerance_percentage.eq(5.0),
+    [(value_declarations::value_kind_id.eq("uuid"), value_declarations::storage_id.eq(ValueStorage::Uuid),
+        value_declarations::minimum_float.eq(None::<f64>), value_declarations::maximum_float.eq(None::<f64>))],
+    "value_declarations_number_columns"
+);
+declaration_check!(
+    t414_tolerances_are_positive, "number", Float,
+    value_declarations::tolerance_percentage.eq(5.0),
+    [value_declarations::tolerance_percentage.eq(0.0), value_declarations::tolerance_percentage.eq(-1.0)],
+    "value_declarations_tolerance_positive"
+);
+declaration_check!(
+    t608_numbers_have_both_bounds, "number", Float,
+    (value_declarations::minimum_float.eq(-80.0), value_declarations::maximum_float.eq(f64::INFINITY)),
+    [value_declarations::minimum_float.eq(None::<f64>), value_declarations::maximum_float.eq(None::<f64>)],
+    "value_declarations_number_columns"
+);
+declaration_check!(
+    t608_integers_have_both_bounds, "integer", Integer,
+    (value_declarations::minimum_integer.eq(i64::MIN), value_declarations::maximum_integer.eq(i64::MAX)),
+    [value_declarations::minimum_integer.eq(None::<i64>), value_declarations::maximum_integer.eq(None::<i64>)],
+    "value_declarations_integer_columns"
+);
+declaration_check!(
+    t641_number_units_use_strict_spelling, "number", Float,
+    value_declarations::unit.eq("m2"),
+    [value_declarations::unit.eq("m+2"), value_declarations::unit.eq("m02"),
+        value_declarations::unit.eq("m1"), value_declarations::unit.eq("(m)")],
+    "value_declarations_unit_ucum"
+);
 
 #[test]
 fn t607_unit_rules_are_declared_lookup_rows() {

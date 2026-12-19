@@ -291,6 +291,20 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .git("https://github.com/connetto-rs/sql-values", "main")?
                     .into(),
             )
+            .external_crate(
+                ExternalCrate::new("ucumber")
+                    .expect("ucumber is a valid crate name")
+                    .version("0.2.0")?
+                    .function(ExternalFunction::new(
+                        "ucum_is_strict",
+                        syn::parse_quote!(::ucumber::Unit::validate_strict),
+                    ))
+                    .function(ExternalFunction::new(
+                        "ucum_is_commensurable",
+                        syn::parse_quote!(::ucumber::Unit::validate_commensurable),
+                    ))
+                    .into(),
+            )
             // pg2sqlite, which `aps-test-utils` builds, registers its runtime
             // functions through diesel's table-valued function branch.
             .crates_io_patch(
