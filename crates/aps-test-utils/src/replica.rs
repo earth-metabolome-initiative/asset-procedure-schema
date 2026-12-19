@@ -103,7 +103,7 @@ fn deployment() -> Deployment {
         .expect("a set expression")
 }
 
-/// The PostgreSQL major the replica stands in for, the default of
+/// The PostgreSQL major the replica stands in for, the one of
 /// `tests/Dockerfile`.
 const SERVER_POSTGRES_MAJOR: u16 = 18;
 
