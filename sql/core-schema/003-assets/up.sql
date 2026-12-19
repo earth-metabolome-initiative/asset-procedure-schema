@@ -400,13 +400,9 @@ CREATE TABLE physical_assets (
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES assets (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row.
     organization_id UUID NOT NULL,
-    -- Namespace of `physical_asset_model_id`.
     physical_asset_model_namespace_id UUID NOT NULL,
-    -- Model of the asset, which must be a physical asset model.
     physical_asset_model_id UUID NOT NULL,
     FOREIGN KEY (physical_asset_model_namespace_id, physical_asset_model_id) REFERENCES physical_asset_models (namespace_id, id),
     FOREIGN KEY (namespace_id, id, physical_asset_model_namespace_id, physical_asset_model_id, organization_namespace_id, organization_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id, organization_namespace_id, organization_id),
@@ -414,6 +410,10 @@ CREATE TABLE physical_assets (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN physical_assets.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN physical_assets.organization_id IS 'connetto organization owning the row.';
+COMMENT ON COLUMN physical_assets.physical_asset_model_namespace_id IS 'Namespace of `physical_asset_model_id`.';
+COMMENT ON COLUMN physical_assets.physical_asset_model_id IS 'Model of the asset, which must be a physical asset model.';
 CREATE INDEX ON physical_assets (physical_asset_model_namespace_id, physical_asset_model_id);
 INSERT INTO table_names (id) VALUES ('physical_assets');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -457,13 +457,9 @@ CREATE TABLE digital_assets (
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES assets (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row.
     organization_id UUID NOT NULL,
-    -- Namespace of `digital_asset_model_id`.
     digital_asset_model_namespace_id UUID NOT NULL,
-    -- Model of the asset, which must be a digital asset model.
     digital_asset_model_id UUID NOT NULL,
     FOREIGN KEY (digital_asset_model_namespace_id, digital_asset_model_id) REFERENCES digital_asset_models (namespace_id, id),
     FOREIGN KEY (namespace_id, id, digital_asset_model_namespace_id, digital_asset_model_id, organization_namespace_id, organization_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id, organization_namespace_id, organization_id),
@@ -471,6 +467,10 @@ CREATE TABLE digital_assets (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN digital_assets.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN digital_assets.organization_id IS 'connetto organization owning the row.';
+COMMENT ON COLUMN digital_assets.digital_asset_model_namespace_id IS 'Namespace of `digital_asset_model_id`.';
+COMMENT ON COLUMN digital_assets.digital_asset_model_id IS 'Model of the asset, which must be a digital asset model.';
 CREATE INDEX ON digital_assets (digital_asset_model_namespace_id, digital_asset_model_id);
 INSERT INTO table_names (id) VALUES ('digital_assets');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)

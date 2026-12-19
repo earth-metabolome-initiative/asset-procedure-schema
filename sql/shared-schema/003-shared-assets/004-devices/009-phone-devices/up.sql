@@ -183,13 +183,9 @@ CREATE TABLE phone_devices (
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES cameras (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `commercial_phone_device_lot_id`.
     commercial_phone_device_lot_namespace_id UUID NOT NULL,
-    -- Commercial lot model instantiated by this physical asset.
     commercial_phone_device_lot_id UUID NOT NULL,
     FOREIGN KEY (commercial_phone_device_lot_namespace_id, commercial_phone_device_lot_id) REFERENCES commercial_phone_device_lots (namespace_id, id),
     CONSTRAINT phone_devices_geopositioning
@@ -202,6 +198,10 @@ CREATE TABLE phone_devices (
     FOREIGN KEY (commercial_phone_device_lot_namespace_id, commercial_phone_device_lot_id, commercial_phone_device_lot_archived) REFERENCES commercial_phone_device_lots (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN phone_devices.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN phone_devices.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN phone_devices.commercial_phone_device_lot_namespace_id IS 'Namespace of `commercial_phone_device_lot_id`.';
+COMMENT ON COLUMN phone_devices.commercial_phone_device_lot_id IS 'Commercial lot model instantiated by this physical asset.';
 CREATE INDEX ON phone_devices (commercial_phone_device_lot_namespace_id, commercial_phone_device_lot_id);
 INSERT INTO table_names (id) VALUES ('phone_devices');
 UPDATE table_names SET instance_table_name_id = 'phone_devices'

@@ -69,13 +69,9 @@ CREATE TABLE panels (
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_assets (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `panel_model_id`.
     panel_model_namespace_id UUID NOT NULL,
-    -- Panel model instantiated by this physical asset.
     panel_model_id UUID NOT NULL,
     FOREIGN KEY (panel_model_namespace_id, panel_model_id) REFERENCES panel_models (namespace_id, id),
     FOREIGN KEY (namespace_id, id, panel_model_namespace_id, panel_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
@@ -86,6 +82,10 @@ CREATE TABLE panels (
     FOREIGN KEY (panel_model_namespace_id, panel_model_id, panel_model_archived) REFERENCES panel_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN panels.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN panels.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN panels.panel_model_namespace_id IS 'Namespace of `panel_model_id`.';
+COMMENT ON COLUMN panels.panel_model_id IS 'Panel model instantiated by this physical asset.';
 CREATE INDEX ON panels (panel_model_namespace_id, panel_model_id);
 INSERT INTO table_names (id) VALUES ('panels');
 UPDATE table_names SET instance_table_name_id = 'panels'

@@ -140,7 +140,6 @@ CREATE TABLE weighing_procedures (
     FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id) REFERENCES weighing_procedure_templates (namespace_id, id),
     -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
-    -- Mass in kilograms.
     mass_kg DOUBLE PRECISION CHECK (mass_kg > 0.0 AND mass_kg < 'Infinity'::double precision),
     FOREIGN KEY (namespace_id, id, weighing_procedure_template_namespace_id, weighing_procedure_template_id, status_id, organization_namespace_id, organization_id)
         REFERENCES procedures (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) ON DELETE CASCADE
@@ -153,6 +152,7 @@ CREATE TABLE weighing_procedures (
     FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id, weighing_procedure_template_archived) REFERENCES weighing_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN weighing_procedures.mass_kg IS 'Mass in kilograms.';
 CREATE INDEX ON weighing_procedures (weighing_procedure_template_namespace_id, weighing_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('weighing_procedures');
 UPDATE table_names SET instance_table_name_id = 'weighing_procedures'

@@ -42,17 +42,11 @@ CREATE TABLE freeze_drying_procedure_templates (
     FOREIGN KEY (freeze_dried_container_model_namespace_id, freeze_dried_container_model_id) REFERENCES volumetric_container_models (namespace_id, id),
     -- Required role of the `freeze_dried_container` slot.
     freeze_dried_container_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
-    -- Target temperature in kelvin.
     temperature_k DOUBLE PRECISION NOT NULL DEFAULT 203.15 CHECK (temperature_k > 0.0 AND temperature_k < 'Infinity'::double precision),
-    -- Allowed temperature deviation as a percentage of the target.
     temperature_tolerance_percentage DOUBLE PRECISION NOT NULL DEFAULT 5.0 CHECK ( temperature_tolerance_percentage > 0.0 AND temperature_tolerance_percentage <= 100.0 ),
-    -- Target pressure in pascals.
     pressure_pa DOUBLE PRECISION NOT NULL DEFAULT 4.0 CHECK ( pressure_pa >= 0.0 AND pressure_pa <= 500.0 ),
-    -- Allowed pressure deviation as a percentage of the target.
     pressure_pa_tolerance_percentage DOUBLE PRECISION NOT NULL DEFAULT 5.0 CHECK (pressure_pa_tolerance_percentage > 0.0 AND pressure_pa_tolerance_percentage <= 100.0),
-    -- Treatment duration in seconds.
     duration_s DOUBLE PRECISION NOT NULL DEFAULT 259200.0 CHECK ( duration_s >= 7200.0 AND duration_s <= 604800.0 ),
-    -- Allowed duration deviation as a percentage of the target.
     duration_tolerance_percentage DOUBLE PRECISION NOT NULL DEFAULT 5.0 CHECK (duration_tolerance_percentage > 0.0 AND duration_tolerance_percentage <= 100.0),
     FOREIGN KEY (freeze_dried_with_slot_namespace_id, freeze_dried_with_slot_id, namespace_id, id, freeze_dried_with_model_namespace_id, freeze_dried_with_model_id, freeze_dried_with_slot_role_id, organization_namespace_id, organization_id)
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
@@ -69,6 +63,12 @@ CREATE TABLE freeze_drying_procedure_templates (
     FOREIGN KEY (freeze_dried_container_model_namespace_id, freeze_dried_container_model_id, freeze_dried_container_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN freeze_drying_procedure_templates.temperature_k IS 'Target temperature in kelvin.';
+COMMENT ON COLUMN freeze_drying_procedure_templates.temperature_tolerance_percentage IS 'Allowed temperature deviation as a percentage of the target.';
+COMMENT ON COLUMN freeze_drying_procedure_templates.pressure_pa IS 'Target pressure in pascals.';
+COMMENT ON COLUMN freeze_drying_procedure_templates.pressure_pa_tolerance_percentage IS 'Allowed pressure deviation as a percentage of the target.';
+COMMENT ON COLUMN freeze_drying_procedure_templates.duration_s IS 'Treatment duration in seconds.';
+COMMENT ON COLUMN freeze_drying_procedure_templates.duration_tolerance_percentage IS 'Allowed duration deviation as a percentage of the target.';
 CREATE INDEX ON freeze_drying_procedure_templates (freeze_dried_container_model_namespace_id, freeze_dried_container_model_id);
 CREATE INDEX ON freeze_drying_procedure_templates (freeze_dried_with_model_namespace_id, freeze_dried_with_model_id);
 INSERT INTO table_names (id) VALUES ('freeze_drying_procedure_templates');
@@ -166,10 +166,8 @@ CREATE TABLE freeze_drying_procedures (
     FOREIGN KEY (freeze_drying_procedure_template_namespace_id, freeze_drying_procedure_template_id) REFERENCES freeze_drying_procedure_templates (namespace_id, id),
     -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
-    -- Measured temperature k.
     temperature_k DOUBLE PRECISION CHECK (temperature_k > 0.0 AND temperature_k < 'Infinity'::double precision),
     CHECK (status_id <> 'completed' OR temperature_k IS NOT NULL),
-    -- Measured pressure pa.
     pressure_pa DOUBLE PRECISION CHECK (pressure_pa >= 0.0 AND pressure_pa < 'Infinity'::double precision),
     CHECK (status_id <> 'completed' OR pressure_pa IS NOT NULL),
     FOREIGN KEY (namespace_id, id, freeze_drying_procedure_template_namespace_id, freeze_drying_procedure_template_id, status_id, organization_namespace_id, organization_id)
@@ -182,6 +180,8 @@ CREATE TABLE freeze_drying_procedures (
     FOREIGN KEY (freeze_drying_procedure_template_namespace_id, freeze_drying_procedure_template_id, freeze_drying_procedure_template_archived) REFERENCES freeze_drying_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN freeze_drying_procedures.temperature_k IS 'Measured temperature k.';
+COMMENT ON COLUMN freeze_drying_procedures.pressure_pa IS 'Measured pressure pa.';
 CREATE INDEX ON freeze_drying_procedures (freeze_drying_procedure_template_namespace_id, freeze_drying_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('freeze_drying_procedures');
 UPDATE table_names SET instance_table_name_id = 'freeze_drying_procedures'

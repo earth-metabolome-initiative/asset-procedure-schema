@@ -197,13 +197,9 @@ CREATE TABLE personal_protective_equipments (
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_assets (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `personal_protective_equipment_model_id`.
     personal_protective_equipment_model_namespace_id UUID NOT NULL,
-    -- PPE model instantiated by this physical asset.
     personal_protective_equipment_model_id UUID NOT NULL,
     FOREIGN KEY (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id) REFERENCES personal_protective_equipment_models (namespace_id, id),
     FOREIGN KEY (namespace_id, id, personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
@@ -214,6 +210,10 @@ CREATE TABLE personal_protective_equipments (
     FOREIGN KEY (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id, personal_protective_equipment_model_archived) REFERENCES personal_protective_equipment_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN personal_protective_equipments.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN personal_protective_equipments.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN personal_protective_equipments.personal_protective_equipment_model_namespace_id IS 'Namespace of `personal_protective_equipment_model_id`.';
+COMMENT ON COLUMN personal_protective_equipments.personal_protective_equipment_model_id IS 'PPE model instantiated by this physical asset.';
 CREATE INDEX ON personal_protective_equipments (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id);
 INSERT INTO table_names (id) VALUES ('personal_protective_equipments');
 UPDATE table_names SET instance_table_name_id = 'personal_protective_equipments'

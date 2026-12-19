@@ -78,9 +78,7 @@ CREATE TABLE fractioning_procedure_templates (
     FOREIGN KEY (fraction_model_namespace_id, fraction_model_id) REFERENCES sample_models (namespace_id, id),
     -- Required role of the `fraction` slot.
     fraction_slot_role_id TEXT GENERATED ALWAYS AS ('produced') STORED NOT NULL,
-    -- Mass in kilograms.
     mass_kg DOUBLE PRECISION NOT NULL CHECK (mass_kg > 0.0 AND mass_kg < 'Infinity'::double precision),
-    -- Allowed mass deviation as a percentage of the target.
     tolerance_percentage DOUBLE PRECISION NOT NULL CHECK ( tolerance_percentage > 0.0 AND tolerance_percentage <= 100.0 ),
     CHECK ((fragment_container_slot_namespace_id, fragment_container_slot_id) <> (fragment_placed_into_slot_namespace_id, fragment_placed_into_slot_id)),
     FOREIGN KEY (source_sample_slot_namespace_id, source_sample_slot_id, namespace_id, id, source_sample_model_namespace_id, source_sample_model_id, source_sample_slot_role_id, organization_namespace_id, organization_id)
@@ -115,6 +113,8 @@ CREATE TABLE fractioning_procedure_templates (
     FOREIGN KEY (source_sample_model_namespace_id, source_sample_model_id, source_sample_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN fractioning_procedure_templates.mass_kg IS 'Mass in kilograms.';
+COMMENT ON COLUMN fractioning_procedure_templates.tolerance_percentage IS 'Allowed mass deviation as a percentage of the target.';
 CREATE INDEX ON fractioning_procedure_templates (fraction_model_namespace_id, fraction_model_id);
 CREATE INDEX ON fractioning_procedure_templates (fragment_container_model_namespace_id, fragment_container_model_id);
 CREATE INDEX ON fractioning_procedure_templates (fragment_placed_into_model_namespace_id, fragment_placed_into_model_id);
@@ -214,7 +214,6 @@ CREATE TABLE fractioning_procedures (
     FOREIGN KEY (fractioning_procedure_template_namespace_id, fractioning_procedure_template_id) REFERENCES fractioning_procedure_templates (namespace_id, id),
     -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
-    -- Mass in kilograms.
     mass_kg DOUBLE PRECISION CHECK (mass_kg > 0.0 AND mass_kg < 'Infinity'::double precision),
     FOREIGN KEY (namespace_id, id, fractioning_procedure_template_namespace_id, fractioning_procedure_template_id, status_id, organization_namespace_id, organization_id)
         REFERENCES procedures (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) ON DELETE CASCADE
@@ -227,6 +226,7 @@ CREATE TABLE fractioning_procedures (
     FOREIGN KEY (fractioning_procedure_template_namespace_id, fractioning_procedure_template_id, fractioning_procedure_template_archived) REFERENCES fractioning_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN fractioning_procedures.mass_kg IS 'Mass in kilograms.';
 CREATE INDEX ON fractioning_procedures (fractioning_procedure_template_namespace_id, fractioning_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('fractioning_procedures');
 UPDATE table_names SET instance_table_name_id = 'fractioning_procedures'
