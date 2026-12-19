@@ -69,13 +69,9 @@ CREATE TABLE photographs (
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES digital_assets (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `photograph_model_id`.
     photograph_model_namespace_id UUID NOT NULL,
-    -- Image model instantiated by this photograph.
     photograph_model_id UUID NOT NULL,
     FOREIGN KEY (photograph_model_namespace_id, photograph_model_id) REFERENCES photograph_models (namespace_id, id),
     FOREIGN KEY (namespace_id, id, photograph_model_namespace_id, photograph_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
@@ -86,6 +82,10 @@ CREATE TABLE photographs (
     FOREIGN KEY (photograph_model_namespace_id, photograph_model_id, photograph_model_archived) REFERENCES photograph_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN photographs.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN photographs.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN photographs.photograph_model_namespace_id IS 'Namespace of `photograph_model_id`.';
+COMMENT ON COLUMN photographs.photograph_model_id IS 'Image model instantiated by this photograph.';
 CREATE INDEX ON photographs (photograph_model_namespace_id, photograph_model_id);
 INSERT INTO table_names (id) VALUES ('photographs');
 UPDATE table_names SET instance_table_name_id = 'photographs'

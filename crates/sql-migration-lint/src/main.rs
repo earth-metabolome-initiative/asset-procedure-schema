@@ -661,9 +661,14 @@ fn validate_table_comments(migration_label: &str, sql: &str, errors: &mut Vec<St
     }
 }
 
-/// Validates that each table column line has a preceding comment.
+/// Validates that each table column line has a preceding comment or a
+/// `COMMENT ON COLUMN` in the same migration.
 fn validate_column_comments(migration_label: &str, sql: &str, errors: &mut Vec<String>) {
     let lines = sql.lines().collect::<Vec<_>>();
+    let commented_columns = lines
+        .iter()
+        .filter_map(|line| commented_column(line.trim_start()))
+        .collect::<BTreeSet<_>>();
     let mut current_table_name = String::new();
     let mut in_create_table = false;
 
@@ -690,13 +695,28 @@ fn validate_column_comments(migration_label: &str, sql: &str, errors: &mut Vec<S
             continue;
         }
 
-        if is_column_definition(trimmed) && !has_preceding_comment(&lines, index) {
+        if is_column_definition(trimmed)
+            && !has_preceding_comment(&lines, index)
+            && !trimmed.split_whitespace().next().is_some_and(|column_name| {
+                commented_columns.contains(&(current_table_name.as_str(), column_name))
+            })
+        {
             errors.push(format!(
-                "[{}] table '{}' column line '{}' is missing a preceding '--' comment",
+                "[{}] table '{}' column line '{}' is missing a preceding '--' comment or a COMMENT ON COLUMN",
                 migration_label, current_table_name, trimmed
             ));
         }
     }
+}
+
+/// The table and column a `COMMENT ON COLUMN table.column IS '...'` line
+/// documents with a nonempty text.
+fn commented_column(trimmed_line: &str) -> Option<(&str, &str)> {
+    let (target, text) = trimmed_line.strip_prefix("COMMENT ON COLUMN ")?.split_once(" IS ")?;
+    if !text.starts_with('\'') || text.starts_with("''") {
+        return None;
+    }
+    target.split_once('.')
 }
 
 /// Returns true when a table definition line terminates `CREATE TABLE (...)`.
@@ -1143,6 +1163,30 @@ CREATE TABLE examples (
         assert!(errors.iter().any(|error| error.contains("ASCII placement diagram")));
         assert!(errors.iter().any(|error| error.contains("table 'examples' is missing")));
         assert!(errors.iter().any(|error| error.contains("column line 'id UUID PRIMARY KEY'")));
+    }
+
+    #[test]
+    fn shared_assets_docs_checker_accepts_a_comment_on_column_of_the_same_table() {
+        let sql = |commented_table: &str| {
+            format!(
+                r#"
+CREATE TABLE examples (
+    -- Stable identifier.
+    id UUID PRIMARY KEY,
+    name TEXT NOT NULL
+);
+COMMENT ON COLUMN {commented_table}.name IS 'User-facing name.';
+"#
+            )
+        };
+
+        let mut errors = Vec::new();
+        validate_column_comments("example/up.sql", &sql("examples"), &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+
+        validate_column_comments("example/up.sql", &sql("others"), &mut errors);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("column line 'name TEXT NOT NULL'"));
     }
 
     #[test]

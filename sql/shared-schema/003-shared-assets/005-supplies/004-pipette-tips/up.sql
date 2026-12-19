@@ -197,13 +197,9 @@ CREATE TABLE pipette_tips (
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_assets (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `pipette_tip_model_id`.
     pipette_tip_model_namespace_id UUID NOT NULL,
-    -- Pipette tip model instantiated by this physical asset.
     pipette_tip_model_id UUID NOT NULL,
     FOREIGN KEY (pipette_tip_model_namespace_id, pipette_tip_model_id) REFERENCES pipette_tip_models (namespace_id, id),
     FOREIGN KEY (namespace_id, id, pipette_tip_model_namespace_id, pipette_tip_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
@@ -214,6 +210,10 @@ CREATE TABLE pipette_tips (
     FOREIGN KEY (pipette_tip_model_namespace_id, pipette_tip_model_id, pipette_tip_model_archived) REFERENCES pipette_tip_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN pipette_tips.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN pipette_tips.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN pipette_tips.pipette_tip_model_namespace_id IS 'Namespace of `pipette_tip_model_id`.';
+COMMENT ON COLUMN pipette_tips.pipette_tip_model_id IS 'Pipette tip model instantiated by this physical asset.';
 CREATE INDEX ON pipette_tips (pipette_tip_model_namespace_id, pipette_tip_model_id);
 INSERT INTO table_names (id) VALUES ('pipette_tips');
 UPDATE table_names SET instance_table_name_id = 'pipette_tips'

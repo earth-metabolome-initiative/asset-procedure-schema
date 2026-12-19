@@ -54,19 +54,12 @@ CREATE TABLE ball_mill_procedure_templates (
     FOREIGN KEY (milled_container_model_namespace_id, milled_container_model_id) REFERENCES volumetric_container_models (namespace_id, id),
     -- Required role of the `milled_container` slot.
     milled_container_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
-    -- Target temperature in kelvin.
     temperature_k DOUBLE PRECISION NOT NULL DEFAULT 293.15 CHECK (temperature_k > 0.0 AND temperature_k < 'Infinity'::double precision),
-    -- Allowed temperature deviation as a percentage of the target.
     temperature_tolerance_percentage DOUBLE PRECISION NOT NULL DEFAULT 1.0 CHECK ( temperature_tolerance_percentage > 0.0 AND temperature_tolerance_percentage <= 100.0 ),
-    -- Treatment duration in seconds.
     duration_s DOUBLE PRECISION NOT NULL DEFAULT 150.0 CHECK ( duration_s <= 900.0 AND duration_s >= 30.0 ),
-    -- Allowed duration deviation as a percentage of the target.
     duration_tolerance_percentage DOUBLE PRECISION NOT NULL DEFAULT 5.0 CHECK (duration_tolerance_percentage > 0.0 AND duration_tolerance_percentage <= 100.0),
-    -- Oscillation frequency in hertz.
     frequency_hz DOUBLE PRECISION NOT NULL DEFAULT 25.0 CHECK ( frequency_hz <= 50.0 AND frequency_hz >= 15.0 ),
-    -- Allowed frequency deviation as a percentage of the target.
     frequency_hz_tolerance_percentage DOUBLE PRECISION NOT NULL DEFAULT 5.0 CHECK (frequency_hz_tolerance_percentage > 0.0 AND frequency_hz_tolerance_percentage <= 100.0),
-    -- Number of grinding beads.
     bead_count SMALLINT NOT NULL DEFAULT 3 CHECK (bead_count > 0),
     FOREIGN KEY (bead_slot_namespace_id, bead_slot_id, namespace_id, id, bead_model_namespace_id, bead_model_id, bead_slot_role_id, organization_namespace_id, organization_id)
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
@@ -88,6 +81,13 @@ CREATE TABLE ball_mill_procedure_templates (
     FOREIGN KEY (milled_container_model_namespace_id, milled_container_model_id, milled_container_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN ball_mill_procedure_templates.temperature_k IS 'Target temperature in kelvin.';
+COMMENT ON COLUMN ball_mill_procedure_templates.temperature_tolerance_percentage IS 'Allowed temperature deviation as a percentage of the target.';
+COMMENT ON COLUMN ball_mill_procedure_templates.duration_s IS 'Treatment duration in seconds.';
+COMMENT ON COLUMN ball_mill_procedure_templates.duration_tolerance_percentage IS 'Allowed duration deviation as a percentage of the target.';
+COMMENT ON COLUMN ball_mill_procedure_templates.frequency_hz IS 'Oscillation frequency in hertz.';
+COMMENT ON COLUMN ball_mill_procedure_templates.frequency_hz_tolerance_percentage IS 'Allowed frequency deviation as a percentage of the target.';
+COMMENT ON COLUMN ball_mill_procedure_templates.bead_count IS 'Number of grinding beads.';
 CREATE INDEX ON ball_mill_procedure_templates (bead_model_namespace_id, bead_model_id);
 CREATE INDEX ON ball_mill_procedure_templates (milled_container_model_namespace_id, milled_container_model_id);
 CREATE INDEX ON ball_mill_procedure_templates (milled_with_model_namespace_id, milled_with_model_id);
@@ -185,10 +185,8 @@ CREATE TABLE ball_mill_procedures (
     FOREIGN KEY (ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id) REFERENCES ball_mill_procedure_templates (namespace_id, id),
     -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
-    -- Measured temperature k.
     temperature_k DOUBLE PRECISION CHECK (temperature_k > 0.0 AND temperature_k < 'Infinity'::double precision),
     CHECK (status_id <> 'completed' OR temperature_k IS NOT NULL),
-    -- Measured frequency hz.
     frequency_hz DOUBLE PRECISION CHECK (frequency_hz >= 0.0 AND frequency_hz < 'Infinity'::double precision),
     CHECK (status_id <> 'completed' OR frequency_hz IS NOT NULL),
     FOREIGN KEY (namespace_id, id, ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id, status_id, organization_namespace_id, organization_id)
@@ -201,6 +199,8 @@ CREATE TABLE ball_mill_procedures (
     FOREIGN KEY (ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id, ball_mill_procedure_template_archived) REFERENCES ball_mill_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN ball_mill_procedures.temperature_k IS 'Measured temperature k.';
+COMMENT ON COLUMN ball_mill_procedures.frequency_hz IS 'Measured frequency hz.';
 CREATE INDEX ON ball_mill_procedures (ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('ball_mill_procedures');
 UPDATE table_names SET instance_table_name_id = 'ball_mill_procedures'

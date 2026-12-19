@@ -71,13 +71,9 @@ CREATE TABLE sample_sources (
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_assets (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `sample_source_model_id`.
     sample_source_model_namespace_id UUID NOT NULL,
-    -- Source model instantiated by this physical source asset.
     sample_source_model_id UUID NOT NULL,
     FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id) REFERENCES sample_source_models (namespace_id, id),
     FOREIGN KEY (namespace_id, id, sample_source_model_namespace_id, sample_source_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
@@ -88,6 +84,10 @@ CREATE TABLE sample_sources (
     FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_archived) REFERENCES sample_source_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN sample_sources.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN sample_sources.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN sample_sources.sample_source_model_namespace_id IS 'Namespace of `sample_source_model_id`.';
+COMMENT ON COLUMN sample_sources.sample_source_model_id IS 'Source model instantiated by this physical source asset.';
 CREATE INDEX ON sample_sources (sample_source_model_namespace_id, sample_source_model_id);
 INSERT INTO table_names (id) VALUES ('sample_sources');
 UPDATE table_names SET instance_table_name_id = 'sample_sources'
@@ -222,17 +222,11 @@ CREATE TABLE samples (
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_assets (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `sample_model_id`.
     sample_model_namespace_id UUID NOT NULL,
-    -- Sample model instantiated by this physical sample.
     sample_model_id UUID NOT NULL,
-    -- Namespace of `sample_source_model_id`.
     sample_source_model_namespace_id UUID NOT NULL,
-    -- Required source-model family of the sample model.
     sample_source_model_id UUID NOT NULL,
     FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id) REFERENCES sample_source_models (namespace_id, id),
     FOREIGN KEY (namespace_id, id, sample_model_namespace_id, sample_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
@@ -247,6 +241,12 @@ CREATE TABLE samples (
     FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_archived) REFERENCES sample_source_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN samples.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN samples.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN samples.sample_model_namespace_id IS 'Namespace of `sample_model_id`.';
+COMMENT ON COLUMN samples.sample_model_id IS 'Sample model instantiated by this physical sample.';
+COMMENT ON COLUMN samples.sample_source_model_namespace_id IS 'Namespace of `sample_source_model_id`.';
+COMMENT ON COLUMN samples.sample_source_model_id IS 'Required source-model family of the sample model.';
 CREATE INDEX ON samples (sample_model_namespace_id, sample_model_id, sample_source_model_namespace_id, sample_source_model_id);
 CREATE INDEX ON samples (sample_source_model_namespace_id, sample_source_model_id);
 INSERT INTO table_names (id) VALUES ('samples');

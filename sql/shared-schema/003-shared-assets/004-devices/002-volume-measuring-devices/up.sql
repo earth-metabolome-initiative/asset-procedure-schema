@@ -197,13 +197,9 @@ CREATE TABLE volume_measuring_devices (
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_assets (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `volume_measuring_device_model_id`.
     volume_measuring_device_model_namespace_id UUID NOT NULL,
-    -- Volume-measuring model instantiated by this physical asset.
     volume_measuring_device_model_id UUID NOT NULL,
     FOREIGN KEY (volume_measuring_device_model_namespace_id, volume_measuring_device_model_id) REFERENCES volume_measuring_device_models (namespace_id, id),
     FOREIGN KEY (namespace_id, id, volume_measuring_device_model_namespace_id, volume_measuring_device_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
@@ -214,6 +210,10 @@ CREATE TABLE volume_measuring_devices (
     FOREIGN KEY (volume_measuring_device_model_namespace_id, volume_measuring_device_model_id, volume_measuring_device_model_archived) REFERENCES volume_measuring_device_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN volume_measuring_devices.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN volume_measuring_devices.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN volume_measuring_devices.volume_measuring_device_model_namespace_id IS 'Namespace of `volume_measuring_device_model_id`.';
+COMMENT ON COLUMN volume_measuring_devices.volume_measuring_device_model_id IS 'Volume-measuring model instantiated by this physical asset.';
 CREATE INDEX ON volume_measuring_devices (volume_measuring_device_model_namespace_id, volume_measuring_device_model_id);
 INSERT INTO table_names (id) VALUES ('volume_measuring_devices');
 UPDATE table_names SET instance_table_name_id = 'volume_measuring_devices'

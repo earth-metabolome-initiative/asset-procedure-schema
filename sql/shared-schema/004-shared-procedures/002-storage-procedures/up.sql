@@ -42,9 +42,7 @@ CREATE TABLE storage_procedure_templates (
     FOREIGN KEY (stored_asset_model_namespace_id, stored_asset_model_id) REFERENCES physical_asset_models (namespace_id, id),
     -- Required role of the `stored_asset` slot.
     stored_asset_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
-    -- Target temperature in kelvin.
     temperature_k DOUBLE PRECISION NOT NULL DEFAULT 293.15 CHECK (temperature_k > 0.0 AND temperature_k < 'Infinity'::double precision),
-    -- Allowed temperature deviation as a percentage of the target.
     temperature_tolerance_percentage DOUBLE PRECISION NOT NULL DEFAULT 1.0 CHECK ( temperature_tolerance_percentage > 0.0 AND temperature_tolerance_percentage <= 100.0 ),
     FOREIGN KEY (stored_into_slot_namespace_id, stored_into_slot_id, namespace_id, id, stored_into_model_namespace_id, stored_into_model_id, stored_into_slot_role_id, organization_namespace_id, organization_id)
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
@@ -63,6 +61,8 @@ CREATE TABLE storage_procedure_templates (
     FOREIGN KEY (stored_asset_model_namespace_id, stored_asset_model_id, stored_asset_model_archived) REFERENCES physical_asset_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN storage_procedure_templates.temperature_k IS 'Target temperature in kelvin.';
+COMMENT ON COLUMN storage_procedure_templates.temperature_tolerance_percentage IS 'Allowed temperature deviation as a percentage of the target.';
 CREATE INDEX ON storage_procedure_templates (stored_asset_model_namespace_id, stored_asset_model_id);
 CREATE INDEX ON storage_procedure_templates (stored_into_model_namespace_id, stored_into_model_id, stored_asset_model_namespace_id, stored_asset_model_id);
 INSERT INTO table_names (id) VALUES ('storage_procedure_templates');
@@ -156,7 +156,6 @@ CREATE TABLE storage_procedures (
     FOREIGN KEY (storage_procedure_template_namespace_id, storage_procedure_template_id) REFERENCES storage_procedure_templates (namespace_id, id),
     -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
-    -- Measured temperature k.
     temperature_k DOUBLE PRECISION CHECK (temperature_k > 0.0 AND temperature_k < 'Infinity'::double precision),
     CHECK (status_id <> 'completed' OR temperature_k IS NOT NULL),
     FOREIGN KEY (namespace_id, id, storage_procedure_template_namespace_id, storage_procedure_template_id, status_id, organization_namespace_id, organization_id)
@@ -169,6 +168,7 @@ CREATE TABLE storage_procedures (
     FOREIGN KEY (storage_procedure_template_namespace_id, storage_procedure_template_id, storage_procedure_template_archived) REFERENCES storage_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN storage_procedures.temperature_k IS 'Measured temperature k.';
 CREATE INDEX ON storage_procedures (storage_procedure_template_namespace_id, storage_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('storage_procedures');
 UPDATE table_names SET instance_table_name_id = 'storage_procedures'

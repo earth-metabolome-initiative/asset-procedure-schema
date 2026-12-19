@@ -316,13 +316,9 @@ CREATE TABLE containers (
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_assets (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `container_model_id`.
     container_model_namespace_id UUID NOT NULL,
-    -- Container model instantiated by this physical container.
     container_model_id UUID NOT NULL,
     FOREIGN KEY (container_model_namespace_id, container_model_id) REFERENCES container_models (namespace_id, id),
     FOREIGN KEY (namespace_id, id, container_model_namespace_id, container_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
@@ -333,6 +329,10 @@ CREATE TABLE containers (
     FOREIGN KEY (container_model_namespace_id, container_model_id, container_model_archived) REFERENCES container_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN containers.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN containers.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN containers.container_model_namespace_id IS 'Namespace of `container_model_id`.';
+COMMENT ON COLUMN containers.container_model_id IS 'Container model instantiated by this physical container.';
 CREATE INDEX ON containers (container_model_namespace_id, container_model_id);
 INSERT INTO table_names (id) VALUES ('containers');
 UPDATE table_names SET instance_table_name_id = 'containers'
@@ -378,13 +378,9 @@ CREATE TABLE volumetric_containers (
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES containers (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `volumetric_container_model_id`.
     volumetric_container_model_namespace_id UUID NOT NULL,
-    -- Volumetric model instantiated by this container.
     volumetric_container_model_id UUID NOT NULL,
     FOREIGN KEY (volumetric_container_model_namespace_id, volumetric_container_model_id) REFERENCES volumetric_container_models (namespace_id, id),
     FOREIGN KEY (namespace_id, id, volumetric_container_model_namespace_id, volumetric_container_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
@@ -395,6 +391,10 @@ CREATE TABLE volumetric_containers (
     FOREIGN KEY (volumetric_container_model_namespace_id, volumetric_container_model_id, volumetric_container_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN volumetric_containers.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN volumetric_containers.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN volumetric_containers.volumetric_container_model_namespace_id IS 'Namespace of `volumetric_container_model_id`.';
+COMMENT ON COLUMN volumetric_containers.volumetric_container_model_id IS 'Volumetric model instantiated by this container.';
 CREATE INDEX ON volumetric_containers (volumetric_container_model_namespace_id, volumetric_container_model_id);
 INSERT INTO table_names (id) VALUES ('volumetric_containers');
 UPDATE table_names SET instance_table_name_id = 'volumetric_containers'

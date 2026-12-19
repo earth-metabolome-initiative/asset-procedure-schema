@@ -78,9 +78,7 @@ CREATE TABLE aliquoting_procedure_templates (
     FOREIGN KEY (aliquoted_with_model_namespace_id, aliquoted_with_model_id) REFERENCES volume_measuring_device_models (namespace_id, id),
     -- Required role of the `aliquoted_with` slot.
     aliquoted_with_slot_role_id TEXT GENERATED ALWAYS AS ('instrument') STORED NOT NULL,
-    -- Volume in liters.
     volume_l DOUBLE PRECISION NOT NULL CHECK (volume_l > 0.0 AND volume_l < 'Infinity'::double precision),
-    -- Allowed volume deviation as a percentage of the target.
     volume_l_tolerance_percentage DOUBLE PRECISION NOT NULL DEFAULT 5.0
         CHECK (volume_l_tolerance_percentage > 0.0 AND volume_l_tolerance_percentage <= 100.0),
     CHECK ((aliquoted_from_slot_namespace_id, aliquoted_from_slot_id) <> (aliquoted_into_slot_namespace_id, aliquoted_into_slot_id)),
@@ -116,6 +114,8 @@ CREATE TABLE aliquoting_procedure_templates (
     FOREIGN KEY (source_sample_model_namespace_id, source_sample_model_id, source_sample_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN aliquoting_procedure_templates.volume_l IS 'Volume in liters.';
+COMMENT ON COLUMN aliquoting_procedure_templates.volume_l_tolerance_percentage IS 'Allowed volume deviation as a percentage of the target.';
 CREATE INDEX ON aliquoting_procedure_templates (aliquot_model_namespace_id, aliquot_model_id);
 CREATE INDEX ON aliquoting_procedure_templates (aliquoted_from_model_namespace_id, aliquoted_from_model_id);
 CREATE INDEX ON aliquoting_procedure_templates (aliquoted_into_model_namespace_id, aliquoted_into_model_id);
@@ -215,7 +215,6 @@ CREATE TABLE aliquoting_procedures (
     FOREIGN KEY (aliquoting_procedure_template_namespace_id, aliquoting_procedure_template_id) REFERENCES aliquoting_procedure_templates (namespace_id, id),
     -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
-    -- Measured volume l.
     volume_l DOUBLE PRECISION CHECK (volume_l > 0.0 AND volume_l < 'Infinity'::double precision),
     CHECK (status_id <> 'completed' OR volume_l IS NOT NULL),
     FOREIGN KEY (namespace_id, id, aliquoting_procedure_template_namespace_id, aliquoting_procedure_template_id, status_id, organization_namespace_id, organization_id)
@@ -228,6 +227,7 @@ CREATE TABLE aliquoting_procedures (
     FOREIGN KEY (aliquoting_procedure_template_namespace_id, aliquoting_procedure_template_id, aliquoting_procedure_template_archived) REFERENCES aliquoting_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN aliquoting_procedures.volume_l IS 'Measured volume l.';
 CREATE INDEX ON aliquoting_procedures (aliquoting_procedure_template_namespace_id, aliquoting_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('aliquoting_procedures');
 UPDATE table_names SET instance_table_name_id = 'aliquoting_procedures'

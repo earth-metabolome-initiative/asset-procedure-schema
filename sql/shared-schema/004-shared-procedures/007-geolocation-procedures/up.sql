@@ -140,7 +140,6 @@ CREATE TABLE geopositioning_procedures (
     FOREIGN KEY (geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id) REFERENCES geopositioning_procedure_templates (namespace_id, id),
     -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
-    -- Measured geographic position in the WGS 84 reference system.
     location GEOGRAPHY(POINT, 4326),
     FOREIGN KEY (namespace_id, id, geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id, status_id, organization_namespace_id, organization_id)
         REFERENCES procedures (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) ON DELETE CASCADE
@@ -153,6 +152,7 @@ CREATE TABLE geopositioning_procedures (
     FOREIGN KEY (geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id, geopositioning_procedure_template_archived) REFERENCES geopositioning_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN geopositioning_procedures.location IS 'Measured geographic position in the WGS 84 reference system.';
 CREATE INDEX ON geopositioning_procedures (geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('geopositioning_procedures');
 UPDATE table_names SET instance_table_name_id = 'geopositioning_procedures'
