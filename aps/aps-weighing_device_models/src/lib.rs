@@ -1358,14 +1358,14 @@ pub mod fractioning_procedure_templates_model {
             setpoints: &[
                 procedure_like::shape::ColumnShape {
                     name: "mass_kg",
-                    label: "Mass in kilograms.",
+                    label: Some("Mass in kilograms."),
                     sql_type: procedure_like::shape::SqlType::DoublePrecision,
                     unit: Some(procedure_like::shape::Unit::Kilogram),
                     required: true,
                 },
                 procedure_like::shape::ColumnShape {
                     name: "tolerance_percentage",
-                    label: "Allowed mass deviation as a percentage of the target.",
+                    label: Some("Allowed mass deviation as a percentage of the target."),
                     sql_type: procedure_like::shape::SqlType::DoublePrecision,
                     unit: Some(procedure_like::shape::Unit::Percentage),
                     required: true,
@@ -1952,7 +1952,7 @@ pub mod fractioning_procedures_model {
             template_table_name: "fractioning_procedure_templates",
             measurements: &[procedure_like::shape::ColumnShape {
                 name: "mass_kg",
-                label: "Mass in kilograms.",
+                label: Some("Mass in kilograms."),
                 sql_type: procedure_like::shape::SqlType::DoublePrecision,
                 unit: Some(procedure_like::shape::Unit::Kilogram),
                 required: true,
@@ -2320,28 +2320,28 @@ pub mod weighing_device_models_model {
             required: &[
                 procedure_like::shape::ColumnShape {
                     name: "organization_namespace_id",
-                    label: "Namespace of `organization_id`.",
+                    label: Some("Namespace of `organization_id`."),
                     sql_type: procedure_like::shape::SqlType::Uuid,
                     unit: None,
                     required: true,
                 },
                 procedure_like::shape::ColumnShape {
                     name: "organization_id",
-                    label: "Organization containing this resource.",
+                    label: Some("Organization containing this resource."),
                     sql_type: procedure_like::shape::SqlType::Uuid,
                     unit: None,
                     required: true,
                 },
                 procedure_like::shape::ColumnShape {
                     name: "weighing_device_model_namespace_id",
-                    label: "Namespace of `weighing_device_model_id`.",
+                    label: Some("Namespace of `weighing_device_model_id`."),
                     sql_type: procedure_like::shape::SqlType::Uuid,
                     unit: None,
                     required: true,
                 },
                 procedure_like::shape::ColumnShape {
                     name: "weighing_device_model_id",
-                    label: "Weighing-device model instantiated by this physical asset.",
+                    label: Some("Weighing-device model instantiated by this physical asset."),
                     sql_type: procedure_like::shape::SqlType::Uuid,
                     unit: None,
                     required: true,
@@ -4055,7 +4055,7 @@ pub mod weighing_procedures_model {
             template_table_name: "weighing_procedure_templates",
             measurements: &[procedure_like::shape::ColumnShape {
                 name: "mass_kg",
-                label: "Mass in kilograms.",
+                label: Some("Mass in kilograms."),
                 sql_type: procedure_like::shape::SqlType::DoublePrecision,
                 unit: Some(procedure_like::shape::Unit::Kilogram),
                 required: true,

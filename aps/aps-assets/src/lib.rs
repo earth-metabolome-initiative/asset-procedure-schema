@@ -3149,28 +3149,28 @@ pub mod panel_models_model {
             required: &[
                 procedure_like::shape::ColumnShape {
                     name: "organization_namespace_id",
-                    label: "Namespace of `organization_id`.",
+                    label: Some("Namespace of `organization_id`."),
                     sql_type: procedure_like::shape::SqlType::Uuid,
                     unit: None,
                     required: true,
                 },
                 procedure_like::shape::ColumnShape {
                     name: "organization_id",
-                    label: "Organization containing this resource.",
+                    label: Some("Organization containing this resource."),
                     sql_type: procedure_like::shape::SqlType::Uuid,
                     unit: None,
                     required: true,
                 },
                 procedure_like::shape::ColumnShape {
                     name: "panel_model_namespace_id",
-                    label: "Namespace of `panel_model_id`.",
+                    label: Some("Namespace of `panel_model_id`."),
                     sql_type: procedure_like::shape::SqlType::Uuid,
                     unit: None,
                     required: true,
                 },
                 procedure_like::shape::ColumnShape {
                     name: "panel_model_id",
-                    label: "Panel model instantiated by this physical asset.",
+                    label: Some("Panel model instantiated by this physical asset."),
                     sql_type: procedure_like::shape::SqlType::Uuid,
                     unit: None,
                     required: true,
