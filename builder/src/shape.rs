@@ -93,15 +93,12 @@ impl ColumnShape {
     ///
     /// # Panics
     ///
-    /// Panics if the column has no comment or an unshaped type.
+    /// Panics if the column has an unshaped type.
     fn of(column: &Column, required: bool, database: &ParserDB) -> Result<Self, LookupError> {
         let name = column.column_name();
-        let label = column
-            .column_doc(database)?
-            .unwrap_or_else(|| panic!("`{name}` has no comment to label it"));
         Ok(Self {
             name: name.to_owned(),
-            label: label.to_owned(),
+            label: column.column_doc(database)?.map(str::to_owned),
             sql_type: SqlType::of(column, database),
             unit: Unit::of(name),
             required,
@@ -120,6 +117,10 @@ impl ToTokens for ColumnShape {
     fn to_tokens(&self, tokens: &mut TokenStream) {
         let Self { name, label, sql_type, unit, required } = self;
         let sql_type = variant("SqlType", sql_type);
+        let label = match label {
+            Some(label) => quote! { Some(#label) },
+            None => quote! { None },
+        };
         let unit = match unit {
             Some(unit) => {
                 let unit = variant("Unit", unit);
@@ -414,8 +415,8 @@ pub enum SlotRole {
 pub struct ColumnShape {
     /// Column name.
     pub name: String,
-    /// Column comment.
-    pub label: String,
+    /// Column comment, if the column has one.
+    pub label: Option<String>,
     /// SQL type of the column.
     pub sql_type: SqlType,
     /// Unit of the column, if its name carries one.
@@ -771,7 +772,13 @@ mod tests {
         unit: Option<Unit>,
         required: bool,
     ) -> ColumnShape {
-        ColumnShape { name: name.to_owned(), label: label.to_owned(), sql_type, unit, required }
+        ColumnShape {
+            name: name.to_owned(),
+            label: Some(label.to_owned()),
+            sql_type,
+            unit,
+            required,
+        }
     }
 
     fn slot(name: &str, role: SlotRole, model_table_name: &str) -> SlotShape {
@@ -1049,6 +1056,29 @@ mod tests {
                 "WEIGHING_PROCEDURE_TEMPLATES_SHAPE",
                 "SAMPLE_MODELS_SHAPE"
             ]
+        );
+    }
+
+    #[test]
+    fn a_column_without_a_comment_has_no_label() {
+        let database = ParserDB::parse::<sqlparser::dialect::PostgreSqlDialect>(
+            "CREATE TABLE weighings (mass_kg DOUBLE PRECISION);",
+        )
+        .unwrap();
+        let table = database
+            .table_by_target(TargetName::new("weighings", false), IdentifierCase::AsWritten)
+            .unwrap()
+            .unwrap();
+        let column = table.columns(&database).unwrap().next().unwrap();
+        assert_eq!(
+            ColumnShape::of(column, true, &database).unwrap(),
+            ColumnShape {
+                name: "mass_kg".to_owned(),
+                label: None,
+                sql_type: SqlType::DoublePrecision,
+                unit: Some(Unit::Kilogram),
+                required: true,
+            }
         );
     }
 

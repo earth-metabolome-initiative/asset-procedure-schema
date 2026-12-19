@@ -58,8 +58,8 @@ pub enum SlotRole {
 pub struct ColumnShape {
     /// Column name.
     pub name: &'static str,
-    /// Column comment.
-    pub label: &'static str,
+    /// Column comment, if the column has one.
+    pub label: Option<&'static str>,
     /// SQL type of the column.
     pub sql_type: SqlType,
     /// Unit of the column, if its name carries one.
