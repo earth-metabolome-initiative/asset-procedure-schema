@@ -566,6 +566,7 @@ dependencies = [
  "sql-traits",
  "sqlippy",
  "sqlparser",
+ "sqlparser-expr-eval",
  "synql",
  "time_requirements",
 ]
@@ -2898,6 +2899,7 @@ dependencies = [
  "sql-traits",
  "sqlippy",
  "sqlparser",
+ "sqlparser-expr-eval",
 ]
 
 [[package]]
