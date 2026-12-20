@@ -892,7 +892,8 @@ mod tests {
 
     #[test]
     fn procedure_copy_setters_copy_pairs_and_omit_server_written_status() {
-        let database = ParserDB::parse::<GenericDialect>(
+        let database = ParserDB::parse(
+            &GenericDialect {},
             "CREATE TABLE procedures (namespace_id INT, id INT, organization_namespace_id INT, organization_id INT, procedure_template_namespace_id INT, procedure_template_id INT, status_id TEXT, PRIMARY KEY (namespace_id, id), UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id));
              CREATE TABLE typed (namespace_id INT, id INT, organization_namespace_id INT, organization_id INT, template_namespace_id INT, template_id INT, status_id TEXT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedures (namespace_id, id), FOREIGN KEY (namespace_id, id, template_namespace_id, template_id, status_id, organization_namespace_id, organization_id) REFERENCES procedures (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id));",
         ).unwrap();
@@ -914,7 +915,8 @@ mod tests {
 
     #[test]
     fn asset_setters_write_resource_ownership() {
-        let database = ParserDB::parse::<GenericDialect>(
+        let database = ParserDB::parse(
+            &GenericDialect {},
             "CREATE TABLE resources (namespace_id INT, id INT, organization_namespace_id INT, organization_id INT, parent_namespace_id INT, parent_id INT, parent_kind TEXT, created_by_id INT, PRIMARY KEY (namespace_id, id));
              CREATE TABLE asset_models (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id));
              CREATE TABLE assets (namespace_id INT, id INT, organization_namespace_id INT, organization_id INT, project_namespace_id INT, project_id INT, model_namespace_id INT, model_id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES resources (namespace_id, id), FOREIGN KEY (model_namespace_id, model_id) REFERENCES asset_models (namespace_id, id), UNIQUE (namespace_id, id, model_namespace_id, model_id));

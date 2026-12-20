@@ -7,7 +7,7 @@ use sql_traits::{
     prelude::ParserDB,
     traits::{ColumnLike, DatabaseLike, TableLike},
 };
-use sqlippy::prelude::{Constrainer, Error};
+use sqlippy::prelude::{Constrainer, Error, Level};
 use sqlparser::dialect::PostgreSqlDialect;
 
 use crate::shape::named;
@@ -35,22 +35,25 @@ impl Schema {
         let aps_cluster_path = root.join("cluster");
         let connetto_path = root.join("connetto-schema/sql");
         let aps_path = root.join("sql");
-        let cluster = ParserDB::from_paths::<PostgreSqlDialect>(&[
-            connetto_cluster_path.as_path(),
-            aps_cluster_path.as_path(),
-        ])
+        let cluster = ParserDB::from_paths(
+            &PostgreSqlDialect {},
+            &[connetto_cluster_path.as_path(), aps_cluster_path.as_path()],
+        )
         .expect("the cluster bootstraps parse");
-        let connetto = ParserDB::from_paths::<PostgreSqlDialect>(&[
-            connetto_cluster_path.as_path(),
-            connetto_path.as_path(),
-        ])
+        let connetto = ParserDB::from_paths(
+            &PostgreSqlDialect {},
+            &[connetto_cluster_path.as_path(), connetto_path.as_path()],
+        )
         .expect("connetto-schema parses");
-        let database = ParserDB::from_paths::<PostgreSqlDialect>(&[
-            connetto_cluster_path.as_path(),
-            aps_cluster_path.as_path(),
-            connetto_path.as_path(),
-            aps_path.as_path(),
-        ])
+        let database = ParserDB::from_paths(
+            &PostgreSqlDialect {},
+            &[
+                connetto_cluster_path.as_path(),
+                aps_cluster_path.as_path(),
+                connetto_path.as_path(),
+                aps_path.as_path(),
+            ],
+        )
         .expect("the APS schema parses");
         let connetto_tables =
             connetto.tables().map(|table| table.table_name().to_owned()).collect();
@@ -99,10 +102,25 @@ impl Schema {
             }
         }
         let mut constrainer = connetto_schema_lint::constrainer(deployment);
+        for rule in MISSING_DOC_RULES {
+            constrainer.set_rule_level(rule, Level::Allow);
+        }
         sql_procedure_rules::register_procedure_constraints(&mut constrainer);
         constrainer.diagnostics(&self.database)
     }
 }
+
+/// Documentation is optional in the APS schema.
+const MISSING_DOC_RULES: [&str; 8] = [
+    "missing_column_doc",
+    "missing_function_doc",
+    "missing_index_doc",
+    "missing_sequence_doc",
+    "missing_table_doc",
+    "missing_trigger_doc",
+    "missing_type_doc",
+    "missing_view_doc",
+];
 
 /// Tables whose rows an organization may share with another, so that a row of
 /// another organization may reference them, each with the reason. They and

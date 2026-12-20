@@ -341,7 +341,7 @@ CREATE TRIGGER fractioning_procedures_update_audit AFTER UPDATE ON fractioning_p
 CREATE INDEX ON public.fractioning_procedure_templates (source_sample_model_namespace_id, source_sample_model_id);
 CREATE INDEX ON public.fractioning_procedure_templates (source_sample_slot_namespace_id, source_sample_slot_id);
 
--- Checks the typed slot contract after definition edits.
+-- Checks the typed slot contract of the fragment and fraction slots after definition edits.
 CREATE FUNCTION public.check_fractioning_slots() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE

@@ -1061,7 +1061,8 @@ mod tests {
 
     #[test]
     fn a_column_without_a_comment_has_no_label() {
-        let database = ParserDB::parse::<sqlparser::dialect::PostgreSqlDialect>(
+        let database = ParserDB::parse(
+            &sqlparser::dialect::PostgreSqlDialect {},
             "CREATE TABLE weighings (mass_kg DOUBLE PRECISION);",
         )
         .unwrap();

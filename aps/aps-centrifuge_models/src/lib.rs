@@ -619,7 +619,9 @@ pub mod centrifuge_procedure_templates_model {
         #[inline]
         fn validate_column(temperature_k: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if temperature_k <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_k)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::strictly_greater_than_value(
                         <crate::centrifuge_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -628,7 +630,9 @@ pub mod centrifuge_procedure_templates_model {
                     ),
                 );
             }
-            if temperature_k.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_k)
+                >= ::sql_values::postgres::PgFloat8::from(f64::INFINITY)
+            {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::centrifuge_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -649,7 +653,9 @@ pub mod centrifuge_procedure_templates_model {
         #[inline]
         fn validate_column(temperature_tolerance_percentage: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if temperature_tolerance_percentage <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_tolerance_percentage)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::strictly_greater_than_value(
                         <crate::centrifuge_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -658,7 +664,9 @@ pub mod centrifuge_procedure_templates_model {
                     ),
                 );
             }
-            if temperature_tolerance_percentage > &100f64 {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_tolerance_percentage)
+                > ::sql_values::postgres::PgFloat8::from(100f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::smaller_than_value(
                         <crate::centrifuge_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -677,7 +685,9 @@ pub mod centrifuge_procedure_templates_model {
         #[inline]
         fn validate_column(duration_s: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if duration_s < &30f64 {
+            if ::sql_values::postgres::PgFloat8::from(*duration_s)
+                < ::sql_values::postgres::PgFloat8::from(30f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::greater_than_value(
                         <crate::centrifuge_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -686,7 +696,9 @@ pub mod centrifuge_procedure_templates_model {
                     ),
                 );
             }
-            if duration_s > &1800f64 {
+            if ::sql_values::postgres::PgFloat8::from(*duration_s)
+                > ::sql_values::postgres::PgFloat8::from(1800f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::smaller_than_value(
                         <crate::centrifuge_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -707,7 +719,9 @@ pub mod centrifuge_procedure_templates_model {
         #[inline]
         fn validate_column(duration_tolerance_percentage: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if duration_tolerance_percentage <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*duration_tolerance_percentage)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::strictly_greater_than_value(
                         <crate::centrifuge_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -716,7 +730,9 @@ pub mod centrifuge_procedure_templates_model {
                     ),
                 );
             }
-            if duration_tolerance_percentage > &100f64 {
+            if ::sql_values::postgres::PgFloat8::from(*duration_tolerance_percentage)
+                > ::sql_values::postgres::PgFloat8::from(100f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::smaller_than_value(
                         <crate::centrifuge_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -735,7 +751,9 @@ pub mod centrifuge_procedure_templates_model {
         #[inline]
         fn validate_column(speed_rpm: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if speed_rpm < &5000f64 {
+            if ::sql_values::postgres::PgFloat8::from(*speed_rpm)
+                < ::sql_values::postgres::PgFloat8::from(5000f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::greater_than_value(
                         <crate::centrifuge_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -744,7 +762,9 @@ pub mod centrifuge_procedure_templates_model {
                     ),
                 );
             }
-            if speed_rpm > &30000f64 {
+            if ::sql_values::postgres::PgFloat8::from(*speed_rpm)
+                > ::sql_values::postgres::PgFloat8::from(30000f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::smaller_than_value(
                         <crate::centrifuge_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -765,7 +785,9 @@ pub mod centrifuge_procedure_templates_model {
         #[inline]
         fn validate_column(speed_rpm_tolerance_percentage: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if speed_rpm_tolerance_percentage <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*speed_rpm_tolerance_percentage)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::strictly_greater_than_value(
                         <crate::centrifuge_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -774,7 +796,9 @@ pub mod centrifuge_procedure_templates_model {
                     ),
                 );
             }
-            if speed_rpm_tolerance_percentage > &100f64 {
+            if ::sql_values::postgres::PgFloat8::from(*speed_rpm_tolerance_percentage)
+                > ::sql_values::postgres::PgFloat8::from(100f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::smaller_than_value(
                         <crate::centrifuge_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -1454,7 +1478,9 @@ pub mod centrifuge_procedures_model {
         #[inline]
         fn validate_column(temperature_k: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if temperature_k <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_k)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::strictly_greater_than_value(
                         <crate::centrifuge_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -1463,7 +1489,9 @@ pub mod centrifuge_procedures_model {
                     ),
                 );
             }
-            if temperature_k.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_k)
+                >= ::sql_values::postgres::PgFloat8::from(f64::INFINITY)
+            {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::centrifuge_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -1482,7 +1510,9 @@ pub mod centrifuge_procedures_model {
         #[inline]
         fn validate_column(speed_rpm: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if speed_rpm < &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*speed_rpm)
+                < ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::greater_than_value(
                         <crate::centrifuge_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -1491,7 +1521,9 @@ pub mod centrifuge_procedures_model {
                     ),
                 );
             }
-            if speed_rpm.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+            if ::sql_values::postgres::PgFloat8::from(*speed_rpm)
+                >= ::sql_values::postgres::PgFloat8::from(f64::INFINITY)
+            {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::centrifuge_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,

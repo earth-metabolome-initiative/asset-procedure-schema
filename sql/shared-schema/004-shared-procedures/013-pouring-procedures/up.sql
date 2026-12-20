@@ -342,7 +342,7 @@ CREATE POLICY pouring_procedures_archived_update ON pouring_procedures AS RESTRI
 CREATE INDEX ON public.pouring_procedure_templates (source_sample_model_namespace_id, source_sample_model_id);
 CREATE INDEX ON public.pouring_procedure_templates (source_sample_slot_namespace_id, source_sample_slot_id);
 
--- Checks the typed slot contract after definition edits.
+-- Checks the typed slot contract of the poured-into slot after definition edits.
 CREATE FUNCTION public.check_pouring_slots() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE

@@ -4,7 +4,7 @@ The core schema extends the `resources` of kind `'ownable'` in [`connetto-schema
 
 | Migration | Contents |
 | --- | --- |
-| [`001-extensions`](./001-extensions) | PostGIS. |
+| [`001-extensions`](./001-extensions) | PostGIS, in the `postgis` schema. |
 | [`002-catalog`](./002-catalog) | Slot roles, the child and parent role pairs a binding may use, and parameter value kinds. |
 | [`003-assets`](./003-assets) | Asset models and assets, the physical and digital objects procedures act on. |
 | [`004-procedure-templates`](./004-procedure-templates) | Templates as versioned blueprints, with slots, composite steps, slot bindings and parameters. A template changes only while `draft` and freezes on publish. |

@@ -453,7 +453,9 @@ pub mod fractioning_procedure_templates_model {
         #[inline]
         fn validate_column(mass_kg: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if mass_kg <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*mass_kg)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::strictly_greater_than_value(
                         <crate::fractioning_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -462,7 +464,9 @@ pub mod fractioning_procedure_templates_model {
                     ),
                 );
             }
-            if mass_kg.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+            if ::sql_values::postgres::PgFloat8::from(*mass_kg)
+                >= ::sql_values::postgres::PgFloat8::from(f64::INFINITY)
+            {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::fractioning_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -481,7 +485,9 @@ pub mod fractioning_procedure_templates_model {
         #[inline]
         fn validate_column(tolerance_percentage: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if tolerance_percentage <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*tolerance_percentage)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::strictly_greater_than_value(
                         <crate::fractioning_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -490,7 +496,9 @@ pub mod fractioning_procedure_templates_model {
                     ),
                 );
             }
-            if tolerance_percentage > &100f64 {
+            if ::sql_values::postgres::PgFloat8::from(*tolerance_percentage)
+                > ::sql_values::postgres::PgFloat8::from(100f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::smaller_than_value(
                         <crate::fractioning_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -1554,7 +1562,9 @@ pub mod fractioning_procedures_model {
         #[inline]
         fn validate_column(mass_kg: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if mass_kg <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*mass_kg)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::strictly_greater_than_value(
                         <crate::fractioning_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -1563,7 +1573,9 @@ pub mod fractioning_procedures_model {
                     ),
                 );
             }
-            if mass_kg.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+            if ::sql_values::postgres::PgFloat8::from(*mass_kg)
+                >= ::sql_values::postgres::PgFloat8::from(f64::INFINITY)
+            {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::fractioning_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -3664,14 +3676,18 @@ pub mod weighing_procedures_model {
         #[inline]
         fn validate_column(mass_kg: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if mass_kg <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*mass_kg)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(::validation_errors::ValidationError::strictly_greater_than_value(
                     <crate::weighing_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
                     crate::weighing_procedures::mass_kg::NAME,
                     0f64,
                 ));
             }
-            if mass_kg.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+            if ::sql_values::postgres::PgFloat8::from(*mass_kg)
+                >= ::sql_values::postgres::PgFloat8::from(f64::INFINITY)
+            {
                 return Err(::validation_errors::ValidationError::check_violated(
                     <crate::weighing_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
                     &[crate::weighing_procedures::mass_kg::NAME],

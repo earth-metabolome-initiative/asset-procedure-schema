@@ -230,7 +230,9 @@ pub mod freeze_drying_procedure_templates_model {
         #[inline]
         fn validate_column(temperature_k: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if temperature_k <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_k)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::strictly_greater_than_value(
                         <crate::freeze_drying_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -239,7 +241,9 @@ pub mod freeze_drying_procedure_templates_model {
                     ),
                 );
             }
-            if temperature_k.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_k)
+                >= ::sql_values::postgres::PgFloat8::from(f64::INFINITY)
+            {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::freeze_drying_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -260,7 +264,9 @@ pub mod freeze_drying_procedure_templates_model {
         #[inline]
         fn validate_column(temperature_tolerance_percentage: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if temperature_tolerance_percentage <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_tolerance_percentage)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::strictly_greater_than_value(
                         <crate::freeze_drying_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -269,7 +275,9 @@ pub mod freeze_drying_procedure_templates_model {
                     ),
                 );
             }
-            if temperature_tolerance_percentage > &100f64 {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_tolerance_percentage)
+                > ::sql_values::postgres::PgFloat8::from(100f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::smaller_than_value(
                         <crate::freeze_drying_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -288,7 +296,9 @@ pub mod freeze_drying_procedure_templates_model {
         #[inline]
         fn validate_column(pressure_pa: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if pressure_pa < &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*pressure_pa)
+                < ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::greater_than_value(
                         <crate::freeze_drying_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -297,7 +307,9 @@ pub mod freeze_drying_procedure_templates_model {
                     ),
                 );
             }
-            if pressure_pa > &500f64 {
+            if ::sql_values::postgres::PgFloat8::from(*pressure_pa)
+                > ::sql_values::postgres::PgFloat8::from(500f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::smaller_than_value(
                         <crate::freeze_drying_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -318,7 +330,9 @@ pub mod freeze_drying_procedure_templates_model {
         #[inline]
         fn validate_column(pressure_pa_tolerance_percentage: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if pressure_pa_tolerance_percentage <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*pressure_pa_tolerance_percentage)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::strictly_greater_than_value(
                         <crate::freeze_drying_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -327,7 +341,9 @@ pub mod freeze_drying_procedure_templates_model {
                     ),
                 );
             }
-            if pressure_pa_tolerance_percentage > &100f64 {
+            if ::sql_values::postgres::PgFloat8::from(*pressure_pa_tolerance_percentage)
+                > ::sql_values::postgres::PgFloat8::from(100f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::smaller_than_value(
                         <crate::freeze_drying_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -346,7 +362,9 @@ pub mod freeze_drying_procedure_templates_model {
         #[inline]
         fn validate_column(duration_s: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if duration_s < &7200f64 {
+            if ::sql_values::postgres::PgFloat8::from(*duration_s)
+                < ::sql_values::postgres::PgFloat8::from(7200f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::greater_than_value(
                         <crate::freeze_drying_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -355,7 +373,9 @@ pub mod freeze_drying_procedure_templates_model {
                     ),
                 );
             }
-            if duration_s > &604800f64 {
+            if ::sql_values::postgres::PgFloat8::from(*duration_s)
+                > ::sql_values::postgres::PgFloat8::from(604800f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::smaller_than_value(
                         <crate::freeze_drying_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -376,7 +396,9 @@ pub mod freeze_drying_procedure_templates_model {
         #[inline]
         fn validate_column(duration_tolerance_percentage: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if duration_tolerance_percentage <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*duration_tolerance_percentage)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::strictly_greater_than_value(
                         <crate::freeze_drying_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -385,7 +407,9 @@ pub mod freeze_drying_procedure_templates_model {
                     ),
                 );
             }
-            if duration_tolerance_percentage > &100f64 {
+            if ::sql_values::postgres::PgFloat8::from(*duration_tolerance_percentage)
+                > ::sql_values::postgres::PgFloat8::from(100f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::smaller_than_value(
                         <crate::freeze_drying_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -1072,7 +1096,9 @@ pub mod freeze_drying_procedures_model {
         #[inline]
         fn validate_column(temperature_k: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if temperature_k <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_k)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::strictly_greater_than_value(
                         <crate::freeze_drying_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -1081,7 +1107,9 @@ pub mod freeze_drying_procedures_model {
                     ),
                 );
             }
-            if temperature_k.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_k)
+                >= ::sql_values::postgres::PgFloat8::from(f64::INFINITY)
+            {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::freeze_drying_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -1100,7 +1128,9 @@ pub mod freeze_drying_procedures_model {
         #[inline]
         fn validate_column(pressure_pa: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if pressure_pa < &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*pressure_pa)
+                < ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::greater_than_value(
                         <crate::freeze_drying_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -1109,7 +1139,9 @@ pub mod freeze_drying_procedures_model {
                     ),
                 );
             }
-            if pressure_pa.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+            if ::sql_values::postgres::PgFloat8::from(*pressure_pa)
+                >= ::sql_values::postgres::PgFloat8::from(f64::INFINITY)
+            {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::freeze_drying_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
