@@ -12,4 +12,4 @@ The core schema extends the `resources` of kind `'ownable'` in [`connetto-schema
 
 A composite template runs other templates as steps and binds each step slot to a slot of its own, so an asset flows from the parent into the step without being declared twice. A step can repeat over the assets of one slot, one run per asset. A planned step can be skipped instead of run, and skipping a step the template does not mark optional needs a reason in `notes`. Every procedure names the root procedure of its run in `root_procedure_id`, so a whole run loads with one filter.
 
-Tests live in [`tests/`](../../tests) and run against PostgreSQL 17 with PostGIS through `tests/run.sh <container>`.
+Tests live in [`tests/`](../../tests) and run against PostgreSQL 18 with PostGIS through `tests/run.sh`.
