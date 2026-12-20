@@ -8,10 +8,11 @@ use sql_traits::{
     errors::LookupError,
     prelude::{
         CheckConstraintLike, ColumnLike, DataTypeLike, DatabaseLike, ForeignKeyLike,
-        IdentifierCase, ParserDB, TableLike, TargetName,
+        IdentifierCase, ParserDB, TableLike, TargetName, TypeModifier,
     },
 };
-use sqlparser::ast::{CreateTable, Expr, Value};
+use sqlparser::ast::{BinaryOperator, CreateTable, Expr, Value};
+use sqlparser_expr_eval::predicate::{literal, unwrapped};
 use synql::prelude::EnumVariant;
 
 /// A column of the parsed schema.
@@ -23,6 +24,8 @@ const ASSETS_TABLE_NAME: &str = "assets";
 const ASSET_MODELS_TABLE_NAME: &str = "asset_models";
 /// Table every slot triple references.
 const SLOTS_TABLE_NAME: &str = "procedure_template_slots";
+/// The modifier PostGIS stores for `geography(Point,4326)`.
+const GEOGRAPHY_POINT_4326: i32 = (4326 << 8) | (1 << 2);
 
 impl SqlType {
     /// The type of `column`.
@@ -32,12 +35,22 @@ impl SqlType {
     /// Panics if the type has no variant.
     fn of(column: &Column, database: &ParserDB) -> Self {
         let data_type = column.data_type(database);
-        match data_type.normalized_name(database).as_ref() {
-            "DOUBLE PRECISION" => Self::DoublePrecision,
-            "SMALLINT" => Self::SmallInt,
-            "UUID" => Self::Uuid,
-            "GEOGRAPHY(POINT, 4326)" => Self::GeographyPoint,
-            other => panic!("`{}` has the unshaped type `{other}`", column.column_name()),
+        let name = data_type.normalized_name(database);
+        Self::named(&name, data_type.typmod(database))
+            .unwrap_or_else(|| panic!("`{}` has the unshaped type `{name}`", column.column_name()))
+    }
+
+    /// The variant of the type normalized as `name` under `typmod`, if any. A
+    /// catalog names `geography(Point,4326)` bare and keeps the point shape
+    /// and SRID in `typmod`, and a parsed schema keeps them in the name.
+    fn named(name: &str, typmod: Option<TypeModifier>) -> Option<Self> {
+        match (name, typmod) {
+            ("DOUBLE PRECISION", _) => Some(Self::DoublePrecision),
+            ("SMALLINT", _) => Some(Self::SmallInt),
+            ("UUID", _) => Some(Self::Uuid),
+            ("GEOGRAPHY", Some(TypeModifier::Modified(GEOGRAPHY_POINT_4326)))
+            | ("GEOGRAPHY(POINT, 4326)", _) => Some(Self::GeographyPoint),
+            _ => None,
         }
     }
 }
@@ -68,13 +81,8 @@ impl SlotRole {
     ///
     /// Panics if the column does not generate a known role literal.
     fn of(column: &Column) -> Self {
-        let role = match column.generation_expression() {
-            Some(Expr::Value(value)) => {
-                match &value.value {
-                    Value::SingleQuotedString(role) => role.as_str(),
-                    _ => "",
-                }
-            }
+        let role = match column.generated_constant().and_then(literal) {
+            Some(Value::SingleQuotedString(role)) => role.as_str(),
             _ => "",
         };
         match role {
@@ -338,9 +346,9 @@ fn is_subtype_of(
 /// not generated. A column is required when it is `NOT NULL` or when the
 /// `completed` status requires it.
 fn user_columns(table: &CreateTable, database: &ParserDB) -> Result<Vec<ColumnShape>, LookupError> {
-    let completion_checks = table
+    let completion_columns = table
         .check_constraints(database)?
-        .map(|check| check.expression(database).to_string())
+        .filter_map(|check| completion_requirement(check.expression(database)))
         .collect::<Vec<_>>();
     let mut shapes = Vec::new();
     for column in table.columns(database)? {
@@ -350,13 +358,38 @@ fn user_columns(table: &CreateTable, database: &ParserDB) -> Result<Vec<ColumnSh
         {
             continue;
         }
-        let completion_check =
-            format!("status_id <> 'completed' OR {} IS NOT NULL", column.column_name());
         let required =
-            !column.is_nullable(database)? || completion_checks.contains(&completion_check);
+            !column.is_nullable(database)? || completion_columns.contains(&column.column_name());
         shapes.push(ColumnShape::of(column, required, database)?);
     }
     Ok(shapes)
+}
+
+/// The column `check` requires once the row is `completed`, when it is
+/// `status_id <> 'completed' OR column IS NOT NULL` read through parentheses
+/// and casts.
+fn completion_requirement(check: &Expr) -> Option<&str> {
+    let Expr::BinaryOp { left, op: BinaryOperator::Or, right } = unwrapped(check) else {
+        return None;
+    };
+    let Expr::BinaryOp { left: status, op: BinaryOperator::NotEq, right: completed } =
+        unwrapped(left)
+    else {
+        return None;
+    };
+    let Expr::IsNotNull { expr: required, .. } = unwrapped(right) else {
+        return None;
+    };
+    match (unwrapped(status), literal(completed), unwrapped(required)) {
+        (
+            Expr::Identifier(status),
+            Some(Value::SingleQuotedString(completed)),
+            Expr::Identifier(required),
+        ) if status.value == "status_id" && completed == "completed" => {
+            Some(required.value.as_str())
+        }
+        _ => None,
+    }
 }
 
 /// SQL type of a shaped column.
@@ -1081,6 +1114,62 @@ mod tests {
                 required: true,
             }
         );
+    }
+
+    fn parsed(sql: &str) -> ParserDB {
+        ParserDB::parse(&sqlparser::dialect::PostgreSqlDialect {}, sql).unwrap()
+    }
+
+    fn parsed_table<'db>(database: &'db ParserDB, name: &str) -> &'db CreateTable {
+        database
+            .table_by_target(TargetName::new(name, false), IdentifierCase::AsWritten)
+            .unwrap()
+            .unwrap()
+    }
+
+    #[test]
+    fn a_slot_role_reads_the_cast_literal_postgresql_stores() {
+        let database = parsed(
+            "CREATE TABLE slots (role_id TEXT GENERATED ALWAYS AS ('consumed'::text) STORED);",
+        );
+        let column = parsed_table(&database, "slots").columns(&database).unwrap().next().unwrap();
+        assert_eq!(SlotRole::of(column), SlotRole::Consumed);
+    }
+
+    #[test]
+    fn the_stored_completion_check_requires_its_column() {
+        let database = parsed(
+            "CREATE TABLE statuses (id TEXT PRIMARY KEY);
+             CREATE TABLE weighings (
+                 status_id TEXT NOT NULL REFERENCES statuses (id),
+                 mass_kg DOUBLE PRECISION,
+                 volume_l DOUBLE PRECISION,
+                 CHECK (((status_id <> 'completed'::text) OR (mass_kg IS NOT NULL))),
+                 CHECK (((status_id <> 'planned'::text) OR (volume_l IS NOT NULL)))
+             );",
+        );
+        let required = user_columns(parsed_table(&database, "weighings"), &database)
+            .unwrap()
+            .into_iter()
+            .map(|shape| (shape.name, shape.required))
+            .collect::<Vec<_>>();
+        assert_eq!(required, [("mass_kg".to_owned(), true), ("volume_l".to_owned(), false)]);
+    }
+
+    #[test]
+    fn a_bare_geography_is_a_point_only_under_the_point_4326_modifier() {
+        assert_eq!(
+            SqlType::named("GEOGRAPHY", Some(TypeModifier::Modified(1_107_460))),
+            Some(SqlType::GeographyPoint)
+        );
+        for typmod in [
+            None,
+            Some(TypeModifier::Unmodified),
+            Some(TypeModifier::Modified(1_107_462)),
+            Some(TypeModifier::Modified(1_160_708)),
+        ] {
+            assert_eq!(SqlType::named("GEOGRAPHY", typmod), None, "{typmod:?}");
+        }
     }
 
     #[test]

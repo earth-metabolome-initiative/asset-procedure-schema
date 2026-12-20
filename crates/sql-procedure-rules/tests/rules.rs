@@ -349,6 +349,41 @@ fn tenancy_blocks_each_granted_command() {
     );
 }
 
+const STORED_BLOCKED: &str = "NOT ((organization_namespace_id, organization_id) IN ( SELECT blocking_organizations.namespace_id,
+    blocking_organizations.id
+   FROM authz.blocking_organizations() blocking_organizations(namespace_id, id)))";
+
+/// The `_blocked` clause PostgreSQL stores names every column of the call
+/// through an alias in place of `*`.
+#[test]
+fn tenancy_reads_the_stored_blocked_clause() {
+    let schema = format!(
+        "CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID); GRANT SELECT, INSERT, UPDATE, DELETE ON asset_models TO app; ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO app USING ({STORED_BLOCKED}) WITH CHECK ({STORED_BLOCKED});"
+    );
+    check(OrganizationTenancy::default(), &schema, None);
+    for (before, after) in [
+        (
+            "blocking_organizations.namespace_id,\n    blocking_organizations.id\n",
+            "blocking_organizations.id,\n    blocking_organizations.namespace_id\n",
+        ),
+        ("blocking_organizations(namespace_id, id)", "blocking_organizations(id, namespace_id)"),
+        ("authz.blocking_organizations()", "authz.caller_organizations()"),
+        ("blocking_organizations() blocking", "blocking_organizations(1) blocking"),
+        ("NOT (", "("),
+        (
+            "(organization_namespace_id, organization_id)",
+            "(organization_id, organization_namespace_id)",
+        ),
+    ] {
+        assert!(schema.contains(before), "{before}");
+        check(
+            OrganizationTenancy::default(),
+            &schema.replace(before, after),
+            Some("restrictive _blocked policy"),
+        );
+    }
+}
+
 /// A table `app` may only read is maintained by the server, so it needs no
 /// organization of its own, while one `app` may write does.
 #[test]

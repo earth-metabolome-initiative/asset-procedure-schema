@@ -1,6 +1,7 @@
-use std::sync::LazyLock;
-
-use sqlparser::{dialect::PostgreSqlDialect, parser::Parser};
+use sqlparser::ast::{Function, FunctionArguments, InTarget, Query, SetExpr, UnaryOperator};
+use sqlparser_expr_eval::predicate::{
+    aliased_columns, filters_nothing, limits_nothing, query_members, unwrapped,
+};
 
 use super::*;
 
@@ -33,13 +34,62 @@ fn tenant_table<DB: DatabaseLike>(database: &DB, table: &DB::Table) -> Result<bo
     Ok(false)
 }
 
-static BLOCKED_EXPRESSION: LazyLock<Expr> = LazyLock::new(|| {
-    Parser::new(&PostgreSqlDialect {})
-        .try_with_sql("NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations()))")
-        .expect("Valid blocked policy expression")
-        .parse_expr()
-        .expect("Valid blocked policy expression")
-});
+/// Whether `clause` keeps out every row whose
+/// `(organization_namespace_id, organization_id)` is among the rows of
+/// `authz.blocking_organizations()`, read through parentheses and casts.
+fn excludes_blocking_organizations(clause: &Expr) -> bool {
+    let Expr::UnaryOp { op: UnaryOperator::Not, expr } = unwrapped(clause) else {
+        return false;
+    };
+    let Expr::In { expr: row, target: InTarget::Subquery(query), negated: false, .. } =
+        unwrapped(expr)
+    else {
+        return false;
+    };
+    let Expr::Tuple(row) = unwrapped(row) else {
+        return false;
+    };
+    matches!(
+        row.as_slice(),
+        [Expr::Identifier(namespace), Expr::Identifier(organization)]
+            if namespace.value == "organization_namespace_id"
+                && organization.value == "organization_id"
+    ) && yields_blocking_organizations(query)
+}
+
+/// Whether `query` yields every row of `authz.blocking_organizations()`,
+/// selecting `*` of the call or, as PostgreSQL stores that query, each column
+/// through an alias naming every column in the same order.
+fn yields_blocking_organizations(query: &Query) -> bool {
+    if let Some(Expr::Function(call)) = query_members(query).as_deref() {
+        return is_blocking_organizations(call);
+    }
+    let SetExpr::Select(select) = query.body.as_ref() else {
+        return false;
+    };
+    if query.with.is_some() || !limits_nothing(query) || !filters_nothing(select) {
+        return false;
+    }
+    let Some((call, alias, columns)) = aliased_columns(select) else {
+        return false;
+    };
+    columns.len() == alias.columns.len()
+        && columns
+            .iter()
+            .zip(&alias.columns)
+            .all(|(column, aliased)| aliased.data_type.is_none() && *column == aliased.name.value)
+        && is_blocking_organizations(&call)
+}
+
+/// Whether `call` is `authz.blocking_organizations()` with no argument.
+fn is_blocking_organizations(call: &Function) -> bool {
+    let [schema, function] = call.name.0.as_slice() else {
+        return false;
+    };
+    schema.as_ident().is_some_and(|schema| schema.value == "authz")
+        && function.as_ident().is_some_and(|function| function.value == "blocking_organizations")
+        && matches!(&call.args, FunctionArguments::List(list) if list.args.is_empty())
+}
 
 /// The commands a row-level security policy can govern, with the suffix their
 /// `_blocked` policy carries when it is written for that command alone.
@@ -89,9 +139,9 @@ fn blocks<DB: DatabaseLike>(
         {
             continue;
         }
-        let using = policy.written_using(database)?;
-        let check = policy.written_check(database)?;
-        let blocked = |clause: Option<&Expr>| clause == Some(&*BLOCKED_EXPRESSION);
+        let using = policy.using_clause(database)?.map(|clause| clause.expression());
+        let check = policy.check_clause(database)?.map(|clause| clause.expression());
+        let blocked = |clause: Option<&Expr>| clause.is_some_and(excludes_blocking_organizations);
         let filters_rows = command != CreatePolicyCommand::Insert;
         let checks_rows =
             matches!(command, CreatePolicyCommand::Insert | CreatePolicyCommand::Update);
