@@ -279,7 +279,7 @@ $$;
 ALTER FUNCTION public.require_single_typed_slot(UUID, UUID) OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION public.require_single_typed_slot(UUID, UUID) FROM PUBLIC;
 
--- Checks the typed slot contract after definition edits.
+-- Checks the typed slot contract of the weighed asset slot after definition edits.
 CREATE FUNCTION public.check_weighing_slots() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE

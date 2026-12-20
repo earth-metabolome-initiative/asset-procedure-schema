@@ -78,6 +78,7 @@ aps-authz-team_role = { version = "=0.1.0", path = "aps/aps-authz-team_role", fe
 aps-public-table_kind = { version = "=0.1.0", path = "aps/aps-public-table_kind", features = [
   "sqlite",
 ] }
+sql-values = { version = "0.9", git = "https://github.com/connetto-rs/sql-values", branch = "main" }
 rosetta-utc = { version = "0.3.0", features = [
   "diesel",
   "serde",
@@ -104,8 +105,9 @@ rosetta-uuid = { version = "0.2.0", features = [
 [patch.crates-io]
 sqlparser = { git = "https://github.com/apache/datafusion-sqlparser-rs", branch = "main" }
 sql-values = { git = "https://github.com/connetto-rs/sql-values", branch = "main" }
-diesel = { git = "https://github.com/diesel-rs/diesel", branch = "upstream/sqlite-table-valued-functions-dynamic" }
-sqlstate = { git = "https://github.com/diesel-rs/diesel", branch = "upstream/sqlite-table-valued-functions-dynamic" }
+diesel = { git = "https://github.com/diesel-rs/diesel", branch = "upstream/sqlite-table-function-registration" }
+sqlstate = { git = "https://github.com/diesel-rs/diesel", branch = "upstream/sqlite-table-function-registration" }
+libsqlite3-sys = { git = "https://github.com/rusqlite/rusqlite", rev = "5a5d73110a0401b0146915bb86ec780c929e0176" }
 
 [workspace.lints.rust]
 unused_macro_rules = "forbid"

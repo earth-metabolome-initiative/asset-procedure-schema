@@ -12,7 +12,7 @@ const PROCEDURE: &str = "CREATE TABLE weighing_procedures (namespace_id UUID, id
 const SUPPORT: &str = "CREATE ROLE app; CREATE ROLE unrelated; CREATE FUNCTION guard_procedure_template_subtype() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$; CREATE FUNCTION guard_procedure_subtype() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$; CREATE FUNCTION wrong_guard() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;";
 
 fn check(rule: impl TableRule<Database = ParserDB> + 'static, sql: &str, violation: Option<&str>) {
-    let database = ParserDB::parse::<PostgreSqlDialect>(&format!("{SUPPORT}{sql}")).unwrap();
+    let database = ParserDB::parse(&PostgreSqlDialect {}, &format!("{SUPPORT}{sql}")).unwrap();
     let mut constrainer = GenericConstrainer::default();
     constrainer.register_table_rule(Box::new(rule));
     match violation {
@@ -200,7 +200,7 @@ fn model_names() {
         let schema = format!(
             "{ROOTS} CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id)); CREATE TABLE weighing_procedure_templates (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates(namespace_id, id), {namespace_column} UUID, {name} UUID, FOREIGN KEY ({namespace_column}, {name}) REFERENCES asset_models(namespace_id, id));"
         );
-        let database = ParserDB::parse::<PostgreSqlDialect>(&schema).unwrap();
+        let database = ParserDB::parse(&PostgreSqlDialect {}, &schema).unwrap();
         let mut constrainer = GenericConstrainer::default();
         constrainer.register_column_rule(Box::new(AssetModelColumnNaming::default()));
         if let Some(message) = violation {
@@ -220,7 +220,7 @@ fn model_namespace_names() {
         (metadata.example.good.replace("tool_model_namespace_id", "tool_namespace_id"), true),
         (metadata.example.bad.to_owned(), true),
     ] {
-        let database = ParserDB::parse::<PostgreSqlDialect>(&schema).unwrap();
+        let database = ParserDB::parse(&PostgreSqlDialect {}, &schema).unwrap();
         let mut constrainer = GenericConstrainer::default();
         constrainer.register_column_rule(Box::new(AssetModelColumnNaming::default()));
         if violation {
@@ -244,7 +244,7 @@ fn model_archive_companions() {
                 let schema = format!(
                     "{ROOTS} CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), archived BOOLEAN NOT NULL, UNIQUE (namespace_id, id, archived)); CREATE TABLE physical_asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES asset_models(namespace_id, id), archived BOOLEAN NOT NULL, UNIQUE (namespace_id, id, archived)); CREATE TABLE weighing_{root} (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES {root}(namespace_id, id), weighed_model_namespace_id UUID, {model_column} UUID, {archive_column} BOOLEAN NOT NULL, FOREIGN KEY ({archive_column}, weighed_model_namespace_id, {model_column}) REFERENCES {target}(archived, namespace_id, id));"
                 );
-                let database = ParserDB::parse::<PostgreSqlDialect>(&schema).unwrap();
+                let database = ParserDB::parse(&PostgreSqlDialect {}, &schema).unwrap();
                 let mut constrainer = GenericConstrainer::default();
                 constrainer.register_column_rule(Box::new(AssetModelColumnNaming::default()));
                 if violation {
@@ -383,8 +383,8 @@ fn metadata_examples() {
     for rule in rules {
         let metadata = rule.metadata();
         assert_eq!(metadata.group.default_level(), Level::Deny);
-        let good = ParserDB::parse::<PostgreSqlDialect>(metadata.example.good).unwrap();
-        let bad = ParserDB::parse::<PostgreSqlDialect>(metadata.example.bad).unwrap();
+        let good = ParserDB::parse(&PostgreSqlDialect {}, metadata.example.good).unwrap();
+        let bad = ParserDB::parse(&PostgreSqlDialect {}, metadata.example.bad).unwrap();
         let mut constrainer = GenericConstrainer::default();
         constrainer.register_table_rule(rule);
         constrainer.validate_schema(&good).unwrap();
@@ -468,7 +468,7 @@ fn nested_model_namespace_names() {
     );
     let invalid = schema.replace("family_model_namespace_id", "family_namespace_id");
     for (schema, violation) in [(schema, false), (invalid, true)] {
-        let database = ParserDB::parse::<PostgreSqlDialect>(&schema).unwrap();
+        let database = ParserDB::parse(&PostgreSqlDialect {}, &schema).unwrap();
         let mut constrainer = GenericConstrainer::default();
         constrainer.register_column_rule(Box::new(AssetModelColumnNaming::default()));
         if violation {

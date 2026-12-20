@@ -35,7 +35,7 @@ fn validate_schema() {
             .chain(domain)
             .collect();
     let paths: Vec<_> = paths.iter().map(PathBuf::as_path).collect();
-    let database = ParserDB::from_paths::<PostgreSqlDialect>(&paths).unwrap();
+    let database = ParserDB::from_paths(&PostgreSqlDialect {}, &paths).unwrap();
     let mut constrainer = GenericConstrainer::<ParserDB>::default();
     register_procedure_constraints(&mut constrainer);
     constrainer.validate_schema(&database).unwrap();

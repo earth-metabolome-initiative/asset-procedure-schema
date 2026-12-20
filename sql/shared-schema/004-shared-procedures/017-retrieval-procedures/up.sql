@@ -250,7 +250,7 @@ CREATE TRIGGER retrieval_procedures_audit AFTER INSERT OR DELETE ON retrieval_pr
 CREATE TRIGGER retrieval_procedures_update_audit AFTER UPDATE ON retrieval_procedures
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 
--- Checks the typed slot contract after definition edits.
+-- Checks the typed slot contract of the retrieved-from slot after definition edits.
 CREATE FUNCTION public.check_retrieval_slots() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE

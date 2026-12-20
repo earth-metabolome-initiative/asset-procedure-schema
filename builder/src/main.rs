@@ -20,9 +20,11 @@ use sql_procedure_rules::table_rules::{PROCEDURE_TEMPLATES_TABLE_NAME, PROCEDURE
 
 /// The diesel repository.
 const DIESEL_GIT: &str = "https://github.com/diesel-rs/diesel";
-/// The diesel branch carrying SQLite table-valued functions and their
-/// run-time declaration, diesel-rs/diesel#5395 and #5396.
-const DIESEL_TABLE_FUNCTIONS: &str = "upstream/sqlite-table-valued-functions-dynamic";
+const DIESEL_TABLE_FUNCTIONS: &str = "upstream/sqlite-table-function-registration";
+/// The repository of the `libsqlite3-sys` crate.
+const LIBSQLITE3_SYS_GIT: &str = "https://github.com/rusqlite/rusqlite";
+/// The `libsqlite3-sys` revision bundling SQLCipher 4.22.0 on SQLite 3.55.0.
+const LIBSQLITE3_SYS_SQLCIPHER_4_22: &str = "5a5d73110a0401b0146915bb86ec780c929e0176";
 
 /// Returns the table named `name`.
 ///
@@ -223,7 +225,7 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
             .external_crate(
                 ExternalCrate::new("sql-values")
                     .expect("sql-values is a valid crate name")
-                    .version("0.7")?
+                    .version("0.9")?
                     .git("https://github.com/connetto-rs/sql-values", "main")?
                     .into(),
             )
@@ -234,6 +236,13 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
             )
             .crates_io_patch(
                 TomlDependency::new("sqlstate").git(DIESEL_GIT, Some(DIESEL_TABLE_FUNCTIONS))?,
+            )
+            // `connetto-client` builds SQLite through `bundled-sqlcipher`, and
+            // SQLite 3.54 refuses the replica's largest cascade triggers.
+            .crates_io_patch(
+                TomlDependency::new("libsqlite3-sys")
+                    .git(LIBSQLITE3_SYS_GIT, None::<&str>)?
+                    .rev(LIBSQLITE3_SYS_SQLCIPHER_4_22)?,
             )
             .sink_crate("aps")
             .dag_sink_crate_prefix("aps-dag-")

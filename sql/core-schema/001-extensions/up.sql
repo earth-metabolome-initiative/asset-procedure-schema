@@ -1,4 +1,7 @@
 -- PostGIS provides the `GEOGRAPHY` type that geolocation procedures record.
+-- Its own schema keeps its relations and types out of catalog reads of the APS schemas.
 -- The version is the one whose function signatures the grant below names.
-CREATE EXTENSION IF NOT EXISTS postgis VERSION '3.7.0';
-GRANT EXECUTE ON FUNCTION geography(geography, integer, boolean) TO app;
+CREATE SCHEMA postgis;
+CREATE EXTENSION postgis SCHEMA postgis VERSION '3.7.0';
+GRANT USAGE ON SCHEMA postgis TO app;
+GRANT EXECUTE ON FUNCTION postgis.geography(postgis.geography, integer, boolean) TO app;

@@ -6099,7 +6099,9 @@ pub mod freezing_procedure_templates_model {
         #[inline]
         fn validate_column(temperature_k: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if temperature_k <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_k)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::strictly_greater_than_value(
                         <crate::freezing_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -6108,7 +6110,9 @@ pub mod freezing_procedure_templates_model {
                     ),
                 );
             }
-            if temperature_k.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_k)
+                >= ::sql_values::postgres::PgFloat8::from(f64::INFINITY)
+            {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::freezing_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -6129,7 +6133,9 @@ pub mod freezing_procedure_templates_model {
         #[inline]
         fn validate_column(temperature_tolerance_percentage: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if temperature_tolerance_percentage <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_tolerance_percentage)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::strictly_greater_than_value(
                         <crate::freezing_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -6138,7 +6144,9 @@ pub mod freezing_procedure_templates_model {
                     ),
                 );
             }
-            if temperature_tolerance_percentage > &100f64 {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_tolerance_percentage)
+                > ::sql_values::postgres::PgFloat8::from(100f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::smaller_than_value(
                         <crate::freezing_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -6157,7 +6165,9 @@ pub mod freezing_procedure_templates_model {
         #[inline]
         fn validate_column(duration_s: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if duration_s <= &1800f64 {
+            if ::sql_values::postgres::PgFloat8::from(*duration_s)
+                <= ::sql_values::postgres::PgFloat8::from(1800f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::strictly_greater_than_value(
                         <crate::freezing_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -6166,7 +6176,9 @@ pub mod freezing_procedure_templates_model {
                     ),
                 );
             }
-            if duration_s > &604800f64 {
+            if ::sql_values::postgres::PgFloat8::from(*duration_s)
+                > ::sql_values::postgres::PgFloat8::from(604800f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::smaller_than_value(
                         <crate::freezing_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -6187,7 +6199,9 @@ pub mod freezing_procedure_templates_model {
         #[inline]
         fn validate_column(duration_tolerance_percentage: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if duration_tolerance_percentage <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*duration_tolerance_percentage)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::strictly_greater_than_value(
                         <crate::freezing_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -6196,7 +6210,9 @@ pub mod freezing_procedure_templates_model {
                     ),
                 );
             }
-            if duration_tolerance_percentage > &100f64 {
+            if ::sql_values::postgres::PgFloat8::from(*duration_tolerance_percentage)
+                > ::sql_values::postgres::PgFloat8::from(100f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::smaller_than_value(
                         <crate::freezing_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -6843,14 +6859,18 @@ pub mod freezing_procedures_model {
         #[inline]
         fn validate_column(temperature_k: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if temperature_k <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_k)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(::validation_errors::ValidationError::strictly_greater_than_value(
                     <crate::freezing_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
                     crate::freezing_procedures::temperature_k::NAME,
                     0f64,
                 ));
             }
-            if temperature_k.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_k)
+                >= ::sql_values::postgres::PgFloat8::from(f64::INFINITY)
+            {
                 return Err(::validation_errors::ValidationError::check_violated(
                     <crate::freezing_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
                     &[crate::freezing_procedures::temperature_k::NAME],
@@ -10113,7 +10133,8 @@ pub mod procedure_parameter_values_model {
         #[inline]
         fn validate_column(number_value: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if number_value.partial_cmp(&f64::NEG_INFINITY).is_none_or(::core::cmp::Ordering::is_le)
+            if ::sql_values::postgres::PgFloat8::from(*number_value)
+                <= ::sql_values::postgres::PgFloat8::from(f64::NEG_INFINITY)
             {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
@@ -10123,7 +10144,9 @@ pub mod procedure_parameter_values_model {
                     ),
                 );
             }
-            if number_value.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+            if ::sql_values::postgres::PgFloat8::from(*number_value)
+                >= ::sql_values::postgres::PgFloat8::from(f64::INFINITY)
+            {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::procedure_parameter_values::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -10675,9 +10698,8 @@ pub mod procedure_template_parameters_model {
         #[inline]
         fn validate_column(default_number: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if default_number
-                .partial_cmp(&f64::NEG_INFINITY)
-                .is_none_or(::core::cmp::Ordering::is_le)
+            if ::sql_values::postgres::PgFloat8::from(*default_number)
+                <= ::sql_values::postgres::PgFloat8::from(f64::NEG_INFINITY)
             {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
@@ -10687,7 +10709,9 @@ pub mod procedure_template_parameters_model {
                     ),
                 );
             }
-            if default_number.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+            if ::sql_values::postgres::PgFloat8::from(*default_number)
+                >= ::sql_values::postgres::PgFloat8::from(f64::INFINITY)
+            {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::procedure_template_parameters::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -10706,9 +10730,8 @@ pub mod procedure_template_parameters_model {
         #[inline]
         fn validate_column(minimum_number: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if minimum_number
-                .partial_cmp(&f64::NEG_INFINITY)
-                .is_none_or(::core::cmp::Ordering::is_le)
+            if ::sql_values::postgres::PgFloat8::from(*minimum_number)
+                <= ::sql_values::postgres::PgFloat8::from(f64::NEG_INFINITY)
             {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
@@ -10718,7 +10741,9 @@ pub mod procedure_template_parameters_model {
                     ),
                 );
             }
-            if minimum_number.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+            if ::sql_values::postgres::PgFloat8::from(*minimum_number)
+                >= ::sql_values::postgres::PgFloat8::from(f64::INFINITY)
+            {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::procedure_template_parameters::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -10737,9 +10762,8 @@ pub mod procedure_template_parameters_model {
         #[inline]
         fn validate_column(maximum_number: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if maximum_number
-                .partial_cmp(&f64::NEG_INFINITY)
-                .is_none_or(::core::cmp::Ordering::is_le)
+            if ::sql_values::postgres::PgFloat8::from(*maximum_number)
+                <= ::sql_values::postgres::PgFloat8::from(f64::NEG_INFINITY)
             {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
@@ -10749,7 +10773,9 @@ pub mod procedure_template_parameters_model {
                     ),
                 );
             }
-            if maximum_number.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+            if ::sql_values::postgres::PgFloat8::from(*maximum_number)
+                >= ::sql_values::postgres::PgFloat8::from(f64::INFINITY)
+            {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::procedure_template_parameters::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -10847,9 +10873,10 @@ pub mod procedure_template_parameters_model {
                     procedure_template_parameters::maximum_number,
                 >>::may_get_column_ref(self),
             ) && minimum_number.as_ref().is_some_and(|minimum_number| {
-                maximum_number
-                    .as_ref()
-                    .is_some_and(|maximum_number| minimum_number > maximum_number)
+                maximum_number.as_ref().is_some_and(|maximum_number| {
+                    ::sql_values::postgres::PgFloat8::from(*minimum_number)
+                        > ::sql_values::postgres::PgFloat8::from(*maximum_number)
+                })
             }) {
                 return Err(
                     ::validation_errors::ValidationError::smaller_than(
@@ -10871,9 +10898,10 @@ pub mod procedure_template_parameters_model {
                 >>::may_get_column_ref(self),
             ) {
                 if default_number.as_ref().is_some_and(|default_number| {
-                    minimum_number
-                        .as_ref()
-                        .is_some_and(|minimum_number| default_number < minimum_number)
+                    minimum_number.as_ref().is_some_and(|minimum_number| {
+                        ::sql_values::postgres::PgFloat8::from(*default_number)
+                            < ::sql_values::postgres::PgFloat8::from(*minimum_number)
+                    })
                 }) {
                     return Err(
                         ::validation_errors::ValidationError::greater_than(
@@ -10884,9 +10912,10 @@ pub mod procedure_template_parameters_model {
                     );
                 }
                 if default_number.as_ref().is_some_and(|default_number| {
-                    maximum_number
-                        .as_ref()
-                        .is_some_and(|maximum_number| default_number > maximum_number)
+                    maximum_number.as_ref().is_some_and(|maximum_number| {
+                        ::sql_values::postgres::PgFloat8::from(*default_number)
+                            > ::sql_values::postgres::PgFloat8::from(*maximum_number)
+                    })
                 }) {
                     return Err(
                         ::validation_errors::ValidationError::smaller_than(
@@ -12967,7 +12996,8 @@ pub mod procedure_template_step_parameters_model {
         #[inline]
         fn validate_column(number_value: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if number_value.partial_cmp(&f64::NEG_INFINITY).is_none_or(::core::cmp::Ordering::is_le)
+            if ::sql_values::postgres::PgFloat8::from(*number_value)
+                <= ::sql_values::postgres::PgFloat8::from(f64::NEG_INFINITY)
             {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
@@ -12977,7 +13007,9 @@ pub mod procedure_template_step_parameters_model {
                     ),
                 );
             }
-            if number_value.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+            if ::sql_values::postgres::PgFloat8::from(*number_value)
+                >= ::sql_values::postgres::PgFloat8::from(f64::INFINITY)
+            {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::procedure_template_step_parameters::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -17793,7 +17825,9 @@ pub mod storage_procedure_templates_model {
         #[inline]
         fn validate_column(temperature_k: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if temperature_k <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_k)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::strictly_greater_than_value(
                         <crate::storage_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -17802,7 +17836,9 @@ pub mod storage_procedure_templates_model {
                     ),
                 );
             }
-            if temperature_k.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_k)
+                >= ::sql_values::postgres::PgFloat8::from(f64::INFINITY)
+            {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::storage_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -17823,7 +17859,9 @@ pub mod storage_procedure_templates_model {
         #[inline]
         fn validate_column(temperature_tolerance_percentage: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if temperature_tolerance_percentage <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_tolerance_percentage)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::strictly_greater_than_value(
                         <crate::storage_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -17832,7 +17870,9 @@ pub mod storage_procedure_templates_model {
                     ),
                 );
             }
-            if temperature_tolerance_percentage > &100f64 {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_tolerance_percentage)
+                > ::sql_values::postgres::PgFloat8::from(100f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::smaller_than_value(
                         <crate::storage_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -18463,14 +18503,18 @@ pub mod storage_procedures_model {
         #[inline]
         fn validate_column(temperature_k: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if temperature_k <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_k)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(::validation_errors::ValidationError::strictly_greater_than_value(
                     <crate::storage_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
                     crate::storage_procedures::temperature_k::NAME,
                     0f64,
                 ));
             }
-            if temperature_k.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_k)
+                >= ::sql_values::postgres::PgFloat8::from(f64::INFINITY)
+            {
                 return Err(::validation_errors::ValidationError::check_violated(
                     <crate::storage_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
                     &[crate::storage_procedures::temperature_k::NAME],
@@ -19382,7 +19426,9 @@ pub mod volumetric_container_models_model {
         #[inline]
         fn validate_column(volume_l: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if volume_l <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*volume_l)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::strictly_greater_than_value(
                         <crate::volumetric_container_models::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -19391,7 +19437,9 @@ pub mod volumetric_container_models_model {
                     ),
                 );
             }
-            if volume_l.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+            if ::sql_values::postgres::PgFloat8::from(*volume_l)
+                >= ::sql_values::postgres::PgFloat8::from(f64::INFINITY)
+            {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::volumetric_container_models::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -19859,7 +19907,9 @@ pub mod weighed_container_models_model {
         #[inline]
         fn validate_column(mass_kg: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if mass_kg <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*mass_kg)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::strictly_greater_than_value(
                         <crate::weighed_container_models::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -19868,7 +19918,9 @@ pub mod weighed_container_models_model {
                     ),
                 );
             }
-            if mass_kg.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+            if ::sql_values::postgres::PgFloat8::from(*mass_kg)
+                >= ::sql_values::postgres::PgFloat8::from(f64::INFINITY)
+            {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::weighed_container_models::table as ::diesel_builders::TableExt>::TABLE_NAME,

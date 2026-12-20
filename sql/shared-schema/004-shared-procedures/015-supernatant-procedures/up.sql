@@ -342,7 +342,7 @@ CREATE POLICY supernatant_procedures_archived_update ON supernatant_procedures A
 CREATE INDEX ON public.supernatant_procedure_templates (source_sample_model_namespace_id, source_sample_model_id);
 CREATE INDEX ON public.supernatant_procedure_templates (source_sample_slot_namespace_id, source_sample_slot_id);
 
--- Checks the typed slot contract after definition edits.
+-- Checks the typed slot contract of the supernatant destination slot after definition edits.
 CREATE FUNCTION public.check_supernatant_slots() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE

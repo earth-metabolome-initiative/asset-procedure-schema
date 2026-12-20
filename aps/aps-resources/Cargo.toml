@@ -12,6 +12,7 @@ validation-errors.workspace = true
 rosetta-uuid.workspace = true
 aps-authz-resource_kind.workspace = true
 aps-public-table_kind.workspace = true
+sql-values.workspace = true
 sqlitegis.workspace = true
 aps-authz-grantee_kind.workspace = true
 aps-authz-role.workspace = true

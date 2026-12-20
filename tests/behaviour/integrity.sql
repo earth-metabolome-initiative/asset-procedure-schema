@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP 1
-SET search_path = public, test_tools;
+SET search_path = public, postgis, test_tools;
 BEGIN;
 \ir ../fixture.sql
 SELECT plan(24);

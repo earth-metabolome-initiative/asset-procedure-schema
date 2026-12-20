@@ -114,7 +114,7 @@ CREATE CONSTRAINT TRIGGER fractioning_deviations AFTER INSERT ON fractioning_pro
 CREATE CONSTRAINT TRIGGER fractioning_deviations_update AFTER UPDATE OF namespace_id, id, fractioning_procedure_template_namespace_id, fractioning_procedure_template_id, status_id, mass_kg ON fractioning_procedures
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((OLD.namespace_id, OLD.id) IS DISTINCT FROM (NEW.namespace_id, NEW.id) OR (OLD.fractioning_procedure_template_namespace_id, OLD.fractioning_procedure_template_id) IS DISTINCT FROM (NEW.fractioning_procedure_template_namespace_id, NEW.fractioning_procedure_template_id) OR OLD.status_id IS DISTINCT FROM NEW.status_id OR OLD.mass_kg IS DISTINCT FROM NEW.mass_kg) EXECUTE FUNCTION check_procedure_deviations();
 
--- Rejects a transfer setpoint exceeding the destination model's capacity.
+-- Rejects a pouring volume exceeding the capacity of the poured-into container model.
 CREATE FUNCTION check_pouring_volume() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
@@ -132,7 +132,7 @@ CREATE TRIGGER pouring_template_volume AFTER INSERT ON pouring_procedure_templat
 CREATE TRIGGER pouring_template_volume_update AFTER UPDATE OF poured_into_model_namespace_id, poured_into_model_id, volume_l ON pouring_procedure_templates
     FOR EACH ROW WHEN ((OLD.poured_into_model_namespace_id, OLD.poured_into_model_id) IS DISTINCT FROM (NEW.poured_into_model_namespace_id, NEW.poured_into_model_id) OR OLD.volume_l IS DISTINCT FROM NEW.volume_l) EXECUTE FUNCTION check_pouring_volume();
 
--- Rejects a transfer setpoint exceeding the destination model's capacity.
+-- Rejects an aliquot volume exceeding the capacity of the aliquoted-into container model.
 CREATE FUNCTION check_aliquoting_volume() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
@@ -150,7 +150,7 @@ CREATE TRIGGER aliquoting_template_volume AFTER INSERT ON aliquoting_procedure_t
 CREATE TRIGGER aliquoting_template_volume_update AFTER UPDATE OF aliquoted_into_model_namespace_id, aliquoted_into_model_id, volume_l ON aliquoting_procedure_templates
     FOR EACH ROW WHEN ((OLD.aliquoted_into_model_namespace_id, OLD.aliquoted_into_model_id) IS DISTINCT FROM (NEW.aliquoted_into_model_namespace_id, NEW.aliquoted_into_model_id) OR OLD.volume_l IS DISTINCT FROM NEW.volume_l) EXECUTE FUNCTION check_aliquoting_volume();
 
--- Rejects a transfer setpoint exceeding the destination model's capacity.
+-- Rejects a supernatant volume exceeding the capacity of the destination container model.
 CREATE FUNCTION check_supernatant_volume() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN

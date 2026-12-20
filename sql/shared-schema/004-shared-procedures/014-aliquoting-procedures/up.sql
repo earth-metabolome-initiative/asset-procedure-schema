@@ -342,7 +342,7 @@ CREATE POLICY aliquoting_procedures_archived_update ON aliquoting_procedures AS 
 CREATE INDEX ON public.aliquoting_procedure_templates (source_sample_model_namespace_id, source_sample_model_id);
 CREATE INDEX ON public.aliquoting_procedure_templates (source_sample_slot_namespace_id, source_sample_slot_id);
 
--- Checks the typed slot contract after definition edits.
+-- Checks the typed slot contract of the aliquoted-into slot after definition edits.
 CREATE FUNCTION public.check_aliquoting_slots() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE

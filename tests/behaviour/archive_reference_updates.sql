@@ -2,7 +2,7 @@
 SELECT current_database() AS source_database, current_database() || '_review4' AS review_database \gset
 CREATE DATABASE :"review_database" TEMPLATE :"source_database";
 \connect :review_database
-SET search_path = public, test_tools;
+SET search_path = public, postgis, test_tools;
 CREATE EXTENSION dblink;
 BEGIN;
 \ir ../fixture.sql

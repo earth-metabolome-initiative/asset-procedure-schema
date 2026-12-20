@@ -1192,7 +1192,9 @@ pub mod ball_mill_procedure_templates_model {
         #[inline]
         fn validate_column(temperature_k: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if temperature_k <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_k)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::strictly_greater_than_value(
                         <crate::ball_mill_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -1201,7 +1203,9 @@ pub mod ball_mill_procedure_templates_model {
                     ),
                 );
             }
-            if temperature_k.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_k)
+                >= ::sql_values::postgres::PgFloat8::from(f64::INFINITY)
+            {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
                         <crate::ball_mill_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -1222,7 +1226,9 @@ pub mod ball_mill_procedure_templates_model {
         #[inline]
         fn validate_column(temperature_tolerance_percentage: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if temperature_tolerance_percentage <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_tolerance_percentage)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::strictly_greater_than_value(
                         <crate::ball_mill_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -1231,7 +1237,9 @@ pub mod ball_mill_procedure_templates_model {
                     ),
                 );
             }
-            if temperature_tolerance_percentage > &100f64 {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_tolerance_percentage)
+                > ::sql_values::postgres::PgFloat8::from(100f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::smaller_than_value(
                         <crate::ball_mill_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -1250,7 +1258,9 @@ pub mod ball_mill_procedure_templates_model {
         #[inline]
         fn validate_column(duration_s: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if duration_s > &900f64 {
+            if ::sql_values::postgres::PgFloat8::from(*duration_s)
+                > ::sql_values::postgres::PgFloat8::from(900f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::smaller_than_value(
                         <crate::ball_mill_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -1259,7 +1269,9 @@ pub mod ball_mill_procedure_templates_model {
                     ),
                 );
             }
-            if duration_s < &30f64 {
+            if ::sql_values::postgres::PgFloat8::from(*duration_s)
+                < ::sql_values::postgres::PgFloat8::from(30f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::greater_than_value(
                         <crate::ball_mill_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -1280,7 +1292,9 @@ pub mod ball_mill_procedure_templates_model {
         #[inline]
         fn validate_column(duration_tolerance_percentage: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if duration_tolerance_percentage <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*duration_tolerance_percentage)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::strictly_greater_than_value(
                         <crate::ball_mill_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -1289,7 +1303,9 @@ pub mod ball_mill_procedure_templates_model {
                     ),
                 );
             }
-            if duration_tolerance_percentage > &100f64 {
+            if ::sql_values::postgres::PgFloat8::from(*duration_tolerance_percentage)
+                > ::sql_values::postgres::PgFloat8::from(100f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::smaller_than_value(
                         <crate::ball_mill_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -1308,7 +1324,9 @@ pub mod ball_mill_procedure_templates_model {
         #[inline]
         fn validate_column(frequency_hz: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if frequency_hz > &50f64 {
+            if ::sql_values::postgres::PgFloat8::from(*frequency_hz)
+                > ::sql_values::postgres::PgFloat8::from(50f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::smaller_than_value(
                         <crate::ball_mill_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -1317,7 +1335,9 @@ pub mod ball_mill_procedure_templates_model {
                     ),
                 );
             }
-            if frequency_hz < &15f64 {
+            if ::sql_values::postgres::PgFloat8::from(*frequency_hz)
+                < ::sql_values::postgres::PgFloat8::from(15f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::greater_than_value(
                         <crate::ball_mill_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -1338,7 +1358,9 @@ pub mod ball_mill_procedure_templates_model {
         #[inline]
         fn validate_column(frequency_hz_tolerance_percentage: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if frequency_hz_tolerance_percentage <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*frequency_hz_tolerance_percentage)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::strictly_greater_than_value(
                         <crate::ball_mill_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -1347,7 +1369,9 @@ pub mod ball_mill_procedure_templates_model {
                     ),
                 );
             }
-            if frequency_hz_tolerance_percentage > &100f64 {
+            if ::sql_values::postgres::PgFloat8::from(*frequency_hz_tolerance_percentage)
+                > ::sql_values::postgres::PgFloat8::from(100f64)
+            {
                 return Err(
                     ::validation_errors::ValidationError::smaller_than_value(
                         <crate::ball_mill_procedure_templates::table as ::diesel_builders::TableExt>::TABLE_NAME,
@@ -2165,14 +2189,18 @@ pub mod ball_mill_procedures_model {
         #[inline]
         fn validate_column(temperature_k: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if temperature_k <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_k)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(::validation_errors::ValidationError::strictly_greater_than_value(
                     <crate::ball_mill_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
                     crate::ball_mill_procedures::temperature_k::NAME,
                     0f64,
                 ));
             }
-            if temperature_k.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+            if ::sql_values::postgres::PgFloat8::from(*temperature_k)
+                >= ::sql_values::postgres::PgFloat8::from(f64::INFINITY)
+            {
                 return Err(::validation_errors::ValidationError::check_violated(
                     <crate::ball_mill_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
                     &[crate::ball_mill_procedures::temperature_k::NAME],
@@ -2189,14 +2217,18 @@ pub mod ball_mill_procedures_model {
         #[inline]
         fn validate_column(frequency_hz: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if frequency_hz < &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*frequency_hz)
+                < ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(::validation_errors::ValidationError::greater_than_value(
                     <crate::ball_mill_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
                     crate::ball_mill_procedures::frequency_hz::NAME,
                     0f64,
                 ));
             }
-            if frequency_hz.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+            if ::sql_values::postgres::PgFloat8::from(*frequency_hz)
+                >= ::sql_values::postgres::PgFloat8::from(f64::INFINITY)
+            {
                 return Err(::validation_errors::ValidationError::check_violated(
                     <crate::ball_mill_procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
                     &[crate::ball_mill_procedures::frequency_hz::NAME],
@@ -2704,14 +2736,18 @@ pub mod bead_models_model {
         #[inline]
         fn validate_column(diameter_m: &f64) -> Result<(), Self::Error> {
             use diesel::Column;
-            if diameter_m <= &0f64 {
+            if ::sql_values::postgres::PgFloat8::from(*diameter_m)
+                <= ::sql_values::postgres::PgFloat8::from(0f64)
+            {
                 return Err(::validation_errors::ValidationError::strictly_greater_than_value(
                     <crate::bead_models::table as ::diesel_builders::TableExt>::TABLE_NAME,
                     crate::bead_models::diameter_m::NAME,
                     0f64,
                 ));
             }
-            if diameter_m.partial_cmp(&f64::INFINITY).is_none_or(::core::cmp::Ordering::is_ge) {
+            if ::sql_values::postgres::PgFloat8::from(*diameter_m)
+                >= ::sql_values::postgres::PgFloat8::from(f64::INFINITY)
+            {
                 return Err(::validation_errors::ValidationError::check_violated(
                     <crate::bead_models::table as ::diesel_builders::TableExt>::TABLE_NAME,
                     &[crate::bead_models::diameter_m::NAME],
