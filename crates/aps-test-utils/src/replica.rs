@@ -1,5 +1,4 @@
-//! The SQLite replica of connetto-schema and the APS slices, as pg2sqlite
-//! translates them for the acting role `app`.
+//! The SQLite replica translated for an APS caller kind.
 
 use std::{
     fs::File,
@@ -12,8 +11,6 @@ use std::{
     },
 };
 
-pub use connetto_schema_lint::ACTING_ROLE;
-use connetto_schema_lint::sql_traits::structs::Deployment;
 use diesel::{
     Connection, QueryResult, SqliteConnection,
     connection::SimpleConnection,
@@ -22,33 +19,34 @@ use diesel::{
 use pg2sqlite::{
     prelude::{
         ArrayRepresentation, CaseFoldFunctions, HelperFunction, JsonbFunctions, Pg2Sqlite,
-        Pg2SqliteOptions, SessionVariableMapping, UuidRepresentation,
+        Pg2SqliteOptions, RegexFunctions, SessionVariableMapping, UuidRepresentation,
     },
     programs::unprepared_programs,
 };
 use serde::{Deserialize, Serialize};
 
-/// The session settings the replica answers through functions named by
-/// [`setting_function`].
-const SETTINGS: [&str; 5] = [
+const SETTINGS: [&str; 8] = [
     "app.user_id",
     "app.installation_namespace_id",
     "app.installation_id",
+    "app.app_namespace_id",
+    "app.app_id",
+    "app.bot_list",
     "app.link_ids",
     "app.verified_email",
 ];
 
 diesel::define_sql_function! {
-    /// Answers `app.user_id`.
-    fn app_user_id() -> Nullable<Text>;
+    /// Answers `app.user_id` in its stored form.
+    fn app_user_id() -> Nullable<Binary>;
 }
 diesel::define_sql_function! {
-    /// Answers `app.installation_namespace_id`.
-    fn app_installation_namespace_id() -> Nullable<Text>;
+    /// Answers `app.installation_namespace_id` in its stored form.
+    fn app_installation_namespace_id() -> Nullable<Binary>;
 }
 diesel::define_sql_function! {
-    /// Answers `app.installation_id`.
-    fn app_installation_id() -> Nullable<Text>;
+    /// Answers `app.installation_id` in its stored form.
+    fn app_installation_id() -> Nullable<Binary>;
 }
 diesel::define_sql_function! {
     /// Answers `app.link_ids`.
@@ -57,6 +55,17 @@ diesel::define_sql_function! {
 diesel::define_sql_function! {
     /// Answers `app.verified_email`.
     fn app_verified_email() -> Nullable<Text>;
+}
+diesel::define_sql_function! {
+    /// Answers `app.app_namespace_id` in its stored form.
+    fn app_app_namespace_id() -> Nullable<Binary>;
+}
+diesel::define_sql_function! {
+    /// Answers `app.app_id` in its stored form.
+    fn app_app_id() -> Nullable<Binary>;
+}
+diesel::define_sql_function! {
+    fn app_bot_list() -> Nullable<Text>;
 }
 diesel::define_sql_function! {
     /// Answers whether the running write is a delivery from the server.
@@ -84,23 +93,14 @@ fn setting_function(setting: &str) -> String {
     setting.replace('.', "_")
 }
 
+/// The function the replica's `~` and `!~` call.
+fn regex_functions() -> RegexFunctions {
+    RegexFunctions::new("pg_regex_match")
+}
+
 /// The functions and collation the replica's `jsonb` columns use.
 fn jsonb_functions() -> JsonbFunctions {
     JsonbFunctions::new("pg_jsonb", "pg_jsonb_text", "pg_jsonb_order")
-}
-
-/// The requests connetto-schema declares, with every resource a role
-/// administers also one it may write and read, and every resource it reads
-/// a template it reads, since `public.readable_templates()` starts from
-/// `authz.resources_with('reader')`.
-fn deployment() -> Deployment {
-    connetto_schema_lint::requests()
-        .with_set_within("authz.resources_with('admin')", "authz.resources_with('writer')")
-        .expect("a set expression")
-        .with_set_within("authz.resources_with('writer')", "authz.resources_with('reader')")
-        .expect("a set expression")
-        .with_set_within("authz.resources_with('reader')", "public.readable_templates()")
-        .expect("a set expression")
 }
 
 /// The PostgreSQL major the replica stands in for, the one of
@@ -108,16 +108,17 @@ fn deployment() -> Deployment {
 const SERVER_POSTGRES_MAJOR: u16 = 18;
 
 /// The options the replica translates under.
-fn options() -> Pg2SqliteOptions {
+fn options(kind: CallerKind) -> Pg2SqliteOptions {
     let mut options = Pg2SqliteOptions::default()
         .with_uuid_representation(UuidRepresentation::Blob)
         .with_uuid_function_name("uuidv4")
         .with_rls_audit_table_name("rls_audit")
         .with_rls_exemption_function("connetto_write_exempt")
-        .with_deployment(deployment())
-        .with_acting_role(ACTING_ROLE)
+        .with_deployment(connetto_schema_lint::requests())
+        .with_acting_role(kind.role())
         .with_server_derived_write_function("server_derived_write")
         .with_jsonb_functions(jsonb_functions())
+        .with_regex_functions(regex_functions())
         .with_array_representation(ArrayRepresentation::Json)
         .with_sqlitegis_enabled()
         .with_case_fold_functions(CaseFoldFunctions::new("pg_lower", "pg_upper"))
@@ -214,14 +215,16 @@ impl ReplicaFunction {
 }
 
 /// Translates every source slice.
-fn translate(sources: &[PathBuf]) -> ReplicaScript {
+fn translate(sources: &[PathBuf], kind: CallerKind) -> ReplicaScript {
     let translator = sources.iter().fold(Pg2Sqlite::default(), |translator, source| {
         translator
             .file(source)
             .unwrap_or_else(|error| panic!("{} does not parse: {error}", source.display()))
     });
+    let translator =
+        translator.sql(&connetto_schema_lint::reader_bootstrap()).expect("reader bootstrap parses");
     let report = translator
-        .translate_with_report(&options())
+        .translate_with_report(&options(kind))
         .unwrap_or_else(|error| panic!("pg2sqlite refuses the schema: {error}"));
     ReplicaScript {
         statements: report.script.iter().map(ToString::to_string).collect(),
@@ -251,9 +254,10 @@ fn external_packages() -> Vec<String> {
 /// `Cargo.lock`, which pin pg2sqlite, and this file, which holds the
 /// translation options and the cached form. A file lock lets one test
 /// process translate while the others wait for its result.
-fn cached_script() -> ReplicaScript {
+fn cached_script(kind: CallerKind) -> ReplicaScript {
     let sources = sources();
     let mut hasher = DefaultHasher::new();
+    kind.hash(&mut hasher);
     for path in &sources {
         let content = std::fs::read(path)
             .unwrap_or_else(|error| panic!("reading {}: {error}", path.display()));
@@ -270,7 +274,7 @@ fn cached_script() -> ReplicaScript {
     let script = match std::fs::read(&cached) {
         Ok(bytes) => serde_json::from_slice(&bytes).expect("cached replica script"),
         Err(error) if error.kind() == ErrorKind::NotFound => {
-            let script = translate(&sources);
+            let script = translate(&sources, kind);
             let written = directory.join("translating.json");
             std::fs::write(&written, serde_json::to_vec(&script).expect("replica script JSON"))
                 .expect("writing the replica cache");
@@ -283,19 +287,73 @@ fn cached_script() -> ReplicaScript {
     script
 }
 
-/// The translation every replica of this process loads.
-static SCRIPT: LazyLock<ReplicaScript> = LazyLock::new(cached_script);
+static SCRIPTS: [LazyLock<ReplicaScript>; 3] = [
+    LazyLock::new(|| cached_script(CallerKind::Authenticated)),
+    LazyLock::new(|| cached_script(CallerKind::BotInstallation)),
+    LazyLock::new(|| cached_script(CallerKind::Delegated)),
+];
 
-/// Whether this process already checked that SQLite prepares every program
-/// of the translation.
-static PREPARED: Once = Once::new();
+static PREPARED: [Once; 3] = [Once::new(), Once::new(), Once::new()];
 
-/// An in-memory SQLite replica, acting as `app` for the user
-/// [`Replica::act_as`] last named.
+/// An APS caller's PostgreSQL role.
+#[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
+pub enum CallerKind {
+    #[default]
+    Authenticated,
+    BotInstallation,
+    Delegated,
+}
+
+impl CallerKind {
+    /// The PostgreSQL role name.
+    #[must_use]
+    pub fn role(self) -> &'static str {
+        match self {
+            Self::Authenticated => "authenticated",
+            Self::BotInstallation => "bot_installation",
+            Self::Delegated => "delegated",
+        }
+    }
+
+    fn index(self) -> usize {
+        match self {
+            Self::Authenticated => 0,
+            Self::BotInstallation => 1,
+            Self::Delegated => 2,
+        }
+    }
+}
+
+/// The session settings supplied by a replica's caller.
+#[derive(Clone, Debug, Default)]
+pub struct ReplicaSettings {
+    pub user_id: Option<rosetta_uuid::Uuid>,
+    pub installation: Option<(rosetta_uuid::Uuid, rosetta_uuid::Uuid)>,
+    pub app: Option<(rosetta_uuid::Uuid, rosetta_uuid::Uuid)>,
+    pub bot_list: Option<String>,
+    pub link_ids: Option<String>,
+    pub verified_email: Option<String>,
+}
+
+fn setting_answer<T: 'static>(
+    settings: &Arc<Mutex<ReplicaSettings>>,
+    select: fn(&ReplicaSettings) -> Option<T>,
+) -> impl Fn() -> Option<T> + Send + 'static {
+    let settings = Arc::clone(settings);
+    move || select(&settings.lock().expect("replica settings lock"))
+}
+
+/// The 16 bytes the replica stores for `uuid`.
+fn stored_uuid(uuid: rosetta_uuid::Uuid) -> Vec<u8> {
+    uuid.as_bytes().to_vec()
+}
+
+/// An in-memory SQLite replica for one caller kind.
 pub struct Replica {
     connection: SqliteConnection,
     exempt: Arc<AtomicBool>,
-    user: Arc<Mutex<Option<String>>>,
+    settings: Arc<Mutex<ReplicaSettings>>,
+    script: &'static ReplicaScript,
 }
 
 impl Replica {
@@ -308,10 +366,22 @@ impl Replica {
     /// triggers or a read of one of its views.
     #[must_use]
     pub fn new() -> Self {
+        Self::for_kind(CallerKind::Authenticated)
+    }
+
+    /// A fresh replica translated for `kind`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if translation, registration, or statement preparation fails.
+    #[must_use]
+    pub fn for_kind(kind: CallerKind) -> Self {
+        let script = &*SCRIPTS[kind.index()];
         sqlitegis::sqlite::register_on_every_new_connection();
         let mut connection =
             SqliteConnection::establish(":memory:").expect("in-memory SQLite database");
         jsonb_functions().register(&mut connection).expect("jsonb functions");
+        regex_functions().register(&mut connection).expect("regex functions");
         pg_lower_utils::register_impl(&mut connection, |text: Option<String>| {
             text.map(|text| text.to_lowercase())
         })
@@ -324,27 +394,51 @@ impl Replica {
             rosetta_uuid::Uuid::new_v4().as_bytes().to_vec()
         })
         .expect("uuidv4");
-        let user = Arc::new(Mutex::new(None));
-        let answer = Arc::clone(&user);
-        app_user_id_utils::register_nondeterministic_impl(&mut connection, move || {
-            answer.lock().expect("acting user").clone()
-        })
+        let settings = Arc::new(Mutex::new(ReplicaSettings::default()));
+        app_user_id_utils::register_nondeterministic_impl(
+            &mut connection,
+            setting_answer(&settings, |settings| settings.user_id.map(stored_uuid)),
+        )
         .expect("app_user_id");
         app_installation_namespace_id_utils::register_nondeterministic_impl(
             &mut connection,
-            || None::<String>,
+            setting_answer(&settings, |settings| {
+                settings.installation.map(|(namespace, _)| stored_uuid(namespace))
+            }),
         )
         .expect("app_installation_namespace_id");
         app_installation_id_utils::register_nondeterministic_impl(
             &mut connection,
-            || None::<String>,
+            setting_answer(&settings, |settings| {
+                settings.installation.map(|(_, installation)| stored_uuid(installation))
+            }),
         )
         .expect("app_installation_id");
-        app_link_ids_utils::register_nondeterministic_impl(&mut connection, || None::<String>)
-            .expect("app_link_ids");
+        app_app_namespace_id_utils::register_nondeterministic_impl(
+            &mut connection,
+            setting_answer(&settings, |settings| {
+                settings.app.map(|(namespace, _)| stored_uuid(namespace))
+            }),
+        )
+        .expect("app_app_namespace_id");
+        app_app_id_utils::register_nondeterministic_impl(
+            &mut connection,
+            setting_answer(&settings, |settings| settings.app.map(|(_, app)| stored_uuid(app))),
+        )
+        .expect("app_app_id");
+        app_bot_list_utils::register_nondeterministic_impl(
+            &mut connection,
+            setting_answer(&settings, |settings| settings.bot_list.clone()),
+        )
+        .expect("app_bot_list");
+        app_link_ids_utils::register_nondeterministic_impl(
+            &mut connection,
+            setting_answer(&settings, |settings| settings.link_ids.clone()),
+        )
+        .expect("app_link_ids");
         app_verified_email_utils::register_nondeterministic_impl(
             &mut connection,
-            || None::<String>,
+            setting_answer(&settings, |settings| settings.verified_email.clone()),
         )
         .expect("app_verified_email");
         // The schema's own seed rows are the server's writes, so the script
@@ -360,18 +454,18 @@ impl Replica {
         })
         .expect("server_derived_write");
         let helpers: Vec<HelperFunction<&str>> =
-            SCRIPT.functions.iter().map(ReplicaFunction::helper).collect();
+            script.functions.iter().map(ReplicaFunction::helper).collect();
         for helper in &helpers {
             helper
                 .register(&mut connection)
                 .unwrap_or_else(|error| panic!("SQLite refuses helper {}: {error}", helper.name));
         }
-        for statement in &SCRIPT.statements {
+        for statement in &script.statements {
             connection
                 .batch_execute(statement)
                 .unwrap_or_else(|error| panic!("SQLite refuses {statement}: {error}"));
         }
-        PREPARED.call_once(|| {
+        PREPARED[kind.index()].call_once(|| {
             let unprepared =
                 unprepared_programs(&mut connection, &helpers).expect("replica programs");
             assert!(
@@ -381,12 +475,25 @@ impl Replica {
             );
         });
         exempt.store(false, Ordering::Relaxed);
-        Self { connection, exempt, user }
+        Self { connection, exempt, settings, script }
     }
 
     /// Makes `user` the caller `app.user_id` names, or no one.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a settings operation poisoned the lock.
     pub fn act_as(&mut self, user: Option<rosetta_uuid::Uuid>) {
-        *self.user.lock().expect("acting user") = user.map(|user| user.to_string());
+        self.settings.lock().expect("replica settings lock").user_id = user;
+    }
+
+    /// Replaces the caller's session settings.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a settings operation poisoned the lock.
+    pub fn set_settings(&mut self, settings: ReplicaSettings) {
+        *self.settings.lock().expect("replica settings lock") = settings;
     }
 
     /// The connection, for reads.
@@ -407,7 +514,7 @@ impl Replica {
     ) -> QueryResult<T> {
         self.connection.transaction(|connection| {
             let value = write(connection)?;
-            for statement in &SCRIPT.before_commit {
+            for statement in &self.script.before_commit {
                 connection.batch_execute(statement)?;
             }
             Ok(value)

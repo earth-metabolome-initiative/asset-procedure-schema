@@ -15,11 +15,11 @@ SELECT is_empty($query$
         WHERE dependency.classid = 'pg_proc'::regclass AND dependency.objid = function.oid AND dependency.deptype = 'e'
       )
   ), targets AS (
-    SELECT schema_functions.oid AS function_id, 0::oid AS relation_id
+    SELECT schema_functions.oid AS function_id, 0::oid AS relation_id, NULL::name AS old_table, NULL::name AS new_table
     FROM schema_functions
     WHERE schema_functions.prorettype <> 'trigger'::regtype
     UNION ALL
-    SELECT trigger.tgfoid, trigger.tgrelid
+    SELECT trigger.tgfoid, trigger.tgrelid, trigger.tgoldtable, trigger.tgnewtable
     FROM pg_trigger trigger
     JOIN schema_functions ON schema_functions.oid = trigger.tgfoid
     WHERE NOT trigger.tgisinternal
@@ -29,6 +29,8 @@ SELECT is_empty($query$
     LATERAL plpgsql_check_function_tb(
       targets.function_id,
       targets.relation_id,
+      oldtable => targets.old_table,
+      newtable => targets.new_table,
       performance_warnings => true,
       extra_warnings => true,
       security_warnings => true

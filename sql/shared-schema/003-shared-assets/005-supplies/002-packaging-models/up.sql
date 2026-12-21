@@ -21,7 +21,8 @@ CREATE TABLE packaging_models (
     organization_id UUID NOT NULL,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 INSERT INTO table_names (id) VALUES ('packaging_models');
@@ -50,7 +51,7 @@ END;
 $$;
 ALTER FUNCTION require_packaging_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_packaging_models_row() FROM PUBLIC;
-REVOKE ALL ON packaging_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON packaging_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON packaging_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER packaging_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'packaging_models')
@@ -62,10 +63,12 @@ GRANT SELECT, INSERT ON packaging_models TO authenticated, bot_installation, del
 ALTER TABLE packaging_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE packaging_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY packaging_models_select ON packaging_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY packaging_models_insert ON packaging_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY packaging_models_archived_insert ON packaging_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY packaging_models_blocked_select ON packaging_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated

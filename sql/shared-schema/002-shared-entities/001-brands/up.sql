@@ -28,33 +28,41 @@ CREATE TABLE brands (
     name <> ''
     AND length(name) <= 255
     ),
-    UNIQUE (project_namespace_id, project_id, name),
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (project_namespace_id, project_id, name, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, project_namespace_id, project_id) REFERENCES resources (namespace_id, id, parent_namespace_id, parent_id) ON UPDATE CASCADE ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Resource kind fixed to `'ownable'`.
     kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'::authz.resource_kind),
-    UNIQUE (namespace_id, id, archived),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, kind, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON brands (table_name_id);
 INSERT INTO table_names (id) VALUES ('brands');
 
-REVOKE ALL ON brands FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON brands FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT, INSERT, UPDATE (name) ON brands TO authenticated, bot_installation, delegated;
 ALTER TABLE brands ENABLE ROW LEVEL SECURITY;
 ALTER TABLE brands FORCE ROW LEVEL SECURITY;
 CREATE POLICY brands_select ON brands FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
-        OR (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        OR ((organization_namespace_id, organization_id, 'project'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (project_namespace_id, project_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY brands_insert ON brands FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((organization_namespace_id, organization_id, 'project'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (project_namespace_id, project_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY brands_update ON brands FOR UPDATE TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
-    WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
+    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((organization_namespace_id, organization_id, 'project'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (project_namespace_id, project_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY brands_archived_insert ON brands AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY brands_archived_update ON brands AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated

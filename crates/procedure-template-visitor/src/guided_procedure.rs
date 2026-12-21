@@ -6,10 +6,11 @@ mod slots;
 
 use aps_assets::{AssetKey, ProcedureAsset, ProcedureAssetKey, procedure_assets};
 use aps_organizations::OrganizationKey;
-use aps_resources::{
-    AssetModelKey, ProcedureKey, ProcedureTemplateSlot, ProcedureTemplateSlotKey, ResourceKey,
-    procedure_template_slots, procedure_templates, procedures, resources,
+use aps_procedure_templates::{
+    ProcedureKey, ProcedureTemplateSlot, ProcedureTemplateSlotKey, procedure_template_slots,
+    procedure_templates, procedures,
 };
+use aps_resources::{AssetModelKey, ResourceKey, resources};
 use aps_traits::validation::{IntoValidationError, flatten, validated};
 use diesel::{
     Connection, ExpressionMethods, QueryDsl, RunQueryDsl,
@@ -496,8 +497,23 @@ where
                 let asset = match (
                     row.get_column::<procedure_assets::asset_namespace_id>(),
                     row.get_column::<procedure_assets::asset_id>(),
+                    row.get_column::<procedure_assets::asset_organization_namespace_id>(),
+                    row.get_column::<procedure_assets::asset_organization_id>(),
                 ) {
-                    (Some(namespace_id), Some(id)) => Some(AssetKey { namespace_id, id }),
+                    (
+                        Some(namespace_id),
+                        Some(id),
+                        Some(organization_namespace_id),
+                        Some(organization_id),
+                    ) => {
+                        Some((
+                            AssetKey { namespace_id, id },
+                            OrganizationKey {
+                                namespace_id: organization_namespace_id,
+                                id: organization_id,
+                            },
+                        ))
+                    }
                     _ => None,
                 };
                 let own = OwnRow {
@@ -506,6 +522,12 @@ where
                         namespace_id: row
                             .get_column::<procedure_assets::asset_model_namespace_id>(),
                         id: row.get_column::<procedure_assets::asset_model_id>(),
+                    },
+                    asset_model_organization: OrganizationKey {
+                        namespace_id: row
+                            .get_column::<procedure_assets::asset_model_organization_namespace_id>(
+                            ),
+                        id: row.get_column::<procedure_assets::asset_model_organization_id>(),
                     },
                     asset,
                 };
@@ -525,7 +547,6 @@ where
     ) -> Result<ProcedureAsset, GuidedProcedureError> {
         let template = template.template().key();
         let slot = own.slot.key();
-        let slot_asset_model = own.slot.asset_model_key();
         let parent_row = parent.map(|(row, _)| row);
         let parent_procedure = parent.map(|(_, procedure)| procedure);
         Ok(flatten(
@@ -545,9 +566,11 @@ where
                 .set_column::<procedure_assets::slot_namespace_id>(slot.namespace_id)
                 .set_column::<procedure_assets::slot_id>(slot.id)
                 .set_column::<procedure_assets::slot_asset_model_namespace_id>(
-                    slot_asset_model.namespace_id,
+                    own.slot.get_column::<procedure_template_slots::asset_model_namespace_id>(),
                 )
-                .set_column::<procedure_assets::slot_asset_model_id>(slot_asset_model.id)
+                .set_column::<procedure_assets::slot_asset_model_id>(
+                    own.slot.get_column::<procedure_template_slots::asset_model_id>(),
+                )
                 .set_column::<procedure_assets::slot_role_id>(
                     own.slot.get_column::<procedure_template_slots::role_id>(),
                 )
@@ -555,10 +578,22 @@ where
                     own.asset_model.namespace_id,
                 )
                 .set_column::<procedure_assets::asset_model_id>(own.asset_model.id)
-                .set_column::<procedure_assets::asset_namespace_id>(
-                    own.asset.map(|asset| asset.namespace_id),
+                .set_column::<procedure_assets::asset_model_organization_namespace_id>(
+                    own.asset_model_organization.namespace_id,
                 )
-                .set_column::<procedure_assets::asset_id>(own.asset.map(|asset| asset.id))
+                .set_column::<procedure_assets::asset_model_organization_id>(
+                    own.asset_model_organization.id,
+                )
+                .set_column::<procedure_assets::asset_namespace_id>(
+                    own.asset.map(|(asset, _)| asset.namespace_id),
+                )
+                .set_column::<procedure_assets::asset_id>(own.asset.map(|(asset, _)| asset.id))
+                .set_column::<procedure_assets::asset_organization_namespace_id>(
+                    own.asset.map(|(_, organization)| organization.namespace_id),
+                )
+                .set_column::<procedure_assets::asset_organization_id>(
+                    own.asset.map(|(_, organization)| organization.id),
+                )
                 .set_column::<procedure_assets::parent_procedure_asset_namespace_id>(
                     parent_row.map(|row| row.namespace_id),
                 )

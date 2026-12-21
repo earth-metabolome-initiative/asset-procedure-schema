@@ -10,6 +10,7 @@ diesel-builders.workspace = true
 diesel.workspace = true
 validation-errors.workspace = true
 aps-authz-audit_operation.workspace = true
+aps-authz-resource_kind.workspace = true
 rosetta-utc.workspace = true
 rosetta-uuid.workspace = true
 serde_json.workspace = true

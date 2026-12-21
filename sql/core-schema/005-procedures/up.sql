@@ -56,6 +56,12 @@ CREATE TABLE procedures (
     ended_at TIMESTAMPTZ CHECK (ended_at <= now() + interval '5 minutes'),
     -- connetto user who performed the procedure.
     performed_by_id UUID REFERENCES users (id),
+    performed_by_installation_namespace_id UUID,
+    performed_by_installation_id UUID,
+    FOREIGN KEY (organization_namespace_id, organization_id, performed_by_installation_namespace_id, performed_by_installation_id)
+        REFERENCES app_installations (organization_namespace_id, organization_id, namespace_id, id),
+    CONSTRAINT procedures_installation_performer_pair CHECK ((performed_by_installation_namespace_id IS NULL) = (performed_by_installation_id IS NULL)),
+    CONSTRAINT procedures_single_performer CHECK (performed_by_id IS NULL OR performed_by_installation_id IS NULL),
     -- Free-text note, editable in every status.
     note TEXT CHECK (note <> '' AND length(note) <= 65536),
     CHECK ((parent_procedure_namespace_id, parent_procedure_id) <> (namespace_id, id)),
@@ -69,7 +75,8 @@ CREATE TABLE procedures (
     CHECK (status_id <> 'skipped' OR (step_id IS NOT NULL AND started_at IS NULL AND ended_at IS NOT NULL)),
     CHECK ((parent_procedure_id IS NULL) = ((root_procedure_namespace_id, root_procedure_id) = (namespace_id, id))),
     CHECK (ended_at >= started_at),
-    CHECK (status_id NOT IN ('in_progress', 'completed') OR performed_by_id IS NOT NULL),
+    CHECK (status_id NOT IN ('in_progress', 'completed')
+        OR ((performed_by_id IS NOT NULL) <> (performed_by_installation_id IS NOT NULL))),
     UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, root_procedure_namespace_id, root_procedure_id, organization_namespace_id, organization_id),
@@ -111,12 +118,13 @@ CREATE INDEX ON procedures (procedure_template_namespace_id, procedure_template_
 CREATE INDEX ON procedures (parent_procedure_namespace_id, parent_procedure_id, project_namespace_id, project_id);
 CREATE INDEX ON procedures (root_procedure_namespace_id, root_procedure_id);
 CREATE INDEX ON procedures (performed_by_id);
+CREATE INDEX ON procedures (performed_by_installation_namespace_id, performed_by_installation_id);
 CREATE INDEX ON procedures (repeat_procedure_asset_namespace_id, repeat_procedure_asset_id);
 -- A step runs at most once under a parent, and a repeated step at most once
 -- per bound asset of its repeat slot, aborted attempts aside.
-CREATE UNIQUE INDEX procedures_step_once ON procedures (parent_procedure_namespace_id, parent_procedure_id, project_namespace_id, project_id, step_namespace_id, step_id)
+CREATE UNIQUE INDEX procedures_step_once ON procedures (parent_procedure_namespace_id, parent_procedure_id, project_namespace_id, project_id, step_namespace_id, step_id, organization_namespace_id, organization_id)
     WHERE repeat_procedure_asset_id IS NULL AND status_id <> 'aborted';
-CREATE UNIQUE INDEX procedures_repeat_once ON procedures (parent_procedure_namespace_id, parent_procedure_id, project_namespace_id, project_id, step_namespace_id, step_id, repeat_procedure_asset_namespace_id, repeat_procedure_asset_id)
+CREATE UNIQUE INDEX procedures_repeat_once ON procedures (parent_procedure_namespace_id, parent_procedure_id, project_namespace_id, project_id, step_namespace_id, step_id, repeat_procedure_asset_namespace_id, repeat_procedure_asset_id, organization_namespace_id, organization_id)
     WHERE repeat_procedure_asset_id IS NOT NULL AND status_id <> 'aborted';
 CREATE INDEX ON procedures (status_id);
 CREATE INDEX ON procedures (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, procedure_template_namespace_id, procedure_template_id);
@@ -164,10 +172,20 @@ CREATE TABLE procedure_assets (
     asset_model_namespace_id UUID NOT NULL,
     -- Model of the asset, equal to or below the slot's.
     asset_model_id UUID NOT NULL,
+    -- Namespace of `asset_model_organization_id`.
+    asset_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `asset_model_id`.
+    asset_model_organization_id UUID NOT NULL,
     -- Namespace of `asset_id`.
     asset_namespace_id UUID,
     -- Tracked asset, NULL when only its model is known.
     asset_id UUID,
+    -- Namespace of `asset_organization_id`.
+    asset_organization_namespace_id UUID,
+    -- connetto organization owning the row named by `asset_id`.
+    asset_organization_id UUID,
+    CHECK ((asset_organization_namespace_id IS NULL) = (asset_id IS NULL)),
+    CHECK ((asset_organization_id IS NULL) = (asset_id IS NULL)),
     -- Namespace of `parent_procedure_asset_id`.
     parent_procedure_asset_namespace_id UUID,
     -- Parent procedure's binding this row inherits through the step's slot binding.
@@ -182,7 +200,7 @@ CREATE TABLE procedure_assets (
     parent_template_id UUID,
     CHECK ((parent_procedure_asset_id IS NULL) = (parent_procedure_id IS NULL)),
     CHECK ((parent_template_namespace_id IS NULL) = (parent_template_id IS NULL)),
-    UNIQUE (procedure_namespace_id, procedure_id, slot_namespace_id, slot_id, asset_namespace_id, asset_id),
+    UNIQUE (procedure_namespace_id, procedure_id, slot_namespace_id, slot_id, asset_namespace_id, asset_id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, procedure_namespace_id, procedure_id, asset_model_namespace_id, asset_model_id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id, asset_namespace_id, asset_id, procedure_namespace_id, procedure_id, status_id),
@@ -191,9 +209,9 @@ CREATE TABLE procedure_assets (
         DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (slot_namespace_id, slot_id, procedure_template_namespace_id, procedure_template_id, slot_asset_model_namespace_id, slot_asset_model_id, slot_role_id)
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id),
-    FOREIGN KEY (asset_model_namespace_id, asset_model_id, slot_asset_model_namespace_id, slot_asset_model_id)
-        REFERENCES asset_model_ancestors (descendant_model_namespace_id, descendant_model_id, ancestor_model_namespace_id, ancestor_model_id),
-    FOREIGN KEY (asset_namespace_id, asset_id, asset_model_namespace_id, asset_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id),
+    FOREIGN KEY (asset_model_namespace_id, asset_model_id, slot_asset_model_namespace_id, slot_asset_model_id, asset_model_organization_namespace_id, asset_model_organization_id)
+        REFERENCES asset_model_ancestors (descendant_model_namespace_id, descendant_model_id, ancestor_model_namespace_id, ancestor_model_id, organization_namespace_id, organization_id),
+    FOREIGN KEY (asset_namespace_id, asset_id, asset_model_namespace_id, asset_model_id, asset_organization_namespace_id, asset_organization_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id, organization_namespace_id, organization_id),
     FOREIGN KEY (procedure_namespace_id, procedure_id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id) REFERENCES procedures (namespace_id, id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id),
     FOREIGN KEY (parent_procedure_asset_namespace_id, parent_procedure_asset_id, parent_procedure_namespace_id, parent_procedure_id, asset_model_namespace_id, asset_model_id, organization_namespace_id, organization_id)
         REFERENCES procedure_assets (namespace_id, id, procedure_namespace_id, procedure_id, asset_model_namespace_id, asset_model_id, organization_namespace_id, organization_id),
@@ -203,9 +221,9 @@ CREATE TABLE procedure_assets (
     asset_archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `asset_model_id`.
     asset_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (asset_namespace_id, asset_id, asset_archived) REFERENCES assets (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (asset_model_namespace_id, asset_model_id, asset_model_archived) REFERENCES asset_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (organization_namespace_id, organization_id, procedure_namespace_id, procedure_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (asset_namespace_id, asset_id, asset_archived, asset_organization_namespace_id, asset_organization_id) REFERENCES assets (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (asset_model_namespace_id, asset_model_id, asset_model_archived, asset_model_organization_namespace_id, asset_model_organization_id) REFERENCES asset_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, procedure_namespace_id, procedure_id, archived) REFERENCES procedures (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     PRIMARY KEY (namespace_id, id),
     CHECK ((asset_namespace_id IS NULL) = (asset_id IS NULL)),
     CHECK ((parent_procedure_asset_namespace_id IS NULL) = (parent_procedure_asset_id IS NULL)),
@@ -246,7 +264,7 @@ CREATE TABLE procedure_parameter_values (
     text_value TEXT CHECK (text_value <> '' AND length(text_value) <= 8192),
     -- Value of a boolean parameter.
     boolean_value BOOLEAN,
-    PRIMARY KEY (procedure_namespace_id, procedure_id, parameter_namespace_id, parameter_id),
+    PRIMARY KEY (procedure_namespace_id, procedure_id, parameter_namespace_id, parameter_id, organization_namespace_id, organization_id),
     CHECK ((number_value IS NOT NULL) = (value_kind_id = 'number')),
     CHECK ((text_value IS NOT NULL) = (value_kind_id = 'text')),
     CHECK ((boolean_value IS NOT NULL) = (value_kind_id = 'boolean')),
@@ -257,7 +275,7 @@ CREATE TABLE procedure_parameter_values (
         REFERENCES procedure_template_parameters (namespace_id, id, procedure_template_namespace_id, procedure_template_id, value_kind_id),
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (organization_namespace_id, organization_id, procedure_namespace_id, procedure_id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
+    FOREIGN KEY (organization_namespace_id, organization_id, procedure_namespace_id, procedure_id, archived) REFERENCES procedures (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON procedure_parameter_values (parameter_namespace_id, parameter_id);
 INSERT INTO table_names (id) VALUES ('procedure_parameter_values');
@@ -273,10 +291,10 @@ BEGIN
         FOR NO KEY UPDATE;
 END;
 $$;
-REVOKE ALL ON procedures FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT, UPDATE (id) ON procedures TO aps_writer;
-REVOKE ALL ON procedure_assets FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
-REVOKE ALL ON procedure_parameter_values FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON procedure_assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON procedure_parameter_values FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON procedure_assets, procedure_parameter_values, memberships TO aps_writer;
 ALTER FUNCTION lock_procedure(UUID, UUID, UUID, UUID) OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION lock_procedure(UUID, UUID, UUID, UUID) FROM PUBLIC;
@@ -376,14 +394,22 @@ $$;
 ALTER FUNCTION require_executable_template(UUID, UUID, UUID, BOOLEAN) OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_executable_template(UUID, UUID, UUID, BOOLEAN) FROM PUBLIC;
 
--- Rejects an update naming as performer anyone but the caller, before the
--- users key can tell an existing user from a missing one. The insert policy
--- already confines a new row's performer to the caller.
+-- Rejects performer spoofing before foreign keys reveal whether the identity exists.
 CREATE FUNCTION require_caller_performer() RETURNS TRIGGER
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-    IF NEW.performed_by_id IS DISTINCT FROM authz.caller_id() THEN
-        RAISE EXCEPTION 'procedure % names performer %, who is not the caller', NEW.id, NEW.performed_by_id
+    IF NOT coalesce(
+        (NEW.performed_by_id = authz.user_id()
+            AND NEW.performed_by_installation_namespace_id IS NULL
+            AND NEW.performed_by_id IN (SELECT performer.id FROM public.users performer))
+        OR (authz.caller_kind() = 'bot_installation'
+            AND NEW.performed_by_id IS NULL
+            AND NEW.performed_by_installation_namespace_id = authz.acting_installation_namespace_id()
+            AND NEW.performed_by_installation_id = authz.acting_installation_id()
+            AND (NEW.organization_namespace_id, NEW.organization_id, NEW.performed_by_installation_namespace_id, NEW.performed_by_installation_id)
+                IN (SELECT installation.organization_namespace_id, installation.organization_id, installation.namespace_id, installation.id FROM public.app_installations installation)),
+        FALSE) THEN
+        RAISE EXCEPTION 'procedure % names performer %, who is not the caller', NEW.id, coalesce(NEW.performed_by_id, NEW.performed_by_installation_id)
             USING ERRCODE = 'check_violation';
     END IF;
     RETURN NEW;
@@ -455,7 +481,8 @@ BEGIN
             OR NEW.planned_for IS DISTINCT FROM OLD.planned_for
             OR NEW.started_at IS DISTINCT FROM OLD.started_at
             OR NEW.ended_at IS DISTINCT FROM OLD.ended_at
-            OR NEW.performed_by_id IS DISTINCT FROM OLD.performed_by_id THEN
+            OR (NEW.performed_by_id, NEW.performed_by_installation_namespace_id, NEW.performed_by_installation_id)
+                IS DISTINCT FROM (OLD.performed_by_id, OLD.performed_by_installation_namespace_id, OLD.performed_by_installation_id) THEN
             RAISE EXCEPTION 'procedure % is %, so only its note can change', NEW.id, OLD.status_id
                 USING ERRCODE = 'check_violation';
         END IF;
@@ -565,11 +592,13 @@ END;
 $$;
 ALTER FUNCTION guard_procedure() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION guard_procedure() FROM PUBLIC;
-CREATE TRIGGER procedures_guard AFTER INSERT OR UPDATE OF namespace_id, id, table_name_id, procedure_template_namespace_id, procedure_template_id, status_id, parent_procedure_namespace_id, parent_procedure_id, parent_template_namespace_id, parent_template_id, step_namespace_id, step_id, root_procedure_namespace_id, root_procedure_id, repeat_procedure_asset_namespace_id, repeat_procedure_asset_id, planned_for, started_at, ended_at, performed_by_id, note OR DELETE ON procedures
+CREATE TRIGGER procedures_guard AFTER INSERT OR UPDATE OF namespace_id, id, table_name_id, procedure_template_namespace_id, procedure_template_id, status_id, parent_procedure_namespace_id, parent_procedure_id, parent_template_namespace_id, parent_template_id, step_namespace_id, step_id, root_procedure_namespace_id, root_procedure_id, repeat_procedure_asset_namespace_id, repeat_procedure_asset_id, planned_for, started_at, ended_at, performed_by_id, performed_by_installation_namespace_id, performed_by_installation_id, note OR DELETE ON procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure();
-CREATE TRIGGER procedures_performer BEFORE UPDATE OF performed_by_id, status_id ON procedures
-    FOR EACH ROW WHEN ((NEW.performed_by_id IS DISTINCT FROM OLD.performed_by_id AND NEW.performed_by_id IS NOT NULL)
-        OR (OLD.status_id = 'planned' AND NEW.status_id = 'in_progress'))
+CREATE TRIGGER procedures_performer BEFORE UPDATE OF performed_by_id, performed_by_installation_namespace_id, performed_by_installation_id, status_id ON procedures
+    FOR EACH ROW WHEN (((NEW.performed_by_id, NEW.performed_by_installation_namespace_id, NEW.performed_by_installation_id)
+            IS DISTINCT FROM (OLD.performed_by_id, OLD.performed_by_installation_namespace_id, OLD.performed_by_installation_id)
+            AND (NEW.performed_by_id IS NOT NULL OR NEW.performed_by_installation_namespace_id IS NOT NULL OR NEW.performed_by_installation_id IS NOT NULL))
+        OR (OLD.status_id IS DISTINCT FROM NEW.status_id AND NEW.status_id IN ('in_progress', 'completed')))
     EXECUTE FUNCTION require_caller_performer();
 
 -- Writes a procedure's new status into its bindings and parameter values,
@@ -804,9 +833,9 @@ CREATE TABLE asset_uses (
     -- Status of the procedure.
     status_id TEXT NOT NULL,
     -- When the procedure started.
-    started_at TIMESTAMPTZ,
+    started_at TIMESTAMPTZ CHECK (started_at <= now() + interval '5 minutes'),
     -- When the procedure ended.
-    ended_at TIMESTAMPTZ,
+    ended_at TIMESTAMPTZ CHECK (ended_at <= now() + interval '5 minutes'),
     FOREIGN KEY (namespace_id, id, organization_namespace_id, organization_id, asset_namespace_id, asset_id, procedure_namespace_id, procedure_id, status_id)
         REFERENCES procedure_assets (namespace_id, id, organization_namespace_id, organization_id, asset_namespace_id, asset_id, procedure_namespace_id, procedure_id, status_id) ON DELETE CASCADE
         DEFERRABLE INITIALLY DEFERRED,
@@ -817,19 +846,27 @@ CREATE INDEX ON asset_uses (asset_namespace_id, asset_id);
 CREATE INDEX ON asset_uses (procedure_namespace_id, procedure_id);
 CREATE INDEX ON asset_uses (status_id);
 INSERT INTO table_names (id) VALUES ('asset_uses');
-REVOKE ALL ON asset_uses FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON asset_uses FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT, INSERT, UPDATE, DELETE ON asset_uses TO aps_writer;
 
 -- Lists the assets whose ledgers the caller reads, which are the assets the
--- caller reads and those bound by procedures the caller reads, outside the
--- organizations blocking the caller.
+-- caller reads and those bound by procedures the caller reads, through
+-- bindings outside the organizations blocking the caller and within the
+-- caller's read scope.
 CREATE FUNCTION ledger_assets() RETURNS TABLE (namespace_id UUID, id UUID)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-    SELECT readable.namespace_id, readable.id FROM authz.resources_with('reader'::authz.role) readable
+    SELECT asset.namespace_id, asset.id FROM public.assets asset
+    WHERE ((asset.organization_namespace_id, asset.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+          OR (asset.namespace_id, asset.id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+      AND NOT ((asset.organization_namespace_id, asset.organization_id) IN (SELECT * FROM authz.blocking_organizations()))
+      AND (SELECT authz.scope_allows('assets', 'read'::authz.list_verb))
     UNION
     SELECT binding.asset_namespace_id, binding.asset_id FROM public.procedure_assets binding
-    WHERE binding.asset_id IS NOT NULL AND (binding.procedure_namespace_id, binding.procedure_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+    WHERE binding.asset_id IS NOT NULL
+      AND ((binding.organization_namespace_id, binding.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+          OR (binding.procedure_namespace_id, binding.procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
       AND NOT ((binding.organization_namespace_id, binding.organization_id) IN (SELECT * FROM authz.blocking_organizations()))
+      AND (SELECT authz.scope_allows('procedure_assets', 'read'::authz.list_verb))
 $$;
 ALTER FUNCTION ledger_assets() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION ledger_assets() FROM PUBLIC;
@@ -852,19 +889,24 @@ CREATE TABLE asset_lifecycle_facts (
     asset_namespace_id UUID NOT NULL,
     -- Asset produced or consumed.
     asset_id UUID NOT NULL,
+    -- Namespace of `asset_organization_id`.
+    asset_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `asset_id`.
+    asset_organization_id UUID NOT NULL,
     -- `true` for production, `false` for consumption.
     produces BOOLEAN NOT NULL,
     PRIMARY KEY (asset_namespace_id, asset_id, produces),
-    FOREIGN KEY (asset_namespace_id, asset_id) REFERENCES assets (namespace_id, id) ON DELETE CASCADE
+    FOREIGN KEY (asset_namespace_id, asset_id, asset_organization_namespace_id, asset_organization_id) REFERENCES assets (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE
 );
 INSERT INTO table_names (id) VALUES ('asset_lifecycle_facts');
-REVOKE ALL ON asset_lifecycle_facts FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON asset_lifecycle_facts FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT, INSERT, DELETE ON asset_lifecycle_facts TO aps_writer;
 GRANT SELECT ON asset_lifecycle_facts TO authenticated, bot_installation, delegated;
 ALTER TABLE asset_lifecycle_facts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE asset_lifecycle_facts FORCE ROW LEVEL SECURITY;
 CREATE POLICY asset_lifecycle_facts_select ON asset_lifecycle_facts FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((asset_namespace_id, asset_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((asset_organization_namespace_id, asset_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (asset_namespace_id, asset_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 
 CREATE FUNCTION record_asset_lifecycle_facts() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -892,8 +934,8 @@ BEGIN
     END IF;
     IF TG_OP <> 'DELETE' AND NEW.asset_id IS NOT NULL AND NEW.parent_procedure_asset_id IS NULL
         AND NEW.status_id NOT IN ('aborted', 'skipped') THEN
-        INSERT INTO public.asset_lifecycle_facts (asset_namespace_id, asset_id, produces)
-        SELECT NEW.asset_namespace_id, NEW.asset_id, fact.produces
+        INSERT INTO public.asset_lifecycle_facts (asset_namespace_id, asset_id, asset_organization_namespace_id, asset_organization_id, produces)
+        SELECT NEW.asset_namespace_id, NEW.asset_id, NEW.asset_organization_namespace_id, NEW.asset_organization_id, fact.produces
         FROM (VALUES (true), (false)) fact(produces)
         WHERE (fact.produces AND NEW.slot_role_id IN ('produced', 'intermediate'))
            OR (NOT fact.produces AND NEW.slot_role_id IN ('consumed', 'intermediate'));
@@ -1104,30 +1146,48 @@ END;
 $$;
 ALTER FUNCTION check_procedure_parameter_deviations() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION check_procedure_parameter_deviations() FROM PUBLIC;
-CREATE CONSTRAINT TRIGGER procedures_parameter_deviations AFTER INSERT OR UPDATE OF namespace_id, id, table_name_id, procedure_template_namespace_id, procedure_template_id, status_id, parent_procedure_namespace_id, parent_procedure_id, parent_template_namespace_id, parent_template_id, step_namespace_id, step_id, root_procedure_namespace_id, root_procedure_id, repeat_procedure_asset_namespace_id, repeat_procedure_asset_id, planned_for, started_at, ended_at, performed_by_id, note ON procedures
+CREATE CONSTRAINT TRIGGER procedures_parameter_deviations AFTER INSERT OR UPDATE OF namespace_id, id, table_name_id, procedure_template_namespace_id, procedure_template_id, status_id, parent_procedure_namespace_id, parent_procedure_id, parent_template_namespace_id, parent_template_id, step_namespace_id, step_id, root_procedure_namespace_id, root_procedure_id, repeat_procedure_asset_namespace_id, repeat_procedure_asset_id, planned_for, started_at, ended_at, performed_by_id, performed_by_installation_namespace_id, performed_by_installation_id, note ON procedures
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_procedure_parameter_deviations();
 
-GRANT SELECT, INSERT, UPDATE (status_id, planned_for, started_at, ended_at, performed_by_id, note)
+GRANT SELECT, INSERT, UPDATE (status_id, planned_for, started_at, ended_at, performed_by_id, performed_by_installation_namespace_id, performed_by_installation_id, note)
     ON procedures TO authenticated, bot_installation, delegated;
 ALTER TABLE procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedures_select ON procedures FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
-        OR (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        OR ((organization_namespace_id, organization_id, 'project'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (project_namespace_id, project_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY procedures_insert ON procedures FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((organization_namespace_id, organization_id, 'project'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (project_namespace_id, project_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
         AND (procedure_template_namespace_id, procedure_template_id) IN (SELECT template.namespace_id, template.id FROM public.procedure_templates template)
-        AND (parent_procedure_id IS NULL OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+        AND (parent_procedure_id IS NULL OR ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
         AND (parent_template_id IS NULL OR ((parent_template_namespace_id, parent_template_id) IN (SELECT template.namespace_id, template.id FROM public.procedure_templates template)
-            AND (step_namespace_id, step_id) IN (SELECT step.namespace_id, step.id FROM public.procedure_template_steps step)))
-        AND (performed_by_id IS NULL OR performed_by_id = (SELECT authz.caller_id())));
+            AND (step_namespace_id, step_id) IN (SELECT step.namespace_id, step.id FROM public.procedure_template_steps step))));
 CREATE POLICY procedures_update ON procedures FOR UPDATE TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
         AND (procedure_template_namespace_id, procedure_template_id) IN (SELECT template.namespace_id, template.id FROM public.procedure_templates template))
-    WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((organization_namespace_id, organization_id, 'project'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (project_namespace_id, project_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
+CREATE POLICY procedures_user_performer_insert ON procedures AS RESTRICTIVE FOR INSERT TO authenticated, delegated
+    WITH CHECK ((performed_by_id IS NULL OR (performed_by_id = (SELECT authz.user_id())
+            AND performed_by_id IN (SELECT performer.id FROM public.users performer)))
+        AND performed_by_installation_namespace_id IS NULL);
+CREATE POLICY procedures_installation_performer_insert ON procedures AS RESTRICTIVE FOR INSERT TO bot_installation
+    WITH CHECK (performed_by_id IS NULL
+        AND (performed_by_installation_namespace_id IS NULL
+            OR (performed_by_installation_namespace_id = (SELECT authz.acting_installation_namespace_id())
+                AND performed_by_installation_id = (SELECT authz.acting_installation_id())
+                AND (organization_namespace_id, organization_id, performed_by_installation_namespace_id, performed_by_installation_id)
+                    IN (SELECT installation.organization_namespace_id, installation.organization_id, installation.namespace_id, installation.id FROM public.app_installations installation))));
 CREATE POLICY procedures_archived_insert ON procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT procedure_template_archived
         AND NOT parent_procedure_archived);
@@ -1167,35 +1227,48 @@ REVOKE EXECUTE ON FUNCTION initialize_procedure_asset() FROM PUBLIC;
 CREATE TRIGGER procedure_assets_initialize BEFORE INSERT ON procedure_assets
     FOR EACH ROW EXECUTE FUNCTION initialize_procedure_asset();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, procedure_namespace_id, procedure_id, procedure_template_namespace_id, procedure_template_id, slot_namespace_id, slot_id, slot_asset_model_namespace_id, slot_asset_model_id, slot_role_id, asset_model_namespace_id, asset_model_id, asset_namespace_id, asset_id, parent_procedure_asset_namespace_id, parent_procedure_asset_id, parent_procedure_namespace_id, parent_procedure_id, archived, asset_archived, asset_model_archived), UPDATE (asset_namespace_id, asset_id, asset_model_namespace_id, asset_model_id), DELETE ON procedure_assets TO authenticated, bot_installation, delegated;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, procedure_namespace_id, procedure_id, procedure_template_namespace_id, procedure_template_id, slot_namespace_id, slot_id, slot_asset_model_namespace_id, slot_asset_model_id, slot_role_id, asset_model_namespace_id, asset_model_id, asset_model_organization_namespace_id, asset_model_organization_id, asset_namespace_id, asset_id, asset_organization_namespace_id, asset_organization_id, parent_procedure_asset_namespace_id, parent_procedure_asset_id, parent_procedure_namespace_id, parent_procedure_id, archived, asset_archived, asset_model_archived), UPDATE (asset_namespace_id, asset_id, asset_organization_namespace_id, asset_organization_id, asset_model_namespace_id, asset_model_id, asset_model_organization_namespace_id, asset_model_organization_id), DELETE ON procedure_assets TO authenticated, bot_installation, delegated;
 ALTER TABLE procedure_assets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_assets FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedure_assets_select ON procedure_assets FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY procedure_assets_insert ON procedure_assets FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (asset_model_namespace_id, asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
-        AND (asset_id IS NULL OR (asset_namespace_id, asset_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((asset_model_organization_namespace_id, asset_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (asset_model_namespace_id, asset_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        AND (asset_id IS NULL OR ((asset_organization_namespace_id, asset_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (asset_namespace_id, asset_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
         AND (procedure_template_namespace_id, procedure_template_id) IN (SELECT template.namespace_id, template.id FROM public.procedure_templates template)
         AND (slot_namespace_id, slot_id) IN (SELECT slot.namespace_id, slot.id FROM public.procedure_template_slots slot)
         AND (parent_template_id IS NULL OR ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM public.readable_templates())
             AND (parent_template_namespace_id, parent_template_id) IN (SELECT template.namespace_id, template.id FROM public.procedure_templates template)))
-        AND (parent_procedure_id IS NULL OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))));
+        AND (parent_procedure_id IS NULL OR ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))));
 CREATE POLICY procedure_assets_update ON procedure_assets FOR UPDATE TO authenticated, bot_installation, delegated
-    USING ((procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
         AND (procedure_template_namespace_id, procedure_template_id) IN (SELECT template.namespace_id, template.id FROM public.procedure_templates template)
         AND (slot_namespace_id, slot_id) IN (SELECT slot.namespace_id, slot.id FROM public.procedure_template_slots slot)
         AND (parent_template_id IS NULL OR ((parent_template_namespace_id, parent_template_id) IN (SELECT * FROM public.readable_templates())
             AND (parent_template_namespace_id, parent_template_id) IN (SELECT template.namespace_id, template.id FROM public.procedure_templates template)))
-        AND (asset_id IS NULL OR (asset_namespace_id, asset_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))))
-    WITH CHECK ((procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (asset_model_namespace_id, asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
-        AND (asset_id IS NULL OR (asset_namespace_id, asset_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
-        AND (parent_procedure_id IS NULL OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))));
+        AND (asset_id IS NULL OR ((asset_organization_namespace_id, asset_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (asset_namespace_id, asset_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))))
+    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((asset_model_organization_namespace_id, asset_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (asset_model_namespace_id, asset_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        AND (asset_id IS NULL OR ((asset_organization_namespace_id, asset_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (asset_namespace_id, asset_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
+        AND (parent_procedure_id IS NULL OR ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))));
 CREATE POLICY procedure_assets_delete ON procedure_assets FOR DELETE TO authenticated, bot_installation, delegated
-    USING ((procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (asset_id IS NULL OR (asset_namespace_id, asset_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (asset_id IS NULL OR ((asset_organization_namespace_id, asset_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (asset_namespace_id, asset_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))));
 CREATE POLICY procedure_assets_archived_insert ON procedure_assets AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT asset_model_archived AND NOT asset_archived);
 CREATE POLICY procedure_assets_archived_update ON procedure_assets AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
@@ -1232,18 +1305,23 @@ GRANT SELECT, INSERT (procedure_namespace_id, procedure_id, parameter_namespace_
 ALTER TABLE procedure_parameter_values ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_parameter_values FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedure_parameter_values_select ON procedure_parameter_values FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY procedure_parameter_values_insert ON procedure_parameter_values FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK ((procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
         AND (procedure_template_namespace_id, procedure_template_id) IN (SELECT template.namespace_id, template.id FROM public.procedure_templates template)
         AND (parameter_namespace_id, parameter_id) IN (SELECT parameter.namespace_id, parameter.id FROM public.procedure_template_parameters parameter));
 CREATE POLICY procedure_parameter_values_update ON procedure_parameter_values FOR UPDATE TO authenticated, bot_installation, delegated
-    USING ((procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
         AND (procedure_template_namespace_id, procedure_template_id) IN (SELECT template.namespace_id, template.id FROM public.procedure_templates template)
         AND (parameter_namespace_id, parameter_id) IN (SELECT parameter.namespace_id, parameter.id FROM public.procedure_template_parameters parameter))
-    WITH CHECK ((procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY procedure_parameter_values_delete ON procedure_parameter_values FOR DELETE TO authenticated, bot_installation, delegated
-    USING ((procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY procedure_parameter_values_archived_insert ON procedure_parameter_values AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY procedure_parameter_values_archived_update ON procedure_parameter_values AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
@@ -1264,24 +1342,33 @@ CREATE POLICY asset_uses_blocked_select ON asset_uses AS RESTRICTIVE FOR SELECT 
 
 -- Lists the models the caller reads through connetto grants, procedures the
 -- caller reads that bind them, and slots of templates the caller reads,
--- outside the organizations blocking the caller.
+-- through bindings and slots outside the organizations blocking the caller
+-- and within the caller's read scope.
 CREATE FUNCTION named_models() RETURNS TABLE (namespace_id UUID, id UUID)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-    SELECT readable.namespace_id, readable.id FROM authz.resources_with('reader'::authz.role) readable
+    SELECT model.namespace_id, model.id FROM public.asset_models model
+    WHERE ((model.organization_namespace_id, model.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+          OR (model.namespace_id, model.id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+      AND NOT ((model.organization_namespace_id, model.organization_id) IN (SELECT * FROM authz.blocking_organizations()))
+      AND (SELECT authz.scope_allows('asset_models', 'read'::authz.list_verb))
     UNION
     SELECT binding.asset_model_namespace_id, binding.asset_model_id FROM public.procedure_assets binding
-    WHERE (binding.procedure_namespace_id, binding.procedure_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+    WHERE ((binding.organization_namespace_id, binding.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+          OR (binding.procedure_namespace_id, binding.procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
       AND NOT ((binding.organization_namespace_id, binding.organization_id) IN (SELECT * FROM authz.blocking_organizations()))
+      AND (SELECT authz.scope_allows('procedure_assets', 'read'::authz.list_verb))
     UNION
     SELECT slot.asset_model_namespace_id, slot.asset_model_id FROM public.procedure_template_slots slot
     WHERE (slot.procedure_template_namespace_id, slot.procedure_template_id) IN (SELECT * FROM public.readable_templates())
       AND NOT ((slot.organization_namespace_id, slot.organization_id) IN (SELECT * FROM authz.blocking_organizations()))
+      AND (SELECT authz.scope_allows('procedure_template_slots', 'read'::authz.list_verb))
 $$;
 ALTER FUNCTION named_models() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION named_models() FROM PUBLIC;
 
 -- Lists the models the caller reads, which are the named models with all
--- their ancestors, outside the organizations blocking the caller.
+-- their ancestors, through ancestry outside the organizations blocking the
+-- caller and within the caller's read scope.
 CREATE FUNCTION readable_models() RETURNS TABLE (namespace_id UUID, id UUID)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT named.namespace_id, named.id FROM public.named_models() named
@@ -1289,17 +1376,21 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT ancestry.ancestor_model_namespace_id, ancestry.ancestor_model_id FROM public.asset_model_ancestors ancestry
     WHERE (ancestry.descendant_model_namespace_id, ancestry.descendant_model_id) IN (SELECT * FROM public.named_models())
       AND NOT ((ancestry.organization_namespace_id, ancestry.organization_id) IN (SELECT * FROM authz.blocking_organizations()))
+      AND (SELECT authz.scope_allows('asset_model_ancestors', 'read'::authz.list_verb))
 $$;
 ALTER FUNCTION readable_models() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION readable_models() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION readable_models() TO authenticated, bot_installation, delegated;
 
 CREATE POLICY asset_models_select ON asset_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
         OR (namespace_id, id) IN (SELECT * FROM public.readable_models())
-        OR (project_namespace_id, project_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        OR ((organization_namespace_id, organization_id, 'project'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (project_namespace_id, project_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY asset_model_ancestors_select ON asset_model_ancestors FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((descendant_model_namespace_id, descendant_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (descendant_model_namespace_id, descendant_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
         OR (descendant_model_namespace_id, descendant_model_id) IN (SELECT * FROM public.readable_models()));
 
 -- Records every change in connetto's `audit_events`.

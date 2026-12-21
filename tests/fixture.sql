@@ -46,22 +46,32 @@ BEGIN
   PERFORM set_config('app.user_id', inviter, false), set_config('app.verified_email', email, false);
 END
 $$;
+-- The namespace of the organization owning the resource a file names by its identifier alone.
+CREATE FUNCTION pg_temp.organization_ns(resource_id UUID) RETURNS UUID LANGUAGE sql STABLE SECURITY DEFINER AS $$
+  SELECT resource.organization_namespace_id FROM public.resources resource WHERE resource.id = resource_id
+$$;
+-- The organization owning that resource.
+CREATE FUNCTION pg_temp.organization(resource_id UUID) RETURNS UUID LANGUAGE sql STABLE SECURITY DEFINER AS $$
+  SELECT resource.organization_id FROM public.resources resource WHERE resource.id = resource_id
+$$;
 -- A model with its complete ancestor rows, held by `model_table` as its most concrete table.
 CREATE FUNCTION pg_temp.new_model(model UUID, model_name TEXT, parent UUID, model_table public.table_kind DEFAULT 'asset_models')
 RETURNS VOID LANGUAGE sql AS $$
   SELECT pg_temp.create_ownable(model);
   INSERT INTO public.asset_models (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id,
-      table_name_id, name, parent_model_namespace_id, parent_model_id)
+      table_name_id, name, parent_model_namespace_id, parent_model_id, parent_model_organization_namespace_id, parent_model_organization_id)
     VALUES ((SELECT authz.caller_namespace()), model, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
-      '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', model_table, model_name, pg_temp.ns(parent), parent);
+      '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', model_table, model_name, pg_temp.ns(parent), parent,
+      pg_temp.organization_ns(parent), pg_temp.organization(parent));
 $$;
 CREATE FUNCTION pg_temp.new_asset(asset UUID, asset_name TEXT, model UUID, asset_table public.table_kind DEFAULT 'assets')
 RETURNS VOID LANGUAGE sql AS $$
   SELECT pg_temp.create_ownable(asset);
   INSERT INTO public.assets (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id,
-      table_name_id, model_namespace_id, model_id, name)
+      table_name_id, model_namespace_id, model_id, model_organization_namespace_id, model_organization_id, name)
     VALUES ((SELECT authz.caller_namespace()), asset, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
-      '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', asset_table, pg_temp.ns(model), model, asset_name);
+      '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', asset_table, pg_temp.ns(model), model,
+      pg_temp.organization_ns(model), pg_temp.organization(model), asset_name);
 $$;
 CREATE FUNCTION pg_temp.new_template(template UUID, template_name TEXT, template_table public.table_kind DEFAULT 'procedure_templates')
 RETURNS VOID LANGUAGE sql AS $$
@@ -75,15 +85,17 @@ CREATE FUNCTION pg_temp.new_slot(slot UUID, template UUID, slot_name TEXT, model
 RETURNS VOID LANGUAGE sql AS $$
   INSERT INTO public.procedure_template_slots
     (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id, name,
-      asset_model_namespace_id, asset_model_id, role_id, minimum_count, maximum_count)
+      asset_model_namespace_id, asset_model_id, asset_model_organization_namespace_id, asset_model_organization_id, role_id, minimum_count, maximum_count)
     VALUES ((SELECT authz.caller_namespace()), slot, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
-      pg_temp.ns(template), template, slot_name, pg_temp.ns(model), model, role, minimum, maximum);
+      pg_temp.ns(template), template, slot_name, pg_temp.ns(model), model, pg_temp.organization_ns(model), pg_temp.organization(model),
+      role, minimum, maximum);
 $$;
 CREATE FUNCTION pg_temp.new_step(step UUID, parent UUID, child UUID, step_name TEXT, step_position INTEGER) RETURNS VOID LANGUAGE sql AS $$
   INSERT INTO public.procedure_template_steps (namespace_id, id, organization_namespace_id, organization_id, parent_template_namespace_id,
-      parent_template_id, child_template_namespace_id, child_template_id, name, position)
+      parent_template_id, child_template_namespace_id, child_template_id, child_template_organization_namespace_id,
+      child_template_organization_id, name, position)
     VALUES ((SELECT authz.caller_namespace()), step, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
-      pg_temp.ns(parent), parent, pg_temp.ns(child), child, step_name, step_position);
+      pg_temp.ns(parent), parent, pg_temp.ns(child), child, pg_temp.organization_ns(child), pg_temp.organization(child), step_name, step_position);
 $$;
 CREATE FUNCTION pg_temp.new_edge(predecessor UUID, successor UUID) RETURNS VOID LANGUAGE sql AS $$
   INSERT INTO public.procedure_template_step_edges
@@ -97,12 +109,14 @@ $$;
 CREATE FUNCTION pg_temp.new_binding(step UUID, child_slot UUID, parent_slot UUID) RETURNS VOID LANGUAGE sql AS $$
   INSERT INTO public.procedure_template_slot_bindings
     (step_namespace_id, step_id, child_slot_namespace_id, child_slot_id, parent_template_namespace_id, parent_template_id,
-      child_template_namespace_id, child_template_id, parent_slot_namespace_id, parent_slot_id, child_asset_model_namespace_id,
-      child_asset_model_id, parent_asset_model_namespace_id, parent_asset_model_id, child_role_id, parent_role_id,
+      child_template_namespace_id, child_template_id, child_template_organization_namespace_id, child_template_organization_id,
+      parent_slot_namespace_id, parent_slot_id, child_asset_model_namespace_id, child_asset_model_id, parent_asset_model_namespace_id,
+      parent_asset_model_id, parent_asset_model_organization_namespace_id, parent_asset_model_organization_id, child_role_id, parent_role_id,
       organization_namespace_id, organization_id)
     SELECT pg_temp.ns(step), step, child.namespace_id, child.id, parent.procedure_template_namespace_id, parent.procedure_template_id,
-      child.procedure_template_namespace_id, child.procedure_template_id, parent.namespace_id, parent.id, child.asset_model_namespace_id,
-      child.asset_model_id, parent.asset_model_namespace_id, parent.asset_model_id, child.role_id, parent.role_id,
+      child.procedure_template_namespace_id, child.procedure_template_id, child.organization_namespace_id, child.organization_id,
+      parent.namespace_id, parent.id, child.asset_model_namespace_id, child.asset_model_id, parent.asset_model_namespace_id,
+      parent.asset_model_id, parent.asset_model_organization_namespace_id, parent.asset_model_organization_id, child.role_id, parent.role_id,
       parent.organization_namespace_id, parent.organization_id
     FROM public.procedure_template_slots child, public.procedure_template_slots parent
     WHERE child.id = child_slot AND parent.id = parent_slot;
@@ -129,12 +143,14 @@ $$;
 CREATE FUNCTION pg_temp.bind_model(binding UUID, procedure UUID, slot UUID, asset UUID, model UUID) RETURNS VOID LANGUAGE sql AS $$
   INSERT INTO public.procedure_assets (namespace_id, id, organization_namespace_id, organization_id, procedure_namespace_id, procedure_id,
       procedure_template_namespace_id, procedure_template_id, slot_namespace_id, slot_id, slot_asset_model_namespace_id, slot_asset_model_id,
-      slot_role_id, asset_model_namespace_id, asset_model_id, asset_namespace_id, asset_id, parent_procedure_asset_namespace_id,
+      slot_role_id, asset_model_namespace_id, asset_model_id, asset_model_organization_namespace_id, asset_model_organization_id,
+      asset_namespace_id, asset_id, asset_organization_namespace_id, asset_organization_id, parent_procedure_asset_namespace_id,
       parent_procedure_asset_id, parent_procedure_namespace_id, parent_procedure_id)
     SELECT (SELECT authz.caller_namespace()), binding, executed.organization_namespace_id, executed.organization_id, executed.namespace_id,
       procedure, executed.procedure_template_namespace_id, executed.procedure_template_id, template_slot.namespace_id, slot,
       template_slot.asset_model_namespace_id, template_slot.asset_model_id, template_slot.role_id, pg_temp.ns(model), model,
-      pg_temp.ns(asset), asset, inherited.namespace_id, inherited.id,
+      pg_temp.organization_ns(model), pg_temp.organization(model), pg_temp.ns(asset), asset, pg_temp.organization_ns(asset),
+      pg_temp.organization(asset), inherited.namespace_id, inherited.id,
       CASE WHEN inherited.id IS NOT NULL THEN executed.parent_procedure_namespace_id END,
       CASE WHEN inherited.id IS NOT NULL THEN executed.parent_procedure_id END
     FROM public.procedures executed
@@ -167,7 +183,8 @@ CREATE FUNCTION pg_temp.record_number(procedure UUID, parameter UUID, recorded D
       executed.procedure_template_id, 'number', executed.organization_namespace_id, executed.organization_id, recorded
     FROM public.procedures executed WHERE executed.id = procedure;
 $$;
-GRANT EXECUTE ON FUNCTION pg_temp.ns(UUID), pg_temp.create_ownable(UUID), pg_temp.add_member(UUID, UUID),
+GRANT EXECUTE ON FUNCTION pg_temp.ns(UUID), pg_temp.organization_ns(UUID), pg_temp.organization(UUID), pg_temp.create_ownable(UUID),
+  pg_temp.add_member(UUID, UUID),
   pg_temp.new_model(UUID, TEXT, UUID, public.table_kind), pg_temp.new_asset(UUID, TEXT, UUID, public.table_kind),
   pg_temp.new_template(UUID, TEXT, public.table_kind), pg_temp.new_slot(UUID, UUID, TEXT, UUID, TEXT, INTEGER, INTEGER),
   pg_temp.new_step(UUID, UUID, UUID, TEXT, INTEGER), pg_temp.new_edge(UUID, UUID), pg_temp.new_binding(UUID, UUID, UUID),

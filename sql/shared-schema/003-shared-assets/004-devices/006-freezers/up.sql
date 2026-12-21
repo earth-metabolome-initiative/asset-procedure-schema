@@ -27,7 +27,8 @@ CREATE TABLE freezer_models (
     organization_id UUID NOT NULL,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 INSERT INTO table_names (id) VALUES ('freezer_models');
@@ -56,7 +57,7 @@ END;
 $$;
 ALTER FUNCTION require_freezer_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_freezer_models_row() FROM PUBLIC;
-REVOKE ALL ON freezer_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON freezer_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON freezer_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER freezer_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'freezer_models')
@@ -80,15 +81,20 @@ CREATE TABLE commercial_freezer_models (
     freezer_model_namespace_id UUID NOT NULL,
     -- Base freezer model represented by this commercial model.
     freezer_model_id UUID NOT NULL,
-    FOREIGN KEY (freezer_model_namespace_id, freezer_model_id) REFERENCES freezer_models (namespace_id, id) ON DELETE RESTRICT,
+    -- Namespace of `freezer_model_organization_id`.
+    freezer_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `freezer_model_id`.
+    freezer_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (freezer_model_namespace_id, freezer_model_id, freezer_model_organization_namespace_id, freezer_model_organization_id) REFERENCES freezer_models (namespace_id, id, organization_namespace_id, organization_id) ON DELETE RESTRICT,
     FOREIGN KEY (namespace_id, id) REFERENCES commercial_products (namespace_id, id) ON DELETE CASCADE,
     FOREIGN KEY (namespace_id, id, freezer_model_namespace_id, freezer_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `freezer_model_id`.
     freezer_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (freezer_model_namespace_id, freezer_model_id, freezer_model_archived) REFERENCES freezer_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
+    FOREIGN KEY (freezer_model_namespace_id, freezer_model_id, freezer_model_archived, freezer_model_organization_namespace_id, freezer_model_organization_id) REFERENCES freezer_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON commercial_freezer_models (freezer_model_namespace_id, freezer_model_id);
@@ -118,7 +124,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_freezer_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_freezer_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_freezer_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_freezer_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_freezer_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_freezer_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_freezer_models')
@@ -143,14 +149,19 @@ CREATE TABLE commercial_freezer_lots (
     commercial_freezer_model_namespace_id UUID NOT NULL,
     -- Commercial freezer model from which this lot derives.
     commercial_freezer_model_id UUID NOT NULL,
-    FOREIGN KEY (commercial_freezer_model_namespace_id, commercial_freezer_model_id) REFERENCES commercial_freezer_models (namespace_id, id),
-    FOREIGN KEY (namespace_id, id, commercial_freezer_model_namespace_id, commercial_freezer_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
+    -- Namespace of `parent_model_organization_id`.
+    parent_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `commercial_freezer_model_id`.
+    parent_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (commercial_freezer_model_namespace_id, commercial_freezer_model_id, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES commercial_freezer_models (namespace_id, id, organization_namespace_id, organization_id),
+    FOREIGN KEY (namespace_id, id, commercial_freezer_model_namespace_id, commercial_freezer_model_id, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id, parent_model_organization_namespace_id, parent_model_organization_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `commercial_freezer_model_id`.
     commercial_freezer_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (commercial_freezer_model_namespace_id, commercial_freezer_model_id, commercial_freezer_model_archived) REFERENCES commercial_freezer_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
+    FOREIGN KEY (commercial_freezer_model_namespace_id, commercial_freezer_model_id, commercial_freezer_model_archived, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES commercial_freezer_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON commercial_freezer_lots (commercial_freezer_model_namespace_id, commercial_freezer_model_id);
@@ -182,7 +193,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_freezer_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_freezer_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_freezer_lots FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_freezer_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_freezer_lots TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_freezer_lots_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_freezer_lots')
@@ -202,13 +213,17 @@ CREATE TABLE freezers (
     organization_id UUID NOT NULL,
     commercial_freezer_lot_namespace_id UUID NOT NULL,
     commercial_freezer_lot_id UUID NOT NULL,
-    FOREIGN KEY (commercial_freezer_lot_namespace_id, commercial_freezer_lot_id) REFERENCES commercial_freezer_lots (namespace_id, id),
+    -- Namespace of `commercial_freezer_lot_organization_id`.
+    commercial_freezer_lot_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `commercial_freezer_lot_id`.
+    commercial_freezer_lot_organization_id UUID NOT NULL,
+    FOREIGN KEY (commercial_freezer_lot_namespace_id, commercial_freezer_lot_id, commercial_freezer_lot_organization_namespace_id, commercial_freezer_lot_organization_id) REFERENCES commercial_freezer_lots (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, commercial_freezer_lot_namespace_id, commercial_freezer_lot_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `commercial_freezer_lot_id`.
     commercial_freezer_lot_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (commercial_freezer_lot_namespace_id, commercial_freezer_lot_id, commercial_freezer_lot_archived) REFERENCES commercial_freezer_lots (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (commercial_freezer_lot_namespace_id, commercial_freezer_lot_id, commercial_freezer_lot_archived, commercial_freezer_lot_organization_namespace_id, commercial_freezer_lot_organization_id) REFERENCES commercial_freezer_lots (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 COMMENT ON COLUMN freezers.organization_namespace_id IS 'Namespace of `organization_id`.';
@@ -244,7 +259,7 @@ END;
 $$;
 ALTER FUNCTION require_freezers_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_freezers_row() FROM PUBLIC;
-REVOKE ALL ON freezers FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON freezers FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON freezers TO aps_writer;
 CREATE CONSTRAINT TRIGGER freezers_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'freezers')
@@ -256,10 +271,12 @@ GRANT SELECT, INSERT ON freezer_models TO authenticated, bot_installation, deleg
 ALTER TABLE freezer_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE freezer_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY freezer_models_select ON freezer_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY freezer_models_insert ON freezer_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY freezer_models_archived_insert ON freezer_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY freezer_models_blocked_select ON freezer_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -271,11 +288,14 @@ GRANT SELECT, INSERT ON commercial_freezer_models TO authenticated, bot_installa
 ALTER TABLE commercial_freezer_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_freezer_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_freezer_models_select ON commercial_freezer_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_freezer_models_insert ON commercial_freezer_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (freezer_model_namespace_id, freezer_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((freezer_model_organization_namespace_id, freezer_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (freezer_model_namespace_id, freezer_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_freezer_models_archived_insert ON commercial_freezer_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT freezer_model_archived);
 CREATE POLICY commercial_freezer_models_blocked_select ON commercial_freezer_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -287,11 +307,14 @@ GRANT SELECT, INSERT ON commercial_freezer_lots TO authenticated, bot_installati
 ALTER TABLE commercial_freezer_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_freezer_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_freezer_lots_select ON commercial_freezer_lots FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_freezer_lots_insert ON commercial_freezer_lots FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (commercial_freezer_model_namespace_id, commercial_freezer_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((parent_model_organization_namespace_id, parent_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (commercial_freezer_model_namespace_id, commercial_freezer_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_freezer_lots_archived_insert ON commercial_freezer_lots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT commercial_freezer_model_archived);
 CREATE POLICY commercial_freezer_lots_blocked_select ON commercial_freezer_lots AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -303,11 +326,14 @@ GRANT SELECT, INSERT ON freezers TO authenticated, bot_installation, delegated;
 ALTER TABLE freezers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE freezers FORCE ROW LEVEL SECURITY;
 CREATE POLICY freezers_select ON freezers FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY freezers_insert ON freezers FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (commercial_freezer_lot_namespace_id, commercial_freezer_lot_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((commercial_freezer_lot_organization_namespace_id, commercial_freezer_lot_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (commercial_freezer_lot_namespace_id, commercial_freezer_lot_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY freezers_archived_insert ON freezers AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT commercial_freezer_lot_archived);
 CREATE POLICY freezers_blocked_select ON freezers AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated

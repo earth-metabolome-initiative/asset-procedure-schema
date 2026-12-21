@@ -27,7 +27,8 @@ CREATE TABLE freeze_dryer_models (
     organization_id UUID NOT NULL,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 INSERT INTO table_names (id) VALUES ('freeze_dryer_models');
@@ -56,7 +57,7 @@ END;
 $$;
 ALTER FUNCTION require_freeze_dryer_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_freeze_dryer_models_row() FROM PUBLIC;
-REVOKE ALL ON freeze_dryer_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON freeze_dryer_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON freeze_dryer_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER freeze_dryer_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'freeze_dryer_models')
@@ -80,15 +81,20 @@ CREATE TABLE commercial_freeze_dryer_models (
     freeze_dryer_model_namespace_id UUID NOT NULL,
     -- Base freeze dryer model represented by this commercial model.
     freeze_dryer_model_id UUID NOT NULL,
-    FOREIGN KEY (freeze_dryer_model_namespace_id, freeze_dryer_model_id) REFERENCES freeze_dryer_models (namespace_id, id) ON DELETE RESTRICT,
+    -- Namespace of `freeze_dryer_model_organization_id`.
+    freeze_dryer_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `freeze_dryer_model_id`.
+    freeze_dryer_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (freeze_dryer_model_namespace_id, freeze_dryer_model_id, freeze_dryer_model_organization_namespace_id, freeze_dryer_model_organization_id) REFERENCES freeze_dryer_models (namespace_id, id, organization_namespace_id, organization_id) ON DELETE RESTRICT,
     FOREIGN KEY (namespace_id, id) REFERENCES commercial_products (namespace_id, id) ON DELETE CASCADE,
     FOREIGN KEY (namespace_id, id, freeze_dryer_model_namespace_id, freeze_dryer_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `freeze_dryer_model_id`.
     freeze_dryer_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (freeze_dryer_model_namespace_id, freeze_dryer_model_id, freeze_dryer_model_archived) REFERENCES freeze_dryer_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
+    FOREIGN KEY (freeze_dryer_model_namespace_id, freeze_dryer_model_id, freeze_dryer_model_archived, freeze_dryer_model_organization_namespace_id, freeze_dryer_model_organization_id) REFERENCES freeze_dryer_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON commercial_freeze_dryer_models (freeze_dryer_model_namespace_id, freeze_dryer_model_id);
@@ -118,7 +124,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_freeze_dryer_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_freeze_dryer_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_freeze_dryer_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_freeze_dryer_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_freeze_dryer_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_freeze_dryer_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_freeze_dryer_models')
@@ -143,14 +149,19 @@ CREATE TABLE commercial_freeze_dryer_lots (
     commercial_freeze_dryer_model_namespace_id UUID NOT NULL,
     -- Commercial freeze dryer model from which this lot derives.
     commercial_freeze_dryer_model_id UUID NOT NULL,
-    FOREIGN KEY (commercial_freeze_dryer_model_namespace_id, commercial_freeze_dryer_model_id) REFERENCES commercial_freeze_dryer_models (namespace_id, id),
-    FOREIGN KEY (namespace_id, id, commercial_freeze_dryer_model_namespace_id, commercial_freeze_dryer_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
+    -- Namespace of `parent_model_organization_id`.
+    parent_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `commercial_freeze_dryer_model_id`.
+    parent_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (commercial_freeze_dryer_model_namespace_id, commercial_freeze_dryer_model_id, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES commercial_freeze_dryer_models (namespace_id, id, organization_namespace_id, organization_id),
+    FOREIGN KEY (namespace_id, id, commercial_freeze_dryer_model_namespace_id, commercial_freeze_dryer_model_id, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id, parent_model_organization_namespace_id, parent_model_organization_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `commercial_freeze_dryer_model_id`.
     commercial_freeze_dryer_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (commercial_freeze_dryer_model_namespace_id, commercial_freeze_dryer_model_id, commercial_freeze_dryer_model_archived) REFERENCES commercial_freeze_dryer_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
+    FOREIGN KEY (commercial_freeze_dryer_model_namespace_id, commercial_freeze_dryer_model_id, commercial_freeze_dryer_model_archived, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES commercial_freeze_dryer_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON commercial_freeze_dryer_lots (commercial_freeze_dryer_model_namespace_id, commercial_freeze_dryer_model_id);
@@ -182,7 +193,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_freeze_dryer_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_freeze_dryer_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_freeze_dryer_lots FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_freeze_dryer_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_freeze_dryer_lots TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_freeze_dryer_lots_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_freeze_dryer_lots')
@@ -202,13 +213,17 @@ CREATE TABLE freeze_dryers (
     organization_id UUID NOT NULL,
     commercial_freeze_dryer_lot_namespace_id UUID NOT NULL,
     commercial_freeze_dryer_lot_id UUID NOT NULL,
-    FOREIGN KEY (commercial_freeze_dryer_lot_namespace_id, commercial_freeze_dryer_lot_id) REFERENCES commercial_freeze_dryer_lots (namespace_id, id),
+    -- Namespace of `commercial_freeze_dryer_lot_organization_id`.
+    commercial_freeze_dryer_lot_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `commercial_freeze_dryer_lot_id`.
+    commercial_freeze_dryer_lot_organization_id UUID NOT NULL,
+    FOREIGN KEY (commercial_freeze_dryer_lot_namespace_id, commercial_freeze_dryer_lot_id, commercial_freeze_dryer_lot_organization_namespace_id, commercial_freeze_dryer_lot_organization_id) REFERENCES commercial_freeze_dryer_lots (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, commercial_freeze_dryer_lot_namespace_id, commercial_freeze_dryer_lot_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `commercial_freeze_dryer_lot_id`.
     commercial_freeze_dryer_lot_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (commercial_freeze_dryer_lot_namespace_id, commercial_freeze_dryer_lot_id, commercial_freeze_dryer_lot_archived) REFERENCES commercial_freeze_dryer_lots (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (commercial_freeze_dryer_lot_namespace_id, commercial_freeze_dryer_lot_id, commercial_freeze_dryer_lot_archived, commercial_freeze_dryer_lot_organization_namespace_id, commercial_freeze_dryer_lot_organization_id) REFERENCES commercial_freeze_dryer_lots (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 COMMENT ON COLUMN freeze_dryers.organization_namespace_id IS 'Namespace of `organization_id`.';
@@ -244,7 +259,7 @@ END;
 $$;
 ALTER FUNCTION require_freeze_dryers_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_freeze_dryers_row() FROM PUBLIC;
-REVOKE ALL ON freeze_dryers FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON freeze_dryers FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON freeze_dryers TO aps_writer;
 CREATE CONSTRAINT TRIGGER freeze_dryers_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'freeze_dryers')
@@ -256,10 +271,12 @@ GRANT SELECT, INSERT ON freeze_dryer_models TO authenticated, bot_installation, 
 ALTER TABLE freeze_dryer_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE freeze_dryer_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY freeze_dryer_models_select ON freeze_dryer_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY freeze_dryer_models_insert ON freeze_dryer_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY freeze_dryer_models_archived_insert ON freeze_dryer_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY freeze_dryer_models_blocked_select ON freeze_dryer_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -271,11 +288,14 @@ GRANT SELECT, INSERT ON commercial_freeze_dryer_models TO authenticated, bot_ins
 ALTER TABLE commercial_freeze_dryer_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_freeze_dryer_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_freeze_dryer_models_select ON commercial_freeze_dryer_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_freeze_dryer_models_insert ON commercial_freeze_dryer_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (freeze_dryer_model_namespace_id, freeze_dryer_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((freeze_dryer_model_organization_namespace_id, freeze_dryer_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (freeze_dryer_model_namespace_id, freeze_dryer_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_freeze_dryer_models_archived_insert ON commercial_freeze_dryer_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT freeze_dryer_model_archived);
 CREATE POLICY commercial_freeze_dryer_models_blocked_select ON commercial_freeze_dryer_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -287,11 +307,14 @@ GRANT SELECT, INSERT ON commercial_freeze_dryer_lots TO authenticated, bot_insta
 ALTER TABLE commercial_freeze_dryer_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_freeze_dryer_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_freeze_dryer_lots_select ON commercial_freeze_dryer_lots FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_freeze_dryer_lots_insert ON commercial_freeze_dryer_lots FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (commercial_freeze_dryer_model_namespace_id, commercial_freeze_dryer_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((parent_model_organization_namespace_id, parent_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (commercial_freeze_dryer_model_namespace_id, commercial_freeze_dryer_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_freeze_dryer_lots_archived_insert ON commercial_freeze_dryer_lots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT commercial_freeze_dryer_model_archived);
 CREATE POLICY commercial_freeze_dryer_lots_blocked_select ON commercial_freeze_dryer_lots AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -303,11 +326,14 @@ GRANT SELECT, INSERT ON freeze_dryers TO authenticated, bot_installation, delega
 ALTER TABLE freeze_dryers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE freeze_dryers FORCE ROW LEVEL SECURITY;
 CREATE POLICY freeze_dryers_select ON freeze_dryers FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY freeze_dryers_insert ON freeze_dryers FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (commercial_freeze_dryer_lot_namespace_id, commercial_freeze_dryer_lot_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((commercial_freeze_dryer_lot_organization_namespace_id, commercial_freeze_dryer_lot_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (commercial_freeze_dryer_lot_namespace_id, commercial_freeze_dryer_lot_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY freeze_dryers_archived_insert ON freeze_dryers AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT commercial_freeze_dryer_lot_archived);
 CREATE POLICY freeze_dryers_blocked_select ON freeze_dryers AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated

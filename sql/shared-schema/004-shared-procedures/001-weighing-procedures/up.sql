@@ -28,7 +28,11 @@ CREATE TABLE weighing_procedure_templates (
     weighed_asset_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `weighed_asset` slot.
     weighed_asset_model_id UUID NOT NULL,
-    FOREIGN KEY (weighed_asset_model_namespace_id, weighed_asset_model_id) REFERENCES physical_asset_models (namespace_id, id),
+    -- Namespace of `weighed_asset_model_organization_id`.
+    weighed_asset_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `weighed_asset_model_id`.
+    weighed_asset_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (weighed_asset_model_namespace_id, weighed_asset_model_id, weighed_asset_model_organization_namespace_id, weighed_asset_model_organization_id) REFERENCES physical_asset_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `weighed_asset` slot.
     weighed_asset_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
     -- Namespace of `weighed_with_slot_id`.
@@ -39,7 +43,11 @@ CREATE TABLE weighing_procedure_templates (
     weighed_with_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `weighed_with` slot.
     weighed_with_model_id UUID NOT NULL,
-    FOREIGN KEY (weighed_with_model_namespace_id, weighed_with_model_id) REFERENCES weighing_device_models (namespace_id, id),
+    -- Namespace of `weighed_with_model_organization_id`.
+    weighed_with_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `weighed_with_model_id`.
+    weighed_with_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (weighed_with_model_namespace_id, weighed_with_model_id, weighed_with_model_organization_namespace_id, weighed_with_model_organization_id) REFERENCES weighing_device_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `weighed_with` slot.
     weighed_with_slot_role_id TEXT GENERATED ALWAYS AS ('instrument') STORED NOT NULL,
     FOREIGN KEY (weighed_asset_slot_namespace_id, weighed_asset_slot_id, namespace_id, id, weighed_asset_model_namespace_id, weighed_asset_model_id, weighed_asset_slot_role_id, organization_namespace_id, organization_id)
@@ -52,9 +60,10 @@ CREATE TABLE weighing_procedure_templates (
     weighed_asset_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `weighed_with_model_id`.
     weighed_with_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (weighed_asset_model_namespace_id, weighed_asset_model_id, weighed_asset_model_archived) REFERENCES physical_asset_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (weighed_with_model_namespace_id, weighed_with_model_id, weighed_with_model_archived) REFERENCES weighing_device_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
+    FOREIGN KEY (weighed_asset_model_namespace_id, weighed_asset_model_id, weighed_asset_model_archived, weighed_asset_model_organization_namespace_id, weighed_asset_model_organization_id) REFERENCES physical_asset_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (weighed_with_model_namespace_id, weighed_with_model_id, weighed_with_model_archived, weighed_with_model_organization_namespace_id, weighed_with_model_organization_id) REFERENCES weighing_device_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON weighing_procedure_templates (weighed_asset_model_namespace_id, weighed_asset_model_id);
@@ -106,14 +115,18 @@ CREATE CONSTRAINT TRIGGER weighing_procedure_templates_row AFTER INSERT ON proce
 CREATE CONSTRAINT TRIGGER weighing_procedure_templates_kept AFTER DELETE ON weighing_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_weighing_procedure_templates_row();
 
-REVOKE ALL ON weighing_procedure_templates FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON weighing_procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT, INSERT ON weighing_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE weighing_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE weighing_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY weighing_procedure_templates_select ON weighing_procedure_templates FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY weighing_procedure_templates_insert ON weighing_procedure_templates FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (weighed_asset_model_namespace_id, weighed_asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (weighed_with_model_namespace_id, weighed_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))) AND ((weighed_asset_model_organization_namespace_id, weighed_asset_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (weighed_asset_model_namespace_id, weighed_asset_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))) AND ((weighed_with_model_organization_namespace_id, weighed_with_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (weighed_with_model_namespace_id, weighed_with_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY weighing_procedure_templates_archived_insert ON weighing_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT weighed_asset_model_archived AND NOT weighed_with_model_archived);
 CREATE POLICY weighing_procedure_templates_blocked_select ON weighing_procedure_templates AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -137,7 +150,11 @@ CREATE TABLE weighing_procedures (
     weighing_procedure_template_namespace_id UUID NOT NULL,
     -- Typed template executed by this procedure.
     weighing_procedure_template_id UUID NOT NULL,
-    FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id) REFERENCES weighing_procedure_templates (namespace_id, id),
+    -- Namespace of `weighing_procedure_template_organization_id`.
+    weighing_procedure_template_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `weighing_procedure_template_id`.
+    weighing_procedure_template_organization_id UUID NOT NULL,
+    FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id, weighing_procedure_template_organization_namespace_id, weighing_procedure_template_organization_id) REFERENCES weighing_procedure_templates (namespace_id, id, organization_namespace_id, organization_id),
     -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
     mass_kg DOUBLE PRECISION CHECK (mass_kg > 0.0 AND mass_kg < 'Infinity'::double precision),
@@ -149,7 +166,7 @@ CREATE TABLE weighing_procedures (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `weighing_procedure_template_id`.
     weighing_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id, weighing_procedure_template_archived) REFERENCES weighing_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id, weighing_procedure_template_archived, weighing_procedure_template_organization_namespace_id, weighing_procedure_template_organization_id) REFERENCES weighing_procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 COMMENT ON COLUMN weighing_procedures.mass_kg IS 'Mass in kilograms.';
@@ -181,7 +198,7 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON weighing_procedures FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON weighing_procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT UPDATE (status_id) ON weighing_procedures TO aps_writer;
 ALTER FUNCTION copy_weighing_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_weighing_procedures_status() FROM PUBLIC;
@@ -234,16 +251,21 @@ REVOKE EXECUTE ON FUNCTION initialize_weighing_procedures_status() FROM PUBLIC;
 CREATE TRIGGER weighing_procedures_status_initialize BEFORE INSERT ON weighing_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_weighing_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, weighing_procedure_template_namespace_id, weighing_procedure_template_id, mass_kg, archived, weighing_procedure_template_archived), UPDATE (mass_kg) ON weighing_procedures TO authenticated, bot_installation, delegated;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, weighing_procedure_template_namespace_id, weighing_procedure_template_id, weighing_procedure_template_organization_namespace_id, weighing_procedure_template_organization_id, mass_kg, archived, weighing_procedure_template_archived), UPDATE (mass_kg) ON weighing_procedures TO authenticated, bot_installation, delegated;
 ALTER TABLE weighing_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE weighing_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY weighing_procedures_select ON weighing_procedures FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY weighing_procedures_insert ON weighing_procedures FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (weighing_procedure_template_namespace_id, weighing_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))) AND ((weighing_procedure_template_organization_namespace_id, weighing_procedure_template_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (weighing_procedure_template_namespace_id, weighing_procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY weighing_procedures_update ON weighing_procedures FOR UPDATE TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
-    WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
+    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY weighing_procedures_archived_insert ON weighing_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT weighing_procedure_template_archived);
 CREATE POLICY weighing_procedures_archived_update ON weighing_procedures AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated

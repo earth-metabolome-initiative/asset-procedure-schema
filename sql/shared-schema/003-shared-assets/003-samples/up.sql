@@ -26,7 +26,8 @@ CREATE TABLE sample_source_models (
     organization_id UUID NOT NULL,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 INSERT INTO table_names (id) VALUES ('sample_source_models');
@@ -55,7 +56,7 @@ END;
 $$;
 ALTER FUNCTION require_sample_source_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_sample_source_models_row() FROM PUBLIC;
-REVOKE ALL ON sample_source_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON sample_source_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON sample_source_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER sample_source_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'sample_source_models')
@@ -75,13 +76,17 @@ CREATE TABLE sample_sources (
     organization_id UUID NOT NULL,
     sample_source_model_namespace_id UUID NOT NULL,
     sample_source_model_id UUID NOT NULL,
-    FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id) REFERENCES sample_source_models (namespace_id, id),
+    -- Namespace of `sample_source_model_organization_id`.
+    sample_source_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `sample_source_model_id`.
+    sample_source_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_organization_namespace_id, sample_source_model_organization_id) REFERENCES sample_source_models (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, sample_source_model_namespace_id, sample_source_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `sample_source_model_id`.
     sample_source_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_archived) REFERENCES sample_source_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_archived, sample_source_model_organization_namespace_id, sample_source_model_organization_id) REFERENCES sample_source_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 COMMENT ON COLUMN sample_sources.organization_namespace_id IS 'Namespace of `organization_id`.';
@@ -117,7 +122,7 @@ END;
 $$;
 ALTER FUNCTION require_sample_sources_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_sample_sources_row() FROM PUBLIC;
-REVOKE ALL ON sample_sources FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON sample_sources FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON sample_sources TO aps_writer;
 CREATE CONSTRAINT TRIGGER sample_sources_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'sample_sources')
@@ -141,14 +146,19 @@ CREATE TABLE sample_models (
     sample_source_model_namespace_id UUID NOT NULL,
     -- Source-model family that sample instances of this model must reference.
     sample_source_model_id UUID NOT NULL,
-    FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id) REFERENCES sample_source_models (namespace_id, id),
-    UNIQUE (namespace_id, id, sample_source_model_namespace_id, sample_source_model_id),
+    -- Namespace of `sample_source_model_organization_id`.
+    sample_source_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `sample_source_model_id`.
+    sample_source_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_organization_namespace_id, sample_source_model_organization_id) REFERENCES sample_source_models (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, sample_source_model_namespace_id, sample_source_model_id, organization_namespace_id, organization_id),
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `sample_source_model_id`.
     sample_source_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_archived) REFERENCES sample_source_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
+    FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_archived, sample_source_model_organization_namespace_id, sample_source_model_organization_id) REFERENCES sample_source_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON sample_models (sample_source_model_namespace_id, sample_source_model_id);
@@ -178,7 +188,7 @@ END;
 $$;
 ALTER FUNCTION require_sample_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_sample_models_row() FROM PUBLIC;
-REVOKE ALL ON sample_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON sample_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON sample_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER sample_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'sample_models')
@@ -226,19 +236,28 @@ CREATE TABLE samples (
     organization_id UUID NOT NULL,
     sample_model_namespace_id UUID NOT NULL,
     sample_model_id UUID NOT NULL,
+    -- Namespace of `sample_model_organization_id`.
+    sample_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `sample_model_id`.
+    sample_model_organization_id UUID NOT NULL,
+    -- Namespace of `sample_source_model_id`.
     sample_source_model_namespace_id UUID NOT NULL,
     sample_source_model_id UUID NOT NULL,
-    FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id) REFERENCES sample_source_models (namespace_id, id),
+    -- Namespace of `sample_source_model_organization_id`.
+    sample_source_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `sample_source_model_id`.
+    sample_source_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_organization_namespace_id, sample_source_model_organization_id) REFERENCES sample_source_models (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, sample_model_namespace_id, sample_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
-    FOREIGN KEY (sample_model_namespace_id, sample_model_id, sample_source_model_namespace_id, sample_source_model_id) REFERENCES sample_models (namespace_id, id, sample_source_model_namespace_id, sample_source_model_id),
+    FOREIGN KEY (sample_model_namespace_id, sample_model_id, sample_source_model_namespace_id, sample_source_model_id, sample_model_organization_namespace_id, sample_model_organization_id) REFERENCES sample_models (namespace_id, id, sample_source_model_namespace_id, sample_source_model_id, organization_namespace_id, organization_id),
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `sample_model_id`.
     sample_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `sample_source_model_id`.
     sample_source_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (sample_model_namespace_id, sample_model_id, sample_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_archived) REFERENCES sample_source_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (sample_model_namespace_id, sample_model_id, sample_model_archived, sample_model_organization_namespace_id, sample_model_organization_id) REFERENCES sample_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_archived, sample_source_model_organization_namespace_id, sample_source_model_organization_id) REFERENCES sample_source_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 COMMENT ON COLUMN samples.organization_namespace_id IS 'Namespace of `organization_id`.';
@@ -277,7 +296,7 @@ END;
 $$;
 ALTER FUNCTION require_samples_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_samples_row() FROM PUBLIC;
-REVOKE ALL ON samples FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON samples FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON samples TO aps_writer;
 CREATE CONSTRAINT TRIGGER samples_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'samples')
@@ -289,10 +308,12 @@ GRANT SELECT, INSERT ON sample_source_models TO authenticated, bot_installation,
 ALTER TABLE sample_source_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sample_source_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY sample_source_models_select ON sample_source_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY sample_source_models_insert ON sample_source_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY sample_source_models_archived_insert ON sample_source_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY sample_source_models_blocked_select ON sample_source_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -304,11 +325,14 @@ GRANT SELECT, INSERT ON sample_sources TO authenticated, bot_installation, deleg
 ALTER TABLE sample_sources ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sample_sources FORCE ROW LEVEL SECURITY;
 CREATE POLICY sample_sources_select ON sample_sources FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY sample_sources_insert ON sample_sources FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (sample_source_model_namespace_id, sample_source_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((sample_source_model_organization_namespace_id, sample_source_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (sample_source_model_namespace_id, sample_source_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY sample_sources_archived_insert ON sample_sources AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT sample_source_model_archived);
 CREATE POLICY sample_sources_blocked_select ON sample_sources AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -320,11 +344,14 @@ GRANT SELECT, INSERT ON sample_models TO authenticated, bot_installation, delega
 ALTER TABLE sample_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sample_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY sample_models_select ON sample_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY sample_models_insert ON sample_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (sample_source_model_namespace_id, sample_source_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((sample_source_model_organization_namespace_id, sample_source_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (sample_source_model_namespace_id, sample_source_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY sample_models_archived_insert ON sample_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT sample_source_model_archived);
 CREATE POLICY sample_models_blocked_select ON sample_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -336,12 +363,16 @@ GRANT SELECT, INSERT ON samples TO authenticated, bot_installation, delegated;
 ALTER TABLE samples ENABLE ROW LEVEL SECURITY;
 ALTER TABLE samples FORCE ROW LEVEL SECURITY;
 CREATE POLICY samples_select ON samples FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY samples_insert ON samples FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (sample_model_namespace_id, sample_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role))
-        AND (sample_source_model_namespace_id, sample_source_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((sample_model_organization_namespace_id, sample_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (sample_model_namespace_id, sample_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        AND ((sample_source_model_organization_namespace_id, sample_source_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (sample_source_model_namespace_id, sample_source_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY samples_archived_insert ON samples AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT sample_model_archived AND NOT sample_source_model_archived);
 CREATE POLICY samples_blocked_select ON samples AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated

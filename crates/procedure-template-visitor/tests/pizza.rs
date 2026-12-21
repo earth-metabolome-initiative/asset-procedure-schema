@@ -4,7 +4,7 @@
 use core::convert::Infallible;
 
 use aps_assets::procedure_assets;
-use aps_resources::{
+use aps_procedure_templates::{
     ProcedureTemplateKey, disposal_procedures, procedure_template_slots, procedures,
 };
 use aps_test_utils::{Pizza, Replica, Tenant};

@@ -4,10 +4,10 @@
 use aps::{
     AssetColumns, ProcedureColumns, TypedRows,
     aps_assets::AssetKey,
-    aps_resources::{
-        AssetModelKey, ProcedureKey, ProcedureTemplateKey, ProcedureTemplateSlotKey,
-        ProcedureTemplateStepKey,
+    aps_procedure_templates::{
+        ProcedureKey, ProcedureTemplateKey, ProcedureTemplateSlotKey, ProcedureTemplateStepKey,
     },
+    aps_resources::AssetModelKey,
     asset_models, containers, procedures, resources, storage_procedures,
 };
 use aps_test_utils::{Replica, Tenant};
@@ -88,14 +88,15 @@ fn template(
             VALUES ({id}, {organization}, {project}, '{table}', '{name}');
         INSERT INTO procedure_template_slots
             (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id,
-            procedure_template_id, name, asset_model_namespace_id, asset_model_id, role_id, minimum_count,
-            maximum_count)
-            VALUES ({fridge_slot}, {organization}, {id}, 'fridge', {fridge}, 'input', 1, 1);
+            procedure_template_id, name, asset_model_namespace_id, asset_model_id, asset_model_organization_namespace_id,
+            asset_model_organization_id, role_id, minimum_count, maximum_count)
+            VALUES ({fridge_slot}, {organization}, {id}, 'fridge', {fridge}, {organization}, 'input', 1, 1);
         INSERT INTO procedure_template_slots
             (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id,
-            procedure_template_id, name, asset_model_namespace_id, asset_model_id, role_id, minimum_count,
-            maximum_count, placed_into_slot_namespace_id, placed_into_slot_id)
-            VALUES ({vial_slot}, {organization}, {id}, 'vial', {vial}, 'input', 1, 1, {fridge_slot});"
+            procedure_template_id, name, asset_model_namespace_id, asset_model_id, asset_model_organization_namespace_id,
+            asset_model_organization_id, role_id, minimum_count, maximum_count, placed_into_slot_namespace_id,
+            placed_into_slot_id)
+            VALUES ({vial_slot}, {organization}, {id}, 'vial', {vial}, {organization}, 'input', 1, 1, {fridge_slot});"
     ))
 }
 
@@ -146,10 +147,12 @@ fn storage() -> (Replica, Tenant, Storage) {
                 "INSERT INTO storage_procedure_templates
                     (namespace_id, id, organization_namespace_id, organization_id, stored_into_slot_namespace_id,
                     stored_into_slot_id, stored_into_model_namespace_id, stored_into_model_id,
+                    stored_into_model_organization_namespace_id, stored_into_model_organization_id,
                     stored_asset_slot_namespace_id, stored_asset_slot_id, stored_asset_model_namespace_id,
-                    stored_asset_model_id, temperature_k)
-                    VALUES ({template_id}, {organization}, {fridge_slot}, {fridge_id}, {vial_slot}, {vial_id},
-                    277.15);"
+                    stored_asset_model_id, stored_asset_model_organization_namespace_id,
+                    stored_asset_model_organization_id, temperature_k)
+                    VALUES ({template_id}, {organization}, {fridge_slot}, {fridge_id}, {organization}, {vial_slot},
+                    {vial_id}, {organization}, 277.15);"
             ))?;
             Ok((fridge, vial))
         })
@@ -168,8 +171,9 @@ fn storage() -> (Replica, Tenant, Storage) {
             let mut statements = format!(
                 "INSERT INTO procedure_template_steps
                     (namespace_id, id, organization_namespace_id, organization_id, parent_template_namespace_id,
-                    parent_template_id, child_template_namespace_id, child_template_id, name, position)
-                    VALUES ({step}, {organization}, {root}, {child}, 'store', 0);"
+                    parent_template_id, child_template_namespace_id, child_template_id,
+                    child_template_organization_namespace_id, child_template_organization_id, name, position)
+                    VALUES ({step}, {organization}, {root}, {child}, {organization}, 'store', 0);"
             );
             for (child_slot, parent_slot, model) in
                 [(fridge_slot, root_fridge, fridge), (vial_slot, root_vial, vial)]
@@ -183,11 +187,13 @@ fn storage() -> (Replica, Tenant, Storage) {
                     "INSERT INTO procedure_template_slot_bindings
                         (step_namespace_id, step_id, child_slot_namespace_id, child_slot_id,
                         parent_template_namespace_id, parent_template_id, child_template_namespace_id,
-                        child_template_id, parent_slot_namespace_id, parent_slot_id, child_asset_model_namespace_id,
-                        child_asset_model_id, parent_asset_model_namespace_id, parent_asset_model_id, child_role_id,
-                        parent_role_id, organization_namespace_id, organization_id)
-                        VALUES ({step}, {child_slot}, {root}, {child}, {parent_slot}, {model}, {model}, 'input',
-                        'input', {organization});"
+                        child_template_id, child_template_organization_namespace_id, child_template_organization_id,
+                        parent_slot_namespace_id, parent_slot_id, child_asset_model_namespace_id, child_asset_model_id,
+                        parent_asset_model_namespace_id, parent_asset_model_id,
+                        parent_asset_model_organization_namespace_id, parent_asset_model_organization_id,
+                        child_role_id, parent_role_id, organization_namespace_id, organization_id)
+                        VALUES ({step}, {child_slot}, {root}, {child}, {organization}, {parent_slot}, {model},
+                        {model}, {organization}, 'input', 'input', {organization});"
                 ));
             }
             conn.batch_execute(&statements)
@@ -220,6 +226,7 @@ fn in_progress(
         project: tenant.project(),
         created_by_id: tenant.user(),
         procedure_template: template,
+        procedure_template_organization: tenant.organization(),
         status_id: "in_progress".to_owned(),
         parent_procedure: None,
         parent_template: None,
@@ -313,8 +320,9 @@ fn bind_models(
                 (namespace_id, id, organization_namespace_id, organization_id, procedure_namespace_id, procedure_id,
                 procedure_template_namespace_id, procedure_template_id, slot_namespace_id, slot_id,
                 slot_asset_model_namespace_id, slot_asset_model_id, slot_role_id, asset_model_namespace_id,
-                asset_model_id)
-                VALUES ({id}, {organization}, {procedure}, {template}, {slot}, {model}, 'input', {model});"
+                asset_model_id, asset_model_organization_namespace_id, asset_model_organization_id)
+                VALUES ({id}, {organization}, {procedure}, {template}, {slot}, {model}, 'input', {model},
+                {organization});"
         ))?;
     }
     Ok(())
@@ -508,6 +516,7 @@ fn asset(tenant: &Tenant, model: AssetModelKey, name: &str) -> AssetColumns {
         project: tenant.project(),
         created_by_id: tenant.user(),
         model,
+        model_organization: tenant.organization(),
         name: name.to_owned(),
         description: None,
     }

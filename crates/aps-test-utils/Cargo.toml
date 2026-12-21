@@ -4,12 +4,12 @@ version = "0.1.0"
 edition.workspace = true
 
 [dependencies]
-pg2sqlite = { git = "https://github.com/connetto-rs/pg2sqlite", rev = "8a3fc42bbc4ac2685db086b12ae929aadf4b4eec", default-features = false, features = [
+pg2sqlite = { git = "https://github.com/connetto-rs/pg2sqlite", branch = "main", default-features = false, features = [
   "std",
   "diesel",
   "sqlitegis",
 ] }
-connetto-schema-lint = { git = "https://github.com/connetto-rs/connetto-schema", rev = "109573b446876463bf9cbb1b7564242b81a3238f" }
+connetto-schema-lint = { git = "https://github.com/connetto-rs/connetto-schema", rev = "9963244afd2c6d80085904dcf1480d4c2a4f2210" }
 sqlitegis = { workspace = true, features = ["diesel-sqlite", "bundled-sqlite"] }
 serde.workspace = true
 serde_json.workspace = true
@@ -20,6 +20,7 @@ diesel = { workspace = true, features = [
   "returning_clauses_for_sqlite_3_35",
 ] }
 aps-organizations.workspace = true
+aps-procedure_templates.workspace = true
 aps-resources.workspace = true
 aps-public-table_kind.workspace = true
 aps-authz-membership_state.workspace = true

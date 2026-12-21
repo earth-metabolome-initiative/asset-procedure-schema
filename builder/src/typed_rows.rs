@@ -276,6 +276,91 @@ fn procedure_setters(table_name: &str) -> TokenStream {
     }
 }
 
+/// The field of an organization key that `column` of `level` holds, when a
+/// key of `level` into the table named `root`, or a table extending it,
+/// pairs `column` with the referenced `organization_namespace_id` or
+/// `organization_id` beside a host column `names_row` accepts.
+fn owner_field(
+    level: &CreateTable,
+    column: &<ParserDB as DatabaseLike>::Column,
+    root: &str,
+    database: &ParserDB,
+    names_row: impl Fn(&<ParserDB as DatabaseLike>::Column) -> Result<bool, synql::Error>,
+) -> Result<Option<TokenStream>, synql::Error> {
+    let root = shape::named(database, root)?;
+    for key in column.foreign_keys(database)? {
+        if key.host_table(database) != level {
+            continue;
+        }
+        let referenced_table = key.referenced_table(database)?;
+        if referenced_table != root && !referenced_table.is_descendant_of(database, root)? {
+            continue;
+        }
+        let Some(referenced) = key.referenced_column_for_host_column(database, column)? else {
+            continue;
+        };
+        if !matches!(referenced.column_name(), "organization_namespace_id" | "organization_id") {
+            continue;
+        }
+        for host in key.host_columns(database)? {
+            if names_row(host)? {
+                return Ok(Some(key_field(referenced.column_name())));
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// The field of `AssetColumns::model_organization` that `column` of `level`
+/// holds, the organization owning the model of the asset.
+fn model_organization_field(
+    level: &CreateTable,
+    column: &<ParserDB as DatabaseLike>::Column,
+    database: &ParserDB,
+) -> Result<Option<TokenStream>, synql::Error> {
+    owner_field(level, column, ASSET_MODELS_TABLE_NAME, database, |host| {
+        Ok((level.table_name() == ASSETS_TABLE_NAME
+            && matches!(host.column_name(), "model_namespace_id" | "model_id"))
+            || asset_model_field(level, host, database)?.is_some())
+    })
+}
+
+/// The field of `ProcedureColumns::procedure_template_organization` that
+/// `column` of `table` holds, the organization owning the procedure's
+/// template.
+fn template_organization_field(
+    table: &CreateTable,
+    column: &<ParserDB as DatabaseLike>::Column,
+    database: &ParserDB,
+) -> Result<Option<TokenStream>, synql::Error> {
+    owner_field(table, column, PROCEDURE_TEMPLATES_TABLE_NAME, database, |host| {
+        Ok(matches!(
+            copied_procedure_column(table, host, database)?,
+            Some("procedure_template_namespace_id" | "procedure_template_id")
+        ))
+    })
+}
+
+/// The column of `procedures` that `column` of `table` copies through a key
+/// of `table` into `procedures`.
+fn copied_procedure_column<'db>(
+    table: &CreateTable,
+    column: &'db <ParserDB as DatabaseLike>::Column,
+    database: &'db ParserDB,
+) -> Result<Option<&'db str>, synql::Error> {
+    for key in column.foreign_keys(database)? {
+        if key.host_table(database) != table
+            || key.referenced_table(database)?.table_name() != PROCEDURES_TABLE_NAME
+        {
+            continue;
+        }
+        if let Some(referenced) = key.referenced_column_for_host_column(database, column)? {
+            return Ok(Some(referenced.column_name()));
+        }
+    }
+    Ok(None)
+}
+
 /// The field of `AssetColumns::model` that `column` of `level` holds, when a
 /// key into `assets` pairs it with `assets.model_namespace_id` or
 /// `assets.model_id`.
@@ -352,9 +437,12 @@ fn asset_table<'db>(
                     quote! { .try_set_column::<#path>(columns.description.clone())? }
                 }
                 _ => {
-                    match asset_model_field(level, column, database)? {
-                        Some(field) => quote! { .set_column::<#path>(columns.model.#field) },
-                        None => continue,
+                    if let Some(field) = asset_model_field(level, column, database)? {
+                        quote! { .set_column::<#path>(columns.model.#field) }
+                    } else if let Some(field) = model_organization_field(level, column, database)? {
+                        quote! { .set_column::<#path>(columns.model_organization.#field) }
+                    } else {
+                        continue;
                     }
                 }
             };
@@ -368,6 +456,7 @@ fn asset_table<'db>(
             .unwrap_or_else(|| panic!("`{table_name}` has no column `{name}`"));
         if matches!(name.as_str(), "organization_namespace_id" | "organization_id")
             || asset_model_field(table, column, database)?.is_some()
+            || model_organization_field(table, column, database)?.is_some()
         {
             continue;
         }
@@ -376,7 +465,8 @@ fn asset_table<'db>(
     Ok(AssetTable { table, setters, values })
 }
 
-/// Sets `same_as` copies and leaves `status_id` to the server.
+/// Sets `same_as` copies and the organization owning the template, and
+/// leaves `status_id` to the server.
 fn procedure_copy_setters(
     table: &CreateTable,
     database: &ParserDB,
@@ -384,17 +474,9 @@ fn procedure_copy_setters(
     let table_module = module(table);
     let mut setters = Vec::new();
     for column in table.columns(database)? {
-        for key in column.foreign_keys(database)? {
-            if key.host_table(database) != table
-                || key.referenced_table(database)?.table_name() != PROCEDURES_TABLE_NAME
-            {
-                continue;
-            }
-            let Some(referenced) = key.referenced_column_for_host_column(database, column)? else {
-                continue;
-            };
-            let field = key_field(referenced.column_name());
-            let value = match referenced.column_name() {
+        let value = if let Some(referenced) = copied_procedure_column(table, column, database)? {
+            let field = key_field(referenced);
+            match referenced {
                 "namespace_id" | "id" | "status_id" => continue,
                 "organization_namespace_id" | "organization_id" => {
                     quote! { columns.organization.#field }
@@ -408,11 +490,14 @@ fn procedure_copy_setters(
                         table.table_name()
                     )
                 }
-            };
-            let ident = column.column_snake_ident();
-            setters.push(quote! { .set_column::<#table_module::#ident>(#value) });
-            break;
-        }
+            }
+        } else if let Some(field) = template_organization_field(table, column, database)? {
+            quote! { columns.procedure_template_organization.#field }
+        } else {
+            continue;
+        };
+        let ident = column.column_snake_ident();
+        setters.push(quote! { .set_column::<#table_module::#ident>(#value) });
     }
     Ok(setters)
 }
@@ -702,6 +787,8 @@ pub fn typed_rows(
             pub created_by_id: ::rosetta_uuid::Uuid,
             /// Template the procedure executes.
             pub procedure_template: #procedure_template,
+            /// Organization owning the template.
+            pub procedure_template_organization: #organization,
             /// Status of the procedure.
             pub status_id: String,
             /// Procedure running the step this procedure executes.
@@ -739,6 +826,8 @@ pub fn typed_rows(
             pub created_by_id: ::rosetta_uuid::Uuid,
             /// Model the asset instantiates.
             pub model: #asset_model,
+            /// Organization owning the model.
+            pub model_organization: #organization,
             /// Name of the asset, unique in its project.
             pub name: String,
             /// Description of the asset.
@@ -894,8 +983,10 @@ mod tests {
     fn procedure_copy_setters_copy_pairs_and_omit_server_written_status() {
         let database = ParserDB::parse(
             &GenericDialect {},
-            "CREATE TABLE procedures (namespace_id INT, id INT, organization_namespace_id INT, organization_id INT, procedure_template_namespace_id INT, procedure_template_id INT, status_id TEXT, PRIMARY KEY (namespace_id, id), UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id));
-             CREATE TABLE typed (namespace_id INT, id INT, organization_namespace_id INT, organization_id INT, template_namespace_id INT, template_id INT, status_id TEXT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedures (namespace_id, id), FOREIGN KEY (namespace_id, id, template_namespace_id, template_id, status_id, organization_namespace_id, organization_id) REFERENCES procedures (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id));",
+            "CREATE TABLE procedure_templates (namespace_id INT, id INT, organization_namespace_id INT, organization_id INT, PRIMARY KEY (namespace_id, id), UNIQUE (namespace_id, id, organization_namespace_id, organization_id));
+             CREATE TABLE typed_templates (namespace_id INT, id INT, organization_namespace_id INT, organization_id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates (namespace_id, id), UNIQUE (namespace_id, id, organization_namespace_id, organization_id));
+             CREATE TABLE procedures (namespace_id INT, id INT, organization_namespace_id INT, organization_id INT, procedure_template_namespace_id INT, procedure_template_id INT, status_id TEXT, PRIMARY KEY (namespace_id, id), UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id));
+             CREATE TABLE typed (namespace_id INT, id INT, organization_namespace_id INT, organization_id INT, template_namespace_id INT, template_id INT, template_organization_namespace_id INT, template_organization_id INT, status_id TEXT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedures (namespace_id, id), FOREIGN KEY (namespace_id, id, template_namespace_id, template_id, status_id, organization_namespace_id, organization_id) REFERENCES procedures (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id), FOREIGN KEY (template_namespace_id, template_id, template_organization_namespace_id, template_organization_id) REFERENCES typed_templates (namespace_id, id, organization_namespace_id, organization_id));",
         ).unwrap();
         let table = database
             .table_by_target(TargetName::new("typed", false), IdentifierCase::AsWritten)
@@ -908,6 +999,8 @@ mod tests {
             quote! { .set_column::<crate::typed::template_namespace_id>(columns.procedure_template.namespace_id) },
             quote! { .set_column::<crate::typed::template_id>(columns.procedure_template.id) },
             quote! { .set_column::<crate::typed::organization_namespace_id>(columns.organization.namespace_id) },
+            quote! { .set_column::<crate::typed::template_organization_namespace_id>(columns.procedure_template_organization.namespace_id) },
+            quote! { .set_column::<crate::typed::template_organization_id>(columns.procedure_template_organization.id) },
         ] {
             assert!(setters.contains(&setter.to_string()), "missing {setter}");
         }
@@ -918,15 +1011,30 @@ mod tests {
         let database = ParserDB::parse(
             &GenericDialect {},
             "CREATE TABLE resources (namespace_id INT, id INT, organization_namespace_id INT, organization_id INT, parent_namespace_id INT, parent_id INT, parent_kind TEXT, created_by_id INT, PRIMARY KEY (namespace_id, id));
-             CREATE TABLE asset_models (namespace_id INT, id INT, PRIMARY KEY (namespace_id, id));
-             CREATE TABLE assets (namespace_id INT, id INT, organization_namespace_id INT, organization_id INT, project_namespace_id INT, project_id INT, model_namespace_id INT, model_id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES resources (namespace_id, id), FOREIGN KEY (model_namespace_id, model_id) REFERENCES asset_models (namespace_id, id), UNIQUE (namespace_id, id, model_namespace_id, model_id));
-             CREATE TABLE containers (namespace_id INT, id INT, container_model_namespace_id INT, container_model_id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES assets (namespace_id, id), FOREIGN KEY (namespace_id, id, container_model_namespace_id, container_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id));",
+             CREATE TABLE asset_models (namespace_id INT, id INT, organization_namespace_id INT, organization_id INT, PRIMARY KEY (namespace_id, id), UNIQUE (namespace_id, id, organization_namespace_id, organization_id));
+             CREATE TABLE assets (namespace_id INT, id INT, organization_namespace_id INT, organization_id INT, project_namespace_id INT, project_id INT, model_namespace_id INT, model_id INT, model_organization_namespace_id INT, model_organization_id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES resources (namespace_id, id), FOREIGN KEY (model_namespace_id, model_id, model_organization_namespace_id, model_organization_id) REFERENCES asset_models (namespace_id, id, organization_namespace_id, organization_id), UNIQUE (namespace_id, id, model_namespace_id, model_id));
+             CREATE TABLE container_models (namespace_id INT, id INT, organization_namespace_id INT, organization_id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES asset_models (namespace_id, id), UNIQUE (namespace_id, id, organization_namespace_id, organization_id));
+             CREATE TABLE source_models (namespace_id INT, id INT, organization_namespace_id INT, organization_id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES asset_models (namespace_id, id), UNIQUE (namespace_id, id, organization_namespace_id, organization_id));
+             CREATE TABLE containers (namespace_id INT, id INT, container_model_namespace_id INT, container_model_id INT, container_model_organization_namespace_id INT, container_model_organization_id INT, source_model_namespace_id INT, source_model_id INT, source_model_organization_namespace_id INT, source_model_organization_id INT, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES assets (namespace_id, id), FOREIGN KEY (namespace_id, id, container_model_namespace_id, container_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id), FOREIGN KEY (container_model_namespace_id, container_model_id, container_model_organization_namespace_id, container_model_organization_id) REFERENCES container_models (namespace_id, id, organization_namespace_id, organization_id), FOREIGN KEY (source_model_namespace_id, source_model_id, source_model_organization_namespace_id, source_model_organization_id) REFERENCES source_models (namespace_id, id, organization_namespace_id, organization_id));",
         ).unwrap();
         let table = database
             .table_by_target(TargetName::new("containers", false), IdentifierCase::AsWritten)
             .unwrap()
             .unwrap();
-        let setters = asset_table(table, &[], &database).unwrap().setters;
+        let required = [
+            "container_model_organization_namespace_id",
+            "container_model_organization_id",
+            "source_model_organization_namespace_id",
+            "source_model_organization_id",
+        ]
+        .map(|name| (name.to_owned(), SqlType::Uuid));
+        let asset = asset_table(table, &required, &database).unwrap();
+        let values = asset.values.iter().map(|column| column.name.as_str()).collect::<Vec<_>>();
+        assert_eq!(
+            values,
+            ["source_model_organization_namespace_id", "source_model_organization_id"]
+        );
+        let setters = asset.setters;
         let setters = quote! { #(#setters)* }.to_string();
         for setter in [
             quote! { .set_column::<crate::resources::namespace_id>(columns.key.namespace_id) },
@@ -934,11 +1042,16 @@ mod tests {
             quote! { .set_column::<crate::resources::parent_id>(Some(columns.project.id)) },
             quote! { .set_column::<crate::resources::created_by_id>(Some(columns.created_by_id)) },
             quote! { .set_column::<crate::assets::model_namespace_id>(columns.model.namespace_id) },
+            quote! { .set_column::<crate::assets::model_organization_namespace_id>(columns.model_organization.namespace_id) },
+            quote! { .set_column::<crate::assets::model_organization_id>(columns.model_organization.id) },
             quote! { .set_column::<crate::containers::container_model_namespace_id>(columns.model.namespace_id) },
             quote! { .set_column::<crate::containers::container_model_id>(columns.model.id) },
+            quote! { .set_column::<crate::containers::container_model_organization_namespace_id>(columns.model_organization.namespace_id) },
+            quote! { .set_column::<crate::containers::container_model_organization_id>(columns.model_organization.id) },
         ] {
             assert!(setters.contains(&setter.to_string()), "missing {setter}");
         }
         assert!(!setters.contains("parent_kind"));
+        assert!(!setters.contains("source_model_organization"));
     }
 }

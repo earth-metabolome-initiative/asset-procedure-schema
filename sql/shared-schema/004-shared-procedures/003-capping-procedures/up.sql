@@ -28,7 +28,11 @@ CREATE TABLE container_sealing_procedure_templates (
     sealable_container_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `sealable_container` slot.
     sealable_container_model_id UUID NOT NULL,
-    FOREIGN KEY (sealable_container_model_namespace_id, sealable_container_model_id) REFERENCES volumetric_container_models (namespace_id, id),
+    -- Namespace of `sealable_container_model_organization_id`.
+    sealable_container_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `sealable_container_model_id`.
+    sealable_container_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (sealable_container_model_namespace_id, sealable_container_model_id, sealable_container_model_organization_namespace_id, sealable_container_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `sealable_container` slot.
     sealable_container_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
     -- Namespace of `sealed_with_slot_id`.
@@ -39,7 +43,11 @@ CREATE TABLE container_sealing_procedure_templates (
     sealed_with_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `sealed_with` slot.
     sealed_with_model_id UUID NOT NULL,
-    FOREIGN KEY (sealed_with_model_namespace_id, sealed_with_model_id) REFERENCES container_sealer_models (namespace_id, id),
+    -- Namespace of `sealed_with_model_organization_id`.
+    sealed_with_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `sealed_with_model_id`.
+    sealed_with_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (sealed_with_model_namespace_id, sealed_with_model_id, sealed_with_model_organization_namespace_id, sealed_with_model_organization_id) REFERENCES container_sealer_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `sealed_with` slot.
     sealed_with_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
     FOREIGN KEY (sealable_container_slot_namespace_id, sealable_container_slot_id, namespace_id, id, sealable_container_model_namespace_id, sealable_container_model_id, sealable_container_slot_role_id, organization_namespace_id, organization_id)
@@ -52,9 +60,10 @@ CREATE TABLE container_sealing_procedure_templates (
     sealable_container_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `sealed_with_model_id`.
     sealed_with_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (sealable_container_model_namespace_id, sealable_container_model_id, sealable_container_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (sealed_with_model_namespace_id, sealed_with_model_id, sealed_with_model_archived) REFERENCES container_sealer_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
+    FOREIGN KEY (sealable_container_model_namespace_id, sealable_container_model_id, sealable_container_model_archived, sealable_container_model_organization_namespace_id, sealable_container_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (sealed_with_model_namespace_id, sealed_with_model_id, sealed_with_model_archived, sealed_with_model_organization_namespace_id, sealed_with_model_organization_id) REFERENCES container_sealer_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON container_sealing_procedure_templates (sealable_container_model_namespace_id, sealable_container_model_id);
@@ -106,14 +115,18 @@ CREATE CONSTRAINT TRIGGER container_sealing_procedure_templates_row AFTER INSERT
 CREATE CONSTRAINT TRIGGER container_sealing_procedure_templates_kept AFTER DELETE ON container_sealing_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_container_sealing_procedure_templates_row();
 
-REVOKE ALL ON container_sealing_procedure_templates FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON container_sealing_procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT, INSERT ON container_sealing_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE container_sealing_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE container_sealing_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY container_sealing_procedure_templates_select ON container_sealing_procedure_templates FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY container_sealing_procedure_templates_insert ON container_sealing_procedure_templates FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (sealable_container_model_namespace_id, sealable_container_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (sealed_with_model_namespace_id, sealed_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))) AND ((sealable_container_model_organization_namespace_id, sealable_container_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (sealable_container_model_namespace_id, sealable_container_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))) AND ((sealed_with_model_organization_namespace_id, sealed_with_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (sealed_with_model_namespace_id, sealed_with_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY container_sealing_procedure_templates_archived_insert ON container_sealing_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT sealable_container_model_archived AND NOT sealed_with_model_archived);
 CREATE POLICY container_sealing_procedure_templates_blocked_select ON container_sealing_procedure_templates AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -137,7 +150,11 @@ CREATE TABLE container_sealing_procedures (
     container_sealing_procedure_template_namespace_id UUID NOT NULL,
     -- Typed template executed by this procedure.
     container_sealing_procedure_template_id UUID NOT NULL,
-    FOREIGN KEY (container_sealing_procedure_template_namespace_id, container_sealing_procedure_template_id) REFERENCES container_sealing_procedure_templates (namespace_id, id),
+    -- Namespace of `container_sealing_procedure_template_organization_id`.
+    container_sealing_procedure_template_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `container_sealing_procedure_template_id`.
+    container_sealing_procedure_template_organization_id UUID NOT NULL,
+    FOREIGN KEY (container_sealing_procedure_template_namespace_id, container_sealing_procedure_template_id, container_sealing_procedure_template_organization_namespace_id, container_sealing_procedure_template_organization_id) REFERENCES container_sealing_procedure_templates (namespace_id, id, organization_namespace_id, organization_id),
     -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
     FOREIGN KEY (namespace_id, id, container_sealing_procedure_template_namespace_id, container_sealing_procedure_template_id, status_id, organization_namespace_id, organization_id)
@@ -147,7 +164,7 @@ CREATE TABLE container_sealing_procedures (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `container_sealing_procedure_template_id`.
     container_sealing_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (container_sealing_procedure_template_namespace_id, container_sealing_procedure_template_id, container_sealing_procedure_template_archived) REFERENCES container_sealing_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (container_sealing_procedure_template_namespace_id, container_sealing_procedure_template_id, container_sealing_procedure_template_archived, container_sealing_procedure_template_organization_namespace_id, container_sealing_procedure_template_organization_id) REFERENCES container_sealing_procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON container_sealing_procedures (container_sealing_procedure_template_namespace_id, container_sealing_procedure_template_id);
@@ -177,7 +194,7 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON container_sealing_procedures FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON container_sealing_procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT UPDATE (status_id) ON container_sealing_procedures TO aps_writer;
 ALTER FUNCTION copy_container_sealing_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_container_sealing_procedures_status() FROM PUBLIC;
@@ -230,13 +247,16 @@ REVOKE EXECUTE ON FUNCTION initialize_container_sealing_procedures_status() FROM
 CREATE TRIGGER container_sealing_procedures_status_initialize BEFORE INSERT ON container_sealing_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_container_sealing_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, container_sealing_procedure_template_namespace_id, container_sealing_procedure_template_id, archived, container_sealing_procedure_template_archived) ON container_sealing_procedures TO authenticated, bot_installation, delegated;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, container_sealing_procedure_template_namespace_id, container_sealing_procedure_template_id, container_sealing_procedure_template_organization_namespace_id, container_sealing_procedure_template_organization_id, archived, container_sealing_procedure_template_archived) ON container_sealing_procedures TO authenticated, bot_installation, delegated;
 ALTER TABLE container_sealing_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE container_sealing_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY container_sealing_procedures_select ON container_sealing_procedures FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY container_sealing_procedures_insert ON container_sealing_procedures FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (container_sealing_procedure_template_namespace_id, container_sealing_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))) AND ((container_sealing_procedure_template_organization_namespace_id, container_sealing_procedure_template_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (container_sealing_procedure_template_namespace_id, container_sealing_procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY container_sealing_procedures_archived_insert ON container_sealing_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT container_sealing_procedure_template_archived);
 CREATE POLICY container_sealing_procedures_blocked_select ON container_sealing_procedures AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated

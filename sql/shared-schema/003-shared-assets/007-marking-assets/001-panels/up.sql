@@ -24,7 +24,8 @@ CREATE TABLE panel_models (
     organization_id UUID NOT NULL,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 INSERT INTO table_names (id) VALUES ('panel_models');
@@ -53,7 +54,7 @@ END;
 $$;
 ALTER FUNCTION require_panel_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_panel_models_row() FROM PUBLIC;
-REVOKE ALL ON panel_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON panel_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON panel_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER panel_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'panel_models')
@@ -73,13 +74,17 @@ CREATE TABLE panels (
     organization_id UUID NOT NULL,
     panel_model_namespace_id UUID NOT NULL,
     panel_model_id UUID NOT NULL,
-    FOREIGN KEY (panel_model_namespace_id, panel_model_id) REFERENCES panel_models (namespace_id, id),
+    -- Namespace of `panel_model_organization_id`.
+    panel_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `panel_model_id`.
+    panel_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (panel_model_namespace_id, panel_model_id, panel_model_organization_namespace_id, panel_model_organization_id) REFERENCES panel_models (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, panel_model_namespace_id, panel_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `panel_model_id`.
     panel_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (panel_model_namespace_id, panel_model_id, panel_model_archived) REFERENCES panel_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (panel_model_namespace_id, panel_model_id, panel_model_archived, panel_model_organization_namespace_id, panel_model_organization_id) REFERENCES panel_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 COMMENT ON COLUMN panels.organization_namespace_id IS 'Namespace of `organization_id`.';
@@ -115,7 +120,7 @@ END;
 $$;
 ALTER FUNCTION require_panels_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_panels_row() FROM PUBLIC;
-REVOKE ALL ON panels FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON panels FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON panels TO aps_writer;
 CREATE CONSTRAINT TRIGGER panels_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'panels')
@@ -127,10 +132,12 @@ GRANT SELECT, INSERT ON panel_models TO authenticated, bot_installation, delegat
 ALTER TABLE panel_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE panel_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY panel_models_select ON panel_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY panel_models_insert ON panel_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY panel_models_archived_insert ON panel_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY panel_models_blocked_select ON panel_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -142,11 +149,14 @@ GRANT SELECT, INSERT ON panels TO authenticated, bot_installation, delegated;
 ALTER TABLE panels ENABLE ROW LEVEL SECURITY;
 ALTER TABLE panels FORCE ROW LEVEL SECURITY;
 CREATE POLICY panels_select ON panels FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY panels_insert ON panels FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (panel_model_namespace_id, panel_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((panel_model_organization_namespace_id, panel_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (panel_model_namespace_id, panel_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY panels_archived_insert ON panels AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT panel_model_archived);
 CREATE POLICY panels_blocked_select ON panels AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated

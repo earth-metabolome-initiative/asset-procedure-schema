@@ -1,6 +1,9 @@
 //! The slots and steps a procedure template declares.
 
-use aps_resources::{asset_models, *};
+use aps_procedure_templates::*;
+use aps_resources::{
+    GetAssetModelOrganizationId, GetAssetModelOrganizationNamespaceId, asset_models,
+};
 use diesel::{
     Connection, QueryDsl, RunQueryDsl,
     dsl::{Eq, Find, Update},
@@ -39,7 +42,7 @@ pub trait ProcedureTemplateNode: GetModel<procedure_templates::table> {
     /// # Example
     ///
     /// ```rust
-    /// use aps_resources::*;
+    /// use aps_procedure_templates::*;
     /// use aps_test_utils::{Replica, Tenant};
     /// use aps_traits::{ProcedureTemplateNode, SlotRole};
     ///
@@ -79,8 +82,13 @@ pub trait ProcedureTemplateNode: GetModel<procedure_templates::table> {
             .organization_id(*template.organization_id())
             .procedure_template_namespace_id(template_key.namespace_id)
             .procedure_template_id(template_key.id);
+        let model = asset_model.get_model_ref();
+        let model_key = model.key();
         let builder = validated(builder.try_name(name))?
-            .asset_model_key(asset_model.get_model_ref().key())
+            .asset_model_namespace_id(model_key.namespace_id)
+            .asset_model_id(model_key.id)
+            .asset_model_organization_namespace_id(*model.organization_namespace_id())
+            .asset_model_organization_id(*model.organization_id())
             .role_id(role.id());
         let builder =
             validated(builder.try_minimum_count(minimum_count))?.maximum_count(maximum_count);
@@ -99,7 +107,7 @@ pub trait ProcedureTemplateNode: GetModel<procedure_templates::table> {
     /// # Example
     ///
     /// ```rust
-    /// use aps_resources::*;
+    /// use aps_procedure_templates::*;
     /// use aps_test_utils::{Replica, Tenant};
     /// use aps_traits::{ProcedureTemplateNode, SlotRole};
     ///
@@ -133,13 +141,18 @@ pub trait ProcedureTemplateNode: GetModel<procedure_templates::table> {
     {
         let template = self.get_model_ref();
         let template_key = template.key();
+        let child_template = child.get_model_ref();
+        let child_key = child_template.key();
         let builder = procedure_template_steps::table::builder()
             .key(ProcedureTemplateStepKey { namespace_id: namespace, id: Uuid::new_v4() })
             .organization_namespace_id(*template.organization_namespace_id())
             .organization_id(*template.organization_id())
             .parent_template_namespace_id(template_key.namespace_id)
             .parent_template_id(template_key.id)
-            .child_template_key(child.get_model_ref().key());
+            .child_template_namespace_id(child_key.namespace_id)
+            .child_template_id(child_key.id)
+            .child_template_organization_namespace_id(*child_template.organization_namespace_id())
+            .child_template_organization_id(*child_template.organization_id());
         let builder = validated(builder.try_name(name))?;
         flatten(validated(builder.try_position(position))?.insert(conn))
     }

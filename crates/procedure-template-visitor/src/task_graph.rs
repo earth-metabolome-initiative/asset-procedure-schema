@@ -2,13 +2,21 @@
 
 use std::collections::BTreeMap;
 
-use aps_resources::{
-    ProcedureTemplateParameterKey, ProcedureTemplateSlotBinding, ProcedureTemplateSlotKey,
-    ProcedureTemplateStep, ProcedureTemplateStepEdge, ProcedureTemplateStepKey,
-    ProcedureTemplateStepParameter, procedure_template_slot_bindings,
+use aps_procedure_templates::{
+    ProcedureTemplateKey, ProcedureTemplateParameterKey, ProcedureTemplateSlotBinding,
+    ProcedureTemplateSlotKey, ProcedureTemplateStep, ProcedureTemplateStepEdge,
+    ProcedureTemplateStepKey, ProcedureTemplateStepParameter, procedure_template_slot_bindings,
     procedure_template_step_edges, procedure_template_step_parameters, procedure_template_steps,
 };
 use diesel_builders::GetColumnExt;
+
+/// The template `step` runs.
+pub(crate) fn child_template(step: &ProcedureTemplateStep) -> ProcedureTemplateKey {
+    ProcedureTemplateKey {
+        namespace_id: step.get_column::<procedure_template_steps::child_template_namespace_id>(),
+        id: step.get_column::<procedure_template_steps::child_template_id>(),
+    }
+}
 
 /// The slot of the template a step runs that `binding` fills.
 pub(crate) fn child_slot(binding: &ProcedureTemplateSlotBinding) -> ProcedureTemplateSlotKey {

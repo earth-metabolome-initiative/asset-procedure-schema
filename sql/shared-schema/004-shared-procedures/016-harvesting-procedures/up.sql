@@ -28,7 +28,11 @@ CREATE TABLE harvesting_procedure_templates (
     sample_source_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `sample_source` slot.
     sample_source_model_id UUID NOT NULL,
-    FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id) REFERENCES sample_source_models (namespace_id, id),
+    -- Namespace of `sample_source_model_organization_id`.
+    sample_source_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `sample_source_model_id`.
+    sample_source_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_organization_namespace_id, sample_source_model_organization_id) REFERENCES sample_source_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `sample_source` slot.
     sample_source_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
     -- Namespace of `sample_slot_id`.
@@ -39,19 +43,27 @@ CREATE TABLE harvesting_procedure_templates (
     sample_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `sample` slot.
     sample_model_id UUID NOT NULL,
+    -- Namespace of `sample_model_organization_id`.
+    sample_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `sample_model_id`.
+    sample_model_organization_id UUID NOT NULL,
     -- Namespace of `source_family_model_id`.
     source_family_model_namespace_id UUID NOT NULL,
     -- Source family required by the sample model.
     source_family_model_id UUID NOT NULL,
+    -- Namespace of `source_family_model_organization_id`.
+    source_family_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `source_family_model_id`.
+    source_family_model_organization_id UUID NOT NULL,
     -- Required role of the `sample` slot.
     sample_slot_role_id TEXT GENERATED ALWAYS AS ('produced') STORED NOT NULL,
     FOREIGN KEY (sample_source_slot_namespace_id, sample_source_slot_id, namespace_id, id, sample_source_model_namespace_id, sample_source_model_id, sample_source_slot_role_id, organization_namespace_id, organization_id)
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (sample_slot_namespace_id, sample_slot_id, namespace_id, id, sample_model_namespace_id, sample_model_id, sample_slot_role_id, organization_namespace_id, organization_id)
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (sample_model_namespace_id, sample_model_id, source_family_model_namespace_id, source_family_model_id) REFERENCES sample_models (namespace_id, id, sample_source_model_namespace_id, sample_source_model_id),
-    FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, source_family_model_namespace_id, source_family_model_id)
-        REFERENCES asset_model_ancestors (descendant_model_namespace_id, descendant_model_id, ancestor_model_namespace_id, ancestor_model_id),
+    FOREIGN KEY (sample_model_namespace_id, sample_model_id, source_family_model_namespace_id, source_family_model_id, sample_model_organization_namespace_id, sample_model_organization_id) REFERENCES sample_models (namespace_id, id, sample_source_model_namespace_id, sample_source_model_id, organization_namespace_id, organization_id),
+    FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, source_family_model_namespace_id, source_family_model_id, sample_source_model_organization_namespace_id, sample_source_model_organization_id)
+        REFERENCES asset_model_ancestors (descendant_model_namespace_id, descendant_model_id, ancestor_model_namespace_id, ancestor_model_id, organization_namespace_id, organization_id),
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `sample_source_model_id`.
@@ -60,10 +72,11 @@ CREATE TABLE harvesting_procedure_templates (
     sample_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `source_family_model_id`.
     source_family_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_archived) REFERENCES sample_source_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (sample_model_namespace_id, sample_model_id, sample_model_archived) REFERENCES sample_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (source_family_model_namespace_id, source_family_model_id, source_family_model_archived) REFERENCES sample_source_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
+    FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_archived, sample_source_model_organization_namespace_id, sample_source_model_organization_id) REFERENCES sample_source_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (sample_model_namespace_id, sample_model_id, sample_model_archived, sample_model_organization_namespace_id, sample_model_organization_id) REFERENCES sample_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (source_family_model_namespace_id, source_family_model_id, source_family_model_archived, source_family_model_organization_namespace_id, source_family_model_organization_id) REFERENCES sample_source_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON harvesting_procedure_templates (sample_model_namespace_id, sample_model_id, source_family_model_namespace_id, source_family_model_id);
@@ -112,14 +125,19 @@ CREATE CONSTRAINT TRIGGER harvesting_procedure_templates_row AFTER INSERT ON pro
 CREATE CONSTRAINT TRIGGER harvesting_procedure_templates_kept AFTER DELETE ON harvesting_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_harvesting_procedure_templates_row();
 
-REVOKE ALL ON harvesting_procedure_templates FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON harvesting_procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT, INSERT ON harvesting_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE harvesting_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE harvesting_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY harvesting_procedure_templates_select ON harvesting_procedure_templates FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY harvesting_procedure_templates_insert ON harvesting_procedure_templates FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (sample_source_model_namespace_id, sample_source_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (sample_model_namespace_id, sample_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (source_family_model_namespace_id, source_family_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))) AND ((sample_source_model_organization_namespace_id, sample_source_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (sample_source_model_namespace_id, sample_source_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))) AND ((sample_model_organization_namespace_id, sample_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (sample_model_namespace_id, sample_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))) AND ((source_family_model_organization_namespace_id, source_family_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (source_family_model_namespace_id, source_family_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY harvesting_procedure_templates_archived_insert ON harvesting_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT sample_source_model_archived AND NOT sample_model_archived AND NOT source_family_model_archived);
 CREATE POLICY harvesting_procedure_templates_blocked_select ON harvesting_procedure_templates AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -143,7 +161,11 @@ CREATE TABLE harvesting_procedures (
     harvesting_procedure_template_namespace_id UUID NOT NULL,
     -- Typed template executed by this procedure.
     harvesting_procedure_template_id UUID NOT NULL,
-    FOREIGN KEY (harvesting_procedure_template_namespace_id, harvesting_procedure_template_id) REFERENCES harvesting_procedure_templates (namespace_id, id),
+    -- Namespace of `harvesting_procedure_template_organization_id`.
+    harvesting_procedure_template_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `harvesting_procedure_template_id`.
+    harvesting_procedure_template_organization_id UUID NOT NULL,
+    FOREIGN KEY (harvesting_procedure_template_namespace_id, harvesting_procedure_template_id, harvesting_procedure_template_organization_namespace_id, harvesting_procedure_template_organization_id) REFERENCES harvesting_procedure_templates (namespace_id, id, organization_namespace_id, organization_id),
     -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
     FOREIGN KEY (namespace_id, id, harvesting_procedure_template_namespace_id, harvesting_procedure_template_id, status_id, organization_namespace_id, organization_id)
@@ -153,7 +175,7 @@ CREATE TABLE harvesting_procedures (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `harvesting_procedure_template_id`.
     harvesting_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (harvesting_procedure_template_namespace_id, harvesting_procedure_template_id, harvesting_procedure_template_archived) REFERENCES harvesting_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (harvesting_procedure_template_namespace_id, harvesting_procedure_template_id, harvesting_procedure_template_archived, harvesting_procedure_template_organization_namespace_id, harvesting_procedure_template_organization_id) REFERENCES harvesting_procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON harvesting_procedures (harvesting_procedure_template_namespace_id, harvesting_procedure_template_id);
@@ -181,7 +203,7 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON harvesting_procedures FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON harvesting_procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT UPDATE (status_id) ON harvesting_procedures TO aps_writer;
 ALTER FUNCTION copy_harvesting_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_harvesting_procedures_status() FROM PUBLIC;
@@ -234,13 +256,16 @@ REVOKE EXECUTE ON FUNCTION initialize_harvesting_procedures_status() FROM PUBLIC
 CREATE TRIGGER harvesting_procedures_status_initialize BEFORE INSERT ON harvesting_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_harvesting_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, harvesting_procedure_template_namespace_id, harvesting_procedure_template_id, archived, harvesting_procedure_template_archived) ON harvesting_procedures TO authenticated, bot_installation, delegated;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, harvesting_procedure_template_namespace_id, harvesting_procedure_template_id, harvesting_procedure_template_organization_namespace_id, harvesting_procedure_template_organization_id, archived, harvesting_procedure_template_archived) ON harvesting_procedures TO authenticated, bot_installation, delegated;
 ALTER TABLE harvesting_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE harvesting_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY harvesting_procedures_select ON harvesting_procedures FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY harvesting_procedures_insert ON harvesting_procedures FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (harvesting_procedure_template_namespace_id, harvesting_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))) AND ((harvesting_procedure_template_organization_namespace_id, harvesting_procedure_template_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (harvesting_procedure_template_namespace_id, harvesting_procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY harvesting_procedures_archived_insert ON harvesting_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT harvesting_procedure_template_archived);
 CREATE POLICY harvesting_procedures_blocked_select ON harvesting_procedures AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated

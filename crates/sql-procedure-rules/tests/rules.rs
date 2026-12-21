@@ -6,10 +6,11 @@ use sqlippy::prelude::*;
 use sqlparser::dialect::PostgreSqlDialect;
 
 const ROOTS: &str = "CREATE TABLE procedure_templates (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id)); CREATE TABLE procedures (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID, procedure_template_namespace_id UUID, procedure_template_id UUID, status_id TEXT, UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id), UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id));";
-const TEMPLATE: &str = "CREATE TABLE weighing_procedure_templates (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates(namespace_id, id), organization_namespace_id UUID, organization_id UUID, weighed_slot_namespace_id UUID, weighed_slot_id UUID, weighed_model_namespace_id UUID, weighed_model_id UUID, weighed_slot_role_id TEXT, FOREIGN KEY (weighed_slot_namespace_id, weighed_slot_id, namespace_id, id, weighed_model_namespace_id, weighed_model_id, weighed_slot_role_id, organization_namespace_id, organization_id) REFERENCES procedure_template_slots(namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id)); CREATE TRIGGER guard BEFORE INSERT OR UPDATE OR DELETE ON weighing_procedure_templates FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();";
+const TEMPLATE: &str = "CREATE TABLE weighing_procedure_templates (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates(namespace_id, id), organization_namespace_id UUID, organization_id UUID, UNIQUE (namespace_id, id, organization_namespace_id, organization_id), weighed_slot_namespace_id UUID, weighed_slot_id UUID, weighed_model_namespace_id UUID, weighed_model_id UUID, weighed_slot_role_id TEXT, FOREIGN KEY (weighed_slot_namespace_id, weighed_slot_id, namespace_id, id, weighed_model_namespace_id, weighed_model_id, weighed_slot_role_id, organization_namespace_id, organization_id) REFERENCES procedure_template_slots(namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id)); CREATE TRIGGER guard BEFORE INSERT OR UPDATE OR DELETE ON weighing_procedure_templates FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();";
 const SLOTS: &str = "CREATE TABLE procedure_template_slots (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID, procedure_template_namespace_id UUID, procedure_template_id UUID, asset_model_namespace_id UUID, asset_model_id UUID, role_id TEXT, UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id), UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id));";
-const PROCEDURE: &str = "CREATE TABLE weighing_procedures (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedures(namespace_id, id), organization_namespace_id UUID, organization_id UUID, weighing_procedure_template_namespace_id UUID, weighing_procedure_template_id UUID, FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id) REFERENCES weighing_procedure_templates(namespace_id, id), status_id TEXT, FOREIGN KEY (namespace_id, id, weighing_procedure_template_namespace_id, weighing_procedure_template_id, status_id, organization_namespace_id, organization_id) REFERENCES procedures(namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED); CREATE TRIGGER guard BEFORE INSERT OR UPDATE OR DELETE ON weighing_procedures FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();";
-const SUPPORT: &str = "CREATE ROLE app; CREATE ROLE unrelated; CREATE FUNCTION guard_procedure_template_subtype() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$; CREATE FUNCTION guard_procedure_subtype() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$; CREATE FUNCTION wrong_guard() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;";
+const TEMPLATE_KEY: &str = "FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id, weighing_procedure_template_organization_namespace_id, weighing_procedure_template_organization_id) REFERENCES weighing_procedure_templates(namespace_id, id, organization_namespace_id, organization_id)";
+const PROCEDURE: &str = "CREATE TABLE weighing_procedures (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedures(namespace_id, id), organization_namespace_id UUID, organization_id UUID, weighing_procedure_template_namespace_id UUID, weighing_procedure_template_id UUID, weighing_procedure_template_organization_namespace_id UUID, weighing_procedure_template_organization_id UUID, FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id, weighing_procedure_template_organization_namespace_id, weighing_procedure_template_organization_id) REFERENCES weighing_procedure_templates(namespace_id, id, organization_namespace_id, organization_id), status_id TEXT, FOREIGN KEY (namespace_id, id, weighing_procedure_template_namespace_id, weighing_procedure_template_id, status_id, organization_namespace_id, organization_id) REFERENCES procedures(namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED); CREATE TRIGGER guard BEFORE INSERT OR UPDATE OR DELETE ON weighing_procedures FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();";
+const SUPPORT: &str = "CREATE ROLE authenticated; CREATE ROLE bot_installation; CREATE ROLE delegated; CREATE ROLE unrelated; CREATE FUNCTION guard_procedure_template_subtype() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$; CREATE FUNCTION guard_procedure_subtype() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$; CREATE FUNCTION wrong_guard() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;";
 
 fn check(rule: impl TableRule<Database = ParserDB> + 'static, sql: &str, violation: Option<&str>) {
     let database = ParserDB::parse(&PostgreSqlDialect {}, &format!("{SUPPORT}{sql}")).unwrap();
@@ -137,8 +138,13 @@ fn procedure_status() {
             "status-copy foreign key",
         ),
         (
-            "REFERENCES weighing_procedure_templates(namespace_id, id)",
-            "REFERENCES procedure_templates(namespace_id, id)",
+            TEMPLATE_KEY,
+            "FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id) REFERENCES procedure_templates(namespace_id, id)",
+            "typed template foreign key",
+        ),
+        (
+            TEMPLATE_KEY,
+            "FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id) REFERENCES weighing_procedure_templates(namespace_id, id)",
             "typed template foreign key",
         ),
         ("guard_procedure_subtype()", "wrong_guard()", "guard_procedure_subtype"),
@@ -151,11 +157,13 @@ fn procedure_status() {
 #[test]
 fn typed_template_key_requires_namespace() {
     let schema = format!("{ROOTS}{SLOTS}{TEMPLATE}{PROCEDURE}").replace(
-        "FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id) REFERENCES weighing_procedure_templates(namespace_id, id)",
-        "FOREIGN KEY (weighing_procedure_template_id) REFERENCES weighing_procedure_templates(id)",
+        TEMPLATE_KEY,
+        "FOREIGN KEY (weighing_procedure_template_id, weighing_procedure_template_organization_namespace_id, weighing_procedure_template_organization_id) REFERENCES weighing_procedure_templates(id, organization_namespace_id, organization_id)",
     );
-    let schema =
-        schema.replace("weighed_slot_role_id TEXT,", "weighed_slot_role_id TEXT, UNIQUE (id),");
+    let schema = schema.replace(
+        "weighed_slot_role_id TEXT,",
+        "weighed_slot_role_id TEXT, UNIQUE (id, organization_namespace_id, organization_id),",
+    );
     check(TypedProcedureSubtype::default(), &schema, Some("typed template foreign key"));
 }
 
@@ -199,6 +207,36 @@ fn model_names() {
         let namespace_column = "weighed_model_namespace_id";
         let schema = format!(
             "{ROOTS} CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id)); CREATE TABLE weighing_procedure_templates (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates(namespace_id, id), {namespace_column} UUID, {name} UUID, FOREIGN KEY ({namespace_column}, {name}) REFERENCES asset_models(namespace_id, id));"
+        );
+        let database = ParserDB::parse(&PostgreSqlDialect {}, &schema).unwrap();
+        let mut constrainer = GenericConstrainer::default();
+        constrainer.register_column_rule(Box::new(AssetModelColumnNaming::default()));
+        if let Some(message) = violation {
+            let error = constrainer.validate_schema(&database).unwrap_err().to_string();
+            assert!(error.contains(message), "{error}");
+        } else {
+            constrainer.validate_schema(&database).unwrap();
+        }
+    }
+}
+
+#[test]
+fn model_organization_names() {
+    for (namespace_column, column, violation) in [
+        ("weighed_model_organization_namespace_id", "weighed_model_organization_id", None),
+        (
+            "weighed_organization_namespace_id",
+            "weighed_model_organization_id",
+            Some("must end with _model_organization_namespace_id"),
+        ),
+        (
+            "weighed_model_organization_namespace_id",
+            "weighed_organization_id",
+            Some("must end with _model_organization_id"),
+        ),
+    ] {
+        let schema = format!(
+            "{ROOTS} CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID, UNIQUE (namespace_id, id, organization_namespace_id, organization_id)); CREATE TABLE weighing_procedure_templates (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates(namespace_id, id), weighed_model_namespace_id UUID, weighed_model_id UUID, {namespace_column} UUID, {column} UUID, FOREIGN KEY (weighed_model_namespace_id, weighed_model_id, {namespace_column}, {column}) REFERENCES asset_models(namespace_id, id, organization_namespace_id, organization_id));"
         );
         let database = ParserDB::parse(&PostgreSqlDialect {}, &schema).unwrap();
         let mut constrainer = GenericConstrainer::default();
@@ -261,9 +299,29 @@ fn model_archive_companions() {
 const BLOCKED: &str = "NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations()))";
 
 #[test]
+fn tenancy_blocks_each_caller_kind() {
+    for role in ["authenticated", "bot_installation", "delegated"] {
+        let schema = format!(
+            "CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID); GRANT SELECT, INSERT ON asset_models TO {role}; ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO {role} USING ({BLOCKED}) WITH CHECK ({BLOCKED});"
+        );
+        check(OrganizationTenancy::default(), &schema, None);
+        check(
+            OrganizationTenancy::default(),
+            &schema.replace(&format!("TO {role} USING"), "TO unrelated USING"),
+            Some(&format!("for {role} SELECT")),
+        );
+        check(
+            OrganizationTenancy::default(),
+            &schema.replace(BLOCKED, "true").replace("organization_id UUID", "other_id UUID"),
+            Some("requires organization_id"),
+        );
+    }
+}
+
+#[test]
 fn tenancy() {
     let schema = format!(
-        "CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID); GRANT SELECT, INSERT, UPDATE, DELETE ON asset_models TO app; ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO app USING ({BLOCKED}) WITH CHECK ({BLOCKED});"
+        "CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID); GRANT SELECT, INSERT, UPDATE, DELETE ON asset_models TO authenticated; ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO authenticated USING ({BLOCKED}) WITH CHECK ({BLOCKED});"
     );
     check(OrganizationTenancy::default(), &schema, None);
     for (before, after, violation) in [
@@ -278,9 +336,9 @@ fn tenancy() {
         (
             "asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL",
             "asset_models_blocked_select ON asset_models AS RESTRICTIVE FOR SELECT",
-            "restrictive _blocked policy for app INSERT",
+            "restrictive _blocked policy for authenticated INSERT",
         ),
-        ("TO app USING", "TO unrelated USING", "restrictive _blocked policy"),
+        ("TO authenticated USING", "TO unrelated USING", "restrictive _blocked policy"),
         ("asset_models_blocked", "different_policy", "restrictive _blocked policy"),
         (BLOCKED, "true", "restrictive _blocked policy"),
     ] {
@@ -296,7 +354,7 @@ fn tenancy() {
     }
     check(
         OrganizationTenancy::default(),
-        "CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id)); GRANT INSERT ON asset_models TO app; ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY;",
+        "CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id)); GRANT INSERT ON asset_models TO authenticated; ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY;",
         Some("requires organization_namespace_id"),
     );
     check(
@@ -307,34 +365,34 @@ fn tenancy() {
     check(
         OrganizationTenancy::default(),
         &format!(
-            "{schema} CREATE TABLE model_details (model_namespace_id UUID, model_id UUID, FOREIGN KEY (model_namespace_id, model_id) REFERENCES asset_models(namespace_id, id)); GRANT SELECT, INSERT ON model_details TO app;"
+            "{schema} CREATE TABLE model_details (model_namespace_id UUID, model_id UUID, FOREIGN KEY (model_namespace_id, model_id) REFERENCES asset_models(namespace_id, id)); GRANT SELECT, INSERT ON model_details TO authenticated;"
         ),
         Some("requires organization_namespace_id"),
     );
 }
 
-/// Blocking holds per command `app` is granted, through `FOR ALL` or through
-/// one restrictive policy per command.
+/// Blocking holds per command `authenticated` is granted, through `FOR ALL` or
+/// through one restrictive policy per command.
 #[test]
 fn tenancy_blocks_each_granted_command() {
     let split = format!(
-        "CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID); GRANT SELECT, INSERT, UPDATE ON asset_models TO app; ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked_select ON asset_models AS RESTRICTIVE FOR SELECT TO app USING ({BLOCKED}); CREATE POLICY asset_models_blocked_insert ON asset_models AS RESTRICTIVE FOR INSERT TO app WITH CHECK ({BLOCKED}); CREATE POLICY asset_models_blocked_update ON asset_models AS RESTRICTIVE FOR UPDATE TO app USING ({BLOCKED}) WITH CHECK ({BLOCKED});"
+        "CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID); GRANT SELECT, INSERT, UPDATE ON asset_models TO authenticated; ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked_select ON asset_models AS RESTRICTIVE FOR SELECT TO authenticated USING ({BLOCKED}); CREATE POLICY asset_models_blocked_insert ON asset_models AS RESTRICTIVE FOR INSERT TO authenticated WITH CHECK ({BLOCKED}); CREATE POLICY asset_models_blocked_update ON asset_models AS RESTRICTIVE FOR UPDATE TO authenticated USING ({BLOCKED}) WITH CHECK ({BLOCKED});"
     );
     check(OrganizationTenancy::default(), &split, None);
     for (before, after, violation) in [
-        ("UPDATE ON asset_models", "UPDATE, DELETE ON asset_models", "for app DELETE"),
-        ("FOR INSERT", "FOR DELETE", "for app INSERT"),
+        ("UPDATE ON asset_models", "UPDATE, DELETE ON asset_models", "for authenticated DELETE"),
+        ("FOR INSERT", "FOR DELETE", "for authenticated INSERT"),
         (
-            &format!("FOR UPDATE TO app USING ({BLOCKED}) WITH CHECK ({BLOCKED})"),
-            &format!("FOR UPDATE TO app USING ({BLOCKED})"),
-            "for app UPDATE",
+            &format!("FOR UPDATE TO authenticated USING ({BLOCKED}) WITH CHECK ({BLOCKED})"),
+            &format!("FOR UPDATE TO authenticated USING ({BLOCKED})"),
+            "for authenticated UPDATE",
         ),
         (
-            &format!("FOR SELECT TO app USING ({BLOCKED})"),
-            "FOR SELECT TO app USING (true)",
-            "for app SELECT",
+            &format!("FOR SELECT TO authenticated USING ({BLOCKED})"),
+            "FOR SELECT TO authenticated USING (true)",
+            "for authenticated SELECT",
         ),
-        ("asset_models_blocked_insert", "asset_models_insert", "for app INSERT"),
+        ("asset_models_blocked_insert", "asset_models_insert", "for authenticated INSERT"),
     ] {
         assert!(split.contains(before), "{before}");
         check(OrganizationTenancy::default(), &split.replace(before, after), Some(violation));
@@ -342,7 +400,7 @@ fn tenancy_blocks_each_granted_command() {
     check(
         OrganizationTenancy::default(),
         &split.replace("GRANT SELECT, INSERT, UPDATE", "GRANT SELECT").replace(
-            &format!("CREATE POLICY asset_models_blocked_insert ON asset_models AS RESTRICTIVE FOR INSERT TO app WITH CHECK ({BLOCKED});"),
+            &format!("CREATE POLICY asset_models_blocked_insert ON asset_models AS RESTRICTIVE FOR INSERT TO authenticated WITH CHECK ({BLOCKED});"),
             "",
         ),
         None,
@@ -358,7 +416,7 @@ const STORED_BLOCKED: &str = "NOT ((organization_namespace_id, organization_id) 
 #[test]
 fn tenancy_reads_the_stored_blocked_clause() {
     let schema = format!(
-        "CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID); GRANT SELECT, INSERT, UPDATE, DELETE ON asset_models TO app; ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO app USING ({STORED_BLOCKED}) WITH CHECK ({STORED_BLOCKED});"
+        "CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID); GRANT SELECT, INSERT, UPDATE, DELETE ON asset_models TO authenticated; ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO authenticated USING ({STORED_BLOCKED}) WITH CHECK ({STORED_BLOCKED});"
     );
     check(OrganizationTenancy::default(), &schema, None);
     for (before, after) in [
@@ -384,12 +442,12 @@ fn tenancy_reads_the_stored_blocked_clause() {
     }
 }
 
-/// A table `app` may only read is maintained by the server, so it needs no
-/// organization of its own, while one `app` may write does.
+/// A table `authenticated` may only read is maintained by the server, so it
+/// needs no organization of its own, while one `authenticated` may write does.
 #[test]
 fn tenancy_spares_read_only_ledgers() {
     let ledger = format!(
-        "CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID); GRANT SELECT ON asset_models TO app; ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO app USING ({BLOCKED}) WITH CHECK ({BLOCKED}); CREATE TABLE model_facts (model_namespace_id UUID, model_id UUID, FOREIGN KEY (model_namespace_id, model_id) REFERENCES asset_models(namespace_id, id)); GRANT SELECT ON model_facts TO app; ALTER TABLE model_facts ENABLE ROW LEVEL SECURITY; ALTER TABLE model_facts FORCE ROW LEVEL SECURITY;"
+        "CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID); GRANT SELECT ON asset_models TO authenticated; ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO authenticated USING ({BLOCKED}) WITH CHECK ({BLOCKED}); CREATE TABLE model_facts (model_namespace_id UUID, model_id UUID, FOREIGN KEY (model_namespace_id, model_id) REFERENCES asset_models(namespace_id, id)); GRANT SELECT ON model_facts TO authenticated; ALTER TABLE model_facts ENABLE ROW LEVEL SECURITY; ALTER TABLE model_facts FORCE ROW LEVEL SECURITY;"
     );
     check(OrganizationTenancy::default(), &ledger, None);
     check(
@@ -478,7 +536,7 @@ fn status_key_target_columns_are_ordered() {
 
 #[test]
 fn policy_requires_both_clauses() {
-    let schema = "CREATE TABLE assets (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID); GRANT SELECT, INSERT, UPDATE, DELETE ON assets TO app; ALTER TABLE assets ENABLE ROW LEVEL SECURITY; ALTER TABLE assets FORCE ROW LEVEL SECURITY; CREATE POLICY assets_blocked ON assets AS RESTRICTIVE FOR ALL TO app USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));";
+    let schema = "CREATE TABLE assets (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID); GRANT SELECT, INSERT, UPDATE, DELETE ON assets TO authenticated; ALTER TABLE assets ENABLE ROW LEVEL SECURITY; ALTER TABLE assets FORCE ROW LEVEL SECURITY; CREATE POLICY assets_blocked ON assets AS RESTRICTIVE FOR ALL TO authenticated USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));";
     check(OrganizationTenancy::default(), schema, Some("restrictive _blocked policy"));
     check(
         OrganizationTenancy::default(),

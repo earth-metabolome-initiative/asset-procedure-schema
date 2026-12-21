@@ -7,6 +7,7 @@ use aps_authz_membership_state::MembershipState;
 use aps_authz_resource_kind::ResourceKind;
 use aps_authz_role::Role;
 use aps_organizations::*;
+use aps_procedure_templates::*;
 use aps_resources::*;
 use diesel::{
     Connection, Insertable, RunQueryDsl, query_builder::InsertStatement,
@@ -124,6 +125,7 @@ impl Tenant {
                     })
                     .organization_namespace_id(namespace)
                     .organization_id(tenant.organization.id)
+                    .resource_kind(ResourceKind::Organization)
                     .role(Role::Admin)
                     .insert(conn)
                     .expect("founder admin grant");
@@ -206,7 +208,11 @@ impl Tenant {
                 .try_name(name)
                 .expect("asset model name");
         if let Some(parent) = parent {
-            builder = builder.parent_model_key(parent);
+            builder = builder
+                .parent_model_namespace_id(Some(parent.namespace_id))
+                .parent_model_id(Some(parent.id))
+                .parent_model_organization_namespace_id(Some(self.organization.namespace_id))
+                .parent_model_organization_id(Some(self.organization.id));
         }
         builder.insert_nested(conn).expect("asset model")
     }

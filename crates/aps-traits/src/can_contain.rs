@@ -1,6 +1,6 @@
 //! The containment rules of container models.
 
-use aps_organizations::OrganizationKey;
+use aps_organizations::*;
 use aps_resources::*;
 use diesel_builders::{BuildableTable, BuilderResult, GetModel, Insert, TableBuilder};
 use rosetta_uuid::Uuid;
@@ -76,12 +76,20 @@ pub trait CanContain: GetModel<container_models::table> + GetModel<asset_models:
                 .project_namespace_id(project_namespace)
                 .project_id(project)
                 .created_by_id(created_by);
+        let container_key = GetModel::<container_models::table>::get_model_ref(self).key();
         let builder = validated(
             builder
                 .try_table_name_id(aps_public_table_kind::TableKind::ContainerCompatibilityRules),
         )?
-        .container_model_key(GetModel::<container_models::table>::get_model_ref(self).key())
-        .contained_asset_model_key(contained.get_model_ref().key());
+        .container_model_namespace_id(container_key.namespace_id)
+        .container_model_id(container_key.id);
+        let contained = contained.get_model_ref();
+        let contained_key = contained.key();
+        let builder = builder
+            .contained_asset_model_namespace_id(contained_key.namespace_id)
+            .contained_asset_model_id(contained_key.id)
+            .contained_asset_model_organization_namespace_id(*contained.organization_namespace_id())
+            .contained_asset_model_organization_id(*contained.organization_id());
         flatten(validated(builder.try_quantity(quantity))?.insert(conn))
     }
 }

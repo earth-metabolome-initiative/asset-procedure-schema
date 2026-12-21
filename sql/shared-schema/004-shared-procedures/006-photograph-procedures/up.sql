@@ -29,7 +29,11 @@ CREATE TABLE photograph_procedure_templates (
     photographed_with_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `photographed_with` slot.
     photographed_with_model_id UUID NOT NULL,
-    FOREIGN KEY (photographed_with_model_namespace_id, photographed_with_model_id) REFERENCES camera_models (namespace_id, id),
+    -- Namespace of `photographed_with_model_organization_id`.
+    photographed_with_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `photographed_with_model_id`.
+    photographed_with_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (photographed_with_model_namespace_id, photographed_with_model_id, photographed_with_model_organization_namespace_id, photographed_with_model_organization_id) REFERENCES camera_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `photographed_with` slot.
     photographed_with_slot_role_id TEXT GENERATED ALWAYS AS ('instrument') STORED NOT NULL,
     -- Namespace of `photographed_asset_slot_id`.
@@ -40,7 +44,11 @@ CREATE TABLE photograph_procedure_templates (
     photographed_asset_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `photographed_asset` slot.
     photographed_asset_model_id UUID NOT NULL,
-    FOREIGN KEY (photographed_asset_model_namespace_id, photographed_asset_model_id) REFERENCES physical_asset_models (namespace_id, id),
+    -- Namespace of `photographed_asset_model_organization_id`.
+    photographed_asset_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `photographed_asset_model_id`.
+    photographed_asset_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (photographed_asset_model_namespace_id, photographed_asset_model_id, photographed_asset_model_organization_namespace_id, photographed_asset_model_organization_id) REFERENCES physical_asset_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `photographed_asset` slot.
     photographed_asset_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
     -- Namespace of `photograph_slot_id`.
@@ -51,7 +59,11 @@ CREATE TABLE photograph_procedure_templates (
     photograph_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `photograph` slot.
     photograph_model_id UUID NOT NULL,
-    FOREIGN KEY (photograph_model_namespace_id, photograph_model_id) REFERENCES photograph_models (namespace_id, id),
+    -- Namespace of `photograph_model_organization_id`.
+    photograph_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `photograph_model_id`.
+    photograph_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (photograph_model_namespace_id, photograph_model_id, photograph_model_organization_namespace_id, photograph_model_organization_id) REFERENCES photograph_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `photograph` slot.
     photograph_slot_role_id TEXT GENERATED ALWAYS AS ('produced') STORED NOT NULL,
     FOREIGN KEY (photographed_with_slot_namespace_id, photographed_with_slot_id, namespace_id, id, photographed_with_model_namespace_id, photographed_with_model_id, photographed_with_slot_role_id, organization_namespace_id, organization_id)
@@ -68,10 +80,11 @@ CREATE TABLE photograph_procedure_templates (
     photographed_asset_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `photograph_model_id`.
     photograph_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (photographed_with_model_namespace_id, photographed_with_model_id, photographed_with_model_archived) REFERENCES camera_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (photographed_asset_model_namespace_id, photographed_asset_model_id, photographed_asset_model_archived) REFERENCES physical_asset_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (photograph_model_namespace_id, photograph_model_id, photograph_model_archived) REFERENCES photograph_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
+    FOREIGN KEY (photographed_with_model_namespace_id, photographed_with_model_id, photographed_with_model_archived, photographed_with_model_organization_namespace_id, photographed_with_model_organization_id) REFERENCES camera_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (photographed_asset_model_namespace_id, photographed_asset_model_id, photographed_asset_model_archived, photographed_asset_model_organization_namespace_id, photographed_asset_model_organization_id) REFERENCES physical_asset_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (photograph_model_namespace_id, photograph_model_id, photograph_model_archived, photograph_model_organization_namespace_id, photograph_model_organization_id) REFERENCES photograph_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON photograph_procedure_templates (photograph_model_namespace_id, photograph_model_id);
@@ -129,14 +142,22 @@ CREATE CONSTRAINT TRIGGER photograph_procedure_templates_row AFTER INSERT ON pro
 CREATE CONSTRAINT TRIGGER photograph_procedure_templates_kept AFTER DELETE ON photograph_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_photograph_procedure_templates_row();
 
-REVOKE ALL ON photograph_procedure_templates FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON photograph_procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT, INSERT ON photograph_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE photograph_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE photograph_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY photograph_procedure_templates_select ON photograph_procedure_templates FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY photograph_procedure_templates_insert ON photograph_procedure_templates FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (photographed_with_model_namespace_id, photographed_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (photographed_asset_model_namespace_id, photographed_asset_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (photograph_model_namespace_id, photograph_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((photographed_with_model_organization_namespace_id, photographed_with_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (photographed_with_model_namespace_id, photographed_with_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        AND ((photographed_asset_model_organization_namespace_id, photographed_asset_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (photographed_asset_model_namespace_id, photographed_asset_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        AND ((photograph_model_organization_namespace_id, photograph_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (photograph_model_namespace_id, photograph_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY photograph_procedure_templates_archived_insert ON photograph_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT photographed_with_model_archived AND NOT photographed_asset_model_archived AND NOT photograph_model_archived);
 CREATE POLICY photograph_procedure_templates_blocked_select ON photograph_procedure_templates AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -160,7 +181,11 @@ CREATE TABLE photograph_procedures (
     photograph_procedure_template_namespace_id UUID NOT NULL,
     -- Typed template executed by this procedure.
     photograph_procedure_template_id UUID NOT NULL,
-    FOREIGN KEY (photograph_procedure_template_namespace_id, photograph_procedure_template_id) REFERENCES photograph_procedure_templates (namespace_id, id),
+    -- Namespace of `photograph_procedure_template_organization_id`.
+    photograph_procedure_template_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `photograph_procedure_template_id`.
+    photograph_procedure_template_organization_id UUID NOT NULL,
+    FOREIGN KEY (photograph_procedure_template_namespace_id, photograph_procedure_template_id, photograph_procedure_template_organization_namespace_id, photograph_procedure_template_organization_id) REFERENCES photograph_procedure_templates (namespace_id, id, organization_namespace_id, organization_id),
     -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
     FOREIGN KEY (namespace_id, id, photograph_procedure_template_namespace_id, photograph_procedure_template_id, status_id, organization_namespace_id, organization_id)
@@ -170,7 +195,7 @@ CREATE TABLE photograph_procedures (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `photograph_procedure_template_id`.
     photograph_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (photograph_procedure_template_namespace_id, photograph_procedure_template_id, photograph_procedure_template_archived) REFERENCES photograph_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (photograph_procedure_template_namespace_id, photograph_procedure_template_id, photograph_procedure_template_archived, photograph_procedure_template_organization_namespace_id, photograph_procedure_template_organization_id) REFERENCES photograph_procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON photograph_procedures (photograph_procedure_template_namespace_id, photograph_procedure_template_id);
@@ -200,7 +225,7 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON photograph_procedures FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON photograph_procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT UPDATE (status_id) ON photograph_procedures TO aps_writer;
 ALTER FUNCTION copy_photograph_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_photograph_procedures_status() FROM PUBLIC;
@@ -253,13 +278,16 @@ REVOKE EXECUTE ON FUNCTION initialize_photograph_procedures_status() FROM PUBLIC
 CREATE TRIGGER photograph_procedures_status_initialize BEFORE INSERT ON photograph_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_photograph_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, photograph_procedure_template_namespace_id, photograph_procedure_template_id, archived, photograph_procedure_template_archived) ON photograph_procedures TO authenticated, bot_installation, delegated;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, photograph_procedure_template_namespace_id, photograph_procedure_template_id, photograph_procedure_template_organization_namespace_id, photograph_procedure_template_organization_id, archived, photograph_procedure_template_archived) ON photograph_procedures TO authenticated, bot_installation, delegated;
 ALTER TABLE photograph_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE photograph_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY photograph_procedures_select ON photograph_procedures FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY photograph_procedures_insert ON photograph_procedures FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (photograph_procedure_template_namespace_id, photograph_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))) AND ((photograph_procedure_template_organization_namespace_id, photograph_procedure_template_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (photograph_procedure_template_namespace_id, photograph_procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY photograph_procedures_archived_insert ON photograph_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT photograph_procedure_template_archived);
 CREATE POLICY photograph_procedures_blocked_select ON photograph_procedures AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated

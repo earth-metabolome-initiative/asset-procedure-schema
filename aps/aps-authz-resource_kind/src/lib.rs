@@ -30,6 +30,16 @@ pub enum ResourceKind {
     Project,
     #[serde(rename = "ownable")]
     Ownable,
+    #[serde(rename = "fork")]
+    Fork,
+    #[serde(rename = "savepoint")]
+    Savepoint,
+    #[serde(rename = "submission")]
+    Submission,
+    #[serde(rename = "proposal")]
+    Proposal,
+    #[serde(rename = "revision")]
+    Revision,
 }
 impl ::diesel::serialize::ToSql<self::sql_types::ResourceKind, ::diesel::pg::Pg> for ResourceKind {
     fn to_sql<'b>(
@@ -41,6 +51,11 @@ impl ::diesel::serialize::ToSql<self::sql_types::ResourceKind, ::diesel::pg::Pg>
             Self::Folder => b"folder",
             Self::Project => b"project",
             Self::Ownable => b"ownable",
+            Self::Fork => b"fork",
+            Self::Savepoint => b"savepoint",
+            Self::Submission => b"submission",
+            Self::Proposal => b"proposal",
+            Self::Revision => b"revision",
         };
         ::std::io::Write::write_all(out, label)?;
         Ok(::diesel::serialize::IsNull::No)
@@ -55,6 +70,11 @@ impl ::diesel::deserialize::FromSql<self::sql_types::ResourceKind, ::diesel::pg:
             b"folder" => Ok(Self::Folder),
             b"project" => Ok(Self::Project),
             b"ownable" => Ok(Self::Ownable),
+            b"fork" => Ok(Self::Fork),
+            b"savepoint" => Ok(Self::Savepoint),
+            b"submission" => Ok(Self::Submission),
+            b"proposal" => Ok(Self::Proposal),
+            b"revision" => Ok(Self::Revision),
             unknown => {
                 Err(format!(
                     "Unrecognized label of the `{}` enum type: {}",
@@ -79,6 +99,11 @@ impl ::diesel::serialize::ToSql<self::sql_types::ResourceKind, ::diesel::sqlite:
             Self::Folder => "folder",
             Self::Project => "project",
             Self::Ownable => "ownable",
+            Self::Fork => "fork",
+            Self::Savepoint => "savepoint",
+            Self::Submission => "submission",
+            Self::Proposal => "proposal",
+            Self::Revision => "revision",
         });
         Ok(::diesel::serialize::IsNull::No)
     }
@@ -95,6 +120,11 @@ impl ::diesel::deserialize::FromSql<self::sql_types::ResourceKind, ::diesel::sql
             "folder" => Ok(Self::Folder),
             "project" => Ok(Self::Project),
             "ownable" => Ok(Self::Ownable),
+            "fork" => Ok(Self::Fork),
+            "savepoint" => Ok(Self::Savepoint),
+            "submission" => Ok(Self::Submission),
+            "proposal" => Ok(Self::Proposal),
+            "revision" => Ok(Self::Revision),
             unknown => {
                 Err(format!(
                     "Unrecognized label of the `{}` enum type: {unknown}",

@@ -1018,6 +1018,20 @@ mod tests {
                         true,
                     ),
                     column(
+                        "sample_model_organization_namespace_id",
+                        "Namespace of `sample_model_organization_id`.",
+                        SqlType::Uuid,
+                        None,
+                        true,
+                    ),
+                    column(
+                        "sample_model_organization_id",
+                        "connetto organization owning the row named by `sample_model_id`.",
+                        SqlType::Uuid,
+                        None,
+                        true,
+                    ),
+                    column(
                         "sample_source_model_namespace_id",
                         "Namespace of `sample_source_model_id`.",
                         SqlType::Uuid,
@@ -1027,6 +1041,20 @@ mod tests {
                     column(
                         "sample_source_model_id",
                         "Required source-model family of the sample model.",
+                        SqlType::Uuid,
+                        None,
+                        true,
+                    ),
+                    column(
+                        "sample_source_model_organization_namespace_id",
+                        "Namespace of `sample_source_model_organization_id`.",
+                        SqlType::Uuid,
+                        None,
+                        true,
+                    ),
+                    column(
+                        "sample_source_model_organization_id",
+                        "connetto organization owning the row named by `sample_source_model_id`.",
                         SqlType::Uuid,
                         None,
                         true,

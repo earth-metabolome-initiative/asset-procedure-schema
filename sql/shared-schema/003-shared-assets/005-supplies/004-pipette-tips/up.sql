@@ -27,7 +27,8 @@ CREATE TABLE pipette_tip_models (
     organization_id UUID NOT NULL,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 INSERT INTO table_names (id) VALUES ('pipette_tip_models');
@@ -56,7 +57,7 @@ END;
 $$;
 ALTER FUNCTION require_pipette_tip_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_pipette_tip_models_row() FROM PUBLIC;
-REVOKE ALL ON pipette_tip_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON pipette_tip_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON pipette_tip_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER pipette_tip_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'pipette_tip_models')
@@ -80,15 +81,20 @@ CREATE TABLE commercial_pipette_tip_models (
     pipette_tip_model_namespace_id UUID NOT NULL,
     -- Base pipette tip model represented by this commercial model.
     pipette_tip_model_id UUID NOT NULL,
-    FOREIGN KEY (pipette_tip_model_namespace_id, pipette_tip_model_id) REFERENCES pipette_tip_models (namespace_id, id) ON DELETE RESTRICT,
+    -- Namespace of `pipette_tip_model_organization_id`.
+    pipette_tip_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `pipette_tip_model_id`.
+    pipette_tip_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (pipette_tip_model_namespace_id, pipette_tip_model_id, pipette_tip_model_organization_namespace_id, pipette_tip_model_organization_id) REFERENCES pipette_tip_models (namespace_id, id, organization_namespace_id, organization_id) ON DELETE RESTRICT,
     FOREIGN KEY (namespace_id, id) REFERENCES commercial_products (namespace_id, id) ON DELETE CASCADE,
     FOREIGN KEY (namespace_id, id, pipette_tip_model_namespace_id, pipette_tip_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `pipette_tip_model_id`.
     pipette_tip_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (pipette_tip_model_namespace_id, pipette_tip_model_id, pipette_tip_model_archived) REFERENCES pipette_tip_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
+    FOREIGN KEY (pipette_tip_model_namespace_id, pipette_tip_model_id, pipette_tip_model_archived, pipette_tip_model_organization_namespace_id, pipette_tip_model_organization_id) REFERENCES pipette_tip_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON commercial_pipette_tip_models (pipette_tip_model_namespace_id, pipette_tip_model_id);
@@ -118,7 +124,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_pipette_tip_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_pipette_tip_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_pipette_tip_models FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_pipette_tip_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_pipette_tip_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_pipette_tip_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_pipette_tip_models')
@@ -143,13 +149,17 @@ CREATE TABLE commercial_pipette_tip_lots (
     commercial_pipette_tip_model_namespace_id UUID NOT NULL,
     -- Commercial pipette tip model from which this lot derives.
     commercial_pipette_tip_model_id UUID NOT NULL,
-    FOREIGN KEY (commercial_pipette_tip_model_namespace_id, commercial_pipette_tip_model_id) REFERENCES commercial_pipette_tip_models (namespace_id, id),
-    FOREIGN KEY (namespace_id, id, commercial_pipette_tip_model_namespace_id, commercial_pipette_tip_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
+    -- Namespace of `parent_model_organization_id`.
+    parent_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `commercial_pipette_tip_model_id`.
+    parent_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (commercial_pipette_tip_model_namespace_id, commercial_pipette_tip_model_id, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES commercial_pipette_tip_models (namespace_id, id, organization_namespace_id, organization_id),
+    FOREIGN KEY (namespace_id, id, commercial_pipette_tip_model_namespace_id, commercial_pipette_tip_model_id, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id, parent_model_organization_namespace_id, parent_model_organization_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `commercial_pipette_tip_model_id`.
     commercial_pipette_tip_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (commercial_pipette_tip_model_namespace_id, commercial_pipette_tip_model_id, commercial_pipette_tip_model_archived) REFERENCES commercial_pipette_tip_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (commercial_pipette_tip_model_namespace_id, commercial_pipette_tip_model_id, commercial_pipette_tip_model_archived, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES commercial_pipette_tip_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON commercial_pipette_tip_lots (commercial_pipette_tip_model_namespace_id, commercial_pipette_tip_model_id);
@@ -181,7 +191,7 @@ END;
 $$;
 ALTER FUNCTION require_commercial_pipette_tip_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_pipette_tip_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_pipette_tip_lots FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_pipette_tip_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON commercial_pipette_tip_lots TO aps_writer;
 CREATE CONSTRAINT TRIGGER commercial_pipette_tip_lots_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_pipette_tip_lots')
@@ -201,13 +211,17 @@ CREATE TABLE pipette_tips (
     organization_id UUID NOT NULL,
     pipette_tip_model_namespace_id UUID NOT NULL,
     pipette_tip_model_id UUID NOT NULL,
-    FOREIGN KEY (pipette_tip_model_namespace_id, pipette_tip_model_id) REFERENCES pipette_tip_models (namespace_id, id),
+    -- Namespace of `pipette_tip_model_organization_id`.
+    pipette_tip_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `pipette_tip_model_id`.
+    pipette_tip_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (pipette_tip_model_namespace_id, pipette_tip_model_id, pipette_tip_model_organization_namespace_id, pipette_tip_model_organization_id) REFERENCES pipette_tip_models (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, pipette_tip_model_namespace_id, pipette_tip_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
     -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `pipette_tip_model_id`.
     pipette_tip_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (pipette_tip_model_namespace_id, pipette_tip_model_id, pipette_tip_model_archived) REFERENCES pipette_tip_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (pipette_tip_model_namespace_id, pipette_tip_model_id, pipette_tip_model_archived, pipette_tip_model_organization_namespace_id, pipette_tip_model_organization_id) REFERENCES pipette_tip_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 COMMENT ON COLUMN pipette_tips.organization_namespace_id IS 'Namespace of `organization_id`.';
@@ -243,7 +257,7 @@ END;
 $$;
 ALTER FUNCTION require_pipette_tips_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_pipette_tips_row() FROM PUBLIC;
-REVOKE ALL ON pipette_tips FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON pipette_tips FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON pipette_tips TO aps_writer;
 CREATE CONSTRAINT TRIGGER pipette_tips_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'pipette_tips')
@@ -255,10 +269,12 @@ GRANT SELECT, INSERT ON pipette_tip_models TO authenticated, bot_installation, d
 ALTER TABLE pipette_tip_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pipette_tip_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY pipette_tip_models_select ON pipette_tip_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY pipette_tip_models_insert ON pipette_tip_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY pipette_tip_models_archived_insert ON pipette_tip_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY pipette_tip_models_blocked_select ON pipette_tip_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -270,11 +286,14 @@ GRANT SELECT, INSERT ON commercial_pipette_tip_models TO authenticated, bot_inst
 ALTER TABLE commercial_pipette_tip_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_pipette_tip_models FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_pipette_tip_models_select ON commercial_pipette_tip_models FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_pipette_tip_models_insert ON commercial_pipette_tip_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (pipette_tip_model_namespace_id, pipette_tip_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((pipette_tip_model_organization_namespace_id, pipette_tip_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (pipette_tip_model_namespace_id, pipette_tip_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_pipette_tip_models_archived_insert ON commercial_pipette_tip_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT pipette_tip_model_archived);
 CREATE POLICY commercial_pipette_tip_models_blocked_select ON commercial_pipette_tip_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -286,11 +305,14 @@ GRANT SELECT, INSERT ON commercial_pipette_tip_lots TO authenticated, bot_instal
 ALTER TABLE commercial_pipette_tip_lots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commercial_pipette_tip_lots FORCE ROW LEVEL SECURITY;
 CREATE POLICY commercial_pipette_tip_lots_select ON commercial_pipette_tip_lots FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_pipette_tip_lots_insert ON commercial_pipette_tip_lots FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (commercial_pipette_tip_model_namespace_id, commercial_pipette_tip_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((parent_model_organization_namespace_id, parent_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (commercial_pipette_tip_model_namespace_id, commercial_pipette_tip_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY commercial_pipette_tip_lots_archived_insert ON commercial_pipette_tip_lots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT commercial_pipette_tip_model_archived);
 CREATE POLICY commercial_pipette_tip_lots_blocked_select ON commercial_pipette_tip_lots AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -302,11 +324,14 @@ GRANT SELECT, INSERT ON pipette_tips TO authenticated, bot_installation, delegat
 ALTER TABLE pipette_tips ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pipette_tips FORCE ROW LEVEL SECURITY;
 CREATE POLICY pipette_tips_select ON pipette_tips FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY pipette_tips_insert ON pipette_tips FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role))
-        AND (pipette_tip_model_namespace_id, pipette_tip_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((pipette_tip_model_organization_namespace_id, pipette_tip_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (pipette_tip_model_namespace_id, pipette_tip_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY pipette_tips_archived_insert ON pipette_tips AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT pipette_tip_model_archived);
 CREATE POLICY pipette_tips_blocked_select ON pipette_tips AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated

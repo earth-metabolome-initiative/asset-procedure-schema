@@ -124,10 +124,10 @@ CREATE TABLE asset_moves (
     -- Status of the procedure.
     status_id TEXT NOT NULL REFERENCES procedure_statuses (id),
     -- When the procedure started.
-    started_at TIMESTAMPTZ,
+    started_at TIMESTAMPTZ CHECK (started_at <= now() + interval '5 minutes'),
     -- When the procedure ended, the time a completed placement's asset enters
     -- its container.
-    ended_at TIMESTAMPTZ,
+    ended_at TIMESTAMPTZ CHECK (ended_at <= now() + interval '5 minutes'),
     PRIMARY KEY (contained_binding_namespace_id, contained_binding_id, holder_binding_namespace_id, holder_binding_id, kind_id),
     FOREIGN KEY (contained_binding_namespace_id, contained_binding_id, organization_namespace_id, organization_id) REFERENCES procedure_assets (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     FOREIGN KEY (holder_binding_namespace_id, holder_binding_id, organization_namespace_id, organization_id) REFERENCES procedure_assets (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE
@@ -166,7 +166,7 @@ CREATE TABLE container_occupancies (
     container_id UUID NOT NULL,
     FOREIGN KEY (container_namespace_id, container_id) REFERENCES assets (namespace_id, id),
     -- When the placement completed.
-    entered_at TIMESTAMPTZ NOT NULL,
+    entered_at TIMESTAMPTZ NOT NULL CHECK (entered_at <= now() + interval '5 minutes'),
     PRIMARY KEY (contained_binding_namespace_id, contained_binding_id, holder_binding_namespace_id, holder_binding_id, rule_namespace_id, rule_id),
     FOREIGN KEY (contained_binding_namespace_id, contained_binding_id, organization_namespace_id, organization_id) REFERENCES procedure_assets (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     FOREIGN KEY (holder_binding_namespace_id, holder_binding_id, organization_namespace_id, organization_id) REFERENCES procedure_assets (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE
@@ -207,7 +207,7 @@ CREATE TABLE move_exits (
     -- Procedure that took the asset out.
     removal_procedure_id UUID NOT NULL,
     -- When the removal started.
-    left_at TIMESTAMPTZ NOT NULL,
+    left_at TIMESTAMPTZ NOT NULL CHECK (left_at <= now() + interval '5 minutes'),
     PRIMARY KEY (contained_binding_namespace_id, contained_binding_id, holder_binding_namespace_id, holder_binding_id, removal_binding_namespace_id, removal_binding_id),
     FOREIGN KEY (contained_binding_namespace_id, contained_binding_id, organization_namespace_id, organization_id) REFERENCES procedure_assets (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     FOREIGN KEY (holder_binding_namespace_id, holder_binding_id, organization_namespace_id, organization_id) REFERENCES procedure_assets (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE
@@ -217,16 +217,16 @@ CREATE INDEX ON move_exits (removal_binding_namespace_id, removal_binding_id);
 CREATE INDEX ON move_exits (container_namespace_id, container_id);
 CREATE INDEX ON move_exits (removal_procedure_namespace_id, removal_procedure_id);
 INSERT INTO table_names (id) VALUES ('move_exits');
-REVOKE ALL ON asset_moves, container_occupancies, move_exits FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON asset_moves, container_occupancies, move_exits FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT, INSERT, UPDATE, DELETE ON asset_moves TO aps_writer;
 GRANT SELECT, INSERT ON container_occupancies, move_exits TO aps_writer;
-REVOKE ALL ON asset_move_kinds FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON asset_move_kinds FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON asset_move_kinds TO aps_writer;
 
 -- Lists the assets whose enclosures the caller reads, those of the caller's
 -- ledgers and, transitively, the containers their completed placements put
 -- them into, through placements outside the organizations blocking the
--- caller.
+-- caller and within the caller's read scope.
 CREATE FUNCTION enclosing_assets() RETURNS TABLE (namespace_id UUID, id UUID)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     WITH RECURSIVE enclosing (namespace_id, id) AS (
@@ -236,6 +236,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
         JOIN enclosing ON (enclosing.namespace_id, enclosing.id) = (placement.asset_namespace_id, placement.asset_id)
         WHERE placement.kind_id = 'into' AND placement.status_id = 'completed'
           AND NOT ((placement.organization_namespace_id, placement.organization_id) IN (SELECT * FROM authz.blocking_organizations()))
+          AND (SELECT authz.scope_allows('asset_moves', 'read'::authz.list_verb))
     )
     SELECT enclosing.namespace_id, enclosing.id FROM enclosing
 $$;
@@ -245,12 +246,13 @@ GRANT EXECUTE ON FUNCTION enclosing_assets() TO authenticated, bot_installation,
 
 -- Lists the bindings of the placements whose exits the caller reads through
 -- the enclosures of the assets placed, outside the organizations blocking the
--- caller.
+-- caller and within the caller's read scope.
 CREATE FUNCTION enclosing_placements() RETURNS TABLE (namespace_id UUID, id UUID)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT placement.contained_binding_namespace_id, placement.contained_binding_id FROM public.asset_moves placement
     WHERE placement.kind_id = 'into' AND (placement.asset_namespace_id, placement.asset_id) IN (SELECT * FROM public.enclosing_assets())
       AND NOT ((placement.organization_namespace_id, placement.organization_id) IN (SELECT * FROM authz.blocking_organizations()))
+      AND (SELECT authz.scope_allows('asset_moves', 'read'::authz.list_verb))
 $$;
 ALTER FUNCTION enclosing_placements() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION enclosing_placements() FROM PUBLIC;

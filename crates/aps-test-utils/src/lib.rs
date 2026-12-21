@@ -8,4 +8,4 @@ mod replica;
 
 pub use fixtures::Tenant;
 pub use pizza::Pizza;
-pub use replica::{ACTING_ROLE, Replica};
+pub use replica::{CallerKind, Replica, ReplicaSettings};

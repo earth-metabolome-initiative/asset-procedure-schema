@@ -1,7 +1,7 @@
 //! The parameters a template declares and the values its parent's steps fix
 //! for them, as the template graph loads them.
 
-use aps_resources::{
+use aps_procedure_templates::{
     procedure_template_parameters, procedure_template_step_parameters, procedure_template_steps,
     procedure_templates,
 };
@@ -78,9 +78,10 @@ fn the_graph_loads_template_parameters_and_the_values_steps_fix() {
             conn.batch_execute(&format!(
                 "INSERT INTO procedure_template_step_parameters
                     (step_namespace_id, step_id, parameter_namespace_id, parameter_id, parent_template_namespace_id,
-                    parent_template_id, child_template_namespace_id, child_template_id, value_kind_id,
+                    parent_template_id, child_template_namespace_id, child_template_id,
+                    child_template_organization_namespace_id, child_template_organization_id, value_kind_id,
                     organization_namespace_id, organization_id, number_value)
-                    VALUES ({}, {}, {}, {}, {}, {}, {}, {}, 'number', {}, {}, 500.0);",
+                    VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, 'number', {}, {}, 500.0);",
                 blob(step.get_column::<procedure_template_steps::namespace_id>()),
                 blob(step.get_column::<procedure_template_steps::id>()),
                 blob(namespace),
@@ -89,6 +90,8 @@ fn the_graph_loads_template_parameters_and_the_values_steps_fix() {
                 blob(make.get_column::<procedure_templates::id>()),
                 blob(bake_key.0),
                 blob(bake_key.1),
+                blob(organization.namespace_id),
+                blob(organization.id),
                 blob(organization.namespace_id),
                 blob(organization.id),
             ))?;

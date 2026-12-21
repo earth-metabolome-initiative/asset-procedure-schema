@@ -5,9 +5,10 @@ use std::{collections::HashSet, path::Path, time::Duration};
 
 use sql_traits::{
     prelude::ParserDB,
+    structs::TargetName,
     traits::{ColumnLike, DatabaseLike, TableLike},
 };
-use sqlippy::prelude::{Constrainer, Error, Level};
+use sqlippy::prelude::{Constrainer, Error, Level, ReferentialEvent};
 use sqlparser::dialect::PostgreSqlDialect;
 
 use crate::shape::named;
@@ -70,13 +71,7 @@ impl Schema {
     #[must_use]
     pub fn findings(&self) -> Vec<Error<ParserDB>> {
         let mut deployment = connetto_schema_lint::deployment(&self.cluster)
-            .with_clock_tolerance(Duration::from_secs(5 * 60))
-            .with_set_within("authz.resources_with('admin')", "authz.resources_with('writer')")
-            .expect("a set expression")
-            .with_set_within("authz.resources_with('writer')", "authz.resources_with('reader')")
-            .expect("a set expression")
-            .with_set_within("authz.resources_with('reader')", "public.readable_templates()")
-            .expect("a set expression");
+            .with_clock_tolerance(Duration::from_secs(5 * 60));
         let shared = SHARED
             .iter()
             .map(|(table, _reason)| named(&self.database, table).expect("a shared APS table"))
@@ -105,6 +100,19 @@ impl Schema {
         for rule in MISSING_DOC_RULES {
             constrainer.set_rule_level(rule, Level::Allow);
         }
+        // The three update keys follow their parent's update permission.
+        for &(table, foreign_key, event) in ALLOWED_CASCADES {
+            constrainer.allow_referential_action(
+                "cascade_into_row_level_security_table",
+                TargetName::new(table, false),
+                foreign_key,
+                event,
+            );
+        }
+        // `asset_moves_checked` walks containment through `enclosing_assets()`,
+        // the visibility helper the scope policies share, so the read scope
+        // that filters the walk stays on the trigger path.
+        constrainer.allow_table("authorization_in_trigger", TargetName::new("asset_moves", false));
         sql_procedure_rules::register_procedure_constraints(&mut constrainer);
         constrainer.diagnostics(&self.database)
     }
@@ -152,5 +160,23 @@ const SHARED: &[(&str, &str)] = &[
     (
         "procedure_template_parameters",
         "A value or a step parameter may name a parameter of a shared template",
+    ),
+];
+
+const ALLOWED_CASCADES: &[(&str, &str, ReferentialEvent)] = &[
+    (
+        "photograph_models",
+        "photograph_models_namespace_id_id_mime_type_organization_n_fkey",
+        ReferentialEvent::Update,
+    ),
+    (
+        "procedure_template_step_edges",
+        "procedure_template_step_edges_predecessor_step_namespace_i_fkey",
+        ReferentialEvent::Update,
+    ),
+    (
+        "procedure_template_step_edges",
+        "procedure_template_step_edges_successor_step_namespace_id__fkey",
+        ReferentialEvent::Update,
     ),
 ];

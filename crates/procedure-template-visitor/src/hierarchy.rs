@@ -3,15 +3,15 @@
 
 use std::collections::BTreeMap;
 
-use aps_resources::{
+use aps_procedure_templates::{
     ProcedureTemplate, ProcedureTemplateKey, ProcedureTemplateParameter, ProcedureTemplateSlot,
-    ProcedureTemplateSlotKey, ProcedureTemplateStep, procedure_template_parameters,
-    procedure_template_slot_bindings, procedure_template_slots, procedure_template_step_edges,
-    procedure_template_step_parameters, procedure_template_steps, procedure_templates,
+    ProcedureTemplateSlotKey, procedure_template_parameters, procedure_template_slot_bindings,
+    procedure_template_slots, procedure_template_step_edges, procedure_template_step_parameters,
+    procedure_template_steps, procedure_templates,
 };
 use diesel_builders::{GetColumnExt, GetModel, LoadFirst, LoadMany};
 
-use crate::{StepNode, TaskGraph};
+use crate::{StepNode, TaskGraph, task_graph::child_template};
 
 /// A procedure template with its slots, its parameters and the task graph of
 /// its steps.
@@ -165,7 +165,7 @@ impl ProcedureTemplateGraph {
                 procedure_template_steps::parent_template_namespace_id,
                 (procedure_template_steps::parent_template_id,),
             )>::load_many(pair, conn)?;
-            pending.extend(steps.iter().map(ProcedureTemplateStep::child_template_key));
+            pending.extend(steps.iter().map(child_template));
             let edges = <(
                 procedure_template_step_edges::parent_template_namespace_id,
                 (procedure_template_step_edges::parent_template_id,),
@@ -210,7 +210,7 @@ impl ProcedureTemplateGraph {
     /// The template `step` runs.
     #[must_use]
     pub fn child_of(&self, step: &StepNode) -> &TemplateNode {
-        self.template(step.step().child_template_key())
+        self.template(child_template(step.step()))
     }
 
     /// The template `step` belongs to.

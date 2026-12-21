@@ -28,7 +28,11 @@ CREATE TABLE centrifuge_procedure_templates (
     centrifuged_with_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `centrifuged_with` slot.
     centrifuged_with_model_id UUID NOT NULL,
-    FOREIGN KEY (centrifuged_with_model_namespace_id, centrifuged_with_model_id) REFERENCES centrifuge_models (namespace_id, id),
+    -- Namespace of `centrifuged_with_model_organization_id`.
+    centrifuged_with_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `centrifuged_with_model_id`.
+    centrifuged_with_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (centrifuged_with_model_namespace_id, centrifuged_with_model_id, centrifuged_with_model_organization_namespace_id, centrifuged_with_model_organization_id) REFERENCES centrifuge_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `centrifuged_with` slot.
     centrifuged_with_slot_role_id TEXT GENERATED ALWAYS AS ('instrument') STORED NOT NULL,
     -- Namespace of `centrifuged_container_slot_id`.
@@ -39,7 +43,11 @@ CREATE TABLE centrifuge_procedure_templates (
     centrifuged_container_model_namespace_id UUID NOT NULL,
     -- Admissible model for the `centrifuged_container` slot.
     centrifuged_container_model_id UUID NOT NULL,
-    FOREIGN KEY (centrifuged_container_model_namespace_id, centrifuged_container_model_id) REFERENCES volumetric_container_models (namespace_id, id),
+    -- Namespace of `centrifuged_container_model_organization_id`.
+    centrifuged_container_model_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `centrifuged_container_model_id`.
+    centrifuged_container_model_organization_id UUID NOT NULL,
+    FOREIGN KEY (centrifuged_container_model_namespace_id, centrifuged_container_model_id, centrifuged_container_model_organization_namespace_id, centrifuged_container_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, organization_namespace_id, organization_id),
     -- Required role of the `centrifuged_container` slot.
     centrifuged_container_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
     temperature_k DOUBLE PRECISION NOT NULL DEFAULT 293.15 CHECK (temperature_k > 0.0 AND temperature_k < 'Infinity'::double precision),
@@ -58,9 +66,10 @@ CREATE TABLE centrifuge_procedure_templates (
     centrifuged_with_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `centrifuged_container_model_id`.
     centrifuged_container_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (centrifuged_with_model_namespace_id, centrifuged_with_model_id, centrifuged_with_model_archived) REFERENCES centrifuge_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    FOREIGN KEY (centrifuged_container_model_namespace_id, centrifuged_container_model_id, centrifuged_container_model_archived) REFERENCES volumetric_container_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
+    FOREIGN KEY (centrifuged_with_model_namespace_id, centrifuged_with_model_id, centrifuged_with_model_archived, centrifuged_with_model_organization_namespace_id, centrifuged_with_model_organization_id) REFERENCES centrifuge_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (centrifuged_container_model_namespace_id, centrifuged_container_model_id, centrifuged_container_model_archived, centrifuged_container_model_organization_namespace_id, centrifuged_container_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 COMMENT ON COLUMN centrifuge_procedure_templates.temperature_k IS 'Target temperature in kelvin.';
@@ -119,17 +128,23 @@ CREATE CONSTRAINT TRIGGER centrifuge_procedure_templates_row AFTER INSERT ON pro
 CREATE CONSTRAINT TRIGGER centrifuge_procedure_templates_kept AFTER DELETE ON centrifuge_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_centrifuge_procedure_templates_row();
 
-REVOKE ALL ON centrifuge_procedure_templates FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON centrifuge_procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT, INSERT, UPDATE (temperature_k, temperature_tolerance_percentage, duration_s, duration_tolerance_percentage, speed_rpm, speed_rpm_tolerance_percentage) ON centrifuge_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE centrifuge_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE centrifuge_procedure_templates FORCE ROW LEVEL SECURITY;
 CREATE POLICY centrifuge_procedure_templates_select ON centrifuge_procedure_templates FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY centrifuge_procedure_templates_insert ON centrifuge_procedure_templates FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (centrifuged_with_model_namespace_id, centrifuged_with_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)) AND (centrifuged_container_model_namespace_id, centrifuged_container_model_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))) AND ((centrifuged_with_model_organization_namespace_id, centrifuged_with_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (centrifuged_with_model_namespace_id, centrifuged_with_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))) AND ((centrifuged_container_model_organization_namespace_id, centrifuged_container_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (centrifuged_container_model_namespace_id, centrifuged_container_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY centrifuge_procedure_templates_update ON centrifuge_procedure_templates FOR UPDATE TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
-    WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
+    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY centrifuge_procedure_templates_archived_insert ON centrifuge_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT centrifuged_with_model_archived AND NOT centrifuged_container_model_archived);
 CREATE POLICY centrifuge_procedure_templates_archived_update ON centrifuge_procedure_templates AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
@@ -158,7 +173,11 @@ CREATE TABLE centrifuge_procedures (
     centrifuge_procedure_template_namespace_id UUID NOT NULL,
     -- Typed template executed by this procedure.
     centrifuge_procedure_template_id UUID NOT NULL,
-    FOREIGN KEY (centrifuge_procedure_template_namespace_id, centrifuge_procedure_template_id) REFERENCES centrifuge_procedure_templates (namespace_id, id),
+    -- Namespace of `centrifuge_procedure_template_organization_id`.
+    centrifuge_procedure_template_organization_namespace_id UUID NOT NULL,
+    -- connetto organization owning the row named by `centrifuge_procedure_template_id`.
+    centrifuge_procedure_template_organization_id UUID NOT NULL,
+    FOREIGN KEY (centrifuge_procedure_template_namespace_id, centrifuge_procedure_template_id, centrifuge_procedure_template_organization_namespace_id, centrifuge_procedure_template_organization_id) REFERENCES centrifuge_procedure_templates (namespace_id, id, organization_namespace_id, organization_id),
     -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
     temperature_k DOUBLE PRECISION CHECK (temperature_k > 0.0 AND temperature_k < 'Infinity'::double precision),
@@ -172,7 +191,7 @@ CREATE TABLE centrifuge_procedures (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     -- Archive state of the row named by `centrifuge_procedure_template_id`.
     centrifuge_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (centrifuge_procedure_template_namespace_id, centrifuge_procedure_template_id, centrifuge_procedure_template_archived) REFERENCES centrifuge_procedure_templates (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (centrifuge_procedure_template_namespace_id, centrifuge_procedure_template_id, centrifuge_procedure_template_archived, centrifuge_procedure_template_organization_namespace_id, centrifuge_procedure_template_organization_id) REFERENCES centrifuge_procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 COMMENT ON COLUMN centrifuge_procedures.temperature_k IS 'Measured temperature k.';
@@ -204,7 +223,7 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON centrifuge_procedures FROM PUBLIC, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON centrifuge_procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT UPDATE (status_id) ON centrifuge_procedures TO aps_writer;
 ALTER FUNCTION copy_centrifuge_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_centrifuge_procedures_status() FROM PUBLIC;
@@ -257,13 +276,16 @@ REVOKE EXECUTE ON FUNCTION initialize_centrifuge_procedures_status() FROM PUBLIC
 CREATE TRIGGER centrifuge_procedures_status_initialize BEFORE INSERT ON centrifuge_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_centrifuge_procedures_status();
 
-GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, centrifuge_procedure_template_namespace_id, centrifuge_procedure_template_id, temperature_k, speed_rpm, archived, centrifuge_procedure_template_archived), UPDATE (temperature_k, speed_rpm) ON centrifuge_procedures TO authenticated, bot_installation, delegated;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, centrifuge_procedure_template_namespace_id, centrifuge_procedure_template_id, centrifuge_procedure_template_organization_namespace_id, centrifuge_procedure_template_organization_id, temperature_k, speed_rpm, archived, centrifuge_procedure_template_archived), UPDATE (temperature_k, speed_rpm) ON centrifuge_procedures TO authenticated, bot_installation, delegated;
 ALTER TABLE centrifuge_procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE centrifuge_procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY centrifuge_procedures_select ON centrifuge_procedures FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY centrifuge_procedures_insert ON centrifuge_procedures FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)) AND (centrifuge_procedure_template_namespace_id, centrifuge_procedure_template_id) IN (SELECT * FROM authz.resources_with('reader'::authz.role)));
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))) AND ((centrifuge_procedure_template_organization_namespace_id, centrifuge_procedure_template_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (centrifuge_procedure_template_namespace_id, centrifuge_procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY centrifuge_procedures_archived_insert ON centrifuge_procedures AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT centrifuge_procedure_template_archived);
 CREATE POLICY centrifuge_procedures_blocked_select ON centrifuge_procedures AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -284,7 +306,9 @@ CREATE TRIGGER centrifuge_procedures_audit AFTER INSERT OR DELETE ON centrifuge_
 CREATE TRIGGER centrifuge_procedures_update_audit AFTER UPDATE ON centrifuge_procedures
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 CREATE POLICY centrifuge_procedures_update ON centrifuge_procedures FOR UPDATE TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)))
-    WITH CHECK ((namespace_id, id) IN (SELECT * FROM authz.resources_with('writer'::authz.role)));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
+    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY centrifuge_procedures_archived_update ON centrifuge_procedures AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
