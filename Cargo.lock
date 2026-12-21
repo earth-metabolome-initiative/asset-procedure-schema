@@ -2221,7 +2221,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 [[package]]
 name = "pg2sqlite"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#fb147e3928fa0fc761fedf75bcd371d644989bed"
+source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#1c78406d2faed877aedfaf5c6a55895eac364061"
 dependencies = [
  "diesel",
  "libsqlite3-sys",
@@ -2241,7 +2241,7 @@ dependencies = [
 [[package]]
 name = "pg2sqlite-runtime"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#fb147e3928fa0fc761fedf75bcd371d644989bed"
+source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#1c78406d2faed877aedfaf5c6a55895eac364061"
 dependencies = [
  "diesel",
  "diesel-dynamic-schema",
@@ -3105,7 +3105,7 @@ dependencies = [
 [[package]]
 name = "sql-values"
 version = "0.9.0"
-source = "git+https://github.com/connetto-rs/sql-values?branch=main#6fdf4bda14299c24d69c4a7abfa86b7244e4e3da"
+source = "git+https://github.com/connetto-rs/sql-values?branch=main#7f566cbb8c671e0db582d0d5087812d17df9fcd8"
 dependencies = [
  "jiff 0.2.46",
  "sqlstate",
