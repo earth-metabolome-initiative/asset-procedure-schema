@@ -1,6 +1,6 @@
 //! Builder executable that validates the APS schema and generates the `aps/`
 //! crates.
-use std::{path::Path, process::Command};
+use std::{ffi::OsString, path::Path, process::Command};
 
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
@@ -189,24 +189,62 @@ fn generate_table_kind_export(
     }))
 }
 
+/// What a builder run does.
+#[derive(Debug, PartialEq, Eq)]
+enum Mode {
+    /// Checks the scope policies, then validates the schema and generates the
+    /// crates.
+    Generate,
+    /// Writes the scope policies when `write` is set, else checks them.
+    ScopePolicies {
+        /// Whether the run writes the scope policies.
+        write: bool,
+    },
+}
+
+/// Why the builder's arguments select no mode.
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+enum ModeError {
+    /// More than one argument.
+    #[error("expected one scope policy mode")]
+    ExtraArgument,
+    /// An argument naming no mode.
+    #[error("unknown builder mode {0:?}")]
+    Unknown(OsString),
+}
+
+impl Mode {
+    /// The mode `arguments`, the executable name excluded, select.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `arguments` hold more than one argument or one
+    /// naming no mode.
+    fn from_arguments(arguments: impl IntoIterator<Item = OsString>) -> Result<Self, ModeError> {
+        let mut arguments = arguments.into_iter();
+        let Some(argument) = arguments.next() else {
+            return Ok(Self::Generate);
+        };
+        if arguments.next().is_some() {
+            return Err(ModeError::ExtraArgument);
+        }
+        match argument.to_str() {
+            Some("--write-scope-policies") => Ok(Self::ScopePolicies { write: true }),
+            Some("--check-scope-policies") => Ok(Self::ScopePolicies { write: false }),
+            _ => Err(ModeError::Unknown(argument)),
+        }
+    }
+}
+
 /// Validates the schema and generates the `aps/` workspace crates, which
 /// follow the schema even while findings remain.
 ///
 /// # Errors
 ///
-/// Returns an error when the scope policies are stale, or after generation
-/// when SQLippy reports a finding.
+/// Returns an error when the arguments select no mode, when the scope
+/// policies are stale, or after generation when SQLippy reports a finding.
 pub fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut arguments = std::env::args_os().skip(1);
-    if let Some(argument) = arguments.next() {
-        if arguments.next().is_some() {
-            return Err("expected one scope policy mode".into());
-        }
-        let write = match argument.to_str() {
-            Some("--write-scope-policies") => true,
-            Some("--check-scope-policies") => false,
-            _ => return Err("unknown builder mode".into()),
-        };
+    if let Mode::ScopePolicies { write } = Mode::from_arguments(std::env::args_os().skip(1))? {
         scope_policies::update(Path::new(".."), write)?;
         return Ok(());
     }
@@ -357,5 +395,32 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
     match verdict {
         Some(verdict) => Err(verdict.into()),
         None => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::ffi::OsString;
+
+    use super::{Mode, ModeError};
+
+    /// The mode `arguments` select.
+    fn mode(arguments: &[&str]) -> Result<Mode, ModeError> {
+        Mode::from_arguments(arguments.iter().map(OsString::from))
+    }
+
+    #[test]
+    fn arguments_select_the_builder_mode() {
+        assert_eq!(mode(&[]), Ok(Mode::Generate));
+        assert_eq!(mode(&["--write-scope-policies"]), Ok(Mode::ScopePolicies { write: true }));
+        assert_eq!(mode(&["--check-scope-policies"]), Ok(Mode::ScopePolicies { write: false }));
+        assert_eq!(
+            mode(&["--check-scope-policies", "--write-scope-policies"]),
+            Err(ModeError::ExtraArgument)
+        );
+        assert_eq!(
+            mode(&["--scope-policies"]),
+            Err(ModeError::Unknown(OsString::from("--scope-policies")))
+        );
     }
 }

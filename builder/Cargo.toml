@@ -18,3 +18,7 @@ sqlparser = { version = "0.64", git = "https://github.com/apache/datafusion-sqlp
 sqlparser-expr-eval = { git = "https://github.com/connetto-rs/sqlparser-expr-eval", branch = "main", default-features = false }
 quote = "1.0"
 proc-macro2 = "1.0"
+thiserror = "2.0"
+
+[dev-dependencies]
+tempfile = "3.27"

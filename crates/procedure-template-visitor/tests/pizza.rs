@@ -3,20 +3,24 @@
 
 use core::convert::Infallible;
 
-use aps_assets::procedure_assets;
+use aps::{AssetColumns, TypedRows};
+use aps_assets::{Asset, AssetKey, assets, procedure_assets};
 use aps_procedure_templates::{
     ProcedureTemplateKey, disposal_procedures, procedure_template_slots, procedures,
 };
+use aps_resources::asset_models;
 use aps_test_utils::{Pizza, Replica, Tenant};
 use aps_traits::validation::validated;
 use diesel::{
-    ExpressionMethods, NullableExpressionMethods, QueryDsl, RunQueryDsl, SqliteConnection,
+    ExpressionMethods, NullableExpressionMethods, QueryDsl, RunQueryDsl, SelectableHelper,
+    SqliteConnection,
 };
-use diesel_builders::{GetColumnExt, TableBuilder, TrySetColumnExt};
+use diesel_builders::{GetColumnExt, GetModel, TableBuilder, TrySetColumnExt};
 use procedure_template_visitor::{
     GuidedProcedure, GuidedProcedureError, GuidedProcedurePseudocode, ProcedureTemplateGraph,
 };
 use rosetta_utc::TimestampUTC;
+use rosetta_uuid::Uuid;
 
 /// A replica holding a tenant's pizza template with `toppings`, acting as the
 /// tenant's user, and the graph of the template.
@@ -162,6 +166,70 @@ fn a_guided_run_records_every_procedure_completed() {
         .get_result(conn)
         .unwrap();
     assert_eq!(inherited, 6);
+}
+
+#[test]
+fn an_asset_bound_at_the_root_is_handed_to_the_step_using_its_slot() {
+    let (mut replica, tenant, pizza, graph) = pizza(&["Add olives"]);
+    let at = TimestampUTC::now();
+    let oven_model = GetModel::<asset_models::table>::get_model_ref(pizza.oven()).key();
+    let oven_key = AssetKey { namespace_id: tenant.namespace(), id: Uuid::new_v4() };
+    replica
+        .write(|conn| {
+            conn.insert_produced_asset(
+                "physical_assets",
+                &AssetColumns {
+                    key: oven_key,
+                    organization: tenant.organization(),
+                    project: tenant.project(),
+                    created_by_id: tenant.user(),
+                    model: oven_model,
+                    model_organization: tenant.organization(),
+                    name: "Oven 1".to_owned(),
+                    description: None,
+                },
+                &[],
+            )
+            .expect("oven inserted");
+            let oven: (Asset,) = (assets::table
+                .filter(assets::namespace_id.eq(oven_key.namespace_id))
+                .filter(assets::id.eq(oven_key.id))
+                .select(Asset::as_select())
+                .first(conn)?,);
+            let mut run = GuidedProcedure::new(
+                &graph,
+                tenant.namespace(),
+                tenant.organization(),
+                tenant.project(),
+                tenant.user(),
+                conn,
+            )
+            .and_then::<procedures::table, GuidedProcedureError>(|builder, slots, _| {
+                slots
+                    .bind_model("flour", pizza.flour())?
+                    .bind_model("dough", pizza.dough())?
+                    .bind_model("pizza", pizza.pizza())?
+                    .bind_asset("oven", &oven)?;
+                finished(builder, at)
+            })
+            .expect("root recorded");
+            for _ in 0..3 {
+                run = run
+                    .and_then::<procedures::table, GuidedProcedureError>(|builder, _, _| {
+                        finished(builder, at)
+                    })
+                    .expect("step recorded");
+            }
+            run.finish().expect("run finished");
+            Ok(())
+        })
+        .unwrap();
+    let ovens: Vec<Option<Uuid>> = procedure_assets::table
+        .filter(procedure_assets::asset_model_id.eq(oven_model.id))
+        .select(procedure_assets::asset_id)
+        .load(replica.connection())
+        .unwrap();
+    assert_eq!(ovens, [Some(oven_key.id); 2]);
 }
 
 #[test]
