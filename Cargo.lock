@@ -2229,7 +2229,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 [[package]]
 name = "pg2sqlite"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#4ad01214d274b0e251634f9be2723b7826f4b394"
+source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#4209b6357408b196a7d2ccf7cc1751023aa3bf71"
 dependencies = [
  "diesel",
  "libsqlite3-sys",
@@ -2249,7 +2249,7 @@ dependencies = [
 [[package]]
 name = "pg2sqlite-runtime"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#4ad01214d274b0e251634f9be2723b7826f4b394"
+source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#4209b6357408b196a7d2ccf7cc1751023aa3bf71"
 dependencies = [
  "diesel",
  "diesel-dynamic-schema",
@@ -3091,7 +3091,7 @@ dependencies = [
 [[package]]
 name = "sql-traits"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/sql-traits?branch=main#2b4a2fca89ad5dbf2d2b44c8b7fcf233835e7392"
+source = "git+https://github.com/connetto-rs/sql-traits?branch=main#f490462316b73abfa2b900fcf31c66ca09b445eb"
 dependencies = [
  "geometric-traits",
  "once_cell",
@@ -3139,7 +3139,7 @@ checksum = "3bbd3cea1af3f188e6608fc3dee34d27b6b41758ffc2c1a4edea2ebbaebe2ca8"
 [[package]]
 name = "sqlippy"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/SQLippy?branch=main#9d25a18bb29b1dea2d3b1eace38a5eb11813ddd5"
+source = "git+https://github.com/connetto-rs/SQLippy?branch=main#0fbf05d9b5ca2c64e1dd33daeac32cbb74835b47"
 dependencies = [
  "heck",
  "inflection-rs",
@@ -3227,7 +3227,7 @@ dependencies = [
 [[package]]
 name = "sqlparser-expr-eval"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/sqlparser-expr-eval?branch=main#15c0bc83247512e2537ec87f1cdcba00c38c292e"
+source = "git+https://github.com/connetto-rs/sqlparser-expr-eval?branch=main#c0d5b9130381408ef5798b601bd52e23ece71d75"
 dependencies = [
  "quine-mc_cluskey",
  "recursive",
