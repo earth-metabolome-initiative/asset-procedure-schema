@@ -2229,7 +2229,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 [[package]]
 name = "pg2sqlite"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#a41a96e88c504d6640b2ec917b2394151cf594e4"
+source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#ad2e9be1b16505db0551bcbe8b428de22f2a9ed3"
 dependencies = [
  "diesel",
  "libsqlite3-sys",
@@ -2249,7 +2249,7 @@ dependencies = [
 [[package]]
 name = "pg2sqlite-runtime"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#a41a96e88c504d6640b2ec917b2394151cf594e4"
+source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#ad2e9be1b16505db0551bcbe8b428de22f2a9ed3"
 dependencies = [
  "diesel",
  "diesel-dynamic-schema",
@@ -3124,7 +3124,7 @@ dependencies = [
 [[package]]
 name = "sql_relations"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/synql?branch=main#c59e3364bdaf0813c3f27e6135ed5fda191e988c"
+source = "git+https://github.com/connetto-rs/synql?branch=main#1aad4ac81de3ca463b0c354623540c21c799dfb4"
 dependencies = [
  "sql-traits",
  "sqlparser",
@@ -3139,7 +3139,7 @@ checksum = "3bbd3cea1af3f188e6608fc3dee34d27b6b41758ffc2c1a4edea2ebbaebe2ca8"
 [[package]]
 name = "sqlippy"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/SQLippy?branch=main#0fbf05d9b5ca2c64e1dd33daeac32cbb74835b47"
+source = "git+https://github.com/connetto-rs/SQLippy?branch=main#20383f4935ad055b2f0a337fca2f3339d9914abe"
 dependencies = [
  "heck",
  "inflection-rs",
@@ -3227,7 +3227,7 @@ dependencies = [
 [[package]]
 name = "sqlparser-expr-eval"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/sqlparser-expr-eval?branch=main#c0d5b9130381408ef5798b601bd52e23ece71d75"
+source = "git+https://github.com/connetto-rs/sqlparser-expr-eval?branch=main#f9245dd2570ff6acbb9382936be1905538bf383c"
 dependencies = [
  "quine-mc_cluskey",
  "recursive",
@@ -3368,7 +3368,7 @@ dependencies = [
 [[package]]
 name = "synql"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/synql?branch=main#c59e3364bdaf0813c3f27e6135ed5fda191e988c"
+source = "git+https://github.com/connetto-rs/synql?branch=main#1aad4ac81de3ca463b0c354623540c21c799dfb4"
 dependencies = [
  "enumflags2",
  "geometric-traits",
@@ -4221,9 +4221,9 @@ dependencies = [
 
 [[package]]
 name = "zip"
-version = "9.10.0"
+version = "9.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9fffaf455379727f22cc7e9c3cbb53957829e61d7d92d8462d626e7f9114d304"
+checksum = "2818a6b0a5ec71ca380f55ac6af397b26bfdb8e3764115e2e628245e096a6611"
 dependencies = [
  "constant_time_eq",
  "crc32fast",
