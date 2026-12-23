@@ -1,60 +1,27 @@
--- A procedure is one execution of a published template. A composite template
--- runs as a parent procedure whose children each execute one of its steps,
--- once, or once per asset of the step's repeat slot.
 CREATE TABLE procedures (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identifier of the connetto `resource` of kind `'ownable'` this procedure extends.
     id UUID NOT NULL,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row.
     organization_id UUID NOT NULL,
-    -- Namespace of `project_id`.
     project_namespace_id UUID NOT NULL,
-    -- connetto project holding the procedure.
     project_id UUID NOT NULL,
-    -- Most concrete APS table holding this procedure.
     table_name_id public.table_kind NOT NULL REFERENCES table_names (id),
-    -- Namespace of `procedure_template_id`.
     procedure_template_namespace_id UUID NOT NULL,
-    -- Template the procedure executes.
     procedure_template_id UUID NOT NULL,
-    -- Lifecycle status, `planned`, `in_progress`, `completed`, `aborted` or
-    -- `skipped`. Only a step is skipped, and skipping a non-optional step
-    -- records a deviation whose reason is in `note`.
     status_id TEXT NOT NULL DEFAULT 'planned' REFERENCES procedure_statuses (id),
-    -- Namespace of `parent_procedure_id`.
     parent_procedure_namespace_id UUID,
-    -- Procedure whose step this procedure executes.
     parent_procedure_id UUID,
-    -- Namespace of `parent_template_id`.
     parent_template_namespace_id UUID,
-    -- Template of the parent procedure.
     parent_template_id UUID,
-    -- Namespace of `step_id`.
     step_namespace_id UUID,
-    -- The step of the parent template this procedure executes.
     step_id UUID,
-    -- Namespace of `root_procedure_id`.
     root_procedure_namespace_id UUID NOT NULL,
-    -- Top-level procedure of the run this procedure belongs to, itself for a
-    -- procedure without a parent.
     root_procedure_id UUID NOT NULL,
-    -- Namespace of `repeat_procedure_asset_id`.
     repeat_procedure_asset_namespace_id UUID,
-    -- Parent binding of the repeat slot this run of a repeated step is for.
     repeat_procedure_asset_id UUID,
-    -- When the procedure is planned to happen.
     planned_for TIMESTAMPTZ,
-    -- When the procedure started, by the clock of the device that recorded
-    -- it, which uploads the change later when offline. A time entered by
-    -- hand may lie earlier, and none lies beyond the clock tolerance ahead.
     started_at TIMESTAMPTZ CHECK (started_at <= now() + interval '5 minutes'),
-    -- When the procedure completed, was aborted or was skipped, by the same
-    -- device clock and under the same bound as `started_at`.
     ended_at TIMESTAMPTZ CHECK (ended_at <= now() + interval '5 minutes'),
-    -- connetto user who performed the procedure.
     performed_by_id UUID REFERENCES users (id),
     performed_by_installation_namespace_id UUID,
     performed_by_installation_id UUID,
@@ -62,7 +29,6 @@ CREATE TABLE procedures (
         REFERENCES app_installations (organization_namespace_id, organization_id, namespace_id, id),
     CONSTRAINT procedures_installation_performer_pair CHECK ((performed_by_installation_namespace_id IS NULL) = (performed_by_installation_id IS NULL)),
     CONSTRAINT procedures_single_performer CHECK (performed_by_id IS NULL OR performed_by_installation_id IS NULL),
-    -- Free-text note, editable in every status.
     note TEXT CHECK (note <> '' AND length(note) <= 65536),
     CHECK ((parent_procedure_namespace_id, parent_procedure_id) <> (namespace_id, id)),
     CHECK ((parent_procedure_id IS NULL) = (step_id IS NULL)),
@@ -92,13 +58,9 @@ CREATE TABLE procedures (
     FOREIGN KEY (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, procedure_template_namespace_id, procedure_template_id)
         REFERENCES procedure_template_steps (namespace_id, id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (namespace_id, id, project_namespace_id, project_id) REFERENCES resources (namespace_id, id, parent_namespace_id, parent_id) ON UPDATE CASCADE ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Resource kind fixed to `'ownable'`.
     kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'::authz.resource_kind),
-    -- Archive state of the row named by `procedure_template_id`.
     procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `parent_procedure_id`.
     parent_procedure_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
     UNIQUE (organization_namespace_id, organization_id, namespace_id, id, archived),
@@ -114,6 +76,36 @@ CREATE TABLE procedures (
     CHECK ((step_namespace_id IS NULL) = (step_id IS NULL)),
     CHECK ((repeat_procedure_asset_namespace_id IS NULL) = (repeat_procedure_asset_id IS NULL))
 );
+COMMENT ON TABLE procedures IS 'A procedure is one execution of a published template. A composite template runs as a parent procedure whose children each execute one of its steps, once, or once per asset of the step''s repeat slot.';
+COMMENT ON COLUMN procedures.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN procedures.id IS 'Identifier of the connetto `resource` of kind `''ownable''` this procedure extends.';
+COMMENT ON COLUMN procedures.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN procedures.organization_id IS 'connetto organization owning the row.';
+COMMENT ON COLUMN procedures.project_namespace_id IS 'Namespace of `project_id`.';
+COMMENT ON COLUMN procedures.project_id IS 'connetto project holding the procedure.';
+COMMENT ON COLUMN procedures.table_name_id IS 'Most concrete APS table holding this procedure.';
+COMMENT ON COLUMN procedures.procedure_template_namespace_id IS 'Namespace of `procedure_template_id`.';
+COMMENT ON COLUMN procedures.procedure_template_id IS 'Template the procedure executes.';
+COMMENT ON COLUMN procedures.status_id IS 'Lifecycle status, `planned`, `in_progress`, `completed`, `aborted` or `skipped`. Only a step is skipped, and skipping a non-optional step records a deviation whose reason is in `note`.';
+COMMENT ON COLUMN procedures.parent_procedure_namespace_id IS 'Namespace of `parent_procedure_id`.';
+COMMENT ON COLUMN procedures.parent_procedure_id IS 'Procedure whose step this procedure executes.';
+COMMENT ON COLUMN procedures.parent_template_namespace_id IS 'Namespace of `parent_template_id`.';
+COMMENT ON COLUMN procedures.parent_template_id IS 'Template of the parent procedure.';
+COMMENT ON COLUMN procedures.step_namespace_id IS 'Namespace of `step_id`.';
+COMMENT ON COLUMN procedures.step_id IS 'The step of the parent template this procedure executes.';
+COMMENT ON COLUMN procedures.root_procedure_namespace_id IS 'Namespace of `root_procedure_id`.';
+COMMENT ON COLUMN procedures.root_procedure_id IS 'Top-level procedure of the run this procedure belongs to, itself for a procedure without a parent.';
+COMMENT ON COLUMN procedures.repeat_procedure_asset_namespace_id IS 'Namespace of `repeat_procedure_asset_id`.';
+COMMENT ON COLUMN procedures.repeat_procedure_asset_id IS 'Parent binding of the repeat slot this run of a repeated step is for.';
+COMMENT ON COLUMN procedures.planned_for IS 'When the procedure is planned to happen.';
+COMMENT ON COLUMN procedures.started_at IS 'When the procedure started, by the clock of the device that recorded it, which uploads the change later when offline. A time entered by hand may lie earlier, and none lies beyond the clock tolerance ahead.';
+COMMENT ON COLUMN procedures.ended_at IS 'When the procedure completed, was aborted or was skipped, by the same device clock and under the same bound as `started_at`.';
+COMMENT ON COLUMN procedures.performed_by_id IS 'connetto user who performed the procedure.';
+COMMENT ON COLUMN procedures.note IS 'Free-text note, editable in every status.';
+COMMENT ON COLUMN procedures.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN procedures.kind IS 'Resource kind fixed to `''ownable''`.';
+COMMENT ON COLUMN procedures.procedure_template_archived IS 'Archive state of the row named by `procedure_template_id`.';
+COMMENT ON COLUMN procedures.parent_procedure_archived IS 'Archive state of the row named by `parent_procedure_id`.';
 CREATE INDEX ON procedures (procedure_template_namespace_id, procedure_template_id);
 CREATE INDEX ON procedures (parent_procedure_namespace_id, parent_procedure_id, project_namespace_id, project_id);
 CREATE INDEX ON procedures (root_procedure_namespace_id, root_procedure_id);
@@ -133,70 +125,36 @@ INSERT INTO table_names (id) VALUES ('procedures');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id) VALUES ('procedures', 'procedures');
 UPDATE table_names SET instance_table_name_id = 'procedures' WHERE id = 'procedure_templates';
 
--- The only place a procedure names an asset. `asset_id` stays NULL when the
--- asset's model is known but its identity is not tracked. The status is a
--- copy of the procedure's, kept by the cascade, so closed procedures can be
--- guarded and aborted or skipped ones excluded from the uniqueness of production and
--- consumption. A row filling a child slot its step binds names the parent's
--- row, and only rows without one count towards that uniqueness.
 CREATE TABLE procedure_assets (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identifier of the binding.
     id UUID NOT NULL,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the procedure.
     organization_id UUID NOT NULL,
-    -- Namespace of `procedure_id`.
     procedure_namespace_id UUID NOT NULL,
-    -- Procedure binding the asset.
     procedure_id UUID NOT NULL,
-    -- Namespace of `procedure_template_id`.
     procedure_template_namespace_id UUID NOT NULL,
-    -- Template of the procedure.
     procedure_template_id UUID NOT NULL,
-    -- Status of the procedure, kept equal by the cascade.
     status_id TEXT NOT NULL DEFAULT 'planned',
-    -- Namespace of `slot_id`.
     slot_namespace_id UUID NOT NULL,
-    -- Slot the asset fills.
     slot_id UUID NOT NULL,
-    -- Namespace of `slot_asset_model_id`.
     slot_asset_model_namespace_id UUID NOT NULL,
-    -- Model of the slot.
     slot_asset_model_id UUID NOT NULL,
-    -- Role of the slot.
     slot_role_id TEXT NOT NULL,
-    -- Namespace of `asset_model_id`.
     asset_model_namespace_id UUID NOT NULL,
-    -- Model of the asset, equal to or below the slot's.
     asset_model_id UUID NOT NULL,
-    -- Namespace of `asset_model_organization_id`.
     asset_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `asset_model_id`.
     asset_model_organization_id UUID NOT NULL,
-    -- Namespace of `asset_id`.
     asset_namespace_id UUID,
-    -- Tracked asset, NULL when only its model is known.
     asset_id UUID,
-    -- Namespace of `asset_organization_id`.
     asset_organization_namespace_id UUID,
-    -- connetto organization owning the row named by `asset_id`.
     asset_organization_id UUID,
     CHECK ((asset_organization_namespace_id IS NULL) = (asset_id IS NULL)),
     CHECK ((asset_organization_id IS NULL) = (asset_id IS NULL)),
-    -- Namespace of `parent_procedure_asset_id`.
     parent_procedure_asset_namespace_id UUID,
-    -- Parent procedure's binding this row inherits through the step's slot binding.
     parent_procedure_asset_id UUID,
-    -- Namespace of `parent_procedure_id`.
     parent_procedure_namespace_id UUID,
-    -- Parent of the procedure, set exactly on a row that inherits a parent binding.
     parent_procedure_id UUID,
-    -- Namespace of `parent_template_id`.
     parent_template_namespace_id UUID,
-    -- Template of the procedure's parent, copied from the procedure on insert.
     parent_template_id UUID,
     CHECK ((parent_procedure_asset_id IS NULL) = (parent_procedure_id IS NULL)),
     CHECK ((parent_template_namespace_id IS NULL) = (parent_template_id IS NULL)),
@@ -215,11 +173,8 @@ CREATE TABLE procedure_assets (
     FOREIGN KEY (procedure_namespace_id, procedure_id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id) REFERENCES procedures (namespace_id, id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id),
     FOREIGN KEY (parent_procedure_asset_namespace_id, parent_procedure_asset_id, parent_procedure_namespace_id, parent_procedure_id, asset_model_namespace_id, asset_model_id, organization_namespace_id, organization_id)
         REFERENCES procedure_assets (namespace_id, id, procedure_namespace_id, procedure_id, asset_model_namespace_id, asset_model_id, organization_namespace_id, organization_id),
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `asset_id`.
     asset_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `asset_model_id`.
     asset_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (asset_namespace_id, asset_id, asset_archived, asset_organization_namespace_id, asset_organization_id) REFERENCES assets (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (asset_model_namespace_id, asset_model_id, asset_model_archived, asset_model_organization_namespace_id, asset_model_organization_id) REFERENCES asset_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
@@ -229,40 +184,57 @@ CREATE TABLE procedure_assets (
     CHECK ((parent_procedure_asset_namespace_id IS NULL) = (parent_procedure_asset_id IS NULL)),
     CHECK ((parent_procedure_namespace_id IS NULL) = (parent_procedure_id IS NULL))
 );
+COMMENT ON TABLE procedure_assets IS 'The only place a procedure names an asset. `asset_id` stays NULL when the asset''s model is known but its identity is not tracked. The status is a copy of the procedure''s, kept by the cascade, so closed procedures can be guarded and aborted or skipped ones excluded from the uniqueness of production and consumption. A row filling a child slot its step binds names the parent''s row, and only rows without one count towards that uniqueness.';
+COMMENT ON COLUMN procedure_assets.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN procedure_assets.id IS 'Identifier of the binding.';
+COMMENT ON COLUMN procedure_assets.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN procedure_assets.organization_id IS 'connetto organization owning the procedure.';
+COMMENT ON COLUMN procedure_assets.procedure_namespace_id IS 'Namespace of `procedure_id`.';
+COMMENT ON COLUMN procedure_assets.procedure_id IS 'Procedure binding the asset.';
+COMMENT ON COLUMN procedure_assets.procedure_template_namespace_id IS 'Namespace of `procedure_template_id`.';
+COMMENT ON COLUMN procedure_assets.procedure_template_id IS 'Template of the procedure.';
+COMMENT ON COLUMN procedure_assets.status_id IS 'Status of the procedure, kept equal by the cascade.';
+COMMENT ON COLUMN procedure_assets.slot_namespace_id IS 'Namespace of `slot_id`.';
+COMMENT ON COLUMN procedure_assets.slot_id IS 'Slot the asset fills.';
+COMMENT ON COLUMN procedure_assets.slot_asset_model_namespace_id IS 'Namespace of `slot_asset_model_id`.';
+COMMENT ON COLUMN procedure_assets.slot_asset_model_id IS 'Model of the slot.';
+COMMENT ON COLUMN procedure_assets.slot_role_id IS 'Role of the slot.';
+COMMENT ON COLUMN procedure_assets.asset_model_namespace_id IS 'Namespace of `asset_model_id`.';
+COMMENT ON COLUMN procedure_assets.asset_model_id IS 'Model of the asset, equal to or below the slot''s.';
+COMMENT ON COLUMN procedure_assets.asset_model_organization_namespace_id IS 'Namespace of `asset_model_organization_id`.';
+COMMENT ON COLUMN procedure_assets.asset_model_organization_id IS 'connetto organization owning the row named by `asset_model_id`.';
+COMMENT ON COLUMN procedure_assets.asset_namespace_id IS 'Namespace of `asset_id`.';
+COMMENT ON COLUMN procedure_assets.asset_id IS 'Tracked asset, NULL when only its model is known.';
+COMMENT ON COLUMN procedure_assets.asset_organization_namespace_id IS 'Namespace of `asset_organization_id`.';
+COMMENT ON COLUMN procedure_assets.asset_organization_id IS 'connetto organization owning the row named by `asset_id`.';
+COMMENT ON COLUMN procedure_assets.parent_procedure_asset_namespace_id IS 'Namespace of `parent_procedure_asset_id`.';
+COMMENT ON COLUMN procedure_assets.parent_procedure_asset_id IS 'Parent procedure''s binding this row inherits through the step''s slot binding.';
+COMMENT ON COLUMN procedure_assets.parent_procedure_namespace_id IS 'Namespace of `parent_procedure_id`.';
+COMMENT ON COLUMN procedure_assets.parent_procedure_id IS 'Parent of the procedure, set exactly on a row that inherits a parent binding.';
+COMMENT ON COLUMN procedure_assets.parent_template_namespace_id IS 'Namespace of `parent_template_id`.';
+COMMENT ON COLUMN procedure_assets.parent_template_id IS 'Template of the procedure''s parent, copied from the procedure on insert.';
+COMMENT ON COLUMN procedure_assets.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN procedure_assets.asset_archived IS 'Archive state of the row named by `asset_id`.';
+COMMENT ON COLUMN procedure_assets.asset_model_archived IS 'Archive state of the row named by `asset_model_id`.';
 CREATE INDEX ON procedure_assets (asset_namespace_id, asset_id);
 CREATE INDEX ON procedure_assets (slot_namespace_id, slot_id);
 CREATE INDEX ON procedure_assets (parent_procedure_asset_namespace_id, parent_procedure_asset_id);
 CREATE INDEX ON procedure_assets (asset_model_namespace_id, asset_model_id, slot_asset_model_namespace_id, slot_asset_model_id);
 INSERT INTO table_names (id) VALUES ('procedure_assets');
 
--- The value a procedure records for a parameter its template declares. The
--- status is a copy of the procedure's, kept by the cascade.
 CREATE TABLE procedure_parameter_values (
-    -- Namespace of `procedure_id`.
     procedure_namespace_id UUID NOT NULL,
-    -- Procedure recording the value.
     procedure_id UUID NOT NULL,
-    -- Namespace of `parameter_id`.
     parameter_namespace_id UUID NOT NULL,
-    -- Parameter of the procedure's template.
     parameter_id UUID NOT NULL,
-    -- Namespace of `procedure_template_id`.
     procedure_template_namespace_id UUID NOT NULL,
-    -- Template of the procedure.
     procedure_template_id UUID NOT NULL,
-    -- Status of the procedure, kept equal by the cascade.
     status_id TEXT NOT NULL DEFAULT 'planned',
-    -- Kind of the parameter's value.
     value_kind_id TEXT NOT NULL,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the procedure.
     organization_id UUID NOT NULL,
-    -- Value of a number parameter, in the parameter's unit.
     number_value DOUBLE PRECISION CHECK (number_value > '-Infinity'::double precision AND number_value < 'Infinity'::double precision),
-    -- Value of a text parameter.
     text_value TEXT CHECK (text_value <> '' AND length(text_value) <= 8192),
-    -- Value of a boolean parameter.
     boolean_value BOOLEAN,
     PRIMARY KEY (procedure_namespace_id, procedure_id, parameter_namespace_id, parameter_id, organization_namespace_id, organization_id),
     CHECK ((number_value IS NOT NULL) = (value_kind_id = 'number')),
@@ -273,10 +245,24 @@ CREATE TABLE procedure_parameter_values (
         DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (parameter_namespace_id, parameter_id, procedure_template_namespace_id, procedure_template_id, value_kind_id)
         REFERENCES procedure_template_parameters (namespace_id, id, procedure_template_namespace_id, procedure_template_id, value_kind_id),
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (organization_namespace_id, organization_id, procedure_namespace_id, procedure_id, archived) REFERENCES procedures (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE procedure_parameter_values IS 'The value a procedure records for a parameter its template declares. The status is a copy of the procedure''s, kept by the cascade.';
+COMMENT ON COLUMN procedure_parameter_values.procedure_namespace_id IS 'Namespace of `procedure_id`.';
+COMMENT ON COLUMN procedure_parameter_values.procedure_id IS 'Procedure recording the value.';
+COMMENT ON COLUMN procedure_parameter_values.parameter_namespace_id IS 'Namespace of `parameter_id`.';
+COMMENT ON COLUMN procedure_parameter_values.parameter_id IS 'Parameter of the procedure''s template.';
+COMMENT ON COLUMN procedure_parameter_values.procedure_template_namespace_id IS 'Namespace of `procedure_template_id`.';
+COMMENT ON COLUMN procedure_parameter_values.procedure_template_id IS 'Template of the procedure.';
+COMMENT ON COLUMN procedure_parameter_values.status_id IS 'Status of the procedure, kept equal by the cascade.';
+COMMENT ON COLUMN procedure_parameter_values.value_kind_id IS 'Kind of the parameter''s value.';
+COMMENT ON COLUMN procedure_parameter_values.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN procedure_parameter_values.organization_id IS 'connetto organization owning the procedure.';
+COMMENT ON COLUMN procedure_parameter_values.number_value IS 'Value of a number parameter, in the parameter''s unit.';
+COMMENT ON COLUMN procedure_parameter_values.text_value IS 'Value of a text parameter.';
+COMMENT ON COLUMN procedure_parameter_values.boolean_value IS 'Value of a boolean parameter.';
+COMMENT ON COLUMN procedure_parameter_values.archived IS 'Archive state inherited from this resource.';
 CREATE INDEX ON procedure_parameter_values (parameter_namespace_id, parameter_id);
 INSERT INTO table_names (id) VALUES ('procedure_parameter_values');
 
@@ -804,37 +790,20 @@ CREATE TRIGGER procedure_assets_guard_update AFTER UPDATE OF namespace_id, id, p
         OR (OLD.parent_procedure_asset_namespace_id, OLD.parent_procedure_asset_id) IS DISTINCT FROM (NEW.parent_procedure_asset_namespace_id, NEW.parent_procedure_asset_id)
         OR (OLD.parent_procedure_namespace_id, OLD.parent_procedure_id) IS DISTINCT FROM (NEW.parent_procedure_namespace_id, NEW.parent_procedure_id)) EXECUTE FUNCTION guard_procedure_asset();
 
--- One row per binding naming an asset, kept equal to the binding and its
--- procedure by trusted triggers, so an asset's readers check its lifetime
--- without reading the procedures that used it.
 CREATE TABLE asset_uses (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Binding naming the asset.
     id UUID NOT NULL,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the procedure.
     organization_id UUID NOT NULL,
-    -- Namespace of `asset_id`.
     asset_namespace_id UUID NOT NULL,
-    -- Asset the binding names.
     asset_id UUID NOT NULL,
-    -- Namespace of `procedure_id`.
     procedure_namespace_id UUID NOT NULL,
-    -- Procedure binding the asset.
     procedure_id UUID NOT NULL,
-    -- Namespace and identifier pairs from the root down, each followed by `/`.
     lineage TEXT NOT NULL CHECK (lineage <> '' AND length(lineage) <= 4096),
-    -- Whether the binding produces the asset.
     produces BOOLEAN NOT NULL,
-    -- Whether the binding consumes the asset.
     consumes BOOLEAN NOT NULL,
-    -- Status of the procedure.
     status_id TEXT NOT NULL,
-    -- When the procedure started.
     started_at TIMESTAMPTZ CHECK (started_at <= now() + interval '5 minutes'),
-    -- When the procedure ended.
     ended_at TIMESTAMPTZ CHECK (ended_at <= now() + interval '5 minutes'),
     FOREIGN KEY (namespace_id, id, organization_namespace_id, organization_id, asset_namespace_id, asset_id, procedure_namespace_id, procedure_id, status_id)
         REFERENCES procedure_assets (namespace_id, id, organization_namespace_id, organization_id, asset_namespace_id, asset_id, procedure_namespace_id, procedure_id, status_id) ON DELETE CASCADE
@@ -842,6 +811,21 @@ CREATE TABLE asset_uses (
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (asset_namespace_id, asset_id) REFERENCES assets (namespace_id, id)
 );
+COMMENT ON TABLE asset_uses IS 'One row per binding naming an asset, kept equal to the binding and its procedure by trusted triggers, so an asset''s readers check its lifetime without reading the procedures that used it.';
+COMMENT ON COLUMN asset_uses.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN asset_uses.id IS 'Binding naming the asset.';
+COMMENT ON COLUMN asset_uses.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN asset_uses.organization_id IS 'connetto organization owning the procedure.';
+COMMENT ON COLUMN asset_uses.asset_namespace_id IS 'Namespace of `asset_id`.';
+COMMENT ON COLUMN asset_uses.asset_id IS 'Asset the binding names.';
+COMMENT ON COLUMN asset_uses.procedure_namespace_id IS 'Namespace of `procedure_id`.';
+COMMENT ON COLUMN asset_uses.procedure_id IS 'Procedure binding the asset.';
+COMMENT ON COLUMN asset_uses.lineage IS 'Namespace and identifier pairs from the root down, each followed by `/`.';
+COMMENT ON COLUMN asset_uses.produces IS 'Whether the binding produces the asset.';
+COMMENT ON COLUMN asset_uses.consumes IS 'Whether the binding consumes the asset.';
+COMMENT ON COLUMN asset_uses.status_id IS 'Status of the procedure.';
+COMMENT ON COLUMN asset_uses.started_at IS 'When the procedure started.';
+COMMENT ON COLUMN asset_uses.ended_at IS 'When the procedure ended.';
 CREATE INDEX ON asset_uses (asset_namespace_id, asset_id);
 CREATE INDEX ON asset_uses (procedure_namespace_id, procedure_id);
 CREATE INDEX ON asset_uses (status_id);
@@ -883,21 +867,21 @@ $$;
 ALTER FUNCTION lock_ledger_asset(UUID, UUID) OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION lock_ledger_asset(UUID, UUID) FROM PUBLIC;
 
--- Production and consumption facts visible to the asset's readers.
 CREATE TABLE asset_lifecycle_facts (
-    -- Namespace of `asset_id`.
     asset_namespace_id UUID NOT NULL,
-    -- Asset produced or consumed.
     asset_id UUID NOT NULL,
-    -- Namespace of `asset_organization_id`.
     asset_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `asset_id`.
     asset_organization_id UUID NOT NULL,
-    -- `true` for production, `false` for consumption.
     produces BOOLEAN NOT NULL,
     PRIMARY KEY (asset_namespace_id, asset_id, produces),
     FOREIGN KEY (asset_namespace_id, asset_id, asset_organization_namespace_id, asset_organization_id) REFERENCES assets (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE
 );
+COMMENT ON TABLE asset_lifecycle_facts IS 'Production and consumption facts visible to the asset''s readers.';
+COMMENT ON COLUMN asset_lifecycle_facts.asset_namespace_id IS 'Namespace of `asset_id`.';
+COMMENT ON COLUMN asset_lifecycle_facts.asset_id IS 'Asset produced or consumed.';
+COMMENT ON COLUMN asset_lifecycle_facts.asset_organization_namespace_id IS 'Namespace of `asset_organization_id`.';
+COMMENT ON COLUMN asset_lifecycle_facts.asset_organization_id IS 'connetto organization owning the row named by `asset_id`.';
+COMMENT ON COLUMN asset_lifecycle_facts.produces IS '`true` for production, `false` for consumption.';
 INSERT INTO table_names (id) VALUES ('asset_lifecycle_facts');
 REVOKE ALL ON asset_lifecycle_facts FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT, INSERT, DELETE ON asset_lifecycle_facts TO aps_writer;

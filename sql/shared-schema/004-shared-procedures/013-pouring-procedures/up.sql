@@ -11,92 +11,52 @@
 -- `poured_sample` | `produced` | The procedure creates the sample.
 -- `source_sample` | `input` | The sample supplies the transferred material.
 
--- Typed slots and parameters for pouring.
 CREATE TABLE pouring_procedure_templates (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identity shared with the parent template.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `source_sample_slot_id`.
     source_sample_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the source sample.
     source_sample_slot_id UUID NOT NULL,
-    -- Namespace of `source_sample_model_id`.
     source_sample_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the source sample.
     source_sample_model_id UUID NOT NULL,
-    -- Namespace of `source_sample_model_organization_id`.
     source_sample_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `source_sample_model_id`.
     source_sample_model_organization_id UUID NOT NULL,
     FOREIGN KEY (source_sample_model_namespace_id, source_sample_model_id, source_sample_model_organization_namespace_id, source_sample_model_organization_id) REFERENCES sample_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the source sample.
     source_sample_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
-    -- Namespace of `measured_with_slot_id`.
     measured_with_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `measured_with` assets.
     measured_with_slot_id UUID NOT NULL,
-    -- Namespace of `measured_with_model_id`.
     measured_with_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `measured_with` slot.
     measured_with_model_id UUID NOT NULL,
-    -- Namespace of `measured_with_model_organization_id`.
     measured_with_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `measured_with_model_id`.
     measured_with_model_organization_id UUID NOT NULL,
     FOREIGN KEY (measured_with_model_namespace_id, measured_with_model_id, measured_with_model_organization_namespace_id, measured_with_model_organization_id) REFERENCES volume_measuring_device_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `measured_with` slot.
     measured_with_slot_role_id TEXT GENERATED ALWAYS AS ('instrument') STORED NOT NULL,
-    -- Namespace of `poured_from_slot_id`.
     poured_from_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `poured_from` assets.
     poured_from_slot_id UUID NOT NULL,
-    -- Namespace of `poured_from_model_id`.
     poured_from_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `poured_from` slot.
     poured_from_model_id UUID NOT NULL,
-    -- Namespace of `poured_from_model_organization_id`.
     poured_from_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `poured_from_model_id`.
     poured_from_model_organization_id UUID NOT NULL,
     FOREIGN KEY (poured_from_model_namespace_id, poured_from_model_id, poured_from_model_organization_namespace_id, poured_from_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `poured_from` slot.
     poured_from_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
-    -- Namespace of `poured_into_slot_id`.
     poured_into_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `poured_into` assets.
     poured_into_slot_id UUID NOT NULL,
-    -- Namespace of `poured_into_model_id`.
     poured_into_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `poured_into` slot.
     poured_into_model_id UUID NOT NULL,
-    -- Namespace of `poured_into_model_organization_id`.
     poured_into_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `poured_into_model_id`.
     poured_into_model_organization_id UUID NOT NULL,
     FOREIGN KEY (poured_into_model_namespace_id, poured_into_model_id, poured_into_model_organization_namespace_id, poured_into_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `poured_into` slot.
     poured_into_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
-    -- Namespace of `poured_sample_slot_id`.
     poured_sample_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the produced `poured_sample` sample.
     poured_sample_slot_id UUID NOT NULL,
-    -- Namespace of `poured_sample_model_id`.
     poured_sample_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `poured_sample` sample.
     poured_sample_model_id UUID NOT NULL,
-    -- Namespace of `poured_sample_model_organization_id`.
     poured_sample_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `poured_sample_model_id`.
     poured_sample_model_organization_id UUID NOT NULL,
     FOREIGN KEY (poured_sample_model_namespace_id, poured_sample_model_id, poured_sample_model_organization_namespace_id, poured_sample_model_organization_id) REFERENCES sample_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `poured_sample` slot.
     poured_sample_slot_role_id TEXT GENERATED ALWAYS AS ('produced') STORED NOT NULL,
     volume_l DOUBLE PRECISION NOT NULL CHECK (volume_l > 0.0 AND volume_l < 'Infinity'::double precision),
     volume_l_tolerance_percentage DOUBLE PRECISION NOT NULL DEFAULT 5.0
@@ -114,17 +74,11 @@ CREATE TABLE pouring_procedure_templates (
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (poured_sample_slot_namespace_id, poured_sample_slot_id, namespace_id, id, poured_into_slot_namespace_id, poured_into_slot_id, organization_namespace_id, organization_id)
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, placed_into_slot_namespace_id, placed_into_slot_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `measured_with_model_id`.
     measured_with_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `poured_from_model_id`.
     poured_from_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `poured_into_model_id`.
     poured_into_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `poured_sample_model_id`.
     poured_sample_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `source_sample_model_id`.
     source_sample_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
@@ -135,8 +89,54 @@ CREATE TABLE pouring_procedure_templates (
     FOREIGN KEY (source_sample_model_namespace_id, source_sample_model_id, source_sample_model_archived, source_sample_model_organization_namespace_id, source_sample_model_organization_id) REFERENCES sample_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE pouring_procedure_templates IS 'Typed slots and parameters for pouring.';
+COMMENT ON COLUMN pouring_procedure_templates.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN pouring_procedure_templates.id IS 'Identity shared with the parent template.';
+COMMENT ON COLUMN pouring_procedure_templates.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN pouring_procedure_templates.organization_id IS 'Organization containing the parent resource.';
+COMMENT ON COLUMN pouring_procedure_templates.source_sample_slot_namespace_id IS 'Namespace of `source_sample_slot_id`.';
+COMMENT ON COLUMN pouring_procedure_templates.source_sample_slot_id IS 'Slot declaring the source sample.';
+COMMENT ON COLUMN pouring_procedure_templates.source_sample_model_namespace_id IS 'Namespace of `source_sample_model_id`.';
+COMMENT ON COLUMN pouring_procedure_templates.source_sample_model_id IS 'Admissible model for the source sample.';
+COMMENT ON COLUMN pouring_procedure_templates.source_sample_model_organization_namespace_id IS 'Namespace of `source_sample_model_organization_id`.';
+COMMENT ON COLUMN pouring_procedure_templates.source_sample_model_organization_id IS 'connetto organization owning the row named by `source_sample_model_id`.';
+COMMENT ON COLUMN pouring_procedure_templates.source_sample_slot_role_id IS 'Required role of the source sample.';
+COMMENT ON COLUMN pouring_procedure_templates.measured_with_slot_namespace_id IS 'Namespace of `measured_with_slot_id`.';
+COMMENT ON COLUMN pouring_procedure_templates.measured_with_slot_id IS 'Slot declaring the `measured_with` assets.';
+COMMENT ON COLUMN pouring_procedure_templates.measured_with_model_namespace_id IS 'Namespace of `measured_with_model_id`.';
+COMMENT ON COLUMN pouring_procedure_templates.measured_with_model_id IS 'Admissible model for the `measured_with` slot.';
+COMMENT ON COLUMN pouring_procedure_templates.measured_with_model_organization_namespace_id IS 'Namespace of `measured_with_model_organization_id`.';
+COMMENT ON COLUMN pouring_procedure_templates.measured_with_model_organization_id IS 'connetto organization owning the row named by `measured_with_model_id`.';
+COMMENT ON COLUMN pouring_procedure_templates.measured_with_slot_role_id IS 'Required role of the `measured_with` slot.';
+COMMENT ON COLUMN pouring_procedure_templates.poured_from_slot_namespace_id IS 'Namespace of `poured_from_slot_id`.';
+COMMENT ON COLUMN pouring_procedure_templates.poured_from_slot_id IS 'Slot declaring the `poured_from` assets.';
+COMMENT ON COLUMN pouring_procedure_templates.poured_from_model_namespace_id IS 'Namespace of `poured_from_model_id`.';
+COMMENT ON COLUMN pouring_procedure_templates.poured_from_model_id IS 'Admissible model for the `poured_from` slot.';
+COMMENT ON COLUMN pouring_procedure_templates.poured_from_model_organization_namespace_id IS 'Namespace of `poured_from_model_organization_id`.';
+COMMENT ON COLUMN pouring_procedure_templates.poured_from_model_organization_id IS 'connetto organization owning the row named by `poured_from_model_id`.';
+COMMENT ON COLUMN pouring_procedure_templates.poured_from_slot_role_id IS 'Required role of the `poured_from` slot.';
+COMMENT ON COLUMN pouring_procedure_templates.poured_into_slot_namespace_id IS 'Namespace of `poured_into_slot_id`.';
+COMMENT ON COLUMN pouring_procedure_templates.poured_into_slot_id IS 'Slot declaring the `poured_into` assets.';
+COMMENT ON COLUMN pouring_procedure_templates.poured_into_model_namespace_id IS 'Namespace of `poured_into_model_id`.';
+COMMENT ON COLUMN pouring_procedure_templates.poured_into_model_id IS 'Admissible model for the `poured_into` slot.';
+COMMENT ON COLUMN pouring_procedure_templates.poured_into_model_organization_namespace_id IS 'Namespace of `poured_into_model_organization_id`.';
+COMMENT ON COLUMN pouring_procedure_templates.poured_into_model_organization_id IS 'connetto organization owning the row named by `poured_into_model_id`.';
+COMMENT ON COLUMN pouring_procedure_templates.poured_into_slot_role_id IS 'Required role of the `poured_into` slot.';
+COMMENT ON COLUMN pouring_procedure_templates.poured_sample_slot_namespace_id IS 'Namespace of `poured_sample_slot_id`.';
+COMMENT ON COLUMN pouring_procedure_templates.poured_sample_slot_id IS 'Slot declaring the produced `poured_sample` sample.';
+COMMENT ON COLUMN pouring_procedure_templates.poured_sample_model_namespace_id IS 'Namespace of `poured_sample_model_id`.';
+COMMENT ON COLUMN pouring_procedure_templates.poured_sample_model_id IS 'Admissible model for the `poured_sample` sample.';
+COMMENT ON COLUMN pouring_procedure_templates.poured_sample_model_organization_namespace_id IS 'Namespace of `poured_sample_model_organization_id`.';
+COMMENT ON COLUMN pouring_procedure_templates.poured_sample_model_organization_id IS 'connetto organization owning the row named by `poured_sample_model_id`.';
+COMMENT ON COLUMN pouring_procedure_templates.poured_sample_slot_role_id IS 'Required role of the `poured_sample` slot.';
 COMMENT ON COLUMN pouring_procedure_templates.volume_l IS 'Volume in liters.';
 COMMENT ON COLUMN pouring_procedure_templates.volume_l_tolerance_percentage IS 'Allowed volume deviation as a percentage of the target.';
+COMMENT ON COLUMN pouring_procedure_templates.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN pouring_procedure_templates.measured_with_model_archived IS 'Archive state of the row named by `measured_with_model_id`.';
+COMMENT ON COLUMN pouring_procedure_templates.poured_from_model_archived IS 'Archive state of the row named by `poured_from_model_id`.';
+COMMENT ON COLUMN pouring_procedure_templates.poured_into_model_archived IS 'Archive state of the row named by `poured_into_model_id`.';
+COMMENT ON COLUMN pouring_procedure_templates.poured_sample_model_archived IS 'Archive state of the row named by `poured_sample_model_id`.';
+COMMENT ON COLUMN pouring_procedure_templates.source_sample_model_archived IS 'Archive state of the row named by `source_sample_model_id`.';
 CREATE INDEX ON pouring_procedure_templates (measured_with_model_namespace_id, measured_with_model_id);
 CREATE INDEX ON pouring_procedure_templates (poured_from_model_namespace_id, poured_from_model_id);
 CREATE INDEX ON pouring_procedure_templates (poured_into_model_namespace_id, poured_into_model_id);
@@ -227,42 +227,42 @@ CREATE POLICY pouring_procedure_templates_blocked_update ON pouring_procedure_te
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
--- Recorded execution of a pouring template.
 CREATE TABLE pouring_procedures (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identity shared with the parent procedure.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES procedures (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `pouring_procedure_template_id`.
     pouring_procedure_template_namespace_id UUID NOT NULL,
-    -- Typed template executed by this procedure.
     pouring_procedure_template_id UUID NOT NULL,
-    -- Namespace of `pouring_procedure_template_organization_id`.
     pouring_procedure_template_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `pouring_procedure_template_id`.
     pouring_procedure_template_organization_id UUID NOT NULL,
     FOREIGN KEY (pouring_procedure_template_namespace_id, pouring_procedure_template_id, pouring_procedure_template_organization_namespace_id, pouring_procedure_template_organization_id) REFERENCES pouring_procedure_templates (namespace_id, id, organization_namespace_id, organization_id),
-    -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
     volume_l DOUBLE PRECISION CHECK (volume_l > 0.0 AND volume_l < 'Infinity'::double precision),
     CHECK (status_id <> 'completed' OR volume_l IS NOT NULL),
     FOREIGN KEY (namespace_id, id, pouring_procedure_template_namespace_id, pouring_procedure_template_id, status_id, organization_namespace_id, organization_id)
         REFERENCES procedures (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) ON DELETE CASCADE
         DEFERRABLE INITIALLY DEFERRED,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `pouring_procedure_template_id`.
     pouring_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (pouring_procedure_template_namespace_id, pouring_procedure_template_id, pouring_procedure_template_archived, pouring_procedure_template_organization_namespace_id, pouring_procedure_template_organization_id) REFERENCES pouring_procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE pouring_procedures IS 'Recorded execution of a pouring template.';
+COMMENT ON COLUMN pouring_procedures.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN pouring_procedures.id IS 'Identity shared with the parent procedure.';
+COMMENT ON COLUMN pouring_procedures.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN pouring_procedures.organization_id IS 'Organization containing the parent resource.';
+COMMENT ON COLUMN pouring_procedures.pouring_procedure_template_namespace_id IS 'Namespace of `pouring_procedure_template_id`.';
+COMMENT ON COLUMN pouring_procedures.pouring_procedure_template_id IS 'Typed template executed by this procedure.';
+COMMENT ON COLUMN pouring_procedures.pouring_procedure_template_organization_namespace_id IS 'Namespace of `pouring_procedure_template_organization_id`.';
+COMMENT ON COLUMN pouring_procedures.pouring_procedure_template_organization_id IS 'connetto organization owning the row named by `pouring_procedure_template_id`.';
+COMMENT ON COLUMN pouring_procedures.status_id IS 'Execution status copied from the parent procedure.';
 COMMENT ON COLUMN pouring_procedures.volume_l IS 'Measured volume l.';
+COMMENT ON COLUMN pouring_procedures.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN pouring_procedures.pouring_procedure_template_archived IS 'Archive state of the row named by `pouring_procedure_template_id`.';
 CREATE INDEX ON pouring_procedures (pouring_procedure_template_namespace_id, pouring_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('pouring_procedures');
 UPDATE table_names SET instance_table_name_id = 'pouring_procedures'

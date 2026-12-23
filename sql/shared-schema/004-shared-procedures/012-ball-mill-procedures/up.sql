@@ -9,62 +9,36 @@
 -- `milled_with` | `instrument` | The mill drives grinding.
 -- `milled_container` | `input` | The container remains after milling.
 
--- Typed slots and parameters for ball mill.
 CREATE TABLE ball_mill_procedure_templates (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identity shared with the parent template.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `bead_slot_id`.
     bead_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `bead` assets.
     bead_slot_id UUID NOT NULL,
-    -- Namespace of `bead_model_id`.
     bead_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `bead` slot.
     bead_model_id UUID NOT NULL,
-    -- Namespace of `bead_model_organization_id`.
     bead_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `bead_model_id`.
     bead_model_organization_id UUID NOT NULL,
     FOREIGN KEY (bead_model_namespace_id, bead_model_id, bead_model_organization_namespace_id, bead_model_organization_id) REFERENCES bead_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `bead` slot.
     bead_slot_role_id TEXT GENERATED ALWAYS AS ('instrument') STORED NOT NULL,
-    -- Namespace of `milled_with_slot_id`.
     milled_with_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `milled_with` assets.
     milled_with_slot_id UUID NOT NULL,
-    -- Namespace of `milled_with_model_id`.
     milled_with_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `milled_with` slot.
     milled_with_model_id UUID NOT NULL,
-    -- Namespace of `milled_with_model_organization_id`.
     milled_with_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `milled_with_model_id`.
     milled_with_model_organization_id UUID NOT NULL,
     FOREIGN KEY (milled_with_model_namespace_id, milled_with_model_id, milled_with_model_organization_namespace_id, milled_with_model_organization_id) REFERENCES ball_mill_machine_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `milled_with` slot.
     milled_with_slot_role_id TEXT GENERATED ALWAYS AS ('instrument') STORED NOT NULL,
-    -- Namespace of `milled_container_slot_id`.
     milled_container_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `milled_container` assets.
     milled_container_slot_id UUID NOT NULL,
-    -- Namespace of `milled_container_model_id`.
     milled_container_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `milled_container` slot.
     milled_container_model_id UUID NOT NULL,
-    -- Namespace of `milled_container_model_organization_id`.
     milled_container_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `milled_container_model_id`.
     milled_container_model_organization_id UUID NOT NULL,
     FOREIGN KEY (milled_container_model_namespace_id, milled_container_model_id, milled_container_model_organization_namespace_id, milled_container_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `milled_container` slot.
     milled_container_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
     temperature_k DOUBLE PRECISION NOT NULL DEFAULT 293.15 CHECK (temperature_k > 0.0 AND temperature_k < 'Infinity'::double precision),
     temperature_tolerance_percentage DOUBLE PRECISION NOT NULL DEFAULT 1.0 CHECK ( temperature_tolerance_percentage > 0.0 AND temperature_tolerance_percentage <= 100.0 ),
@@ -79,13 +53,9 @@ CREATE TABLE ball_mill_procedure_templates (
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (milled_container_slot_namespace_id, milled_container_slot_id, namespace_id, id, milled_container_model_namespace_id, milled_container_model_id, milled_container_slot_role_id, organization_namespace_id, organization_id)
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `bead_model_id`.
     bead_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `milled_with_model_id`.
     milled_with_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `milled_container_model_id`.
     milled_container_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
@@ -94,6 +64,32 @@ CREATE TABLE ball_mill_procedure_templates (
     FOREIGN KEY (milled_container_model_namespace_id, milled_container_model_id, milled_container_model_archived, milled_container_model_organization_namespace_id, milled_container_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE ball_mill_procedure_templates IS 'Typed slots and parameters for ball mill.';
+COMMENT ON COLUMN ball_mill_procedure_templates.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN ball_mill_procedure_templates.id IS 'Identity shared with the parent template.';
+COMMENT ON COLUMN ball_mill_procedure_templates.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN ball_mill_procedure_templates.organization_id IS 'Organization containing the parent resource.';
+COMMENT ON COLUMN ball_mill_procedure_templates.bead_slot_namespace_id IS 'Namespace of `bead_slot_id`.';
+COMMENT ON COLUMN ball_mill_procedure_templates.bead_slot_id IS 'Slot declaring the `bead` assets.';
+COMMENT ON COLUMN ball_mill_procedure_templates.bead_model_namespace_id IS 'Namespace of `bead_model_id`.';
+COMMENT ON COLUMN ball_mill_procedure_templates.bead_model_id IS 'Admissible model for the `bead` slot.';
+COMMENT ON COLUMN ball_mill_procedure_templates.bead_model_organization_namespace_id IS 'Namespace of `bead_model_organization_id`.';
+COMMENT ON COLUMN ball_mill_procedure_templates.bead_model_organization_id IS 'connetto organization owning the row named by `bead_model_id`.';
+COMMENT ON COLUMN ball_mill_procedure_templates.bead_slot_role_id IS 'Required role of the `bead` slot.';
+COMMENT ON COLUMN ball_mill_procedure_templates.milled_with_slot_namespace_id IS 'Namespace of `milled_with_slot_id`.';
+COMMENT ON COLUMN ball_mill_procedure_templates.milled_with_slot_id IS 'Slot declaring the `milled_with` assets.';
+COMMENT ON COLUMN ball_mill_procedure_templates.milled_with_model_namespace_id IS 'Namespace of `milled_with_model_id`.';
+COMMENT ON COLUMN ball_mill_procedure_templates.milled_with_model_id IS 'Admissible model for the `milled_with` slot.';
+COMMENT ON COLUMN ball_mill_procedure_templates.milled_with_model_organization_namespace_id IS 'Namespace of `milled_with_model_organization_id`.';
+COMMENT ON COLUMN ball_mill_procedure_templates.milled_with_model_organization_id IS 'connetto organization owning the row named by `milled_with_model_id`.';
+COMMENT ON COLUMN ball_mill_procedure_templates.milled_with_slot_role_id IS 'Required role of the `milled_with` slot.';
+COMMENT ON COLUMN ball_mill_procedure_templates.milled_container_slot_namespace_id IS 'Namespace of `milled_container_slot_id`.';
+COMMENT ON COLUMN ball_mill_procedure_templates.milled_container_slot_id IS 'Slot declaring the `milled_container` assets.';
+COMMENT ON COLUMN ball_mill_procedure_templates.milled_container_model_namespace_id IS 'Namespace of `milled_container_model_id`.';
+COMMENT ON COLUMN ball_mill_procedure_templates.milled_container_model_id IS 'Admissible model for the `milled_container` slot.';
+COMMENT ON COLUMN ball_mill_procedure_templates.milled_container_model_organization_namespace_id IS 'Namespace of `milled_container_model_organization_id`.';
+COMMENT ON COLUMN ball_mill_procedure_templates.milled_container_model_organization_id IS 'connetto organization owning the row named by `milled_container_model_id`.';
+COMMENT ON COLUMN ball_mill_procedure_templates.milled_container_slot_role_id IS 'Required role of the `milled_container` slot.';
 COMMENT ON COLUMN ball_mill_procedure_templates.temperature_k IS 'Target temperature in kelvin.';
 COMMENT ON COLUMN ball_mill_procedure_templates.temperature_tolerance_percentage IS 'Allowed temperature deviation as a percentage of the target.';
 COMMENT ON COLUMN ball_mill_procedure_templates.duration_s IS 'Treatment duration in seconds.';
@@ -101,6 +97,10 @@ COMMENT ON COLUMN ball_mill_procedure_templates.duration_tolerance_percentage IS
 COMMENT ON COLUMN ball_mill_procedure_templates.frequency_hz IS 'Oscillation frequency in hertz.';
 COMMENT ON COLUMN ball_mill_procedure_templates.frequency_hz_tolerance_percentage IS 'Allowed frequency deviation as a percentage of the target.';
 COMMENT ON COLUMN ball_mill_procedure_templates.bead_count IS 'Number of grinding beads.';
+COMMENT ON COLUMN ball_mill_procedure_templates.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN ball_mill_procedure_templates.bead_model_archived IS 'Archive state of the row named by `bead_model_id`.';
+COMMENT ON COLUMN ball_mill_procedure_templates.milled_with_model_archived IS 'Archive state of the row named by `milled_with_model_id`.';
+COMMENT ON COLUMN ball_mill_procedure_templates.milled_container_model_archived IS 'Archive state of the row named by `milled_container_model_id`.';
 CREATE INDEX ON ball_mill_procedure_templates (bead_model_namespace_id, bead_model_id);
 CREATE INDEX ON ball_mill_procedure_templates (milled_container_model_namespace_id, milled_container_model_id);
 CREATE INDEX ON ball_mill_procedure_templates (milled_with_model_namespace_id, milled_with_model_id);
@@ -186,28 +186,18 @@ CREATE POLICY ball_mill_procedure_templates_blocked_update ON ball_mill_procedur
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
--- Recorded execution of a ball mill template.
 CREATE TABLE ball_mill_procedures (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identity shared with the parent procedure.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES procedures (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `ball_mill_procedure_template_id`.
     ball_mill_procedure_template_namespace_id UUID NOT NULL,
-    -- Typed template executed by this procedure.
     ball_mill_procedure_template_id UUID NOT NULL,
-    -- Namespace of `ball_mill_procedure_template_organization_id`.
     ball_mill_procedure_template_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `ball_mill_procedure_template_id`.
     ball_mill_procedure_template_organization_id UUID NOT NULL,
     FOREIGN KEY (ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id, ball_mill_procedure_template_organization_namespace_id, ball_mill_procedure_template_organization_id) REFERENCES ball_mill_procedure_templates (namespace_id, id, organization_namespace_id, organization_id),
-    -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
     temperature_k DOUBLE PRECISION CHECK (temperature_k > 0.0 AND temperature_k < 'Infinity'::double precision),
     CHECK (status_id <> 'completed' OR temperature_k IS NOT NULL),
@@ -216,15 +206,25 @@ CREATE TABLE ball_mill_procedures (
     FOREIGN KEY (namespace_id, id, ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id, status_id, organization_namespace_id, organization_id)
         REFERENCES procedures (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) ON DELETE CASCADE
         DEFERRABLE INITIALLY DEFERRED,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `ball_mill_procedure_template_id`.
     ball_mill_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id, ball_mill_procedure_template_archived, ball_mill_procedure_template_organization_namespace_id, ball_mill_procedure_template_organization_id) REFERENCES ball_mill_procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE ball_mill_procedures IS 'Recorded execution of a ball mill template.';
+COMMENT ON COLUMN ball_mill_procedures.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN ball_mill_procedures.id IS 'Identity shared with the parent procedure.';
+COMMENT ON COLUMN ball_mill_procedures.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN ball_mill_procedures.organization_id IS 'Organization containing the parent resource.';
+COMMENT ON COLUMN ball_mill_procedures.ball_mill_procedure_template_namespace_id IS 'Namespace of `ball_mill_procedure_template_id`.';
+COMMENT ON COLUMN ball_mill_procedures.ball_mill_procedure_template_id IS 'Typed template executed by this procedure.';
+COMMENT ON COLUMN ball_mill_procedures.ball_mill_procedure_template_organization_namespace_id IS 'Namespace of `ball_mill_procedure_template_organization_id`.';
+COMMENT ON COLUMN ball_mill_procedures.ball_mill_procedure_template_organization_id IS 'connetto organization owning the row named by `ball_mill_procedure_template_id`.';
+COMMENT ON COLUMN ball_mill_procedures.status_id IS 'Execution status copied from the parent procedure.';
 COMMENT ON COLUMN ball_mill_procedures.temperature_k IS 'Measured temperature k.';
 COMMENT ON COLUMN ball_mill_procedures.frequency_hz IS 'Measured frequency hz.';
+COMMENT ON COLUMN ball_mill_procedures.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN ball_mill_procedures.ball_mill_procedure_template_archived IS 'Archive state of the row named by `ball_mill_procedure_template_id`.';
 CREATE INDEX ON ball_mill_procedures (ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('ball_mill_procedures');
 UPDATE table_names SET instance_table_name_id = 'ball_mill_procedures'

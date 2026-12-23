@@ -7,24 +7,24 @@
 --               +-- packaging_models
 -- Commercial tables decision: No vendor model or lot specialization is required.
 
--- Catalog of physical asset models used as packaging.
 CREATE TABLE packaging_models (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable model identifier inherited from `physical_asset_models`.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_asset_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE packaging_models IS 'Catalog of physical asset models used as packaging.';
+COMMENT ON COLUMN packaging_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN packaging_models.id IS 'Stable model identifier inherited from `physical_asset_models`.';
+COMMENT ON COLUMN packaging_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN packaging_models.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN packaging_models.archived IS 'Archive state inherited from this resource.';
 INSERT INTO table_names (id) VALUES ('packaging_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'packaging_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')

@@ -8,36 +8,36 @@
 --               +-- commercial_product_lots
 -- Commercial tables decision: Vendor models and lots provide purchase traceability.
 
--- Catalog of branded product models that extend APS asset models.
 CREATE TABLE commercial_products (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable model identifier inherited from `asset_models`.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES asset_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `brand_id`.
     brand_namespace_id UUID NOT NULL,
-    -- Brand responsible for manufacturing or distributing this product model.
     brand_id UUID NOT NULL,
-    -- Namespace of `brand_organization_id`.
     brand_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `brand_id`.
     brand_organization_id UUID NOT NULL,
     FOREIGN KEY (brand_namespace_id, brand_id, brand_organization_namespace_id, brand_organization_id) REFERENCES brands (namespace_id, id, organization_namespace_id, organization_id),
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `brand_id`.
     brand_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (brand_namespace_id, brand_id, brand_archived, brand_organization_namespace_id, brand_organization_id) REFERENCES brands (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE commercial_products IS 'Catalog of branded product models that extend APS asset models.';
+COMMENT ON COLUMN commercial_products.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN commercial_products.id IS 'Stable model identifier inherited from `asset_models`.';
+COMMENT ON COLUMN commercial_products.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN commercial_products.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN commercial_products.brand_namespace_id IS 'Namespace of `brand_id`.';
+COMMENT ON COLUMN commercial_products.brand_id IS 'Brand responsible for manufacturing or distributing this product model.';
+COMMENT ON COLUMN commercial_products.brand_organization_namespace_id IS 'Namespace of `brand_organization_id`.';
+COMMENT ON COLUMN commercial_products.brand_organization_id IS 'connetto organization owning the row named by `brand_id`.';
+COMMENT ON COLUMN commercial_products.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN commercial_products.brand_archived IS 'Archive state of the row named by `brand_id`.';
 CREATE INDEX ON commercial_products (brand_namespace_id, brand_id);
 INSERT INTO table_names (id) VALUES ('commercial_products');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -73,45 +73,45 @@ CREATE CONSTRAINT TRIGGER commercial_products_row AFTER INSERT ON asset_models
 CREATE CONSTRAINT TRIGGER commercial_products_kept AFTER DELETE ON commercial_products
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_products_row();
 
--- Catalog of lot-level model variants under a commercial product model.
 CREATE TABLE commercial_product_lots (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable lot-model identifier inherited from `physical_asset_models`.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_asset_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `project_id`.
     project_namespace_id UUID NOT NULL,
-    -- connetto project holding the lot, kept equal to its ownable's.
     project_id UUID NOT NULL,
-    -- Manufacturer or supplier lot label.
     lot TEXT NOT NULL CHECK (lot <> '' AND length(lot) <= 255),
-    -- Namespace of `product_model_id`.
     product_model_namespace_id UUID NOT NULL,
-    -- Commercial product model associated with this lot.
     product_model_id UUID NOT NULL,
-    -- Namespace of `parent_model_organization_id`.
     parent_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `product_model_id`.
     parent_model_organization_id UUID NOT NULL,
     FOREIGN KEY (product_model_namespace_id, product_model_id, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES commercial_products (namespace_id, id, organization_namespace_id, organization_id) ON DELETE RESTRICT,
     UNIQUE (project_namespace_id, project_id, lot, product_model_namespace_id, product_model_id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, product_model_namespace_id, product_model_id, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id, parent_model_organization_namespace_id, parent_model_organization_id) ON DELETE CASCADE,
     FOREIGN KEY (namespace_id, id, project_namespace_id, project_id) REFERENCES resources (namespace_id, id, parent_namespace_id, parent_id) ON UPDATE CASCADE ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Resource kind fixed to `'ownable'`.
     kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'::authz.resource_kind),
-    -- Archive state of the row named by `product_model_id`.
     product_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (product_model_namespace_id, product_model_id, product_model_archived, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES commercial_products (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, kind, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE commercial_product_lots IS 'Catalog of lot-level model variants under a commercial product model.';
+COMMENT ON COLUMN commercial_product_lots.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN commercial_product_lots.id IS 'Stable lot-model identifier inherited from `physical_asset_models`.';
+COMMENT ON COLUMN commercial_product_lots.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN commercial_product_lots.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN commercial_product_lots.project_namespace_id IS 'Namespace of `project_id`.';
+COMMENT ON COLUMN commercial_product_lots.project_id IS 'connetto project holding the lot, kept equal to its ownable''s.';
+COMMENT ON COLUMN commercial_product_lots.lot IS 'Manufacturer or supplier lot label.';
+COMMENT ON COLUMN commercial_product_lots.product_model_namespace_id IS 'Namespace of `product_model_id`.';
+COMMENT ON COLUMN commercial_product_lots.product_model_id IS 'Commercial product model associated with this lot.';
+COMMENT ON COLUMN commercial_product_lots.parent_model_organization_namespace_id IS 'Namespace of `parent_model_organization_id`.';
+COMMENT ON COLUMN commercial_product_lots.parent_model_organization_id IS 'connetto organization owning the row named by `product_model_id`.';
+COMMENT ON COLUMN commercial_product_lots.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN commercial_product_lots.kind IS 'Resource kind fixed to `''ownable''`.';
+COMMENT ON COLUMN commercial_product_lots.product_model_archived IS 'Archive state of the row named by `product_model_id`.';
 CREATE INDEX ON commercial_product_lots (product_model_namespace_id, product_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_product_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)

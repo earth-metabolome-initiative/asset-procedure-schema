@@ -1,35 +1,18 @@
--- Asset models describe kinds of things (a tube model, a balance model, a
--- plant species), assets are the tracked things themselves. Both are connetto
--- `resources` of kind `'ownable'` living in one project, whose name is unique within that project.
 CREATE TABLE asset_models (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identifier of the connetto `resource` of kind `'ownable'` this model extends.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES resources (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row.
     organization_id UUID NOT NULL,
-    -- Namespace of `project_id`.
     project_namespace_id UUID NOT NULL,
-    -- connetto project holding the model.
     project_id UUID NOT NULL,
-    -- Most concrete APS table holding this model.
     table_name_id public.table_kind NOT NULL REFERENCES table_names (id),
-    -- Name, unique within the project.
     name TEXT NOT NULL CHECK (name <> '' AND length(name) <= 255),
-    -- Free-text description.
     description TEXT CHECK (description <> '' AND length(description) <= 8192),
-    -- Namespace of `parent_model_id`.
     parent_model_namespace_id UUID,
-    -- More general model this one specialises. Immutable, so the rows of
-    -- `asset_model_ancestors` never go stale.
     parent_model_id UUID,
-    -- Namespace of `parent_model_organization_id`.
     parent_model_organization_namespace_id UUID,
-    -- connetto organization owning the row named by `parent_model_id`.
     parent_model_organization_id UUID,
     CHECK ((parent_model_organization_namespace_id IS NULL) = (parent_model_id IS NULL)),
     CHECK ((parent_model_organization_id IS NULL) = (parent_model_id IS NULL)),
@@ -44,42 +27,46 @@ CREATE TABLE asset_models (
     UNIQUE (namespace_id, id, parent_model_namespace_id, parent_model_id, parent_model_organization_namespace_id, parent_model_organization_id),
     UNIQUE (namespace_id, id, parent_model_namespace_id, parent_model_id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, project_namespace_id, project_id) REFERENCES resources (namespace_id, id, parent_namespace_id, parent_id) ON UPDATE CASCADE ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Resource kind fixed to `'ownable'`.
     kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'::authz.resource_kind),
-    -- Archive state of the row named by `parent_model_id`.
     parent_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (parent_model_namespace_id, parent_model_id, parent_model_archived, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES asset_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, kind, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE asset_models IS 'Asset models describe kinds of things (a tube model, a balance model, a plant species), assets are the tracked things themselves. Both are connetto `resources` of kind `''ownable''` living in one project, whose name is unique within that project.';
+COMMENT ON COLUMN asset_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN asset_models.id IS 'Identifier of the connetto `resource` of kind `''ownable''` this model extends.';
+COMMENT ON COLUMN asset_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN asset_models.organization_id IS 'connetto organization owning the row.';
+COMMENT ON COLUMN asset_models.project_namespace_id IS 'Namespace of `project_id`.';
+COMMENT ON COLUMN asset_models.project_id IS 'connetto project holding the model.';
+COMMENT ON COLUMN asset_models.table_name_id IS 'Most concrete APS table holding this model.';
+COMMENT ON COLUMN asset_models.name IS 'Name, unique within the project.';
+COMMENT ON COLUMN asset_models.description IS 'Free-text description.';
+COMMENT ON COLUMN asset_models.parent_model_namespace_id IS 'Namespace of `parent_model_id`.';
+COMMENT ON COLUMN asset_models.parent_model_id IS 'More general model this one specialises. Immutable, so the rows of `asset_model_ancestors` never go stale.';
+COMMENT ON COLUMN asset_models.parent_model_organization_namespace_id IS 'Namespace of `parent_model_organization_id`.';
+COMMENT ON COLUMN asset_models.parent_model_organization_id IS 'connetto organization owning the row named by `parent_model_id`.';
+COMMENT ON COLUMN asset_models.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN asset_models.kind IS 'Resource kind fixed to `''ownable''`.';
+COMMENT ON COLUMN asset_models.parent_model_archived IS 'Archive state of the row named by `parent_model_id`.';
 CREATE INDEX ON asset_models (parent_model_namespace_id, parent_model_id);
 CREATE INDEX ON asset_models (table_name_id);
 INSERT INTO table_names (id) VALUES ('asset_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id) VALUES ('asset_models', 'asset_models');
 
--- Reflexive transitive closure maintained when an asset model is inserted.
 CREATE TABLE asset_model_ancestors (
-    -- Namespace of `descendant_model_id`.
     descendant_model_namespace_id UUID NOT NULL,
-    -- Model whose ancestors the row lists.
     descendant_model_id UUID NOT NULL,
     FOREIGN KEY (descendant_model_namespace_id, descendant_model_id, organization_namespace_id, organization_id)
         REFERENCES asset_models (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
-    -- Namespace of `ancestor_model_id`.
     ancestor_model_namespace_id UUID NOT NULL,
-    -- Ancestor of the descendant, or the descendant itself.
     ancestor_model_id UUID NOT NULL,
     FOREIGN KEY (ancestor_model_namespace_id, ancestor_model_id) REFERENCES asset_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the descendant.
     organization_id UUID NOT NULL,
-    -- Namespace of `parent_model_id`.
     parent_model_namespace_id UUID,
-    -- Parent of the descendant, through which the ancestor is reached. Null on
-    -- the reflexive row.
     parent_model_id UUID,
     CHECK ((parent_model_namespace_id IS NULL) = (parent_model_id IS NULL)),
     PRIMARY KEY (descendant_model_namespace_id, descendant_model_id, ancestor_model_namespace_id, ancestor_model_id),
@@ -90,6 +77,15 @@ CREATE TABLE asset_model_ancestors (
     FOREIGN KEY (parent_model_namespace_id, parent_model_id, ancestor_model_namespace_id, ancestor_model_id)
         REFERENCES asset_model_ancestors (descendant_model_namespace_id, descendant_model_id, ancestor_model_namespace_id, ancestor_model_id) ON DELETE CASCADE
 );
+COMMENT ON TABLE asset_model_ancestors IS 'Reflexive transitive closure maintained when an asset model is inserted.';
+COMMENT ON COLUMN asset_model_ancestors.descendant_model_namespace_id IS 'Namespace of `descendant_model_id`.';
+COMMENT ON COLUMN asset_model_ancestors.descendant_model_id IS 'Model whose ancestors the row lists.';
+COMMENT ON COLUMN asset_model_ancestors.ancestor_model_namespace_id IS 'Namespace of `ancestor_model_id`.';
+COMMENT ON COLUMN asset_model_ancestors.ancestor_model_id IS 'Ancestor of the descendant, or the descendant itself.';
+COMMENT ON COLUMN asset_model_ancestors.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN asset_model_ancestors.organization_id IS 'connetto organization owning the descendant.';
+COMMENT ON COLUMN asset_model_ancestors.parent_model_namespace_id IS 'Namespace of `parent_model_id`.';
+COMMENT ON COLUMN asset_model_ancestors.parent_model_id IS 'Parent of the descendant, through which the ancestor is reached. Null on the reflexive row.';
 CREATE INDEX ON asset_model_ancestors (ancestor_model_namespace_id, ancestor_model_id);
 CREATE INDEX ON asset_model_ancestors (parent_model_namespace_id, parent_model_id, ancestor_model_namespace_id, ancestor_model_id);
 INSERT INTO table_names (id) VALUES ('asset_model_ancestors');
@@ -200,22 +196,22 @@ REVOKE EXECUTE ON FUNCTION check_asset_model_subtype() FROM PUBLIC;
 
 
 CREATE TABLE physical_asset_models (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identifier of the asset model this row specialises.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES asset_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row.
     organization_id UUID NOT NULL,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN physical_asset_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN physical_asset_models.id IS 'Identifier of the asset model this row specialises.';
+COMMENT ON COLUMN physical_asset_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN physical_asset_models.organization_id IS 'connetto organization owning the row.';
+COMMENT ON COLUMN physical_asset_models.archived IS 'Archive state inherited from this resource.';
 INSERT INTO table_names (id) VALUES ('physical_asset_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'physical_asset_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'asset_models'
@@ -251,24 +247,24 @@ CREATE CONSTRAINT TRIGGER physical_asset_models_kept AFTER DELETE ON physical_as
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_physical_asset_models_row();
 
 CREATE TABLE digital_asset_models (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identifier of the asset model this row specialises.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES asset_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row.
     organization_id UUID NOT NULL,
-    -- Media type of the files this model describes.
     mime_type TEXT NOT NULL CHECK (mime_type <> '' AND length(mime_type) <= 255),
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, mime_type, organization_namespace_id, organization_id),
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN digital_asset_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN digital_asset_models.id IS 'Identifier of the asset model this row specialises.';
+COMMENT ON COLUMN digital_asset_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN digital_asset_models.organization_id IS 'connetto organization owning the row.';
+COMMENT ON COLUMN digital_asset_models.mime_type IS 'Media type of the files this model describes.';
+COMMENT ON COLUMN digital_asset_models.archived IS 'Archive state inherited from this resource.';
 INSERT INTO table_names (id) VALUES ('digital_asset_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'digital_asset_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'asset_models'
@@ -304,51 +300,50 @@ CREATE CONSTRAINT TRIGGER digital_asset_models_kept AFTER DELETE ON digital_asse
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_digital_asset_models_row();
 
 CREATE TABLE assets (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identifier of the connetto `resource` of kind `'ownable'` this asset extends.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES resources (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row.
     organization_id UUID NOT NULL,
-    -- Namespace of `project_id`.
     project_namespace_id UUID NOT NULL,
-    -- connetto project holding the asset.
     project_id UUID NOT NULL,
-    -- Most concrete APS table holding this asset.
     table_name_id public.table_kind NOT NULL REFERENCES table_names (id),
-    -- Namespace of `model_id`.
     model_namespace_id UUID NOT NULL,
-    -- Model the asset instantiates. Immutable. Deleting a model is refused
-    -- while assets of it exist.
     model_id UUID NOT NULL,
-    -- Namespace of `model_organization_id`.
     model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `model_id`.
     model_organization_id UUID NOT NULL,
     FOREIGN KEY (model_namespace_id, model_id, model_organization_namespace_id, model_organization_id) REFERENCES asset_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Name, unique within the project.
     name TEXT NOT NULL CHECK (name <> '' AND length(name) <= 255),
-    -- Free-text description.
     description TEXT CHECK (description <> '' AND length(description) <= 8192),
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (project_namespace_id, project_id, name, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, model_namespace_id, model_id),
     UNIQUE (namespace_id, id, model_namespace_id, model_id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, project_namespace_id, project_id) REFERENCES resources (namespace_id, id, parent_namespace_id, parent_id) ON UPDATE CASCADE ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Resource kind fixed to `'ownable'`.
     kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'::authz.resource_kind),
-    -- Archive state of the row named by `model_id`.
     model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (model_namespace_id, model_id, model_archived, model_organization_namespace_id, model_organization_id) REFERENCES asset_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, kind, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN assets.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN assets.id IS 'Identifier of the connetto `resource` of kind `''ownable''` this asset extends.';
+COMMENT ON COLUMN assets.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN assets.organization_id IS 'connetto organization owning the row.';
+COMMENT ON COLUMN assets.project_namespace_id IS 'Namespace of `project_id`.';
+COMMENT ON COLUMN assets.project_id IS 'connetto project holding the asset.';
+COMMENT ON COLUMN assets.table_name_id IS 'Most concrete APS table holding this asset.';
+COMMENT ON COLUMN assets.model_namespace_id IS 'Namespace of `model_id`.';
+COMMENT ON COLUMN assets.model_id IS 'Model the asset instantiates. Immutable. Deleting a model is refused while assets of it exist.';
+COMMENT ON COLUMN assets.model_organization_namespace_id IS 'Namespace of `model_organization_id`.';
+COMMENT ON COLUMN assets.model_organization_id IS 'connetto organization owning the row named by `model_id`.';
+COMMENT ON COLUMN assets.name IS 'Name, unique within the project.';
+COMMENT ON COLUMN assets.description IS 'Free-text description.';
+COMMENT ON COLUMN assets.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN assets.kind IS 'Resource kind fixed to `''ownable''`.';
+COMMENT ON COLUMN assets.model_archived IS 'Archive state of the row named by `model_id`.';
 CREATE INDEX ON assets (model_namespace_id, model_id);
 CREATE INDEX ON assets (table_name_id);
 INSERT INTO table_names (id) VALUES ('assets');
@@ -410,9 +405,7 @@ ALTER FUNCTION lock_asset(UUID, UUID) OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION lock_asset(UUID, UUID) FROM PUBLIC;
 
 CREATE TABLE physical_assets (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identifier of the asset this row specialises.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES assets (namespace_id, id) ON DELETE CASCADE,
@@ -420,20 +413,22 @@ CREATE TABLE physical_assets (
     organization_id UUID NOT NULL,
     physical_asset_model_namespace_id UUID NOT NULL,
     physical_asset_model_id UUID NOT NULL,
-    -- Namespace of `physical_asset_model_organization_id`.
     physical_asset_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `physical_asset_model_id`.
     physical_asset_model_organization_id UUID NOT NULL,
     FOREIGN KEY (physical_asset_model_namespace_id, physical_asset_model_id, physical_asset_model_organization_namespace_id, physical_asset_model_organization_id) REFERENCES physical_asset_models (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, physical_asset_model_namespace_id, physical_asset_model_id, organization_namespace_id, organization_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id, organization_namespace_id, organization_id),
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN physical_assets.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN physical_assets.id IS 'Identifier of the asset this row specialises.';
 COMMENT ON COLUMN physical_assets.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN physical_assets.organization_id IS 'connetto organization owning the row.';
 COMMENT ON COLUMN physical_assets.physical_asset_model_namespace_id IS 'Namespace of `physical_asset_model_id`.';
 COMMENT ON COLUMN physical_assets.physical_asset_model_id IS 'Model of the asset, which must be a physical asset model.';
+COMMENT ON COLUMN physical_assets.physical_asset_model_organization_namespace_id IS 'Namespace of `physical_asset_model_organization_id`.';
+COMMENT ON COLUMN physical_assets.physical_asset_model_organization_id IS 'connetto organization owning the row named by `physical_asset_model_id`.';
+COMMENT ON COLUMN physical_assets.archived IS 'Archive state inherited from this resource.';
 CREATE INDEX ON physical_assets (physical_asset_model_namespace_id, physical_asset_model_id);
 INSERT INTO table_names (id) VALUES ('physical_assets');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -471,9 +466,7 @@ CREATE CONSTRAINT TRIGGER physical_assets_kept AFTER DELETE ON physical_assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_physical_assets_row();
 
 CREATE TABLE digital_assets (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identifier of the asset this row specialises.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES assets (namespace_id, id) ON DELETE CASCADE,
@@ -481,20 +474,22 @@ CREATE TABLE digital_assets (
     organization_id UUID NOT NULL,
     digital_asset_model_namespace_id UUID NOT NULL,
     digital_asset_model_id UUID NOT NULL,
-    -- Namespace of `digital_asset_model_organization_id`.
     digital_asset_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `digital_asset_model_id`.
     digital_asset_model_organization_id UUID NOT NULL,
     FOREIGN KEY (digital_asset_model_namespace_id, digital_asset_model_id, digital_asset_model_organization_namespace_id, digital_asset_model_organization_id) REFERENCES digital_asset_models (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, digital_asset_model_namespace_id, digital_asset_model_id, organization_namespace_id, organization_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id, organization_namespace_id, organization_id),
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON COLUMN digital_assets.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN digital_assets.id IS 'Identifier of the asset this row specialises.';
 COMMENT ON COLUMN digital_assets.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN digital_assets.organization_id IS 'connetto organization owning the row.';
 COMMENT ON COLUMN digital_assets.digital_asset_model_namespace_id IS 'Namespace of `digital_asset_model_id`.';
 COMMENT ON COLUMN digital_assets.digital_asset_model_id IS 'Model of the asset, which must be a digital asset model.';
+COMMENT ON COLUMN digital_assets.digital_asset_model_organization_namespace_id IS 'Namespace of `digital_asset_model_organization_id`.';
+COMMENT ON COLUMN digital_assets.digital_asset_model_organization_id IS 'connetto organization owning the row named by `digital_asset_model_id`.';
+COMMENT ON COLUMN digital_assets.archived IS 'Archive state inherited from this resource.';
 CREATE INDEX ON digital_assets (digital_asset_model_namespace_id, digital_asset_model_id);
 INSERT INTO table_names (id) VALUES ('digital_assets');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)

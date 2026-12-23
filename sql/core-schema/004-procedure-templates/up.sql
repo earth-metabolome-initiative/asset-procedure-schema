@@ -1,40 +1,21 @@
--- A procedure template is the blueprint of a procedure. It declares the slots
--- its assets fill, and, when composite, the steps it runs as other templates.
--- Only a `draft` changes. Publishing freezes it, and a new version is a new
--- draft naming the published one as `previous_version_id`.
 CREATE TABLE procedure_templates (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identifier of the connetto `resource` of kind `'ownable'` this template extends.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES resources (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row.
     organization_id UUID NOT NULL,
-    -- Namespace of `project_id`.
     project_namespace_id UUID NOT NULL,
-    -- connetto project holding the template.
     project_id UUID NOT NULL,
-    -- Most concrete APS table holding this template.
     table_name_id public.table_kind NOT NULL REFERENCES table_names (id),
-    -- Name shared by every version of the template, unique per version within the project.
     name TEXT NOT NULL CHECK (name <> '' AND length(name) <= 255),
-    -- Free-text description of what the procedure achieves.
     description TEXT CHECK (description <> '' AND length(description) <= 8192),
-    -- Instruction a person follows to perform the procedure.
     instruction TEXT CHECK (instruction <> '' AND length(instruction) <= 65536),
-    -- Lifecycle state, `draft`, `published` or `deprecated`.
     state_id TEXT NOT NULL DEFAULT 'draft' REFERENCES procedure_template_states (id),
-    -- Version number, one more than the previous version's.
     version INTEGER NOT NULL DEFAULT 1 CHECK (version > 0),
-    -- Namespace of `previous_version_id`.
     previous_version_namespace_id UUID,
-    -- Published version this draft revises, absent on the first version.
     previous_version_id UUID,
     CHECK ((previous_version_namespace_id IS NULL) = (previous_version_id IS NULL)),
-    -- Version number of `previous_version_id`.
     previous_version INTEGER,
     CHECK ((previous_version_id IS NULL) = (version = 1)),
     CHECK ((previous_version_id IS NULL) = (previous_version IS NULL)),
@@ -46,68 +27,61 @@ CREATE TABLE procedure_templates (
     FOREIGN KEY (previous_version_namespace_id, previous_version_id, project_namespace_id, project_id, name, previous_version, organization_namespace_id, organization_id)
         REFERENCES procedure_templates (namespace_id, id, project_namespace_id, project_id, name, version, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, project_namespace_id, project_id) REFERENCES resources (namespace_id, id, parent_namespace_id, parent_id) ON UPDATE CASCADE ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Resource kind fixed to `'ownable'`.
     kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'::authz.resource_kind),
-    -- Archive state of the row named by `previous_version_id`.
     previous_version_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
     FOREIGN KEY (previous_version_namespace_id, previous_version_id, previous_version_archived, organization_namespace_id, organization_id) REFERENCES procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, kind, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE procedure_templates IS 'A procedure template is the blueprint of a procedure. It declares the slots its assets fill, and, when composite, the steps it runs as other templates. Only a `draft` changes. Publishing freezes it, and a new version is a new draft naming the published one as `previous_version_id`.';
+COMMENT ON COLUMN procedure_templates.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN procedure_templates.id IS 'Identifier of the connetto `resource` of kind `''ownable''` this template extends.';
+COMMENT ON COLUMN procedure_templates.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN procedure_templates.organization_id IS 'connetto organization owning the row.';
+COMMENT ON COLUMN procedure_templates.project_namespace_id IS 'Namespace of `project_id`.';
+COMMENT ON COLUMN procedure_templates.project_id IS 'connetto project holding the template.';
+COMMENT ON COLUMN procedure_templates.table_name_id IS 'Most concrete APS table holding this template.';
+COMMENT ON COLUMN procedure_templates.name IS 'Name shared by every version of the template, unique per version within the project.';
+COMMENT ON COLUMN procedure_templates.description IS 'Free-text description of what the procedure achieves.';
+COMMENT ON COLUMN procedure_templates.instruction IS 'Instruction a person follows to perform the procedure.';
+COMMENT ON COLUMN procedure_templates.state_id IS 'Lifecycle state, `draft`, `published` or `deprecated`.';
+COMMENT ON COLUMN procedure_templates.version IS 'Version number, one more than the previous version''s.';
+COMMENT ON COLUMN procedure_templates.previous_version_namespace_id IS 'Namespace of `previous_version_id`.';
+COMMENT ON COLUMN procedure_templates.previous_version_id IS 'Published version this draft revises, absent on the first version.';
+COMMENT ON COLUMN procedure_templates.previous_version IS 'Version number of `previous_version_id`.';
+COMMENT ON COLUMN procedure_templates.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN procedure_templates.kind IS 'Resource kind fixed to `''ownable''`.';
+COMMENT ON COLUMN procedure_templates.previous_version_archived IS 'Archive state of the row named by `previous_version_id`.';
 CREATE INDEX ON procedure_templates (previous_version_namespace_id, previous_version_id);
 CREATE INDEX ON procedure_templates (state_id);
 CREATE INDEX ON procedure_templates (table_name_id);
 INSERT INTO table_names (id) VALUES ('procedure_templates');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id) VALUES ('procedure_templates', 'procedure_templates');
 
--- A slot is a place in the procedure that assets fill, typed by the most
--- general admissible asset model and by the role the assets play. A slot may
--- name another slot of its template whose assets end up holding its assets,
--- and another whose assets held them until the procedure took them out.
 CREATE TABLE procedure_template_slots (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identifier of the slot.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the template.
     organization_id UUID NOT NULL,
-    -- Namespace of `procedure_template_id`.
     procedure_template_namespace_id UUID NOT NULL,
-    -- Template declaring the slot.
     procedure_template_id UUID NOT NULL,
     FOREIGN KEY (procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id) REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
-    -- Name, unique within the template.
     name TEXT NOT NULL CHECK (name <> '' AND length(name) <= 255),
-    -- Free-text description of what fills the slot.
     description TEXT CHECK (description <> '' AND length(description) <= 8192),
-    -- Namespace of `asset_model_id`.
     asset_model_namespace_id UUID NOT NULL,
-    -- Most general model the bound assets may have.
     asset_model_id UUID NOT NULL,
-    -- Namespace of `asset_model_organization_id`.
     asset_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `asset_model_id`.
     asset_model_organization_id UUID NOT NULL,
     FOREIGN KEY (asset_model_namespace_id, asset_model_id, asset_model_organization_namespace_id, asset_model_organization_id) REFERENCES asset_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- What the procedure does to the bound assets.
     role_id TEXT NOT NULL REFERENCES slot_roles (id),
-    -- Fewest assets a completed procedure binds.
     minimum_count INTEGER NOT NULL DEFAULT 1 CHECK (minimum_count >= 0),
-    -- Most assets a procedure binds. NULL leaves the number unbounded.
     maximum_count INTEGER CHECK (maximum_count >= 1 AND maximum_count >= minimum_count),
-    -- Namespace of `placed_into_slot_id`.
     placed_into_slot_namespace_id UUID,
-    -- Slot whose assets hold this slot's assets once the procedure completes.
     placed_into_slot_id UUID CHECK ((placed_into_slot_namespace_id, placed_into_slot_id) <> (namespace_id, id)),
     CHECK ((placed_into_slot_namespace_id IS NULL) = (placed_into_slot_id IS NULL)),
-    -- Namespace of `retrieved_from_slot_id`.
     retrieved_from_slot_namespace_id UUID,
-    -- Slot whose assets held this slot's assets until the procedure took them out.
     retrieved_from_slot_id UUID CHECK ((retrieved_from_slot_namespace_id, retrieved_from_slot_id) <> (namespace_id, id)),
     CHECK ((retrieved_from_slot_namespace_id IS NULL) = (retrieved_from_slot_id IS NULL)),
     UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id, asset_model_organization_namespace_id, asset_model_organization_id),
@@ -121,58 +95,58 @@ CREATE TABLE procedure_template_slots (
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id),
     FOREIGN KEY (retrieved_from_slot_namespace_id, retrieved_from_slot_id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id)
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id),
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `asset_model_id`.
     asset_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (asset_model_namespace_id, asset_model_id, asset_model_archived, asset_model_organization_namespace_id, asset_model_organization_id) REFERENCES asset_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (procedure_template_namespace_id, procedure_template_id, archived, organization_namespace_id, organization_id) REFERENCES procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE procedure_template_slots IS 'A slot is a place in the procedure that assets fill, typed by the most general admissible asset model and by the role the assets play. A slot may name another slot of its template whose assets end up holding its assets, and another whose assets held them until the procedure took them out.';
+COMMENT ON COLUMN procedure_template_slots.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN procedure_template_slots.id IS 'Identifier of the slot.';
+COMMENT ON COLUMN procedure_template_slots.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN procedure_template_slots.organization_id IS 'connetto organization owning the template.';
+COMMENT ON COLUMN procedure_template_slots.procedure_template_namespace_id IS 'Namespace of `procedure_template_id`.';
+COMMENT ON COLUMN procedure_template_slots.procedure_template_id IS 'Template declaring the slot.';
+COMMENT ON COLUMN procedure_template_slots.name IS 'Name, unique within the template.';
+COMMENT ON COLUMN procedure_template_slots.description IS 'Free-text description of what fills the slot.';
+COMMENT ON COLUMN procedure_template_slots.asset_model_namespace_id IS 'Namespace of `asset_model_id`.';
+COMMENT ON COLUMN procedure_template_slots.asset_model_id IS 'Most general model the bound assets may have.';
+COMMENT ON COLUMN procedure_template_slots.asset_model_organization_namespace_id IS 'Namespace of `asset_model_organization_id`.';
+COMMENT ON COLUMN procedure_template_slots.asset_model_organization_id IS 'connetto organization owning the row named by `asset_model_id`.';
+COMMENT ON COLUMN procedure_template_slots.role_id IS 'What the procedure does to the bound assets.';
+COMMENT ON COLUMN procedure_template_slots.minimum_count IS 'Fewest assets a completed procedure binds.';
+COMMENT ON COLUMN procedure_template_slots.maximum_count IS 'Most assets a procedure binds. NULL leaves the number unbounded.';
+COMMENT ON COLUMN procedure_template_slots.placed_into_slot_namespace_id IS 'Namespace of `placed_into_slot_id`.';
+COMMENT ON COLUMN procedure_template_slots.placed_into_slot_id IS 'Slot whose assets hold this slot''s assets once the procedure completes.';
+COMMENT ON COLUMN procedure_template_slots.retrieved_from_slot_namespace_id IS 'Namespace of `retrieved_from_slot_id`.';
+COMMENT ON COLUMN procedure_template_slots.retrieved_from_slot_id IS 'Slot whose assets held this slot''s assets until the procedure took them out.';
+COMMENT ON COLUMN procedure_template_slots.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN procedure_template_slots.asset_model_archived IS 'Archive state of the row named by `asset_model_id`.';
 CREATE INDEX ON procedure_template_slots (asset_model_namespace_id, asset_model_id);
 CREATE INDEX ON procedure_template_slots (role_id);
 CREATE INDEX ON procedure_template_slots (placed_into_slot_namespace_id, placed_into_slot_id);
 CREATE INDEX ON procedure_template_slots (retrieved_from_slot_namespace_id, retrieved_from_slot_id);
 INSERT INTO table_names (id) VALUES ('procedure_template_slots');
 
--- A step runs a published child template inside a parent template. The same
--- child may run in several steps of one parent, told apart by the step name.
--- Steps with equal `position` may run in parallel. A step with a repeat slot
--- runs once for every asset the parent procedure binds to that slot.
 CREATE TABLE procedure_template_steps (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identifier of the step.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the parent template.
     organization_id UUID NOT NULL,
-    -- Namespace of `parent_template_id`.
     parent_template_namespace_id UUID NOT NULL,
-    -- Template the step belongs to.
     parent_template_id UUID NOT NULL,
     FOREIGN KEY (parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id) REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
-    -- Namespace of `child_template_id`.
     child_template_namespace_id UUID NOT NULL,
-    -- Template the step runs.
     child_template_id UUID NOT NULL,
-    -- Namespace of `child_template_organization_id`.
     child_template_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `child_template_id`.
     child_template_organization_id UUID NOT NULL,
     FOREIGN KEY (child_template_namespace_id, child_template_id, child_template_organization_namespace_id, child_template_organization_id) REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id),
-    -- Name, unique within the parent template.
     name TEXT NOT NULL CHECK (name <> '' AND length(name) <= 255),
-    -- What the step achieves within the parent.
     description TEXT CHECK (description <> '' AND length(description) <= 8192),
-    -- Order of the step. A predecessor sits at a strictly lower position.
     position INTEGER NOT NULL CHECK (position >= 0),
-    -- An optional step may be left without a completed procedure.
     optional BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Namespace of `repeat_slot_id`.
     repeat_slot_namespace_id UUID,
-    -- Parent slot whose every bound asset gets its own run of the step.
     repeat_slot_id UUID,
     CHECK ((repeat_slot_namespace_id IS NULL) = (repeat_slot_id IS NULL)),
     CHECK ((parent_template_namespace_id, parent_template_id) <> (child_template_namespace_id, child_template_id)),
@@ -183,41 +157,45 @@ CREATE TABLE procedure_template_steps (
     UNIQUE (namespace_id, id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, organization_namespace_id, organization_id, child_template_organization_namespace_id, child_template_organization_id),
     FOREIGN KEY (repeat_slot_namespace_id, repeat_slot_id, parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id)
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id),
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `child_template_id`.
     child_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (child_template_namespace_id, child_template_id, child_template_archived, child_template_organization_namespace_id, child_template_organization_id) REFERENCES procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (parent_template_namespace_id, parent_template_id, archived, organization_namespace_id, organization_id) REFERENCES procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE procedure_template_steps IS 'A step runs a published child template inside a parent template. The same child may run in several steps of one parent, told apart by the step name. Steps with equal `position` may run in parallel. A step with a repeat slot runs once for every asset the parent procedure binds to that slot.';
+COMMENT ON COLUMN procedure_template_steps.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN procedure_template_steps.id IS 'Identifier of the step.';
+COMMENT ON COLUMN procedure_template_steps.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN procedure_template_steps.organization_id IS 'connetto organization owning the parent template.';
+COMMENT ON COLUMN procedure_template_steps.parent_template_namespace_id IS 'Namespace of `parent_template_id`.';
+COMMENT ON COLUMN procedure_template_steps.parent_template_id IS 'Template the step belongs to.';
+COMMENT ON COLUMN procedure_template_steps.child_template_namespace_id IS 'Namespace of `child_template_id`.';
+COMMENT ON COLUMN procedure_template_steps.child_template_id IS 'Template the step runs.';
+COMMENT ON COLUMN procedure_template_steps.child_template_organization_namespace_id IS 'Namespace of `child_template_organization_id`.';
+COMMENT ON COLUMN procedure_template_steps.child_template_organization_id IS 'connetto organization owning the row named by `child_template_id`.';
+COMMENT ON COLUMN procedure_template_steps.name IS 'Name, unique within the parent template.';
+COMMENT ON COLUMN procedure_template_steps.description IS 'What the step achieves within the parent.';
+COMMENT ON COLUMN procedure_template_steps.position IS 'Order of the step. A predecessor sits at a strictly lower position.';
+COMMENT ON COLUMN procedure_template_steps.optional IS 'An optional step may be left without a completed procedure.';
+COMMENT ON COLUMN procedure_template_steps.repeat_slot_namespace_id IS 'Namespace of `repeat_slot_id`.';
+COMMENT ON COLUMN procedure_template_steps.repeat_slot_id IS 'Parent slot whose every bound asset gets its own run of the step.';
+COMMENT ON COLUMN procedure_template_steps.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN procedure_template_steps.child_template_archived IS 'Archive state of the row named by `child_template_id`.';
 CREATE INDEX ON procedure_template_steps (child_template_namespace_id, child_template_id);
 CREATE INDEX ON procedure_template_steps (repeat_slot_namespace_id, repeat_slot_id, parent_template_namespace_id, parent_template_id);
 INSERT INTO table_names (id) VALUES ('procedure_template_steps');
 
--- The successor step starts only after the predecessor completes. A
--- predecessor sits at a strictly lower position, so the steps of a parent
--- form a DAG without a recursive check.
 CREATE TABLE procedure_template_step_edges (
-    -- Namespace of `predecessor_step_id`.
     predecessor_step_namespace_id UUID NOT NULL,
-    -- Step that completes first.
     predecessor_step_id UUID NOT NULL,
-    -- Namespace of `successor_step_id`.
     successor_step_namespace_id UUID NOT NULL,
-    -- Step that starts after the predecessor completed.
     successor_step_id UUID NOT NULL,
-    -- Namespace of `parent_template_id`.
     parent_template_namespace_id UUID NOT NULL,
-    -- Template both steps belong to.
     parent_template_id UUID NOT NULL,
     FOREIGN KEY (parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id) REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the parent template.
     organization_id UUID NOT NULL,
-    -- Position of the predecessor, kept equal by the cascade.
     predecessor_position INTEGER NOT NULL,
-    -- Position of the successor, kept equal by the cascade.
     successor_position INTEGER NOT NULL,
     PRIMARY KEY (predecessor_step_namespace_id, predecessor_step_id, parent_template_namespace_id, parent_template_id, successor_step_namespace_id, successor_step_id, organization_namespace_id, organization_id),
     CHECK (predecessor_position < successor_position),
@@ -225,66 +203,49 @@ CREATE TABLE procedure_template_step_edges (
         REFERENCES procedure_template_steps (namespace_id, id, parent_template_namespace_id, parent_template_id, position, organization_namespace_id, organization_id) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (successor_step_namespace_id, successor_step_id, parent_template_namespace_id, parent_template_id, successor_position, organization_namespace_id, organization_id)
         REFERENCES procedure_template_steps (namespace_id, id, parent_template_namespace_id, parent_template_id, position, organization_namespace_id, organization_id) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (parent_template_namespace_id, parent_template_id, archived, organization_namespace_id, organization_id) REFERENCES procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE procedure_template_step_edges IS 'The successor step starts only after the predecessor completes. A predecessor sits at a strictly lower position, so the steps of a parent form a DAG without a recursive check.';
+COMMENT ON COLUMN procedure_template_step_edges.predecessor_step_namespace_id IS 'Namespace of `predecessor_step_id`.';
+COMMENT ON COLUMN procedure_template_step_edges.predecessor_step_id IS 'Step that completes first.';
+COMMENT ON COLUMN procedure_template_step_edges.successor_step_namespace_id IS 'Namespace of `successor_step_id`.';
+COMMENT ON COLUMN procedure_template_step_edges.successor_step_id IS 'Step that starts after the predecessor completed.';
+COMMENT ON COLUMN procedure_template_step_edges.parent_template_namespace_id IS 'Namespace of `parent_template_id`.';
+COMMENT ON COLUMN procedure_template_step_edges.parent_template_id IS 'Template both steps belong to.';
+COMMENT ON COLUMN procedure_template_step_edges.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN procedure_template_step_edges.organization_id IS 'connetto organization owning the parent template.';
+COMMENT ON COLUMN procedure_template_step_edges.predecessor_position IS 'Position of the predecessor, kept equal by the cascade.';
+COMMENT ON COLUMN procedure_template_step_edges.successor_position IS 'Position of the successor, kept equal by the cascade.';
+COMMENT ON COLUMN procedure_template_step_edges.archived IS 'Archive state inherited from this resource.';
 CREATE INDEX ON procedure_template_step_edges (successor_step_namespace_id, successor_step_id);
 CREATE INDEX ON procedure_template_step_edges (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id);
 CREATE INDEX ON procedure_template_step_edges (parent_template_namespace_id, parent_template_id);
 INSERT INTO table_names (id) VALUES ('procedure_template_step_edges');
 
--- Binds a slot of a step's child template to a slot of the parent template,
--- so the child procedure must use the asset the parent procedure binds there.
--- Two steps bound to one parent slot share that asset. The parent slot may
--- narrow the child slot's model, and the pair of roles must be admitted by
--- `slot_role_pairs`. A parent slot is produced by at most one child slot and
--- consumed by at most one.
 CREATE TABLE procedure_template_slot_bindings (
-    -- Namespace of `step_id`.
     step_namespace_id UUID NOT NULL,
-    -- Step whose child slot is bound.
     step_id UUID NOT NULL,
-    -- Namespace of `child_slot_id`.
     child_slot_namespace_id UUID NOT NULL,
-    -- Slot of the step's child template.
     child_slot_id UUID NOT NULL,
-    -- Namespace of `parent_template_id`.
     parent_template_namespace_id UUID NOT NULL,
-    -- Template the step belongs to.
     parent_template_id UUID NOT NULL,
     FOREIGN KEY (parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id) REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
-    -- Namespace of `child_template_id`.
     child_template_namespace_id UUID NOT NULL,
-    -- Template the step runs.
     child_template_id UUID NOT NULL,
-    -- Namespace of `child_template_organization_id`.
     child_template_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `child_template_id`.
     child_template_organization_id UUID NOT NULL,
-    -- Namespace of `parent_slot_id`.
     parent_slot_namespace_id UUID NOT NULL,
-    -- Slot of the parent template that fills the child slot.
     parent_slot_id UUID NOT NULL,
-    -- Namespace of `child_asset_model_id`.
     child_asset_model_namespace_id UUID NOT NULL,
-    -- Model of the child slot.
     child_asset_model_id UUID NOT NULL,
-    -- Namespace of `parent_asset_model_id`.
     parent_asset_model_namespace_id UUID NOT NULL,
-    -- Model of the parent slot, equal to or below the child slot's.
     parent_asset_model_id UUID NOT NULL,
-    -- Namespace of `parent_asset_model_organization_id`.
     parent_asset_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `parent_asset_model_id`.
     parent_asset_model_organization_id UUID NOT NULL,
-    -- Role of the child slot.
     child_role_id TEXT NOT NULL,
-    -- Role of the parent slot.
     parent_role_id TEXT NOT NULL,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the parent template.
     organization_id UUID NOT NULL,
     PRIMARY KEY (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_slot_namespace_id, child_slot_id, organization_namespace_id, organization_id),
     FOREIGN KEY (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, organization_namespace_id, organization_id, child_template_organization_namespace_id, child_template_organization_id)
@@ -296,10 +257,33 @@ CREATE TABLE procedure_template_slot_bindings (
     FOREIGN KEY (parent_asset_model_namespace_id, parent_asset_model_id, child_asset_model_namespace_id, child_asset_model_id, parent_asset_model_organization_namespace_id, parent_asset_model_organization_id)
         REFERENCES asset_model_ancestors (descendant_model_namespace_id, descendant_model_id, ancestor_model_namespace_id, ancestor_model_id, organization_namespace_id, organization_id),
     FOREIGN KEY (child_role_id, parent_role_id) REFERENCES slot_role_pairs (child_role_id, parent_role_id),
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (parent_template_namespace_id, parent_template_id, archived, organization_namespace_id, organization_id) REFERENCES procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE procedure_template_slot_bindings IS 'Binds a slot of a step''s child template to a slot of the parent template, so the child procedure must use the asset the parent procedure binds there. Two steps bound to one parent slot share that asset. The parent slot may narrow the child slot''s model, and the pair of roles must be admitted by `slot_role_pairs`. A parent slot is produced by at most one child slot and consumed by at most one.';
+COMMENT ON COLUMN procedure_template_slot_bindings.step_namespace_id IS 'Namespace of `step_id`.';
+COMMENT ON COLUMN procedure_template_slot_bindings.step_id IS 'Step whose child slot is bound.';
+COMMENT ON COLUMN procedure_template_slot_bindings.child_slot_namespace_id IS 'Namespace of `child_slot_id`.';
+COMMENT ON COLUMN procedure_template_slot_bindings.child_slot_id IS 'Slot of the step''s child template.';
+COMMENT ON COLUMN procedure_template_slot_bindings.parent_template_namespace_id IS 'Namespace of `parent_template_id`.';
+COMMENT ON COLUMN procedure_template_slot_bindings.parent_template_id IS 'Template the step belongs to.';
+COMMENT ON COLUMN procedure_template_slot_bindings.child_template_namespace_id IS 'Namespace of `child_template_id`.';
+COMMENT ON COLUMN procedure_template_slot_bindings.child_template_id IS 'Template the step runs.';
+COMMENT ON COLUMN procedure_template_slot_bindings.child_template_organization_namespace_id IS 'Namespace of `child_template_organization_id`.';
+COMMENT ON COLUMN procedure_template_slot_bindings.child_template_organization_id IS 'connetto organization owning the row named by `child_template_id`.';
+COMMENT ON COLUMN procedure_template_slot_bindings.parent_slot_namespace_id IS 'Namespace of `parent_slot_id`.';
+COMMENT ON COLUMN procedure_template_slot_bindings.parent_slot_id IS 'Slot of the parent template that fills the child slot.';
+COMMENT ON COLUMN procedure_template_slot_bindings.child_asset_model_namespace_id IS 'Namespace of `child_asset_model_id`.';
+COMMENT ON COLUMN procedure_template_slot_bindings.child_asset_model_id IS 'Model of the child slot.';
+COMMENT ON COLUMN procedure_template_slot_bindings.parent_asset_model_namespace_id IS 'Namespace of `parent_asset_model_id`.';
+COMMENT ON COLUMN procedure_template_slot_bindings.parent_asset_model_id IS 'Model of the parent slot, equal to or below the child slot''s.';
+COMMENT ON COLUMN procedure_template_slot_bindings.parent_asset_model_organization_namespace_id IS 'Namespace of `parent_asset_model_organization_id`.';
+COMMENT ON COLUMN procedure_template_slot_bindings.parent_asset_model_organization_id IS 'connetto organization owning the row named by `parent_asset_model_id`.';
+COMMENT ON COLUMN procedure_template_slot_bindings.child_role_id IS 'Role of the child slot.';
+COMMENT ON COLUMN procedure_template_slot_bindings.parent_role_id IS 'Role of the parent slot.';
+COMMENT ON COLUMN procedure_template_slot_bindings.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN procedure_template_slot_bindings.organization_id IS 'connetto organization owning the parent template.';
+COMMENT ON COLUMN procedure_template_slot_bindings.archived IS 'Archive state inherited from this resource.';
 CREATE INDEX ON procedure_template_slot_bindings (parent_slot_namespace_id, parent_slot_id);
 CREATE UNIQUE INDEX procedure_template_slot_bindings_produced_once ON procedure_template_slot_bindings (parent_slot_namespace_id, parent_slot_id, parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id)
     WHERE child_role_id = 'produced';
@@ -312,15 +296,15 @@ CREATE INDEX ON procedure_template_slot_bindings (parent_template_namespace_id, 
 CREATE INDEX ON procedure_template_slot_bindings (parent_asset_model_namespace_id, parent_asset_model_id, child_asset_model_namespace_id, child_asset_model_id);
 INSERT INTO table_names (id) VALUES ('procedure_template_slot_bindings');
 
--- Canonical units for generic numeric parameters.
 CREATE TABLE quantity_kinds (
-    -- Quantity name.
     id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63),
-    -- Symbol displayed beside a stored value.
     unit_symbol TEXT NOT NULL CHECK (unit_symbol <> '' AND length(unit_symbol) <= 63),
-    -- UCUM code of the stored unit.
     ucum_code TEXT NOT NULL CHECK (ucum_code <> '' AND length(ucum_code) <= 63)
 );
+COMMENT ON TABLE quantity_kinds IS 'Canonical units for generic numeric parameters.';
+COMMENT ON COLUMN quantity_kinds.id IS 'Quantity name.';
+COMMENT ON COLUMN quantity_kinds.unit_symbol IS 'Symbol displayed beside a stored value.';
+COMMENT ON COLUMN quantity_kinds.ucum_code IS 'UCUM code of the stored unit.';
 INSERT INTO quantity_kinds (id, unit_symbol, ucum_code) VALUES
     ('mass', 'kg', 'kg'), ('volume', 'L', 'L'), ('temperature', 'K', 'K'),
     ('pressure', 'Pa', 'Pa'), ('frequency', 'Hz', 'Hz'),
@@ -331,43 +315,26 @@ CREATE POLICY quantity_kinds_select ON quantity_kinds FOR SELECT TO authenticate
 REVOKE ALL ON quantity_kinds FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
 GRANT SELECT ON quantity_kinds TO authenticated, bot_installation, delegated;
 
--- A named procedure value with an optional default in its quantity kind's unit.
 CREATE TABLE procedure_template_parameters (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identifier of the parameter.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the template.
     organization_id UUID NOT NULL,
-    -- Namespace of `procedure_template_id`.
     procedure_template_namespace_id UUID NOT NULL,
-    -- Template declaring the parameter.
     procedure_template_id UUID NOT NULL,
     FOREIGN KEY (procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id) REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
-    -- Name, unique within the template.
     name TEXT NOT NULL CHECK (name <> '' AND length(name) <= 255),
-    -- Free-text description of what the value means.
     description TEXT CHECK (description <> '' AND length(description) <= 8192),
-    -- Kind of the value, `number`, `text` or `boolean`.
     value_kind_id TEXT NOT NULL REFERENCES parameter_value_kinds (id),
-    -- Quantity kind fixing the canonical unit of a number.
     quantity_kind_id TEXT REFERENCES quantity_kinds (id),
-    -- Whether a procedure completes only with a value recorded.
     required BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Default of a number parameter.
     default_number DOUBLE PRECISION CHECK (default_number > '-Infinity'::double precision AND default_number < 'Infinity'::double precision),
-    -- Lowest admissible value before a procedure records a deviation.
     minimum_number DOUBLE PRECISION CONSTRAINT parameter_minimum_number_finite
         CHECK (minimum_number > '-Infinity'::double precision AND minimum_number < 'Infinity'::double precision),
-    -- Highest admissible value before a procedure records a deviation.
     maximum_number DOUBLE PRECISION CONSTRAINT parameter_maximum_number_finite
         CHECK (maximum_number > '-Infinity'::double precision AND maximum_number < 'Infinity'::double precision),
-    -- Default of a text parameter.
     default_text TEXT CHECK (default_text <> '' AND length(default_text) <= 8192),
-    -- Default of a boolean parameter.
     default_boolean BOOLEAN,
     CONSTRAINT parameter_quantity_kind CHECK ((quantity_kind_id IS NOT NULL) = (value_kind_id = 'number')),
     CONSTRAINT parameter_number_range_kind CHECK (value_kind_id = 'number' OR (minimum_number IS NULL AND maximum_number IS NULL)),
@@ -379,49 +346,48 @@ CREATE TABLE procedure_template_parameters (
     UNIQUE (procedure_template_namespace_id, procedure_template_id, name, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, value_kind_id),
     UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, value_kind_id, organization_namespace_id, organization_id),
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (procedure_template_namespace_id, procedure_template_id, archived, organization_namespace_id, organization_id) REFERENCES procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE procedure_template_parameters IS 'A named procedure value with an optional default in its quantity kind''s unit.';
+COMMENT ON COLUMN procedure_template_parameters.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN procedure_template_parameters.id IS 'Identifier of the parameter.';
+COMMENT ON COLUMN procedure_template_parameters.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN procedure_template_parameters.organization_id IS 'connetto organization owning the template.';
+COMMENT ON COLUMN procedure_template_parameters.procedure_template_namespace_id IS 'Namespace of `procedure_template_id`.';
+COMMENT ON COLUMN procedure_template_parameters.procedure_template_id IS 'Template declaring the parameter.';
+COMMENT ON COLUMN procedure_template_parameters.name IS 'Name, unique within the template.';
+COMMENT ON COLUMN procedure_template_parameters.description IS 'Free-text description of what the value means.';
+COMMENT ON COLUMN procedure_template_parameters.value_kind_id IS 'Kind of the value, `number`, `text` or `boolean`.';
+COMMENT ON COLUMN procedure_template_parameters.quantity_kind_id IS 'Quantity kind fixing the canonical unit of a number.';
+COMMENT ON COLUMN procedure_template_parameters.required IS 'Whether a procedure completes only with a value recorded.';
+COMMENT ON COLUMN procedure_template_parameters.default_number IS 'Default of a number parameter.';
+COMMENT ON COLUMN procedure_template_parameters.minimum_number IS 'Lowest admissible value before a procedure records a deviation.';
+COMMENT ON COLUMN procedure_template_parameters.maximum_number IS 'Highest admissible value before a procedure records a deviation.';
+COMMENT ON COLUMN procedure_template_parameters.default_text IS 'Default of a text parameter.';
+COMMENT ON COLUMN procedure_template_parameters.default_boolean IS 'Default of a boolean parameter.';
+COMMENT ON COLUMN procedure_template_parameters.archived IS 'Archive state inherited from this resource.';
 CREATE INDEX ON procedure_template_parameters (value_kind_id);
 CREATE INDEX ON procedure_template_parameters (quantity_kind_id);
 INSERT INTO table_names (id) VALUES ('procedure_template_parameters');
 
--- The value a parent template fixes for a parameter of a step's child
--- template, replacing the child's default in that step.
 CREATE TABLE procedure_template_step_parameters (
-    -- Namespace of `step_id`.
     step_namespace_id UUID NOT NULL,
-    -- Step whose child parameter is fixed.
     step_id UUID NOT NULL,
-    -- Namespace of `parameter_id`.
     parameter_namespace_id UUID NOT NULL,
-    -- Parameter of the step's child template.
     parameter_id UUID NOT NULL,
-    -- Namespace of `parent_template_id`.
     parent_template_namespace_id UUID NOT NULL,
-    -- Template the step belongs to.
     parent_template_id UUID NOT NULL,
     FOREIGN KEY (parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id) REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
-    -- Namespace of `child_template_id`.
     child_template_namespace_id UUID NOT NULL,
-    -- Template the step runs.
     child_template_id UUID NOT NULL,
-    -- Namespace of `child_template_organization_id`.
     child_template_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `child_template_id`.
     child_template_organization_id UUID NOT NULL,
-    -- Kind of the parameter's value.
     value_kind_id TEXT NOT NULL,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the parent template.
     organization_id UUID NOT NULL,
-    -- Value of a number parameter.
     number_value DOUBLE PRECISION CHECK (number_value > '-Infinity'::double precision AND number_value < 'Infinity'::double precision),
-    -- Value of a text parameter.
     text_value TEXT CHECK (text_value <> '' AND length(text_value) <= 8192),
-    -- Value of a boolean parameter.
     boolean_value BOOLEAN,
     PRIMARY KEY (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, parameter_namespace_id, parameter_id, organization_namespace_id, organization_id),
     CHECK ((number_value IS NOT NULL) = (value_kind_id = 'number')),
@@ -431,10 +397,27 @@ CREATE TABLE procedure_template_step_parameters (
         REFERENCES procedure_template_steps (namespace_id, id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, organization_namespace_id, organization_id, child_template_organization_namespace_id, child_template_organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (parameter_namespace_id, parameter_id, child_template_namespace_id, child_template_id, value_kind_id, child_template_organization_namespace_id, child_template_organization_id)
         REFERENCES procedure_template_parameters (namespace_id, id, procedure_template_namespace_id, procedure_template_id, value_kind_id, organization_namespace_id, organization_id),
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (parent_template_namespace_id, parent_template_id, archived, organization_namespace_id, organization_id) REFERENCES procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE procedure_template_step_parameters IS 'The value a parent template fixes for a parameter of a step''s child template, replacing the child''s default in that step.';
+COMMENT ON COLUMN procedure_template_step_parameters.step_namespace_id IS 'Namespace of `step_id`.';
+COMMENT ON COLUMN procedure_template_step_parameters.step_id IS 'Step whose child parameter is fixed.';
+COMMENT ON COLUMN procedure_template_step_parameters.parameter_namespace_id IS 'Namespace of `parameter_id`.';
+COMMENT ON COLUMN procedure_template_step_parameters.parameter_id IS 'Parameter of the step''s child template.';
+COMMENT ON COLUMN procedure_template_step_parameters.parent_template_namespace_id IS 'Namespace of `parent_template_id`.';
+COMMENT ON COLUMN procedure_template_step_parameters.parent_template_id IS 'Template the step belongs to.';
+COMMENT ON COLUMN procedure_template_step_parameters.child_template_namespace_id IS 'Namespace of `child_template_id`.';
+COMMENT ON COLUMN procedure_template_step_parameters.child_template_id IS 'Template the step runs.';
+COMMENT ON COLUMN procedure_template_step_parameters.child_template_organization_namespace_id IS 'Namespace of `child_template_organization_id`.';
+COMMENT ON COLUMN procedure_template_step_parameters.child_template_organization_id IS 'connetto organization owning the row named by `child_template_id`.';
+COMMENT ON COLUMN procedure_template_step_parameters.value_kind_id IS 'Kind of the parameter''s value.';
+COMMENT ON COLUMN procedure_template_step_parameters.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN procedure_template_step_parameters.organization_id IS 'connetto organization owning the parent template.';
+COMMENT ON COLUMN procedure_template_step_parameters.number_value IS 'Value of a number parameter.';
+COMMENT ON COLUMN procedure_template_step_parameters.text_value IS 'Value of a text parameter.';
+COMMENT ON COLUMN procedure_template_step_parameters.boolean_value IS 'Value of a boolean parameter.';
+COMMENT ON COLUMN procedure_template_step_parameters.archived IS 'Archive state inherited from this resource.';
 CREATE INDEX ON procedure_template_step_parameters (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id);
 CREATE INDEX ON procedure_template_step_parameters (parent_template_namespace_id, parent_template_id);
 CREATE INDEX ON procedure_template_step_parameters (parameter_namespace_id, parameter_id, child_template_namespace_id, child_template_id, value_kind_id);

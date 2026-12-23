@@ -10,24 +10,24 @@
 --               +-- panels
 -- Commercial tables decision: No vendor model or lot specialization is required.
 
--- Catalog of panel model definitions.
 CREATE TABLE panel_models (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable model identifier inherited from physical_asset_models.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_asset_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE panel_models IS 'Catalog of panel model definitions.';
+COMMENT ON COLUMN panel_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN panel_models.id IS 'Stable model identifier inherited from physical_asset_models.';
+COMMENT ON COLUMN panel_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN panel_models.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN panel_models.archived IS 'Archive state inherited from this resource.';
 INSERT INTO table_names (id) VALUES ('panel_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'panel_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
@@ -62,11 +62,8 @@ CREATE CONSTRAINT TRIGGER panel_models_row AFTER INSERT ON asset_models
 CREATE CONSTRAINT TRIGGER panel_models_kept AFTER DELETE ON panel_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_panel_models_row();
 
--- Physical panels tracked in APS inventory.
 CREATE TABLE panels (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable asset identifier inherited from physical_assets.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_assets (namespace_id, id) ON DELETE CASCADE,
@@ -74,23 +71,26 @@ CREATE TABLE panels (
     organization_id UUID NOT NULL,
     panel_model_namespace_id UUID NOT NULL,
     panel_model_id UUID NOT NULL,
-    -- Namespace of `panel_model_organization_id`.
     panel_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `panel_model_id`.
     panel_model_organization_id UUID NOT NULL,
     FOREIGN KEY (panel_model_namespace_id, panel_model_id, panel_model_organization_namespace_id, panel_model_organization_id) REFERENCES panel_models (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, panel_model_namespace_id, panel_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `panel_model_id`.
     panel_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (panel_model_namespace_id, panel_model_id, panel_model_archived, panel_model_organization_namespace_id, panel_model_organization_id) REFERENCES panel_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE panels IS 'Physical panels tracked in APS inventory.';
+COMMENT ON COLUMN panels.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN panels.id IS 'Stable asset identifier inherited from physical_assets.';
 COMMENT ON COLUMN panels.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN panels.organization_id IS 'Organization containing this resource.';
 COMMENT ON COLUMN panels.panel_model_namespace_id IS 'Namespace of `panel_model_id`.';
 COMMENT ON COLUMN panels.panel_model_id IS 'Panel model instantiated by this physical asset.';
+COMMENT ON COLUMN panels.panel_model_organization_namespace_id IS 'Namespace of `panel_model_organization_id`.';
+COMMENT ON COLUMN panels.panel_model_organization_id IS 'connetto organization owning the row named by `panel_model_id`.';
+COMMENT ON COLUMN panels.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN panels.panel_model_archived IS 'Archive state of the row named by `panel_model_id`.';
 CREATE INDEX ON panels (panel_model_namespace_id, panel_model_id);
 INSERT INTO table_names (id) VALUES ('panels');
 UPDATE table_names SET instance_table_name_id = 'panels'

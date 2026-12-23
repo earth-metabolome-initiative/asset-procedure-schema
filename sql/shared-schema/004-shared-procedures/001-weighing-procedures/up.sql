@@ -8,57 +8,35 @@
 -- `weighed_asset` | `input` | The weighed asset survives measurement.
 -- `weighed_with` | `instrument` | The balance measures mass.
 
--- Typed slots and parameters for weighing.
 CREATE TABLE weighing_procedure_templates (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identity shared with the parent template.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `weighed_asset_slot_id`.
     weighed_asset_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `weighed_asset` assets.
     weighed_asset_slot_id UUID NOT NULL,
-    -- Namespace of `weighed_asset_model_id`.
     weighed_asset_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `weighed_asset` slot.
     weighed_asset_model_id UUID NOT NULL,
-    -- Namespace of `weighed_asset_model_organization_id`.
     weighed_asset_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `weighed_asset_model_id`.
     weighed_asset_model_organization_id UUID NOT NULL,
     FOREIGN KEY (weighed_asset_model_namespace_id, weighed_asset_model_id, weighed_asset_model_organization_namespace_id, weighed_asset_model_organization_id) REFERENCES physical_asset_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `weighed_asset` slot.
     weighed_asset_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
-    -- Namespace of `weighed_with_slot_id`.
     weighed_with_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `weighed_with` assets.
     weighed_with_slot_id UUID NOT NULL,
-    -- Namespace of `weighed_with_model_id`.
     weighed_with_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `weighed_with` slot.
     weighed_with_model_id UUID NOT NULL,
-    -- Namespace of `weighed_with_model_organization_id`.
     weighed_with_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `weighed_with_model_id`.
     weighed_with_model_organization_id UUID NOT NULL,
     FOREIGN KEY (weighed_with_model_namespace_id, weighed_with_model_id, weighed_with_model_organization_namespace_id, weighed_with_model_organization_id) REFERENCES weighing_device_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `weighed_with` slot.
     weighed_with_slot_role_id TEXT GENERATED ALWAYS AS ('instrument') STORED NOT NULL,
     FOREIGN KEY (weighed_asset_slot_namespace_id, weighed_asset_slot_id, namespace_id, id, weighed_asset_model_namespace_id, weighed_asset_model_id, weighed_asset_slot_role_id, organization_namespace_id, organization_id)
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (weighed_with_slot_namespace_id, weighed_with_slot_id, namespace_id, id, weighed_with_model_namespace_id, weighed_with_model_id, weighed_with_slot_role_id, organization_namespace_id, organization_id)
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `weighed_asset_model_id`.
     weighed_asset_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `weighed_with_model_id`.
     weighed_with_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
@@ -66,6 +44,28 @@ CREATE TABLE weighing_procedure_templates (
     FOREIGN KEY (weighed_with_model_namespace_id, weighed_with_model_id, weighed_with_model_archived, weighed_with_model_organization_namespace_id, weighed_with_model_organization_id) REFERENCES weighing_device_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE weighing_procedure_templates IS 'Typed slots and parameters for weighing.';
+COMMENT ON COLUMN weighing_procedure_templates.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN weighing_procedure_templates.id IS 'Identity shared with the parent template.';
+COMMENT ON COLUMN weighing_procedure_templates.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN weighing_procedure_templates.organization_id IS 'Organization containing the parent resource.';
+COMMENT ON COLUMN weighing_procedure_templates.weighed_asset_slot_namespace_id IS 'Namespace of `weighed_asset_slot_id`.';
+COMMENT ON COLUMN weighing_procedure_templates.weighed_asset_slot_id IS 'Slot declaring the `weighed_asset` assets.';
+COMMENT ON COLUMN weighing_procedure_templates.weighed_asset_model_namespace_id IS 'Namespace of `weighed_asset_model_id`.';
+COMMENT ON COLUMN weighing_procedure_templates.weighed_asset_model_id IS 'Admissible model for the `weighed_asset` slot.';
+COMMENT ON COLUMN weighing_procedure_templates.weighed_asset_model_organization_namespace_id IS 'Namespace of `weighed_asset_model_organization_id`.';
+COMMENT ON COLUMN weighing_procedure_templates.weighed_asset_model_organization_id IS 'connetto organization owning the row named by `weighed_asset_model_id`.';
+COMMENT ON COLUMN weighing_procedure_templates.weighed_asset_slot_role_id IS 'Required role of the `weighed_asset` slot.';
+COMMENT ON COLUMN weighing_procedure_templates.weighed_with_slot_namespace_id IS 'Namespace of `weighed_with_slot_id`.';
+COMMENT ON COLUMN weighing_procedure_templates.weighed_with_slot_id IS 'Slot declaring the `weighed_with` assets.';
+COMMENT ON COLUMN weighing_procedure_templates.weighed_with_model_namespace_id IS 'Namespace of `weighed_with_model_id`.';
+COMMENT ON COLUMN weighing_procedure_templates.weighed_with_model_id IS 'Admissible model for the `weighed_with` slot.';
+COMMENT ON COLUMN weighing_procedure_templates.weighed_with_model_organization_namespace_id IS 'Namespace of `weighed_with_model_organization_id`.';
+COMMENT ON COLUMN weighing_procedure_templates.weighed_with_model_organization_id IS 'connetto organization owning the row named by `weighed_with_model_id`.';
+COMMENT ON COLUMN weighing_procedure_templates.weighed_with_slot_role_id IS 'Required role of the `weighed_with` slot.';
+COMMENT ON COLUMN weighing_procedure_templates.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN weighing_procedure_templates.weighed_asset_model_archived IS 'Archive state of the row named by `weighed_asset_model_id`.';
+COMMENT ON COLUMN weighing_procedure_templates.weighed_with_model_archived IS 'Archive state of the row named by `weighed_with_model_id`.';
 CREATE INDEX ON weighing_procedure_templates (weighed_asset_model_namespace_id, weighed_asset_model_id);
 CREATE INDEX ON weighing_procedure_templates (weighed_with_model_namespace_id, weighed_with_model_id);
 INSERT INTO table_names (id) VALUES ('weighing_procedure_templates');
@@ -134,42 +134,42 @@ CREATE POLICY weighing_procedure_templates_blocked_select ON weighing_procedure_
 CREATE POLICY weighing_procedure_templates_blocked_insert ON weighing_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
--- Recorded execution of a weighing template.
 CREATE TABLE weighing_procedures (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identity shared with the parent procedure.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES procedures (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `weighing_procedure_template_id`.
     weighing_procedure_template_namespace_id UUID NOT NULL,
-    -- Typed template executed by this procedure.
     weighing_procedure_template_id UUID NOT NULL,
-    -- Namespace of `weighing_procedure_template_organization_id`.
     weighing_procedure_template_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `weighing_procedure_template_id`.
     weighing_procedure_template_organization_id UUID NOT NULL,
     FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id, weighing_procedure_template_organization_namespace_id, weighing_procedure_template_organization_id) REFERENCES weighing_procedure_templates (namespace_id, id, organization_namespace_id, organization_id),
-    -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
     mass_kg DOUBLE PRECISION CHECK (mass_kg > 0.0 AND mass_kg < 'Infinity'::double precision),
     FOREIGN KEY (namespace_id, id, weighing_procedure_template_namespace_id, weighing_procedure_template_id, status_id, organization_namespace_id, organization_id)
         REFERENCES procedures (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) ON DELETE CASCADE
         DEFERRABLE INITIALLY DEFERRED,
     CHECK (status_id <> 'completed' OR mass_kg IS NOT NULL),
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `weighing_procedure_template_id`.
     weighing_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id, weighing_procedure_template_archived, weighing_procedure_template_organization_namespace_id, weighing_procedure_template_organization_id) REFERENCES weighing_procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE weighing_procedures IS 'Recorded execution of a weighing template.';
+COMMENT ON COLUMN weighing_procedures.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN weighing_procedures.id IS 'Identity shared with the parent procedure.';
+COMMENT ON COLUMN weighing_procedures.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN weighing_procedures.organization_id IS 'Organization containing the parent resource.';
+COMMENT ON COLUMN weighing_procedures.weighing_procedure_template_namespace_id IS 'Namespace of `weighing_procedure_template_id`.';
+COMMENT ON COLUMN weighing_procedures.weighing_procedure_template_id IS 'Typed template executed by this procedure.';
+COMMENT ON COLUMN weighing_procedures.weighing_procedure_template_organization_namespace_id IS 'Namespace of `weighing_procedure_template_organization_id`.';
+COMMENT ON COLUMN weighing_procedures.weighing_procedure_template_organization_id IS 'connetto organization owning the row named by `weighing_procedure_template_id`.';
+COMMENT ON COLUMN weighing_procedures.status_id IS 'Execution status copied from the parent procedure.';
 COMMENT ON COLUMN weighing_procedures.mass_kg IS 'Mass in kilograms.';
+COMMENT ON COLUMN weighing_procedures.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN weighing_procedures.weighing_procedure_template_archived IS 'Archive state of the row named by `weighing_procedure_template_id`.';
 CREATE INDEX ON weighing_procedures (weighing_procedure_template_namespace_id, weighing_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('weighing_procedures');
 UPDATE table_names SET instance_table_name_id = 'weighing_procedures'

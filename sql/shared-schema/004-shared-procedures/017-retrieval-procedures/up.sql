@@ -8,47 +8,28 @@
 -- `retrieved_from` | `input` | The retrieval container remains in use.
 -- `retrieved_asset` | `input` | The stored asset remains available.
 
--- Typed slots and parameters for retrieval.
 CREATE TABLE retrieval_procedure_templates (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identity shared with the parent template.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `retrieved_from_slot_id`.
     retrieved_from_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `retrieved_from` assets.
     retrieved_from_slot_id UUID NOT NULL,
-    -- Namespace of `retrieved_from_model_id`.
     retrieved_from_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `retrieved_from` slot.
     retrieved_from_model_id UUID NOT NULL,
-    -- Namespace of `retrieved_from_model_organization_id`.
     retrieved_from_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `retrieved_from_model_id`.
     retrieved_from_model_organization_id UUID NOT NULL,
     FOREIGN KEY (retrieved_from_model_namespace_id, retrieved_from_model_id, retrieved_from_model_organization_namespace_id, retrieved_from_model_organization_id) REFERENCES container_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `retrieved_from` slot.
     retrieved_from_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
-    -- Namespace of `retrieved_asset_slot_id`.
     retrieved_asset_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `retrieved_asset` assets.
     retrieved_asset_slot_id UUID NOT NULL,
-    -- Namespace of `retrieved_asset_model_id`.
     retrieved_asset_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `retrieved_asset` slot.
     retrieved_asset_model_id UUID NOT NULL,
-    -- Namespace of `retrieved_asset_model_organization_id`.
     retrieved_asset_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `retrieved_asset_model_id`.
     retrieved_asset_model_organization_id UUID NOT NULL,
     FOREIGN KEY (retrieved_asset_model_namespace_id, retrieved_asset_model_id, retrieved_asset_model_organization_namespace_id, retrieved_asset_model_organization_id) REFERENCES physical_asset_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `retrieved_asset` slot.
     retrieved_asset_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
     CHECK ((retrieved_from_slot_namespace_id, retrieved_from_slot_id) <> (retrieved_asset_slot_namespace_id, retrieved_asset_slot_id)),
     FOREIGN KEY (retrieved_from_slot_namespace_id, retrieved_from_slot_id, namespace_id, id, retrieved_from_model_namespace_id, retrieved_from_model_id, retrieved_from_slot_role_id, organization_namespace_id, organization_id)
@@ -57,11 +38,8 @@ CREATE TABLE retrieval_procedure_templates (
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (retrieved_asset_slot_namespace_id, retrieved_asset_slot_id, namespace_id, id, retrieved_from_slot_namespace_id, retrieved_from_slot_id, organization_namespace_id, organization_id)
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, retrieved_from_slot_namespace_id, retrieved_from_slot_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `retrieved_from_model_id`.
     retrieved_from_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `retrieved_asset_model_id`.
     retrieved_asset_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
@@ -69,6 +47,28 @@ CREATE TABLE retrieval_procedure_templates (
     FOREIGN KEY (retrieved_asset_model_namespace_id, retrieved_asset_model_id, retrieved_asset_model_archived, retrieved_asset_model_organization_namespace_id, retrieved_asset_model_organization_id) REFERENCES physical_asset_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE retrieval_procedure_templates IS 'Typed slots and parameters for retrieval.';
+COMMENT ON COLUMN retrieval_procedure_templates.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN retrieval_procedure_templates.id IS 'Identity shared with the parent template.';
+COMMENT ON COLUMN retrieval_procedure_templates.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN retrieval_procedure_templates.organization_id IS 'Organization containing the parent resource.';
+COMMENT ON COLUMN retrieval_procedure_templates.retrieved_from_slot_namespace_id IS 'Namespace of `retrieved_from_slot_id`.';
+COMMENT ON COLUMN retrieval_procedure_templates.retrieved_from_slot_id IS 'Slot declaring the `retrieved_from` assets.';
+COMMENT ON COLUMN retrieval_procedure_templates.retrieved_from_model_namespace_id IS 'Namespace of `retrieved_from_model_id`.';
+COMMENT ON COLUMN retrieval_procedure_templates.retrieved_from_model_id IS 'Admissible model for the `retrieved_from` slot.';
+COMMENT ON COLUMN retrieval_procedure_templates.retrieved_from_model_organization_namespace_id IS 'Namespace of `retrieved_from_model_organization_id`.';
+COMMENT ON COLUMN retrieval_procedure_templates.retrieved_from_model_organization_id IS 'connetto organization owning the row named by `retrieved_from_model_id`.';
+COMMENT ON COLUMN retrieval_procedure_templates.retrieved_from_slot_role_id IS 'Required role of the `retrieved_from` slot.';
+COMMENT ON COLUMN retrieval_procedure_templates.retrieved_asset_slot_namespace_id IS 'Namespace of `retrieved_asset_slot_id`.';
+COMMENT ON COLUMN retrieval_procedure_templates.retrieved_asset_slot_id IS 'Slot declaring the `retrieved_asset` assets.';
+COMMENT ON COLUMN retrieval_procedure_templates.retrieved_asset_model_namespace_id IS 'Namespace of `retrieved_asset_model_id`.';
+COMMENT ON COLUMN retrieval_procedure_templates.retrieved_asset_model_id IS 'Admissible model for the `retrieved_asset` slot.';
+COMMENT ON COLUMN retrieval_procedure_templates.retrieved_asset_model_organization_namespace_id IS 'Namespace of `retrieved_asset_model_organization_id`.';
+COMMENT ON COLUMN retrieval_procedure_templates.retrieved_asset_model_organization_id IS 'connetto organization owning the row named by `retrieved_asset_model_id`.';
+COMMENT ON COLUMN retrieval_procedure_templates.retrieved_asset_slot_role_id IS 'Required role of the `retrieved_asset` slot.';
+COMMENT ON COLUMN retrieval_procedure_templates.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN retrieval_procedure_templates.retrieved_from_model_archived IS 'Archive state of the row named by `retrieved_from_model_id`.';
+COMMENT ON COLUMN retrieval_procedure_templates.retrieved_asset_model_archived IS 'Archive state of the row named by `retrieved_asset_model_id`.';
 CREATE INDEX ON retrieval_procedure_templates (retrieved_asset_model_namespace_id, retrieved_asset_model_id);
 CREATE INDEX ON retrieval_procedure_templates (retrieved_from_model_namespace_id, retrieved_from_model_id, retrieved_asset_model_namespace_id, retrieved_asset_model_id);
 INSERT INTO table_names (id) VALUES ('retrieval_procedure_templates');
@@ -132,39 +132,39 @@ CREATE POLICY retrieval_procedure_templates_blocked_select ON retrieval_procedur
 CREATE POLICY retrieval_procedure_templates_blocked_insert ON retrieval_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
--- Recorded execution of a retrieval template.
 CREATE TABLE retrieval_procedures (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identity shared with the parent procedure.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES procedures (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `retrieval_procedure_template_id`.
     retrieval_procedure_template_namespace_id UUID NOT NULL,
-    -- Typed template executed by this procedure.
     retrieval_procedure_template_id UUID NOT NULL,
-    -- Namespace of `retrieval_procedure_template_organization_id`.
     retrieval_procedure_template_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `retrieval_procedure_template_id`.
     retrieval_procedure_template_organization_id UUID NOT NULL,
     FOREIGN KEY (retrieval_procedure_template_namespace_id, retrieval_procedure_template_id, retrieval_procedure_template_organization_namespace_id, retrieval_procedure_template_organization_id) REFERENCES retrieval_procedure_templates (namespace_id, id, organization_namespace_id, organization_id),
-    -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
     FOREIGN KEY (namespace_id, id, retrieval_procedure_template_namespace_id, retrieval_procedure_template_id, status_id, organization_namespace_id, organization_id)
         REFERENCES procedures (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) ON DELETE CASCADE
         DEFERRABLE INITIALLY DEFERRED,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `retrieval_procedure_template_id`.
     retrieval_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (retrieval_procedure_template_namespace_id, retrieval_procedure_template_id, retrieval_procedure_template_archived, retrieval_procedure_template_organization_namespace_id, retrieval_procedure_template_organization_id) REFERENCES retrieval_procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE retrieval_procedures IS 'Recorded execution of a retrieval template.';
+COMMENT ON COLUMN retrieval_procedures.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN retrieval_procedures.id IS 'Identity shared with the parent procedure.';
+COMMENT ON COLUMN retrieval_procedures.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN retrieval_procedures.organization_id IS 'Organization containing the parent resource.';
+COMMENT ON COLUMN retrieval_procedures.retrieval_procedure_template_namespace_id IS 'Namespace of `retrieval_procedure_template_id`.';
+COMMENT ON COLUMN retrieval_procedures.retrieval_procedure_template_id IS 'Typed template executed by this procedure.';
+COMMENT ON COLUMN retrieval_procedures.retrieval_procedure_template_organization_namespace_id IS 'Namespace of `retrieval_procedure_template_organization_id`.';
+COMMENT ON COLUMN retrieval_procedures.retrieval_procedure_template_organization_id IS 'connetto organization owning the row named by `retrieval_procedure_template_id`.';
+COMMENT ON COLUMN retrieval_procedures.status_id IS 'Execution status copied from the parent procedure.';
+COMMENT ON COLUMN retrieval_procedures.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN retrieval_procedures.retrieval_procedure_template_archived IS 'Archive state of the row named by `retrieval_procedure_template_id`.';
 CREATE INDEX ON retrieval_procedures (retrieval_procedure_template_namespace_id, retrieval_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('retrieval_procedures');
 UPDATE table_names SET instance_table_name_id = 'retrieval_procedures'

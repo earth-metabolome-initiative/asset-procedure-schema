@@ -8,47 +8,28 @@
 -- `stored_into` | `input` | The storage container remains in use.
 -- `stored_asset` | `input` | The stored asset remains available.
 
--- Typed slots and parameters for storage.
 CREATE TABLE storage_procedure_templates (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identity shared with the parent template.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `stored_into_slot_id`.
     stored_into_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `stored_into` assets.
     stored_into_slot_id UUID NOT NULL,
-    -- Namespace of `stored_into_model_id`.
     stored_into_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `stored_into` slot.
     stored_into_model_id UUID NOT NULL,
-    -- Namespace of `stored_into_model_organization_id`.
     stored_into_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `stored_into_model_id`.
     stored_into_model_organization_id UUID NOT NULL,
     FOREIGN KEY (stored_into_model_namespace_id, stored_into_model_id, stored_into_model_organization_namespace_id, stored_into_model_organization_id) REFERENCES container_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `stored_into` slot.
     stored_into_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
-    -- Namespace of `stored_asset_slot_id`.
     stored_asset_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `stored_asset` assets.
     stored_asset_slot_id UUID NOT NULL,
-    -- Namespace of `stored_asset_model_id`.
     stored_asset_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `stored_asset` slot.
     stored_asset_model_id UUID NOT NULL,
-    -- Namespace of `stored_asset_model_organization_id`.
     stored_asset_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `stored_asset_model_id`.
     stored_asset_model_organization_id UUID NOT NULL,
     FOREIGN KEY (stored_asset_model_namespace_id, stored_asset_model_id, stored_asset_model_organization_namespace_id, stored_asset_model_organization_id) REFERENCES physical_asset_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `stored_asset` slot.
     stored_asset_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
     temperature_k DOUBLE PRECISION NOT NULL DEFAULT 293.15 CHECK (temperature_k > 0.0 AND temperature_k < 'Infinity'::double precision),
     temperature_tolerance_percentage DOUBLE PRECISION NOT NULL DEFAULT 1.0 CHECK ( temperature_tolerance_percentage > 0.0 AND temperature_tolerance_percentage <= 100.0 ),
@@ -58,11 +39,8 @@ CREATE TABLE storage_procedure_templates (
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (stored_asset_slot_namespace_id, stored_asset_slot_id, namespace_id, id, stored_into_slot_namespace_id, stored_into_slot_id, organization_namespace_id, organization_id)
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, placed_into_slot_namespace_id, placed_into_slot_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `stored_into_model_id`.
     stored_into_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `stored_asset_model_id`.
     stored_asset_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
@@ -70,8 +48,30 @@ CREATE TABLE storage_procedure_templates (
     FOREIGN KEY (stored_asset_model_namespace_id, stored_asset_model_id, stored_asset_model_archived, stored_asset_model_organization_namespace_id, stored_asset_model_organization_id) REFERENCES physical_asset_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE storage_procedure_templates IS 'Typed slots and parameters for storage.';
+COMMENT ON COLUMN storage_procedure_templates.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN storage_procedure_templates.id IS 'Identity shared with the parent template.';
+COMMENT ON COLUMN storage_procedure_templates.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN storage_procedure_templates.organization_id IS 'Organization containing the parent resource.';
+COMMENT ON COLUMN storage_procedure_templates.stored_into_slot_namespace_id IS 'Namespace of `stored_into_slot_id`.';
+COMMENT ON COLUMN storage_procedure_templates.stored_into_slot_id IS 'Slot declaring the `stored_into` assets.';
+COMMENT ON COLUMN storage_procedure_templates.stored_into_model_namespace_id IS 'Namespace of `stored_into_model_id`.';
+COMMENT ON COLUMN storage_procedure_templates.stored_into_model_id IS 'Admissible model for the `stored_into` slot.';
+COMMENT ON COLUMN storage_procedure_templates.stored_into_model_organization_namespace_id IS 'Namespace of `stored_into_model_organization_id`.';
+COMMENT ON COLUMN storage_procedure_templates.stored_into_model_organization_id IS 'connetto organization owning the row named by `stored_into_model_id`.';
+COMMENT ON COLUMN storage_procedure_templates.stored_into_slot_role_id IS 'Required role of the `stored_into` slot.';
+COMMENT ON COLUMN storage_procedure_templates.stored_asset_slot_namespace_id IS 'Namespace of `stored_asset_slot_id`.';
+COMMENT ON COLUMN storage_procedure_templates.stored_asset_slot_id IS 'Slot declaring the `stored_asset` assets.';
+COMMENT ON COLUMN storage_procedure_templates.stored_asset_model_namespace_id IS 'Namespace of `stored_asset_model_id`.';
+COMMENT ON COLUMN storage_procedure_templates.stored_asset_model_id IS 'Admissible model for the `stored_asset` slot.';
+COMMENT ON COLUMN storage_procedure_templates.stored_asset_model_organization_namespace_id IS 'Namespace of `stored_asset_model_organization_id`.';
+COMMENT ON COLUMN storage_procedure_templates.stored_asset_model_organization_id IS 'connetto organization owning the row named by `stored_asset_model_id`.';
+COMMENT ON COLUMN storage_procedure_templates.stored_asset_slot_role_id IS 'Required role of the `stored_asset` slot.';
 COMMENT ON COLUMN storage_procedure_templates.temperature_k IS 'Target temperature in kelvin.';
 COMMENT ON COLUMN storage_procedure_templates.temperature_tolerance_percentage IS 'Allowed temperature deviation as a percentage of the target.';
+COMMENT ON COLUMN storage_procedure_templates.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN storage_procedure_templates.stored_into_model_archived IS 'Archive state of the row named by `stored_into_model_id`.';
+COMMENT ON COLUMN storage_procedure_templates.stored_asset_model_archived IS 'Archive state of the row named by `stored_asset_model_id`.';
 CREATE INDEX ON storage_procedure_templates (stored_asset_model_namespace_id, stored_asset_model_id);
 CREATE INDEX ON storage_procedure_templates (stored_into_model_namespace_id, stored_into_model_id, stored_asset_model_namespace_id, stored_asset_model_id);
 INSERT INTO table_names (id) VALUES ('storage_procedure_templates');
@@ -152,42 +152,42 @@ CREATE POLICY storage_procedure_templates_blocked_update ON storage_procedure_te
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
--- Recorded execution of a storage template.
 CREATE TABLE storage_procedures (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identity shared with the parent procedure.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES procedures (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `storage_procedure_template_id`.
     storage_procedure_template_namespace_id UUID NOT NULL,
-    -- Typed template executed by this procedure.
     storage_procedure_template_id UUID NOT NULL,
-    -- Namespace of `storage_procedure_template_organization_id`.
     storage_procedure_template_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `storage_procedure_template_id`.
     storage_procedure_template_organization_id UUID NOT NULL,
     FOREIGN KEY (storage_procedure_template_namespace_id, storage_procedure_template_id, storage_procedure_template_organization_namespace_id, storage_procedure_template_organization_id) REFERENCES storage_procedure_templates (namespace_id, id, organization_namespace_id, organization_id),
-    -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
     temperature_k DOUBLE PRECISION CHECK (temperature_k > 0.0 AND temperature_k < 'Infinity'::double precision),
     CHECK (status_id <> 'completed' OR temperature_k IS NOT NULL),
     FOREIGN KEY (namespace_id, id, storage_procedure_template_namespace_id, storage_procedure_template_id, status_id, organization_namespace_id, organization_id)
         REFERENCES procedures (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) ON DELETE CASCADE
         DEFERRABLE INITIALLY DEFERRED,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `storage_procedure_template_id`.
     storage_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (storage_procedure_template_namespace_id, storage_procedure_template_id, storage_procedure_template_archived, storage_procedure_template_organization_namespace_id, storage_procedure_template_organization_id) REFERENCES storage_procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE storage_procedures IS 'Recorded execution of a storage template.';
+COMMENT ON COLUMN storage_procedures.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN storage_procedures.id IS 'Identity shared with the parent procedure.';
+COMMENT ON COLUMN storage_procedures.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN storage_procedures.organization_id IS 'Organization containing the parent resource.';
+COMMENT ON COLUMN storage_procedures.storage_procedure_template_namespace_id IS 'Namespace of `storage_procedure_template_id`.';
+COMMENT ON COLUMN storage_procedures.storage_procedure_template_id IS 'Typed template executed by this procedure.';
+COMMENT ON COLUMN storage_procedures.storage_procedure_template_organization_namespace_id IS 'Namespace of `storage_procedure_template_organization_id`.';
+COMMENT ON COLUMN storage_procedures.storage_procedure_template_organization_id IS 'connetto organization owning the row named by `storage_procedure_template_id`.';
+COMMENT ON COLUMN storage_procedures.status_id IS 'Execution status copied from the parent procedure.';
 COMMENT ON COLUMN storage_procedures.temperature_k IS 'Measured temperature k.';
+COMMENT ON COLUMN storage_procedures.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN storage_procedures.storage_procedure_template_archived IS 'Archive state of the row named by `storage_procedure_template_id`.';
 CREATE INDEX ON storage_procedures (storage_procedure_template_namespace_id, storage_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('storage_procedures');
 UPDATE table_names SET instance_table_name_id = 'storage_procedures'
