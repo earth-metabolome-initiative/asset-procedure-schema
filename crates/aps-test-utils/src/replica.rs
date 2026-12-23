@@ -114,7 +114,7 @@ fn options(kind: CallerKind) -> Pg2SqliteOptions {
         .with_uuid_function_name("uuidv4")
         .with_rls_audit_table_name("rls_audit")
         .with_rls_exemption_function("connetto_write_exempt")
-        .with_deployment(connetto_schema_lint::requests())
+        .with_deployment(aps_test_image::connetto_schema_lint::requests())
         .with_acting_role(kind.role())
         .with_server_derived_write_function("server_derived_write")
         .with_jsonb_functions(jsonb_functions())
@@ -135,17 +135,26 @@ fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// Every file the replica translates, in the order PostgreSQL applies them:
-/// the connetto-schema and APS cluster roles, the connetto-schema slices,
-/// then every APS slice in path order.
-fn sources() -> Vec<PathBuf> {
-    let root = repository();
-    let mut connetto: Vec<PathBuf> = std::fs::read_dir(root.join("connetto-schema/sql"))
-        .expect("connetto-schema slices, is the submodule checked out?")
+/// The `up.sql` of each slice directly under `directory`, in path order.
+fn slices(directory: &Path) -> Vec<PathBuf> {
+    let mut slices: Vec<PathBuf> = std::fs::read_dir(directory)
+        .unwrap_or_else(|error| {
+            panic!("{}: {error}, is the submodule checked out?", directory.display())
+        })
         .map(|entry| entry.expect("connetto-schema slice").path().join("up.sql"))
         .filter(|path| path.exists())
         .collect();
-    connetto.sort();
+    slices.sort();
+    slices
+}
+
+/// Every file the replica translates, in the order PostgreSQL applies them:
+/// the connetto-schema, connetto layer and APS cluster roles, the
+/// connetto-schema slices, the connetto layer slices, then every APS slice in
+/// path order.
+fn sources() -> Vec<PathBuf> {
+    let root = repository();
+    let layer = root.join("connetto-schema/layers/connetto");
     let mut aps = Vec::new();
     let mut directories = vec![root.join("sql")];
     while let Some(directory) = directories.pop() {
@@ -159,9 +168,13 @@ fn sources() -> Vec<PathBuf> {
         }
     }
     aps.sort();
-    let mut all =
-        vec![root.join("connetto-schema/cluster/roles.sql"), root.join("cluster/roles.sql")];
-    all.extend(connetto);
+    let mut all = vec![
+        root.join("connetto-schema/cluster/roles.sql"),
+        layer.join("roles.sql"),
+        root.join("cluster/roles.sql"),
+    ];
+    all.extend(slices(&root.join("connetto-schema/sql")));
+    all.extend(slices(&layer));
     all.extend(aps);
     all
 }
@@ -221,8 +234,9 @@ fn translate(sources: &[PathBuf], kind: CallerKind) -> ReplicaScript {
             .file(source)
             .unwrap_or_else(|error| panic!("{} does not parse: {error}", source.display()))
     });
-    let translator =
-        translator.sql(&connetto_schema_lint::reader_bootstrap()).expect("reader bootstrap parses");
+    let translator = translator
+        .sql(&aps_test_image::connetto_schema_lint::reader_bootstrap())
+        .expect("reader bootstrap parses");
     let report = translator
         .translate_with_report(&options(kind))
         .unwrap_or_else(|error| panic!("pg2sqlite refuses the schema: {error}"));

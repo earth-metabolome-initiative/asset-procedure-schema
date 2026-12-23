@@ -22,7 +22,7 @@ psql() {
 }
 
 mapfile -t slices < <(
-  printf '%s\n' "$root"/connetto-schema/sql/*/up.sql
+  printf '%s\n' "$root"/connetto-schema/sql/*/up.sql "$root"/connetto-schema/layers/connetto/*/up.sql
   find "$root/sql" -name up.sql | LC_ALL=C sort
 )
 
@@ -44,7 +44,8 @@ if [[ -z $ready ]]; then
   exit 1
 fi
 
-psql -d postgres -f /schema/connetto-schema/cluster/roles.sql -f /schema/cluster/roles.sql
+psql -d postgres -f /schema/connetto-schema/cluster/roles.sql \
+  -f /schema/connetto-schema/layers/connetto/roles.sql -f /schema/cluster/roles.sql
 psql -d postgres -c 'CREATE DATABASE schema_template'
 psql -d schema_template -c 'CREATE SCHEMA test_tools' -c 'GRANT USAGE ON SCHEMA test_tools TO PUBLIC' \
   -c 'CREATE EXTENSION pgtap SCHEMA test_tools' -c 'CREATE EXTENSION plpgsql_check SCHEMA test_tools'

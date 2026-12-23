@@ -1,9 +1,8 @@
 //! Isolated procedure rule contracts.
 
+use pg_diesel::PgDieselDatabase;
 use sql_procedure_rules::{column_rules::AssetModelColumnNaming, table_rules::*};
-use sql_traits::prelude::ParserDB;
 use sqlippy::prelude::*;
-use sqlparser::dialect::PostgreSqlDialect;
 
 const ROOTS: &str = "CREATE TABLE procedure_templates (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id)); CREATE TABLE procedures (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID, procedure_template_namespace_id UUID, procedure_template_id UUID, status_id TEXT, UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id), UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id));";
 const TEMPLATE: &str = "CREATE TABLE weighing_procedure_templates (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates(namespace_id, id), organization_namespace_id UUID, organization_id UUID, UNIQUE (namespace_id, id, organization_namespace_id, organization_id), weighed_slot_namespace_id UUID, weighed_slot_id UUID, weighed_model_namespace_id UUID, weighed_model_id UUID, weighed_slot_role_id TEXT, FOREIGN KEY (weighed_slot_namespace_id, weighed_slot_id, namespace_id, id, weighed_model_namespace_id, weighed_model_id, weighed_slot_role_id, organization_namespace_id, organization_id) REFERENCES procedure_template_slots(namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id)); CREATE TRIGGER guard BEFORE INSERT OR UPDATE OR DELETE ON weighing_procedure_templates FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();";
@@ -12,8 +11,12 @@ const TEMPLATE_KEY: &str = "FOREIGN KEY (weighing_procedure_template_namespace_i
 const PROCEDURE: &str = "CREATE TABLE weighing_procedures (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedures(namespace_id, id), organization_namespace_id UUID, organization_id UUID, weighing_procedure_template_namespace_id UUID, weighing_procedure_template_id UUID, weighing_procedure_template_organization_namespace_id UUID, weighing_procedure_template_organization_id UUID, FOREIGN KEY (weighing_procedure_template_namespace_id, weighing_procedure_template_id, weighing_procedure_template_organization_namespace_id, weighing_procedure_template_organization_id) REFERENCES weighing_procedure_templates(namespace_id, id, organization_namespace_id, organization_id), status_id TEXT, FOREIGN KEY (namespace_id, id, weighing_procedure_template_namespace_id, weighing_procedure_template_id, status_id, organization_namespace_id, organization_id) REFERENCES procedures(namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED); CREATE TRIGGER guard BEFORE INSERT OR UPDATE OR DELETE ON weighing_procedures FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();";
 const SUPPORT: &str = "CREATE ROLE authenticated; CREATE ROLE bot_installation; CREATE ROLE delegated; CREATE ROLE unrelated; CREATE FUNCTION guard_procedure_template_subtype() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$; CREATE FUNCTION guard_procedure_subtype() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$; CREATE FUNCTION wrong_guard() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;";
 
-fn check(rule: impl TableRule<Database = ParserDB> + 'static, sql: &str, violation: Option<&str>) {
-    let database = ParserDB::parse(&PostgreSqlDialect {}, &format!("{SUPPORT}{sql}")).unwrap();
+fn check(
+    rule: impl TableRule<Database = PgDieselDatabase> + 'static,
+    sql: &str,
+    violation: Option<&str>,
+) {
+    let database = parse(&format!("{SUPPORT}{sql}"));
     let mut constrainer = GenericConstrainer::default();
     constrainer.register_table_rule(Box::new(rule));
     match violation {
@@ -208,7 +211,7 @@ fn model_names() {
         let schema = format!(
             "{ROOTS} CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id)); CREATE TABLE weighing_procedure_templates (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates(namespace_id, id), {namespace_column} UUID, {name} UUID, FOREIGN KEY ({namespace_column}, {name}) REFERENCES asset_models(namespace_id, id));"
         );
-        let database = ParserDB::parse(&PostgreSqlDialect {}, &schema).unwrap();
+        let database = parse(&schema);
         let mut constrainer = GenericConstrainer::default();
         constrainer.register_column_rule(Box::new(AssetModelColumnNaming::default()));
         if let Some(message) = violation {
@@ -238,7 +241,7 @@ fn model_organization_names() {
         let schema = format!(
             "{ROOTS} CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID, UNIQUE (namespace_id, id, organization_namespace_id, organization_id)); CREATE TABLE weighing_procedure_templates (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates(namespace_id, id), weighed_model_namespace_id UUID, weighed_model_id UUID, {namespace_column} UUID, {column} UUID, FOREIGN KEY (weighed_model_namespace_id, weighed_model_id, {namespace_column}, {column}) REFERENCES asset_models(namespace_id, id, organization_namespace_id, organization_id));"
         );
-        let database = ParserDB::parse(&PostgreSqlDialect {}, &schema).unwrap();
+        let database = parse(&schema);
         let mut constrainer = GenericConstrainer::default();
         constrainer.register_column_rule(Box::new(AssetModelColumnNaming::default()));
         if let Some(message) = violation {
@@ -252,13 +255,13 @@ fn model_organization_names() {
 
 #[test]
 fn model_namespace_names() {
-    let metadata = AssetModelColumnNaming::<ParserDB>::default().metadata();
+    let metadata = AssetModelColumnNaming::<PgDieselDatabase>::default().metadata();
     for (schema, violation) in [
         (metadata.example.good.to_owned(), false),
         (metadata.example.good.replace("tool_model_namespace_id", "tool_namespace_id"), true),
         (metadata.example.bad.to_owned(), true),
     ] {
-        let database = ParserDB::parse(&PostgreSqlDialect {}, &schema).unwrap();
+        let database = parse(&schema);
         let mut constrainer = GenericConstrainer::default();
         constrainer.register_column_rule(Box::new(AssetModelColumnNaming::default()));
         if violation {
@@ -282,7 +285,7 @@ fn model_archive_companions() {
                 let schema = format!(
                     "{ROOTS} CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), archived BOOLEAN NOT NULL, UNIQUE (namespace_id, id, archived)); CREATE TABLE physical_asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES asset_models(namespace_id, id), archived BOOLEAN NOT NULL, UNIQUE (namespace_id, id, archived)); CREATE TABLE weighing_{root} (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), FOREIGN KEY (namespace_id, id) REFERENCES {root}(namespace_id, id), weighed_model_namespace_id UUID, {model_column} UUID, {archive_column} BOOLEAN NOT NULL, FOREIGN KEY ({archive_column}, weighed_model_namespace_id, {model_column}) REFERENCES {target}(archived, namespace_id, id));"
                 );
-                let database = ParserDB::parse(&PostgreSqlDialect {}, &schema).unwrap();
+                let database = parse(&schema);
                 let mut constrainer = GenericConstrainer::default();
                 constrainer.register_column_rule(Box::new(AssetModelColumnNaming::default()));
                 if violation {
@@ -325,17 +328,16 @@ fn tenancy() {
     );
     check(OrganizationTenancy::default(), &schema, None);
     for (before, after, violation) in [
-        (
-            "(organization_namespace_id, organization_id) IN",
-            "organization_id IN",
-            "restrictive _blocked policy",
-        ),
         ("ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY;", "", "requires row-level security"),
         ("ALTER TABLE asset_models FORCE ROW LEVEL SECURITY;", "", "without forcing"),
         ("AS RESTRICTIVE", "AS PERMISSIVE", "restrictive _blocked policy"),
         (
-            "asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL",
-            "asset_models_blocked_select ON asset_models AS RESTRICTIVE FOR SELECT",
+            &format!(
+                "asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO authenticated USING ({BLOCKED}) WITH CHECK ({BLOCKED})"
+            ),
+            &format!(
+                "asset_models_blocked_select ON asset_models AS RESTRICTIVE FOR SELECT TO authenticated USING ({BLOCKED})"
+            ),
             "restrictive _blocked policy for authenticated INSERT",
         ),
         ("TO authenticated USING", "TO unrelated USING", "restrictive _blocked policy"),
@@ -381,7 +383,11 @@ fn tenancy_blocks_each_granted_command() {
     check(OrganizationTenancy::default(), &split, None);
     for (before, after, violation) in [
         ("UPDATE ON asset_models", "UPDATE, DELETE ON asset_models", "for authenticated DELETE"),
-        ("FOR INSERT", "FOR DELETE", "for authenticated INSERT"),
+        (
+            &format!("FOR INSERT TO authenticated WITH CHECK ({BLOCKED})"),
+            &format!("FOR DELETE TO authenticated USING ({BLOCKED})"),
+            "for authenticated INSERT",
+        ),
         (
             &format!("FOR UPDATE TO authenticated USING ({BLOCKED}) WITH CHECK ({BLOCKED})"),
             &format!("FOR UPDATE TO authenticated USING ({BLOCKED})"),
@@ -464,7 +470,7 @@ fn tenancy_spares_read_only_ledgers() {
 
 #[test]
 fn metadata_examples() {
-    let rules: Vec<Box<dyn TableRule<Database = ParserDB>>> = vec![
+    let rules: Vec<Box<dyn TableRule<Database = PgDieselDatabase>>> = vec![
         Box::new(ProcedureDescendantNaming::default()),
         Box::new(ProcedureTemplateDescendantNaming::default()),
         Box::new(MatchingProcedureAndTemplateTables::default()),
@@ -476,8 +482,8 @@ fn metadata_examples() {
     for rule in rules {
         let metadata = rule.metadata();
         assert_eq!(metadata.group.default_level(), Level::Deny);
-        let good = ParserDB::parse(&PostgreSqlDialect {}, metadata.example.good).unwrap();
-        let bad = ParserDB::parse(&PostgreSqlDialect {}, metadata.example.bad).unwrap();
+        let good = parse(metadata.example.good);
+        let bad = parse(metadata.example.bad);
         let mut constrainer = GenericConstrainer::default();
         constrainer.register_table_rule(rule);
         constrainer.validate_schema(&good).unwrap();
@@ -561,7 +567,7 @@ fn nested_model_namespace_names() {
     );
     let invalid = schema.replace("family_model_namespace_id", "family_namespace_id");
     for (schema, violation) in [(schema, false), (invalid, true)] {
-        let database = ParserDB::parse(&PostgreSqlDialect {}, &schema).unwrap();
+        let database = parse(&schema);
         let mut constrainer = GenericConstrainer::default();
         constrainer.register_column_rule(Box::new(AssetModelColumnNaming::default()));
         if violation {
@@ -571,4 +577,13 @@ fn nested_model_namespace_names() {
             constrainer.validate_schema(&database).unwrap();
         }
     }
+}
+
+/// The functions a `_blocked` clause calls, the two besides
+/// `authz.blocking_organizations()` named only by clauses the rule refuses.
+const AUTHZ: &str = "CREATE SCHEMA authz; CREATE FUNCTION authz.blocking_organizations() RETURNS TABLE (namespace_id UUID, id UUID) LANGUAGE sql AS $$ SELECT NULL::UUID, NULL::UUID $$; CREATE FUNCTION authz.blocking_organizations(INT) RETURNS TABLE (namespace_id UUID, id UUID) LANGUAGE sql AS $$ SELECT NULL::UUID, NULL::UUID $$; CREATE FUNCTION authz.caller_organizations() RETURNS TABLE (namespace_id UUID, id UUID) LANGUAGE sql AS $$ SELECT NULL::UUID, NULL::UUID $$;";
+
+/// The public schema `sql` creates beside [`AUTHZ`].
+fn parse(sql: &str) -> PgDieselDatabase {
+    aps_test_image::fixture(&format!("{AUTHZ} {sql}"), &["public"])
 }

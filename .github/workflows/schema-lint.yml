@@ -23,8 +23,13 @@ jobs:
         with:
           persist-credentials: false
           submodules: true
-      - name: Install Rust
-        run: rustup toolchain install nightly --profile minimal --component clippy,rustfmt && rustup default nightly
+      - name: Install Rust and libpq
+        run: |
+          rustup toolchain install nightly --profile minimal --component clippy,rustfmt && rustup default nightly
+          sudo apt-get update
+          sudo apt-get install -y libpq-dev
+      - name: Test image
+        uses: ./.github/actions/test-image
       - name: Install taplo
         run: |
           curl --fail --location --silent --show-error \
@@ -40,7 +45,7 @@ jobs:
             ~/.cargo/git
             target
           key: ${{ runner.os }}-builder-${{ hashFiles('Cargo.lock') }}
-      - name: SQLippy reports nothing, rls2fga translates every clause and the generated crates match the schema
+      - name: SQLippy reports nothing on the schema read from PostgreSQL 18 and the generated crates match it
         run: cargo run --locked --release
       - name: The generated files are committed
         working-directory: .

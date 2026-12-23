@@ -25,23 +25,7 @@ jobs:
           rustup toolchain install stable --profile minimal
           sudo apt-get update
           sudo apt-get install -y libpq-dev
-      - name: Restore the test image
-        id: image
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/test-image.tar
-          key: test-image-${{ hashFiles('tests/Dockerfile') }}
-      - name: Load the cached test image
-        if: steps.image.outputs.cache-hit == 'true'
-        run: docker load -i "$RUNNER_TEMP/test-image.tar"
-      - name: Build the test image
-        if: steps.image.outputs.cache-hit != 'true'
-        run: docker save -o "$RUNNER_TEMP/test-image.tar" "$(bash tests/image.sh)"
-      - name: Save the test image
-        if: steps.image.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/test-image.tar
-          key: ${{ steps.image.outputs.cache-primary-key }}
+      - name: Test image
+        uses: ./.github/actions/test-image
       - name: pgTAP behaviour, plpgsql_check, isolation specs and Rust fixtures on PostgreSQL 18
         run: bash tests/run.sh

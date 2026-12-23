@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 
 use mermaid_builder::prelude::*;
+use pg_diesel::PgDieselDatabase;
 use sql_traits::prelude::*;
 
 /// Generates an Entity-Relationship Diagram (ERD) for the workspace
@@ -10,13 +11,15 @@ use sql_traits::prelude::*;
 ///
 /// # Arguments
 ///
-/// * `db` - A reference to the `ParserDB` database.
+/// * `db` - The catalog the builder read.
 ///
 /// # Implementative details
 ///
 /// * Only non-extending tables are considered for the ERD.
 /// * Tables with extensions are renamed to `<original_name> DAG` for clarity.
-pub fn workspace_dependencies(db: &ParserDB) -> Result<ERDiagram, Box<dyn std::error::Error>> {
+pub fn workspace_dependencies(
+    db: &PgDieselDatabase,
+) -> Result<ERDiagram, Box<dyn std::error::Error>> {
     let mut builder = ERDiagramBuilder::default().configuration(
         ERDiagramConfigurationBuilder::default()
             .title("Workspace Dependencies")?

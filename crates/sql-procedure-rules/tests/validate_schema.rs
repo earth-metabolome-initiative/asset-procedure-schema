@@ -1,42 +1,26 @@
 //! Validates the migration sequence applied by `tests/run.sh`.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
+use aps_test_image::{SCOPE_POLICIES, connetto_schema_lint::SCHEMAS};
+use pg_diesel::PgDieselDatabase;
 use sql_procedure_rules::register_procedure_constraints;
-use sql_traits::prelude::ParserDB;
 use sqlippy::prelude::*;
-use sqlparser::dialect::PostgreSqlDialect;
-
-fn migrations(directory: &Path, paths: &mut Vec<PathBuf>) {
-    for entry in std::fs::read_dir(directory).unwrap() {
-        let path = entry.unwrap().path();
-        if path.is_dir() {
-            migrations(&path, paths);
-        } else if path.file_name().is_some_and(|name| name == "up.sql") {
-            paths.push(path);
-        }
-    }
-}
 
 #[test]
 fn validate_schema() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let mut connetto = Vec::new();
-    migrations(&root.join("connetto-schema/sql"), &mut connetto);
-    connetto.sort();
-    let mut domain = Vec::new();
-    migrations(&root.join("sql"), &mut domain);
-    domain.sort();
-    assert!(!connetto.is_empty() && !domain.is_empty());
-    let paths: Vec<_> =
-        [root.join("connetto-schema/cluster/roles.sql"), root.join("cluster/roles.sql")]
-            .into_iter()
-            .chain(connetto)
-            .chain(domain)
-            .collect();
-    let paths: Vec<_> = paths.iter().map(PathBuf::as_path).collect();
-    let database = ParserDB::from_paths(&PostgreSqlDialect {}, &paths).unwrap();
-    let mut constrainer = GenericConstrainer::<ParserDB>::default();
+    let lease = aps_test_image::pool().unwrap().lease().unwrap();
+    let base = aps_test_image::apply_base(&root, &lease).unwrap();
+    base.aps
+        .apply(
+            &aps_test_image::read(&root.join("sql").join(SCOPE_POLICIES).join("up.sql")).unwrap(),
+        )
+        .unwrap();
+    let database = base.aps.read(SCHEMAS).unwrap();
+    drop(base);
+    lease.close().unwrap();
+    let mut constrainer = GenericConstrainer::<PgDieselDatabase>::default();
     register_procedure_constraints(&mut constrainer);
     constrainer.validate_schema(&database).unwrap();
 }
