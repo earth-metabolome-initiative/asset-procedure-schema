@@ -9,6 +9,7 @@ use aps_authz_role::Role;
 use aps_organizations::*;
 use aps_procedure_templates::*;
 use aps_resources::*;
+use aps_users::*;
 use diesel::{
     Connection, Insertable, RunQueryDsl, query_builder::InsertStatement,
     query_dsl::methods::ExecuteDsl,

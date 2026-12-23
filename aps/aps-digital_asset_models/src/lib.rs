@@ -787,7 +787,7 @@ pub mod photograph_models_model {
                 return Err(::validation_errors::ValidationError::check_violated(
                     <crate::photograph_models::table as ::diesel_builders::TableExt>::TABLE_NAME,
                     &[crate::photograph_models::mime_type::NAME],
-                    "mime_type LIKE 'image/%'",
+                    "mime_type ~~ 'image/%'::TEXT",
                 ));
             }
             Ok(())

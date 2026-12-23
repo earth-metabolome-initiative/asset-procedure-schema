@@ -877,7 +877,7 @@ pub mod freezing_procedures_model {
                             crate::freezing_procedures::status_id::NAME,
                             crate::freezing_procedures::temperature_k::NAME,
                         ],
-                        "status_id <> 'completed' OR temperature_k IS NOT NULL",
+                        "(status_id <> 'completed'::TEXT) OR (temperature_k IS NOT NULL)",
                     ),
                 );
             }

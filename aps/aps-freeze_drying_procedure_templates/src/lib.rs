@@ -1004,7 +1004,7 @@ pub mod freeze_drying_procedures_model {
                             crate::freeze_drying_procedures::status_id::NAME,
                             crate::freeze_drying_procedures::temperature_k::NAME,
                         ],
-                        "status_id <> 'completed' OR temperature_k IS NOT NULL",
+                        "(status_id <> 'completed'::TEXT) OR (temperature_k IS NOT NULL)",
                     ),
                 );
             }
@@ -1024,7 +1024,7 @@ pub mod freeze_drying_procedures_model {
                             crate::freeze_drying_procedures::status_id::NAME,
                             crate::freeze_drying_procedures::pressure_pa::NAME,
                         ],
-                        "status_id <> 'completed' OR pressure_pa IS NOT NULL",
+                        "(status_id <> 'completed'::TEXT) OR (pressure_pa IS NOT NULL)",
                     ),
                 );
             }

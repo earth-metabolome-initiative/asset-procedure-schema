@@ -127,7 +127,7 @@ impl ::diesel_builders::ValidateColumn<account_events::provider>
             return Err(::validation_errors::ValidationError::check_violated(
                 <crate::account_events::table as ::diesel_builders::TableExt>::TABLE_NAME,
                 &[crate::account_events::provider::NAME],
-                "provider ~ '^[a-z][a-z0-9_]{0,62}$'",
+                "provider ~ '^[a-z][a-z0-9_]{0,62}$'::TEXT",
             ));
         }
         Ok(())
@@ -161,7 +161,7 @@ impl ::diesel_builders::ValidateColumn<account_events::issuer>
             return Err(::validation_errors::ValidationError::check_violated(
                 <crate::account_events::table as ::diesel_builders::TableExt>::TABLE_NAME,
                 &[crate::account_events::issuer::NAME],
-                "issuer LIKE 'https://%'",
+                "issuer ~~ 'https://%'::TEXT",
             ));
         }
         if issuer.chars().count() > 2048usize {
@@ -255,7 +255,7 @@ impl ::diesel_builders::ValidateRecord<account_events::table>
             return Err(::validation_errors::ValidationError::check_violated(
                 <crate::account_events::table as ::diesel_builders::TableExt>::TABLE_NAME,
                 &[crate::account_events::user_id::NAME, crate::account_events::app_id::NAME],
-                "user_id IS NULL OR app_id IS NULL",
+                "(user_id IS NULL) OR (app_id IS NULL)",
             ));
         }
         if let (Some(user_id), Some(installation_id)) = (
@@ -274,7 +274,7 @@ impl ::diesel_builders::ValidateRecord<account_events::table>
                         crate::account_events::user_id::NAME,
                         crate::account_events::installation_id::NAME,
                     ],
-                    "user_id IS NULL OR installation_id IS NULL",
+                    "(user_id IS NULL) OR (installation_id IS NULL)",
                 ),
             );
         }
@@ -294,7 +294,7 @@ impl ::diesel_builders::ValidateRecord<account_events::table>
                         crate::account_events::app_id::NAME,
                         crate::account_events::installation_id::NAME,
                     ],
-                    "app_id IS NULL OR installation_id IS NULL",
+                    "(app_id IS NULL) OR (installation_id IS NULL)",
                 ),
             );
         }
@@ -314,7 +314,7 @@ impl ::diesel_builders::ValidateRecord<account_events::table>
                         crate::account_events::row_namespace_id::NAME,
                         crate::account_events::row_id::NAME,
                     ],
-                    "row_namespace_id IS NULL OR row_id IS NOT NULL",
+                    "(row_namespace_id IS NULL) OR (row_id IS NOT NULL)",
                 ),
             );
         }
@@ -350,7 +350,7 @@ impl ::diesel_builders::ValidateRecord<account_events::table>
             return Err(::validation_errors::ValidationError::check_violated(
                 <crate::account_events::table as ::diesel_builders::TableExt>::TABLE_NAME,
                 &[crate::account_events::row_id::NAME, crate::account_events::table_name::NAME],
-                "row_id IS NULL OR table_name IS NOT NULL",
+                "(row_id IS NULL) OR (table_name IS NOT NULL)",
             ));
         }
         Ok(())
