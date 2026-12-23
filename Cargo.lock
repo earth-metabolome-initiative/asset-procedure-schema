@@ -50,14 +50,31 @@ dependencies = [
  "aps-assets",
  "aps-audit_events",
  "aps-authz-resource_kind",
- "aps-ball_mill_machine_models",
+ "aps-ball_mill_procedure_templates",
  "aps-camera_models",
- "aps-centrifuge_models",
+ "aps-centrifuge_procedure_templates",
  "aps-commercial_products",
+ "aps-connetto_courier_notices",
+ "aps-connetto_durable_instances",
+ "aps-connetto_durable_receipts",
+ "aps-connetto_epoch",
+ "aps-connetto_file_chunks",
+ "aps-connetto_file_manifests",
+ "aps-connetto_file_principal_keys",
+ "aps-connetto_file_traffic_days",
+ "aps-connetto_oplog_commits",
+ "aps-connetto_oplog_entries",
+ "aps-connetto_oplog_refusals",
+ "aps-connetto_oplog_rules",
+ "aps-connetto_oplog_xids",
+ "aps-connetto_policy_changes",
+ "aps-connetto_sync_events",
+ "aps-connetto_writers",
  "aps-device_certificate_numbers",
  "aps-digital_asset_models",
  "aps-freeze_drying_procedure_templates",
  "aps-freezing_procedure_templates",
+ "aps-geopositioning_device_models",
  "aps-organizations",
  "aps-platform_audit_events",
  "aps-platform_user_blocks",
@@ -65,10 +82,9 @@ dependencies = [
  "aps-public-table_kind",
  "aps-resources",
  "aps-revoked_device_certificates",
- "aps-sample_models",
  "aps-traits",
  "aps-user_blocks",
- "aps-weighing_procedure_templates",
+ "aps-users",
  "diesel",
  "diesel-builders",
  "procedure-like",
@@ -107,6 +123,8 @@ name = "aps-assets"
 version = "0.1.0"
 dependencies = [
  "aps-authz-resource_kind",
+ "aps-camera_models",
+ "aps-commercial_products",
  "aps-procedure_templates",
  "aps-public-table_kind",
  "aps-resources",
@@ -222,10 +240,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "aps-ball_mill_machine_models"
+name = "aps-ball_mill_procedure_templates"
 version = "0.1.0"
 dependencies = [
- "aps-assets",
  "aps-authz-resource_kind",
  "aps-commercial_products",
  "aps-procedure_templates",
@@ -243,10 +260,9 @@ dependencies = [
 name = "aps-camera_models"
 version = "0.1.0"
 dependencies = [
- "aps-assets",
  "aps-authz-resource_kind",
  "aps-commercial_products",
- "aps-procedure_templates",
+ "aps-geopositioning_device_models",
  "aps-resources",
  "diesel",
  "diesel-builders",
@@ -257,10 +273,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "aps-centrifuge_models"
+name = "aps-centrifuge_procedure_templates"
 version = "0.1.0"
 dependencies = [
- "aps-assets",
  "aps-authz-resource_kind",
  "aps-commercial_products",
  "aps-procedure_templates",
@@ -278,8 +293,8 @@ dependencies = [
 name = "aps-commercial_products"
 version = "0.1.0"
 dependencies = [
- "aps-assets",
  "aps-authz-resource_kind",
+ "aps-geopositioning_device_models",
  "aps-procedure_templates",
  "aps-resources",
  "diesel",
@@ -305,29 +320,228 @@ dependencies = [
 ]
 
 [[package]]
+name = "aps-connetto_courier_notices"
+version = "0.1.0"
+dependencies = [
+ "aps-public-connetto_settle_outcome",
+ "diesel",
+ "diesel-builders",
+ "rosetta-uuid",
+ "serde",
+ "serde_json",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-connetto_durable_instances"
+version = "0.1.0"
+dependencies = [
+ "aps-public-connetto_retirement_cause",
+ "diesel",
+ "diesel-builders",
+ "rosetta-utc",
+ "rosetta-uuid",
+ "serde",
+ "serde_json",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-connetto_durable_receipts"
+version = "0.1.0"
+dependencies = [
+ "diesel",
+ "diesel-builders",
+ "serde",
+ "serde_json",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-connetto_epoch"
+version = "0.1.0"
+dependencies = [
+ "diesel",
+ "diesel-builders",
+ "regex",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-connetto_file_chunks"
+version = "0.1.0"
+dependencies = [
+ "aps-public-connetto_chunk_state",
+ "diesel",
+ "diesel-builders",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-connetto_file_manifests"
+version = "0.1.0"
+dependencies = [
+ "diesel",
+ "diesel-builders",
+ "rosetta-utc",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-connetto_file_principal_keys"
+version = "0.1.0"
+dependencies = [
+ "diesel",
+ "diesel-builders",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-connetto_file_traffic_days"
+version = "0.1.0"
+dependencies = [
+ "diesel",
+ "diesel-builders",
+ "rosetta-time",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-connetto_oplog_commits"
+version = "0.1.0"
+dependencies = [
+ "diesel",
+ "diesel-builders",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-connetto_oplog_entries"
+version = "0.1.0"
+dependencies = [
+ "aps-public-connetto_change_op",
+ "diesel",
+ "diesel-builders",
+ "rosetta-utc",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-connetto_oplog_refusals"
+version = "0.1.0"
+dependencies = [
+ "diesel",
+ "diesel-builders",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-connetto_oplog_rules"
+version = "0.1.0"
+dependencies = [
+ "diesel",
+ "diesel-builders",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-connetto_oplog_xids"
+version = "0.1.0"
+dependencies = [
+ "diesel",
+ "diesel-builders",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-connetto_policy_changes"
+version = "0.1.0"
+dependencies = [
+ "diesel",
+ "diesel-builders",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-connetto_sync_events"
+version = "0.1.0"
+dependencies = [
+ "aps-public-connetto_settle_path",
+ "aps-public-connetto_sync_operation",
+ "diesel",
+ "diesel-builders",
+ "rosetta-utc",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-connetto_writers"
+version = "0.1.0"
+dependencies = [
+ "aps-public-connetto_settle_outcome",
+ "aps-public-connetto_settle_path",
+ "diesel",
+ "diesel-builders",
+ "rosetta-utc",
+ "rosetta-uuid",
+ "serde",
+ "serde_json",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-dag-connetto_durable_instances"
+version = "0.1.0"
+dependencies = [
+ "aps-connetto_durable_instances",
+]
+
+[[package]]
+name = "aps-dag-connetto_sync_events"
+version = "0.1.0"
+dependencies = [
+ "aps-connetto_sync_events",
+]
+
+[[package]]
 name = "aps-dag-grantees"
 version = "0.1.0"
 dependencies = [
  "aps-assets",
- "aps-ball_mill_machine_models",
+ "aps-ball_mill_procedure_templates",
  "aps-camera_models",
- "aps-centrifuge_models",
+ "aps-centrifuge_procedure_templates",
  "aps-commercial_products",
  "aps-digital_asset_models",
  "aps-freeze_drying_procedure_templates",
  "aps-freezing_procedure_templates",
+ "aps-geopositioning_device_models",
  "aps-organizations",
  "aps-procedure_templates",
  "aps-resources",
- "aps-sample_models",
- "aps-weighing_procedure_templates",
+ "aps-users",
 ]
 
 [[package]]
 name = "aps-dag-login_sessions"
 version = "0.1.0"
 dependencies = [
- "aps-organizations",
+ "aps-users",
 ]
 
 [[package]]
@@ -335,17 +549,17 @@ name = "aps-dag-resources"
 version = "0.1.0"
 dependencies = [
  "aps-assets",
- "aps-ball_mill_machine_models",
+ "aps-ball_mill_procedure_templates",
  "aps-camera_models",
- "aps-centrifuge_models",
+ "aps-centrifuge_procedure_templates",
  "aps-commercial_products",
  "aps-digital_asset_models",
  "aps-freeze_drying_procedure_templates",
  "aps-freezing_procedure_templates",
+ "aps-geopositioning_device_models",
  "aps-procedure_templates",
  "aps-resources",
- "aps-sample_models",
- "aps-weighing_procedure_templates",
+ "aps-users",
 ]
 
 [[package]]
@@ -353,16 +567,14 @@ name = "aps-dag-users"
 version = "0.1.0"
 dependencies = [
  "aps-assets",
- "aps-ball_mill_machine_models",
- "aps-centrifuge_models",
+ "aps-ball_mill_procedure_templates",
+ "aps-centrifuge_procedure_templates",
  "aps-digital_asset_models",
  "aps-freeze_drying_procedure_templates",
  "aps-freezing_procedure_templates",
- "aps-organizations",
+ "aps-geopositioning_device_models",
  "aps-procedure_templates",
- "aps-resources",
- "aps-sample_models",
- "aps-weighing_procedure_templates",
+ "aps-users",
 ]
 
 [[package]]
@@ -427,16 +639,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "aps-geopositioning_device_models"
+version = "0.1.0"
+dependencies = [
+ "aps-authz-resource_kind",
+ "aps-procedure_templates",
+ "aps-resources",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "sqlitegis",
+ "validation-errors",
+]
+
+[[package]]
 name = "aps-organizations"
 version = "0.1.0"
 dependencies = [
- "aps-authz-device_attestation",
  "aps-authz-grantee_kind",
  "aps-authz-list_verb",
- "aps-authz-membership_state",
- "aps-authz-resource_kind",
- "aps-authz-role",
- "aps-authz-team_role",
  "diesel",
  "diesel-builders",
  "regex",
@@ -477,9 +700,9 @@ name = "aps-procedure_templates"
 version = "0.1.0"
 dependencies = [
  "aps-authz-resource_kind",
- "aps-organizations",
  "aps-public-table_kind",
  "aps-resources",
+ "aps-users",
  "diesel",
  "diesel-builders",
  "procedure-like",
@@ -487,8 +710,55 @@ dependencies = [
  "rosetta-uuid",
  "serde",
  "sql-values",
- "sqlitegis",
  "validation-errors",
+]
+
+[[package]]
+name = "aps-public-connetto_change_op"
+version = "0.1.0"
+dependencies = [
+ "diesel",
+ "serde",
+]
+
+[[package]]
+name = "aps-public-connetto_chunk_state"
+version = "0.1.0"
+dependencies = [
+ "diesel",
+ "serde",
+]
+
+[[package]]
+name = "aps-public-connetto_retirement_cause"
+version = "0.1.0"
+dependencies = [
+ "diesel",
+ "serde",
+]
+
+[[package]]
+name = "aps-public-connetto_settle_outcome"
+version = "0.1.0"
+dependencies = [
+ "diesel",
+ "serde",
+]
+
+[[package]]
+name = "aps-public-connetto_settle_path"
+version = "0.1.0"
+dependencies = [
+ "diesel",
+ "serde",
+]
+
+[[package]]
+name = "aps-public-connetto_sync_operation"
+version = "0.1.0"
+dependencies = [
+ "diesel",
+ "serde",
 ]
 
 [[package]]
@@ -531,21 +801,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "aps-sample_models"
+name = "aps-test-image"
 version = "0.1.0"
 dependencies = [
- "aps-assets",
- "aps-authz-resource_kind",
- "aps-commercial_products",
- "aps-procedure_templates",
- "aps-resources",
- "diesel",
- "diesel-builders",
- "procedure-like",
- "rosetta-uuid",
- "serde",
- "sql-values",
- "validation-errors",
+ "connetto-schema-lint",
+ "pg_diesel",
+ "thiserror 2.0.23",
 ]
 
 [[package]]
@@ -560,8 +821,9 @@ dependencies = [
  "aps-procedure_templates",
  "aps-public-table_kind",
  "aps-resources",
+ "aps-test-image",
  "aps-traits",
- "connetto-schema-lint",
+ "aps-users",
  "diesel",
  "diesel-builders",
  "pg2sqlite",
@@ -600,19 +862,24 @@ dependencies = [
 ]
 
 [[package]]
-name = "aps-weighing_procedure_templates"
+name = "aps-users"
 version = "0.1.0"
 dependencies = [
+ "aps-authz-device_attestation",
+ "aps-authz-grantee_kind",
+ "aps-authz-list_verb",
+ "aps-authz-membership_state",
  "aps-authz-resource_kind",
- "aps-commercial_products",
- "aps-procedure_templates",
+ "aps-authz-role",
+ "aps-authz-team_role",
+ "aps-organizations",
  "aps-resources",
  "diesel",
  "diesel-builders",
- "procedure-like",
+ "regex",
+ "rosetta-utc",
  "rosetta-uuid",
  "serde",
- "sql-values",
  "validation-errors",
 ]
 
@@ -700,6 +967,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
 
 [[package]]
+name = "bigdecimal"
+version = "0.4.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8fa3f3d8cbf4dffcfe4991de61d012bef509a409ecbe9dd41049bfe32b4d4653"
+dependencies = [
+ "autocfg",
+ "libm",
+ "num-bigint",
+ "num-integer",
+ "num-traits",
+ "serde",
+]
+
+[[package]]
 name = "bindgen"
 version = "0.73.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -713,7 +994,7 @@ dependencies = [
  "regex",
  "rustc-hash",
  "shlex",
- "syn 2.0.119",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -735,8 +1016,9 @@ dependencies = [
 name = "builder"
 version = "0.1.0"
 dependencies = [
- "connetto-schema-lint",
+ "aps-test-image",
  "mermaid-builder",
+ "pg_diesel",
  "proc-macro2",
  "quote",
  "sql-procedure-rules",
@@ -746,7 +1028,7 @@ dependencies = [
  "sqlparser-expr-eval",
  "synql",
  "tempfile",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "time_requirements",
 ]
 
@@ -869,7 +1151,7 @@ dependencies = [
  "ipnet",
  "js-sys",
  "libsqlite3-sys",
- "parking_lot",
+ "parking_lot 0.12.5",
  "pg2sqlite-runtime",
  "rmp",
  "rmp-serde",
@@ -885,7 +1167,7 @@ dependencies = [
  "sqlite-wasm-rs",
  "sqlparser",
  "sqlparser-walk",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "tokio",
  "tracing",
  "uuid",
@@ -911,7 +1193,7 @@ dependencies = [
  "serde",
  "serde_bytes",
  "sha2",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "tokio",
  "tokio-rustls",
  "tokio-tungstenite",
@@ -923,9 +1205,10 @@ dependencies = [
 [[package]]
 name = "connetto-schema-lint"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-schema?rev=9963244afd2c6d80085904dcf1480d4c2a4f2210#9963244afd2c6d80085904dcf1480d4c2a4f2210"
+source = "git+https://github.com/connetto-rs/connetto-schema?rev=9c76d52329e131a821877e07c240f80f033c8406#9c76d52329e131a821877e07c240f80f033c8406"
 dependencies = [
  "connetto-schema-source",
+ "pg_diesel",
  "sql-traits",
  "sqlippy",
  "sqlparser",
@@ -934,7 +1217,7 @@ dependencies = [
 [[package]]
 name = "connetto-schema-source"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-schema?rev=9963244afd2c6d80085904dcf1480d4c2a4f2210#9963244afd2c6d80085904dcf1480d4c2a4f2210"
+source = "git+https://github.com/connetto-rs/connetto-schema?rev=9c76d52329e131a821877e07c240f80f033c8406#9c76d52329e131a821877e07c240f80f033c8406"
 
 [[package]]
 name = "constant_time_eq"
@@ -1077,14 +1360,22 @@ name = "diesel"
 version = "2.4.1"
 source = "git+https://github.com/diesel-rs/diesel?branch=upstream%2Fsqlite-table-function-registration#20551e446bcbdb0b615408d8f2d88000c686dd9d"
 dependencies = [
+ "bigdecimal",
  "bitflags",
  "byteorder",
+ "chrono",
  "diesel_derives",
  "downcast-rs",
+ "ipnetwork",
  "itoa",
  "jiff 1.1.1",
+ "libc",
  "libsqlite3-sys",
+ "num-bigint",
+ "num-integer",
+ "num-traits",
  "pq-sys",
+ "r2d2",
  "serde_json",
  "sqlite-wasm-rs",
  "sqlstate",
@@ -1101,7 +1392,7 @@ dependencies = [
  "diesel",
  "diesel-builders-derive",
  "serde",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "tuplities",
  "typenum",
 ]
@@ -1133,7 +1424,7 @@ dependencies = [
  "diesel",
  "libsqlite3-sys",
  "sqlite-wasm-rs",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
 ]
 
 [[package]]
@@ -1252,7 +1543,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1404,7 +1695,7 @@ dependencies = [
  "rstar 0.8.4",
  "rstar 0.9.3",
  "serde",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
 ]
 
 [[package]]
@@ -1425,7 +1716,7 @@ dependencies = [
  "log",
  "serde",
  "serde_json",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
 ]
 
 [[package]]
@@ -1440,7 +1731,7 @@ dependencies = [
  "multi_ranged",
  "num-traits",
  "rand 0.10.5",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
 ]
 
 [[package]]
@@ -1454,7 +1745,7 @@ dependencies = [
  "log",
  "scroll",
  "serde_json",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "wkt",
 ]
 
@@ -1809,6 +2100,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "007d6e6b91097094791302ccc6cd0588e0700ddac5c6829035bcd71eff4dc433"
 
 [[package]]
+name = "ipnetwork"
+version = "0.21.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cf370abdafd54d13e54a620e8c3e1145f28e46cc9d704bc6d94414559df41763"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1902,7 +2202,7 @@ dependencies = [
  "jni-sys",
  "log",
  "simd_cesu8",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "windows-link 0.100.0",
 ]
 
@@ -2035,6 +2335,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lock_api"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "65d91b22da179613dcf4d6ec8349563f52a363f6849e03b00dd0a185ec4a59af"
+dependencies = [
+ "scopeguard",
+]
+
+[[package]]
 name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2060,7 +2369,7 @@ checksum = "9381f48c1fbb2e781d4e84c18c2fd936a196b1bb08df90b8b6973bae05ec19c8"
 dependencies = [
  "colorsys",
  "serde",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
 ]
 
 [[package]]
@@ -2087,7 +2396,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "62ab5d66e0b5838b06db54cc27d1061959725ad3ca240f26daa4a055038b4429"
 dependencies = [
  "num-traits",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
 ]
 
 [[package]]
@@ -2113,10 +2422,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "num-bigint"
+version = "0.4.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c89e69e7e0f03bea5ef08013795c25018e101932225a656383bd384495ecc367"
+dependencies = [
+ "num-integer",
+ "num-traits",
+]
+
+[[package]]
 name = "num-conv"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "521739c6d2bac4aa25192232afe6841231376b2b26d4d9fae5ecf8ca5772e441"
+
+[[package]]
+name = "num-integer"
+version = "0.1.47"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7ce2d95d4b3734dc35aa2f45e1aa22cd416814592a4f9d9205e11affd5b8e10b"
+dependencies = [
+ "num-traits",
+]
 
 [[package]]
 name = "num-traits"
@@ -2197,8 +2525,18 @@ version = "0.12.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "93857453250e3077bd71ff98b6a65ea6621a19bb0f559a85248955ac12c45a1a"
 dependencies = [
- "lock_api",
- "parking_lot_core",
+ "lock_api 0.4.14",
+ "parking_lot_core 0.9.12",
+]
+
+[[package]]
+name = "parking_lot"
+version = "0.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a9cf937ca4e1d0b7578784559063422fc39ae7c5a00f02471f2614d5486fd226"
+dependencies = [
+ "lock_api 0.5.0",
+ "parking_lot_core 0.10.0",
 ]
 
 [[package]]
@@ -2209,7 +2547,19 @@ checksum = "2621685985a2ebf1c516881c026032ac7deafcda1a2c9b7850dc81e3dfcb64c1"
 dependencies = [
  "cfg-if",
  "libc",
- "redox_syscall",
+ "redox_syscall 0.5.18",
+ "smallvec",
+ "windows-link 0.2.1",
+]
+
+[[package]]
+name = "parking_lot_core"
+version = "0.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9cfff060068cc18aa7815010fcaf80c68c7fb9e85fc7f5c0f9bf142c21d19826"
+dependencies = [
+ "libc",
+ "redox_syscall 0.9.5",
  "smallvec",
  "windows-link 0.2.1",
 ]
@@ -2229,7 +2579,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 [[package]]
 name = "pg2sqlite"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#a6d1412ac7b804103cb5969750b1cc79544cf66c"
+source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#fb76bb7dceb13f5292c25a13c98197112b6d70e1"
 dependencies = [
  "diesel",
  "libsqlite3-sys",
@@ -2243,17 +2593,55 @@ dependencies = [
  "sqlparser-plpgsql",
  "sqlstate",
  "stacker",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
 ]
 
 [[package]]
 name = "pg2sqlite-runtime"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#a6d1412ac7b804103cb5969750b1cc79544cf66c"
+source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#fb76bb7dceb13f5292c25a13c98197112b6d70e1"
 dependencies = [
  "diesel",
  "diesel-dynamic-schema",
  "sql-values",
+]
+
+[[package]]
+name = "pg_diesel"
+version = "0.1.0"
+source = "git+https://github.com/connetto-rs/pg_diesel?branch=main#3d691de73673bf8c3c1bf751c2fb835554ddb24c"
+dependencies = [
+ "diesel",
+ "libc",
+ "pg_diesel_core",
+ "pg_diesel_pg18",
+ "thiserror 2.0.23",
+]
+
+[[package]]
+name = "pg_diesel_core"
+version = "0.1.0"
+source = "git+https://github.com/connetto-rs/pg_diesel?branch=main#3d691de73673bf8c3c1bf751c2fb835554ddb24c"
+dependencies = [
+ "bigdecimal",
+ "diesel",
+ "ipnetwork",
+ "sql-traits",
+ "sql-values",
+ "sqlparser",
+ "sqlparser-expr-eval",
+ "sqlparser-walk",
+ "thiserror 2.0.23",
+]
+
+[[package]]
+name = "pg_diesel_pg18"
+version = "0.1.0"
+source = "git+https://github.com/connetto-rs/pg_diesel?branch=main#3d691de73673bf8c3c1bf751c2fb835554ddb24c"
+dependencies = [
+ "bigdecimal",
+ "diesel",
+ "pg_diesel_core",
 ]
 
 [[package]]
@@ -2367,7 +2755,7 @@ dependencies = [
  "diesel-builders",
  "rosetta-uuid",
  "sqlitegis",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "validation-errors",
 ]
 
@@ -2387,7 +2775,7 @@ dependencies = [
  "procedure-like",
  "rosetta-utc",
  "rosetta-uuid",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "validation-errors",
 ]
 
@@ -2402,7 +2790,7 @@ dependencies = [
  "mermaid-builder",
  "procedure-template-visitor",
  "rosetta-uuid",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
 ]
 
 [[package]]
@@ -2450,6 +2838,17 @@ name = "r-efi"
 version = "7.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4"
+
+[[package]]
+name = "r2d2"
+version = "0.8.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "51de85fb3fb6524929c8a2eb85e6b6d363de4e8c48f9e2c2eac4944abc181c93"
+dependencies = [
+ "log",
+ "parking_lot 0.12.5",
+ "scheduled-thread-pool",
+]
 
 [[package]]
 name = "rand"
@@ -2555,6 +2954,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "redox_syscall"
+version = "0.9.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "580c875845b41ecb1564ad1ae4703044cef774145e3d7a94dc2b3fa7c97868fd"
+dependencies = [
+ "bitflags",
+]
+
+[[package]]
 name = "regex"
 version = "1.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2623,6 +3031,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e27ee8bb91ca0adcf0ecb116293afa12d393f9c2b9b9cd54d33e8078fe19839"
 
 [[package]]
+name = "rosetta-time"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e8cdef0e3a93aa3f7f3a41220fa7ccba8f88483bd6eb620ee1bdcfe4c425ca9e"
+dependencies = [
+ "diesel",
+ "jiff 1.1.1",
+ "serde",
+ "thiserror 2.0.23",
+]
+
+[[package]]
 name = "rosetta-utc"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2661,7 +3081,7 @@ version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "353b74f9810d5b085b6c42c9d86a5f0fdb795553235cdd48753b32e3809d18a7"
 dependencies = [
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
 ]
 
 [[package]]
@@ -2837,7 +3257,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2869,6 +3289,15 @@ name = "schannel"
 version = "0.1.31"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9d6a5ee0111f29595ffb95fc780133e0761a4482075b081b45b35a75aa526078"
+
+[[package]]
+name = "scheduled-thread-pool"
+version = "0.2.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f304b290c05b371b2aa1e8718242ff0394530f9334ecedcb9ae51330f37fc1ba"
+dependencies = [
+ "parking_lot 0.13.0",
+]
 
 [[package]]
 name = "scopeguard"
@@ -3068,7 +3497,7 @@ version = "0.9.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3763264f6b73151db08c50ff20d7d8a0b8796e021cdea7ceedad07b80155fa0e"
 dependencies = [
- "lock_api",
+ "lock_api 0.4.14",
 ]
 
 [[package]]
@@ -3082,6 +3511,8 @@ dependencies = [
 name = "sql-procedure-rules"
 version = "0.1.0"
 dependencies = [
+ "aps-test-image",
+ "pg_diesel",
  "sql-traits",
  "sqlippy",
  "sqlparser",
@@ -3091,7 +3522,7 @@ dependencies = [
 [[package]]
 name = "sql-traits"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/sql-traits?branch=main#b4cfc593f288106405fd31f6de681e8dd4c2774b"
+source = "git+https://github.com/connetto-rs/sql-traits?branch=main#e8632bb85ef7c245c920ad9c4239200943803513"
 dependencies = [
  "geometric-traits",
  "once_cell",
@@ -3106,7 +3537,7 @@ dependencies = [
  "sqlparser-walk",
  "sqlstate",
  "stacker",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "unicode-normalization",
  "yoke",
 ]
@@ -3118,7 +3549,7 @@ source = "git+https://github.com/connetto-rs/sql-values?branch=main#7f566cbb8c67
 dependencies = [
  "jiff 0.2.46",
  "sqlstate",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
 ]
 
 [[package]]
@@ -3139,7 +3570,7 @@ checksum = "3bbd3cea1af3f188e6608fc3dee34d27b6b41758ffc2c1a4edea2ebbaebe2ca8"
 [[package]]
 name = "sqlippy"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/SQLippy?branch=main#d4b6cfabf7ba844595b37a2336ea079199ef77a2"
+source = "git+https://github.com/connetto-rs/SQLippy?branch=main#c1264368a43944d1dbcc51f8389fda9731374e33"
 dependencies = [
  "heck",
  "inflection-rs",
@@ -3149,7 +3580,7 @@ dependencies = [
  "sqlparser-expr-eval",
  "sqlparser-plpgsql",
  "sqlstate",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
 ]
 
 [[package]]
@@ -3160,7 +3591,7 @@ checksum = "2b9a6be126ec2903bd5a51602a872ac8e865f36d351b49a5fa9624b26e6bd4fe"
 dependencies = [
  "hashbrown",
  "indexmap",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
 ]
 
 [[package]]
@@ -3197,7 +3628,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sqlite-wasm-rs",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
 ]
 
 [[package]]
@@ -3207,6 +3638,7 @@ source = "git+https://github.com/apache/datafusion-sqlparser-rs?branch=main#0238
 dependencies = [
  "log",
  "recursive",
+ "serde",
  "sqlparser_derive",
 ]
 
@@ -3221,13 +3653,13 @@ dependencies = [
  "sqlparser",
  "sqlparser-expr-eval",
  "sqlparser-walk",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
 ]
 
 [[package]]
 name = "sqlparser-expr-eval"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/sqlparser-expr-eval?branch=main#480410d8bc0f87514c117c8fb181852efcd98ba8"
+source = "git+https://github.com/connetto-rs/sqlparser-expr-eval?branch=main#f78255aaef8b6e28152171b3436955026004a468"
 dependencies = [
  "quine-mc_cluskey",
  "recursive",
@@ -3246,7 +3678,7 @@ dependencies = [
  "sqlparser",
  "sqlparser-walk",
  "sqlstate",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
 ]
 
 [[package]]
@@ -3259,7 +3691,7 @@ dependencies = [
  "sqlparser-plpgsql",
  "sqlparser-walk",
  "sqlstate",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
 ]
 
 [[package]]
@@ -3387,7 +3819,7 @@ dependencies = [
  "strum",
  "strum_macros",
  "syn 2.0.119",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "time_requirements",
  "toml",
  "toml_edit",
@@ -3435,10 +3867,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3461,11 +3893,11 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
-version = "2.0.21"
+version = "2.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "09e52cb86a36cede5cb101bf8908837b3e4c6e5e59fe7fd85c23fb56200d189e"
+checksum = "9db61b622b9f55b89547fe01fd3aa62b9a706d134861ddb1756ee1ddab6749e2"
 dependencies = [
- "thiserror-impl 2.0.21",
+ "thiserror-impl 2.0.23",
 ]
 
 [[package]]
@@ -3481,9 +3913,9 @@ dependencies = [
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.21"
+version = "2.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe5197923287db20a58125f0bc85c062f7f2c892de97b18c356f9efb14b28524"
+checksum = "647b465dac7ed29b9fc76840e98499e8923b0a8f4c559590c8a5aead4a78422b"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3784,9 +4216,9 @@ checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
 
 [[package]]
 name = "uuid"
-version = "1.29.3"
+version = "1.30.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
+checksum = "22fba122fa19a06b197404c06a270ca3f71336b6be37e3caacbb1f8060bd844b"
 dependencies = [
  "getrandom 0.4.4",
  "js-sys",
@@ -3798,9 +4230,9 @@ dependencies = [
 
 [[package]]
 name = "uuid-rng-internal"
-version = "1.29.3"
+version = "1.30.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "891a3375e8b02e4d8c6f211681910001fdca919f8ab73a3484d2342741cd9c45"
+checksum = "d90d96a7f8195eef73b28dbfe2934da0b4c8b605407bf8c6abd58d7e00ed68cb"
 dependencies = [
  "getrandom 0.4.4",
 ]
@@ -3813,7 +4245,7 @@ checksum = "38cb71208f92e719bc7afce4a9eb058b9601e2e31cca79d9e91236c668759738"
 dependencies = [
  "diesel",
  "diesel-builders",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
 ]
 
 [[package]]

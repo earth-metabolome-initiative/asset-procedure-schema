@@ -80,58 +80,53 @@ CREATE CONSTRAINT TRIGGER procedure_template_slot_holders AFTER INSERT ON proced
 CREATE CONSTRAINT TRIGGER procedure_template_slot_holders_update AFTER UPDATE OF asset_model_namespace_id, asset_model_id, placed_into_slot_namespace_id, placed_into_slot_id, retrieved_from_slot_namespace_id, retrieved_from_slot_id ON procedure_template_slots
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((OLD.asset_model_namespace_id, OLD.asset_model_id) IS DISTINCT FROM (NEW.asset_model_namespace_id, NEW.asset_model_id) OR (OLD.placed_into_slot_namespace_id, OLD.placed_into_slot_id) IS DISTINCT FROM (NEW.placed_into_slot_namespace_id, NEW.placed_into_slot_id) OR (OLD.retrieved_from_slot_namespace_id, OLD.retrieved_from_slot_id) IS DISTINCT FROM (NEW.retrieved_from_slot_namespace_id, NEW.retrieved_from_slot_id)) EXECUTE FUNCTION check_slot_holders();
 
--- How one bound asset moves relative to another bound in the same procedure.
 CREATE TABLE asset_move_kinds (
-    -- Kind name, `into` for a placement, `from` for a retrieval and `source`
-    -- for a transfer drawing from a sample in a container.
     id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63)
 );
+COMMENT ON TABLE asset_move_kinds IS 'How one bound asset moves relative to another bound in the same procedure.';
+COMMENT ON COLUMN asset_move_kinds.id IS 'Kind name, `into` for a placement, `from` for a retrieval and `source` for a transfer drawing from a sample in a container.';
 INSERT INTO asset_move_kinds (id) VALUES ('into'), ('from'), ('source');
 
--- One row per pair of bindings in one procedure where the asset of one goes
--- into the asset of the other, comes from it, or is a transfer's source sample
--- in it. Trusted triggers rewrite the rows from the procedure's own bindings,
--- slots and typed row, and keep the procedure's status and times on them.
 CREATE TABLE asset_moves (
-    -- Namespace of `contained_binding_id`.
     contained_binding_namespace_id UUID NOT NULL,
-    -- Binding of the moving asset.
     contained_binding_id UUID NOT NULL,
-    -- Namespace of `holder_binding_id`.
     holder_binding_namespace_id UUID NOT NULL,
-    -- Binding of the container.
     holder_binding_id UUID NOT NULL,
-    -- How the asset moves.
     kind_id TEXT NOT NULL REFERENCES asset_move_kinds (id),
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the procedure.
     organization_id UUID NOT NULL,
-    -- Namespace of `procedure_id`.
     procedure_namespace_id UUID NOT NULL,
-    -- Procedure binding both assets.
     procedure_id UUID NOT NULL,
-    -- Namespace of `asset_id`.
     asset_namespace_id UUID NOT NULL,
-    -- Moving asset.
     asset_id UUID NOT NULL,
     FOREIGN KEY (asset_namespace_id, asset_id) REFERENCES assets (namespace_id, id),
-    -- Namespace of `container_id`.
     container_namespace_id UUID NOT NULL,
-    -- Container.
     container_id UUID NOT NULL,
     FOREIGN KEY (container_namespace_id, container_id) REFERENCES assets (namespace_id, id),
-    -- Status of the procedure.
     status_id TEXT NOT NULL REFERENCES procedure_statuses (id),
-    -- When the procedure started.
     started_at TIMESTAMPTZ CHECK (started_at <= now() + interval '5 minutes'),
-    -- When the procedure ended, the time a completed placement's asset enters
-    -- its container.
     ended_at TIMESTAMPTZ CHECK (ended_at <= now() + interval '5 minutes'),
     PRIMARY KEY (contained_binding_namespace_id, contained_binding_id, holder_binding_namespace_id, holder_binding_id, kind_id),
     FOREIGN KEY (contained_binding_namespace_id, contained_binding_id, organization_namespace_id, organization_id) REFERENCES procedure_assets (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     FOREIGN KEY (holder_binding_namespace_id, holder_binding_id, organization_namespace_id, organization_id) REFERENCES procedure_assets (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE
 );
+COMMENT ON TABLE asset_moves IS 'One row per pair of bindings in one procedure where the asset of one goes into the asset of the other, comes from it, or is a transfer''s source sample in it. Trusted triggers rewrite the rows from the procedure''s own bindings, slots and typed row, and keep the procedure''s status and times on them.';
+COMMENT ON COLUMN asset_moves.contained_binding_namespace_id IS 'Namespace of `contained_binding_id`.';
+COMMENT ON COLUMN asset_moves.contained_binding_id IS 'Binding of the moving asset.';
+COMMENT ON COLUMN asset_moves.holder_binding_namespace_id IS 'Namespace of `holder_binding_id`.';
+COMMENT ON COLUMN asset_moves.holder_binding_id IS 'Binding of the container.';
+COMMENT ON COLUMN asset_moves.kind_id IS 'How the asset moves.';
+COMMENT ON COLUMN asset_moves.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN asset_moves.organization_id IS 'connetto organization owning the procedure.';
+COMMENT ON COLUMN asset_moves.procedure_namespace_id IS 'Namespace of `procedure_id`.';
+COMMENT ON COLUMN asset_moves.procedure_id IS 'Procedure binding both assets.';
+COMMENT ON COLUMN asset_moves.asset_namespace_id IS 'Namespace of `asset_id`.';
+COMMENT ON COLUMN asset_moves.asset_id IS 'Moving asset.';
+COMMENT ON COLUMN asset_moves.container_namespace_id IS 'Namespace of `container_id`.';
+COMMENT ON COLUMN asset_moves.container_id IS 'Container.';
+COMMENT ON COLUMN asset_moves.status_id IS 'Status of the procedure.';
+COMMENT ON COLUMN asset_moves.started_at IS 'When the procedure started.';
+COMMENT ON COLUMN asset_moves.ended_at IS 'When the procedure ended, the time a completed placement''s asset enters its container.';
 CREATE INDEX ON asset_moves (holder_binding_namespace_id, holder_binding_id);
 CREATE INDEX ON asset_moves (kind_id);
 CREATE INDEX ON asset_moves (procedure_namespace_id, procedure_id);
@@ -140,78 +135,74 @@ CREATE INDEX ON asset_moves (container_namespace_id, container_id);
 CREATE INDEX ON asset_moves (status_id);
 INSERT INTO table_names (id) VALUES ('asset_move_kinds'), ('asset_moves');
 
--- One row per completed placement and compatibility rule its asset counts
--- against in its container, from the time it entered.
 CREATE TABLE container_occupancies (
-    -- Namespace of `contained_binding_id`.
     contained_binding_namespace_id UUID NOT NULL,
-    -- Binding of the placed asset.
     contained_binding_id UUID NOT NULL,
-    -- Namespace of `holder_binding_id`.
     holder_binding_namespace_id UUID NOT NULL,
-    -- Binding of the container.
     holder_binding_id UUID NOT NULL,
-    -- Namespace of `rule_id`.
     rule_namespace_id UUID NOT NULL,
-    -- Rule the placed asset counts against.
     rule_id UUID NOT NULL,
     FOREIGN KEY (rule_namespace_id, rule_id) REFERENCES container_compatibility_rules (namespace_id, id),
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the placement.
     organization_id UUID NOT NULL,
-    -- Namespace of `container_id`.
     container_namespace_id UUID NOT NULL,
-    -- Container.
     container_id UUID NOT NULL,
     FOREIGN KEY (container_namespace_id, container_id) REFERENCES assets (namespace_id, id),
-    -- When the placement completed.
     entered_at TIMESTAMPTZ NOT NULL CHECK (entered_at <= now() + interval '5 minutes'),
     PRIMARY KEY (contained_binding_namespace_id, contained_binding_id, holder_binding_namespace_id, holder_binding_id, rule_namespace_id, rule_id),
     FOREIGN KEY (contained_binding_namespace_id, contained_binding_id, organization_namespace_id, organization_id) REFERENCES procedure_assets (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     FOREIGN KEY (holder_binding_namespace_id, holder_binding_id, organization_namespace_id, organization_id) REFERENCES procedure_assets (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE
 );
+COMMENT ON TABLE container_occupancies IS 'One row per completed placement and compatibility rule its asset counts against in its container, from the time it entered.';
+COMMENT ON COLUMN container_occupancies.contained_binding_namespace_id IS 'Namespace of `contained_binding_id`.';
+COMMENT ON COLUMN container_occupancies.contained_binding_id IS 'Binding of the placed asset.';
+COMMENT ON COLUMN container_occupancies.holder_binding_namespace_id IS 'Namespace of `holder_binding_id`.';
+COMMENT ON COLUMN container_occupancies.holder_binding_id IS 'Binding of the container.';
+COMMENT ON COLUMN container_occupancies.rule_namespace_id IS 'Namespace of `rule_id`.';
+COMMENT ON COLUMN container_occupancies.rule_id IS 'Rule the placed asset counts against.';
+COMMENT ON COLUMN container_occupancies.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN container_occupancies.organization_id IS 'connetto organization owning the placement.';
+COMMENT ON COLUMN container_occupancies.container_namespace_id IS 'Namespace of `container_id`.';
+COMMENT ON COLUMN container_occupancies.container_id IS 'Container.';
+COMMENT ON COLUMN container_occupancies.entered_at IS 'When the placement completed.';
 CREATE INDEX ON container_occupancies (holder_binding_namespace_id, holder_binding_id);
 CREATE INDEX ON container_occupancies (rule_namespace_id, rule_id);
 CREATE INDEX ON container_occupancies (container_namespace_id, container_id);
 INSERT INTO table_names (id) VALUES ('container_occupancies');
 
--- One row per completed placement and later procedure that took its asset
--- out of the container, by consuming it, placing it elsewhere or retrieving
--- it. The asset left at the earliest of them. A row outlives the removal, so
--- an aborted or deleted removal still took the asset out.
 CREATE TABLE move_exits (
-    -- Namespace of `contained_binding_id`.
     contained_binding_namespace_id UUID NOT NULL,
-    -- Binding of the placed asset.
     contained_binding_id UUID NOT NULL,
-    -- Namespace of `holder_binding_id`.
     holder_binding_namespace_id UUID NOT NULL,
-    -- Binding of the container.
     holder_binding_id UUID NOT NULL,
-    -- Namespace of `removal_binding_id`.
     removal_binding_namespace_id UUID NOT NULL,
-    -- Binding through which the removal took the asset out.
     removal_binding_id UUID NOT NULL,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the placement.
     organization_id UUID NOT NULL,
-    -- Namespace of `container_id`.
     container_namespace_id UUID NOT NULL,
-    -- Container the asset left.
     container_id UUID NOT NULL,
     FOREIGN KEY (container_namespace_id, container_id) REFERENCES assets (namespace_id, id),
-    -- Namespace of `removal_procedure_id`.
     removal_procedure_namespace_id UUID NOT NULL,
-    -- Procedure that took the asset out.
     removal_procedure_id UUID NOT NULL,
-    -- When the removal started.
     left_at TIMESTAMPTZ NOT NULL CHECK (left_at <= now() + interval '5 minutes'),
     PRIMARY KEY (contained_binding_namespace_id, contained_binding_id, holder_binding_namespace_id, holder_binding_id, removal_binding_namespace_id, removal_binding_id),
     FOREIGN KEY (contained_binding_namespace_id, contained_binding_id, organization_namespace_id, organization_id) REFERENCES procedure_assets (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     FOREIGN KEY (holder_binding_namespace_id, holder_binding_id, organization_namespace_id, organization_id) REFERENCES procedure_assets (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE
 );
+COMMENT ON TABLE move_exits IS 'One row per completed placement and later procedure that took its asset out of the container, by consuming it, placing it elsewhere or retrieving it. The asset left at the earliest of them. A row outlives the removal, so an aborted or deleted removal still took the asset out.';
+COMMENT ON COLUMN move_exits.contained_binding_namespace_id IS 'Namespace of `contained_binding_id`.';
+COMMENT ON COLUMN move_exits.contained_binding_id IS 'Binding of the placed asset.';
+COMMENT ON COLUMN move_exits.holder_binding_namespace_id IS 'Namespace of `holder_binding_id`.';
+COMMENT ON COLUMN move_exits.holder_binding_id IS 'Binding of the container.';
+COMMENT ON COLUMN move_exits.removal_binding_namespace_id IS 'Namespace of `removal_binding_id`.';
+COMMENT ON COLUMN move_exits.removal_binding_id IS 'Binding through which the removal took the asset out.';
+COMMENT ON COLUMN move_exits.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN move_exits.organization_id IS 'connetto organization owning the placement.';
+COMMENT ON COLUMN move_exits.container_namespace_id IS 'Namespace of `container_id`.';
+COMMENT ON COLUMN move_exits.container_id IS 'Container the asset left.';
+COMMENT ON COLUMN move_exits.removal_procedure_namespace_id IS 'Namespace of `removal_procedure_id`.';
+COMMENT ON COLUMN move_exits.removal_procedure_id IS 'Procedure that took the asset out.';
+COMMENT ON COLUMN move_exits.left_at IS 'When the removal started.';
 CREATE INDEX ON move_exits (holder_binding_namespace_id, holder_binding_id);
 CREATE INDEX ON move_exits (removal_binding_namespace_id, removal_binding_id);
 CREATE INDEX ON move_exits (container_namespace_id, container_id);

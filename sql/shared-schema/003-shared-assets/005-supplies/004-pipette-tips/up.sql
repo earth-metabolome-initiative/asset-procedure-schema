@@ -13,24 +13,24 @@
 --               +-- pipette_tips
 -- Commercial tables decision: Vendor models and lots provide purchase traceability.
 
--- Catalog of pipette tip model definitions.
 CREATE TABLE pipette_tip_models (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable model identifier inherited from physical_asset_models.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_asset_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE pipette_tip_models IS 'Catalog of pipette tip model definitions.';
+COMMENT ON COLUMN pipette_tip_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN pipette_tip_models.id IS 'Stable model identifier inherited from physical_asset_models.';
+COMMENT ON COLUMN pipette_tip_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN pipette_tip_models.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN pipette_tip_models.archived IS 'Archive state inherited from this resource.';
 INSERT INTO table_names (id) VALUES ('pipette_tip_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'pipette_tip_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
@@ -65,38 +65,38 @@ CREATE CONSTRAINT TRIGGER pipette_tip_models_row AFTER INSERT ON asset_models
 CREATE CONSTRAINT TRIGGER pipette_tip_models_kept AFTER DELETE ON pipette_tip_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_pipette_tip_models_row();
 
--- Catalog of commercial pipette tip models.
 CREATE TABLE commercial_pipette_tip_models (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable commercial model identifier shared with parent model tables.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES pipette_tip_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `pipette_tip_model_id`.
     pipette_tip_model_namespace_id UUID NOT NULL,
-    -- Base pipette tip model represented by this commercial model.
     pipette_tip_model_id UUID NOT NULL,
-    -- Namespace of `pipette_tip_model_organization_id`.
     pipette_tip_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `pipette_tip_model_id`.
     pipette_tip_model_organization_id UUID NOT NULL,
     FOREIGN KEY (pipette_tip_model_namespace_id, pipette_tip_model_id, pipette_tip_model_organization_namespace_id, pipette_tip_model_organization_id) REFERENCES pipette_tip_models (namespace_id, id, organization_namespace_id, organization_id) ON DELETE RESTRICT,
     FOREIGN KEY (namespace_id, id) REFERENCES commercial_products (namespace_id, id) ON DELETE CASCADE,
     FOREIGN KEY (namespace_id, id, pipette_tip_model_namespace_id, pipette_tip_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `pipette_tip_model_id`.
     pipette_tip_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (pipette_tip_model_namespace_id, pipette_tip_model_id, pipette_tip_model_archived, pipette_tip_model_organization_namespace_id, pipette_tip_model_organization_id) REFERENCES pipette_tip_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE commercial_pipette_tip_models IS 'Catalog of commercial pipette tip models.';
+COMMENT ON COLUMN commercial_pipette_tip_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN commercial_pipette_tip_models.id IS 'Stable commercial model identifier shared with parent model tables.';
+COMMENT ON COLUMN commercial_pipette_tip_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN commercial_pipette_tip_models.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN commercial_pipette_tip_models.pipette_tip_model_namespace_id IS 'Namespace of `pipette_tip_model_id`.';
+COMMENT ON COLUMN commercial_pipette_tip_models.pipette_tip_model_id IS 'Base pipette tip model represented by this commercial model.';
+COMMENT ON COLUMN commercial_pipette_tip_models.pipette_tip_model_organization_namespace_id IS 'Namespace of `pipette_tip_model_organization_id`.';
+COMMENT ON COLUMN commercial_pipette_tip_models.pipette_tip_model_organization_id IS 'connetto organization owning the row named by `pipette_tip_model_id`.';
+COMMENT ON COLUMN commercial_pipette_tip_models.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN commercial_pipette_tip_models.pipette_tip_model_archived IS 'Archive state of the row named by `pipette_tip_model_id`.';
 CREATE INDEX ON commercial_pipette_tip_models (pipette_tip_model_namespace_id, pipette_tip_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_pipette_tip_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -132,36 +132,36 @@ CREATE CONSTRAINT TRIGGER commercial_pipette_tip_models_row AFTER INSERT ON asse
 CREATE CONSTRAINT TRIGGER commercial_pipette_tip_models_kept AFTER DELETE ON commercial_pipette_tip_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_pipette_tip_models_row();
 
--- Catalog of lot-specific commercial pipette tip models.
 CREATE TABLE commercial_pipette_tip_lots (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable lot-model identifier shared with parent lot/model tables.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES commercial_product_lots (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
     FOREIGN KEY (namespace_id, id) REFERENCES pipette_tip_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `commercial_pipette_tip_model_id`.
     commercial_pipette_tip_model_namespace_id UUID NOT NULL,
-    -- Commercial pipette tip model from which this lot derives.
     commercial_pipette_tip_model_id UUID NOT NULL,
-    -- Namespace of `parent_model_organization_id`.
     parent_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `commercial_pipette_tip_model_id`.
     parent_model_organization_id UUID NOT NULL,
     FOREIGN KEY (commercial_pipette_tip_model_namespace_id, commercial_pipette_tip_model_id, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES commercial_pipette_tip_models (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, commercial_pipette_tip_model_namespace_id, commercial_pipette_tip_model_id, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id, parent_model_organization_namespace_id, parent_model_organization_id) ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `commercial_pipette_tip_model_id`.
     commercial_pipette_tip_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (commercial_pipette_tip_model_namespace_id, commercial_pipette_tip_model_id, commercial_pipette_tip_model_archived, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES commercial_pipette_tip_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE commercial_pipette_tip_lots IS 'Catalog of lot-specific commercial pipette tip models.';
+COMMENT ON COLUMN commercial_pipette_tip_lots.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN commercial_pipette_tip_lots.id IS 'Stable lot-model identifier shared with parent lot/model tables.';
+COMMENT ON COLUMN commercial_pipette_tip_lots.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN commercial_pipette_tip_lots.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN commercial_pipette_tip_lots.commercial_pipette_tip_model_namespace_id IS 'Namespace of `commercial_pipette_tip_model_id`.';
+COMMENT ON COLUMN commercial_pipette_tip_lots.commercial_pipette_tip_model_id IS 'Commercial pipette tip model from which this lot derives.';
+COMMENT ON COLUMN commercial_pipette_tip_lots.parent_model_organization_namespace_id IS 'Namespace of `parent_model_organization_id`.';
+COMMENT ON COLUMN commercial_pipette_tip_lots.parent_model_organization_id IS 'connetto organization owning the row named by `commercial_pipette_tip_model_id`.';
+COMMENT ON COLUMN commercial_pipette_tip_lots.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN commercial_pipette_tip_lots.commercial_pipette_tip_model_archived IS 'Archive state of the row named by `commercial_pipette_tip_model_id`.';
 CREATE INDEX ON commercial_pipette_tip_lots (commercial_pipette_tip_model_namespace_id, commercial_pipette_tip_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_pipette_tip_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -199,11 +199,8 @@ CREATE CONSTRAINT TRIGGER commercial_pipette_tip_lots_row AFTER INSERT ON asset_
 CREATE CONSTRAINT TRIGGER commercial_pipette_tip_lots_kept AFTER DELETE ON commercial_pipette_tip_lots
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_pipette_tip_lots_row();
 
--- Physical pipette tip assets tracked in APS inventory.
 CREATE TABLE pipette_tips (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable asset identifier inherited from physical_assets.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_assets (namespace_id, id) ON DELETE CASCADE,
@@ -211,23 +208,26 @@ CREATE TABLE pipette_tips (
     organization_id UUID NOT NULL,
     pipette_tip_model_namespace_id UUID NOT NULL,
     pipette_tip_model_id UUID NOT NULL,
-    -- Namespace of `pipette_tip_model_organization_id`.
     pipette_tip_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `pipette_tip_model_id`.
     pipette_tip_model_organization_id UUID NOT NULL,
     FOREIGN KEY (pipette_tip_model_namespace_id, pipette_tip_model_id, pipette_tip_model_organization_namespace_id, pipette_tip_model_organization_id) REFERENCES pipette_tip_models (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, pipette_tip_model_namespace_id, pipette_tip_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `pipette_tip_model_id`.
     pipette_tip_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (pipette_tip_model_namespace_id, pipette_tip_model_id, pipette_tip_model_archived, pipette_tip_model_organization_namespace_id, pipette_tip_model_organization_id) REFERENCES pipette_tip_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE pipette_tips IS 'Physical pipette tip assets tracked in APS inventory.';
+COMMENT ON COLUMN pipette_tips.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN pipette_tips.id IS 'Stable asset identifier inherited from physical_assets.';
 COMMENT ON COLUMN pipette_tips.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN pipette_tips.organization_id IS 'Organization containing this resource.';
 COMMENT ON COLUMN pipette_tips.pipette_tip_model_namespace_id IS 'Namespace of `pipette_tip_model_id`.';
 COMMENT ON COLUMN pipette_tips.pipette_tip_model_id IS 'Pipette tip model instantiated by this physical asset.';
+COMMENT ON COLUMN pipette_tips.pipette_tip_model_organization_namespace_id IS 'Namespace of `pipette_tip_model_organization_id`.';
+COMMENT ON COLUMN pipette_tips.pipette_tip_model_organization_id IS 'connetto organization owning the row named by `pipette_tip_model_id`.';
+COMMENT ON COLUMN pipette_tips.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN pipette_tips.pipette_tip_model_archived IS 'Archive state of the row named by `pipette_tip_model_id`.';
 CREATE INDEX ON pipette_tips (pipette_tip_model_namespace_id, pipette_tip_model_id);
 INSERT INTO table_names (id) VALUES ('pipette_tips');
 UPDATE table_names SET instance_table_name_id = 'pipette_tips'

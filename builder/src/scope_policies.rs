@@ -4,34 +4,30 @@ use core::fmt::Write as _;
 use std::{
     collections::{BTreeSet, HashSet},
     fs, io,
-    path::{Path, PathBuf},
+    path::Path,
 };
 
+use pg_diesel::PgDieselDatabase;
 use sql_traits::{
     errors::LookupError,
-    prelude::ParserDB,
     traits::{DatabaseLike, ForeignKeyLike, TableLike},
 };
-use sqlparser::dialect::PostgreSqlDialect;
 
-const SLICE: &str = "sql/zz-scope-policies/up.sql";
+pub(crate) const SLICE: &str = "sql/zz-scope-policies/up.sql";
 
 /// Why the scope slice cannot be checked or written.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum ScopePolicyError {
-    /// A source or the slice cannot be read or written.
+    /// The slice cannot be read or written.
     #[error(transparent)]
     Io(#[from] io::Error),
-    /// The sources do not parse.
-    #[error(transparent)]
-    Schema(#[from] sql_traits::errors::Error),
-    /// A table, key or grant of the sources cannot be resolved.
+    /// A table, key or grant of the schema cannot be resolved.
     #[error(transparent)]
     Lookup(#[from] LookupError),
-    /// The sources create no role of this name.
+    /// The cluster holds no role of this name.
     #[error("missing {0} role")]
     MissingRole(&'static str),
-    /// The slice differs from the policies the sources generate.
+    /// The slice differs from the policies the schema generates.
     #[error(
         "scope policies are stale. Run cargo run --release --locked -p builder -- --write-scope-policies from builder/"
     )]
@@ -50,44 +46,21 @@ fn policy_prefix(table: &str) -> &str {
     &table[..end]
 }
 
-/// Collects source slices without the generated policies.
-fn sources(directory: &Path, destination: &Path, paths: &mut Vec<PathBuf>) -> io::Result<()> {
-    for entry in fs::read_dir(directory)? {
-        let entry = entry?;
-        let path = entry.path();
-        if entry.file_type()?.is_dir() {
-            sources(&path, destination, paths)?;
-        } else if entry.file_name() == "up.sql" && path != destination {
-            paths.push(path);
-        }
-    }
-    Ok(())
-}
-
-/// Checks the scope slice or writes it when `write` is set.
+/// The restrictive scope policies of every table of `database` with
+/// row-level security outside `connetto_tables`.
 ///
 /// # Errors
 ///
-/// Returns an error when source loading or policy generation fails, or when
-/// the slice is stale and `write` is not set.
-pub(crate) fn update(root: &Path, write: bool) -> Result<(), ScopePolicyError> {
-    let destination = root.join(SLICE);
-    let connetto_cluster = root.join("connetto-schema/cluster");
-    let connetto_schema = root.join("connetto-schema/sql");
-    let connetto = ParserDB::from_paths(
-        &PostgreSqlDialect {},
-        &[connetto_cluster.as_path(), connetto_schema.as_path()],
-    )?;
-    let connetto_tables = connetto.tables().map(|table| table.table_name()).collect::<HashSet<_>>();
-    let mut paths = vec![connetto_cluster, root.join("cluster"), connetto_schema];
-    sources(&root.join("sql"), &destination, &mut paths)?;
-    paths.sort_unstable();
-    let paths = paths.iter().map(PathBuf::as_path).collect::<Vec<_>>();
-    let database = ParserDB::from_paths(&PostgreSqlDialect {}, &paths)?;
+/// Returns an error when a caller role is missing or a table, key or grant
+/// cannot be resolved.
+pub(crate) fn policies(
+    database: &PgDieselDatabase,
+    connetto_tables: &HashSet<String>,
+) -> Result<String, ScopePolicyError> {
     let mut tables = Vec::new();
     for table in database.tables() {
         if !connetto_tables.contains(table.table_name())
-            && table.has_row_level_security(&database)?
+            && table.has_row_level_security(database)?
         {
             tables.push(table);
         }
@@ -99,12 +72,12 @@ pub(crate) fn update(root: &Path, write: bool) -> Result<(), ScopePolicyError> {
         .ok_or(ScopePolicyError::MissingRole("bot_installation"))?;
     let delegated = database.role("delegated").ok_or(ScopePolicyError::MissingRole("delegated"))?;
     for table in tables {
-        let bot_privileges = table.privileges(bot, &database)?;
-        let delegated_privileges = table.privileges(delegated, &database)?;
+        let bot_privileges = table.privileges(bot, database)?;
+        let delegated_privileges = table.privileges(delegated, database)?;
         let mut insert_targets = BTreeSet::new();
         let mut update_targets = BTreeSet::new();
-        for key in table.foreign_keys(&database)? {
-            let target = key.referenced_table(&database)?.table_name();
+        for key in table.foreign_keys(database)? {
+            let target = key.referenced_table(database)?.table_name();
             if target == table.table_name() {
                 continue;
             }
@@ -112,7 +85,7 @@ pub(crate) fn update(root: &Path, write: bool) -> Result<(), ScopePolicyError> {
             if table.table_name() == "procedures" && target == "users" {
                 continue;
             }
-            for column in key.host_columns(&database)? {
+            for column in key.host_columns(database)? {
                 if bot_privileges.insert.on_column(column)
                     || delegated_privileges.insert.on_column(column)
                 {
@@ -172,8 +145,20 @@ CREATE POLICY {prefix}_scope_delete ON {table} AS RESTRICTIVE FOR DELETE TO bot_
             .expect("writing a string succeeds");
         }
     }
+    Ok(policies)
+}
+
+/// Checks the scope slice under the repository `root` against `policies`,
+/// or writes them there when `write` is set.
+///
+/// # Errors
+///
+/// Returns an error when the slice cannot be read or written, or when it
+/// differs from `policies` and `write` is not set.
+pub(crate) fn update(root: &Path, policies: &str, write: bool) -> Result<(), ScopePolicyError> {
+    let destination = root.join(SLICE);
     if write {
-        fs::create_dir_all(root.join("sql/zz-scope-policies"))?;
+        fs::create_dir_all(destination.parent().expect("the slice lies in a directory"))?;
         fs::write(destination, policies)?;
         return Ok(());
     }
@@ -187,28 +172,24 @@ CREATE POLICY {prefix}_scope_delete ON {table} AS RESTRICTIVE FOR DELETE TO bot_
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
+    use std::{collections::HashSet, fs};
 
     use tempfile::TempDir;
 
-    use super::{LONGEST_SUFFIX, SLICE, ScopePolicyError, policy_prefix, update};
+    use super::{LONGEST_SUFFIX, SLICE, ScopePolicyError, policies, policy_prefix, update};
+    use crate::gate::fixture;
 
-    const FIXTURE: [(&str, &str); 6] = [
-        (
-            "connetto-schema/cluster/roles.sql",
-            "CREATE ROLE bot_installation NOLOGIN;\nCREATE ROLE delegated NOLOGIN;\n",
-        ),
-        (
-            "connetto-schema/sql/001-users/up.sql",
-            "CREATE TABLE users (id INT PRIMARY KEY);
+    const ROLES: &str = "CREATE ROLE bot_installation NOLOGIN;
+CREATE ROLE delegated NOLOGIN;
+CREATE ROLE aps_writer NOLOGIN BYPASSRLS;
+";
+
+    const CONNETTO: &str = "CREATE TABLE users (id INT PRIMARY KEY);
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT ON users TO delegated;
-",
-        ),
-        ("cluster/roles.sql", "CREATE ROLE aps_writer NOLOGIN BYPASSRLS;\n"),
-        (
-            "sql/001-tables/up.sql",
-            "CREATE TABLE projects (id INT PRIMARY KEY);
+";
+
+    const APS: &str = "CREATE TABLE projects (id INT PRIMARY KEY);
 ALTER TABLE projects ENABLE ROW LEVEL SECURITY;
 GRANT SELECT ON projects TO bot_installation, delegated;
 CREATE TABLE instruments (id INT PRIMARY KEY, owner_id INT REFERENCES users (id));
@@ -224,16 +205,9 @@ CREATE TABLE procedures (
 ALTER TABLE procedures ENABLE ROW LEVEL SECURITY;
 GRANT INSERT (id, parent_id, performer_id, project_id) ON procedures TO delegated;
 GRANT UPDATE (instrument_id), DELETE ON procedures TO bot_installation;
-",
-        ),
-        ("sql/001-tables/down.sql", "DROP TABLE projects;\n"),
-        (
-            "sql/002-notes/up.sql",
-            "CREATE TABLE notes (id INT PRIMARY KEY, project_id INT REFERENCES projects (id));
+CREATE TABLE notes (id INT PRIMARY KEY, project_id INT REFERENCES projects (id));
 GRANT INSERT ON notes TO delegated;
-",
-        ),
-    ];
+";
 
     const EXPECTED: &str = r#"CREATE POLICY instruments_scope_read ON instruments AS RESTRICTIVE FOR SELECT TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('instruments', 'read'::authz.list_verb)));
@@ -282,16 +256,9 @@ CREATE POLICY projects_scope_update ON projects AS RESTRICTIVE FOR UPDATE TO bot
     AND (SELECT authz.scope_allows('projects', 'read'::authz.list_verb)));
 "#;
 
-    /// A schema root holding the files of [`FIXTURE`].
-    fn fixture() -> TempDir {
-        let root = TempDir::new().expect("temporary schema root");
-        for (path, sql) in FIXTURE {
-            let path = root.path().join(path);
-            fs::create_dir_all(path.parent().expect("a file below the root"))
-                .expect("fixture directory");
-            fs::write(path, sql).expect("fixture file");
-        }
-        root
+    /// The tables connetto-schema declares in the fixture.
+    fn connetto_tables() -> HashSet<String> {
+        HashSet::from(["users".to_owned()])
     }
 
     #[test]
@@ -313,36 +280,34 @@ CREATE POLICY projects_scope_update ON projects AS RESTRICTIVE FOR UPDATE TO bot
 
     #[test]
     fn written_policies_restrict_each_aps_table_with_row_level_security() {
-        let root = fixture();
-        update(root.path(), true).expect("written policies");
+        let database = fixture(&format!("{ROLES}{CONNETTO}{APS}"));
+        let policies = policies(&database, &connetto_tables()).expect("generated policies");
+        assert_eq!(policies, EXPECTED);
+        let root = TempDir::new().expect("temporary schema root");
+        update(root.path(), &policies, true).expect("written policies");
         assert_eq!(fs::read_to_string(root.path().join(SLICE)).expect("policy slice"), EXPECTED);
     }
 
     #[test]
     fn the_check_refuses_a_missing_or_edited_slice() {
-        let root = fixture();
-        assert!(matches!(update(root.path(), false), Err(ScopePolicyError::Stale)));
-        update(root.path(), true).expect("written policies");
-        update(root.path(), false).expect("current policies");
+        let root = TempDir::new().expect("temporary schema root");
+        assert!(matches!(update(root.path(), EXPECTED, false), Err(ScopePolicyError::Stale)));
+        update(root.path(), EXPECTED, true).expect("written policies");
+        update(root.path(), EXPECTED, false).expect("current policies");
         fs::write(root.path().join(SLICE), format!("{EXPECTED}\n")).expect("edited slice");
-        assert!(matches!(update(root.path(), false), Err(ScopePolicyError::Stale)));
+        assert!(matches!(update(root.path(), EXPECTED, false), Err(ScopePolicyError::Stale)));
     }
 
     #[test]
     fn a_schema_without_the_caller_roles_is_refused() {
-        let root = fixture();
-        fs::write(
-            root.path().join("connetto-schema/cluster/roles.sql"),
-            "CREATE ROLE delegated;\n",
-        )
-        .expect("roles without bot_installation");
-        let tables = FIXTURE[3].1.replace("bot_installation, ", "").replace(
+        let roles = ROLES.replace("CREATE ROLE bot_installation NOLOGIN;\n", "");
+        let tables = APS.replace("bot_installation, ", "").replace(
             "GRANT UPDATE (instrument_id), DELETE ON procedures TO bot_installation;\n",
             "",
         );
-        fs::write(root.path().join(FIXTURE[3].0), tables).expect("grants without bot_installation");
+        let database = fixture(&format!("{roles}{CONNETTO}{tables}"));
         assert!(matches!(
-            update(root.path(), true),
+            policies(&database, &connetto_tables()),
             Err(ScopePolicyError::MissingRole("bot_installation"))
         ));
     }

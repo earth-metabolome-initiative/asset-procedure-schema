@@ -13,24 +13,24 @@
 --               +-- mass_spectrometers
 -- Commercial tables decision: Vendor models and lots provide purchase traceability.
 
--- Catalog of mass spectrometer model definitions.
 CREATE TABLE mass_spectrometer_models (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable model identifier inherited from physical_asset_models.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_asset_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE mass_spectrometer_models IS 'Catalog of mass spectrometer model definitions.';
+COMMENT ON COLUMN mass_spectrometer_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN mass_spectrometer_models.id IS 'Stable model identifier inherited from physical_asset_models.';
+COMMENT ON COLUMN mass_spectrometer_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN mass_spectrometer_models.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN mass_spectrometer_models.archived IS 'Archive state inherited from this resource.';
 INSERT INTO table_names (id) VALUES ('mass_spectrometer_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'mass_spectrometer_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
@@ -65,38 +65,38 @@ CREATE CONSTRAINT TRIGGER mass_spectrometer_models_row AFTER INSERT ON asset_mod
 CREATE CONSTRAINT TRIGGER mass_spectrometer_models_kept AFTER DELETE ON mass_spectrometer_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_mass_spectrometer_models_row();
 
--- Catalog of commercial mass spectrometer models sold by brands.
 CREATE TABLE commercial_mass_spectrometer_models (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable commercial model identifier shared with parent model tables.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES mass_spectrometer_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `mass_spectrometer_model_id`.
     mass_spectrometer_model_namespace_id UUID NOT NULL,
-    -- Base mass spectrometer model represented by this commercial model.
     mass_spectrometer_model_id UUID NOT NULL,
-    -- Namespace of `mass_spectrometer_model_organization_id`.
     mass_spectrometer_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `mass_spectrometer_model_id`.
     mass_spectrometer_model_organization_id UUID NOT NULL,
     FOREIGN KEY (mass_spectrometer_model_namespace_id, mass_spectrometer_model_id, mass_spectrometer_model_organization_namespace_id, mass_spectrometer_model_organization_id) REFERENCES mass_spectrometer_models (namespace_id, id, organization_namespace_id, organization_id) ON DELETE RESTRICT,
     FOREIGN KEY (namespace_id, id) REFERENCES commercial_products (namespace_id, id) ON DELETE CASCADE,
     FOREIGN KEY (namespace_id, id, mass_spectrometer_model_namespace_id, mass_spectrometer_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `mass_spectrometer_model_id`.
     mass_spectrometer_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (mass_spectrometer_model_namespace_id, mass_spectrometer_model_id, mass_spectrometer_model_archived, mass_spectrometer_model_organization_namespace_id, mass_spectrometer_model_organization_id) REFERENCES mass_spectrometer_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE commercial_mass_spectrometer_models IS 'Catalog of commercial mass spectrometer models sold by brands.';
+COMMENT ON COLUMN commercial_mass_spectrometer_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN commercial_mass_spectrometer_models.id IS 'Stable commercial model identifier shared with parent model tables.';
+COMMENT ON COLUMN commercial_mass_spectrometer_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN commercial_mass_spectrometer_models.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN commercial_mass_spectrometer_models.mass_spectrometer_model_namespace_id IS 'Namespace of `mass_spectrometer_model_id`.';
+COMMENT ON COLUMN commercial_mass_spectrometer_models.mass_spectrometer_model_id IS 'Base mass spectrometer model represented by this commercial model.';
+COMMENT ON COLUMN commercial_mass_spectrometer_models.mass_spectrometer_model_organization_namespace_id IS 'Namespace of `mass_spectrometer_model_organization_id`.';
+COMMENT ON COLUMN commercial_mass_spectrometer_models.mass_spectrometer_model_organization_id IS 'connetto organization owning the row named by `mass_spectrometer_model_id`.';
+COMMENT ON COLUMN commercial_mass_spectrometer_models.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN commercial_mass_spectrometer_models.mass_spectrometer_model_archived IS 'Archive state of the row named by `mass_spectrometer_model_id`.';
 CREATE INDEX ON commercial_mass_spectrometer_models (mass_spectrometer_model_namespace_id, mass_spectrometer_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_mass_spectrometer_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -132,38 +132,38 @@ CREATE CONSTRAINT TRIGGER commercial_mass_spectrometer_models_row AFTER INSERT O
 CREATE CONSTRAINT TRIGGER commercial_mass_spectrometer_models_kept AFTER DELETE ON commercial_mass_spectrometer_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_mass_spectrometer_models_row();
 
--- Catalog of lot-specific commercial mass spectrometer models.
 CREATE TABLE commercial_mass_spectrometer_lots (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable lot-model identifier shared with parent lot/model tables.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES commercial_product_lots (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
     FOREIGN KEY (namespace_id, id) REFERENCES mass_spectrometer_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `commercial_mass_spectrometer_model_id`.
     commercial_mass_spectrometer_model_namespace_id UUID NOT NULL,
-    -- Commercial model from which this lot-level model descends.
     commercial_mass_spectrometer_model_id UUID NOT NULL,
-    -- Namespace of `parent_model_organization_id`.
     parent_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `commercial_mass_spectrometer_model_id`.
     parent_model_organization_id UUID NOT NULL,
     FOREIGN KEY (commercial_mass_spectrometer_model_namespace_id, commercial_mass_spectrometer_model_id, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES commercial_mass_spectrometer_models (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, commercial_mass_spectrometer_model_namespace_id, commercial_mass_spectrometer_model_id, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id, parent_model_organization_namespace_id, parent_model_organization_id) ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `commercial_mass_spectrometer_model_id`.
     commercial_mass_spectrometer_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (commercial_mass_spectrometer_model_namespace_id, commercial_mass_spectrometer_model_id, commercial_mass_spectrometer_model_archived, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES commercial_mass_spectrometer_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE commercial_mass_spectrometer_lots IS 'Catalog of lot-specific commercial mass spectrometer models.';
+COMMENT ON COLUMN commercial_mass_spectrometer_lots.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN commercial_mass_spectrometer_lots.id IS 'Stable lot-model identifier shared with parent lot/model tables.';
+COMMENT ON COLUMN commercial_mass_spectrometer_lots.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN commercial_mass_spectrometer_lots.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN commercial_mass_spectrometer_lots.commercial_mass_spectrometer_model_namespace_id IS 'Namespace of `commercial_mass_spectrometer_model_id`.';
+COMMENT ON COLUMN commercial_mass_spectrometer_lots.commercial_mass_spectrometer_model_id IS 'Commercial model from which this lot-level model descends.';
+COMMENT ON COLUMN commercial_mass_spectrometer_lots.parent_model_organization_namespace_id IS 'Namespace of `parent_model_organization_id`.';
+COMMENT ON COLUMN commercial_mass_spectrometer_lots.parent_model_organization_id IS 'connetto organization owning the row named by `commercial_mass_spectrometer_model_id`.';
+COMMENT ON COLUMN commercial_mass_spectrometer_lots.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN commercial_mass_spectrometer_lots.commercial_mass_spectrometer_model_archived IS 'Archive state of the row named by `commercial_mass_spectrometer_model_id`.';
 CREATE INDEX ON commercial_mass_spectrometer_lots (commercial_mass_spectrometer_model_namespace_id, commercial_mass_spectrometer_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_mass_spectrometer_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -201,11 +201,8 @@ CREATE CONSTRAINT TRIGGER commercial_mass_spectrometer_lots_row AFTER INSERT ON 
 CREATE CONSTRAINT TRIGGER commercial_mass_spectrometer_lots_kept AFTER DELETE ON commercial_mass_spectrometer_lots
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_mass_spectrometer_lots_row();
 
--- Physical mass spectrometers tracked in APS inventory and procedures.
 CREATE TABLE mass_spectrometers (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable asset identifier inherited from physical_assets.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_assets (namespace_id, id) ON DELETE CASCADE,
@@ -213,23 +210,26 @@ CREATE TABLE mass_spectrometers (
     organization_id UUID NOT NULL,
     commercial_mass_spectrometer_lot_namespace_id UUID NOT NULL,
     commercial_mass_spectrometer_lot_id UUID NOT NULL,
-    -- Namespace of `commercial_mass_spectrometer_lot_organization_id`.
     commercial_mass_spectrometer_lot_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `commercial_mass_spectrometer_lot_id`.
     commercial_mass_spectrometer_lot_organization_id UUID NOT NULL,
     FOREIGN KEY (commercial_mass_spectrometer_lot_namespace_id, commercial_mass_spectrometer_lot_id, commercial_mass_spectrometer_lot_organization_namespace_id, commercial_mass_spectrometer_lot_organization_id) REFERENCES commercial_mass_spectrometer_lots (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, commercial_mass_spectrometer_lot_namespace_id, commercial_mass_spectrometer_lot_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `commercial_mass_spectrometer_lot_id`.
     commercial_mass_spectrometer_lot_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (commercial_mass_spectrometer_lot_namespace_id, commercial_mass_spectrometer_lot_id, commercial_mass_spectrometer_lot_archived, commercial_mass_spectrometer_lot_organization_namespace_id, commercial_mass_spectrometer_lot_organization_id) REFERENCES commercial_mass_spectrometer_lots (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE mass_spectrometers IS 'Physical mass spectrometers tracked in APS inventory and procedures.';
+COMMENT ON COLUMN mass_spectrometers.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN mass_spectrometers.id IS 'Stable asset identifier inherited from physical_assets.';
 COMMENT ON COLUMN mass_spectrometers.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN mass_spectrometers.organization_id IS 'Organization containing this resource.';
 COMMENT ON COLUMN mass_spectrometers.commercial_mass_spectrometer_lot_namespace_id IS 'Namespace of `commercial_mass_spectrometer_lot_id`.';
 COMMENT ON COLUMN mass_spectrometers.commercial_mass_spectrometer_lot_id IS 'Commercial lot model instantiated by this physical instrument.';
+COMMENT ON COLUMN mass_spectrometers.commercial_mass_spectrometer_lot_organization_namespace_id IS 'Namespace of `commercial_mass_spectrometer_lot_organization_id`.';
+COMMENT ON COLUMN mass_spectrometers.commercial_mass_spectrometer_lot_organization_id IS 'connetto organization owning the row named by `commercial_mass_spectrometer_lot_id`.';
+COMMENT ON COLUMN mass_spectrometers.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN mass_spectrometers.commercial_mass_spectrometer_lot_archived IS 'Archive state of the row named by `commercial_mass_spectrometer_lot_id`.';
 CREATE INDEX ON mass_spectrometers (commercial_mass_spectrometer_lot_namespace_id, commercial_mass_spectrometer_lot_id);
 INSERT INTO table_names (id) VALUES ('mass_spectrometers');
 UPDATE table_names SET instance_table_name_id = 'mass_spectrometers'

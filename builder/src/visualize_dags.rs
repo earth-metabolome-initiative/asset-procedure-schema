@@ -1,20 +1,18 @@
 //! Submodule for visualizing the DAG structures present in the database.
 
 use mermaid_builder::prelude::*;
+use pg_diesel::{PgDieselDatabase, model_metadata::PgTable};
 use sql_traits::prelude::*;
 
 /// Visualizes the DAG structures present in the given database.
-pub fn visualize_dags(db: &ParserDB) -> Result<(), Box<dyn std::error::Error>> {
+pub fn visualize_dags(db: &PgDieselDatabase) -> Result<(), Box<dyn std::error::Error>> {
     for root in db.root_tables()? {
         visualize_dag(root, db)?;
     }
     Ok(())
 }
 
-fn visualize_dag(
-    root: &<ParserDB as DatabaseLike>::Table,
-    db: &ParserDB,
-) -> Result<(), Box<dyn std::error::Error>> {
+fn visualize_dag(root: &PgTable, db: &PgDieselDatabase) -> Result<(), Box<dyn std::error::Error>> {
     let mut builder: FlowchartBuilder = FlowchartBuilder::default().configuration(
         FlowchartConfigurationBuilder::default()
             .renderer(Renderer::EclipseLayoutKernel)

@@ -1,0 +1,15 @@
+[package]
+name = "aps-test-image"
+version = "0.1.0"
+edition.workspace = true
+
+[dependencies]
+connetto-schema-lint = { git = "https://github.com/connetto-rs/connetto-schema", rev = "9c76d52329e131a821877e07c240f80f033c8406" }
+pg_diesel = { git = "https://github.com/connetto-rs/pg_diesel", branch = "main", default-features = false, features = [
+  "postgres-18",
+  "test-support",
+] }
+thiserror = "2.0"
+
+[lints]
+workspace = true

@@ -8,47 +8,28 @@
 -- `frozen_with` | `instrument` | The freezer cools the container.
 -- `frozen_container` | `input` | The container remains after freezing.
 
--- Typed slots and parameters for freezing.
 CREATE TABLE freezing_procedure_templates (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identity shared with the parent template.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `frozen_with_slot_id`.
     frozen_with_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `frozen_with` assets.
     frozen_with_slot_id UUID NOT NULL,
-    -- Namespace of `frozen_with_model_id`.
     frozen_with_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `frozen_with` slot.
     frozen_with_model_id UUID NOT NULL,
-    -- Namespace of `frozen_with_model_organization_id`.
     frozen_with_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `frozen_with_model_id`.
     frozen_with_model_organization_id UUID NOT NULL,
     FOREIGN KEY (frozen_with_model_namespace_id, frozen_with_model_id, frozen_with_model_organization_namespace_id, frozen_with_model_organization_id) REFERENCES freezer_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `frozen_with` slot.
     frozen_with_slot_role_id TEXT GENERATED ALWAYS AS ('instrument') STORED NOT NULL,
-    -- Namespace of `frozen_container_slot_id`.
     frozen_container_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `frozen_container` assets.
     frozen_container_slot_id UUID NOT NULL,
-    -- Namespace of `frozen_container_model_id`.
     frozen_container_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `frozen_container` slot.
     frozen_container_model_id UUID NOT NULL,
-    -- Namespace of `frozen_container_model_organization_id`.
     frozen_container_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `frozen_container_model_id`.
     frozen_container_model_organization_id UUID NOT NULL,
     FOREIGN KEY (frozen_container_model_namespace_id, frozen_container_model_id, frozen_container_model_organization_namespace_id, frozen_container_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `frozen_container` slot.
     frozen_container_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
     temperature_k DOUBLE PRECISION NOT NULL DEFAULT 203.15 CHECK (temperature_k > 0.0 AND temperature_k < 'Infinity'::double precision),
     temperature_tolerance_percentage DOUBLE PRECISION NOT NULL DEFAULT 5.0 CHECK ( temperature_tolerance_percentage > 0.0 AND temperature_tolerance_percentage <= 100.0 ),
@@ -58,11 +39,8 @@ CREATE TABLE freezing_procedure_templates (
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (frozen_container_slot_namespace_id, frozen_container_slot_id, namespace_id, id, frozen_container_model_namespace_id, frozen_container_model_id, frozen_container_slot_role_id, organization_namespace_id, organization_id)
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `frozen_with_model_id`.
     frozen_with_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `frozen_container_model_id`.
     frozen_container_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
@@ -70,10 +48,32 @@ CREATE TABLE freezing_procedure_templates (
     FOREIGN KEY (frozen_container_model_namespace_id, frozen_container_model_id, frozen_container_model_archived, frozen_container_model_organization_namespace_id, frozen_container_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE freezing_procedure_templates IS 'Typed slots and parameters for freezing.';
+COMMENT ON COLUMN freezing_procedure_templates.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN freezing_procedure_templates.id IS 'Identity shared with the parent template.';
+COMMENT ON COLUMN freezing_procedure_templates.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN freezing_procedure_templates.organization_id IS 'Organization containing the parent resource.';
+COMMENT ON COLUMN freezing_procedure_templates.frozen_with_slot_namespace_id IS 'Namespace of `frozen_with_slot_id`.';
+COMMENT ON COLUMN freezing_procedure_templates.frozen_with_slot_id IS 'Slot declaring the `frozen_with` assets.';
+COMMENT ON COLUMN freezing_procedure_templates.frozen_with_model_namespace_id IS 'Namespace of `frozen_with_model_id`.';
+COMMENT ON COLUMN freezing_procedure_templates.frozen_with_model_id IS 'Admissible model for the `frozen_with` slot.';
+COMMENT ON COLUMN freezing_procedure_templates.frozen_with_model_organization_namespace_id IS 'Namespace of `frozen_with_model_organization_id`.';
+COMMENT ON COLUMN freezing_procedure_templates.frozen_with_model_organization_id IS 'connetto organization owning the row named by `frozen_with_model_id`.';
+COMMENT ON COLUMN freezing_procedure_templates.frozen_with_slot_role_id IS 'Required role of the `frozen_with` slot.';
+COMMENT ON COLUMN freezing_procedure_templates.frozen_container_slot_namespace_id IS 'Namespace of `frozen_container_slot_id`.';
+COMMENT ON COLUMN freezing_procedure_templates.frozen_container_slot_id IS 'Slot declaring the `frozen_container` assets.';
+COMMENT ON COLUMN freezing_procedure_templates.frozen_container_model_namespace_id IS 'Namespace of `frozen_container_model_id`.';
+COMMENT ON COLUMN freezing_procedure_templates.frozen_container_model_id IS 'Admissible model for the `frozen_container` slot.';
+COMMENT ON COLUMN freezing_procedure_templates.frozen_container_model_organization_namespace_id IS 'Namespace of `frozen_container_model_organization_id`.';
+COMMENT ON COLUMN freezing_procedure_templates.frozen_container_model_organization_id IS 'connetto organization owning the row named by `frozen_container_model_id`.';
+COMMENT ON COLUMN freezing_procedure_templates.frozen_container_slot_role_id IS 'Required role of the `frozen_container` slot.';
 COMMENT ON COLUMN freezing_procedure_templates.temperature_k IS 'Target temperature in kelvin.';
 COMMENT ON COLUMN freezing_procedure_templates.temperature_tolerance_percentage IS 'Allowed temperature deviation as a percentage of the target.';
 COMMENT ON COLUMN freezing_procedure_templates.duration_s IS 'Treatment duration in seconds.';
 COMMENT ON COLUMN freezing_procedure_templates.duration_tolerance_percentage IS 'Allowed duration deviation as a percentage of the target.';
+COMMENT ON COLUMN freezing_procedure_templates.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN freezing_procedure_templates.frozen_with_model_archived IS 'Archive state of the row named by `frozen_with_model_id`.';
+COMMENT ON COLUMN freezing_procedure_templates.frozen_container_model_archived IS 'Archive state of the row named by `frozen_container_model_id`.';
 CREATE INDEX ON freezing_procedure_templates (frozen_container_model_namespace_id, frozen_container_model_id);
 CREATE INDEX ON freezing_procedure_templates (frozen_with_model_namespace_id, frozen_with_model_id);
 INSERT INTO table_names (id) VALUES ('freezing_procedure_templates');
@@ -156,42 +156,42 @@ CREATE POLICY freezing_procedure_templates_blocked_update ON freezing_procedure_
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
--- Recorded execution of a freezing template.
 CREATE TABLE freezing_procedures (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identity shared with the parent procedure.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES procedures (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `freezing_procedure_template_id`.
     freezing_procedure_template_namespace_id UUID NOT NULL,
-    -- Typed template executed by this procedure.
     freezing_procedure_template_id UUID NOT NULL,
-    -- Namespace of `freezing_procedure_template_organization_id`.
     freezing_procedure_template_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `freezing_procedure_template_id`.
     freezing_procedure_template_organization_id UUID NOT NULL,
     FOREIGN KEY (freezing_procedure_template_namespace_id, freezing_procedure_template_id, freezing_procedure_template_organization_namespace_id, freezing_procedure_template_organization_id) REFERENCES freezing_procedure_templates (namespace_id, id, organization_namespace_id, organization_id),
-    -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
     temperature_k DOUBLE PRECISION CHECK (temperature_k > 0.0 AND temperature_k < 'Infinity'::double precision),
     CHECK (status_id <> 'completed' OR temperature_k IS NOT NULL),
     FOREIGN KEY (namespace_id, id, freezing_procedure_template_namespace_id, freezing_procedure_template_id, status_id, organization_namespace_id, organization_id)
         REFERENCES procedures (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) ON DELETE CASCADE
         DEFERRABLE INITIALLY DEFERRED,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `freezing_procedure_template_id`.
     freezing_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (freezing_procedure_template_namespace_id, freezing_procedure_template_id, freezing_procedure_template_archived, freezing_procedure_template_organization_namespace_id, freezing_procedure_template_organization_id) REFERENCES freezing_procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE freezing_procedures IS 'Recorded execution of a freezing template.';
+COMMENT ON COLUMN freezing_procedures.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN freezing_procedures.id IS 'Identity shared with the parent procedure.';
+COMMENT ON COLUMN freezing_procedures.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN freezing_procedures.organization_id IS 'Organization containing the parent resource.';
+COMMENT ON COLUMN freezing_procedures.freezing_procedure_template_namespace_id IS 'Namespace of `freezing_procedure_template_id`.';
+COMMENT ON COLUMN freezing_procedures.freezing_procedure_template_id IS 'Typed template executed by this procedure.';
+COMMENT ON COLUMN freezing_procedures.freezing_procedure_template_organization_namespace_id IS 'Namespace of `freezing_procedure_template_organization_id`.';
+COMMENT ON COLUMN freezing_procedures.freezing_procedure_template_organization_id IS 'connetto organization owning the row named by `freezing_procedure_template_id`.';
+COMMENT ON COLUMN freezing_procedures.status_id IS 'Execution status copied from the parent procedure.';
 COMMENT ON COLUMN freezing_procedures.temperature_k IS 'Measured temperature k.';
+COMMENT ON COLUMN freezing_procedures.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN freezing_procedures.freezing_procedure_template_archived IS 'Archive state of the row named by `freezing_procedure_template_id`.';
 CREATE INDEX ON freezing_procedures (freezing_procedure_template_namespace_id, freezing_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('freezing_procedures');
 UPDATE table_names SET instance_table_name_id = 'freezing_procedures'

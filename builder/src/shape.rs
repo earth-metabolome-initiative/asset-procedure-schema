@@ -1,6 +1,10 @@
 //! Shapes of the typed APS tables, which the procedure runner renders
 //! generically and the builder emits as `procedure_like` constants.
 
+use pg_diesel::{
+    PgDieselDatabase,
+    model_metadata::{PgColumn, PgTable},
+};
 use proc_macro2::TokenStream;
 use quote::{ToTokens, format_ident, quote};
 use sql_procedure_rules::table_rules::{PROCEDURE_TEMPLATES_TABLE_NAME, PROCEDURES_TABLE_NAME};
@@ -8,15 +12,15 @@ use sql_traits::{
     errors::LookupError,
     prelude::{
         CheckConstraintLike, ColumnLike, DataTypeLike, DatabaseLike, ForeignKeyLike,
-        IdentifierCase, ParserDB, TableLike, TargetName, TypeModifier,
+        IdentifierCase, TableLike, TargetName, TypeModifier,
     },
 };
-use sqlparser::ast::{BinaryOperator, CreateTable, Expr, Value};
+use sqlparser::ast::{BinaryOperator, Expr, Value};
 use sqlparser_expr_eval::predicate::{literal, unwrapped};
 use synql::prelude::EnumVariant;
 
 /// A column of the parsed schema.
-type Column = <ParserDB as DatabaseLike>::Column;
+type Column = PgColumn;
 
 /// Root of the asset tables.
 const ASSETS_TABLE_NAME: &str = "assets";
@@ -33,23 +37,24 @@ impl SqlType {
     /// # Panics
     ///
     /// Panics if the type has no variant.
-    fn of(column: &Column, database: &ParserDB) -> Self {
+    fn of(column: &Column, database: &PgDieselDatabase) -> Self {
         let data_type = column.data_type(database);
         let name = data_type.normalized_name(database);
         Self::named(&name, data_type.typmod(database))
             .unwrap_or_else(|| panic!("`{}` has the unshaped type `{name}`", column.column_name()))
     }
 
-    /// The variant of the type normalized as `name` under `typmod`, if any. A
-    /// catalog names `geography(Point,4326)` bare and keeps the point shape
-    /// and SRID in `typmod`, and a parsed schema keeps them in the name.
+    /// The variant of the type normalized as `name` under `typmod`, if any.
+    /// The catalog names `geography(Point,4326)` bare and keeps the point
+    /// shape and SRID in `typmod`.
     fn named(name: &str, typmod: Option<TypeModifier>) -> Option<Self> {
         match (name, typmod) {
             ("DOUBLE PRECISION", _) => Some(Self::DoublePrecision),
             ("SMALLINT", _) => Some(Self::SmallInt),
             ("UUID", _) => Some(Self::Uuid),
-            ("GEOGRAPHY", Some(TypeModifier::Modified(GEOGRAPHY_POINT_4326)))
-            | ("GEOGRAPHY(POINT, 4326)", _) => Some(Self::GeographyPoint),
+            ("GEOGRAPHY", Some(TypeModifier::Modified(GEOGRAPHY_POINT_4326))) => {
+                Some(Self::GeographyPoint)
+            }
             _ => None,
         }
     }
@@ -102,7 +107,11 @@ impl ColumnShape {
     /// # Panics
     ///
     /// Panics if the column has an unshaped type.
-    fn of(column: &Column, required: bool, database: &ParserDB) -> Result<Self, LookupError> {
+    fn of(
+        column: &Column,
+        required: bool,
+        database: &PgDieselDatabase,
+    ) -> Result<Self, LookupError> {
         let name = column.column_name();
         Ok(Self {
             name: name.to_owned(),
@@ -230,8 +239,8 @@ impl ToTokens for AssetModelShape {
 ///
 /// Returns an error if a table or column cannot be looked up in `database`.
 pub fn shape_const(
-    table: &CreateTable,
-    database: &ParserDB,
+    table: &PgTable,
+    database: &PgDieselDatabase,
 ) -> Result<Option<TokenStream>, LookupError> {
     let (shape_type, shape) = if let Some(shape) = procedure_shape(table, database)? {
         (format_ident!("ProcedureShape"), shape.into_token_stream())
@@ -251,7 +260,7 @@ pub fn shape_const(
 }
 
 /// The name of the shape const of `table`.
-fn shape_const_ident(table: &CreateTable) -> proc_macro2::Ident {
+fn shape_const_ident(table: &PgTable) -> proc_macro2::Ident {
     format_ident!("{}_SHAPE", table.table_name().to_uppercase())
 }
 
@@ -262,8 +271,8 @@ fn shape_const_ident(table: &CreateTable) -> proc_macro2::Ident {
 ///
 /// Returns an error if a table or column cannot be looked up in `database`.
 pub fn shape_lookups(
-    tables: &[(&CreateTable, TokenStream)],
-    database: &ParserDB,
+    tables: &[(&PgTable, TokenStream)],
+    database: &PgDieselDatabase,
 ) -> Result<TokenStream, LookupError> {
     let mut procedures = Vec::new();
     let mut templates = Vec::new();
@@ -324,9 +333,9 @@ pub fn shape_lookups(
 ///
 /// Panics if the schema has no table of that name.
 pub(crate) fn named<'db>(
-    database: &'db ParserDB,
+    database: &'db PgDieselDatabase,
     name: &str,
-) -> Result<&'db CreateTable, LookupError> {
+) -> Result<&'db PgTable, LookupError> {
     Ok(database
         .table_by_target(TargetName::new(name, false), IdentifierCase::AsWritten)?
         .unwrap_or_else(|| panic!("the schema declares no `{name}`")))
@@ -334,9 +343,9 @@ pub(crate) fn named<'db>(
 
 /// Whether `table` extends the table named `root` without being it.
 fn is_subtype_of(
-    table: &CreateTable,
+    table: &PgTable,
     root: &str,
-    database: &ParserDB,
+    database: &PgDieselDatabase,
 ) -> Result<bool, LookupError> {
     let root = named(database, root)?;
     Ok(table != root && table.is_descendant_of(database, root)?)
@@ -345,10 +354,15 @@ fn is_subtype_of(
 /// The columns of `table` its user fills, which take part in no key and are
 /// not generated. A column is required when it is `NOT NULL` or when the
 /// `completed` status requires it.
-fn user_columns(table: &CreateTable, database: &ParserDB) -> Result<Vec<ColumnShape>, LookupError> {
+fn user_columns(
+    table: &PgTable,
+    database: &PgDieselDatabase,
+) -> Result<Vec<ColumnShape>, LookupError> {
     let completion_columns = table
         .check_constraints(database)?
-        .filter_map(|check| completion_requirement(check.expression(database)))
+        .filter_map(|check| {
+            completion_requirement(CheckConstraintLike::expression(check, database))
+        })
         .collect::<Vec<_>>();
     let mut shapes = Vec::new();
     for column in table.columns(database)? {
@@ -520,8 +534,8 @@ pub struct AssetModelShape {
 ///
 /// Returns an error if a table or column cannot be looked up in `database`.
 pub fn procedure_shape(
-    table: &CreateTable,
-    database: &ParserDB,
+    table: &PgTable,
+    database: &PgDieselDatabase,
 ) -> Result<Option<ProcedureShape>, LookupError> {
     if !is_subtype_of(table, PROCEDURES_TABLE_NAME, database)? {
         return Ok(None);
@@ -551,8 +565,8 @@ pub fn procedure_shape(
 ///
 /// Returns an error if a table or column cannot be looked up in `database`.
 pub fn template_shape(
-    table: &CreateTable,
-    database: &ParserDB,
+    table: &PgTable,
+    database: &PgDieselDatabase,
 ) -> Result<Option<TemplateShape>, LookupError> {
     if !is_subtype_of(table, PROCEDURE_TEMPLATES_TABLE_NAME, database)? {
         return Ok(None);
@@ -676,8 +690,8 @@ fn slot_name(column: &Column) -> &str {
 /// Panics if no candidate asset table extends every other candidate, which a
 /// schema whose asset tables follow its model tables never produces.
 pub fn asset_model_shape(
-    table: &CreateTable,
-    database: &ParserDB,
+    table: &PgTable,
+    database: &PgDieselDatabase,
 ) -> Result<Option<AssetModelShape>, LookupError> {
     if !is_subtype_of(table, ASSET_MODELS_TABLE_NAME, database)? {
         return Ok(None);
@@ -734,9 +748,9 @@ pub fn asset_model_shape(
 /// namespace, and that a key to the `id` of `model_table` or a table it
 /// extends covers.
 fn model_column_naming(
-    asset_table: &CreateTable,
-    model_table: &CreateTable,
-    database: &ParserDB,
+    asset_table: &PgTable,
+    model_table: &PgTable,
+    database: &PgDieselDatabase,
 ) -> Result<Option<String>, LookupError> {
     for asset_key in asset_table.foreign_keys(database)? {
         if asset_key.referenced_table(database)?.table_name() != ASSETS_TABLE_NAME {
@@ -788,9 +802,10 @@ mod tests {
     use super::*;
     use crate::gate::Schema;
 
-    static SCHEMA: LazyLock<Schema> = LazyLock::new(|| Schema::load(Path::new("..")));
+    static SCHEMA: LazyLock<Schema> =
+        LazyLock::new(|| Schema::load(Path::new(".."), false).expect("the schema loads"));
 
-    fn table(name: &str) -> &'static CreateTable {
+    fn table(name: &str) -> &'static PgTable {
         SCHEMA
             .database
             .table_by_target(TargetName::new(name, false), IdentifierCase::AsWritten)
@@ -1122,11 +1137,7 @@ mod tests {
 
     #[test]
     fn a_column_without_a_comment_has_no_label() {
-        let database = ParserDB::parse(
-            &sqlparser::dialect::PostgreSqlDialect {},
-            "CREATE TABLE weighings (mass_kg DOUBLE PRECISION);",
-        )
-        .unwrap();
+        let database = crate::gate::fixture("CREATE TABLE weighings (mass_kg DOUBLE PRECISION);");
         let table = database
             .table_by_target(TargetName::new("weighings", false), IdentifierCase::AsWritten)
             .unwrap()
@@ -1144,11 +1155,11 @@ mod tests {
         );
     }
 
-    fn parsed(sql: &str) -> ParserDB {
-        ParserDB::parse(&sqlparser::dialect::PostgreSqlDialect {}, sql).unwrap()
+    fn parsed(sql: &str) -> PgDieselDatabase {
+        crate::gate::fixture(sql)
     }
 
-    fn parsed_table<'db>(database: &'db ParserDB, name: &str) -> &'db CreateTable {
+    fn parsed_table<'db>(database: &'db PgDieselDatabase, name: &str) -> &'db PgTable {
         database
             .table_by_target(TargetName::new(name, false), IdentifierCase::AsWritten)
             .unwrap()

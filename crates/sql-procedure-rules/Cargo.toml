@@ -11,3 +11,9 @@ sqlparser-expr-eval = { git = "https://github.com/connetto-rs/sqlparser-expr-eva
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+aps-test-image = { path = "../aps-test-image" }
+pg_diesel = { git = "https://github.com/connetto-rs/pg_diesel", branch = "main", default-features = false, features = [
+  "postgres-18",
+] }

@@ -57,7 +57,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libfontconfig1-dev
+          sudo apt-get install -y libfontconfig1-dev libpq-dev
       - name: Run clippy
         run: cargo clippy --all-targets -- -D warnings
 
@@ -71,7 +71,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libfontconfig1-dev
+          sudo apt-get install -y libfontconfig1-dev libpq-dev
       - name: Check documentation
         run: cargo doc --no-deps --document-private-items
         env:
@@ -95,7 +95,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libfontconfig1-dev
+          sudo apt-get install -y libfontconfig1-dev libpq-dev
       # The instrumented release build peaks near 20 GiB, 13 GiB of it in
       # pg2sqlite's rustc, past the runner's 16 GiB of memory.
       - name: Enlarge swap
@@ -107,6 +107,8 @@ jobs:
           sudo mkswap /mnt/swapfile
           sudo swapon /mnt/swapfile
           free -h
+      - name: Test image
+        uses: ./.github/actions/test-image
       - name: Generate coverage
         run: |
           mkdir -p target/coverage

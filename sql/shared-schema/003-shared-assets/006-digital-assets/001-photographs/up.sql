@@ -7,27 +7,27 @@
 --               +-- photographs
 -- Commercial tables decision: No vendor model or lot specialization is required.
 
--- Digital models describing image files.
 CREATE TABLE photograph_models (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Model inherited from the digital model catalog.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES digital_asset_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Image media type pinned to the digital model.
     mime_type TEXT NOT NULL CHECK (mime_type LIKE 'image/%'),
     FOREIGN KEY (namespace_id, id, mime_type, organization_namespace_id, organization_id) REFERENCES digital_asset_models (namespace_id, id, mime_type, organization_namespace_id, organization_id) ON UPDATE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE photograph_models IS 'Digital models describing image files.';
+COMMENT ON COLUMN photograph_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN photograph_models.id IS 'Model inherited from the digital model catalog.';
+COMMENT ON COLUMN photograph_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN photograph_models.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN photograph_models.mime_type IS 'Image media type pinned to the digital model.';
+COMMENT ON COLUMN photograph_models.archived IS 'Archive state inherited from this resource.';
 INSERT INTO table_names (id) VALUES ('photograph_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'photograph_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('digital_asset_models')
@@ -62,11 +62,8 @@ CREATE CONSTRAINT TRIGGER photograph_models_row AFTER INSERT ON asset_models
 CREATE CONSTRAINT TRIGGER photograph_models_kept AFTER DELETE ON photograph_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_photograph_models_row();
 
--- Digital assets containing photographs.
 CREATE TABLE photographs (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable asset identifier inherited from `digital_assets`.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES digital_assets (namespace_id, id) ON DELETE CASCADE,
@@ -74,23 +71,26 @@ CREATE TABLE photographs (
     organization_id UUID NOT NULL,
     photograph_model_namespace_id UUID NOT NULL,
     photograph_model_id UUID NOT NULL,
-    -- Namespace of `photograph_model_organization_id`.
     photograph_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `photograph_model_id`.
     photograph_model_organization_id UUID NOT NULL,
     FOREIGN KEY (photograph_model_namespace_id, photograph_model_id, photograph_model_organization_namespace_id, photograph_model_organization_id) REFERENCES photograph_models (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, photograph_model_namespace_id, photograph_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `photograph_model_id`.
     photograph_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (photograph_model_namespace_id, photograph_model_id, photograph_model_archived, photograph_model_organization_namespace_id, photograph_model_organization_id) REFERENCES photograph_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE photographs IS 'Digital assets containing photographs.';
+COMMENT ON COLUMN photographs.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN photographs.id IS 'Stable asset identifier inherited from `digital_assets`.';
 COMMENT ON COLUMN photographs.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN photographs.organization_id IS 'Organization containing this resource.';
 COMMENT ON COLUMN photographs.photograph_model_namespace_id IS 'Namespace of `photograph_model_id`.';
 COMMENT ON COLUMN photographs.photograph_model_id IS 'Image model instantiated by this photograph.';
+COMMENT ON COLUMN photographs.photograph_model_organization_namespace_id IS 'Namespace of `photograph_model_organization_id`.';
+COMMENT ON COLUMN photographs.photograph_model_organization_id IS 'connetto organization owning the row named by `photograph_model_id`.';
+COMMENT ON COLUMN photographs.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN photographs.photograph_model_archived IS 'Archive state of the row named by `photograph_model_id`.';
 CREATE INDEX ON photographs (photograph_model_namespace_id, photograph_model_id);
 INSERT INTO table_names (id) VALUES ('photographs');
 UPDATE table_names SET instance_table_name_id = 'photographs'

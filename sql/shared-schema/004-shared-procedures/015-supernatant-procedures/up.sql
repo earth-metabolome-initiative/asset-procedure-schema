@@ -11,92 +11,52 @@
 -- `transferred_with` | `instrument` | The device transfers the supernatant.
 -- `source_sample` | `input` | The sample supplies the transferred material.
 
--- Typed slots and parameters for supernatant.
 CREATE TABLE supernatant_procedure_templates (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identity shared with the parent template.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `source_sample_slot_id`.
     source_sample_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the source sample.
     source_sample_slot_id UUID NOT NULL,
-    -- Namespace of `source_sample_model_id`.
     source_sample_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the source sample.
     source_sample_model_id UUID NOT NULL,
-    -- Namespace of `source_sample_model_organization_id`.
     source_sample_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `source_sample_model_id`.
     source_sample_model_organization_id UUID NOT NULL,
     FOREIGN KEY (source_sample_model_namespace_id, source_sample_model_id, source_sample_model_organization_namespace_id, source_sample_model_organization_id) REFERENCES sample_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the source sample.
     source_sample_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
-    -- Namespace of `stratified_source_slot_id`.
     stratified_source_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `stratified_source` assets.
     stratified_source_slot_id UUID NOT NULL,
-    -- Namespace of `stratified_source_model_id`.
     stratified_source_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `stratified_source` slot.
     stratified_source_model_id UUID NOT NULL,
-    -- Namespace of `stratified_source_model_organization_id`.
     stratified_source_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `stratified_source_model_id`.
     stratified_source_model_organization_id UUID NOT NULL,
     FOREIGN KEY (stratified_source_model_namespace_id, stratified_source_model_id, stratified_source_model_organization_namespace_id, stratified_source_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `stratified_source` slot.
     stratified_source_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
-    -- Namespace of `supernatant_destination_slot_id`.
     supernatant_destination_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `supernatant_destination` assets.
     supernatant_destination_slot_id UUID NOT NULL,
-    -- Namespace of `supernatant_destination_model_id`.
     supernatant_destination_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `supernatant_destination` slot.
     supernatant_destination_model_id UUID NOT NULL,
-    -- Namespace of `supernatant_destination_model_organization_id`.
     supernatant_destination_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `supernatant_destination_model_id`.
     supernatant_destination_model_organization_id UUID NOT NULL,
     FOREIGN KEY (supernatant_destination_model_namespace_id, supernatant_destination_model_id, supernatant_destination_model_organization_namespace_id, supernatant_destination_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `supernatant_destination` slot.
     supernatant_destination_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
-    -- Namespace of `supernatant_slot_id`.
     supernatant_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the produced `supernatant` sample.
     supernatant_slot_id UUID NOT NULL,
-    -- Namespace of `supernatant_model_id`.
     supernatant_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `supernatant` sample.
     supernatant_model_id UUID NOT NULL,
-    -- Namespace of `supernatant_model_organization_id`.
     supernatant_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `supernatant_model_id`.
     supernatant_model_organization_id UUID NOT NULL,
     FOREIGN KEY (supernatant_model_namespace_id, supernatant_model_id, supernatant_model_organization_namespace_id, supernatant_model_organization_id) REFERENCES sample_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `supernatant` slot.
     supernatant_slot_role_id TEXT GENERATED ALWAYS AS ('produced') STORED NOT NULL,
-    -- Namespace of `transferred_with_slot_id`.
     transferred_with_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `transferred_with` assets.
     transferred_with_slot_id UUID NOT NULL,
-    -- Namespace of `transferred_with_model_id`.
     transferred_with_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `transferred_with` slot.
     transferred_with_model_id UUID NOT NULL,
-    -- Namespace of `transferred_with_model_organization_id`.
     transferred_with_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `transferred_with_model_id`.
     transferred_with_model_organization_id UUID NOT NULL,
     FOREIGN KEY (transferred_with_model_namespace_id, transferred_with_model_id, transferred_with_model_organization_namespace_id, transferred_with_model_organization_id) REFERENCES volume_measuring_device_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `transferred_with` slot.
     transferred_with_slot_role_id TEXT GENERATED ALWAYS AS ('instrument') STORED NOT NULL,
     volume_l DOUBLE PRECISION NOT NULL CHECK (volume_l > 0.0 AND volume_l < 'Infinity'::double precision),
     volume_l_tolerance_percentage DOUBLE PRECISION NOT NULL DEFAULT 5.0
@@ -114,17 +74,11 @@ CREATE TABLE supernatant_procedure_templates (
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (supernatant_slot_namespace_id, supernatant_slot_id, namespace_id, id, supernatant_destination_slot_namespace_id, supernatant_destination_slot_id, organization_namespace_id, organization_id)
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, placed_into_slot_namespace_id, placed_into_slot_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `stratified_source_model_id`.
     stratified_source_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `supernatant_destination_model_id`.
     supernatant_destination_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `supernatant_model_id`.
     supernatant_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `transferred_with_model_id`.
     transferred_with_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `source_sample_model_id`.
     source_sample_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
@@ -135,8 +89,54 @@ CREATE TABLE supernatant_procedure_templates (
     FOREIGN KEY (source_sample_model_namespace_id, source_sample_model_id, source_sample_model_archived, source_sample_model_organization_namespace_id, source_sample_model_organization_id) REFERENCES sample_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE supernatant_procedure_templates IS 'Typed slots and parameters for supernatant.';
+COMMENT ON COLUMN supernatant_procedure_templates.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN supernatant_procedure_templates.id IS 'Identity shared with the parent template.';
+COMMENT ON COLUMN supernatant_procedure_templates.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN supernatant_procedure_templates.organization_id IS 'Organization containing the parent resource.';
+COMMENT ON COLUMN supernatant_procedure_templates.source_sample_slot_namespace_id IS 'Namespace of `source_sample_slot_id`.';
+COMMENT ON COLUMN supernatant_procedure_templates.source_sample_slot_id IS 'Slot declaring the source sample.';
+COMMENT ON COLUMN supernatant_procedure_templates.source_sample_model_namespace_id IS 'Namespace of `source_sample_model_id`.';
+COMMENT ON COLUMN supernatant_procedure_templates.source_sample_model_id IS 'Admissible model for the source sample.';
+COMMENT ON COLUMN supernatant_procedure_templates.source_sample_model_organization_namespace_id IS 'Namespace of `source_sample_model_organization_id`.';
+COMMENT ON COLUMN supernatant_procedure_templates.source_sample_model_organization_id IS 'connetto organization owning the row named by `source_sample_model_id`.';
+COMMENT ON COLUMN supernatant_procedure_templates.source_sample_slot_role_id IS 'Required role of the source sample.';
+COMMENT ON COLUMN supernatant_procedure_templates.stratified_source_slot_namespace_id IS 'Namespace of `stratified_source_slot_id`.';
+COMMENT ON COLUMN supernatant_procedure_templates.stratified_source_slot_id IS 'Slot declaring the `stratified_source` assets.';
+COMMENT ON COLUMN supernatant_procedure_templates.stratified_source_model_namespace_id IS 'Namespace of `stratified_source_model_id`.';
+COMMENT ON COLUMN supernatant_procedure_templates.stratified_source_model_id IS 'Admissible model for the `stratified_source` slot.';
+COMMENT ON COLUMN supernatant_procedure_templates.stratified_source_model_organization_namespace_id IS 'Namespace of `stratified_source_model_organization_id`.';
+COMMENT ON COLUMN supernatant_procedure_templates.stratified_source_model_organization_id IS 'connetto organization owning the row named by `stratified_source_model_id`.';
+COMMENT ON COLUMN supernatant_procedure_templates.stratified_source_slot_role_id IS 'Required role of the `stratified_source` slot.';
+COMMENT ON COLUMN supernatant_procedure_templates.supernatant_destination_slot_namespace_id IS 'Namespace of `supernatant_destination_slot_id`.';
+COMMENT ON COLUMN supernatant_procedure_templates.supernatant_destination_slot_id IS 'Slot declaring the `supernatant_destination` assets.';
+COMMENT ON COLUMN supernatant_procedure_templates.supernatant_destination_model_namespace_id IS 'Namespace of `supernatant_destination_model_id`.';
+COMMENT ON COLUMN supernatant_procedure_templates.supernatant_destination_model_id IS 'Admissible model for the `supernatant_destination` slot.';
+COMMENT ON COLUMN supernatant_procedure_templates.supernatant_destination_model_organization_namespace_id IS 'Namespace of `supernatant_destination_model_organization_id`.';
+COMMENT ON COLUMN supernatant_procedure_templates.supernatant_destination_model_organization_id IS 'connetto organization owning the row named by `supernatant_destination_model_id`.';
+COMMENT ON COLUMN supernatant_procedure_templates.supernatant_destination_slot_role_id IS 'Required role of the `supernatant_destination` slot.';
+COMMENT ON COLUMN supernatant_procedure_templates.supernatant_slot_namespace_id IS 'Namespace of `supernatant_slot_id`.';
+COMMENT ON COLUMN supernatant_procedure_templates.supernatant_slot_id IS 'Slot declaring the produced `supernatant` sample.';
+COMMENT ON COLUMN supernatant_procedure_templates.supernatant_model_namespace_id IS 'Namespace of `supernatant_model_id`.';
+COMMENT ON COLUMN supernatant_procedure_templates.supernatant_model_id IS 'Admissible model for the `supernatant` sample.';
+COMMENT ON COLUMN supernatant_procedure_templates.supernatant_model_organization_namespace_id IS 'Namespace of `supernatant_model_organization_id`.';
+COMMENT ON COLUMN supernatant_procedure_templates.supernatant_model_organization_id IS 'connetto organization owning the row named by `supernatant_model_id`.';
+COMMENT ON COLUMN supernatant_procedure_templates.supernatant_slot_role_id IS 'Required role of the `supernatant` slot.';
+COMMENT ON COLUMN supernatant_procedure_templates.transferred_with_slot_namespace_id IS 'Namespace of `transferred_with_slot_id`.';
+COMMENT ON COLUMN supernatant_procedure_templates.transferred_with_slot_id IS 'Slot declaring the `transferred_with` assets.';
+COMMENT ON COLUMN supernatant_procedure_templates.transferred_with_model_namespace_id IS 'Namespace of `transferred_with_model_id`.';
+COMMENT ON COLUMN supernatant_procedure_templates.transferred_with_model_id IS 'Admissible model for the `transferred_with` slot.';
+COMMENT ON COLUMN supernatant_procedure_templates.transferred_with_model_organization_namespace_id IS 'Namespace of `transferred_with_model_organization_id`.';
+COMMENT ON COLUMN supernatant_procedure_templates.transferred_with_model_organization_id IS 'connetto organization owning the row named by `transferred_with_model_id`.';
+COMMENT ON COLUMN supernatant_procedure_templates.transferred_with_slot_role_id IS 'Required role of the `transferred_with` slot.';
 COMMENT ON COLUMN supernatant_procedure_templates.volume_l IS 'Volume in liters.';
 COMMENT ON COLUMN supernatant_procedure_templates.volume_l_tolerance_percentage IS 'Allowed volume deviation as a percentage of the target.';
+COMMENT ON COLUMN supernatant_procedure_templates.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN supernatant_procedure_templates.stratified_source_model_archived IS 'Archive state of the row named by `stratified_source_model_id`.';
+COMMENT ON COLUMN supernatant_procedure_templates.supernatant_destination_model_archived IS 'Archive state of the row named by `supernatant_destination_model_id`.';
+COMMENT ON COLUMN supernatant_procedure_templates.supernatant_model_archived IS 'Archive state of the row named by `supernatant_model_id`.';
+COMMENT ON COLUMN supernatant_procedure_templates.transferred_with_model_archived IS 'Archive state of the row named by `transferred_with_model_id`.';
+COMMENT ON COLUMN supernatant_procedure_templates.source_sample_model_archived IS 'Archive state of the row named by `source_sample_model_id`.';
 CREATE INDEX ON supernatant_procedure_templates (stratified_source_model_namespace_id, stratified_source_model_id);
 CREATE INDEX ON supernatant_procedure_templates (supernatant_destination_model_namespace_id, supernatant_destination_model_id);
 CREATE INDEX ON supernatant_procedure_templates (supernatant_model_namespace_id, supernatant_model_id);
@@ -227,42 +227,42 @@ CREATE POLICY supernatant_procedure_templates_blocked_update ON supernatant_proc
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
--- Recorded execution of a supernatant template.
 CREATE TABLE supernatant_procedures (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identity shared with the parent procedure.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES procedures (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `supernatant_procedure_template_id`.
     supernatant_procedure_template_namespace_id UUID NOT NULL,
-    -- Typed template executed by this procedure.
     supernatant_procedure_template_id UUID NOT NULL,
-    -- Namespace of `supernatant_procedure_template_organization_id`.
     supernatant_procedure_template_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `supernatant_procedure_template_id`.
     supernatant_procedure_template_organization_id UUID NOT NULL,
     FOREIGN KEY (supernatant_procedure_template_namespace_id, supernatant_procedure_template_id, supernatant_procedure_template_organization_namespace_id, supernatant_procedure_template_organization_id) REFERENCES supernatant_procedure_templates (namespace_id, id, organization_namespace_id, organization_id),
-    -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
     volume_l DOUBLE PRECISION CHECK (volume_l > 0.0 AND volume_l < 'Infinity'::double precision),
     CHECK (status_id <> 'completed' OR volume_l IS NOT NULL),
     FOREIGN KEY (namespace_id, id, supernatant_procedure_template_namespace_id, supernatant_procedure_template_id, status_id, organization_namespace_id, organization_id)
         REFERENCES procedures (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) ON DELETE CASCADE
         DEFERRABLE INITIALLY DEFERRED,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `supernatant_procedure_template_id`.
     supernatant_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (supernatant_procedure_template_namespace_id, supernatant_procedure_template_id, supernatant_procedure_template_archived, supernatant_procedure_template_organization_namespace_id, supernatant_procedure_template_organization_id) REFERENCES supernatant_procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE supernatant_procedures IS 'Recorded execution of a supernatant template.';
+COMMENT ON COLUMN supernatant_procedures.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN supernatant_procedures.id IS 'Identity shared with the parent procedure.';
+COMMENT ON COLUMN supernatant_procedures.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN supernatant_procedures.organization_id IS 'Organization containing the parent resource.';
+COMMENT ON COLUMN supernatant_procedures.supernatant_procedure_template_namespace_id IS 'Namespace of `supernatant_procedure_template_id`.';
+COMMENT ON COLUMN supernatant_procedures.supernatant_procedure_template_id IS 'Typed template executed by this procedure.';
+COMMENT ON COLUMN supernatant_procedures.supernatant_procedure_template_organization_namespace_id IS 'Namespace of `supernatant_procedure_template_organization_id`.';
+COMMENT ON COLUMN supernatant_procedures.supernatant_procedure_template_organization_id IS 'connetto organization owning the row named by `supernatant_procedure_template_id`.';
+COMMENT ON COLUMN supernatant_procedures.status_id IS 'Execution status copied from the parent procedure.';
 COMMENT ON COLUMN supernatant_procedures.volume_l IS 'Measured volume l.';
+COMMENT ON COLUMN supernatant_procedures.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN supernatant_procedures.supernatant_procedure_template_archived IS 'Archive state of the row named by `supernatant_procedure_template_id`.';
 CREATE INDEX ON supernatant_procedures (supernatant_procedure_template_namespace_id, supernatant_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('supernatant_procedures');
 UPDATE table_names SET instance_table_name_id = 'supernatant_procedures'

@@ -10,8 +10,12 @@ workspace = true
 synql = { git = "https://github.com/connetto-rs/synql", branch = "main" }
 sql-traits = { git = "https://github.com/connetto-rs/sql-traits", branch = "main" }
 sqlippy = { git = "https://github.com/connetto-rs/SQLippy", branch = "main" }
-connetto-schema-lint = { git = "https://github.com/connetto-rs/connetto-schema", rev = "9963244afd2c6d80085904dcf1480d4c2a4f2210" }
+pg_diesel = { git = "https://github.com/connetto-rs/pg_diesel", branch = "main", default-features = false, features = [
+  "postgres-18",
+  "test-support",
+] }
 time_requirements = "0.1.0"
+aps-test-image = { path = "../crates/aps-test-image" }
 sql-procedure-rules = { path = "../crates/sql-procedure-rules" }
 mermaid-builder = "0.1.1"
 sqlparser = { version = "0.64", git = "https://github.com/apache/datafusion-sqlparser-rs", branch = "main" }

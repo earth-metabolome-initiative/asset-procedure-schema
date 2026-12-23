@@ -5,25 +5,16 @@
 --       +-- brands
 -- Commercial tables decision: No vendor model or lot specialization is required.
 
--- Project-scoped brand catalog.
 CREATE TABLE brands (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Resource identity.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES resources (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `project_id`.
     project_namespace_id UUID NOT NULL,
-    -- Project containing this ownable.
     project_id UUID NOT NULL,
-    -- Concrete APS table holding this row.
     table_name_id public.table_kind NOT NULL REFERENCES table_names (id) CHECK (table_name_id = 'brands'::public.table_kind),
-    -- Brand display name.
     name TEXT NOT NULL CHECK (
     name <> ''
     AND length(name) <= 255
@@ -31,13 +22,22 @@ CREATE TABLE brands (
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (project_namespace_id, project_id, name, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, project_namespace_id, project_id) REFERENCES resources (namespace_id, id, parent_namespace_id, parent_id) ON UPDATE CASCADE ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Resource kind fixed to `'ownable'`.
     kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'::authz.resource_kind),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, kind, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE brands IS 'Project-scoped brand catalog.';
+COMMENT ON COLUMN brands.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN brands.id IS 'Resource identity.';
+COMMENT ON COLUMN brands.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN brands.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN brands.project_namespace_id IS 'Namespace of `project_id`.';
+COMMENT ON COLUMN brands.project_id IS 'Project containing this ownable.';
+COMMENT ON COLUMN brands.table_name_id IS 'Concrete APS table holding this row.';
+COMMENT ON COLUMN brands.name IS 'Brand display name.';
+COMMENT ON COLUMN brands.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN brands.kind IS 'Resource kind fixed to `''ownable''`.';
 CREATE INDEX ON brands (table_name_id);
 INSERT INTO table_names (id) VALUES ('brands');
 

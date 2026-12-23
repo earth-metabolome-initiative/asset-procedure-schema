@@ -13,24 +13,24 @@
 --               +-- personal_protective_equipments
 -- Commercial tables decision: Vendor models and lots provide purchase traceability.
 
--- Catalog of personal protective equipment model definitions.
 CREATE TABLE personal_protective_equipment_models (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable model identifier inherited from physical_asset_models.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_asset_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE personal_protective_equipment_models IS 'Catalog of personal protective equipment model definitions.';
+COMMENT ON COLUMN personal_protective_equipment_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN personal_protective_equipment_models.id IS 'Stable model identifier inherited from physical_asset_models.';
+COMMENT ON COLUMN personal_protective_equipment_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN personal_protective_equipment_models.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN personal_protective_equipment_models.archived IS 'Archive state inherited from this resource.';
 INSERT INTO table_names (id) VALUES ('personal_protective_equipment_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'personal_protective_equipment_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
@@ -65,38 +65,38 @@ CREATE CONSTRAINT TRIGGER personal_protective_equipment_models_row AFTER INSERT 
 CREATE CONSTRAINT TRIGGER personal_protective_equipment_models_kept AFTER DELETE ON personal_protective_equipment_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_personal_protective_equipment_models_row();
 
--- Catalog of commercial personal protective equipment models.
 CREATE TABLE commercial_personal_protective_equipment_models (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable commercial model identifier shared with parent model tables.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES personal_protective_equipment_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `personal_protective_equipment_model_id`.
     personal_protective_equipment_model_namespace_id UUID NOT NULL,
-    -- Base PPE model represented by this commercial model.
     personal_protective_equipment_model_id UUID NOT NULL,
-    -- Namespace of `personal_protective_equipment_model_organization_id`.
     personal_protective_equipment_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `personal_protective_equipment_model_id`.
     personal_protective_equipment_model_organization_id UUID NOT NULL,
     FOREIGN KEY (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id, personal_protective_equipment_model_organization_namespace_id, personal_protective_equipment_model_organization_id) REFERENCES personal_protective_equipment_models (namespace_id, id, organization_namespace_id, organization_id) ON DELETE RESTRICT,
     FOREIGN KEY (namespace_id, id) REFERENCES commercial_products (namespace_id, id) ON DELETE CASCADE,
     FOREIGN KEY (namespace_id, id, personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `personal_protective_equipment_model_id`.
     personal_protective_equipment_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id, personal_protective_equipment_model_archived, personal_protective_equipment_model_organization_namespace_id, personal_protective_equipment_model_organization_id) REFERENCES personal_protective_equipment_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE commercial_personal_protective_equipment_models IS 'Catalog of commercial personal protective equipment models.';
+COMMENT ON COLUMN commercial_personal_protective_equipment_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN commercial_personal_protective_equipment_models.id IS 'Stable commercial model identifier shared with parent model tables.';
+COMMENT ON COLUMN commercial_personal_protective_equipment_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN commercial_personal_protective_equipment_models.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN commercial_personal_protective_equipment_models.personal_protective_equipment_model_namespace_id IS 'Namespace of `personal_protective_equipment_model_id`.';
+COMMENT ON COLUMN commercial_personal_protective_equipment_models.personal_protective_equipment_model_id IS 'Base PPE model represented by this commercial model.';
+COMMENT ON COLUMN commercial_personal_protective_equipment_models.personal_protective_equipment_model_organization_namespace_id IS 'Namespace of `personal_protective_equipment_model_organization_id`.';
+COMMENT ON COLUMN commercial_personal_protective_equipment_models.personal_protective_equipment_model_organization_id IS 'connetto organization owning the row named by `personal_protective_equipment_model_id`.';
+COMMENT ON COLUMN commercial_personal_protective_equipment_models.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN commercial_personal_protective_equipment_models.personal_protective_equipment_model_archived IS 'Archive state of the row named by `personal_protective_equipment_model_id`.';
 CREATE INDEX ON commercial_personal_protective_equipment_models (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_personal_protective_equipment_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -132,36 +132,36 @@ CREATE CONSTRAINT TRIGGER commercial_personal_protective_equipment_models_row AF
 CREATE CONSTRAINT TRIGGER commercial_personal_protective_equipment_models_kept AFTER DELETE ON commercial_personal_protective_equipment_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_personal_protective_equipment_models_row();
 
--- Catalog of lot-specific commercial personal protective equipment models.
 CREATE TABLE commercial_personal_protective_equipment_lots (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable lot-model identifier shared with parent lot/model tables.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES commercial_product_lots (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
     FOREIGN KEY (namespace_id, id) REFERENCES personal_protective_equipment_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `commercial_personal_protective_equipment_model_id`.
     commercial_personal_protective_equipment_model_namespace_id UUID NOT NULL,
-    -- Commercial PPE model from which this lot derives.
     commercial_personal_protective_equipment_model_id UUID NOT NULL,
-    -- Namespace of `parent_model_organization_id`.
     parent_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `commercial_personal_protective_equipment_model_id`.
     parent_model_organization_id UUID NOT NULL,
     FOREIGN KEY (commercial_personal_protective_equipment_model_namespace_id, commercial_personal_protective_equipment_model_id, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES commercial_personal_protective_equipment_models (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, commercial_personal_protective_equipment_model_namespace_id, commercial_personal_protective_equipment_model_id, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id, parent_model_organization_namespace_id, parent_model_organization_id) ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `commercial_personal_protective_equipment_model_id`.
     commercial_personal_protective_equipment_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (commercial_personal_protective_equipment_model_namespace_id, commercial_personal_protective_equipment_model_id, commercial_personal_protective_equipment_model_archived, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES commercial_personal_protective_equipment_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE commercial_personal_protective_equipment_lots IS 'Catalog of lot-specific commercial personal protective equipment models.';
+COMMENT ON COLUMN commercial_personal_protective_equipment_lots.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN commercial_personal_protective_equipment_lots.id IS 'Stable lot-model identifier shared with parent lot/model tables.';
+COMMENT ON COLUMN commercial_personal_protective_equipment_lots.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN commercial_personal_protective_equipment_lots.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN commercial_personal_protective_equipment_lots.commercial_personal_protective_equipment_model_namespace_id IS 'Namespace of `commercial_personal_protective_equipment_model_id`.';
+COMMENT ON COLUMN commercial_personal_protective_equipment_lots.commercial_personal_protective_equipment_model_id IS 'Commercial PPE model from which this lot derives.';
+COMMENT ON COLUMN commercial_personal_protective_equipment_lots.parent_model_organization_namespace_id IS 'Namespace of `parent_model_organization_id`.';
+COMMENT ON COLUMN commercial_personal_protective_equipment_lots.parent_model_organization_id IS 'connetto organization owning the row named by `commercial_personal_protective_equipment_model_id`.';
+COMMENT ON COLUMN commercial_personal_protective_equipment_lots.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN commercial_personal_protective_equipment_lots.commercial_personal_protective_equipment_model_archived IS 'Archive state of the row named by `commercial_personal_protective_equipment_model_id`.';
 CREATE INDEX ON commercial_personal_protective_equipment_lots (commercial_personal_protective_equipment_model_namespace_id, commercial_personal_protective_equipment_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_personal_protective_equipment_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -199,11 +199,8 @@ CREATE CONSTRAINT TRIGGER commercial_personal_protective_equipment_lots_row AFTE
 CREATE CONSTRAINT TRIGGER commercial_personal_protective_equipment_lots_kept AFTER DELETE ON commercial_personal_protective_equipment_lots
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_personal_protective_equipment_lots_row();
 
--- Physical personal protective equipment assets tracked in APS inventory.
 CREATE TABLE personal_protective_equipments (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable asset identifier inherited from physical_assets.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_assets (namespace_id, id) ON DELETE CASCADE,
@@ -211,23 +208,26 @@ CREATE TABLE personal_protective_equipments (
     organization_id UUID NOT NULL,
     personal_protective_equipment_model_namespace_id UUID NOT NULL,
     personal_protective_equipment_model_id UUID NOT NULL,
-    -- Namespace of `personal_protective_equipment_model_organization_id`.
     personal_protective_equipment_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `personal_protective_equipment_model_id`.
     personal_protective_equipment_model_organization_id UUID NOT NULL,
     FOREIGN KEY (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id, personal_protective_equipment_model_organization_namespace_id, personal_protective_equipment_model_organization_id) REFERENCES personal_protective_equipment_models (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `personal_protective_equipment_model_id`.
     personal_protective_equipment_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id, personal_protective_equipment_model_archived, personal_protective_equipment_model_organization_namespace_id, personal_protective_equipment_model_organization_id) REFERENCES personal_protective_equipment_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE personal_protective_equipments IS 'Physical personal protective equipment assets tracked in APS inventory.';
+COMMENT ON COLUMN personal_protective_equipments.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN personal_protective_equipments.id IS 'Stable asset identifier inherited from physical_assets.';
 COMMENT ON COLUMN personal_protective_equipments.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN personal_protective_equipments.organization_id IS 'Organization containing this resource.';
 COMMENT ON COLUMN personal_protective_equipments.personal_protective_equipment_model_namespace_id IS 'Namespace of `personal_protective_equipment_model_id`.';
 COMMENT ON COLUMN personal_protective_equipments.personal_protective_equipment_model_id IS 'PPE model instantiated by this physical asset.';
+COMMENT ON COLUMN personal_protective_equipments.personal_protective_equipment_model_organization_namespace_id IS 'Namespace of `personal_protective_equipment_model_organization_id`.';
+COMMENT ON COLUMN personal_protective_equipments.personal_protective_equipment_model_organization_id IS 'connetto organization owning the row named by `personal_protective_equipment_model_id`.';
+COMMENT ON COLUMN personal_protective_equipments.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN personal_protective_equipments.personal_protective_equipment_model_archived IS 'Archive state of the row named by `personal_protective_equipment_model_id`.';
 CREATE INDEX ON personal_protective_equipments (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id);
 INSERT INTO table_names (id) VALUES ('personal_protective_equipments');
 UPDATE table_names SET instance_table_name_id = 'personal_protective_equipments'

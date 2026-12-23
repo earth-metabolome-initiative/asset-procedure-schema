@@ -12,24 +12,24 @@
 --               +-- samples
 -- Commercial tables decision: No vendor model or lot specialization is required.
 
--- Catalog of model definitions for assets that can be sampled from.
 CREATE TABLE sample_source_models (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable model identifier inherited from `physical_asset_models`.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_asset_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE sample_source_models IS 'Catalog of model definitions for assets that can be sampled from.';
+COMMENT ON COLUMN sample_source_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN sample_source_models.id IS 'Stable model identifier inherited from `physical_asset_models`.';
+COMMENT ON COLUMN sample_source_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN sample_source_models.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN sample_source_models.archived IS 'Archive state inherited from this resource.';
 INSERT INTO table_names (id) VALUES ('sample_source_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'sample_source_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
@@ -64,11 +64,8 @@ CREATE CONSTRAINT TRIGGER sample_source_models_row AFTER INSERT ON asset_models
 CREATE CONSTRAINT TRIGGER sample_source_models_kept AFTER DELETE ON sample_source_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_sample_source_models_row();
 
--- Physical assets that can act as concrete sample sources.
 CREATE TABLE sample_sources (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable asset identifier inherited from `physical_assets`.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_assets (namespace_id, id) ON DELETE CASCADE,
@@ -76,23 +73,26 @@ CREATE TABLE sample_sources (
     organization_id UUID NOT NULL,
     sample_source_model_namespace_id UUID NOT NULL,
     sample_source_model_id UUID NOT NULL,
-    -- Namespace of `sample_source_model_organization_id`.
     sample_source_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `sample_source_model_id`.
     sample_source_model_organization_id UUID NOT NULL,
     FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_organization_namespace_id, sample_source_model_organization_id) REFERENCES sample_source_models (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, sample_source_model_namespace_id, sample_source_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `sample_source_model_id`.
     sample_source_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_archived, sample_source_model_organization_namespace_id, sample_source_model_organization_id) REFERENCES sample_source_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE sample_sources IS 'Physical assets that can act as concrete sample sources.';
+COMMENT ON COLUMN sample_sources.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN sample_sources.id IS 'Stable asset identifier inherited from `physical_assets`.';
 COMMENT ON COLUMN sample_sources.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN sample_sources.organization_id IS 'Organization containing this resource.';
 COMMENT ON COLUMN sample_sources.sample_source_model_namespace_id IS 'Namespace of `sample_source_model_id`.';
 COMMENT ON COLUMN sample_sources.sample_source_model_id IS 'Source model instantiated by this physical source asset.';
+COMMENT ON COLUMN sample_sources.sample_source_model_organization_namespace_id IS 'Namespace of `sample_source_model_organization_id`.';
+COMMENT ON COLUMN sample_sources.sample_source_model_organization_id IS 'connetto organization owning the row named by `sample_source_model_id`.';
+COMMENT ON COLUMN sample_sources.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN sample_sources.sample_source_model_archived IS 'Archive state of the row named by `sample_source_model_id`.';
 CREATE INDEX ON sample_sources (sample_source_model_namespace_id, sample_source_model_id);
 INSERT INTO table_names (id) VALUES ('sample_sources');
 UPDATE table_names SET instance_table_name_id = 'sample_sources'
@@ -130,37 +130,37 @@ CREATE CONSTRAINT TRIGGER sample_sources_row AFTER INSERT ON assets
 CREATE CONSTRAINT TRIGGER sample_sources_kept AFTER DELETE ON sample_sources
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_sample_sources_row();
 
--- Catalog of sample models and the source-model family they require.
 CREATE TABLE sample_models (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable model identifier inherited from `physical_asset_models`.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_asset_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `sample_source_model_id`.
     sample_source_model_namespace_id UUID NOT NULL,
-    -- Source-model family that sample instances of this model must reference.
     sample_source_model_id UUID NOT NULL,
-    -- Namespace of `sample_source_model_organization_id`.
     sample_source_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `sample_source_model_id`.
     sample_source_model_organization_id UUID NOT NULL,
     FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_organization_namespace_id, sample_source_model_organization_id) REFERENCES sample_source_models (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, sample_source_model_namespace_id, sample_source_model_id, organization_namespace_id, organization_id),
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `sample_source_model_id`.
     sample_source_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_archived, sample_source_model_organization_namespace_id, sample_source_model_organization_id) REFERENCES sample_source_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE sample_models IS 'Catalog of sample models and the source-model family they require.';
+COMMENT ON COLUMN sample_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN sample_models.id IS 'Stable model identifier inherited from `physical_asset_models`.';
+COMMENT ON COLUMN sample_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN sample_models.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN sample_models.sample_source_model_namespace_id IS 'Namespace of `sample_source_model_id`.';
+COMMENT ON COLUMN sample_models.sample_source_model_id IS 'Source-model family that sample instances of this model must reference.';
+COMMENT ON COLUMN sample_models.sample_source_model_organization_namespace_id IS 'Namespace of `sample_source_model_organization_id`.';
+COMMENT ON COLUMN sample_models.sample_source_model_organization_id IS 'connetto organization owning the row named by `sample_source_model_id`.';
+COMMENT ON COLUMN sample_models.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN sample_models.sample_source_model_archived IS 'Archive state of the row named by `sample_source_model_id`.';
 CREATE INDEX ON sample_models (sample_source_model_namespace_id, sample_source_model_id);
 INSERT INTO table_names (id) VALUES ('sample_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -224,11 +224,8 @@ GRANT SELECT ON sample_models TO aps_writer;
 CREATE CONSTRAINT TRIGGER sample_models_family AFTER INSERT OR UPDATE OF namespace_id, id, sample_source_model_namespace_id, sample_source_model_id ON sample_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_sample_model_family();
 
--- Physical samples with their model's required source family.
 CREATE TABLE samples (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable asset identifier inherited from `physical_assets`.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_assets (namespace_id, id) ON DELETE CASCADE,
@@ -236,36 +233,38 @@ CREATE TABLE samples (
     organization_id UUID NOT NULL,
     sample_model_namespace_id UUID NOT NULL,
     sample_model_id UUID NOT NULL,
-    -- Namespace of `sample_model_organization_id`.
     sample_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `sample_model_id`.
     sample_model_organization_id UUID NOT NULL,
-    -- Namespace of `sample_source_model_id`.
     sample_source_model_namespace_id UUID NOT NULL,
     sample_source_model_id UUID NOT NULL,
-    -- Namespace of `sample_source_model_organization_id`.
     sample_source_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `sample_source_model_id`.
     sample_source_model_organization_id UUID NOT NULL,
     FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_organization_namespace_id, sample_source_model_organization_id) REFERENCES sample_source_models (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, sample_model_namespace_id, sample_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
     FOREIGN KEY (sample_model_namespace_id, sample_model_id, sample_source_model_namespace_id, sample_source_model_id, sample_model_organization_namespace_id, sample_model_organization_id) REFERENCES sample_models (namespace_id, id, sample_source_model_namespace_id, sample_source_model_id, organization_namespace_id, organization_id),
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `sample_model_id`.
     sample_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `sample_source_model_id`.
     sample_source_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (sample_model_namespace_id, sample_model_id, sample_model_archived, sample_model_organization_namespace_id, sample_model_organization_id) REFERENCES sample_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (sample_source_model_namespace_id, sample_source_model_id, sample_source_model_archived, sample_source_model_organization_namespace_id, sample_source_model_organization_id) REFERENCES sample_source_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE samples IS 'Physical samples with their model''s required source family.';
+COMMENT ON COLUMN samples.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN samples.id IS 'Stable asset identifier inherited from `physical_assets`.';
 COMMENT ON COLUMN samples.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN samples.organization_id IS 'Organization containing this resource.';
 COMMENT ON COLUMN samples.sample_model_namespace_id IS 'Namespace of `sample_model_id`.';
 COMMENT ON COLUMN samples.sample_model_id IS 'Sample model instantiated by this physical sample.';
+COMMENT ON COLUMN samples.sample_model_organization_namespace_id IS 'Namespace of `sample_model_organization_id`.';
+COMMENT ON COLUMN samples.sample_model_organization_id IS 'connetto organization owning the row named by `sample_model_id`.';
 COMMENT ON COLUMN samples.sample_source_model_namespace_id IS 'Namespace of `sample_source_model_id`.';
 COMMENT ON COLUMN samples.sample_source_model_id IS 'Required source-model family of the sample model.';
+COMMENT ON COLUMN samples.sample_source_model_organization_namespace_id IS 'Namespace of `sample_source_model_organization_id`.';
+COMMENT ON COLUMN samples.sample_source_model_organization_id IS 'connetto organization owning the row named by `sample_source_model_id`.';
+COMMENT ON COLUMN samples.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN samples.sample_model_archived IS 'Archive state of the row named by `sample_model_id`.';
+COMMENT ON COLUMN samples.sample_source_model_archived IS 'Archive state of the row named by `sample_source_model_id`.';
 CREATE INDEX ON samples (sample_model_namespace_id, sample_model_id, sample_source_model_namespace_id, sample_source_model_id);
 CREATE INDEX ON samples (sample_source_model_namespace_id, sample_source_model_id);
 INSERT INTO table_names (id) VALUES ('samples');

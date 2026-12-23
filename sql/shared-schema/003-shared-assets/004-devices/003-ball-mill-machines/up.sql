@@ -13,24 +13,24 @@
 --               +-- ball_mill_machines
 -- Commercial tables decision: Vendor models and lots provide purchase traceability.
 
--- Catalog of ball mill machine model definitions.
 CREATE TABLE ball_mill_machine_models (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable model identifier inherited from `physical_asset_models`.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_asset_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE ball_mill_machine_models IS 'Catalog of ball mill machine model definitions.';
+COMMENT ON COLUMN ball_mill_machine_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN ball_mill_machine_models.id IS 'Stable model identifier inherited from `physical_asset_models`.';
+COMMENT ON COLUMN ball_mill_machine_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN ball_mill_machine_models.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN ball_mill_machine_models.archived IS 'Archive state inherited from this resource.';
 INSERT INTO table_names (id) VALUES ('ball_mill_machine_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'ball_mill_machine_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
@@ -65,38 +65,38 @@ CREATE CONSTRAINT TRIGGER ball_mill_machine_models_row AFTER INSERT ON asset_mod
 CREATE CONSTRAINT TRIGGER ball_mill_machine_models_kept AFTER DELETE ON ball_mill_machine_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_ball_mill_machine_models_row();
 
--- Catalog of commercial ball mill machine models.
 CREATE TABLE commercial_ball_mill_machine_models (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable commercial model identifier shared with parent model tables.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES ball_mill_machine_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `ball_mill_machine_model_id`.
     ball_mill_machine_model_namespace_id UUID NOT NULL,
-    -- Base ball-mill model represented by this commercial model.
     ball_mill_machine_model_id UUID NOT NULL,
-    -- Namespace of `ball_mill_machine_model_organization_id`.
     ball_mill_machine_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `ball_mill_machine_model_id`.
     ball_mill_machine_model_organization_id UUID NOT NULL,
     FOREIGN KEY (ball_mill_machine_model_namespace_id, ball_mill_machine_model_id, ball_mill_machine_model_organization_namespace_id, ball_mill_machine_model_organization_id) REFERENCES ball_mill_machine_models (namespace_id, id, organization_namespace_id, organization_id) ON DELETE RESTRICT,
     FOREIGN KEY (namespace_id, id) REFERENCES commercial_products (namespace_id, id) ON DELETE CASCADE,
     FOREIGN KEY (namespace_id, id, ball_mill_machine_model_namespace_id, ball_mill_machine_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `ball_mill_machine_model_id`.
     ball_mill_machine_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (ball_mill_machine_model_namespace_id, ball_mill_machine_model_id, ball_mill_machine_model_archived, ball_mill_machine_model_organization_namespace_id, ball_mill_machine_model_organization_id) REFERENCES ball_mill_machine_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE commercial_ball_mill_machine_models IS 'Catalog of commercial ball mill machine models.';
+COMMENT ON COLUMN commercial_ball_mill_machine_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN commercial_ball_mill_machine_models.id IS 'Stable commercial model identifier shared with parent model tables.';
+COMMENT ON COLUMN commercial_ball_mill_machine_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN commercial_ball_mill_machine_models.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN commercial_ball_mill_machine_models.ball_mill_machine_model_namespace_id IS 'Namespace of `ball_mill_machine_model_id`.';
+COMMENT ON COLUMN commercial_ball_mill_machine_models.ball_mill_machine_model_id IS 'Base ball-mill model represented by this commercial model.';
+COMMENT ON COLUMN commercial_ball_mill_machine_models.ball_mill_machine_model_organization_namespace_id IS 'Namespace of `ball_mill_machine_model_organization_id`.';
+COMMENT ON COLUMN commercial_ball_mill_machine_models.ball_mill_machine_model_organization_id IS 'connetto organization owning the row named by `ball_mill_machine_model_id`.';
+COMMENT ON COLUMN commercial_ball_mill_machine_models.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN commercial_ball_mill_machine_models.ball_mill_machine_model_archived IS 'Archive state of the row named by `ball_mill_machine_model_id`.';
 CREATE INDEX ON commercial_ball_mill_machine_models (ball_mill_machine_model_namespace_id, ball_mill_machine_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_ball_mill_machine_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -132,38 +132,38 @@ CREATE CONSTRAINT TRIGGER commercial_ball_mill_machine_models_row AFTER INSERT O
 CREATE CONSTRAINT TRIGGER commercial_ball_mill_machine_models_kept AFTER DELETE ON commercial_ball_mill_machine_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_ball_mill_machine_models_row();
 
--- Catalog of lot-specific commercial ball mill machine models.
 CREATE TABLE commercial_ball_mill_machine_lots (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable lot-model identifier shared with parent lot/model tables.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES commercial_product_lots (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
     FOREIGN KEY (namespace_id, id) REFERENCES ball_mill_machine_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `commercial_ball_mill_machine_model_id`.
     commercial_ball_mill_machine_model_namespace_id UUID NOT NULL,
-    -- Commercial ball-mill model from which this lot derives.
     commercial_ball_mill_machine_model_id UUID NOT NULL,
-    -- Namespace of `parent_model_organization_id`.
     parent_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `commercial_ball_mill_machine_model_id`.
     parent_model_organization_id UUID NOT NULL,
     FOREIGN KEY (commercial_ball_mill_machine_model_namespace_id, commercial_ball_mill_machine_model_id, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES commercial_ball_mill_machine_models (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, commercial_ball_mill_machine_model_namespace_id, commercial_ball_mill_machine_model_id, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id, parent_model_organization_namespace_id, parent_model_organization_id) ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `commercial_ball_mill_machine_model_id`.
     commercial_ball_mill_machine_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (commercial_ball_mill_machine_model_namespace_id, commercial_ball_mill_machine_model_id, commercial_ball_mill_machine_model_archived, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES commercial_ball_mill_machine_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE commercial_ball_mill_machine_lots IS 'Catalog of lot-specific commercial ball mill machine models.';
+COMMENT ON COLUMN commercial_ball_mill_machine_lots.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN commercial_ball_mill_machine_lots.id IS 'Stable lot-model identifier shared with parent lot/model tables.';
+COMMENT ON COLUMN commercial_ball_mill_machine_lots.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN commercial_ball_mill_machine_lots.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN commercial_ball_mill_machine_lots.commercial_ball_mill_machine_model_namespace_id IS 'Namespace of `commercial_ball_mill_machine_model_id`.';
+COMMENT ON COLUMN commercial_ball_mill_machine_lots.commercial_ball_mill_machine_model_id IS 'Commercial ball-mill model from which this lot derives.';
+COMMENT ON COLUMN commercial_ball_mill_machine_lots.parent_model_organization_namespace_id IS 'Namespace of `parent_model_organization_id`.';
+COMMENT ON COLUMN commercial_ball_mill_machine_lots.parent_model_organization_id IS 'connetto organization owning the row named by `commercial_ball_mill_machine_model_id`.';
+COMMENT ON COLUMN commercial_ball_mill_machine_lots.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN commercial_ball_mill_machine_lots.commercial_ball_mill_machine_model_archived IS 'Archive state of the row named by `commercial_ball_mill_machine_model_id`.';
 CREATE INDEX ON commercial_ball_mill_machine_lots (commercial_ball_mill_machine_model_namespace_id, commercial_ball_mill_machine_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_ball_mill_machine_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -201,11 +201,8 @@ CREATE CONSTRAINT TRIGGER commercial_ball_mill_machine_lots_row AFTER INSERT ON 
 CREATE CONSTRAINT TRIGGER commercial_ball_mill_machine_lots_kept AFTER DELETE ON commercial_ball_mill_machine_lots
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_ball_mill_machine_lots_row();
 
--- Physical ball mill machines tracked in APS inventory.
 CREATE TABLE ball_mill_machines (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable asset identifier inherited from `physical_assets`.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_assets (namespace_id, id) ON DELETE CASCADE,
@@ -213,23 +210,26 @@ CREATE TABLE ball_mill_machines (
     organization_id UUID NOT NULL,
     commercial_ball_mill_machine_lot_namespace_id UUID NOT NULL,
     commercial_ball_mill_machine_lot_id UUID NOT NULL,
-    -- Namespace of `commercial_ball_mill_machine_lot_organization_id`.
     commercial_ball_mill_machine_lot_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `commercial_ball_mill_machine_lot_id`.
     commercial_ball_mill_machine_lot_organization_id UUID NOT NULL,
     FOREIGN KEY (commercial_ball_mill_machine_lot_namespace_id, commercial_ball_mill_machine_lot_id, commercial_ball_mill_machine_lot_organization_namespace_id, commercial_ball_mill_machine_lot_organization_id) REFERENCES commercial_ball_mill_machine_lots (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, commercial_ball_mill_machine_lot_namespace_id, commercial_ball_mill_machine_lot_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `commercial_ball_mill_machine_lot_id`.
     commercial_ball_mill_machine_lot_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (commercial_ball_mill_machine_lot_namespace_id, commercial_ball_mill_machine_lot_id, commercial_ball_mill_machine_lot_archived, commercial_ball_mill_machine_lot_organization_namespace_id, commercial_ball_mill_machine_lot_organization_id) REFERENCES commercial_ball_mill_machine_lots (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE ball_mill_machines IS 'Physical ball mill machines tracked in APS inventory.';
+COMMENT ON COLUMN ball_mill_machines.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN ball_mill_machines.id IS 'Stable asset identifier inherited from `physical_assets`.';
 COMMENT ON COLUMN ball_mill_machines.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN ball_mill_machines.organization_id IS 'Organization containing this resource.';
 COMMENT ON COLUMN ball_mill_machines.commercial_ball_mill_machine_lot_namespace_id IS 'Namespace of `commercial_ball_mill_machine_lot_id`.';
 COMMENT ON COLUMN ball_mill_machines.commercial_ball_mill_machine_lot_id IS 'Commercial lot model instantiated by this physical machine.';
+COMMENT ON COLUMN ball_mill_machines.commercial_ball_mill_machine_lot_organization_namespace_id IS 'Namespace of `commercial_ball_mill_machine_lot_organization_id`.';
+COMMENT ON COLUMN ball_mill_machines.commercial_ball_mill_machine_lot_organization_id IS 'connetto organization owning the row named by `commercial_ball_mill_machine_lot_id`.';
+COMMENT ON COLUMN ball_mill_machines.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN ball_mill_machines.commercial_ball_mill_machine_lot_archived IS 'Archive state of the row named by `commercial_ball_mill_machine_lot_id`.';
 CREATE INDEX ON ball_mill_machines (commercial_ball_mill_machine_lot_namespace_id, commercial_ball_mill_machine_lot_id);
 INSERT INTO table_names (id) VALUES ('ball_mill_machines');
 UPDATE table_names SET instance_table_name_id = 'ball_mill_machines'

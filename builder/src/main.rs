@@ -2,13 +2,13 @@
 //! crates.
 use std::{ffi::OsString, path::Path, process::Command};
 
+use pg_diesel::{PgDieselDatabase, model_metadata::PgTable};
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
 use sql_traits::{
-    prelude::{IdentifierCase, ParserDB, TargetName},
+    prelude::{IdentifierCase, TargetName},
     traits::{DatabaseLike, TableLike},
 };
-use sqlparser::ast::CreateTable;
 use synql::prelude::*;
 use time_requirements::{prelude::TimeTracker, task::Task};
 mod gate;
@@ -32,14 +32,14 @@ const LIBSQLITE3_SYS_SQLCIPHER_4_22: &str = "5a5d73110a0401b0146915bb86ec780c929
 /// # Panics
 ///
 /// Panics if the schema has no table of that name.
-fn table<'db>(db: &'db ParserDB, name: &str) -> Result<&'db CreateTable, synql::Error> {
+fn table<'db>(db: &'db PgDieselDatabase, name: &str) -> Result<&'db PgTable, synql::Error> {
     Ok(db
         .table_by_target(TargetName::new(name, false), IdentifierCase::AsWritten)?
         .unwrap_or_else(|| panic!("Table '{name}' not found in database")))
 }
 
 /// Whether `candidate` is `procedures` or one of its typed subtypes.
-fn is_procedure_like(candidate: &CreateTable, db: &ParserDB) -> Result<bool, synql::Error> {
+fn is_procedure_like(candidate: &PgTable, db: &PgDieselDatabase) -> Result<bool, synql::Error> {
     let procedures_table = table(db, PROCEDURES_TABLE_NAME)?;
     Ok(candidate == procedures_table || candidate.is_descendant_of(db, procedures_table)?)
 }
@@ -51,8 +51,8 @@ fn is_procedure_like(candidate: &CreateTable, db: &ParserDB) -> Result<bool, syn
 /// Panics if the procedures table or the expected procedure template table is
 /// not found in the database.
 fn generate_procedure_like(
-    procedure_table: &CreateTable,
-    db: &ParserDB,
+    procedure_table: &PgTable,
+    db: &PgDieselDatabase,
     workspace: &Workspace,
 ) -> Result<Option<TokenStream>, synql::Error> {
     if !is_procedure_like(procedure_table, db)? {
@@ -87,8 +87,8 @@ fn generate_procedure_like(
 /// Callback emitting the shape const of a typed procedure, a typed template or
 /// an asset model table.
 fn generate_shape(
-    table: &CreateTable,
-    db: &ParserDB,
+    table: &PgTable,
+    db: &PgDieselDatabase,
     _workspace: &Workspace,
 ) -> Result<Option<TokenStream>, synql::Error> {
     Ok(shape::shape_const(table, db)?)
@@ -106,8 +106,8 @@ const JOINED_WITHOUT_FOREIGN_KEY: &[(&str, &str)] = &[("assets", "asset_model_an
 ///
 /// Panics if the second table of a pair is not found in the database.
 fn generate_join_allowances(
-    first_table: &CreateTable,
-    db: &ParserDB,
+    first_table: &PgTable,
+    db: &PgDieselDatabase,
     workspace: &Workspace,
 ) -> Result<Option<TokenStream>, synql::Error> {
     let first_ident = first_table.table_snake_ident();
@@ -129,8 +129,8 @@ fn generate_join_allowances(
 /// Callback adding `procedure-like` to the crates whose generated code names
 /// it, the procedure-like tables and the tables with a shape.
 fn generate_toml_procedure_like(
-    table: &CreateTable,
-    db: &ParserDB,
+    table: &PgTable,
+    db: &PgDieselDatabase,
 ) -> Result<Option<TomlDependency>, synql::Error> {
     if !is_procedure_like(table, db)? && shape::shape_const(table, db)?.is_none() {
         return Ok(None);
@@ -141,8 +141,8 @@ fn generate_toml_procedure_like(
 /// Sink callback emitting the lookups of the shapes by `table_name_id` over
 /// the tables the sink crate re-exports.
 fn generate_shape_lookups(
-    tables: &[&CreateTable],
-    db: &ParserDB,
+    tables: &[&PgTable],
+    db: &PgDieselDatabase,
     workspace: &Workspace,
 ) -> Result<Option<TokenStream>, synql::Error> {
     let tables = tables
@@ -155,7 +155,7 @@ fn generate_shape_lookups(
 /// Sink callback adding `procedure-like`, whose shape types the lookups
 /// return.
 fn generate_sink_toml_procedure_like(
-    _db: &ParserDB,
+    _db: &PgDieselDatabase,
 ) -> Result<Option<TomlDependency>, synql::Error> {
     Ok(Some(TomlDependency::new("procedure-like").path("../../crates/procedure-like")?))
 }
@@ -163,8 +163,8 @@ fn generate_sink_toml_procedure_like(
 /// Sink callback emitting the `TypedRows` trait over the tables the sink
 /// crate re-exports.
 fn generate_typed_rows(
-    tables: &[&CreateTable],
-    db: &ParserDB,
+    tables: &[&PgTable],
+    db: &PgDieselDatabase,
     workspace: &Workspace,
 ) -> Result<Option<TokenStream>, synql::Error> {
     Ok(Some(typed_rows::typed_rows(tables, db, workspace)?))
@@ -174,14 +174,14 @@ fn generate_typed_rows(
 /// names.
 fn generate_sink_toml_typed_rows(
     name: &'static str,
-) -> impl Fn(&ParserDB) -> Result<Option<TomlDependency>, synql::Error> {
+) -> impl Fn(&PgDieselDatabase) -> Result<Option<TomlDependency>, synql::Error> {
     move |_db| Ok(Some(TomlDependency::new(name).workspace(true)?))
 }
 
 /// Re-exports the catalog category type.
 fn generate_table_kind_export(
-    _tables: &[&CreateTable],
-    _database: &ParserDB,
+    _tables: &[&PgTable],
+    _database: &PgDieselDatabase,
     _workspace: &Workspace,
 ) -> Result<Option<TokenStream>, synql::Error> {
     Ok(Some(quote! {
@@ -245,14 +245,13 @@ impl Mode {
 /// policies are stale, or after generation when SQLippy reports a finding.
 pub fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Mode::ScopePolicies { write } = Mode::from_arguments(std::env::args_os().skip(1))? {
-        scope_policies::update(Path::new(".."), write)?;
+        gate::Schema::load(Path::new(".."), write)?;
         return Ok(());
     }
-    scope_policies::update(Path::new(".."), false)?;
     let mut tracker = TimeTracker::new("APS Generation");
 
     let task = Task::new("Database Introspection");
-    let schema = gate::Schema::load(Path::new(".."));
+    let schema = gate::Schema::load(Path::new(".."), false)?;
     assert!(schema.database.has_tables(), "Database should have tables");
     tracker.add_completed_task(task);
 
@@ -266,7 +265,7 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
     let db = schema.database;
 
     // Generate the code associated with the database
-    let synql: SynQL<ParserDB> =
+    let synql: SynQL<PgDieselDatabase> =
         SynQL::new_with_crate_base_path(&db, "../".as_ref(), "aps".as_ref())
             .name("aps")
             .external_crate(
@@ -325,6 +324,7 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
                 TomlDependency::new("sql-migration-lint").path("crates/sql-migration-lint")?,
                 TomlDependency::new("aps-traits").path("crates/aps-traits")?,
                 TomlDependency::new("aps-test-utils").path("crates/aps-test-utils")?,
+                TomlDependency::new("aps-test-image").path("crates/aps-test-image")?,
                 TomlDependency::new("procedure-template-visitor")
                     .path("crates/procedure-template-visitor")?,
                 TomlDependency::new("procedure-template-visualization")

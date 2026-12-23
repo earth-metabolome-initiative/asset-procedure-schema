@@ -11,92 +11,52 @@
 -- `aliquoted_with` | `instrument` | The device measures and transfers the aliquot.
 -- `source_sample` | `input` | The sample supplies the transferred material.
 
--- Typed slots and parameters for aliquoting.
 CREATE TABLE aliquoting_procedure_templates (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identity shared with the parent template.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `source_sample_slot_id`.
     source_sample_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the source sample.
     source_sample_slot_id UUID NOT NULL,
-    -- Namespace of `source_sample_model_id`.
     source_sample_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the source sample.
     source_sample_model_id UUID NOT NULL,
-    -- Namespace of `source_sample_model_organization_id`.
     source_sample_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `source_sample_model_id`.
     source_sample_model_organization_id UUID NOT NULL,
     FOREIGN KEY (source_sample_model_namespace_id, source_sample_model_id, source_sample_model_organization_namespace_id, source_sample_model_organization_id) REFERENCES sample_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the source sample.
     source_sample_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
-    -- Namespace of `aliquoted_from_slot_id`.
     aliquoted_from_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `aliquoted_from` assets.
     aliquoted_from_slot_id UUID NOT NULL,
-    -- Namespace of `aliquoted_from_model_id`.
     aliquoted_from_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `aliquoted_from` slot.
     aliquoted_from_model_id UUID NOT NULL,
-    -- Namespace of `aliquoted_from_model_organization_id`.
     aliquoted_from_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `aliquoted_from_model_id`.
     aliquoted_from_model_organization_id UUID NOT NULL,
     FOREIGN KEY (aliquoted_from_model_namespace_id, aliquoted_from_model_id, aliquoted_from_model_organization_namespace_id, aliquoted_from_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `aliquoted_from` slot.
     aliquoted_from_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
-    -- Namespace of `aliquoted_into_slot_id`.
     aliquoted_into_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `aliquoted_into` assets.
     aliquoted_into_slot_id UUID NOT NULL,
-    -- Namespace of `aliquoted_into_model_id`.
     aliquoted_into_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `aliquoted_into` slot.
     aliquoted_into_model_id UUID NOT NULL,
-    -- Namespace of `aliquoted_into_model_organization_id`.
     aliquoted_into_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `aliquoted_into_model_id`.
     aliquoted_into_model_organization_id UUID NOT NULL,
     FOREIGN KEY (aliquoted_into_model_namespace_id, aliquoted_into_model_id, aliquoted_into_model_organization_namespace_id, aliquoted_into_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `aliquoted_into` slot.
     aliquoted_into_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
-    -- Namespace of `aliquot_slot_id`.
     aliquot_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the produced `aliquot` sample.
     aliquot_slot_id UUID NOT NULL,
-    -- Namespace of `aliquot_model_id`.
     aliquot_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `aliquot` sample.
     aliquot_model_id UUID NOT NULL,
-    -- Namespace of `aliquot_model_organization_id`.
     aliquot_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `aliquot_model_id`.
     aliquot_model_organization_id UUID NOT NULL,
     FOREIGN KEY (aliquot_model_namespace_id, aliquot_model_id, aliquot_model_organization_namespace_id, aliquot_model_organization_id) REFERENCES sample_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `aliquot` slot.
     aliquot_slot_role_id TEXT GENERATED ALWAYS AS ('produced') STORED NOT NULL,
-    -- Namespace of `aliquoted_with_slot_id`.
     aliquoted_with_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `aliquoted_with` assets.
     aliquoted_with_slot_id UUID NOT NULL,
-    -- Namespace of `aliquoted_with_model_id`.
     aliquoted_with_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `aliquoted_with` slot.
     aliquoted_with_model_id UUID NOT NULL,
-    -- Namespace of `aliquoted_with_model_organization_id`.
     aliquoted_with_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `aliquoted_with_model_id`.
     aliquoted_with_model_organization_id UUID NOT NULL,
     FOREIGN KEY (aliquoted_with_model_namespace_id, aliquoted_with_model_id, aliquoted_with_model_organization_namespace_id, aliquoted_with_model_organization_id) REFERENCES volume_measuring_device_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `aliquoted_with` slot.
     aliquoted_with_slot_role_id TEXT GENERATED ALWAYS AS ('instrument') STORED NOT NULL,
     volume_l DOUBLE PRECISION NOT NULL CHECK (volume_l > 0.0 AND volume_l < 'Infinity'::double precision),
     volume_l_tolerance_percentage DOUBLE PRECISION NOT NULL DEFAULT 5.0
@@ -114,17 +74,11 @@ CREATE TABLE aliquoting_procedure_templates (
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (aliquot_slot_namespace_id, aliquot_slot_id, namespace_id, id, aliquoted_into_slot_namespace_id, aliquoted_into_slot_id, organization_namespace_id, organization_id)
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, placed_into_slot_namespace_id, placed_into_slot_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `aliquoted_from_model_id`.
     aliquoted_from_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `aliquoted_into_model_id`.
     aliquoted_into_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `aliquot_model_id`.
     aliquot_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `aliquoted_with_model_id`.
     aliquoted_with_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `source_sample_model_id`.
     source_sample_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
@@ -135,8 +89,54 @@ CREATE TABLE aliquoting_procedure_templates (
     FOREIGN KEY (source_sample_model_namespace_id, source_sample_model_id, source_sample_model_archived, source_sample_model_organization_namespace_id, source_sample_model_organization_id) REFERENCES sample_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE aliquoting_procedure_templates IS 'Typed slots and parameters for aliquoting.';
+COMMENT ON COLUMN aliquoting_procedure_templates.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN aliquoting_procedure_templates.id IS 'Identity shared with the parent template.';
+COMMENT ON COLUMN aliquoting_procedure_templates.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN aliquoting_procedure_templates.organization_id IS 'Organization containing the parent resource.';
+COMMENT ON COLUMN aliquoting_procedure_templates.source_sample_slot_namespace_id IS 'Namespace of `source_sample_slot_id`.';
+COMMENT ON COLUMN aliquoting_procedure_templates.source_sample_slot_id IS 'Slot declaring the source sample.';
+COMMENT ON COLUMN aliquoting_procedure_templates.source_sample_model_namespace_id IS 'Namespace of `source_sample_model_id`.';
+COMMENT ON COLUMN aliquoting_procedure_templates.source_sample_model_id IS 'Admissible model for the source sample.';
+COMMENT ON COLUMN aliquoting_procedure_templates.source_sample_model_organization_namespace_id IS 'Namespace of `source_sample_model_organization_id`.';
+COMMENT ON COLUMN aliquoting_procedure_templates.source_sample_model_organization_id IS 'connetto organization owning the row named by `source_sample_model_id`.';
+COMMENT ON COLUMN aliquoting_procedure_templates.source_sample_slot_role_id IS 'Required role of the source sample.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquoted_from_slot_namespace_id IS 'Namespace of `aliquoted_from_slot_id`.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquoted_from_slot_id IS 'Slot declaring the `aliquoted_from` assets.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquoted_from_model_namespace_id IS 'Namespace of `aliquoted_from_model_id`.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquoted_from_model_id IS 'Admissible model for the `aliquoted_from` slot.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquoted_from_model_organization_namespace_id IS 'Namespace of `aliquoted_from_model_organization_id`.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquoted_from_model_organization_id IS 'connetto organization owning the row named by `aliquoted_from_model_id`.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquoted_from_slot_role_id IS 'Required role of the `aliquoted_from` slot.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquoted_into_slot_namespace_id IS 'Namespace of `aliquoted_into_slot_id`.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquoted_into_slot_id IS 'Slot declaring the `aliquoted_into` assets.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquoted_into_model_namespace_id IS 'Namespace of `aliquoted_into_model_id`.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquoted_into_model_id IS 'Admissible model for the `aliquoted_into` slot.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquoted_into_model_organization_namespace_id IS 'Namespace of `aliquoted_into_model_organization_id`.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquoted_into_model_organization_id IS 'connetto organization owning the row named by `aliquoted_into_model_id`.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquoted_into_slot_role_id IS 'Required role of the `aliquoted_into` slot.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquot_slot_namespace_id IS 'Namespace of `aliquot_slot_id`.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquot_slot_id IS 'Slot declaring the produced `aliquot` sample.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquot_model_namespace_id IS 'Namespace of `aliquot_model_id`.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquot_model_id IS 'Admissible model for the `aliquot` sample.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquot_model_organization_namespace_id IS 'Namespace of `aliquot_model_organization_id`.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquot_model_organization_id IS 'connetto organization owning the row named by `aliquot_model_id`.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquot_slot_role_id IS 'Required role of the `aliquot` slot.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquoted_with_slot_namespace_id IS 'Namespace of `aliquoted_with_slot_id`.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquoted_with_slot_id IS 'Slot declaring the `aliquoted_with` assets.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquoted_with_model_namespace_id IS 'Namespace of `aliquoted_with_model_id`.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquoted_with_model_id IS 'Admissible model for the `aliquoted_with` slot.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquoted_with_model_organization_namespace_id IS 'Namespace of `aliquoted_with_model_organization_id`.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquoted_with_model_organization_id IS 'connetto organization owning the row named by `aliquoted_with_model_id`.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquoted_with_slot_role_id IS 'Required role of the `aliquoted_with` slot.';
 COMMENT ON COLUMN aliquoting_procedure_templates.volume_l IS 'Volume in liters.';
 COMMENT ON COLUMN aliquoting_procedure_templates.volume_l_tolerance_percentage IS 'Allowed volume deviation as a percentage of the target.';
+COMMENT ON COLUMN aliquoting_procedure_templates.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquoted_from_model_archived IS 'Archive state of the row named by `aliquoted_from_model_id`.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquoted_into_model_archived IS 'Archive state of the row named by `aliquoted_into_model_id`.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquot_model_archived IS 'Archive state of the row named by `aliquot_model_id`.';
+COMMENT ON COLUMN aliquoting_procedure_templates.aliquoted_with_model_archived IS 'Archive state of the row named by `aliquoted_with_model_id`.';
+COMMENT ON COLUMN aliquoting_procedure_templates.source_sample_model_archived IS 'Archive state of the row named by `source_sample_model_id`.';
 CREATE INDEX ON aliquoting_procedure_templates (aliquot_model_namespace_id, aliquot_model_id);
 CREATE INDEX ON aliquoting_procedure_templates (aliquoted_from_model_namespace_id, aliquoted_from_model_id);
 CREATE INDEX ON aliquoting_procedure_templates (aliquoted_into_model_namespace_id, aliquoted_into_model_id);
@@ -227,42 +227,42 @@ CREATE POLICY aliquoting_procedure_templates_blocked_update ON aliquoting_proced
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
--- Recorded execution of a aliquoting template.
 CREATE TABLE aliquoting_procedures (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identity shared with the parent procedure.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES procedures (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `aliquoting_procedure_template_id`.
     aliquoting_procedure_template_namespace_id UUID NOT NULL,
-    -- Typed template executed by this procedure.
     aliquoting_procedure_template_id UUID NOT NULL,
-    -- Namespace of `aliquoting_procedure_template_organization_id`.
     aliquoting_procedure_template_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `aliquoting_procedure_template_id`.
     aliquoting_procedure_template_organization_id UUID NOT NULL,
     FOREIGN KEY (aliquoting_procedure_template_namespace_id, aliquoting_procedure_template_id, aliquoting_procedure_template_organization_namespace_id, aliquoting_procedure_template_organization_id) REFERENCES aliquoting_procedure_templates (namespace_id, id, organization_namespace_id, organization_id),
-    -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
     volume_l DOUBLE PRECISION CHECK (volume_l > 0.0 AND volume_l < 'Infinity'::double precision),
     CHECK (status_id <> 'completed' OR volume_l IS NOT NULL),
     FOREIGN KEY (namespace_id, id, aliquoting_procedure_template_namespace_id, aliquoting_procedure_template_id, status_id, organization_namespace_id, organization_id)
         REFERENCES procedures (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) ON DELETE CASCADE
         DEFERRABLE INITIALLY DEFERRED,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `aliquoting_procedure_template_id`.
     aliquoting_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (aliquoting_procedure_template_namespace_id, aliquoting_procedure_template_id, aliquoting_procedure_template_archived, aliquoting_procedure_template_organization_namespace_id, aliquoting_procedure_template_organization_id) REFERENCES aliquoting_procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE aliquoting_procedures IS 'Recorded execution of a aliquoting template.';
+COMMENT ON COLUMN aliquoting_procedures.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN aliquoting_procedures.id IS 'Identity shared with the parent procedure.';
+COMMENT ON COLUMN aliquoting_procedures.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN aliquoting_procedures.organization_id IS 'Organization containing the parent resource.';
+COMMENT ON COLUMN aliquoting_procedures.aliquoting_procedure_template_namespace_id IS 'Namespace of `aliquoting_procedure_template_id`.';
+COMMENT ON COLUMN aliquoting_procedures.aliquoting_procedure_template_id IS 'Typed template executed by this procedure.';
+COMMENT ON COLUMN aliquoting_procedures.aliquoting_procedure_template_organization_namespace_id IS 'Namespace of `aliquoting_procedure_template_organization_id`.';
+COMMENT ON COLUMN aliquoting_procedures.aliquoting_procedure_template_organization_id IS 'connetto organization owning the row named by `aliquoting_procedure_template_id`.';
+COMMENT ON COLUMN aliquoting_procedures.status_id IS 'Execution status copied from the parent procedure.';
 COMMENT ON COLUMN aliquoting_procedures.volume_l IS 'Measured volume l.';
+COMMENT ON COLUMN aliquoting_procedures.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN aliquoting_procedures.aliquoting_procedure_template_archived IS 'Archive state of the row named by `aliquoting_procedure_template_id`.';
 CREATE INDEX ON aliquoting_procedures (aliquoting_procedure_template_namespace_id, aliquoting_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('aliquoting_procedures');
 UPDATE table_names SET instance_table_name_id = 'aliquoting_procedures'

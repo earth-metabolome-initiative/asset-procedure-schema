@@ -8,47 +8,28 @@
 -- `centrifuged_with` | `instrument` | The centrifuge separates the contents.
 -- `centrifuged_container` | `input` | The container remains after centrifugation.
 
--- Typed slots and parameters for centrifuge.
 CREATE TABLE centrifuge_procedure_templates (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identity shared with the parent template.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `centrifuged_with_slot_id`.
     centrifuged_with_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `centrifuged_with` assets.
     centrifuged_with_slot_id UUID NOT NULL,
-    -- Namespace of `centrifuged_with_model_id`.
     centrifuged_with_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `centrifuged_with` slot.
     centrifuged_with_model_id UUID NOT NULL,
-    -- Namespace of `centrifuged_with_model_organization_id`.
     centrifuged_with_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `centrifuged_with_model_id`.
     centrifuged_with_model_organization_id UUID NOT NULL,
     FOREIGN KEY (centrifuged_with_model_namespace_id, centrifuged_with_model_id, centrifuged_with_model_organization_namespace_id, centrifuged_with_model_organization_id) REFERENCES centrifuge_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `centrifuged_with` slot.
     centrifuged_with_slot_role_id TEXT GENERATED ALWAYS AS ('instrument') STORED NOT NULL,
-    -- Namespace of `centrifuged_container_slot_id`.
     centrifuged_container_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `centrifuged_container` assets.
     centrifuged_container_slot_id UUID NOT NULL,
-    -- Namespace of `centrifuged_container_model_id`.
     centrifuged_container_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `centrifuged_container` slot.
     centrifuged_container_model_id UUID NOT NULL,
-    -- Namespace of `centrifuged_container_model_organization_id`.
     centrifuged_container_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `centrifuged_container_model_id`.
     centrifuged_container_model_organization_id UUID NOT NULL,
     FOREIGN KEY (centrifuged_container_model_namespace_id, centrifuged_container_model_id, centrifuged_container_model_organization_namespace_id, centrifuged_container_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `centrifuged_container` slot.
     centrifuged_container_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
     temperature_k DOUBLE PRECISION NOT NULL DEFAULT 293.15 CHECK (temperature_k > 0.0 AND temperature_k < 'Infinity'::double precision),
     temperature_tolerance_percentage DOUBLE PRECISION NOT NULL DEFAULT 1.0 CHECK ( temperature_tolerance_percentage > 0.0 AND temperature_tolerance_percentage <= 100.0 ),
@@ -60,11 +41,8 @@ CREATE TABLE centrifuge_procedure_templates (
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (centrifuged_container_slot_namespace_id, centrifuged_container_slot_id, namespace_id, id, centrifuged_container_model_namespace_id, centrifuged_container_model_id, centrifuged_container_slot_role_id, organization_namespace_id, organization_id)
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `centrifuged_with_model_id`.
     centrifuged_with_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `centrifuged_container_model_id`.
     centrifuged_container_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
@@ -72,12 +50,34 @@ CREATE TABLE centrifuge_procedure_templates (
     FOREIGN KEY (centrifuged_container_model_namespace_id, centrifuged_container_model_id, centrifuged_container_model_archived, centrifuged_container_model_organization_namespace_id, centrifuged_container_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE centrifuge_procedure_templates IS 'Typed slots and parameters for centrifuge.';
+COMMENT ON COLUMN centrifuge_procedure_templates.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN centrifuge_procedure_templates.id IS 'Identity shared with the parent template.';
+COMMENT ON COLUMN centrifuge_procedure_templates.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN centrifuge_procedure_templates.organization_id IS 'Organization containing the parent resource.';
+COMMENT ON COLUMN centrifuge_procedure_templates.centrifuged_with_slot_namespace_id IS 'Namespace of `centrifuged_with_slot_id`.';
+COMMENT ON COLUMN centrifuge_procedure_templates.centrifuged_with_slot_id IS 'Slot declaring the `centrifuged_with` assets.';
+COMMENT ON COLUMN centrifuge_procedure_templates.centrifuged_with_model_namespace_id IS 'Namespace of `centrifuged_with_model_id`.';
+COMMENT ON COLUMN centrifuge_procedure_templates.centrifuged_with_model_id IS 'Admissible model for the `centrifuged_with` slot.';
+COMMENT ON COLUMN centrifuge_procedure_templates.centrifuged_with_model_organization_namespace_id IS 'Namespace of `centrifuged_with_model_organization_id`.';
+COMMENT ON COLUMN centrifuge_procedure_templates.centrifuged_with_model_organization_id IS 'connetto organization owning the row named by `centrifuged_with_model_id`.';
+COMMENT ON COLUMN centrifuge_procedure_templates.centrifuged_with_slot_role_id IS 'Required role of the `centrifuged_with` slot.';
+COMMENT ON COLUMN centrifuge_procedure_templates.centrifuged_container_slot_namespace_id IS 'Namespace of `centrifuged_container_slot_id`.';
+COMMENT ON COLUMN centrifuge_procedure_templates.centrifuged_container_slot_id IS 'Slot declaring the `centrifuged_container` assets.';
+COMMENT ON COLUMN centrifuge_procedure_templates.centrifuged_container_model_namespace_id IS 'Namespace of `centrifuged_container_model_id`.';
+COMMENT ON COLUMN centrifuge_procedure_templates.centrifuged_container_model_id IS 'Admissible model for the `centrifuged_container` slot.';
+COMMENT ON COLUMN centrifuge_procedure_templates.centrifuged_container_model_organization_namespace_id IS 'Namespace of `centrifuged_container_model_organization_id`.';
+COMMENT ON COLUMN centrifuge_procedure_templates.centrifuged_container_model_organization_id IS 'connetto organization owning the row named by `centrifuged_container_model_id`.';
+COMMENT ON COLUMN centrifuge_procedure_templates.centrifuged_container_slot_role_id IS 'Required role of the `centrifuged_container` slot.';
 COMMENT ON COLUMN centrifuge_procedure_templates.temperature_k IS 'Target temperature in kelvin.';
 COMMENT ON COLUMN centrifuge_procedure_templates.temperature_tolerance_percentage IS 'Allowed temperature deviation as a percentage of the target.';
 COMMENT ON COLUMN centrifuge_procedure_templates.duration_s IS 'Treatment duration in seconds.';
 COMMENT ON COLUMN centrifuge_procedure_templates.duration_tolerance_percentage IS 'Allowed duration deviation as a percentage of the target.';
 COMMENT ON COLUMN centrifuge_procedure_templates.speed_rpm IS 'Rotational speed in revolutions per minute.';
 COMMENT ON COLUMN centrifuge_procedure_templates.speed_rpm_tolerance_percentage IS 'Allowed speed deviation as a percentage of the target.';
+COMMENT ON COLUMN centrifuge_procedure_templates.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN centrifuge_procedure_templates.centrifuged_with_model_archived IS 'Archive state of the row named by `centrifuged_with_model_id`.';
+COMMENT ON COLUMN centrifuge_procedure_templates.centrifuged_container_model_archived IS 'Archive state of the row named by `centrifuged_container_model_id`.';
 CREATE INDEX ON centrifuge_procedure_templates (centrifuged_container_model_namespace_id, centrifuged_container_model_id);
 CREATE INDEX ON centrifuge_procedure_templates (centrifuged_with_model_namespace_id, centrifuged_with_model_id);
 INSERT INTO table_names (id) VALUES ('centrifuge_procedure_templates');
@@ -157,28 +157,18 @@ CREATE POLICY centrifuge_procedure_templates_blocked_update ON centrifuge_proced
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
--- Recorded execution of a centrifuge template.
 CREATE TABLE centrifuge_procedures (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identity shared with the parent procedure.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES procedures (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `centrifuge_procedure_template_id`.
     centrifuge_procedure_template_namespace_id UUID NOT NULL,
-    -- Typed template executed by this procedure.
     centrifuge_procedure_template_id UUID NOT NULL,
-    -- Namespace of `centrifuge_procedure_template_organization_id`.
     centrifuge_procedure_template_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `centrifuge_procedure_template_id`.
     centrifuge_procedure_template_organization_id UUID NOT NULL,
     FOREIGN KEY (centrifuge_procedure_template_namespace_id, centrifuge_procedure_template_id, centrifuge_procedure_template_organization_namespace_id, centrifuge_procedure_template_organization_id) REFERENCES centrifuge_procedure_templates (namespace_id, id, organization_namespace_id, organization_id),
-    -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
     temperature_k DOUBLE PRECISION CHECK (temperature_k > 0.0 AND temperature_k < 'Infinity'::double precision),
     CHECK (status_id <> 'completed' OR temperature_k IS NOT NULL),
@@ -187,15 +177,25 @@ CREATE TABLE centrifuge_procedures (
     FOREIGN KEY (namespace_id, id, centrifuge_procedure_template_namespace_id, centrifuge_procedure_template_id, status_id, organization_namespace_id, organization_id)
         REFERENCES procedures (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) ON DELETE CASCADE
         DEFERRABLE INITIALLY DEFERRED,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `centrifuge_procedure_template_id`.
     centrifuge_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (centrifuge_procedure_template_namespace_id, centrifuge_procedure_template_id, centrifuge_procedure_template_archived, centrifuge_procedure_template_organization_namespace_id, centrifuge_procedure_template_organization_id) REFERENCES centrifuge_procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE centrifuge_procedures IS 'Recorded execution of a centrifuge template.';
+COMMENT ON COLUMN centrifuge_procedures.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN centrifuge_procedures.id IS 'Identity shared with the parent procedure.';
+COMMENT ON COLUMN centrifuge_procedures.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN centrifuge_procedures.organization_id IS 'Organization containing the parent resource.';
+COMMENT ON COLUMN centrifuge_procedures.centrifuge_procedure_template_namespace_id IS 'Namespace of `centrifuge_procedure_template_id`.';
+COMMENT ON COLUMN centrifuge_procedures.centrifuge_procedure_template_id IS 'Typed template executed by this procedure.';
+COMMENT ON COLUMN centrifuge_procedures.centrifuge_procedure_template_organization_namespace_id IS 'Namespace of `centrifuge_procedure_template_organization_id`.';
+COMMENT ON COLUMN centrifuge_procedures.centrifuge_procedure_template_organization_id IS 'connetto organization owning the row named by `centrifuge_procedure_template_id`.';
+COMMENT ON COLUMN centrifuge_procedures.status_id IS 'Execution status copied from the parent procedure.';
 COMMENT ON COLUMN centrifuge_procedures.temperature_k IS 'Measured temperature k.';
 COMMENT ON COLUMN centrifuge_procedures.speed_rpm IS 'Measured speed rpm.';
+COMMENT ON COLUMN centrifuge_procedures.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN centrifuge_procedures.centrifuge_procedure_template_archived IS 'Archive state of the row named by `centrifuge_procedure_template_id`.';
 CREATE INDEX ON centrifuge_procedures (centrifuge_procedure_template_namespace_id, centrifuge_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('centrifuge_procedures');
 UPDATE table_names SET instance_table_name_id = 'centrifuge_procedures'

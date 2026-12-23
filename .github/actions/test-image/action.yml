@@ -1,0 +1,26 @@
+name: Test image
+description: Loads the PostgreSQL 18 test image tests/image.sh names from the cache, or builds and caches it
+
+runs:
+  using: composite
+  steps:
+    - name: Restore the test image
+      id: image
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/test-image.tar
+        key: test-image-${{ hashFiles('tests/Dockerfile') }}
+    - name: Load the cached test image
+      if: steps.image.outputs.cache-hit == 'true'
+      shell: bash
+      run: docker load -i "$RUNNER_TEMP/test-image.tar"
+    - name: Build the test image
+      if: steps.image.outputs.cache-hit != 'true'
+      shell: bash
+      run: docker save -o "$RUNNER_TEMP/test-image.tar" "$(bash tests/image.sh)"
+    - name: Save the test image
+      if: steps.image.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/test-image.tar
+        key: ${{ steps.image.outputs.cache-primary-key }}

@@ -4,12 +4,12 @@ version = "0.1.0"
 edition.workspace = true
 
 [dependencies]
+aps-test-image = { path = "../aps-test-image" }
 pg2sqlite = { git = "https://github.com/connetto-rs/pg2sqlite", branch = "main", default-features = false, features = [
   "std",
   "diesel",
   "sqlitegis",
 ] }
-connetto-schema-lint = { git = "https://github.com/connetto-rs/connetto-schema", rev = "9963244afd2c6d80085904dcf1480d4c2a4f2210" }
 sqlitegis = { workspace = true, features = ["diesel-sqlite", "bundled-sqlite"] }
 serde.workspace = true
 serde_json.workspace = true
@@ -22,6 +22,7 @@ diesel = { workspace = true, features = [
 aps-organizations.workspace = true
 aps-procedure_templates.workspace = true
 aps-resources.workspace = true
+aps-users.workspace = true
 aps-public-table_kind.workspace = true
 aps-authz-membership_state.workspace = true
 aps-authz-resource_kind.workspace = true

@@ -3,75 +3,95 @@
 
 use std::{collections::HashSet, path::Path, time::Duration};
 
+use aps_test_image::connetto_schema_lint::{SCHEMAS, layer_constrainer, layer_deployment};
+use pg_diesel::{PgDieselDatabase, test_support::TestDbError};
 use sql_traits::{
-    prelude::ParserDB,
     structs::TargetName,
-    traits::{ColumnLike, DatabaseLike, TableLike},
+    traits::{DatabaseLike, TableLike},
 };
 use sqlippy::prelude::{Constrainer, Error, Level, ReferentialEvent};
-use sqlparser::dialect::PostgreSqlDialect;
 
-use crate::shape::named;
+use crate::{
+    scope_policies::{self, ScopePolicyError},
+    shape::named,
+};
 
-/// The schema the gate checks and the builder generates from.
+/// The errors of provisioning and reading the schema.
+#[derive(Debug, thiserror::Error)]
+pub enum LoadError {
+    /// The clusters or the slices could not be provided.
+    #[error(transparent)]
+    Image(#[from] aps_test_image::Error),
+    /// The cluster refused a statement or a read.
+    #[error(transparent)]
+    Cluster(#[from] TestDbError),
+    /// The scope policies could not be generated, or the slice holding them
+    /// is stale or could not be written.
+    #[error("scope policies: {0}")]
+    ScopePolicies(#[from] ScopePolicyError),
+}
+
+/// The schema the gate checks and the builder generates from, each read back
+/// from a `PostgreSQL` 18 cluster of the test image.
 pub struct Schema {
-    /// The cluster bootstraps connetto-schema and APS provision roles with.
-    pub cluster: ParserDB,
-    /// The cluster bootstraps, connetto-schema and every APS slice.
-    pub database: ParserDB,
-    /// Tables connetto-schema declares.
-    connetto_tables: HashSet<String>,
+    /// The cluster after the role files and the deployment reader.
+    pub cluster: PgDieselDatabase,
+    /// connetto-schema with its layer and every APS slice.
+    pub database: PgDieselDatabase,
+    /// Tables connetto-schema and its layer declare.
+    pub connetto_tables: HashSet<String>,
+}
+
+/// The database `sql` creates on a cluster of the test image, read back
+/// under the deployment's schemas.
+#[cfg(test)]
+pub(crate) fn fixture(sql: &str) -> PgDieselDatabase {
+    aps_test_image::fixture(sql, &SCHEMAS)
 }
 
 impl Schema {
-    /// Parses the cluster bootstraps, connetto-schema and the APS slices under
-    /// the repository `root`, in the order `tests/run.sh` applies them.
+    /// Applies the role files, the deployment reader, connetto-schema, its
+    /// layer and the APS slices under the repository `root` on a cluster of
+    /// the test image, as `tests/run.sh` does, and reads each step back. The
+    /// scope policies generated from the schema without them are checked
+    /// against their slice, or written there when `write_scope_policies` is
+    /// set.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Panics if a slice cannot be read or parsed.
-    #[must_use]
-    pub fn load(root: &Path) -> Self {
-        let connetto_cluster_path = root.join("connetto-schema/cluster");
-        let aps_cluster_path = root.join("cluster");
-        let connetto_path = root.join("connetto-schema/sql");
-        let aps_path = root.join("sql");
-        let cluster = ParserDB::from_paths(
-            &PostgreSqlDialect {},
-            &[connetto_cluster_path.as_path(), aps_cluster_path.as_path()],
-        )
-        .expect("the cluster bootstraps parse");
-        let connetto = ParserDB::from_paths(
-            &PostgreSqlDialect {},
-            &[connetto_cluster_path.as_path(), connetto_path.as_path()],
-        )
-        .expect("connetto-schema parses");
-        let database = ParserDB::from_paths(
-            &PostgreSqlDialect {},
-            &[
-                connetto_cluster_path.as_path(),
-                aps_cluster_path.as_path(),
-                connetto_path.as_path(),
-                aps_path.as_path(),
-            ],
-        )
-        .expect("the APS schema parses");
-        let connetto_tables =
-            connetto.tables().map(|table| table.table_name().to_owned()).collect();
-        Self { cluster, database, connetto_tables }
+    /// Returns an error if a file cannot be read, the image cannot be built,
+    /// the cluster refuses a statement or the scope policy slice is stale.
+    pub fn load(root: &Path, write_scope_policies: bool) -> Result<Self, LoadError> {
+        let lease = aps_test_image::pool()?.lease()?;
+        let base = aps_test_image::apply_base(root, &lease)?;
+        let connetto_tables = base
+            .connetto
+            .read(SCHEMAS)?
+            .tables()
+            .map(|table| table.table_name().to_owned())
+            .collect();
+        let full = lease.create_database_from(&base.aps)?;
+        let policies = scope_policies::policies(&base.aps.read(SCHEMAS)?, &connetto_tables)?;
+        scope_policies::update(root, &policies, write_scope_policies)?;
+        full.apply(&policies)?;
+        let database = full.read(SCHEMAS)?;
+        let cluster = base.cluster;
+        drop((full, base.connetto, base.aps));
+        lease.close()?;
+        Ok(Self { cluster, database, connetto_tables })
     }
 
     /// The findings `SQLippy` and the procedure rules report on the schema
-    /// under connetto-schema's deployment, extended with the APS tables whose
-    /// rows no other organization may reference.
+    /// under connetto-schema's layer deployment, extended with the APS tables
+    /// whose rows no other organization may reference.
     ///
     /// # Panics
     ///
     /// Panics if the columns or the ancestry of a table cannot be looked up.
     #[must_use]
-    pub fn findings(&self) -> Vec<Error<ParserDB>> {
-        let mut deployment = connetto_schema_lint::deployment(&self.cluster)
-            .with_clock_tolerance(Duration::from_secs(5 * 60));
+    pub fn findings(&self) -> Vec<Error<PgDieselDatabase>> {
+        let mut deployment =
+            layer_deployment(&self.cluster).with_clock_tolerance(Duration::from_secs(5 * 60));
         let shared = SHARED
             .iter()
             .map(|(table, _reason)| named(&self.database, table).expect("a shared APS table"))
@@ -96,7 +116,7 @@ impl Schema {
                 );
             }
         }
-        let mut constrainer = connetto_schema_lint::constrainer(deployment);
+        let mut constrainer = layer_constrainer(deployment);
         for rule in MISSING_DOC_RULES {
             constrainer.set_rule_level(rule, Level::Allow);
         }

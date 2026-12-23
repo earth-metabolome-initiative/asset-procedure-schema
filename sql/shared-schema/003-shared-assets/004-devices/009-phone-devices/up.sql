@@ -17,24 +17,24 @@
 --                   +-- phone_devices
 -- Commercial tables decision: Vendor models and lots provide purchase traceability.
 
--- Model catalog for phone-capable devices. A row exists only when the same model identity is valid as both a camera model and a geopositioning device model.
 CREATE TABLE phone_device_models (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable model identifier shared with parent camera/geopositioning models.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES camera_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
     CONSTRAINT phone_device_models_geopositioning
     FOREIGN KEY (namespace_id, id) REFERENCES geopositioning_device_models (namespace_id, id) ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE phone_device_models IS 'Model catalog for phone-capable devices. A row exists only when the same model identity is valid as both a camera model and a geopositioning device model.';
+COMMENT ON COLUMN phone_device_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN phone_device_models.id IS 'Stable model identifier shared with parent camera/geopositioning models.';
+COMMENT ON COLUMN phone_device_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN phone_device_models.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN phone_device_models.archived IS 'Archive state inherited from this resource.';
 INSERT INTO table_names (id) VALUES ('phone_device_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'phone_device_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('camera_models', 'geopositioning_device_models')
@@ -69,23 +69,23 @@ CREATE CONSTRAINT TRIGGER phone_device_models_row AFTER INSERT ON asset_models
 CREATE CONSTRAINT TRIGGER phone_device_models_kept AFTER DELETE ON phone_device_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_phone_device_models_row();
 
--- Commercial phone model catalog. This table is an id-only DAG bridge over commercial camera and commercial geopositioning models, so each row must satisfy both commercial ancestries.
 CREATE TABLE commercial_phone_device_models (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable commercial model identifier shared with both commercial parent models.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES commercial_camera_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
     FOREIGN KEY (namespace_id, id) REFERENCES commercial_geopositioning_device_models (namespace_id, id) ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE commercial_phone_device_models IS 'Commercial phone model catalog. This table is an id-only DAG bridge over commercial camera and commercial geopositioning models, so each row must satisfy both commercial ancestries.';
+COMMENT ON COLUMN commercial_phone_device_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN commercial_phone_device_models.id IS 'Stable commercial model identifier shared with both commercial parent models.';
+COMMENT ON COLUMN commercial_phone_device_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN commercial_phone_device_models.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN commercial_phone_device_models.archived IS 'Archive state inherited from this resource.';
 INSERT INTO table_names (id) VALUES ('commercial_phone_device_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'commercial_phone_device_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('commercial_camera_models', 'commercial_geopositioning_device_models')
@@ -120,26 +120,26 @@ CREATE CONSTRAINT TRIGGER commercial_phone_device_models_row AFTER INSERT ON ass
 CREATE CONSTRAINT TRIGGER commercial_phone_device_models_kept AFTER DELETE ON commercial_phone_device_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_phone_device_models_row();
 
--- Commercial lot catalog for phone devices. A row exists only when the same lot identity is valid as both a commercial camera lot and a commercial geopositioning-device lot.
 CREATE TABLE commercial_phone_device_lots (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable lot identifier shared with both commercial parent lot tables.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES commercial_camera_lots (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
     CONSTRAINT commercial_phone_device_lots_geopositioning
     FOREIGN KEY (namespace_id, id) REFERENCES commercial_geopositioning_device_lots (namespace_id, id) ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE commercial_phone_device_lots IS 'Commercial lot catalog for phone devices. A row exists only when the same lot identity is valid as both a commercial camera lot and a commercial geopositioning-device lot.';
+COMMENT ON COLUMN commercial_phone_device_lots.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN commercial_phone_device_lots.id IS 'Stable lot identifier shared with both commercial parent lot tables.';
+COMMENT ON COLUMN commercial_phone_device_lots.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN commercial_phone_device_lots.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN commercial_phone_device_lots.archived IS 'Archive state inherited from this resource.';
 INSERT INTO table_names (id) VALUES ('commercial_phone_device_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'commercial_phone_device_lots'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('commercial_camera_lots', 'commercial_geopositioning_device_lots')
@@ -176,11 +176,8 @@ CREATE CONSTRAINT TRIGGER commercial_phone_device_lots_row AFTER INSERT ON asset
 CREATE CONSTRAINT TRIGGER commercial_phone_device_lots_kept AFTER DELETE ON commercial_phone_device_lots
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_phone_device_lots_row();
 
--- Physical phone devices tracked in inventory and procedure execution. A row exists only when the same physical asset identity is valid as both a camera and a geopositioning device.
 CREATE TABLE phone_devices (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable device identifier shared with parent camera/geopositioning devices.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES cameras (namespace_id, id) ON DELETE CASCADE,
@@ -188,25 +185,28 @@ CREATE TABLE phone_devices (
     organization_id UUID NOT NULL,
     commercial_phone_device_lot_namespace_id UUID NOT NULL,
     commercial_phone_device_lot_id UUID NOT NULL,
-    -- Namespace of `commercial_phone_device_lot_organization_id`.
     commercial_phone_device_lot_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `commercial_phone_device_lot_id`.
     commercial_phone_device_lot_organization_id UUID NOT NULL,
     FOREIGN KEY (commercial_phone_device_lot_namespace_id, commercial_phone_device_lot_id, commercial_phone_device_lot_organization_namespace_id, commercial_phone_device_lot_organization_id) REFERENCES commercial_phone_device_lots (namespace_id, id, organization_namespace_id, organization_id),
     CONSTRAINT phone_devices_geopositioning
     FOREIGN KEY (namespace_id, id) REFERENCES geopositioning_devices (namespace_id, id) ON DELETE CASCADE,
     FOREIGN KEY (namespace_id, id, commercial_phone_device_lot_namespace_id, commercial_phone_device_lot_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `commercial_phone_device_lot_id`.
     commercial_phone_device_lot_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (commercial_phone_device_lot_namespace_id, commercial_phone_device_lot_id, commercial_phone_device_lot_archived, commercial_phone_device_lot_organization_namespace_id, commercial_phone_device_lot_organization_id) REFERENCES commercial_phone_device_lots (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE phone_devices IS 'Physical phone devices tracked in inventory and procedure execution. A row exists only when the same physical asset identity is valid as both a camera and a geopositioning device.';
+COMMENT ON COLUMN phone_devices.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN phone_devices.id IS 'Stable device identifier shared with parent camera/geopositioning devices.';
 COMMENT ON COLUMN phone_devices.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN phone_devices.organization_id IS 'Organization containing this resource.';
 COMMENT ON COLUMN phone_devices.commercial_phone_device_lot_namespace_id IS 'Namespace of `commercial_phone_device_lot_id`.';
 COMMENT ON COLUMN phone_devices.commercial_phone_device_lot_id IS 'Commercial lot model instantiated by this physical asset.';
+COMMENT ON COLUMN phone_devices.commercial_phone_device_lot_organization_namespace_id IS 'Namespace of `commercial_phone_device_lot_organization_id`.';
+COMMENT ON COLUMN phone_devices.commercial_phone_device_lot_organization_id IS 'connetto organization owning the row named by `commercial_phone_device_lot_id`.';
+COMMENT ON COLUMN phone_devices.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN phone_devices.commercial_phone_device_lot_archived IS 'Archive state of the row named by `commercial_phone_device_lot_id`.';
 CREATE INDEX ON phone_devices (commercial_phone_device_lot_namespace_id, commercial_phone_device_lot_id);
 INSERT INTO table_names (id) VALUES ('phone_devices');
 UPDATE table_names SET instance_table_name_id = 'phone_devices'

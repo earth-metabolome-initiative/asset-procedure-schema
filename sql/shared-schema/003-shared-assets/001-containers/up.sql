@@ -15,25 +15,25 @@
 --                   +-- volumetric_containers
 -- Commercial tables decision: No vendor model or lot specialization is required.
 
--- Catalog of reusable container models for physical container assets.
 CREATE TABLE container_models (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable model identifier inherited from `physical_asset_models`.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_asset_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE container_models IS 'Catalog of reusable container models for physical container assets.';
+COMMENT ON COLUMN container_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN container_models.id IS 'Stable model identifier inherited from `physical_asset_models`.';
+COMMENT ON COLUMN container_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN container_models.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN container_models.archived IS 'Archive state inherited from this resource.';
 INSERT INTO table_names (id) VALUES ('container_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'container_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
@@ -68,42 +68,25 @@ CREATE CONSTRAINT TRIGGER container_models_row AFTER INSERT ON asset_models
 CREATE CONSTRAINT TRIGGER container_models_kept AFTER DELETE ON container_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_container_models_row();
 
--- Rule set that defines which physical asset models can be contained by a specific container model and in what quantity.
 CREATE TABLE container_compatibility_rules (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable rule identifier inherited from its `resources` row of kind `'ownable'`.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES resources (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `project_id`.
     project_namespace_id UUID NOT NULL,
-    -- Project containing this ownable, the container model's project.
     project_id UUID NOT NULL,
-    -- Concrete APS table holding this row.
     table_name_id public.table_kind NOT NULL REFERENCES table_names (id) CHECK (table_name_id = 'container_compatibility_rules'::public.table_kind),
-    -- Namespace of `container_model_id`.
     container_model_namespace_id UUID NOT NULL,
-    -- Container model that receives contained assets.
     container_model_id UUID NOT NULL,
     FOREIGN KEY (container_model_namespace_id, container_model_id, organization_namespace_id, organization_id) REFERENCES container_models (namespace_id, id, organization_namespace_id, organization_id) ON DELETE RESTRICT,
-    -- Namespace of `contained_asset_model_id`.
     contained_asset_model_namespace_id UUID NOT NULL,
-    -- Physical asset model allowed inside the container model.
     contained_asset_model_id UUID NOT NULL,
-    -- Namespace of `contained_asset_model_organization_id`.
     contained_asset_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `contained_asset_model_id`.
     contained_asset_model_organization_id UUID NOT NULL,
     FOREIGN KEY (contained_asset_model_namespace_id, contained_asset_model_id, contained_asset_model_organization_namespace_id, contained_asset_model_organization_id) REFERENCES physical_asset_models (namespace_id, id, organization_namespace_id, organization_id) ON DELETE RESTRICT,
-    -- Maximum allowed count of `contained_asset_model_id` in the container.
     quantity SMALLINT NOT NULL DEFAULT 1 CHECK (quantity > 0),
-    -- Whether a template slot or a placement relies on the rule, which
-    -- then keeps its quantity and stays.
     in_use BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (container_model_namespace_id, container_model_id, project_namespace_id, project_id, contained_asset_model_namespace_id, contained_asset_model_id, organization_namespace_id, organization_id),
     CHECK (
@@ -113,18 +96,34 @@ CREATE TABLE container_compatibility_rules (
     -- Moving a container model moves its rules in the same transaction.
     FOREIGN KEY (container_model_namespace_id, container_model_id, project_namespace_id, project_id, organization_namespace_id, organization_id) REFERENCES asset_models (namespace_id, id, project_namespace_id, project_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, container_model_namespace_id, container_model_id, container_model_archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Resource kind fixed to `'ownable'`.
     kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'::authz.resource_kind),
-    -- Archive state of the row named by `container_model_id`.
     container_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `contained_asset_model_id`.
     contained_asset_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (container_model_namespace_id, container_model_id, container_model_archived) REFERENCES container_models (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (contained_asset_model_namespace_id, contained_asset_model_id, contained_asset_model_archived, contained_asset_model_organization_namespace_id, contained_asset_model_organization_id) REFERENCES physical_asset_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, kind, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE container_compatibility_rules IS 'Rule set that defines which physical asset models can be contained by a specific container model and in what quantity.';
+COMMENT ON COLUMN container_compatibility_rules.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN container_compatibility_rules.id IS 'Stable rule identifier inherited from its `resources` row of kind `''ownable''`.';
+COMMENT ON COLUMN container_compatibility_rules.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN container_compatibility_rules.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN container_compatibility_rules.project_namespace_id IS 'Namespace of `project_id`.';
+COMMENT ON COLUMN container_compatibility_rules.project_id IS 'Project containing this ownable, the container model''s project.';
+COMMENT ON COLUMN container_compatibility_rules.table_name_id IS 'Concrete APS table holding this row.';
+COMMENT ON COLUMN container_compatibility_rules.container_model_namespace_id IS 'Namespace of `container_model_id`.';
+COMMENT ON COLUMN container_compatibility_rules.container_model_id IS 'Container model that receives contained assets.';
+COMMENT ON COLUMN container_compatibility_rules.contained_asset_model_namespace_id IS 'Namespace of `contained_asset_model_id`.';
+COMMENT ON COLUMN container_compatibility_rules.contained_asset_model_id IS 'Physical asset model allowed inside the container model.';
+COMMENT ON COLUMN container_compatibility_rules.contained_asset_model_organization_namespace_id IS 'Namespace of `contained_asset_model_organization_id`.';
+COMMENT ON COLUMN container_compatibility_rules.contained_asset_model_organization_id IS 'connetto organization owning the row named by `contained_asset_model_id`.';
+COMMENT ON COLUMN container_compatibility_rules.quantity IS 'Maximum allowed count of `contained_asset_model_id` in the container.';
+COMMENT ON COLUMN container_compatibility_rules.in_use IS 'Whether a template slot or a placement relies on the rule, which then keeps its quantity and stays.';
+COMMENT ON COLUMN container_compatibility_rules.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN container_compatibility_rules.kind IS 'Resource kind fixed to `''ownable''`.';
+COMMENT ON COLUMN container_compatibility_rules.container_model_archived IS 'Archive state of the row named by `container_model_id`.';
+COMMENT ON COLUMN container_compatibility_rules.contained_asset_model_archived IS 'Archive state of the row named by `contained_asset_model_id`.';
 CREATE INDEX ON container_compatibility_rules (contained_asset_model_namespace_id, contained_asset_model_id);
 CREATE INDEX ON container_compatibility_rules (table_name_id);
 CREATE INDEX ON container_compatibility_rules (organization_namespace_id, organization_id, container_model_namespace_id, container_model_id);
@@ -149,24 +148,24 @@ CREATE TRIGGER container_compatibility_rules_frozen_update BEFORE UPDATE OF name
         OR OLD.quantity IS DISTINCT FROM NEW.quantity
         OR OLD.in_use IS DISTINCT FROM NEW.in_use)) EXECUTE FUNCTION refuse_frozen_definition();
 
--- Specialization of container models with known empty mass.
 CREATE TABLE weighed_container_models (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable model identifier inherited from `container_models`.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES container_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Empty container mass.
     mass_kg DOUBLE PRECISION NOT NULL CHECK (mass_kg > 0.0 AND mass_kg < 'Infinity'::double precision),
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE weighed_container_models IS 'Specialization of container models with known empty mass.';
+COMMENT ON COLUMN weighed_container_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN weighed_container_models.id IS 'Stable model identifier inherited from `container_models`.';
+COMMENT ON COLUMN weighed_container_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN weighed_container_models.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN weighed_container_models.mass_kg IS 'Empty container mass.';
+COMMENT ON COLUMN weighed_container_models.archived IS 'Archive state inherited from this resource.';
 INSERT INTO table_names (id) VALUES ('weighed_container_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'weighed_container_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('container_models')
@@ -201,29 +200,28 @@ CREATE CONSTRAINT TRIGGER weighed_container_models_row AFTER INSERT ON asset_mod
 CREATE CONSTRAINT TRIGGER weighed_container_models_kept AFTER DELETE ON weighed_container_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_weighed_container_models_row();
 
--- Specialization of container models with known maximum volume.
 CREATE TABLE volumetric_container_models (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable model identifier inherited from `container_models`.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES container_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Maximum internal volume.
     volume_l DOUBLE PRECISION NOT NULL CHECK (volume_l > 0.0 AND volume_l < 'Infinity'::double precision),
-    -- Whether a transfer template or a run relies on the volume, which then
-    -- stays as it is.
     in_use BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE volumetric_container_models IS 'Specialization of container models with known maximum volume.';
+COMMENT ON COLUMN volumetric_container_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN volumetric_container_models.id IS 'Stable model identifier inherited from `container_models`.';
+COMMENT ON COLUMN volumetric_container_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN volumetric_container_models.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN volumetric_container_models.volume_l IS 'Maximum internal volume.';
+COMMENT ON COLUMN volumetric_container_models.in_use IS 'Whether a transfer template or a run relies on the volume, which then stays as it is.';
+COMMENT ON COLUMN volumetric_container_models.archived IS 'Archive state inherited from this resource.';
 INSERT INTO table_names (id) VALUES ('volumetric_container_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'volumetric_container_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('container_models')
@@ -264,23 +262,23 @@ CREATE CONSTRAINT TRIGGER volumetric_container_models_row AFTER INSERT ON asset_
 CREATE CONSTRAINT TRIGGER volumetric_container_models_kept AFTER DELETE ON volumetric_container_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_volumetric_container_models_row();
 
--- Container models with both empty mass and maximum volume.
 CREATE TABLE weighed_volumetric_container_models (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Model shared by the weighed and volumetric subtypes.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES weighed_container_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
     FOREIGN KEY (namespace_id, id) REFERENCES volumetric_container_models (namespace_id, id) ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE weighed_volumetric_container_models IS 'Container models with both empty mass and maximum volume.';
+COMMENT ON COLUMN weighed_volumetric_container_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN weighed_volumetric_container_models.id IS 'Model shared by the weighed and volumetric subtypes.';
+COMMENT ON COLUMN weighed_volumetric_container_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN weighed_volumetric_container_models.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN weighed_volumetric_container_models.archived IS 'Archive state inherited from this resource.';
 INSERT INTO table_names (id) VALUES ('weighed_volumetric_container_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'weighed_volumetric_container_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('weighed_container_models', 'volumetric_container_models')
@@ -315,11 +313,8 @@ CREATE CONSTRAINT TRIGGER weighed_volumetric_container_models_row AFTER INSERT O
 CREATE CONSTRAINT TRIGGER weighed_volumetric_container_models_kept AFTER DELETE ON weighed_volumetric_container_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_weighed_volumetric_container_models_row();
 
--- Physical containers tracked in inventory and execution contexts.
 CREATE TABLE containers (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable asset identifier inherited from `physical_assets`.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_assets (namespace_id, id) ON DELETE CASCADE,
@@ -327,23 +322,26 @@ CREATE TABLE containers (
     organization_id UUID NOT NULL,
     container_model_namespace_id UUID NOT NULL,
     container_model_id UUID NOT NULL,
-    -- Namespace of `container_model_organization_id`.
     container_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `container_model_id`.
     container_model_organization_id UUID NOT NULL,
     FOREIGN KEY (container_model_namespace_id, container_model_id, container_model_organization_namespace_id, container_model_organization_id) REFERENCES container_models (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, container_model_namespace_id, container_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `container_model_id`.
     container_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (container_model_namespace_id, container_model_id, container_model_archived, container_model_organization_namespace_id, container_model_organization_id) REFERENCES container_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE containers IS 'Physical containers tracked in inventory and execution contexts.';
+COMMENT ON COLUMN containers.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN containers.id IS 'Stable asset identifier inherited from `physical_assets`.';
 COMMENT ON COLUMN containers.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN containers.organization_id IS 'Organization containing this resource.';
 COMMENT ON COLUMN containers.container_model_namespace_id IS 'Namespace of `container_model_id`.';
 COMMENT ON COLUMN containers.container_model_id IS 'Container model instantiated by this physical container.';
+COMMENT ON COLUMN containers.container_model_organization_namespace_id IS 'Namespace of `container_model_organization_id`.';
+COMMENT ON COLUMN containers.container_model_organization_id IS 'connetto organization owning the row named by `container_model_id`.';
+COMMENT ON COLUMN containers.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN containers.container_model_archived IS 'Archive state of the row named by `container_model_id`.';
 CREATE INDEX ON containers (container_model_namespace_id, container_model_id);
 INSERT INTO table_names (id) VALUES ('containers');
 UPDATE table_names SET instance_table_name_id = 'containers'
@@ -381,11 +379,8 @@ CREATE CONSTRAINT TRIGGER containers_row AFTER INSERT ON assets
 CREATE CONSTRAINT TRIGGER containers_kept AFTER DELETE ON containers
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_containers_row();
 
--- Physical containers whose model explicitly carries volumetric metadata.
 CREATE TABLE volumetric_containers (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable asset identifier inherited from `containers`.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES containers (namespace_id, id) ON DELETE CASCADE,
@@ -393,23 +388,26 @@ CREATE TABLE volumetric_containers (
     organization_id UUID NOT NULL,
     volumetric_container_model_namespace_id UUID NOT NULL,
     volumetric_container_model_id UUID NOT NULL,
-    -- Namespace of `volumetric_container_model_organization_id`.
     volumetric_container_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `volumetric_container_model_id`.
     volumetric_container_model_organization_id UUID NOT NULL,
     FOREIGN KEY (volumetric_container_model_namespace_id, volumetric_container_model_id, volumetric_container_model_organization_namespace_id, volumetric_container_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, volumetric_container_model_namespace_id, volumetric_container_model_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `volumetric_container_model_id`.
     volumetric_container_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (volumetric_container_model_namespace_id, volumetric_container_model_id, volumetric_container_model_archived, volumetric_container_model_organization_namespace_id, volumetric_container_model_organization_id) REFERENCES volumetric_container_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE volumetric_containers IS 'Physical containers whose model explicitly carries volumetric metadata.';
+COMMENT ON COLUMN volumetric_containers.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN volumetric_containers.id IS 'Stable asset identifier inherited from `containers`.';
 COMMENT ON COLUMN volumetric_containers.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN volumetric_containers.organization_id IS 'Organization containing this resource.';
 COMMENT ON COLUMN volumetric_containers.volumetric_container_model_namespace_id IS 'Namespace of `volumetric_container_model_id`.';
 COMMENT ON COLUMN volumetric_containers.volumetric_container_model_id IS 'Volumetric model instantiated by this container.';
+COMMENT ON COLUMN volumetric_containers.volumetric_container_model_organization_namespace_id IS 'Namespace of `volumetric_container_model_organization_id`.';
+COMMENT ON COLUMN volumetric_containers.volumetric_container_model_organization_id IS 'connetto organization owning the row named by `volumetric_container_model_id`.';
+COMMENT ON COLUMN volumetric_containers.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN volumetric_containers.volumetric_container_model_archived IS 'Archive state of the row named by `volumetric_container_model_id`.';
 CREATE INDEX ON volumetric_containers (volumetric_container_model_namespace_id, volumetric_container_model_id);
 INSERT INTO table_names (id) VALUES ('volumetric_containers');
 UPDATE table_names SET instance_table_name_id = 'volumetric_containers'
@@ -447,24 +445,24 @@ CREATE CONSTRAINT TRIGGER volumetric_containers_row AFTER INSERT ON assets
 CREATE CONSTRAINT TRIGGER volumetric_containers_kept AFTER DELETE ON volumetric_containers
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_volumetric_containers_row();
 
--- Catalog of models whose primary role is sealing container openings.
 CREATE TABLE container_sealer_models (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable model identifier inherited from `physical_asset_models`.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_asset_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE container_sealer_models IS 'Catalog of models whose primary role is sealing container openings.';
+COMMENT ON COLUMN container_sealer_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN container_sealer_models.id IS 'Stable model identifier inherited from `physical_asset_models`.';
+COMMENT ON COLUMN container_sealer_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN container_sealer_models.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN container_sealer_models.archived IS 'Archive state inherited from this resource.';
 INSERT INTO table_names (id) VALUES ('container_sealer_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'container_sealer_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')

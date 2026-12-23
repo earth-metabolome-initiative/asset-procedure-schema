@@ -137,44 +137,33 @@ CREATE TYPE public.table_kind AS ENUM (
     'weighing_procedures'
 );
 
--- Registry of APS tables, named by the `table_name_id` column of every root row
--- so a client can resolve the most concrete table holding a `resource`.
 CREATE TABLE table_names (
-    -- Name of the APS table.
     id public.table_kind PRIMARY KEY,
-    -- Table holding the instances of an asset model or procedure template
-    -- table's rows, the asset table whose model column references the model
-    -- table or the procedure table of a procedure template table. NULL for
-    -- every other table. The slice creating the instance table seeds it.
     instance_table_name_id public.table_kind REFERENCES table_names (id)
 );
+COMMENT ON TABLE table_names IS 'Registry of APS tables, named by the `table_name_id` column of every root row so a client can resolve the most concrete table holding a `resource`.';
+COMMENT ON COLUMN table_names.id IS 'Name of the APS table.';
+COMMENT ON COLUMN table_names.instance_table_name_id IS 'Table holding the instances of an asset model or procedure template table''s rows, the asset table whose model column references the model table or the procedure table of a procedure template table. NULL for every other table. The slice creating the instance table seeds it.';
 CREATE INDEX ON table_names (instance_table_name_id);
 
--- Reflexive transitive closure of the APS table tree, one row for a table and
--- every table it extends, so a row of a subtype table can be checked against
--- the `table_name_id` of its root row. Each slice seeds the rows of the
--- tables it creates.
 CREATE TABLE table_name_ancestors (
-    -- Table whose ancestors the row lists.
     descendant_table_name_id public.table_kind NOT NULL REFERENCES table_names (id),
-    -- Table the descendant extends, or the descendant itself.
     ancestor_table_name_id public.table_kind NOT NULL REFERENCES table_names (id),
     PRIMARY KEY (descendant_table_name_id, ancestor_table_name_id)
 );
+COMMENT ON TABLE table_name_ancestors IS 'Reflexive transitive closure of the APS table tree, one row for a table and every table it extends, so a row of a subtype table can be checked against the `table_name_id` of its root row. Each slice seeds the rows of the tables it creates.';
+COMMENT ON COLUMN table_name_ancestors.descendant_table_name_id IS 'Table whose ancestors the row lists.';
+COMMENT ON COLUMN table_name_ancestors.ancestor_table_name_id IS 'Table the descendant extends, or the descendant itself.';
 CREATE INDEX ON table_name_ancestors (ancestor_table_name_id);
 
--- Tables whose rows a model of another table may name as its parent model
--- without extending them, such as the product a lot model belongs to. A
--- model's parent sits on the model's table, a table it extends, or an
--- admitted parent table of one of those or a table extending it. Each slice
--- seeds the rows of the tables it creates.
 CREATE TABLE table_name_admitted_parents (
-    -- Table of the model naming the parent.
     table_name_id public.table_kind NOT NULL REFERENCES table_names (id),
-    -- Table the parent model may sit on.
     parent_table_name_id public.table_kind NOT NULL REFERENCES table_names (id),
     PRIMARY KEY (table_name_id, parent_table_name_id)
 );
+COMMENT ON TABLE table_name_admitted_parents IS 'Tables whose rows a model of another table may name as its parent model without extending them, such as the product a lot model belongs to. A model''s parent sits on the model''s table, a table it extends, or an admitted parent table of one of those or a table extending it. Each slice seeds the rows of the tables it creates.';
+COMMENT ON COLUMN table_name_admitted_parents.table_name_id IS 'Table of the model naming the parent.';
+COMMENT ON COLUMN table_name_admitted_parents.parent_table_name_id IS 'Table the parent model may sit on.';
 CREATE INDEX ON table_name_admitted_parents (parent_table_name_id);
 
 -- The table an asset or procedure of a row of `model_table` names, the most
@@ -227,25 +216,21 @@ ALTER FUNCTION require_table_path(public.table_kind, UUID, public.table_kind) OW
 REVOKE EXECUTE ON FUNCTION require_table_path(public.table_kind, UUID, public.table_kind) FROM PUBLIC;
 
 
--- How a procedure treats the asset bound to a slot. `input` exists before and
--- after, `consumed` ceases to exist, `produced` is created by the procedure,
--- `intermediate` is created and used up by steps of the procedure, and
--- `instrument` performs it without entering the lineage of what is produced.
 CREATE TABLE slot_roles (
-    -- Role name.
     id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63)
 );
+COMMENT ON TABLE slot_roles IS 'How a procedure treats the asset bound to a slot. `input` exists before and after, `consumed` ceases to exist, `produced` is created by the procedure, `intermediate` is created and used up by steps of the procedure, and `instrument` performs it without entering the lineage of what is produced.';
+COMMENT ON COLUMN slot_roles.id IS 'Role name.';
 INSERT INTO slot_roles (id) VALUES ('input'), ('consumed'), ('produced'), ('intermediate'), ('instrument');
 
--- Which role a step's child slot may play towards the parent slot it is bound
--- to, so the child's effect on the asset fits what the parent declares.
 CREATE TABLE slot_role_pairs (
-    -- Role of the child template's slot.
     child_role_id TEXT NOT NULL REFERENCES slot_roles (id),
-    -- Role of the parent template's slot.
     parent_role_id TEXT NOT NULL REFERENCES slot_roles (id),
     PRIMARY KEY (child_role_id, parent_role_id)
 );
+COMMENT ON TABLE slot_role_pairs IS 'Which role a step''s child slot may play towards the parent slot it is bound to, so the child''s effect on the asset fits what the parent declares.';
+COMMENT ON COLUMN slot_role_pairs.child_role_id IS 'Role of the child template''s slot.';
+COMMENT ON COLUMN slot_role_pairs.parent_role_id IS 'Role of the parent template''s slot.';
 CREATE INDEX ON slot_role_pairs (parent_role_id);
 INSERT INTO slot_role_pairs (child_role_id, parent_role_id) VALUES
     ('input', 'input'), ('input', 'consumed'), ('input', 'produced'), ('input', 'intermediate'),
@@ -253,27 +238,25 @@ INSERT INTO slot_role_pairs (child_role_id, parent_role_id) VALUES
     ('produced', 'produced'), ('produced', 'intermediate'),
     ('instrument', 'instrument');
 
--- Kind of value a procedure template parameter takes.
 CREATE TABLE parameter_value_kinds (
-    -- Kind name.
     id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63)
 );
+COMMENT ON TABLE parameter_value_kinds IS 'Kind of value a procedure template parameter takes.';
+COMMENT ON COLUMN parameter_value_kinds.id IS 'Kind name.';
 INSERT INTO parameter_value_kinds (id) VALUES ('number'), ('text'), ('boolean');
 
--- Lifecycle of a procedure template. Only a `draft` changes, a `published`
--- template may be executed and a `deprecated` one is kept for history.
 CREATE TABLE procedure_template_states (
-    -- State name.
     id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63)
 );
+COMMENT ON TABLE procedure_template_states IS 'Lifecycle of a procedure template. Only a `draft` changes, a `published` template may be executed and a `deprecated` one is kept for history.';
+COMMENT ON COLUMN procedure_template_states.id IS 'State name.';
 INSERT INTO procedure_template_states (id) VALUES ('draft'), ('published'), ('deprecated');
 
--- Lifecycle of a procedure. The triggers in 005-procedures enforce which
--- transitions are allowed.
 CREATE TABLE procedure_statuses (
-    -- Status name.
     id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63)
 );
+COMMENT ON TABLE procedure_statuses IS 'Lifecycle of a procedure. The triggers in 005-procedures enforce which transitions are allowed.';
+COMMENT ON COLUMN procedure_statuses.id IS 'Status name.';
 INSERT INTO procedure_statuses (id) VALUES ('planned'), ('in_progress'), ('completed'), ('aborted'), ('skipped');
 
 ALTER TABLE table_names ENABLE ROW LEVEL SECURITY;

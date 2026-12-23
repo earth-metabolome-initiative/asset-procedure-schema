@@ -8,57 +8,35 @@
 -- `geopositioned_with` | `instrument` | The device measures position.
 -- `geopositioned_asset` | `input` | The positioned asset survives measurement.
 
--- Typed slots and parameters for geopositioning.
 CREATE TABLE geopositioning_procedure_templates (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identity shared with the parent template.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES procedure_templates (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `geopositioned_with_slot_id`.
     geopositioned_with_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `geopositioned_with` assets.
     geopositioned_with_slot_id UUID NOT NULL,
-    -- Namespace of `geopositioned_with_model_id`.
     geopositioned_with_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `geopositioned_with` slot.
     geopositioned_with_model_id UUID NOT NULL,
-    -- Namespace of `geopositioned_with_model_organization_id`.
     geopositioned_with_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `geopositioned_with_model_id`.
     geopositioned_with_model_organization_id UUID NOT NULL,
     FOREIGN KEY (geopositioned_with_model_namespace_id, geopositioned_with_model_id, geopositioned_with_model_organization_namespace_id, geopositioned_with_model_organization_id) REFERENCES geopositioning_device_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `geopositioned_with` slot.
     geopositioned_with_slot_role_id TEXT GENERATED ALWAYS AS ('instrument') STORED NOT NULL,
-    -- Namespace of `geopositioned_asset_slot_id`.
     geopositioned_asset_slot_namespace_id UUID NOT NULL,
-    -- Slot declaring the `geopositioned_asset` assets.
     geopositioned_asset_slot_id UUID NOT NULL,
-    -- Namespace of `geopositioned_asset_model_id`.
     geopositioned_asset_model_namespace_id UUID NOT NULL,
-    -- Admissible model for the `geopositioned_asset` slot.
     geopositioned_asset_model_id UUID NOT NULL,
-    -- Namespace of `geopositioned_asset_model_organization_id`.
     geopositioned_asset_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `geopositioned_asset_model_id`.
     geopositioned_asset_model_organization_id UUID NOT NULL,
     FOREIGN KEY (geopositioned_asset_model_namespace_id, geopositioned_asset_model_id, geopositioned_asset_model_organization_namespace_id, geopositioned_asset_model_organization_id) REFERENCES physical_asset_models (namespace_id, id, organization_namespace_id, organization_id),
-    -- Required role of the `geopositioned_asset` slot.
     geopositioned_asset_slot_role_id TEXT GENERATED ALWAYS AS ('input') STORED NOT NULL,
     FOREIGN KEY (geopositioned_with_slot_namespace_id, geopositioned_with_slot_id, namespace_id, id, geopositioned_with_model_namespace_id, geopositioned_with_model_id, geopositioned_with_slot_role_id, organization_namespace_id, organization_id)
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (geopositioned_asset_slot_namespace_id, geopositioned_asset_slot_id, namespace_id, id, geopositioned_asset_model_namespace_id, geopositioned_asset_model_id, geopositioned_asset_slot_role_id, organization_namespace_id, organization_id)
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `geopositioned_with_model_id`.
     geopositioned_with_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `geopositioned_asset_model_id`.
     geopositioned_asset_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
@@ -66,6 +44,28 @@ CREATE TABLE geopositioning_procedure_templates (
     FOREIGN KEY (geopositioned_asset_model_namespace_id, geopositioned_asset_model_id, geopositioned_asset_model_archived, geopositioned_asset_model_organization_namespace_id, geopositioned_asset_model_organization_id) REFERENCES physical_asset_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE geopositioning_procedure_templates IS 'Typed slots and parameters for geopositioning.';
+COMMENT ON COLUMN geopositioning_procedure_templates.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN geopositioning_procedure_templates.id IS 'Identity shared with the parent template.';
+COMMENT ON COLUMN geopositioning_procedure_templates.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN geopositioning_procedure_templates.organization_id IS 'Organization containing the parent resource.';
+COMMENT ON COLUMN geopositioning_procedure_templates.geopositioned_with_slot_namespace_id IS 'Namespace of `geopositioned_with_slot_id`.';
+COMMENT ON COLUMN geopositioning_procedure_templates.geopositioned_with_slot_id IS 'Slot declaring the `geopositioned_with` assets.';
+COMMENT ON COLUMN geopositioning_procedure_templates.geopositioned_with_model_namespace_id IS 'Namespace of `geopositioned_with_model_id`.';
+COMMENT ON COLUMN geopositioning_procedure_templates.geopositioned_with_model_id IS 'Admissible model for the `geopositioned_with` slot.';
+COMMENT ON COLUMN geopositioning_procedure_templates.geopositioned_with_model_organization_namespace_id IS 'Namespace of `geopositioned_with_model_organization_id`.';
+COMMENT ON COLUMN geopositioning_procedure_templates.geopositioned_with_model_organization_id IS 'connetto organization owning the row named by `geopositioned_with_model_id`.';
+COMMENT ON COLUMN geopositioning_procedure_templates.geopositioned_with_slot_role_id IS 'Required role of the `geopositioned_with` slot.';
+COMMENT ON COLUMN geopositioning_procedure_templates.geopositioned_asset_slot_namespace_id IS 'Namespace of `geopositioned_asset_slot_id`.';
+COMMENT ON COLUMN geopositioning_procedure_templates.geopositioned_asset_slot_id IS 'Slot declaring the `geopositioned_asset` assets.';
+COMMENT ON COLUMN geopositioning_procedure_templates.geopositioned_asset_model_namespace_id IS 'Namespace of `geopositioned_asset_model_id`.';
+COMMENT ON COLUMN geopositioning_procedure_templates.geopositioned_asset_model_id IS 'Admissible model for the `geopositioned_asset` slot.';
+COMMENT ON COLUMN geopositioning_procedure_templates.geopositioned_asset_model_organization_namespace_id IS 'Namespace of `geopositioned_asset_model_organization_id`.';
+COMMENT ON COLUMN geopositioning_procedure_templates.geopositioned_asset_model_organization_id IS 'connetto organization owning the row named by `geopositioned_asset_model_id`.';
+COMMENT ON COLUMN geopositioning_procedure_templates.geopositioned_asset_slot_role_id IS 'Required role of the `geopositioned_asset` slot.';
+COMMENT ON COLUMN geopositioning_procedure_templates.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN geopositioning_procedure_templates.geopositioned_with_model_archived IS 'Archive state of the row named by `geopositioned_with_model_id`.';
+COMMENT ON COLUMN geopositioning_procedure_templates.geopositioned_asset_model_archived IS 'Archive state of the row named by `geopositioned_asset_model_id`.';
 CREATE INDEX ON geopositioning_procedure_templates (geopositioned_asset_model_namespace_id, geopositioned_asset_model_id);
 CREATE INDEX ON geopositioning_procedure_templates (geopositioned_with_model_namespace_id, geopositioned_with_model_id);
 INSERT INTO table_names (id) VALUES ('geopositioning_procedure_templates');
@@ -136,42 +136,42 @@ CREATE POLICY geopositioning_procedure_templates_blocked_select ON geopositionin
 CREATE POLICY geopositioning_procedure_templates_blocked_insert ON geopositioning_procedure_templates AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
--- Recorded execution of a geopositioning template.
 CREATE TABLE geopositioning_procedures (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Identity shared with the parent procedure.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES procedures (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing the parent resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `geopositioning_procedure_template_id`.
     geopositioning_procedure_template_namespace_id UUID NOT NULL,
-    -- Typed template executed by this procedure.
     geopositioning_procedure_template_id UUID NOT NULL,
-    -- Namespace of `geopositioning_procedure_template_organization_id`.
     geopositioning_procedure_template_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `geopositioning_procedure_template_id`.
     geopositioning_procedure_template_organization_id UUID NOT NULL,
     FOREIGN KEY (geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id, geopositioning_procedure_template_organization_namespace_id, geopositioning_procedure_template_organization_id) REFERENCES geopositioning_procedure_templates (namespace_id, id, organization_namespace_id, organization_id),
-    -- Execution status copied from the parent procedure.
     status_id TEXT NOT NULL DEFAULT 'planned',
     location GEOGRAPHY(POINT, 4326),
     FOREIGN KEY (namespace_id, id, geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id, status_id, organization_namespace_id, organization_id)
         REFERENCES procedures (namespace_id, id, procedure_template_namespace_id, procedure_template_id, status_id, organization_namespace_id, organization_id) ON DELETE CASCADE
         DEFERRABLE INITIALLY DEFERRED,
     CHECK (status_id <> 'completed' OR location IS NOT NULL),
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `geopositioning_procedure_template_id`.
     geopositioning_procedure_template_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id, geopositioning_procedure_template_archived, geopositioning_procedure_template_organization_namespace_id, geopositioning_procedure_template_organization_id) REFERENCES geopositioning_procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE geopositioning_procedures IS 'Recorded execution of a geopositioning template.';
+COMMENT ON COLUMN geopositioning_procedures.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN geopositioning_procedures.id IS 'Identity shared with the parent procedure.';
+COMMENT ON COLUMN geopositioning_procedures.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN geopositioning_procedures.organization_id IS 'Organization containing the parent resource.';
+COMMENT ON COLUMN geopositioning_procedures.geopositioning_procedure_template_namespace_id IS 'Namespace of `geopositioning_procedure_template_id`.';
+COMMENT ON COLUMN geopositioning_procedures.geopositioning_procedure_template_id IS 'Typed template executed by this procedure.';
+COMMENT ON COLUMN geopositioning_procedures.geopositioning_procedure_template_organization_namespace_id IS 'Namespace of `geopositioning_procedure_template_organization_id`.';
+COMMENT ON COLUMN geopositioning_procedures.geopositioning_procedure_template_organization_id IS 'connetto organization owning the row named by `geopositioning_procedure_template_id`.';
+COMMENT ON COLUMN geopositioning_procedures.status_id IS 'Execution status copied from the parent procedure.';
 COMMENT ON COLUMN geopositioning_procedures.location IS 'Measured geographic position in the WGS 84 reference system.';
+COMMENT ON COLUMN geopositioning_procedures.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN geopositioning_procedures.geopositioning_procedure_template_archived IS 'Archive state of the row named by `geopositioning_procedure_template_id`.';
 CREATE INDEX ON geopositioning_procedures (geopositioning_procedure_template_namespace_id, geopositioning_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('geopositioning_procedures');
 UPDATE table_names SET instance_table_name_id = 'geopositioning_procedures'

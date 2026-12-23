@@ -13,24 +13,24 @@
 --               +-- freezers
 -- Commercial tables decision: Vendor models and lots provide purchase traceability.
 
--- Catalog of freezer model definitions.
 CREATE TABLE freezer_models (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable model identifier inherited from physical_asset_models.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_asset_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE freezer_models IS 'Catalog of freezer model definitions.';
+COMMENT ON COLUMN freezer_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN freezer_models.id IS 'Stable model identifier inherited from physical_asset_models.';
+COMMENT ON COLUMN freezer_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN freezer_models.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN freezer_models.archived IS 'Archive state inherited from this resource.';
 INSERT INTO table_names (id) VALUES ('freezer_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'freezer_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
@@ -65,38 +65,38 @@ CREATE CONSTRAINT TRIGGER freezer_models_row AFTER INSERT ON asset_models
 CREATE CONSTRAINT TRIGGER freezer_models_kept AFTER DELETE ON freezer_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_freezer_models_row();
 
--- Catalog of commercial freezer models.
 CREATE TABLE commercial_freezer_models (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable commercial model identifier shared with parent model tables.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES freezer_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
-    -- Namespace of `freezer_model_id`.
     freezer_model_namespace_id UUID NOT NULL,
-    -- Base freezer model represented by this commercial model.
     freezer_model_id UUID NOT NULL,
-    -- Namespace of `freezer_model_organization_id`.
     freezer_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `freezer_model_id`.
     freezer_model_organization_id UUID NOT NULL,
     FOREIGN KEY (freezer_model_namespace_id, freezer_model_id, freezer_model_organization_namespace_id, freezer_model_organization_id) REFERENCES freezer_models (namespace_id, id, organization_namespace_id, organization_id) ON DELETE RESTRICT,
     FOREIGN KEY (namespace_id, id) REFERENCES commercial_products (namespace_id, id) ON DELETE CASCADE,
     FOREIGN KEY (namespace_id, id, freezer_model_namespace_id, freezer_model_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id) ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `freezer_model_id`.
     freezer_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (freezer_model_namespace_id, freezer_model_id, freezer_model_archived, freezer_model_organization_namespace_id, freezer_model_organization_id) REFERENCES freezer_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE commercial_freezer_models IS 'Catalog of commercial freezer models.';
+COMMENT ON COLUMN commercial_freezer_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN commercial_freezer_models.id IS 'Stable commercial model identifier shared with parent model tables.';
+COMMENT ON COLUMN commercial_freezer_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN commercial_freezer_models.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN commercial_freezer_models.freezer_model_namespace_id IS 'Namespace of `freezer_model_id`.';
+COMMENT ON COLUMN commercial_freezer_models.freezer_model_id IS 'Base freezer model represented by this commercial model.';
+COMMENT ON COLUMN commercial_freezer_models.freezer_model_organization_namespace_id IS 'Namespace of `freezer_model_organization_id`.';
+COMMENT ON COLUMN commercial_freezer_models.freezer_model_organization_id IS 'connetto organization owning the row named by `freezer_model_id`.';
+COMMENT ON COLUMN commercial_freezer_models.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN commercial_freezer_models.freezer_model_archived IS 'Archive state of the row named by `freezer_model_id`.';
 CREATE INDEX ON commercial_freezer_models (freezer_model_namespace_id, freezer_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_freezer_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -132,38 +132,38 @@ CREATE CONSTRAINT TRIGGER commercial_freezer_models_row AFTER INSERT ON asset_mo
 CREATE CONSTRAINT TRIGGER commercial_freezer_models_kept AFTER DELETE ON commercial_freezer_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_freezer_models_row();
 
--- Catalog of lot-specific commercial freezer models.
 CREATE TABLE commercial_freezer_lots (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable lot-model identifier shared with parent lot/model tables.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES commercial_product_lots (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `organization_id`.
     organization_namespace_id UUID NOT NULL,
-    -- Organization containing this resource.
     organization_id UUID NOT NULL,
     FOREIGN KEY (namespace_id, id) REFERENCES freezer_models (namespace_id, id) ON DELETE CASCADE,
-    -- Namespace of `commercial_freezer_model_id`.
     commercial_freezer_model_namespace_id UUID NOT NULL,
-    -- Commercial freezer model from which this lot derives.
     commercial_freezer_model_id UUID NOT NULL,
-    -- Namespace of `parent_model_organization_id`.
     parent_model_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `commercial_freezer_model_id`.
     parent_model_organization_id UUID NOT NULL,
     FOREIGN KEY (commercial_freezer_model_namespace_id, commercial_freezer_model_id, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES commercial_freezer_models (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, commercial_freezer_model_namespace_id, commercial_freezer_model_id, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES asset_models (namespace_id, id, parent_model_namespace_id, parent_model_id, parent_model_organization_namespace_id, parent_model_organization_id) ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `commercial_freezer_model_id`.
     commercial_freezer_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (commercial_freezer_model_namespace_id, commercial_freezer_model_id, commercial_freezer_model_archived, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES commercial_freezer_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE commercial_freezer_lots IS 'Catalog of lot-specific commercial freezer models.';
+COMMENT ON COLUMN commercial_freezer_lots.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN commercial_freezer_lots.id IS 'Stable lot-model identifier shared with parent lot/model tables.';
+COMMENT ON COLUMN commercial_freezer_lots.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN commercial_freezer_lots.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN commercial_freezer_lots.commercial_freezer_model_namespace_id IS 'Namespace of `commercial_freezer_model_id`.';
+COMMENT ON COLUMN commercial_freezer_lots.commercial_freezer_model_id IS 'Commercial freezer model from which this lot derives.';
+COMMENT ON COLUMN commercial_freezer_lots.parent_model_organization_namespace_id IS 'Namespace of `parent_model_organization_id`.';
+COMMENT ON COLUMN commercial_freezer_lots.parent_model_organization_id IS 'connetto organization owning the row named by `commercial_freezer_model_id`.';
+COMMENT ON COLUMN commercial_freezer_lots.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN commercial_freezer_lots.commercial_freezer_model_archived IS 'Archive state of the row named by `commercial_freezer_model_id`.';
 CREATE INDEX ON commercial_freezer_lots (commercial_freezer_model_namespace_id, commercial_freezer_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_freezer_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -201,11 +201,8 @@ CREATE CONSTRAINT TRIGGER commercial_freezer_lots_row AFTER INSERT ON asset_mode
 CREATE CONSTRAINT TRIGGER commercial_freezer_lots_kept AFTER DELETE ON commercial_freezer_lots
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_freezer_lots_row();
 
--- Physical freezers tracked in APS inventory.
 CREATE TABLE freezers (
-    -- Namespace this row's identifier lives in.
     namespace_id UUID NOT NULL,
-    -- Stable asset identifier inherited from physical_assets.
     id UUID NOT NULL,
     PRIMARY KEY (namespace_id, id),
     FOREIGN KEY (namespace_id, id) REFERENCES physical_assets (namespace_id, id) ON DELETE CASCADE,
@@ -213,23 +210,26 @@ CREATE TABLE freezers (
     organization_id UUID NOT NULL,
     commercial_freezer_lot_namespace_id UUID NOT NULL,
     commercial_freezer_lot_id UUID NOT NULL,
-    -- Namespace of `commercial_freezer_lot_organization_id`.
     commercial_freezer_lot_organization_namespace_id UUID NOT NULL,
-    -- connetto organization owning the row named by `commercial_freezer_lot_id`.
     commercial_freezer_lot_organization_id UUID NOT NULL,
     FOREIGN KEY (commercial_freezer_lot_namespace_id, commercial_freezer_lot_id, commercial_freezer_lot_organization_namespace_id, commercial_freezer_lot_organization_id) REFERENCES commercial_freezer_lots (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, commercial_freezer_lot_namespace_id, commercial_freezer_lot_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
-    -- Archive state inherited from this resource.
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Archive state of the row named by `commercial_freezer_lot_id`.
     commercial_freezer_lot_archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (commercial_freezer_lot_namespace_id, commercial_freezer_lot_id, commercial_freezer_lot_archived, commercial_freezer_lot_organization_namespace_id, commercial_freezer_lot_organization_id) REFERENCES commercial_freezer_lots (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE freezers IS 'Physical freezers tracked in APS inventory.';
+COMMENT ON COLUMN freezers.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN freezers.id IS 'Stable asset identifier inherited from physical_assets.';
 COMMENT ON COLUMN freezers.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN freezers.organization_id IS 'Organization containing this resource.';
 COMMENT ON COLUMN freezers.commercial_freezer_lot_namespace_id IS 'Namespace of `commercial_freezer_lot_id`.';
 COMMENT ON COLUMN freezers.commercial_freezer_lot_id IS 'Commercial lot model instantiated by this physical asset.';
+COMMENT ON COLUMN freezers.commercial_freezer_lot_organization_namespace_id IS 'Namespace of `commercial_freezer_lot_organization_id`.';
+COMMENT ON COLUMN freezers.commercial_freezer_lot_organization_id IS 'connetto organization owning the row named by `commercial_freezer_lot_id`.';
+COMMENT ON COLUMN freezers.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN freezers.commercial_freezer_lot_archived IS 'Archive state of the row named by `commercial_freezer_lot_id`.';
 CREATE INDEX ON freezers (commercial_freezer_lot_namespace_id, commercial_freezer_lot_id);
 INSERT INTO table_names (id) VALUES ('freezers');
 UPDATE table_names SET instance_table_name_id = 'freezers'
