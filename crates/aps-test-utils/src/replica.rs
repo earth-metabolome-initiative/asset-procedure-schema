@@ -11,15 +11,17 @@ use std::{
     },
 };
 
+use aps_test_image::connetto_schema_lint::{self, SCHEMAS, pg_diesel::test_support::MAJOR};
 use diesel::{
     Connection, QueryResult, SqliteConnection,
     connection::SimpleConnection,
     sql_types::{Binary, Bool, Integer, Nullable, Text},
 };
 use pg2sqlite::{
+    postgres::Server,
     prelude::{
         ArrayRepresentation, CaseFoldFunctions, HelperFunction, JsonbFunctions, Pg2Sqlite,
-        Pg2SqliteOptions, RegexFunctions, SessionVariableMapping, UuidRepresentation,
+        Pg2SqliteOptions, RegexFunctions, Script, SessionVariableMapping, UuidRepresentation,
     },
     programs::unprepared_programs,
 };
@@ -103,26 +105,21 @@ fn jsonb_functions() -> JsonbFunctions {
     JsonbFunctions::new("pg_jsonb", "pg_jsonb_text", "pg_jsonb_order")
 }
 
-/// The PostgreSQL major the replica stands in for, the one of
-/// `tests/Dockerfile`.
-const SERVER_POSTGRES_MAJOR: u16 = 18;
-
-/// The options the replica translates under.
-fn options(kind: CallerKind) -> Pg2SqliteOptions {
+/// The options every caller kind's replica translates under.
+fn options() -> Pg2SqliteOptions {
     let mut options = Pg2SqliteOptions::default()
         .with_uuid_representation(UuidRepresentation::Blob)
         .with_uuid_function_name("uuidv4")
         .with_rls_audit_table_name("rls_audit")
         .with_rls_exemption_function("connetto_write_exempt")
-        .with_deployment(aps_test_image::connetto_schema_lint::requests())
-        .with_acting_role(kind.role())
+        .with_deployment(connetto_schema_lint::requests())
         .with_server_derived_write_function("server_derived_write")
         .with_jsonb_functions(jsonb_functions())
         .with_regex_functions(regex_functions())
         .with_array_representation(ArrayRepresentation::Json)
         .with_sqlitegis_enabled()
         .with_case_fold_functions(CaseFoldFunctions::new("pg_lower", "pg_upper"))
-        .with_postgres_major(SERVER_POSTGRES_MAJOR);
+        .with_postgres_major(u16::try_from(MAJOR).expect("the major fits u16"));
     for setting in SETTINGS {
         options = options
             .with_session_variable(SessionVariableMapping::new(setting, setting_function(setting)));
@@ -133,50 +130,6 @@ fn options(kind: CallerKind) -> Pg2SqliteOptions {
 /// The repository root, two levels above this crate.
 fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-/// The `up.sql` of each slice directly under `directory`, in path order.
-fn slices(directory: &Path) -> Vec<PathBuf> {
-    let mut slices: Vec<PathBuf> = std::fs::read_dir(directory)
-        .unwrap_or_else(|error| {
-            panic!("{}: {error}, is the submodule checked out?", directory.display())
-        })
-        .map(|entry| entry.expect("connetto-schema slice").path().join("up.sql"))
-        .filter(|path| path.exists())
-        .collect();
-    slices.sort();
-    slices
-}
-
-/// Every file the replica translates, in the order PostgreSQL applies them:
-/// the connetto-schema, connetto layer and APS cluster roles, the
-/// connetto-schema slices, the connetto layer slices, then every APS slice in
-/// path order.
-fn sources() -> Vec<PathBuf> {
-    let root = repository();
-    let layer = root.join("connetto-schema/layers/connetto");
-    let mut aps = Vec::new();
-    let mut directories = vec![root.join("sql")];
-    while let Some(directory) = directories.pop() {
-        for entry in std::fs::read_dir(directory).expect("APS slice directory") {
-            let path = entry.expect("APS slice").path();
-            if path.is_dir() {
-                directories.push(path);
-            } else if path.file_name().is_some_and(|name| name == "up.sql") {
-                aps.push(path);
-            }
-        }
-    }
-    aps.sort();
-    let mut all = vec![
-        root.join("connetto-schema/cluster/roles.sql"),
-        layer.join("roles.sql"),
-        root.join("cluster/roles.sql"),
-    ];
-    all.extend(slices(&root.join("connetto-schema/sql")));
-    all.extend(slices(&layer));
-    all.extend(aps);
-    all
 }
 
 /// The translated replica, as text.
@@ -204,6 +157,16 @@ struct ReplicaFunction {
     body: String,
 }
 
+impl<S: ToString> From<&Script<S>> for ReplicaScript {
+    fn from(script: &Script<S>) -> Self {
+        Self {
+            statements: script.iter().map(ToString::to_string).collect(),
+            before_commit: script.before_commit.iter().map(ToString::to_string).collect(),
+            functions: script.functions.iter().map(ReplicaFunction::from).collect(),
+        }
+    }
+}
+
 impl<S: ToString> From<&HelperFunction<S>> for ReplicaFunction {
     fn from(function: &HelperFunction<S>) -> Self {
         Self {
@@ -227,24 +190,24 @@ impl ReplicaFunction {
     }
 }
 
-/// Translates every source slice.
-fn translate(sources: &[PathBuf], kind: CallerKind) -> ReplicaScript {
-    let translator = sources.iter().fold(Pg2Sqlite::default(), |translator, source| {
-        translator
-            .file(source)
-            .unwrap_or_else(|error| panic!("{} does not parse: {error}", source.display()))
+/// Translates `schema` for each of [`CallerKind::ALL`], running it once on a
+/// database of its own of a leased cluster.
+fn translate(schema: &[String]) -> Vec<ReplicaScript> {
+    let translator = schema.iter().fold(Pg2Sqlite::default(), |translator, batch| {
+        translator.sql(batch).unwrap_or_else(|error| panic!("the schema does not parse: {error}"))
     });
-    let translator = translator
-        .sql(&aps_test_image::connetto_schema_lint::reader_bootstrap())
-        .expect("reader bootstrap parses");
-    let report = translator
-        .translate_with_report(&options(kind))
+    let pool = aps_test_image::pool().expect("the cluster pool");
+    let lease = pool.lease().expect("a cluster lease");
+    let database =
+        aps_test_image::provision(&repository(), &lease).expect("the provisioned cluster");
+    let mut connection = database.connect().expect("a connection to the database");
+    let translations = translator
+        .on_server(&mut Server::new(&mut connection, SCHEMAS))
+        .translate_with_manifest_as(&options(), CallerKind::ALL.map(CallerKind::role))
         .unwrap_or_else(|error| panic!("pg2sqlite refuses the schema: {error}"));
-    ReplicaScript {
-        statements: report.script.iter().map(ToString::to_string).collect(),
-        before_commit: report.script.before_commit.iter().map(ToString::to_string).collect(),
-        functions: report.script.functions.iter().map(ReplicaFunction::from).collect(),
-    }
+    drop((connection, database));
+    lease.close().expect("the released lease");
+    translations.iter().map(|(report, _)| ReplicaScript::from(&report.script)).collect()
 }
 
 /// The `Cargo.lock` entries of every package from a registry or a git
@@ -260,40 +223,54 @@ fn external_packages() -> Vec<String> {
         .collect()
 }
 
-/// The translated replica, read from the cache under the workspace `target/`
-/// or translated and cached there.
-///
-/// Translating the whole schema takes pg2sqlite minutes, so the script is
-/// cached under a key hashing every source slice, the external packages of
-/// `Cargo.lock`, which pin pg2sqlite, and this file, which holds the
-/// translation options and the cached form. A file lock lets one test
-/// process translate while the others wait for its result.
-fn cached_script(kind: CallerKind) -> ReplicaScript {
-    let sources = sources();
+/// The key the translations of `schema` are cached under, which also hashes
+/// the PostgreSQL major, `image`, the text of `tests/Dockerfile` pinning the
+/// server and its extensions, the external packages of `Cargo.lock`, which
+/// pin pg2sqlite, and this file, which holds the translation options and the
+/// cached form.
+fn cache_key(schema: &[String], image: &str) -> u64 {
     let mut hasher = DefaultHasher::new();
-    kind.hash(&mut hasher);
-    for path in &sources {
-        let content = std::fs::read(path)
-            .unwrap_or_else(|error| panic!("reading {}: {error}", path.display()));
-        path.strip_prefix(repository()).unwrap_or(path).hash(&mut hasher);
-        content.hash(&mut hasher);
-    }
+    schema.hash(&mut hasher);
+    MAJOR.hash(&mut hasher);
+    image.hash(&mut hasher);
     external_packages().hash(&mut hasher);
     include_str!("replica.rs").hash(&mut hasher);
-    let directory = repository().join("target/aps-replica");
+    hasher.finish()
+}
+
+/// The replica translated for `kind`, read from the cache under the workspace
+/// `target/`, or translated with those of every other kind and cached there.
+///
+/// Translating the whole schema takes pg2sqlite minutes. A file lock lets one
+/// test process translate while the others wait for its result.
+fn cached_script(kind: CallerKind) -> ReplicaScript {
+    let root = repository();
+    let schema = [
+        aps_test_image::roles(&root),
+        aps_test_image::connetto_schema(&root),
+        aps_test_image::aps_schema(&root, &[]),
+    ]
+    .map(|text| text.unwrap_or_else(|error| panic!("{error}, is the submodule checked out?")));
+    let image =
+        aps_test_image::read(&root.join("tests/Dockerfile")).expect("the test image's Dockerfile");
+    let key = cache_key(&schema, &image);
+    let directory = root.join("target/aps-replica");
     std::fs::create_dir_all(&directory).expect("replica cache directory");
-    let cached = directory.join(format!("{:016x}.json", hasher.finish()));
+    let file = |kind: CallerKind| directory.join(format!("{key:016x}-{}.json", kind.role()));
+    let cached = file(kind);
     let lock = File::create(directory.join("lock")).expect("replica cache lock file");
     lock.lock().expect("replica cache lock");
     let script = match std::fs::read(&cached) {
         Ok(bytes) => serde_json::from_slice(&bytes).expect("cached replica script"),
         Err(error) if error.kind() == ErrorKind::NotFound => {
-            let script = translate(&sources, kind);
             let written = directory.join("translating.json");
-            std::fs::write(&written, serde_json::to_vec(&script).expect("replica script JSON"))
-                .expect("writing the replica cache");
-            std::fs::rename(&written, &cached).expect("publishing the replica cache");
-            script
+            let mut scripts = translate(&schema[1..]);
+            for (kind, script) in CallerKind::ALL.into_iter().zip(&scripts) {
+                std::fs::write(&written, serde_json::to_vec(script).expect("replica script JSON"))
+                    .expect("writing the replica cache");
+                std::fs::rename(&written, file(kind)).expect("publishing the replica cache");
+            }
+            scripts.swap_remove(kind.index())
         }
         Err(error) => panic!("reading {}: {error}", cached.display()),
     };
@@ -302,15 +279,15 @@ fn cached_script(kind: CallerKind) -> ReplicaScript {
 }
 
 static SCRIPTS: [LazyLock<ReplicaScript>; 3] = [
-    LazyLock::new(|| cached_script(CallerKind::Authenticated)),
-    LazyLock::new(|| cached_script(CallerKind::BotInstallation)),
-    LazyLock::new(|| cached_script(CallerKind::Delegated)),
+    LazyLock::new(|| cached_script(CallerKind::ALL[0])),
+    LazyLock::new(|| cached_script(CallerKind::ALL[1])),
+    LazyLock::new(|| cached_script(CallerKind::ALL[2])),
 ];
 
 static PREPARED: [Once; 3] = [Once::new(), Once::new(), Once::new()];
 
 /// An APS caller's PostgreSQL role.
-#[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CallerKind {
     #[default]
     Authenticated,
@@ -319,6 +296,9 @@ pub enum CallerKind {
 }
 
 impl CallerKind {
+    /// Every caller kind, each at its [`CallerKind::index`].
+    const ALL: [Self; 3] = [Self::Authenticated, Self::BotInstallation, Self::Delegated];
+
     /// The PostgreSQL role name.
     #[must_use]
     pub fn role(self) -> &'static str {
@@ -555,5 +535,20 @@ impl Replica {
 impl Default for Replica {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cache_key;
+
+    #[test]
+    fn another_extension_version_misses_the_cache() {
+        let schema = ["CREATE TABLE assets (id uuid PRIMARY KEY);".to_owned()];
+        let key = |version: &str| {
+            cache_key(&schema, &format!("RUN apt-get install postgresql-18-postgis-3={version}"))
+        };
+        assert_eq!(key("3.7.0"), key("3.7.0"));
+        assert_ne!(key("3.7.0"), key("3.7.1"));
     }
 }
