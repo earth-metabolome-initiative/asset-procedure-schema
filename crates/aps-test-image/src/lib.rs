@@ -117,6 +117,56 @@ pub struct Base<'lease> {
     pub aps: TestDatabase<'lease>,
 }
 
+/// The connetto-schema, connetto layer and APS role files under the
+/// repository `root`, then the deployment reader.
+///
+/// # Errors
+///
+/// Returns an error if a file cannot be read.
+pub fn roles(root: &Path) -> Result<String, Error> {
+    let connetto = root.join("connetto-schema");
+    Ok(read(&connetto.join("cluster/roles.sql"))?
+        + &read(&connetto.join("layers/connetto/roles.sql"))?
+        + &read(&root.join("cluster/roles.sql"))?
+        + &reader_bootstrap())
+}
+
+/// Runs [`roles`] once on the cluster of `lease` and answers an empty
+/// database there, whose sessions start with the role settings.
+///
+/// # Errors
+///
+/// Returns an error if a file cannot be read or the cluster refuses a
+/// statement.
+pub fn provision<'lease>(root: &Path, lease: &'lease Lease) -> Result<TestDatabase<'lease>, Error> {
+    let database = lease.create_database()?;
+    database.apply(&roles(root)?)?;
+    Ok(database)
+}
+
+/// The connetto-schema slices under the repository `root`, the revokes of
+/// the deployment reader, then the connetto layer slices.
+///
+/// # Errors
+///
+/// Returns an error if a file cannot be read.
+pub fn connetto_schema(root: &Path) -> Result<String, Error> {
+    let connetto = root.join("connetto-schema");
+    Ok(concatenated(&up_slices(&connetto.join("sql"), &[])?)?
+        + &reader_revokes()
+        + &concatenated(&up_slices(&connetto.join("layers/connetto"), &["privileged"])?)?)
+}
+
+/// Every APS slice under the repository `root` but those in a directory
+/// `excluded` names, in the order `tests/run.sh` applies them.
+///
+/// # Errors
+///
+/// Returns an error if a file cannot be read.
+pub fn aps_schema(root: &Path, excluded: &[&str]) -> Result<String, Error> {
+    concatenated(&up_slices(&root.join("sql"), excluded)?)
+}
+
 /// Applies on `lease`, as `tests/run.sh` does, the role files and the
 /// deployment reader, read back as the cluster, then connetto-schema and its
 /// layer, then every APS slice under the repository `root` but
@@ -127,25 +177,12 @@ pub struct Base<'lease> {
 /// Returns an error if a file cannot be read or the cluster refuses a
 /// statement or a read.
 pub fn apply_base<'lease>(root: &Path, lease: &'lease Lease) -> Result<Base<'lease>, Error> {
-    let connetto = root.join("connetto-schema");
-    let layer = connetto.join("layers/connetto");
-    let cluster = lease.create_database()?;
-    cluster.apply(
-        &(read(&connetto.join("cluster/roles.sql"))?
-            + &read(&layer.join("roles.sql"))?
-            + &read(&root.join("cluster/roles.sql"))?
-            + &reader_bootstrap()),
-    )?;
-    let cluster = cluster.read(SCHEMAS)?;
-    let connetto_database = lease.create_database()?;
-    connetto_database.apply(
-        &(concatenated(&up_slices(&connetto.join("sql"), &[])?)?
-            + &reader_revokes()
-            + &concatenated(&up_slices(&layer, &["privileged"])?)?),
-    )?;
-    let aps = lease.create_database_from(&connetto_database)?;
-    aps.apply(&concatenated(&up_slices(&root.join("sql"), &[SCOPE_POLICIES])?)?)?;
-    Ok(Base { cluster, connetto: connetto_database, aps })
+    let cluster = provision(root, lease)?.read(SCHEMAS)?;
+    let connetto = lease.create_database()?;
+    connetto.apply(&connetto_schema(root)?)?;
+    let aps = lease.create_database_from(&connetto)?;
+    aps.apply(&aps_schema(root, &[SCOPE_POLICIES])?)?;
+    Ok(Base { cluster, connetto, aps })
 }
 
 /// Reads `path`.

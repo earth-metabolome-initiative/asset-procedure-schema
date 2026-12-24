@@ -8,6 +8,7 @@ aps-test-image = { path = "../aps-test-image" }
 pg2sqlite = { git = "https://github.com/connetto-rs/pg2sqlite", branch = "main", default-features = false, features = [
   "std",
   "diesel",
+  "postgres",
   "sqlitegis",
 ] }
 sqlitegis = { workspace = true, features = ["diesel-sqlite", "bundled-sqlite"] }
