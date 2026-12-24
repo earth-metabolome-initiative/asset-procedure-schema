@@ -52,6 +52,8 @@ impl SqlType {
             ("DOUBLE PRECISION", _) => Some(Self::DoublePrecision),
             ("SMALLINT", _) => Some(Self::SmallInt),
             ("UUID", _) => Some(Self::Uuid),
+            ("TIMESTAMPTZ" | "TIMESTAMP WITH TIME ZONE", _) => Some(Self::Timestamptz),
+            ("BYTEA", _) => Some(Self::Bytea),
             ("GEOGRAPHY", Some(TypeModifier::Modified(GEOGRAPHY_POINT_4326))) => {
                 Some(Self::GeographyPoint)
             }
@@ -72,6 +74,7 @@ impl Unit {
             ("_hz", Self::Hertz),
             ("_rpm", Self::RevolutionsPerMinute),
             ("_percentage", Self::Percentage),
+            ("_m", Self::Meter),
             ("_count", Self::Count),
         ]
         .into_iter()
@@ -80,13 +83,30 @@ impl Unit {
 }
 
 impl SlotRole {
-    /// The role a slot triple's generated role column holds.
+    /// The role a slot triple's generated role column holds, given as a
+    /// literal or, beside an optional slot, as the one result of a `CASE`
+    /// answering `NULL` otherwise.
     ///
     /// # Panics
     ///
     /// Panics if the column does not generate a known role literal.
     fn of(column: &Column) -> Self {
-        let role = match column.generated_constant().and_then(literal) {
+        let generated = column.generation_expression().map(|generated| {
+            match unwrapped(generated) {
+                Expr::Case { operand: None, conditions, else_result, .. }
+                    if else_result
+                        .as_deref()
+                        .is_none_or(|other| matches!(literal(other), Some(Value::Null))) =>
+                {
+                    match conditions.as_slice() {
+                        [only] => &only.result,
+                        _ => generated,
+                    }
+                }
+                _ => generated,
+            }
+        });
+        let role = match generated.and_then(literal) {
             Some(Value::SingleQuotedString(role)) => role.as_str(),
             _ => "",
         };
@@ -417,6 +437,10 @@ pub enum SqlType {
     GeographyPoint,
     /// `UUID`.
     Uuid,
+    /// `TIMESTAMPTZ`.
+    Timestamptz,
+    /// `BYTEA`.
+    Bytea,
 }
 
 /// Unit of a shaped column, read from the suffix of its name.
@@ -440,6 +464,8 @@ pub enum Unit {
     Percentage,
     /// `_count`.
     Count,
+    /// `_m`.
+    Meter,
 }
 
 /// Role a template slot requires of its asset.
@@ -865,11 +891,21 @@ mod tests {
         let shape = procedure_shape(table("geopositioning_procedures"), &SCHEMA.database)
             .unwrap()
             .expect("geopositioning is a typed procedure");
-        assert_eq!(shape.measurements.len(), 1);
-        assert_eq!(shape.measurements[0].name, "location");
-        assert_eq!(shape.measurements[0].sql_type, SqlType::GeographyPoint);
-        assert_eq!(shape.measurements[0].unit, None);
-        assert!(shape.measurements[0].required);
+        let measurements = shape
+            .measurements
+            .iter()
+            .map(|column| (column.name.as_str(), column.sql_type, column.unit, column.required))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            measurements,
+            [
+                ("location", SqlType::GeographyPoint, None, true),
+                ("horizontal_accuracy_m", SqlType::DoublePrecision, Some(Unit::Meter), false),
+                ("altitude_m", SqlType::DoublePrecision, Some(Unit::Meter), false),
+                ("vertical_accuracy_m", SqlType::DoublePrecision, Some(Unit::Meter), false),
+                ("fixed_at", SqlType::Timestamptz, None, false),
+            ]
+        );
     }
 
     #[test]
@@ -966,6 +1002,20 @@ mod tests {
             vec![
                 slot("sample_source", SlotRole::Input, "sample_source_models"),
                 slot("sample", SlotRole::Produced, "sample_models"),
+            ]
+        );
+    }
+
+    #[test]
+    fn an_optional_slot_keeps_the_role_its_column_generates_beside_it() {
+        let shape = template_shape(table("geopositioning_procedure_templates"), &SCHEMA.database)
+            .unwrap()
+            .expect("geopositioning is a typed template");
+        assert_eq!(
+            shape.slots,
+            vec![
+                slot("geopositioned_with", SlotRole::Instrument, "geopositioning_device_models"),
+                slot("geopositioned_asset", SlotRole::Input, "physical_asset_models"),
             ]
         );
     }

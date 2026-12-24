@@ -35,9 +35,11 @@ INSERT INTO table_names (id) VALUES ('marker_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'marker_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
     UNION SELECT 'marker_models', 'marker_models';
+-- Rejects a `marker_models` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER marker_models_path AFTER INSERT ON marker_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `marker_models` row its table requires.
 CREATE FUNCTION require_marker_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -57,11 +59,13 @@ END;
 $$;
 ALTER FUNCTION require_marker_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_marker_models_row() FROM PUBLIC;
-REVOKE ALL ON marker_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON marker_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON marker_models TO aps_writer;
+-- Requires the `marker_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER marker_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'marker_models')
     EXECUTE FUNCTION require_marker_models_row();
+-- Keeps a model from losing its `marker_models` row.
 CREATE CONSTRAINT TRIGGER marker_models_kept AFTER DELETE ON marker_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_marker_models_row();
 
@@ -97,14 +101,17 @@ COMMENT ON COLUMN commercial_marker_models.marker_model_organization_namespace_i
 COMMENT ON COLUMN commercial_marker_models.marker_model_organization_id IS 'connetto organization owning the row named by `marker_model_id`.';
 COMMENT ON COLUMN commercial_marker_models.archived IS 'Archive state inherited from this resource.';
 COMMENT ON COLUMN commercial_marker_models.marker_model_archived IS 'Archive state of the row named by `marker_model_id`.';
+-- Supports lookups by `marker_model_id` and the foreign key check from `marker_models`.
 CREATE INDEX ON commercial_marker_models (marker_model_namespace_id, marker_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_marker_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'commercial_marker_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('marker_models', 'commercial_products')
     UNION SELECT 'commercial_marker_models', 'commercial_marker_models';
+-- Rejects a `commercial_marker_models` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER commercial_marker_models_path AFTER INSERT ON commercial_marker_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `commercial_marker_models` row its table requires.
 CREATE FUNCTION require_commercial_marker_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -124,11 +131,13 @@ END;
 $$;
 ALTER FUNCTION require_commercial_marker_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_marker_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_marker_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_marker_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON commercial_marker_models TO aps_writer;
+-- Requires the `commercial_marker_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_marker_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_marker_models')
     EXECUTE FUNCTION require_commercial_marker_models_row();
+-- Keeps a model from losing its `commercial_marker_models` row.
 CREATE CONSTRAINT TRIGGER commercial_marker_models_kept AFTER DELETE ON commercial_marker_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_marker_models_row();
 
@@ -162,6 +171,7 @@ COMMENT ON COLUMN commercial_marker_lots.parent_model_organization_namespace_id 
 COMMENT ON COLUMN commercial_marker_lots.parent_model_organization_id IS 'connetto organization owning the row named by `commercial_marker_model_id`.';
 COMMENT ON COLUMN commercial_marker_lots.archived IS 'Archive state inherited from this resource.';
 COMMENT ON COLUMN commercial_marker_lots.commercial_marker_model_archived IS 'Archive state of the row named by `commercial_marker_model_id`.';
+-- Supports lookups by `commercial_marker_model_id` and the foreign key check from `commercial_marker_models`.
 CREATE INDEX ON commercial_marker_lots (commercial_marker_model_namespace_id, commercial_marker_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_marker_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -169,9 +179,11 @@ INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_
     UNION SELECT 'commercial_marker_lots', 'commercial_marker_lots';
 INSERT INTO table_name_admitted_parents (table_name_id, parent_table_name_id)
     VALUES ('commercial_marker_lots', 'commercial_marker_models');
+-- Rejects a `commercial_marker_lots` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER commercial_marker_lots_path AFTER INSERT ON commercial_marker_lots
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `commercial_marker_lots` row its table requires.
 CREATE FUNCTION require_commercial_marker_lots_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -191,11 +203,13 @@ END;
 $$;
 ALTER FUNCTION require_commercial_marker_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_marker_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_marker_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_marker_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON commercial_marker_lots TO aps_writer;
+-- Requires the `commercial_marker_lots` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_marker_lots_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_marker_lots')
     EXECUTE FUNCTION require_commercial_marker_lots_row();
+-- Keeps a model from losing its `commercial_marker_lots` row.
 CREATE CONSTRAINT TRIGGER commercial_marker_lots_kept AFTER DELETE ON commercial_marker_lots
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_marker_lots_row();
 
@@ -228,6 +242,7 @@ COMMENT ON COLUMN markers.marker_model_organization_namespace_id IS 'Namespace o
 COMMENT ON COLUMN markers.marker_model_organization_id IS 'connetto organization owning the row named by `marker_model_id`.';
 COMMENT ON COLUMN markers.archived IS 'Archive state inherited from this resource.';
 COMMENT ON COLUMN markers.marker_model_archived IS 'Archive state of the row named by `marker_model_id`.';
+-- Supports lookups by `marker_model_id` and the foreign key check from `marker_models`.
 CREATE INDEX ON markers (marker_model_namespace_id, marker_model_id);
 INSERT INTO table_names (id) VALUES ('markers');
 UPDATE table_names SET instance_table_name_id = 'markers'
@@ -235,9 +250,11 @@ UPDATE table_names SET instance_table_name_id = 'markers'
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'markers'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
     UNION SELECT 'markers', 'markers';
+-- Rejects a `markers` row that is not on the path of its asset's `table_name_id`.
 CREATE TRIGGER markers_path AFTER INSERT ON markers
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
 
+-- Rejects at commit a asset without the `markers` row its table requires.
 CREATE FUNCTION require_markers_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -257,11 +274,13 @@ END;
 $$;
 ALTER FUNCTION require_markers_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_markers_row() FROM PUBLIC;
-REVOKE ALL ON markers FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON markers FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON markers TO aps_writer;
+-- Requires the `markers` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER markers_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'markers')
     EXECUTE FUNCTION require_markers_row();
+-- Keeps a asset from losing its `markers` row.
 CREATE CONSTRAINT TRIGGER markers_kept AFTER DELETE ON markers
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_markers_row();
 
@@ -342,17 +361,24 @@ CREATE POLICY markers_blocked_insert ON markers AS RESTRICTIVE FOR INSERT TO aut
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER marker_models_audit AFTER INSERT OR DELETE ON marker_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `marker_models` row in connetto's `audit_events`.
 CREATE TRIGGER marker_models_update_audit AFTER UPDATE ON marker_models
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `commercial_marker_models` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_marker_models_audit AFTER INSERT OR DELETE ON commercial_marker_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `commercial_marker_models` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_marker_models_update_audit AFTER UPDATE ON commercial_marker_models
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `commercial_marker_lots` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_marker_lots_audit AFTER INSERT OR DELETE ON commercial_marker_lots
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `commercial_marker_lots` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_marker_lots_update_audit AFTER UPDATE ON commercial_marker_lots
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `markers` row in connetto's `audit_events`.
 CREATE TRIGGER markers_audit AFTER INSERT OR DELETE ON markers
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `markers` row in connetto's `audit_events`.
 CREATE TRIGGER markers_update_audit AFTER UPDATE ON markers
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();

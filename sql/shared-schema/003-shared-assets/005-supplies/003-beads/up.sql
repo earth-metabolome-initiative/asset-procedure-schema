@@ -31,9 +31,11 @@ INSERT INTO table_names (id) VALUES ('bead_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'bead_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
     UNION SELECT 'bead_models', 'bead_models';
+-- Rejects a `bead_models` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER bead_models_path AFTER INSERT ON bead_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `bead_models` row its table requires.
 CREATE FUNCTION require_bead_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -53,11 +55,13 @@ END;
 $$;
 ALTER FUNCTION require_bead_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_bead_models_row() FROM PUBLIC;
-REVOKE ALL ON bead_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON bead_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON bead_models TO aps_writer;
+-- Requires the `bead_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER bead_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'bead_models')
     EXECUTE FUNCTION require_bead_models_row();
+-- Keeps a model from losing its `bead_models` row.
 CREATE CONSTRAINT TRIGGER bead_models_kept AFTER DELETE ON bead_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_bead_models_row();
 
@@ -91,5 +95,6 @@ CREATE POLICY bead_models_blocked_update ON bead_models AS RESTRICTIVE FOR UPDAT
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER bead_models_audit AFTER INSERT OR DELETE ON bead_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `bead_models` row in connetto's `audit_events`.
 CREATE TRIGGER bead_models_update_audit AFTER UPDATE ON bead_models
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();

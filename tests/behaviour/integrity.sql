@@ -153,14 +153,14 @@ SELECT throws_ok($statement$SELECT pg_temp.new_template('c7000000-0000-7000-8000
 
 SELECT throws_ok($statement$SELECT pg_temp.create_ownable('c7000000-0000-7000-8000-000000000050');
     UPDATE resource_moves SET parent_namespace_id = '30000000-0000-7000-8000-000000000001', parent_id = '50000000-0000-7000-8000-000000000003' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'c7000000-0000-7000-8000-000000000050';
-    INSERT INTO procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name)
-      VALUES ('30000000-0000-7000-8000-000000000001', 'c7000000-0000-7000-8000-000000000050', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000003', 'procedure_templates', 'label');
+    INSERT INTO procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name, first_version_namespace_id, first_version_id)
+      VALUES ('30000000-0000-7000-8000-000000000001', 'c7000000-0000-7000-8000-000000000050', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000003', 'procedure_templates', 'label', '30000000-0000-7000-8000-000000000001', 'c7000000-0000-7000-8000-000000000050');
     SELECT pg_temp.new_slot('d7000000-0000-7000-8000-000000000050', 'c7000000-0000-7000-8000-000000000050', 'tube', 'a7000000-0000-7000-8000-000000000001', 'input', 0, 1);
     UPDATE procedure_templates SET state_id = 'published' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'c7000000-0000-7000-8000-000000000050';
     SELECT pg_temp.create_ownable('c7000000-0000-7000-8000-000000000051');
-    INSERT INTO procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name, version, previous_version_namespace_id, previous_version_id, previous_version)
+    INSERT INTO procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name, version, previous_version_namespace_id, previous_version_id, previous_version, first_version_namespace_id, first_version_id)
       VALUES ('30000000-0000-7000-8000-000000000001', 'c7000000-0000-7000-8000-000000000051', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'procedure_templates', 'label',
-        2, '30000000-0000-7000-8000-000000000001', 'c7000000-0000-7000-8000-000000000050', 1); SET CONSTRAINTS ALL IMMEDIATE$statement$,
+        2, '30000000-0000-7000-8000-000000000001', 'c7000000-0000-7000-8000-000000000050', 1, '30000000-0000-7000-8000-000000000001', 'c7000000-0000-7000-8000-000000000050'); SET CONSTRAINTS ALL IMMEDIATE$statement$,
   '23503', NULL, 'a version cannot follow a version of another project');
 
 SELECT throws_ok($statement$SELECT lock_procedure('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', pg_temp.ns('f7000000-0000-7000-8000-000000000001'), 'f7000000-0000-7000-8000-000000000001')$statement$, '42501', NULL, 'authenticated cannot lock a procedure directly');
@@ -245,7 +245,11 @@ SELECT is_empty($query$
       SELECT 1 FROM pg_depend dependency
       WHERE dependency.classid = 'pg_class'::regclass AND dependency.objid = relation.oid AND dependency.deptype = 'e'
     )
+    AND (relation.relname, attribute.attname, probe) NOT IN (
+      ('value_declarations', 'minimum_float', '-Infinity'),
+      ('value_declarations', 'maximum_float', 'Infinity')
+    )
     AND pg_temp.float_column_accepts(relation.relname, attribute.attname, probe)
-$query$, 'every APS DOUBLE PRECISION column refuses NaN and both infinities');
+$query$, 'every APS DOUBLE PRECISION column refuses NaN and both infinities, except the infinity stating an absent bound of a number');
 SELECT * FROM finish();
 ROLLBACK;

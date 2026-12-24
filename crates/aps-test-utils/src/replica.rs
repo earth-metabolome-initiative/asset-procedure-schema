@@ -105,6 +105,9 @@ fn jsonb_functions() -> JsonbFunctions {
     JsonbFunctions::new("pg_jsonb", "pg_jsonb_text", "pg_jsonb_order")
 }
 
+/// The functions of `pg_ucumber` the schema calls, which `ucumber` registers.
+const UCUM_FUNCTIONS: [&str; 2] = ["ucum_is_strict", "ucum_is_commensurable"];
+
 /// The options every caller kind's replica translates under.
 fn options() -> Pg2SqliteOptions {
     let mut options = Pg2SqliteOptions::default()
@@ -118,6 +121,7 @@ fn options() -> Pg2SqliteOptions {
         .with_regex_functions(regex_functions())
         .with_array_representation(ArrayRepresentation::Json)
         .with_sqlitegis_enabled()
+        .with_user_defined_functions(UCUM_FUNCTIONS)
         .with_case_fold_functions(CaseFoldFunctions::new("pg_lower", "pg_upper"))
         .with_postgres_major(u16::try_from(MAJOR).expect("the major fits u16"));
     for setting in SETTINGS {
@@ -374,6 +378,7 @@ impl Replica {
         sqlitegis::sqlite::register_on_every_new_connection();
         let mut connection =
             SqliteConnection::establish(":memory:").expect("in-memory SQLite database");
+        ucumber::sqlite::register(&mut connection).expect("UCUM functions");
         jsonb_functions().register(&mut connection).expect("jsonb functions");
         regex_functions().register(&mut connection).expect("regex functions");
         pg_lower_utils::register_impl(&mut connection, |text: Option<String>| {

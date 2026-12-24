@@ -114,6 +114,7 @@ SELECT is_empty($$DELETE FROM resources WHERE namespace_id = '30000000-0000-7000
 SELECT results_eq($$DELETE FROM procedure_template_steps WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'ec000000-0000-7000-8000-000000000021' RETURNING id$$, $$VALUES ('ec000000-0000-7000-8000-000000000021'::uuid)$$, 'writer can delete a draft step before deferred checks');
 SELECT throws_ok($$SET CONSTRAINTS ALL IMMEDIATE$$, '23503', NULL, 'step deletion with an edge fails the deferred check');
 SELECT results_eq($$DELETE FROM procedure_template_step_edges WHERE parent_template_namespace_id = '30000000-0000-7000-8000-000000000001' AND parent_template_id = 'cc000000-0000-7000-8000-000000000021' RETURNING successor_step_id$$, $$VALUES ('ec000000-0000-7000-8000-000000000021'::uuid)$$, 'writer explicitly deletes the dependent edge');
+SELECT results_eq($$DELETE FROM procedure_template_step_alternatives WHERE step_namespace_id = '30000000-0000-7000-8000-000000000001' AND step_id = 'ec000000-0000-7000-8000-000000000021' RETURNING step_id$$, $$VALUES ('ec000000-0000-7000-8000-000000000021'::uuid)$$, 'writer explicitly deletes the alternative of the step');
 SELECT lives_ok($$SET CONSTRAINTS ALL IMMEDIATE$$, 'step deletion passes deferred checks after edge deletion');
 ROLLBACK TO writer_step_deletion;
 RESET ROLE;

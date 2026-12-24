@@ -13,6 +13,10 @@ pub enum SqlType {
     GeographyPoint,
     /// `UUID`.
     Uuid,
+    /// `TIMESTAMPTZ`.
+    Timestamptz,
+    /// `BYTEA`.
+    Bytea,
 }
 
 /// Unit of a shaped column, read from the suffix of its name.
@@ -36,6 +40,8 @@ pub enum Unit {
     Percentage,
     /// A number of items, the suffix `_count`.
     Count,
+    /// Meters, the suffix `_m`.
+    Meter,
 }
 
 /// Role a template slot requires of its asset.

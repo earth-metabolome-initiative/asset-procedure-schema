@@ -49,7 +49,7 @@ VALUES ('30000000-0000-7000-8000-000000000003', 'a0000000-0000-7000-8000-0000000
 SET LOCAL app.bot_list = 'resources:read,asset_models:read,asset_models:insert';
 SELECT throws_ok($$INSERT INTO asset_models (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name)
 VALUES ('30000000-0000-7000-8000-000000000003', 'a0000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'asset_models', 'installation model')$$, '42501', NULL, 'installation insert requires catalog read scope');
-SET LOCAL app.bot_list = 'resources:read,asset_models:read,asset_models:insert,table_names:read';
+SET LOCAL app.bot_list = 'resources:read,asset_models:read,asset_models:insert,table_names:read,drawings:read';
 SELECT lives_ok($$INSERT INTO asset_models (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name)
 VALUES ('30000000-0000-7000-8000-000000000003', 'a0000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'asset_models', 'installation model')$$, 'installation read and insert scopes authorize a model');
 
@@ -70,7 +70,7 @@ VALUES ('30000000-0000-7000-8000-000000000001', 'a0000000-0000-7000-8000-0000000
 SET LOCAL app.bot_list = 'resources:read,asset_models:insert';
 SELECT throws_ok($$INSERT INTO asset_models (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name)
 VALUES ('30000000-0000-7000-8000-000000000001', 'a0000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'asset_models', 'delegated model')$$, '42501', NULL, 'delegated insert scope also needs read scope');
-SET LOCAL app.bot_list = 'resources:read,asset_models:read,asset_models:insert,table_names:read';
+SET LOCAL app.bot_list = 'resources:read,asset_models:read,asset_models:insert,table_names:read,drawings:read';
 SELECT lives_ok($$INSERT INTO asset_models (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name)
 VALUES ('30000000-0000-7000-8000-000000000001', 'a0000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'asset_models', 'delegated model')$$, 'delegated read and insert scopes authorize a model');
 
@@ -85,9 +85,9 @@ SELECT pg_temp.new_procedure('f0000000-0000-7000-8000-000000000002', 'c0000000-0
 SELECT pg_temp.new_procedure('f0000000-0000-7000-8000-000000000004', 'c0000000-0000-7000-8000-000000000001', 'planned', NULL, NULL);
 SELECT set_config('app.installation_namespace_id', :'namespace', true), set_config('app.installation_id', :'installation', true);
 SET ROLE delegated;
-SET LOCAL app.bot_list = 'resources:read,resources:insert,procedures:read,procedures:insert,procedures:update,procedure_templates:read,procedure_template_steps:read,table_names:read,app_installations:read';
+SET LOCAL app.bot_list = 'resources:read,resources:insert,procedures:read,procedures:insert,procedures:update,procedure_templates:read,procedure_template_step_alternatives:read,table_names:read,app_installations:read';
 SELECT throws_ok($$UPDATE procedures SET status_id = 'in_progress', started_at = now(), performed_by_id = authz.user_id() WHERE id = 'f0000000-0000-7000-8000-000000000002'$$, '42501', NULL, 'delegated update requires status catalog read scope');
-SET LOCAL app.bot_list = 'resources:read,resources:insert,procedures:read,procedures:insert,procedures:update,procedure_templates:read,procedure_template_steps:read,procedure_statuses:read,table_names:read,app_installations:read';
+SET LOCAL app.bot_list = 'resources:read,resources:insert,procedures:read,procedures:insert,procedures:update,procedure_templates:read,procedure_template_step_alternatives:read,procedure_statuses:read,table_names:read,app_installations:read,asset_collection_elements:read';
 SELECT lives_ok($$UPDATE procedures SET status_id = 'in_progress', started_at = now(), performed_by_id = authz.user_id() WHERE id = 'f0000000-0000-7000-8000-000000000002'$$, 'delegated caller starts as the consenting user');
 SELECT is((SELECT performed_by_id FROM procedures WHERE id = 'f0000000-0000-7000-8000-000000000002'), :'founder'::uuid, 'delegated performer is the consenting user');
 SELECT throws_ok($$UPDATE procedures SET performed_by_id = '10000000-0000-7000-8000-000000000002' WHERE id = 'f0000000-0000-7000-8000-000000000002'$$, '23514', NULL, 'delegated caller cannot spoof a user performer');
@@ -136,10 +136,10 @@ SELECT set_config('app.installation_namespace_id', :'namespace', true), set_conf
 SET ROLE bot_installation;
 SET LOCAL app.bot_list = 'resources:read,procedures:read,procedure_templates:read';
 SELECT is((SELECT count(*) FROM ledger_assets() WHERE id = 'e0000000-0000-7000-8000-000000000001'), 0::bigint, 'installation without binding read scope reaches no ledger through bindings');
-SELECT is((SELECT count(*) FROM readable_templates() WHERE id = 'c0000000-0000-7000-8000-000000000001'), 0::bigint, 'installation without step read scope reaches no template through steps');
-SET LOCAL app.bot_list = 'resources:read,procedures:read,procedure_templates:read,procedure_assets:read,procedure_template_steps:read';
+SELECT is((SELECT count(*) FROM readable_templates() WHERE id = 'c0000000-0000-7000-8000-000000000001'), 0::bigint, 'installation without step alternative read scope reaches no template through steps');
+SET LOCAL app.bot_list = 'resources:read,procedures:read,procedure_templates:read,procedure_assets:read,procedure_template_step_alternatives:read';
 SELECT is((SELECT count(*) FROM ledger_assets() WHERE id = 'e0000000-0000-7000-8000-000000000001'), 1::bigint, 'installation with binding read scope reaches the bound ledger');
-SELECT is((SELECT count(*) FROM readable_templates() WHERE id = 'c0000000-0000-7000-8000-000000000001'), 1::bigint, 'installation with step read scope reaches the step template');
+SELECT is((SELECT count(*) FROM readable_templates() WHERE id = 'c0000000-0000-7000-8000-000000000001'), 1::bigint, 'installation with step alternative read scope reaches the step template');
 RESET ROLE;
 INSERT INTO grants (resource_namespace_id, resource_id, resource_kind, organization_namespace_id, organization_id, grantee_namespace_id, grantee_id, grantee_kind, role)
 VALUES (:'namespace', 'e0000000-0000-7000-8000-000000000001', 'ownable', :'namespace', :'organization', :'namespace', :'installation', 'installation', 'reader'),
@@ -153,7 +153,7 @@ SET LOCAL app.bot_list = 'resources:read,procedure_templates:read,assets:read,as
 SELECT is((SELECT count(*) FROM readable_templates() WHERE id = 'c0000000-0000-7000-8000-000000000002'), 1::bigint, 'installation with template read scope reaches the granted template');
 SELECT is((SELECT count(*) FROM ledger_assets() WHERE id = 'e0000000-0000-7000-8000-000000000001'), 1::bigint, 'installation with asset read scope reaches the granted ledger');
 SELECT is((SELECT count(*) FROM readable_models() WHERE id = 'a0000000-0000-7000-8000-000000000001'), 1::bigint, 'installation with model read scope reaches the granted model');
-SET LOCAL app.bot_list = 'resources:read,procedures:read,procedure_templates:read,procedure_assets:read,procedure_template_steps:read';
+SET LOCAL app.bot_list = 'resources:read,procedures:read,procedure_templates:read,procedure_assets:read,procedure_template_step_alternatives:read';
 SET ROLE authenticated;
 
 RESET ROLE;

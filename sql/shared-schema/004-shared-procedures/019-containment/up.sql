@@ -75,8 +75,10 @@ END;
 $$;
 ALTER FUNCTION check_slot_holders() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION check_slot_holders() FROM PUBLIC;
+-- Checks at commit the holders of a new slot and the slot as a holder.
 CREATE CONSTRAINT TRIGGER procedure_template_slot_holders AFTER INSERT ON procedure_template_slots
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_slot_holders();
+-- Rechecks at commit a slot whose asset model or holder slots changed.
 CREATE CONSTRAINT TRIGGER procedure_template_slot_holders_update AFTER UPDATE OF asset_model_namespace_id, asset_model_id, placed_into_slot_namespace_id, placed_into_slot_id, retrieved_from_slot_namespace_id, retrieved_from_slot_id ON procedure_template_slots
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((OLD.asset_model_namespace_id, OLD.asset_model_id) IS DISTINCT FROM (NEW.asset_model_namespace_id, NEW.asset_model_id) OR (OLD.placed_into_slot_namespace_id, OLD.placed_into_slot_id) IS DISTINCT FROM (NEW.placed_into_slot_namespace_id, NEW.placed_into_slot_id) OR (OLD.retrieved_from_slot_namespace_id, OLD.retrieved_from_slot_id) IS DISTINCT FROM (NEW.retrieved_from_slot_namespace_id, NEW.retrieved_from_slot_id)) EXECUTE FUNCTION check_slot_holders();
 
@@ -127,11 +129,17 @@ COMMENT ON COLUMN asset_moves.container_id IS 'Container.';
 COMMENT ON COLUMN asset_moves.status_id IS 'Status of the procedure.';
 COMMENT ON COLUMN asset_moves.started_at IS 'When the procedure started.';
 COMMENT ON COLUMN asset_moves.ended_at IS 'When the procedure ended, the time a completed placement''s asset enters its container.';
+-- Supports lookups by `holder_binding_id` and the cascade from `procedure_assets`.
 CREATE INDEX ON asset_moves (holder_binding_namespace_id, holder_binding_id);
+-- Supports lookups by `kind_id` and the foreign key check from `asset_move_kinds`.
 CREATE INDEX ON asset_moves (kind_id);
+-- Supports rewriting the moves of a procedure.
 CREATE INDEX ON asset_moves (procedure_namespace_id, procedure_id);
+-- Supports lookups by `asset_id` and the foreign key check from `assets`.
 CREATE INDEX ON asset_moves (asset_namespace_id, asset_id);
+-- Supports lookups by `container_id` and the foreign key check from `assets`.
 CREATE INDEX ON asset_moves (container_namespace_id, container_id);
+-- Supports lookups by `status_id` and the foreign key check from `procedure_statuses`.
 CREATE INDEX ON asset_moves (status_id);
 INSERT INTO table_names (id) VALUES ('asset_move_kinds'), ('asset_moves');
 
@@ -165,8 +173,11 @@ COMMENT ON COLUMN container_occupancies.organization_id IS 'connetto organizatio
 COMMENT ON COLUMN container_occupancies.container_namespace_id IS 'Namespace of `container_id`.';
 COMMENT ON COLUMN container_occupancies.container_id IS 'Container.';
 COMMENT ON COLUMN container_occupancies.entered_at IS 'When the placement completed.';
+-- Supports lookups by `holder_binding_id` and the cascade from `procedure_assets`.
 CREATE INDEX ON container_occupancies (holder_binding_namespace_id, holder_binding_id);
+-- Supports lookups by `rule_id` and the foreign key check from `container_compatibility_rules`.
 CREATE INDEX ON container_occupancies (rule_namespace_id, rule_id);
+-- Supports lookups by `container_id` and the foreign key check from `assets`.
 CREATE INDEX ON container_occupancies (container_namespace_id, container_id);
 INSERT INTO table_names (id) VALUES ('container_occupancies');
 
@@ -203,15 +214,19 @@ COMMENT ON COLUMN move_exits.container_id IS 'Container the asset left.';
 COMMENT ON COLUMN move_exits.removal_procedure_namespace_id IS 'Namespace of `removal_procedure_id`.';
 COMMENT ON COLUMN move_exits.removal_procedure_id IS 'Procedure that took the asset out.';
 COMMENT ON COLUMN move_exits.left_at IS 'When the removal started.';
+-- Supports lookups by `holder_binding_id` and the cascade from `procedure_assets`.
 CREATE INDEX ON move_exits (holder_binding_namespace_id, holder_binding_id);
+-- Supports finding the exits a removal binding took.
 CREATE INDEX ON move_exits (removal_binding_namespace_id, removal_binding_id);
+-- Supports lookups by `container_id` and the foreign key check from `assets`.
 CREATE INDEX ON move_exits (container_namespace_id, container_id);
+-- Supports finding the exits the removals of a procedure took.
 CREATE INDEX ON move_exits (removal_procedure_namespace_id, removal_procedure_id);
 INSERT INTO table_names (id) VALUES ('move_exits');
-REVOKE ALL ON asset_moves, container_occupancies, move_exits FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON asset_moves, container_occupancies, move_exits FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT, INSERT, UPDATE, DELETE ON asset_moves TO aps_writer;
 GRANT SELECT, INSERT ON container_occupancies, move_exits TO aps_writer;
-REVOKE ALL ON asset_move_kinds FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON asset_move_kinds FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON asset_move_kinds TO aps_writer;
 
 -- Lists the assets whose enclosures the caller reads, those of the caller's
@@ -429,8 +444,10 @@ END;
 $$;
 ALTER FUNCTION record_binding_moves() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION record_binding_moves() FROM PUBLIC;
+-- Rewrites the moves of a procedure when a binding is added or removed.
 CREATE TRIGGER procedure_assets_whereabouts AFTER INSERT OR DELETE ON procedure_assets
     FOR EACH ROW EXECUTE FUNCTION record_binding_moves();
+-- Rewrites the moves of a procedure when the asset of a binding changes.
 CREATE TRIGGER procedure_assets_whereabouts_update AFTER UPDATE OF asset_namespace_id, asset_id ON procedure_assets
     FOR EACH ROW WHEN ((OLD.asset_namespace_id, OLD.asset_id) IS DISTINCT FROM (NEW.asset_namespace_id, NEW.asset_id)) EXECUTE FUNCTION record_binding_moves();
 
@@ -446,12 +463,16 @@ END;
 $$;
 ALTER FUNCTION record_transfer_moves() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION record_transfer_moves() FROM PUBLIC;
+-- Keeps the moves of a pouring procedure equal to its `pouring_procedures` row.
 CREATE TRIGGER pouring_whereabouts AFTER INSERT OR UPDATE OF namespace_id, id, pouring_procedure_template_namespace_id, pouring_procedure_template_id, status_id, volume_l OR DELETE ON pouring_procedures
     FOR EACH ROW EXECUTE FUNCTION record_transfer_moves();
+-- Keeps the moves of an aliquoting procedure equal to its `aliquoting_procedures` row.
 CREATE TRIGGER aliquoting_whereabouts AFTER INSERT OR UPDATE OF namespace_id, id, aliquoting_procedure_template_namespace_id, aliquoting_procedure_template_id, status_id, volume_l OR DELETE ON aliquoting_procedures
     FOR EACH ROW EXECUTE FUNCTION record_transfer_moves();
+-- Keeps the moves of a supernatant procedure equal to its `supernatant_procedures` row.
 CREATE TRIGGER supernatant_whereabouts AFTER INSERT OR UPDATE OF namespace_id, id, supernatant_procedure_template_namespace_id, supernatant_procedure_template_id, status_id, volume_l OR DELETE ON supernatant_procedures
     FOR EACH ROW EXECUTE FUNCTION record_transfer_moves();
+-- Keeps the moves of a fractioning procedure equal to its `fractioning_procedures` row.
 CREATE TRIGGER fractioning_whereabouts AFTER INSERT OR UPDATE OF namespace_id, id, fractioning_procedure_template_namespace_id, fractioning_procedure_template_id, status_id, mass_kg OR DELETE ON fractioning_procedures
     FOR EACH ROW EXECUTE FUNCTION record_transfer_moves();
 
@@ -479,6 +500,7 @@ END;
 $$;
 ALTER FUNCTION record_procedure_moves() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION record_procedure_moves() FROM PUBLIC;
+-- Copies a procedure's changed status and times into its moves and records the exits and placements they bring.
 CREATE TRIGGER procedures_whereabouts AFTER UPDATE OF status_id, started_at, ended_at ON procedures
     FOR EACH ROW WHEN (OLD.status_id IS DISTINCT FROM NEW.status_id OR OLD.started_at IS DISTINCT FROM NEW.started_at
         OR OLD.ended_at IS DISTINCT FROM NEW.ended_at)
@@ -610,6 +632,7 @@ END;
 $$;
 ALTER FUNCTION check_asset_move() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION check_asset_move() FROM PUBLIC;
+-- Checks at commit a written move that is completed.
 CREATE CONSTRAINT TRIGGER asset_moves_checked AFTER INSERT OR UPDATE ON asset_moves
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.status_id = 'completed') EXECUTE FUNCTION check_asset_move();
 
@@ -633,6 +656,7 @@ END;
 $$;
 ALTER FUNCTION check_move_exit() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION check_move_exit() FROM PUBLIC;
+-- Rechecks at commit the retrievals and transfers of the asset a new exit takes out.
 CREATE CONSTRAINT TRIGGER move_exits_checked AFTER INSERT ON move_exits
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_move_exit();
 
@@ -655,6 +679,7 @@ END;
 $$;
 ALTER FUNCTION check_consumed_container() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION check_consumed_container() FROM PUBLIC;
+-- Rejects at commit a completed use that consumes a container still holding an asset.
 CREATE CONSTRAINT TRIGGER asset_uses_consumed_container AFTER INSERT OR UPDATE ON asset_uses
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.consumes AND NEW.status_id = 'completed')
     EXECUTE FUNCTION check_consumed_container();

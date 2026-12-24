@@ -1,3 +1,40 @@
+CREATE TABLE drawings (
+    namespace_id UUID NOT NULL,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES resources (namespace_id, id) ON DELETE CASCADE,
+    organization_namespace_id UUID NOT NULL,
+    organization_id UUID NOT NULL,
+    project_namespace_id UUID NOT NULL,
+    project_id UUID NOT NULL,
+    table_name_id public.table_kind NOT NULL REFERENCES table_names (id) CHECK (table_name_id = 'drawings'::public.table_kind),
+    name TEXT NOT NULL CHECK (name <> '' AND length(name) <= 255),
+    description TEXT CHECK (description <> '' AND length(description) <= 8192),
+    svg TEXT NOT NULL CHECK (svg <> '' AND octet_length(svg) <= 1048576),
+    UNIQUE (project_namespace_id, project_id, name, organization_namespace_id, organization_id),
+    FOREIGN KEY (namespace_id, id, project_namespace_id, project_id) REFERENCES resources (namespace_id, id, parent_namespace_id, parent_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'::authz.resource_kind),
+    UNIQUE (namespace_id, id, archived),
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, kind, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
+);
+COMMENT ON TABLE drawings IS 'Drawings showing asset models in procedure animations, each one `svgoat` asset whose `part-NAME` groups models may show alone. A drawing is a connetto `resource` of kind `''ownable''` living in one project, whose name is unique within that project.';
+COMMENT ON COLUMN drawings.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN drawings.id IS 'Resource identity.';
+COMMENT ON COLUMN drawings.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN drawings.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN drawings.project_namespace_id IS 'Namespace of `project_id`.';
+COMMENT ON COLUMN drawings.project_id IS 'Project containing this ownable.';
+COMMENT ON COLUMN drawings.table_name_id IS 'Concrete APS table holding this row.';
+COMMENT ON COLUMN drawings.name IS 'Name, unique within the project.';
+COMMENT ON COLUMN drawings.description IS 'Free-text description.';
+COMMENT ON COLUMN drawings.svg IS 'SVG text of the `svgoat` asset, at most 1 MiB.';
+COMMENT ON COLUMN drawings.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN drawings.kind IS 'Resource kind fixed to `''ownable''`.';
+-- Supports lookups by `table_name_id` and the foreign key check from `table_names`.
+CREATE INDEX ON drawings (table_name_id);
+INSERT INTO table_names (id) VALUES ('drawings');
+
 CREATE TABLE asset_models (
     namespace_id UUID NOT NULL,
     id UUID NOT NULL,
@@ -10,6 +47,11 @@ CREATE TABLE asset_models (
     table_name_id public.table_kind NOT NULL REFERENCES table_names (id),
     name TEXT NOT NULL CHECK (name <> '' AND length(name) <= 255),
     description TEXT CHECK (description <> '' AND length(description) <= 8192),
+    drawing_namespace_id UUID,
+    drawing_id UUID,
+    CHECK ((drawing_namespace_id IS NULL) = (drawing_id IS NULL)),
+    FOREIGN KEY (drawing_namespace_id, drawing_id) REFERENCES drawings (namespace_id, id),
+    drawing_part TEXT CHECK ((drawing_part ~ '^[^[:space:]]+$') AND length(drawing_part) <= 255),
     parent_model_namespace_id UUID,
     parent_model_id UUID,
     parent_model_organization_namespace_id UUID,
@@ -30,8 +72,10 @@ CREATE TABLE asset_models (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'::authz.resource_kind),
     parent_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
+    drawing_archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (parent_model_namespace_id, parent_model_id, parent_model_archived, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES asset_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (drawing_namespace_id, drawing_id, drawing_archived) REFERENCES drawings (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, kind, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 COMMENT ON TABLE asset_models IS 'Asset models describe kinds of things (a tube model, a balance model, a plant species), assets are the tracked things themselves. Both are connetto `resources` of kind `''ownable''` living in one project, whose name is unique within that project.';
@@ -44,6 +88,9 @@ COMMENT ON COLUMN asset_models.project_id IS 'connetto project holding the model
 COMMENT ON COLUMN asset_models.table_name_id IS 'Most concrete APS table holding this model.';
 COMMENT ON COLUMN asset_models.name IS 'Name, unique within the project.';
 COMMENT ON COLUMN asset_models.description IS 'Free-text description.';
+COMMENT ON COLUMN asset_models.drawing_namespace_id IS 'Namespace of `drawing_id`.';
+COMMENT ON COLUMN asset_models.drawing_id IS 'Drawing showing the model, absent when the nearest ancestor setting one shows it.';
+COMMENT ON COLUMN asset_models.drawing_part IS '`part-NAME` group of the drawing showing the model alone, absent when the nearest ancestor setting one names it or the whole drawing shows the model.';
 COMMENT ON COLUMN asset_models.parent_model_namespace_id IS 'Namespace of `parent_model_id`.';
 COMMENT ON COLUMN asset_models.parent_model_id IS 'More general model this one specialises. Immutable, so the rows of `asset_model_ancestors` never go stale.';
 COMMENT ON COLUMN asset_models.parent_model_organization_namespace_id IS 'Namespace of `parent_model_organization_id`.';
@@ -51,7 +98,12 @@ COMMENT ON COLUMN asset_models.parent_model_organization_id IS 'connetto organiz
 COMMENT ON COLUMN asset_models.archived IS 'Archive state inherited from this resource.';
 COMMENT ON COLUMN asset_models.kind IS 'Resource kind fixed to `''ownable''`.';
 COMMENT ON COLUMN asset_models.parent_model_archived IS 'Archive state of the row named by `parent_model_id`.';
+COMMENT ON COLUMN asset_models.drawing_archived IS 'Archive state of the row named by `drawing_id`.';
+-- Supports lookups by `parent_model_id` and the foreign key check from `asset_models`.
 CREATE INDEX ON asset_models (parent_model_namespace_id, parent_model_id);
+-- Supports lookups by `drawing_id` and the foreign key check from `drawings`.
+CREATE INDEX ON asset_models (drawing_namespace_id, drawing_id);
+-- Supports lookups by `table_name_id` and the foreign key check from `table_names`.
 CREATE INDEX ON asset_models (table_name_id);
 INSERT INTO table_names (id) VALUES ('asset_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id) VALUES ('asset_models', 'asset_models');
@@ -86,10 +138,13 @@ COMMENT ON COLUMN asset_model_ancestors.organization_namespace_id IS 'Namespace 
 COMMENT ON COLUMN asset_model_ancestors.organization_id IS 'connetto organization owning the descendant.';
 COMMENT ON COLUMN asset_model_ancestors.parent_model_namespace_id IS 'Namespace of `parent_model_id`.';
 COMMENT ON COLUMN asset_model_ancestors.parent_model_id IS 'Parent of the descendant, through which the ancestor is reached. Null on the reflexive row.';
+-- Supports lookups by `ancestor_model_id` and the cascade from `asset_models`.
 CREATE INDEX ON asset_model_ancestors (ancestor_model_namespace_id, ancestor_model_id);
+-- Supports lookups by `parent_model_id` and `ancestor_model_id`, and the cascade from `asset_model_ancestors`.
 CREATE INDEX ON asset_model_ancestors (parent_model_namespace_id, parent_model_id, ancestor_model_namespace_id, ancestor_model_id);
 INSERT INTO table_names (id) VALUES ('asset_model_ancestors');
 
+-- Writes the `asset_model_ancestors` rows of a new model, itself and every ancestor of its parent.
 CREATE FUNCTION record_asset_model_ancestors() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
@@ -110,6 +165,7 @@ END;
 $$;
 ALTER FUNCTION record_asset_model_ancestors() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION record_asset_model_ancestors() FROM PUBLIC;
+-- Records the ancestors of a new model.
 CREATE TRIGGER asset_models_ancestors AFTER INSERT ON asset_models
     FOR EACH ROW EXECUTE FUNCTION record_asset_model_ancestors();
 
@@ -149,6 +205,7 @@ END;
 $$;
 ALTER FUNCTION check_asset_model_ancestors() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION check_asset_model_ancestors() FROM PUBLIC;
+-- Rejects at commit a new model with incomplete ancestor rows or a parent that descends from it.
 CREATE CONSTRAINT TRIGGER asset_models_ancestors_complete AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_asset_model_ancestors();
 
@@ -179,6 +236,7 @@ END;
 $$;
 ALTER FUNCTION guard_asset_model() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION guard_asset_model() FROM PUBLIC;
+-- Rejects a new model on a table that is not an asset model table or under a parent on a table it does not admit.
 CREATE TRIGGER asset_models_guard AFTER INSERT ON asset_models
     FOR EACH ROW EXECUTE FUNCTION guard_asset_model();
 
@@ -207,6 +265,7 @@ CREATE TABLE physical_asset_models (
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE physical_asset_models IS 'Asset models of physical things, which physical assets instantiate.';
 COMMENT ON COLUMN physical_asset_models.namespace_id IS 'Namespace this row''s identifier lives in.';
 COMMENT ON COLUMN physical_asset_models.id IS 'Identifier of the asset model this row specialises.';
 COMMENT ON COLUMN physical_asset_models.organization_namespace_id IS 'Namespace of `organization_id`.';
@@ -216,9 +275,11 @@ INSERT INTO table_names (id) VALUES ('physical_asset_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'physical_asset_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'asset_models'
     UNION SELECT 'physical_asset_models', 'physical_asset_models';
+-- Rejects a `physical_asset_models` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER physical_asset_models_path AFTER INSERT ON physical_asset_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `physical_asset_models` row its table requires.
 CREATE FUNCTION require_physical_asset_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -238,11 +299,13 @@ END;
 $$;
 ALTER FUNCTION require_physical_asset_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_physical_asset_models_row() FROM PUBLIC;
-REVOKE ALL ON physical_asset_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON physical_asset_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON physical_asset_models TO aps_writer;
+-- Requires the `physical_asset_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER physical_asset_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'physical_asset_models')
     EXECUTE FUNCTION require_physical_asset_models_row();
+-- Keeps a model from losing its `physical_asset_models` row.
 CREATE CONSTRAINT TRIGGER physical_asset_models_kept AFTER DELETE ON physical_asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_physical_asset_models_row();
 
@@ -259,6 +322,7 @@ CREATE TABLE digital_asset_models (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE digital_asset_models IS 'Asset models of digital files, each with the media type of its files.';
 COMMENT ON COLUMN digital_asset_models.namespace_id IS 'Namespace this row''s identifier lives in.';
 COMMENT ON COLUMN digital_asset_models.id IS 'Identifier of the asset model this row specialises.';
 COMMENT ON COLUMN digital_asset_models.organization_namespace_id IS 'Namespace of `organization_id`.';
@@ -269,9 +333,11 @@ INSERT INTO table_names (id) VALUES ('digital_asset_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'digital_asset_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'asset_models'
     UNION SELECT 'digital_asset_models', 'digital_asset_models';
+-- Rejects a `digital_asset_models` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER digital_asset_models_path AFTER INSERT ON digital_asset_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `digital_asset_models` row its table requires.
 CREATE FUNCTION require_digital_asset_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -291,11 +357,13 @@ END;
 $$;
 ALTER FUNCTION require_digital_asset_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_digital_asset_models_row() FROM PUBLIC;
-REVOKE ALL ON digital_asset_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON digital_asset_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON digital_asset_models TO aps_writer;
+-- Requires the `digital_asset_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER digital_asset_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'digital_asset_models')
     EXECUTE FUNCTION require_digital_asset_models_row();
+-- Keeps a model from losing its `digital_asset_models` row.
 CREATE CONSTRAINT TRIGGER digital_asset_models_kept AFTER DELETE ON digital_asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_digital_asset_models_row();
 
@@ -328,6 +396,7 @@ CREATE TABLE assets (
     FOREIGN KEY (model_namespace_id, model_id, model_archived, model_organization_namespace_id, model_organization_id) REFERENCES asset_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, kind, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE assets IS 'Tracked things, each a connetto `resource` of kind `''ownable''` in one project that instantiates one asset model.';
 COMMENT ON COLUMN assets.namespace_id IS 'Namespace this row''s identifier lives in.';
 COMMENT ON COLUMN assets.id IS 'Identifier of the connetto `resource` of kind `''ownable''` this asset extends.';
 COMMENT ON COLUMN assets.organization_namespace_id IS 'Namespace of `organization_id`.';
@@ -344,7 +413,9 @@ COMMENT ON COLUMN assets.description IS 'Free-text description.';
 COMMENT ON COLUMN assets.archived IS 'Archive state inherited from this resource.';
 COMMENT ON COLUMN assets.kind IS 'Resource kind fixed to `''ownable''`.';
 COMMENT ON COLUMN assets.model_archived IS 'Archive state of the row named by `model_id`.';
+-- Supports lookups by `model_id` and the foreign key check from `asset_models`.
 CREATE INDEX ON assets (model_namespace_id, model_id);
+-- Supports lookups by `table_name_id` and the foreign key check from `table_names`.
 CREATE INDEX ON assets (table_name_id);
 INSERT INTO table_names (id) VALUES ('assets');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id) VALUES ('assets', 'assets');
@@ -368,6 +439,7 @@ END;
 $$;
 ALTER FUNCTION guard_asset() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION guard_asset() FROM PUBLIC;
+-- Rejects a new asset whose table is not the instance table of its model's table.
 CREATE TRIGGER assets_guard AFTER INSERT ON assets
     FOR EACH ROW EXECUTE FUNCTION guard_asset();
 
@@ -395,11 +467,11 @@ END;
 $$;
 GRANT USAGE ON SCHEMA authz TO aps_writer;
 GRANT EXECUTE ON FUNCTION authz.organization_kinds_with(authz.role), authz.residual_read_resources(authz.role, BOOLEAN), authz.caller_id(), authz.blocking_organizations(), authz.scope_allows(TEXT, authz.list_verb) TO aps_writer;
-REVOKE ALL ON asset_model_ancestors FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
-REVOKE ALL ON asset_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service;
+REVOKE ALL ON asset_model_ancestors FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
+REVOKE ALL ON asset_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON asset_models, asset_model_ancestors TO aps_writer;
 GRANT INSERT ON asset_model_ancestors TO aps_writer;
-REVOKE ALL ON assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT, UPDATE (id) ON assets TO aps_writer;
 ALTER FUNCTION lock_asset(UUID, UUID) OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION lock_asset(UUID, UUID) FROM PUBLIC;
@@ -420,6 +492,7 @@ CREATE TABLE physical_assets (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
+COMMENT ON TABLE physical_assets IS 'Assets that are physical things, each instantiating a physical asset model.';
 COMMENT ON COLUMN physical_assets.namespace_id IS 'Namespace this row''s identifier lives in.';
 COMMENT ON COLUMN physical_assets.id IS 'Identifier of the asset this row specialises.';
 COMMENT ON COLUMN physical_assets.organization_namespace_id IS 'Namespace of `organization_id`.';
@@ -429,15 +502,18 @@ COMMENT ON COLUMN physical_assets.physical_asset_model_id IS 'Model of the asset
 COMMENT ON COLUMN physical_assets.physical_asset_model_organization_namespace_id IS 'Namespace of `physical_asset_model_organization_id`.';
 COMMENT ON COLUMN physical_assets.physical_asset_model_organization_id IS 'connetto organization owning the row named by `physical_asset_model_id`.';
 COMMENT ON COLUMN physical_assets.archived IS 'Archive state inherited from this resource.';
+-- Supports lookups by `physical_asset_model_id` and the foreign key check from `physical_asset_models`.
 CREATE INDEX ON physical_assets (physical_asset_model_namespace_id, physical_asset_model_id);
 INSERT INTO table_names (id) VALUES ('physical_assets');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'physical_assets'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'assets'
     UNION SELECT 'physical_assets', 'physical_assets';
 UPDATE table_names SET instance_table_name_id = 'physical_assets' WHERE id = 'physical_asset_models';
+-- Rejects a `physical_assets` row that is not on the path of its asset's `table_name_id`.
 CREATE TRIGGER physical_assets_path AFTER INSERT ON physical_assets
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
 
+-- Rejects at commit a asset without the `physical_assets` row its table requires.
 CREATE FUNCTION require_physical_assets_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -457,11 +533,13 @@ END;
 $$;
 ALTER FUNCTION require_physical_assets_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_physical_assets_row() FROM PUBLIC;
-REVOKE ALL ON physical_assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON physical_assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON physical_assets TO aps_writer;
+-- Requires the `physical_assets` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER physical_assets_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'physical_assets')
     EXECUTE FUNCTION require_physical_assets_row();
+-- Keeps a asset from losing its `physical_assets` row.
 CREATE CONSTRAINT TRIGGER physical_assets_kept AFTER DELETE ON physical_assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_physical_assets_row();
 
@@ -479,8 +557,11 @@ CREATE TABLE digital_assets (
     FOREIGN KEY (digital_asset_model_namespace_id, digital_asset_model_id, digital_asset_model_organization_namespace_id, digital_asset_model_organization_id) REFERENCES digital_asset_models (namespace_id, id, organization_namespace_id, organization_id),
     FOREIGN KEY (namespace_id, id, digital_asset_model_namespace_id, digital_asset_model_id, organization_namespace_id, organization_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id, organization_namespace_id, organization_id),
     archived BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    file_id BYTEA NOT NULL,
+    CONSTRAINT digital_assets_file_id_fkey FOREIGN KEY (namespace_id, id, file_id) REFERENCES connetto_file_attachments (resource_namespace_id, resource_id, file_id) ON DELETE RESTRICT
 );
+COMMENT ON TABLE digital_assets IS 'Assets that are digital files, each instantiating a digital asset model.';
 COMMENT ON COLUMN digital_assets.namespace_id IS 'Namespace this row''s identifier lives in.';
 COMMENT ON COLUMN digital_assets.id IS 'Identifier of the asset this row specialises.';
 COMMENT ON COLUMN digital_assets.organization_namespace_id IS 'Namespace of `organization_id`.';
@@ -490,15 +571,19 @@ COMMENT ON COLUMN digital_assets.digital_asset_model_id IS 'Model of the asset, 
 COMMENT ON COLUMN digital_assets.digital_asset_model_organization_namespace_id IS 'Namespace of `digital_asset_model_organization_id`.';
 COMMENT ON COLUMN digital_assets.digital_asset_model_organization_id IS 'connetto organization owning the row named by `digital_asset_model_id`.';
 COMMENT ON COLUMN digital_assets.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN digital_assets.file_id IS 'Content identity of the file the asset is, attached to the asset before the asset names it.';
+-- Supports lookups by `digital_asset_model_id` and the foreign key check from `digital_asset_models`.
 CREATE INDEX ON digital_assets (digital_asset_model_namespace_id, digital_asset_model_id);
 INSERT INTO table_names (id) VALUES ('digital_assets');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'digital_assets'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'assets'
     UNION SELECT 'digital_assets', 'digital_assets';
 UPDATE table_names SET instance_table_name_id = 'digital_assets' WHERE id = 'digital_asset_models';
+-- Rejects a `digital_assets` row that is not on the path of its asset's `table_name_id`.
 CREATE TRIGGER digital_assets_path AFTER INSERT ON digital_assets
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
 
+-- Rejects at commit a asset without the `digital_assets` row its table requires.
 CREATE FUNCTION require_digital_assets_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -518,17 +603,408 @@ END;
 $$;
 ALTER FUNCTION require_digital_assets_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_digital_assets_row() FROM PUBLIC;
-REVOKE ALL ON digital_assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON digital_assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON digital_assets TO aps_writer;
+-- Requires the `digital_assets` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER digital_assets_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'digital_assets')
     EXECUTE FUNCTION require_digital_assets_row();
+-- Keeps a asset from losing its `digital_assets` row.
 CREATE CONSTRAINT TRIGGER digital_assets_kept AFTER DELETE ON digital_assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_digital_assets_row();
 
-GRANT SELECT, INSERT, UPDATE (name, description) ON asset_models TO authenticated, bot_installation, delegated;
+CREATE TABLE value_declarations (
+    namespace_id UUID NOT NULL,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    organization_namespace_id UUID,
+    organization_id UUID,
+    resource_namespace_id UUID,
+    resource_id UUID,
+    CHECK ((organization_namespace_id IS NULL) = (organization_id IS NULL) AND (organization_id IS NULL) = (resource_namespace_id IS NULL)
+        AND (resource_namespace_id IS NULL) = (resource_id IS NULL)),
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    UNIQUE (namespace_id, id, archived),
+    FOREIGN KEY (organization_namespace_id, organization_id, resource_namespace_id, resource_id, archived)
+        REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived)
+        ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    table_name_id public.table_kind NOT NULL REFERENCES table_names (id),
+    value_kind_id TEXT NOT NULL,
+    storage_id public.value_storage NOT NULL,
+    CONSTRAINT value_declarations_kind_storage_fkey FOREIGN KEY (value_kind_id, storage_id) REFERENCES value_kinds (id, storage_id),
+    CHECK (resource_id IS NOT NULL OR NOT archived),
+    asset_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
+    placed_into_declaration_archived BOOLEAN NOT NULL DEFAULT FALSE,
+    retrieved_from_declaration_archived BOOLEAN NOT NULL DEFAULT FALSE,
+    FOREIGN KEY (asset_model_namespace_id, asset_model_id, asset_model_archived, asset_model_organization_namespace_id, asset_model_organization_id)
+        REFERENCES asset_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (placed_into_declaration_namespace_id, placed_into_declaration_id, placed_into_declaration_archived)
+        REFERENCES value_declarations (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (retrieved_from_declaration_namespace_id, retrieved_from_declaration_id, retrieved_from_declaration_archived)
+        REFERENCES value_declarations (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    nullable BOOLEAN NOT NULL DEFAULT FALSE,
+    quantity_kind_id TEXT,
+    ucum_code TEXT,
+    CHECK ((quantity_kind_id IS NULL) = (ucum_code IS NULL)),
+    FOREIGN KEY (quantity_kind_id, ucum_code) REFERENCES quantity_kinds (id, ucum_code),
+    unit TEXT CHECK (unit <> '' AND length(unit) <= 63),
+    minimum_float DOUBLE PRECISION CHECK (minimum_float < 'Infinity'::DOUBLE PRECISION),
+    maximum_float DOUBLE PRECISION CHECK (maximum_float > '-Infinity'::DOUBLE PRECISION AND maximum_float <= 'Infinity'::DOUBLE PRECISION),
+    tolerance_percentage DOUBLE PRECISION CONSTRAINT value_declarations_tolerance_positive CHECK (tolerance_percentage > 0.0 AND tolerance_percentage <= 100.0),
+    range_enforcement_id TEXT REFERENCES range_enforcements (id),
+    default_float DOUBLE PRECISION,
+    minimum_integer BIGINT,
+    maximum_integer BIGINT,
+    default_integer BIGINT,
+    default_boolean BOOLEAN,
+    maximum_length INTEGER,
+    default_text TEXT CHECK (default_text <> '' AND length(default_text) <= 65536),
+    clock_checked BOOLEAN,
+    asset_model_namespace_id UUID,
+    asset_model_id UUID,
+    asset_model_organization_namespace_id UUID,
+    asset_model_organization_id UUID,
+    CHECK ((asset_model_namespace_id IS NULL) = (asset_model_id IS NULL)),
+    CHECK ((asset_model_organization_namespace_id IS NULL) = (asset_model_id IS NULL)),
+    CHECK ((asset_model_organization_id IS NULL) = (asset_model_id IS NULL)),
+    FOREIGN KEY (asset_model_namespace_id, asset_model_id, asset_model_organization_namespace_id, asset_model_organization_id)
+        REFERENCES asset_models (namespace_id, id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
+    typing_declaration_namespace_id UUID,
+    typing_declaration_id UUID,
+    CHECK ((typing_declaration_namespace_id IS NULL) = (typing_declaration_id IS NULL)),
+    typing_declaration_value_kind_id TEXT GENERATED ALWAYS AS (CASE WHEN typing_declaration_id IS NOT NULL THEN 'asset_model' END) STORED,
+    typing_declaration_storage_id public.value_storage GENERATED ALWAYS AS (CASE WHEN typing_declaration_id IS NOT NULL THEN 'asset_model'::public.value_storage END) STORED,
+    CONSTRAINT value_declarations_typing_declaration_fkey
+        FOREIGN KEY (typing_declaration_namespace_id, typing_declaration_id, typing_declaration_value_kind_id, typing_declaration_storage_id,
+            resource_namespace_id, resource_id, organization_namespace_id, organization_id)
+        REFERENCES value_declarations (namespace_id, id, value_kind_id, storage_id, resource_namespace_id, resource_id, organization_namespace_id, organization_id)
+        DEFERRABLE INITIALLY DEFERRED,
+    role_id TEXT REFERENCES slot_roles (id),
+    requires_asset BOOLEAN,
+    placed_into_declaration_namespace_id UUID,
+    placed_into_declaration_id UUID,
+    CHECK ((placed_into_declaration_namespace_id IS NULL) = (placed_into_declaration_id IS NULL)),
+    placed_into_declaration_value_kind_id TEXT GENERATED ALWAYS AS (CASE WHEN placed_into_declaration_id IS NOT NULL THEN 'asset' END) STORED,
+    placed_into_declaration_storage_id public.value_storage GENERATED ALWAYS AS (CASE WHEN placed_into_declaration_id IS NOT NULL THEN 'asset'::public.value_storage END) STORED,
+    CONSTRAINT value_declarations_placed_into_declaration_fkey FOREIGN KEY (placed_into_declaration_namespace_id, placed_into_declaration_id, placed_into_declaration_value_kind_id, placed_into_declaration_storage_id) REFERENCES value_declarations (namespace_id, id, value_kind_id, storage_id) DEFERRABLE INITIALLY DEFERRED,
+    retrieved_from_declaration_namespace_id UUID,
+    retrieved_from_declaration_id UUID,
+    CHECK ((retrieved_from_declaration_namespace_id IS NULL) = (retrieved_from_declaration_id IS NULL)),
+    retrieved_from_declaration_value_kind_id TEXT GENERATED ALWAYS AS (CASE WHEN retrieved_from_declaration_id IS NOT NULL THEN 'asset' END) STORED,
+    retrieved_from_declaration_storage_id public.value_storage GENERATED ALWAYS AS (CASE WHEN retrieved_from_declaration_id IS NOT NULL THEN 'asset'::public.value_storage END) STORED,
+    CONSTRAINT value_declarations_retrieved_from_declaration_fkey FOREIGN KEY (retrieved_from_declaration_namespace_id, retrieved_from_declaration_id, retrieved_from_declaration_value_kind_id, retrieved_from_declaration_storage_id) REFERENCES value_declarations (namespace_id, id, value_kind_id, storage_id) DEFERRABLE INITIALLY DEFERRED,
+    minimum_count INTEGER,
+    maximum_count INTEGER,
+    shortfall_fails BOOLEAN,
+    CONSTRAINT value_declarations_number_columns CHECK (
+        (value_kind_id = 'number' AND minimum_float IS NOT NULL AND maximum_float IS NOT NULL)
+        OR (value_kind_id <> 'number' AND minimum_float IS NULL AND maximum_float IS NULL
+            AND quantity_kind_id IS NULL AND unit IS NULL AND tolerance_percentage IS NULL AND default_float IS NULL)),
+    CONSTRAINT value_declarations_float_bounds CHECK (minimum_float <= maximum_float),
+    CONSTRAINT value_declarations_float_default CHECK (
+        default_float > '-Infinity'::DOUBLE PRECISION AND default_float < 'Infinity'::DOUBLE PRECISION
+        AND default_float >= minimum_float AND default_float <= maximum_float),
+    CONSTRAINT value_declarations_integer_columns CHECK (
+        (value_kind_id = 'integer' AND minimum_integer IS NOT NULL AND maximum_integer IS NOT NULL)
+        OR (value_kind_id <> 'integer' AND minimum_integer IS NULL AND maximum_integer IS NULL AND default_integer IS NULL)),
+    CONSTRAINT value_declarations_integer_bounds CHECK (minimum_integer <= maximum_integer),
+    CONSTRAINT value_declarations_integer_default CHECK (default_integer >= minimum_integer AND default_integer <= maximum_integer),
+    CONSTRAINT value_declarations_boolean_columns CHECK (value_kind_id = 'boolean' OR default_boolean IS NULL),
+    CONSTRAINT value_declarations_maximum_length CHECK (maximum_length BETWEEN 1 AND 65536),
+    CONSTRAINT value_declarations_text_columns CHECK (
+        (storage_id = 'text' AND value_kind_id NOT IN ('choice', 'molecular_formula') AND maximum_length IS NOT NULL
+            AND (value_kind_id <> 'json' OR default_text IS NULL))
+        OR ((storage_id <> 'text' OR value_kind_id IN ('choice', 'molecular_formula')) AND maximum_length IS NULL AND default_text IS NULL)),
+    CONSTRAINT value_declarations_text_default CHECK (length(default_text) <= maximum_length),
+    CONSTRAINT value_declarations_instant_columns CHECK ((value_kind_id = 'instant') = (clock_checked IS NOT NULL)),
+    CONSTRAINT value_declarations_model_columns CHECK (
+        (table_name_id = 'catalog_function_parameters' AND asset_model_id IS NULL AND typing_declaration_id IS NULL)
+        OR (table_name_id <> 'catalog_function_parameters' AND (
+            (value_kind_id = 'asset' AND (asset_model_id IS NULL) <> (typing_declaration_id IS NULL))
+            OR (value_kind_id IN ('asset_model', 'asset_collection') AND asset_model_id IS NOT NULL AND typing_declaration_id IS NULL)
+            OR (value_kind_id NOT IN ('asset', 'asset_model', 'asset_collection') AND asset_model_id IS NULL AND typing_declaration_id IS NULL)))),
+    CONSTRAINT value_declarations_role_columns CHECK (
+        ((value_kind_id IN ('asset', 'asset_collection') AND table_name_id <> 'catalog_function_parameters') = (role_id IS NOT NULL))
+        AND ((value_kind_id = 'asset' AND table_name_id <> 'catalog_function_parameters') = (requires_asset IS NOT NULL))),
+    CONSTRAINT value_declarations_counts CHECK (
+        (value_kind_id = 'asset_collection' AND minimum_count IS NOT NULL AND maximum_count IS NOT NULL
+            AND shortfall_fails IS NOT NULL AND minimum_count >= 0 AND minimum_count <= maximum_count)
+        OR (value_kind_id <> 'asset_collection' AND minimum_count IS NULL AND maximum_count IS NULL AND shortfall_fails IS NULL)),
+    CONSTRAINT value_declarations_strict_bound CHECK (
+        range_enforcement_id <> 'strict'
+        OR minimum_float > '-Infinity'::DOUBLE PRECISION OR maximum_float < 'Infinity'::DOUBLE PRECISION),
+    CONSTRAINT value_declarations_owner_presence CHECK (
+        (table_name_id = 'catalog_function_parameters') = (resource_id IS NULL)),
+    CONSTRAINT value_declarations_unit_ucum CHECK (ucum_is_strict(unit)),
+    CONSTRAINT value_declarations_unit_kind CHECK (
+        CASE WHEN ucum_is_strict(unit) THEN ucum_is_commensurable(unit, ucum_code) ELSE TRUE END),
+    UNIQUE (namespace_id, id, table_name_id),
+    UNIQUE (namespace_id, id, value_kind_id, storage_id),
+    UNIQUE (namespace_id, id, resource_namespace_id, resource_id),
+    UNIQUE (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id, archived),
+    UNIQUE (namespace_id, id, value_kind_id, storage_id, resource_namespace_id, resource_id),
+    UNIQUE (namespace_id, id, value_kind_id, storage_id, resource_namespace_id, resource_id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, role_id),
+    UNIQUE (namespace_id, id, maximum_length),
+    UNIQUE (namespace_id, id, clock_checked)
+);
+COMMENT ON TABLE value_declarations IS 'What a value holds and the limits it keeps, declared by a model property, a template variable or a catalog function parameter.';
+COMMENT ON COLUMN value_declarations.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN value_declarations.id IS 'Identifier of the declaration.';
+COMMENT ON COLUMN value_declarations.organization_namespace_id IS 'Namespace of `organization_id`, `NULL` exactly where the declaration has no owner.';
+COMMENT ON COLUMN value_declarations.organization_id IS 'connetto organization owning the declaration, `NULL` for a catalog function parameter.';
+COMMENT ON COLUMN value_declarations.resource_namespace_id IS 'Namespace of `resource_id`.';
+COMMENT ON COLUMN value_declarations.resource_id IS 'Resource owning the declaration, `NULL` for a catalog function parameter.';
+COMMENT ON COLUMN value_declarations.archived IS 'Archive state copied from `resource_id`, always false for a catalog function parameter.';
+COMMENT ON COLUMN value_declarations.table_name_id IS 'Table holding the row that declares this value.';
+COMMENT ON COLUMN value_declarations.value_kind_id IS 'Kind of the value.';
+COMMENT ON COLUMN value_declarations.storage_id IS 'Storage of `value_kind_id`.';
+COMMENT ON COLUMN value_declarations.nullable IS 'Whether the value may be absent.';
+COMMENT ON COLUMN value_declarations.quantity_kind_id IS 'Kind of quantity a number measures.';
+COMMENT ON COLUMN value_declarations.ucum_code IS 'UCUM code copied from the named quantity kind.';
+COMMENT ON COLUMN value_declarations.unit IS 'UCUM code of the unit a number is held in.';
+COMMENT ON COLUMN value_declarations.minimum_float IS 'Least number admitted, `-Infinity` without a lower bound.';
+COMMENT ON COLUMN value_declarations.maximum_float IS 'Greatest number admitted, `Infinity` without an upper bound.';
+COMMENT ON COLUMN value_declarations.tolerance_percentage IS 'Tolerance of a number, as a percentage of the value.';
+COMMENT ON COLUMN value_declarations.range_enforcement_id IS 'Whether a number or an integer outside its bounds is refused or flagged.';
+COMMENT ON COLUMN value_declarations.default_float IS 'Number proposed when none is given.';
+COMMENT ON COLUMN value_declarations.minimum_integer IS 'Least integer admitted.';
+COMMENT ON COLUMN value_declarations.maximum_integer IS 'Greatest integer admitted.';
+COMMENT ON COLUMN value_declarations.default_integer IS 'Integer proposed when none is given.';
+COMMENT ON COLUMN value_declarations.default_boolean IS 'Boolean proposed when none is given.';
+COMMENT ON COLUMN value_declarations.maximum_length IS 'Greatest number of characters of a text.';
+COMMENT ON COLUMN value_declarations.default_text IS 'Text proposed when none is given.';
+COMMENT ON COLUMN value_declarations.clock_checked IS 'Whether an instant is compared with the clock of the server.';
+COMMENT ON COLUMN value_declarations.asset_model_namespace_id IS 'Namespace of `asset_model_id`.';
+COMMENT ON COLUMN value_declarations.asset_model_id IS 'Model an asset, a model or a collection of assets belongs to.';
+COMMENT ON COLUMN value_declarations.asset_model_organization_namespace_id IS 'Namespace of `asset_model_organization_id`.';
+COMMENT ON COLUMN value_declarations.asset_model_organization_id IS 'connetto organization owning the row named by `asset_model_id`.';
+COMMENT ON COLUMN value_declarations.asset_model_archived IS 'Archive state of the row named by `asset_model_id`.';
+COMMENT ON COLUMN value_declarations.typing_declaration_namespace_id IS 'Namespace of `typing_declaration_id`.';
+COMMENT ON COLUMN value_declarations.typing_declaration_id IS 'Declaration of a model whose value is the model of this asset.';
+COMMENT ON COLUMN value_declarations.typing_declaration_value_kind_id IS 'Kind of `typing_declaration_id`, `asset_model` where it is named.';
+COMMENT ON COLUMN value_declarations.typing_declaration_storage_id IS 'Storage of `typing_declaration_id`, `asset_model` where it is named.';
+COMMENT ON COLUMN value_declarations.role_id IS 'Role an asset or a collection of assets plays in its step.';
+COMMENT ON COLUMN value_declarations.requires_asset IS 'Whether an asset must be named.';
+COMMENT ON COLUMN value_declarations.placed_into_declaration_namespace_id IS 'Namespace of `placed_into_declaration_id`.';
+COMMENT ON COLUMN value_declarations.placed_into_declaration_id IS 'Declaration of the asset this asset is placed into.';
+COMMENT ON COLUMN value_declarations.placed_into_declaration_archived IS 'Archive state of the row named by `placed_into_declaration_id`.';
+COMMENT ON COLUMN value_declarations.placed_into_declaration_value_kind_id IS 'Kind of `placed_into_declaration_id`, `asset` where it is named.';
+COMMENT ON COLUMN value_declarations.placed_into_declaration_storage_id IS 'Storage of `placed_into_declaration_id`, `asset` where it is named.';
+COMMENT ON COLUMN value_declarations.retrieved_from_declaration_namespace_id IS 'Namespace of `retrieved_from_declaration_id`.';
+COMMENT ON COLUMN value_declarations.retrieved_from_declaration_id IS 'Declaration of the asset this asset is retrieved from.';
+COMMENT ON COLUMN value_declarations.retrieved_from_declaration_archived IS 'Archive state of the row named by `retrieved_from_declaration_id`.';
+COMMENT ON COLUMN value_declarations.retrieved_from_declaration_value_kind_id IS 'Kind of `retrieved_from_declaration_id`, `asset` where it is named.';
+COMMENT ON COLUMN value_declarations.retrieved_from_declaration_storage_id IS 'Storage of `retrieved_from_declaration_id`, `asset` where it is named.';
+COMMENT ON COLUMN value_declarations.minimum_count IS 'Fewest assets a collection holds.';
+COMMENT ON COLUMN value_declarations.maximum_count IS 'Most assets a collection holds.';
+COMMENT ON COLUMN value_declarations.shortfall_fails IS 'Whether a collection with fewer assets than `minimum_count` fails its step.';
+-- Supports lookups by `resource_id` and the foreign key check from `resources`.
+CREATE INDEX ON value_declarations (resource_namespace_id, resource_id);
+-- Supports lookups by `table_name_id` and the foreign key check from `table_names`.
+CREATE INDEX ON value_declarations (table_name_id);
+-- Supports the foreign key check from `value_kinds`.
+CREATE INDEX ON value_declarations (value_kind_id, storage_id);
+-- Supports the foreign key check from `quantity_kinds`.
+CREATE INDEX ON value_declarations (quantity_kind_id);
+-- Supports the foreign key check from `range_enforcements`.
+CREATE INDEX ON value_declarations (range_enforcement_id);
+-- Supports lookups by `asset_model_id` and the foreign key check from `asset_models`.
+CREATE INDEX ON value_declarations (asset_model_namespace_id, asset_model_id);
+-- Supports lookups by `typing_declaration_id` and its foreign key check.
+CREATE INDEX ON value_declarations (typing_declaration_namespace_id, typing_declaration_id);
+-- Supports the foreign key check from `slot_roles`.
+CREATE INDEX ON value_declarations (role_id);
+-- Supports lookups by `placed_into_declaration_id` and its foreign key check.
+CREATE INDEX ON value_declarations (placed_into_declaration_namespace_id, placed_into_declaration_id);
+-- Supports lookups by `retrieved_from_declaration_id` and its foreign key check.
+CREATE INDEX ON value_declarations (retrieved_from_declaration_namespace_id, retrieved_from_declaration_id);
+INSERT INTO table_names (id) VALUES ('value_declarations'), ('model_property_declarations'), ('catalog_function_parameters');
+INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id) VALUES
+    ('value_declarations', 'value_declarations'),
+    ('model_property_declarations', 'value_declarations'), ('model_property_declarations', 'model_property_declarations'),
+    ('catalog_function_parameters', 'value_declarations'), ('catalog_function_parameters', 'catalog_function_parameters');
+
+CREATE TABLE declaration_choices (
+    namespace_id UUID NOT NULL,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    declaration_namespace_id UUID NOT NULL,
+    declaration_id UUID NOT NULL,
+    declaration_value_kind_id TEXT NOT NULL GENERATED ALWAYS AS ('choice') STORED,
+    declaration_storage_id public.value_storage NOT NULL GENERATED ALWAYS AS ('text'::public.value_storage) STORED,
+    resource_namespace_id UUID NOT NULL,
+    resource_id UUID NOT NULL,
+    organization_namespace_id UUID NOT NULL,
+    organization_id UUID NOT NULL,
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    CONSTRAINT declaration_choices_declaration_fkey
+        FOREIGN KEY (declaration_namespace_id, declaration_id, declaration_value_kind_id, declaration_storage_id, resource_namespace_id, resource_id,
+            organization_namespace_id, organization_id)
+        REFERENCES value_declarations (namespace_id, id, value_kind_id, storage_id, resource_namespace_id, resource_id, organization_namespace_id, organization_id)
+        ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    CONSTRAINT declaration_choices_declaration_owner_fkey
+        FOREIGN KEY (declaration_namespace_id, declaration_id, resource_namespace_id, resource_id, organization_namespace_id, organization_id, archived)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id, archived)
+        ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    choice TEXT NOT NULL CHECK (choice <> '' AND length(choice) <= 255),
+    position INTEGER NOT NULL,
+    is_default BOOLEAN NOT NULL DEFAULT FALSE,
+    CONSTRAINT declaration_choices_declaration_choice_key
+        UNIQUE (declaration_namespace_id, declaration_id, choice, resource_namespace_id, resource_id, organization_namespace_id, organization_id),
+    CONSTRAINT declaration_choices_declaration_position_key
+        UNIQUE (declaration_namespace_id, declaration_id, position, resource_namespace_id, resource_id, organization_namespace_id, organization_id)
+);
+COMMENT ON TABLE declaration_choices IS 'One choice a declaration of kind `choice` offers.';
+COMMENT ON COLUMN declaration_choices.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN declaration_choices.id IS 'Identifier of the choice.';
+COMMENT ON COLUMN declaration_choices.declaration_namespace_id IS 'Namespace of `declaration_id`.';
+COMMENT ON COLUMN declaration_choices.declaration_id IS 'Declaration offering the choice.';
+COMMENT ON COLUMN declaration_choices.declaration_value_kind_id IS 'Constant `choice`, the kind of `declaration_id`.';
+COMMENT ON COLUMN declaration_choices.declaration_storage_id IS 'Constant `text`, the storage of `declaration_id`.';
+COMMENT ON COLUMN declaration_choices.resource_namespace_id IS 'Namespace of `resource_id`.';
+COMMENT ON COLUMN declaration_choices.resource_id IS 'Resource owning the declaration.';
+COMMENT ON COLUMN declaration_choices.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN declaration_choices.organization_id IS 'connetto organization owning the declaration.';
+COMMENT ON COLUMN declaration_choices.archived IS 'Archive state copied from `declaration_id`.';
+COMMENT ON COLUMN declaration_choices.choice IS 'Text of the choice.';
+COMMENT ON COLUMN declaration_choices.position IS 'Place of the choice among the choices of its declaration.';
+COMMENT ON COLUMN declaration_choices.is_default IS 'Whether the choice is proposed when none is given.';
+-- Holds at most one default choice per declaration.
+CREATE UNIQUE INDEX declaration_choices_one_default
+    ON declaration_choices (declaration_namespace_id, declaration_id, resource_namespace_id, resource_id, organization_namespace_id, organization_id) WHERE is_default;
+-- Supports lookups by `resource_id`.
+CREATE INDEX ON declaration_choices (resource_namespace_id, resource_id);
+
+CREATE TABLE model_property_declarations (
+    namespace_id UUID NOT NULL,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    table_name_id public.table_kind NOT NULL GENERATED ALWAYS AS ('model_property_declarations'::public.table_kind) STORED,
+    FOREIGN KEY (namespace_id, id, table_name_id) REFERENCES value_declarations (namespace_id, id, table_name_id) ON DELETE CASCADE,
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    FOREIGN KEY (namespace_id, id, archived)
+        REFERENCES value_declarations (namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    model_namespace_id UUID NOT NULL,
+    model_id UUID NOT NULL,
+    organization_namespace_id UUID NOT NULL,
+    organization_id UUID NOT NULL,
+    FOREIGN KEY (model_namespace_id, model_id, organization_namespace_id, organization_id)
+        REFERENCES asset_models (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
+    CONSTRAINT model_property_declarations_declaration_owner_fkey
+        FOREIGN KEY (namespace_id, id, model_namespace_id, model_id, organization_namespace_id, organization_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id)
+        ON UPDATE CASCADE ON DELETE CASCADE,
+    name TEXT NOT NULL CHECK (name <> '' AND length(name) <= 255),
+    description TEXT CHECK (description <> '' AND length(description) <= 8192),
+    applies_to_assets BOOLEAN NOT NULL DEFAULT FALSE,
+    CONSTRAINT model_property_declarations_model_name_key UNIQUE (model_namespace_id, model_id, name, organization_namespace_id, organization_id)
+);
+COMMENT ON TABLE model_property_declarations IS 'A property a model declares for itself or for its assets.';
+COMMENT ON COLUMN model_property_declarations.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN model_property_declarations.id IS 'Identifier of the declaration this row specialises.';
+COMMENT ON COLUMN model_property_declarations.table_name_id IS 'Constant `model_property_declarations`, the table of this row.';
+COMMENT ON COLUMN model_property_declarations.model_namespace_id IS 'Namespace of `model_id`.';
+COMMENT ON COLUMN model_property_declarations.model_id IS 'Model declaring the property, which owns the declaration.';
+COMMENT ON COLUMN model_property_declarations.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN model_property_declarations.organization_id IS 'connetto organization owning the model.';
+COMMENT ON COLUMN model_property_declarations.archived IS 'Archive state copied from the declaration this row specialises.';
+COMMENT ON COLUMN model_property_declarations.name IS 'Name of the property.';
+COMMENT ON COLUMN model_property_declarations.description IS 'What the property describes.';
+COMMENT ON COLUMN model_property_declarations.applies_to_assets IS 'Whether each asset of the model holds its own value.';
+
+-- Rejects a property whose name an ancestor of its model already declares.
+CREATE FUNCTION require_uninherited_property_name() RETURNS TRIGGER
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.asset_model_ancestors ancestor
+        JOIN public.model_property_declarations property
+          ON (property.model_namespace_id, property.model_id) =
+             (ancestor.ancestor_model_namespace_id, ancestor.ancestor_model_id)
+        WHERE (ancestor.descendant_model_namespace_id, ancestor.descendant_model_id) =
+              (NEW.model_namespace_id, NEW.model_id)
+          AND (ancestor.ancestor_model_namespace_id, ancestor.ancestor_model_id) <>
+              (NEW.model_namespace_id, NEW.model_id)
+          AND property.name = NEW.name
+    ) THEN
+        RAISE EXCEPTION 'property name is already inherited' USING ERRCODE = '23514';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.asset_model_ancestors descendant
+        JOIN public.model_property_declarations property
+          ON (property.model_namespace_id, property.model_id) =
+             (descendant.descendant_model_namespace_id, descendant.descendant_model_id)
+        WHERE (descendant.ancestor_model_namespace_id, descendant.ancestor_model_id) =
+              (NEW.model_namespace_id, NEW.model_id)
+          AND (descendant.descendant_model_namespace_id, descendant.descendant_model_id) <>
+              (NEW.model_namespace_id, NEW.model_id)
+          AND property.name = NEW.name
+    ) THEN
+        RAISE EXCEPTION 'property name is already declared below' USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION require_uninherited_property_name() FROM PUBLIC;
+-- Rejects a property that redeclares an inherited name.
+CREATE TRIGGER model_property_declarations_inherited_name
+    BEFORE INSERT OR UPDATE OF model_namespace_id, model_id, name ON model_property_declarations
+    FOR EACH ROW EXECUTE FUNCTION require_uninherited_property_name();
+
+CREATE TABLE catalog_function_parameters (
+    namespace_id UUID NOT NULL,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    table_name_id public.table_kind NOT NULL GENERATED ALWAYS AS ('catalog_function_parameters'::public.table_kind) STORED,
+    FOREIGN KEY (namespace_id, id, table_name_id) REFERENCES value_declarations (namespace_id, id, table_name_id) ON DELETE CASCADE,
+    catalog_function_id TEXT NOT NULL REFERENCES catalog_functions (id),
+    position INTEGER NOT NULL,
+    name TEXT NOT NULL CHECK (name <> '' AND length(name) <= 255),
+    label TEXT NOT NULL CHECK (label <> '' AND length(label) <= 255),
+    description TEXT NOT NULL CHECK (description <> '' AND length(description) <= 4096),
+    names_property BOOLEAN NOT NULL DEFAULT FALSE,
+    unit_rule_id TEXT NOT NULL REFERENCES unit_rules (id),
+    unit_position INTEGER,
+    ratio_scale BOOLEAN NOT NULL DEFAULT FALSE,
+    UNIQUE (catalog_function_id, position),
+    UNIQUE (namespace_id, id, catalog_function_id, position),
+    FOREIGN KEY (catalog_function_id, unit_position) REFERENCES catalog_function_parameters (catalog_function_id, position)
+);
+COMMENT ON TABLE catalog_function_parameters IS 'A parameter of a catalog function, keyed in the reserved namespace of catalog parameters.';
+COMMENT ON COLUMN catalog_function_parameters.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN catalog_function_parameters.id IS 'Identifier of the declaration this row specialises.';
+COMMENT ON COLUMN catalog_function_parameters.table_name_id IS 'Constant `catalog_function_parameters`, the table of this row.';
+COMMENT ON COLUMN catalog_function_parameters.catalog_function_id IS 'Function taking the parameter.';
+COMMENT ON COLUMN catalog_function_parameters.position IS 'Place of the parameter among the parameters of its function.';
+COMMENT ON COLUMN catalog_function_parameters.name IS 'Name of the parameter.';
+COMMENT ON COLUMN catalog_function_parameters.label IS 'Label shown for the parameter.';
+COMMENT ON COLUMN catalog_function_parameters.description IS 'What the parameter receives.';
+COMMENT ON COLUMN catalog_function_parameters.names_property IS 'Whether the argument names a property.';
+COMMENT ON COLUMN catalog_function_parameters.unit_rule_id IS 'How the unit of the argument is judged.';
+COMMENT ON COLUMN catalog_function_parameters.unit_position IS 'Position of the parameter whose unit this parameter follows.';
+COMMENT ON COLUMN catalog_function_parameters.ratio_scale IS 'Whether the argument must be on a ratio scale.';
+-- Supports the foreign key check from `unit_rules`.
+CREATE INDEX ON catalog_function_parameters (unit_rule_id);
+-- Supports the foreign key check of `unit_position`.
+CREATE INDEX ON catalog_function_parameters (catalog_function_id, unit_position);
+
+ALTER TABLE value_declarations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE value_declarations FORCE ROW LEVEL SECURITY;
+ALTER TABLE declaration_choices ENABLE ROW LEVEL SECURITY;
+ALTER TABLE declaration_choices FORCE ROW LEVEL SECURITY;
+ALTER TABLE model_property_declarations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE model_property_declarations FORCE ROW LEVEL SECURITY;
+ALTER TABLE catalog_function_parameters ENABLE ROW LEVEL SECURITY;
+ALTER TABLE catalog_function_parameters FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON value_declarations, declaration_choices, model_property_declarations, catalog_function_parameters FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
+
+GRANT SELECT, INSERT, UPDATE (name, description, drawing_namespace_id, drawing_id, drawing_part) ON asset_models TO authenticated, bot_installation, delegated;
 ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE asset_models FORCE ROW LEVEL SECURITY;
+-- A writer names only a drawing it reads, which holds for a drawing the
+-- model already names since readers of a model read its drawing.
 CREATE POLICY asset_models_insert ON asset_models FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
@@ -536,16 +1012,18 @@ CREATE POLICY asset_models_insert ON asset_models FOR INSERT TO authenticated, b
         AND ((organization_namespace_id, organization_id, 'project'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
             OR (project_namespace_id, project_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
         AND (parent_model_id IS NULL OR ((parent_model_organization_namespace_id, parent_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
-            OR (parent_model_namespace_id, parent_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))));
+            OR (parent_model_namespace_id, parent_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))))
+        AND (drawing_id IS NULL OR (drawing_namespace_id, drawing_id) IN (SELECT drawing.namespace_id, drawing.id FROM public.drawings drawing)));
 CREATE POLICY asset_models_update ON asset_models FOR UPDATE TO authenticated, bot_installation, delegated
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
         OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
     WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
         OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
         AND ((organization_namespace_id, organization_id, 'project'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-            OR (project_namespace_id, project_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
+            OR (project_namespace_id, project_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (drawing_id IS NULL OR (drawing_namespace_id, drawing_id) IN (SELECT drawing.namespace_id, drawing.id FROM public.drawings drawing)));
 CREATE POLICY asset_models_archived_insert ON asset_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (NOT archived AND NOT parent_model_archived);
+    WITH CHECK (NOT archived AND NOT parent_model_archived AND NOT drawing_archived);
 CREATE POLICY asset_models_archived_update ON asset_models AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
 CREATE POLICY asset_models_blocked_select ON asset_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -553,6 +1031,98 @@ CREATE POLICY asset_models_blocked_select ON asset_models AS RESTRICTIVE FOR SEL
 CREATE POLICY asset_models_blocked_insert ON asset_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 CREATE POLICY asset_models_blocked_update ON asset_models AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+-- Clears the archive flag a model copied from its previous drawing.
+CREATE FUNCTION reset_drawing_archived() RETURNS TRIGGER
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    NEW.drawing_archived := FALSE;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION reset_drawing_archived() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION reset_drawing_archived() FROM PUBLIC;
+-- Lets a model that names another drawing start from that drawing's state.
+CREATE TRIGGER asset_models_drawing_archive_reset BEFORE UPDATE OF drawing_namespace_id, drawing_id ON asset_models
+    FOR EACH ROW WHEN (OLD.drawing_namespace_id IS DISTINCT FROM NEW.drawing_namespace_id OR OLD.drawing_id IS DISTINCT FROM NEW.drawing_id) EXECUTE FUNCTION reset_drawing_archived();
+
+-- The drawing showing a model and the part of it, each taken from the
+-- nearest model up the parent chain that sets it, which is the one with the
+-- most ancestors of its own. A model the caller cannot read yields no row.
+CREATE FUNCTION asset_model_drawing(model_namespace_id UUID, model_id UUID)
+RETURNS TABLE (drawing_namespace_id UUID, drawing_id UUID, drawing_part TEXT)
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    WITH line AS (
+        SELECT ancestor.drawing_namespace_id, ancestor.drawing_id, ancestor.drawing_part,
+            (SELECT count(*) FROM public.asset_model_ancestors above
+             WHERE (above.descendant_model_namespace_id, above.descendant_model_id) = (ancestor.namespace_id, ancestor.id)) AS depth
+        FROM public.asset_model_ancestors link
+        JOIN public.asset_models ancestor
+            ON (ancestor.namespace_id, ancestor.id) = (link.ancestor_model_namespace_id, link.ancestor_model_id)
+        WHERE (link.descendant_model_namespace_id, link.descendant_model_id) = (asset_model_drawing.model_namespace_id, asset_model_drawing.model_id)
+    )
+    SELECT drawn.drawing_namespace_id, drawn.drawing_id, parted.drawing_part
+    FROM (SELECT 1 WHERE EXISTS (SELECT 1 FROM line)) found
+    LEFT JOIN (
+        SELECT line.drawing_namespace_id, line.drawing_id FROM line WHERE line.drawing_id IS NOT NULL ORDER BY line.depth DESC LIMIT 1
+    ) drawn ON TRUE
+    LEFT JOIN (
+        SELECT line.drawing_part FROM line WHERE line.drawing_part IS NOT NULL ORDER BY line.depth DESC LIMIT 1
+    ) parted ON TRUE
+$$;
+ALTER FUNCTION asset_model_drawing(UUID, UUID) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION asset_model_drawing(UUID, UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION asset_model_drawing(UUID, UUID) TO authenticated, bot_installation, delegated;
+
+-- Lists the drawings named by the models the caller reads. Its body runs
+-- with the caller's rights, and the `SET` clause keeps the planner from
+-- inlining it, so the policies of `drawings` reach `asset_models` without the
+-- rewriter expanding the policies of `asset_models` into the ones of
+-- `drawings` that its own `WITH CHECK` reads.
+CREATE FUNCTION named_drawings() RETURNS TABLE (namespace_id UUID, id UUID)
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT model.drawing_namespace_id, model.drawing_id FROM public.asset_models model WHERE model.drawing_id IS NOT NULL
+$$;
+ALTER FUNCTION named_drawings() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION named_drawings() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION named_drawings() TO authenticated, bot_installation, delegated;
+
+REVOKE ALL ON drawings FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
+GRANT SELECT, INSERT, UPDATE (name, description, svg) ON drawings TO authenticated, bot_installation, delegated;
+ALTER TABLE drawings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE drawings FORCE ROW LEVEL SECURITY;
+-- Readers of the drawing's project read it, and so do readers of a model
+-- naming it, which reach every ancestor of the models they read.
+CREATE POLICY drawings_select ON drawings FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        OR ((organization_namespace_id, organization_id, 'project'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (project_namespace_id, project_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        OR (namespace_id, id) IN (SELECT * FROM public.named_drawings()));
+CREATE POLICY drawings_insert ON drawings FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((organization_namespace_id, organization_id, 'project'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (project_namespace_id, project_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
+CREATE POLICY drawings_update ON drawings FOR UPDATE TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
+    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((organization_namespace_id, organization_id, 'project'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (project_namespace_id, project_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
+CREATE POLICY drawings_archived_insert ON drawings AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (NOT archived);
+CREATE POLICY drawings_archived_update ON drawings AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
+    USING (NOT archived) WITH CHECK (NOT archived);
+CREATE POLICY drawings_blocked_select ON drawings AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY drawings_blocked_insert ON drawings AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY drawings_blocked_update ON drawings AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
@@ -671,7 +1241,8 @@ CREATE POLICY digital_assets_insert ON digital_assets FOR INSERT TO authenticate
         AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
             OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
         AND ((digital_asset_model_organization_namespace_id, digital_asset_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
-            OR (digital_asset_model_namespace_id, digital_asset_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+            OR (digital_asset_model_namespace_id, digital_asset_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        AND (namespace_id, id, file_id) IN (SELECT attachment.resource_namespace_id, attachment.resource_id, attachment.file_id FROM public.connetto_file_attachments attachment));
 CREATE POLICY digital_assets_archived_insert ON digital_assets AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY digital_assets_blocked_select ON digital_assets AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
@@ -682,29 +1253,48 @@ CREATE POLICY digital_assets_blocked_insert ON digital_assets AS RESTRICTIVE FOR
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER asset_models_audit AFTER INSERT OR DELETE ON asset_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `asset_models` row in connetto's `audit_events`.
 CREATE TRIGGER asset_models_update_audit AFTER UPDATE ON asset_models
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted drawing in connetto's `audit_events`.
+CREATE TRIGGER drawings_audit AFTER INSERT OR DELETE ON drawings
+    FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed drawing in connetto's `audit_events`.
+CREATE TRIGGER drawings_update_audit AFTER UPDATE ON drawings
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `asset_model_ancestors` row in connetto's `audit_events`.
 CREATE TRIGGER asset_model_ancestors_audit AFTER INSERT OR DELETE ON asset_model_ancestors
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `asset_model_ancestors` row in connetto's `audit_events`.
 CREATE TRIGGER asset_model_ancestors_update_audit AFTER UPDATE ON asset_model_ancestors
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `physical_asset_models` row in connetto's `audit_events`.
 CREATE TRIGGER physical_asset_models_audit AFTER INSERT OR DELETE ON physical_asset_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `physical_asset_models` row in connetto's `audit_events`.
 CREATE TRIGGER physical_asset_models_update_audit AFTER UPDATE ON physical_asset_models
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `digital_asset_models` row in connetto's `audit_events`.
 CREATE TRIGGER digital_asset_models_audit AFTER INSERT OR DELETE ON digital_asset_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `digital_asset_models` row in connetto's `audit_events`.
 CREATE TRIGGER digital_asset_models_update_audit AFTER UPDATE ON digital_asset_models
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `assets` row in connetto's `audit_events`.
 CREATE TRIGGER assets_audit AFTER INSERT OR DELETE ON assets
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `assets` row in connetto's `audit_events`.
 CREATE TRIGGER assets_update_audit AFTER UPDATE ON assets
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `physical_assets` row in connetto's `audit_events`.
 CREATE TRIGGER physical_assets_audit AFTER INSERT OR DELETE ON physical_assets
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `physical_assets` row in connetto's `audit_events`.
 CREATE TRIGGER physical_assets_update_audit AFTER UPDATE ON physical_assets
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `digital_assets` row in connetto's `audit_events`.
 CREATE TRIGGER digital_assets_audit AFTER INSERT OR DELETE ON digital_assets
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `digital_assets` row in connetto's `audit_events`.
 CREATE TRIGGER digital_assets_update_audit AFTER UPDATE ON digital_assets
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();

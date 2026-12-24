@@ -4,8 +4,9 @@ version = "0.1.0"
 edition.workspace = true
 
 [dependencies]
-aps-assets.workspace = true
+aps-users.workspace = true
 aps-procedure_templates.workspace = true
+aps-procedure_assets.workspace = true
 aps-resources.workspace = true
 connetto-core = { git = "https://github.com/connetto-rs/connetto-rs", rev = "91de3695422f599230427337d6fc85540aee4149", default-features = false }
 diesel = { workspace = true, features = ["sqlite"] }

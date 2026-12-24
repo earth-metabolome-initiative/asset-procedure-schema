@@ -2,7 +2,8 @@
 
 use aps_procedure_templates::*;
 use aps_resources::{
-    GetAssetModelOrganizationId, GetAssetModelOrganizationNamespaceId, asset_models,
+    asset_models_model::{GetAssetModelOrganizationId, GetAssetModelOrganizationNamespaceId},
+    *,
 };
 use diesel::{
     Connection, QueryDsl, RunQueryDsl,
@@ -43,6 +44,7 @@ pub trait ProcedureTemplateNode: GetModel<procedure_templates::table> {
     ///
     /// ```rust
     /// use aps_procedure_templates::*;
+    /// use aps_resources::*;
     /// use aps_test_utils::{Replica, Tenant};
     /// use aps_traits::{ProcedureTemplateNode, SlotRole};
     ///
@@ -96,8 +98,9 @@ pub trait ProcedureTemplateNode: GetModel<procedure_templates::table> {
     }
 
     /// Inserts the step `name` in `namespace`, the namespace the writer
-    /// creates in. The step runs the published template `child` at `position`
-    /// among the steps of this template.
+    /// creates in. The step sits at `position` among the steps of this
+    /// template and runs the published template `child` as its only
+    /// alternative.
     ///
     /// # Errors
     ///
@@ -108,6 +111,7 @@ pub trait ProcedureTemplateNode: GetModel<procedure_templates::table> {
     ///
     /// ```rust
     /// use aps_procedure_templates::*;
+    /// use aps_resources::*;
     /// use aps_test_utils::{Replica, Tenant};
     /// use aps_traits::{ProcedureTemplateNode, SlotRole};
     ///
@@ -138,23 +142,37 @@ pub trait ProcedureTemplateNode: GetModel<procedure_templates::table> {
     where
         TableBuilder<procedure_template_steps::table>:
             Insert<C, ValidationError: IntoValidationError>,
+        TableBuilder<procedure_template_step_alternatives::table>:
+            Insert<C, ValidationError: IntoValidationError>,
     {
         let template = self.get_model_ref();
         let template_key = template.key();
-        let child_template = child.get_model_ref();
-        let child_key = child_template.key();
+        let step_key = ProcedureTemplateStepKey { namespace_id: namespace, id: Uuid::new_v4() };
         let builder = procedure_template_steps::table::builder()
-            .key(ProcedureTemplateStepKey { namespace_id: namespace, id: Uuid::new_v4() })
+            .key(step_key)
             .organization_namespace_id(*template.organization_namespace_id())
             .organization_id(*template.organization_id())
             .parent_template_namespace_id(template_key.namespace_id)
-            .parent_template_id(template_key.id)
-            .child_template_namespace_id(child_key.namespace_id)
-            .child_template_id(child_key.id)
+            .parent_template_id(template_key.id);
+        let builder = validated(builder.try_name(name))?;
+        let step = flatten(validated(builder.try_position(position))?.insert(conn))?;
+        let child_template = child.get_model_ref();
+        let child_key = child_template.key();
+        let alternative = procedure_template_step_alternatives::table::builder()
+            .key(ProcedureTemplateStepAlternativeKey {
+                step_namespace_id: step_key.namespace_id,
+                step_id: step_key.id,
+                parent_template_namespace_id: template_key.namespace_id,
+                parent_template_id: template_key.id,
+                child_template_namespace_id: child_key.namespace_id,
+                child_template_id: child_key.id,
+            })
+            .organization_namespace_id(*template.organization_namespace_id())
+            .organization_id(*template.organization_id())
             .child_template_organization_namespace_id(*child_template.organization_namespace_id())
             .child_template_organization_id(*child_template.organization_id());
-        let builder = validated(builder.try_name(name))?;
-        flatten(validated(builder.try_position(position))?.insert(conn))
+        flatten(validated(alternative.try_position(0))?.insert(conn))?;
+        Ok(step)
     }
 
     /// Publishes this draft template, freezing it so steps of other templates

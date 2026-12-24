@@ -137,16 +137,22 @@ COMMENT ON COLUMN pouring_procedure_templates.poured_from_model_archived IS 'Arc
 COMMENT ON COLUMN pouring_procedure_templates.poured_into_model_archived IS 'Archive state of the row named by `poured_into_model_id`.';
 COMMENT ON COLUMN pouring_procedure_templates.poured_sample_model_archived IS 'Archive state of the row named by `poured_sample_model_id`.';
 COMMENT ON COLUMN pouring_procedure_templates.source_sample_model_archived IS 'Archive state of the row named by `source_sample_model_id`.';
+-- Supports lookups by `measured_with_model_id` and the foreign key check from `volume_measuring_device_models`.
 CREATE INDEX ON pouring_procedure_templates (measured_with_model_namespace_id, measured_with_model_id);
+-- Supports lookups by `poured_from_model_id` and the foreign key check from `volumetric_container_models`.
 CREATE INDEX ON pouring_procedure_templates (poured_from_model_namespace_id, poured_from_model_id);
+-- Supports lookups by `poured_into_model_id` and the foreign key check from `volumetric_container_models`.
 CREATE INDEX ON pouring_procedure_templates (poured_into_model_namespace_id, poured_into_model_id);
+-- Supports lookups by `poured_sample_model_id` and the foreign key check from `sample_models`.
 CREATE INDEX ON pouring_procedure_templates (poured_sample_model_namespace_id, poured_sample_model_id);
 INSERT INTO table_names (id) VALUES ('pouring_procedure_templates');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'pouring_procedure_templates'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
     UNION SELECT 'pouring_procedure_templates', 'pouring_procedure_templates';
+-- Rejects a `pouring_procedure_templates` row off the path of its template's `table_name_id` or of a template that is not a draft.
 CREATE TRIGGER pouring_procedure_templates_guard AFTER INSERT ON pouring_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
+-- Rejects a changed `pouring_procedure_templates` row of a template that is not a draft.
 CREATE TRIGGER pouring_procedure_templates_guard_update AFTER UPDATE OF namespace_id, id, source_sample_slot_namespace_id, source_sample_slot_id, source_sample_model_namespace_id, source_sample_model_id, source_sample_slot_role_id, measured_with_slot_namespace_id, measured_with_slot_id, measured_with_model_namespace_id, measured_with_model_id, measured_with_slot_role_id, poured_from_slot_namespace_id, poured_from_slot_id, poured_from_model_namespace_id, poured_from_model_id, poured_from_slot_role_id, poured_into_slot_namespace_id, poured_into_slot_id, poured_into_model_namespace_id, poured_into_model_id, poured_into_slot_role_id, poured_sample_slot_namespace_id, poured_sample_slot_id, poured_sample_model_namespace_id, poured_sample_model_id, poured_sample_slot_role_id, volume_l, volume_l_tolerance_percentage ON pouring_procedure_templates
     FOR EACH ROW WHEN ((OLD.namespace_id, OLD.id) IS DISTINCT FROM (NEW.namespace_id, NEW.id)
         OR (OLD.source_sample_slot_namespace_id, OLD.source_sample_slot_id) IS DISTINCT FROM (NEW.source_sample_slot_namespace_id, NEW.source_sample_slot_id)
@@ -166,9 +172,11 @@ CREATE TRIGGER pouring_procedure_templates_guard_update AFTER UPDATE OF namespac
         OR OLD.poured_sample_slot_role_id IS DISTINCT FROM NEW.poured_sample_slot_role_id
         OR OLD.volume_l IS DISTINCT FROM NEW.volume_l
         OR OLD.volume_l_tolerance_percentage IS DISTINCT FROM NEW.volume_l_tolerance_percentage) EXECUTE FUNCTION guard_procedure_template_subtype();
+-- Rejects deleting the `pouring_procedure_templates` row of a template that is not a draft.
 CREATE TRIGGER pouring_procedure_templates_delete_guard BEFORE DELETE ON pouring_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
 
+-- Rejects at commit a template without the `pouring_procedure_templates` row its table requires.
 CREATE FUNCTION require_pouring_procedure_templates_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -188,13 +196,15 @@ END;
 $$;
 ALTER FUNCTION require_pouring_procedure_templates_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_pouring_procedure_templates_row() FROM PUBLIC;
+-- Requires the `pouring_procedure_templates` row of a template inserted with that table name.
 CREATE CONSTRAINT TRIGGER pouring_procedure_templates_row AFTER INSERT ON procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'pouring_procedure_templates')
     EXECUTE FUNCTION require_pouring_procedure_templates_row();
+-- Keeps a template from losing its `pouring_procedure_templates` row.
 CREATE CONSTRAINT TRIGGER pouring_procedure_templates_kept AFTER DELETE ON pouring_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_pouring_procedure_templates_row();
 
-REVOKE ALL ON pouring_procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON pouring_procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT, INSERT, UPDATE (volume_l, volume_l_tolerance_percentage) ON pouring_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE pouring_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pouring_procedure_templates FORCE ROW LEVEL SECURITY;
@@ -263,6 +273,7 @@ COMMENT ON COLUMN pouring_procedures.status_id IS 'Execution status copied from 
 COMMENT ON COLUMN pouring_procedures.volume_l IS 'Measured volume l.';
 COMMENT ON COLUMN pouring_procedures.archived IS 'Archive state inherited from this resource.';
 COMMENT ON COLUMN pouring_procedures.pouring_procedure_template_archived IS 'Archive state of the row named by `pouring_procedure_template_id`.';
+-- Supports lookups by `pouring_procedure_template_id` and the foreign key check from `pouring_procedure_templates`.
 CREATE INDEX ON pouring_procedures (pouring_procedure_template_namespace_id, pouring_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('pouring_procedures');
 UPDATE table_names SET instance_table_name_id = 'pouring_procedures'
@@ -270,13 +281,16 @@ UPDATE table_names SET instance_table_name_id = 'pouring_procedures'
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'pouring_procedures'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedures'
     UNION SELECT 'pouring_procedures', 'pouring_procedures';
+-- Rejects a `pouring_procedures` row off the path of its procedure's `table_name_id` or inserted closed.
 CREATE TRIGGER pouring_procedures_guard AFTER INSERT ON pouring_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
+-- Rejects a changed `pouring_procedures` row of a closed procedure.
 CREATE TRIGGER pouring_procedures_guard_update AFTER UPDATE OF namespace_id, id, pouring_procedure_template_namespace_id, pouring_procedure_template_id, status_id, volume_l ON pouring_procedures
     FOR EACH ROW WHEN ((OLD.namespace_id, OLD.id) IS DISTINCT FROM (NEW.namespace_id, NEW.id)
         OR (OLD.pouring_procedure_template_namespace_id, OLD.pouring_procedure_template_id) IS DISTINCT FROM (NEW.pouring_procedure_template_namespace_id, NEW.pouring_procedure_template_id)
         OR OLD.status_id IS DISTINCT FROM NEW.status_id
         OR OLD.volume_l IS DISTINCT FROM NEW.volume_l) EXECUTE FUNCTION guard_procedure_subtype();
+-- Rejects deleting the `pouring_procedures` row of a closed procedure that still exists.
 CREATE TRIGGER pouring_procedures_delete_guard BEFORE DELETE ON pouring_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
 
@@ -289,13 +303,15 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON pouring_procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON pouring_procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT UPDATE (status_id) ON pouring_procedures TO aps_writer;
 ALTER FUNCTION copy_pouring_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_pouring_procedures_status() FROM PUBLIC;
+-- Copies a changed procedure status into its `pouring_procedures` row.
 CREATE TRIGGER procedures_status_copy_pouring_procedures AFTER UPDATE OF status_id ON procedures
     FOR EACH ROW WHEN (OLD.status_id IS DISTINCT FROM NEW.status_id) EXECUTE FUNCTION copy_pouring_procedures_status();
 
+-- Rejects at commit a procedure without the `pouring_procedures` row its table requires.
 CREATE FUNCTION require_pouring_procedures_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -315,12 +331,15 @@ END;
 $$;
 ALTER FUNCTION require_pouring_procedures_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_pouring_procedures_row() FROM PUBLIC;
+-- Requires the `pouring_procedures` row of a procedure inserted with that table name.
 CREATE CONSTRAINT TRIGGER pouring_procedures_row AFTER INSERT ON procedures
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'pouring_procedures')
     EXECUTE FUNCTION require_pouring_procedures_row();
+-- Keeps a procedure from losing its `pouring_procedures` row.
 CREATE CONSTRAINT TRIGGER pouring_procedures_kept AFTER DELETE ON pouring_procedures
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_pouring_procedures_row();
 
+-- Copies its procedure's status into a new `pouring_procedures` row.
 CREATE FUNCTION initialize_pouring_procedures_status() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -339,6 +358,7 @@ END;
 $$;
 ALTER FUNCTION initialize_pouring_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION initialize_pouring_procedures_status() FROM PUBLIC;
+-- Gives a new `pouring_procedures` row the status of its procedure.
 CREATE TRIGGER pouring_procedures_status_initialize BEFORE INSERT ON pouring_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_pouring_procedures_status();
 
@@ -365,10 +385,13 @@ CREATE POLICY pouring_procedures_blocked_update ON pouring_procedures AS RESTRIC
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER pouring_procedure_templates_audit AFTER INSERT OR DELETE ON pouring_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `pouring_procedure_templates` row in connetto's `audit_events`.
 CREATE TRIGGER pouring_procedure_templates_update_audit AFTER UPDATE ON pouring_procedure_templates
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `pouring_procedures` row in connetto's `audit_events`.
 CREATE TRIGGER pouring_procedures_audit AFTER INSERT OR DELETE ON pouring_procedures
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `pouring_procedures` row in connetto's `audit_events`.
 CREATE TRIGGER pouring_procedures_update_audit AFTER UPDATE ON pouring_procedures
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 CREATE POLICY pouring_procedures_update ON pouring_procedures FOR UPDATE TO authenticated, bot_installation, delegated
@@ -379,7 +402,9 @@ CREATE POLICY pouring_procedures_update ON pouring_procedures FOR UPDATE TO auth
 CREATE POLICY pouring_procedures_archived_update ON pouring_procedures AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
 
+-- Supports lookups by `source_sample_model_id` and the foreign key check from `sample_models`.
 CREATE INDEX ON public.pouring_procedure_templates (source_sample_model_namespace_id, source_sample_model_id);
+-- Supports lookups by `source_sample_slot_id` and the foreign key check from `procedure_template_slots`.
 CREATE INDEX ON public.pouring_procedure_templates (source_sample_slot_namespace_id, source_sample_slot_id);
 
 -- Checks the typed slot contract of the poured-into slot after definition edits.
@@ -416,8 +441,10 @@ $$;
 ALTER FUNCTION public.check_pouring_slot_cardinality() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION public.check_pouring_slot_cardinality() FROM PUBLIC;
 GRANT SELECT ON public.pouring_procedure_templates TO aps_writer;
+-- Requires at commit the destination slot of a written pouring template to bind exactly one asset.
 CREATE CONSTRAINT TRIGGER pouring_template_slots AFTER INSERT OR UPDATE OF namespace_id, id, source_sample_slot_namespace_id, source_sample_slot_id, source_sample_model_namespace_id, source_sample_model_id, source_sample_slot_role_id, measured_with_slot_namespace_id, measured_with_slot_id, measured_with_model_namespace_id, measured_with_model_id, measured_with_slot_role_id, poured_from_slot_namespace_id, poured_from_slot_id, poured_from_model_namespace_id, poured_from_model_id, poured_from_slot_role_id, poured_into_slot_namespace_id, poured_into_slot_id, poured_into_model_namespace_id, poured_into_model_id, poured_into_slot_role_id, poured_sample_slot_namespace_id, poured_sample_slot_id, poured_sample_model_namespace_id, poured_sample_model_id, poured_sample_slot_role_id, volume_l, volume_l_tolerance_percentage ON public.pouring_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.check_pouring_slots();
+-- Rechecks at commit the single-asset slot of a pouring template after a count change.
 CREATE CONSTRAINT TRIGGER pouring_slot_cardinality AFTER UPDATE OF minimum_count, maximum_count ON public.procedure_template_slots
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
     WHEN (OLD.minimum_count IS DISTINCT FROM NEW.minimum_count OR OLD.maximum_count IS DISTINCT FROM NEW.maximum_count)

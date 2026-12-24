@@ -4,14 +4,17 @@
 use std::collections::BTreeMap;
 
 use aps_procedure_templates::{
-    ProcedureTemplate, ProcedureTemplateKey, ProcedureTemplateParameter, ProcedureTemplateSlot,
-    ProcedureTemplateSlotKey, procedure_template_parameters, procedure_template_slot_bindings,
-    procedure_template_slots, procedure_template_step_edges, procedure_template_step_parameters,
-    procedure_template_steps, procedure_templates,
+    ProcedureTemplate, ProcedureTemplateKey, ProcedureTemplateSlot, ProcedureTemplateSlotKey,
+    procedure_template_slot_bindings, procedure_template_slots,
+    procedure_template_step_alternatives, procedure_template_step_edges, procedure_template_steps,
+    procedure_templates,
+};
+use aps_users::{
+    ProcedureTemplateParameter, procedure_template_parameters, procedure_template_step_parameters,
 };
 use diesel_builders::{GetColumnExt, GetModel, LoadFirst, LoadMany};
 
-use crate::{StepNode, TaskGraph, task_graph::child_template};
+use crate::{StepNode, TaskGraph, task_graph::alternative_child_template};
 
 /// A procedure template with its slots, its parameters and the task graph of
 /// its steps.
@@ -116,6 +119,10 @@ impl ProcedureTemplateGraph {
             (procedure_template_steps::parent_template_id,),
         ): LoadMany<C>,
         (
+            procedure_template_step_alternatives::parent_template_namespace_id,
+            (procedure_template_step_alternatives::parent_template_id,),
+        ): LoadMany<C>,
+        (
             procedure_template_step_edges::parent_template_namespace_id,
             (procedure_template_step_edges::parent_template_id,),
         ): LoadMany<C>,
@@ -165,7 +172,11 @@ impl ProcedureTemplateGraph {
                 procedure_template_steps::parent_template_namespace_id,
                 (procedure_template_steps::parent_template_id,),
             )>::load_many(pair, conn)?;
-            pending.extend(steps.iter().map(child_template));
+            let alternatives = <(
+                procedure_template_step_alternatives::parent_template_namespace_id,
+                (procedure_template_step_alternatives::parent_template_id,),
+            )>::load_many(pair, conn)?;
+            pending.extend(alternatives.iter().map(alternative_child_template));
             let edges = <(
                 procedure_template_step_edges::parent_template_namespace_id,
                 (procedure_template_step_edges::parent_template_id,),
@@ -184,7 +195,13 @@ impl ProcedureTemplateGraph {
                     template,
                     slots,
                     parameters,
-                    task_graph: TaskGraph::new(steps, edges, bindings, fixed_parameters),
+                    task_graph: TaskGraph::new(
+                        steps,
+                        alternatives,
+                        edges,
+                        bindings,
+                        fixed_parameters,
+                    ),
                 },
             );
         }
@@ -207,10 +224,15 @@ impl ProcedureTemplateGraph {
         self.templates.get(&key).unwrap_or_else(|| panic!("template {key:?} is not in the graph"))
     }
 
-    /// The template `step` runs.
+    /// The template `step` runs, which is the child of its alternative at the
+    /// lowest position.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `step` offers no alternative.
     #[must_use]
     pub fn child_of(&self, step: &StepNode) -> &TemplateNode {
-        self.template(child_template(step.step()))
+        self.template(step.child_template())
     }
 
     /// The template `step` belongs to.

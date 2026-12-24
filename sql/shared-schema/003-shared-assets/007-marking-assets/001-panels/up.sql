@@ -32,9 +32,11 @@ INSERT INTO table_names (id) VALUES ('panel_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'panel_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
     UNION SELECT 'panel_models', 'panel_models';
+-- Rejects a `panel_models` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER panel_models_path AFTER INSERT ON panel_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `panel_models` row its table requires.
 CREATE FUNCTION require_panel_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -54,11 +56,13 @@ END;
 $$;
 ALTER FUNCTION require_panel_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_panel_models_row() FROM PUBLIC;
-REVOKE ALL ON panel_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON panel_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON panel_models TO aps_writer;
+-- Requires the `panel_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER panel_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'panel_models')
     EXECUTE FUNCTION require_panel_models_row();
+-- Keeps a model from losing its `panel_models` row.
 CREATE CONSTRAINT TRIGGER panel_models_kept AFTER DELETE ON panel_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_panel_models_row();
 
@@ -91,6 +95,7 @@ COMMENT ON COLUMN panels.panel_model_organization_namespace_id IS 'Namespace of 
 COMMENT ON COLUMN panels.panel_model_organization_id IS 'connetto organization owning the row named by `panel_model_id`.';
 COMMENT ON COLUMN panels.archived IS 'Archive state inherited from this resource.';
 COMMENT ON COLUMN panels.panel_model_archived IS 'Archive state of the row named by `panel_model_id`.';
+-- Supports lookups by `panel_model_id` and the foreign key check from `panel_models`.
 CREATE INDEX ON panels (panel_model_namespace_id, panel_model_id);
 INSERT INTO table_names (id) VALUES ('panels');
 UPDATE table_names SET instance_table_name_id = 'panels'
@@ -98,9 +103,11 @@ UPDATE table_names SET instance_table_name_id = 'panels'
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'panels'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
     UNION SELECT 'panels', 'panels';
+-- Rejects a `panels` row that is not on the path of its asset's `table_name_id`.
 CREATE TRIGGER panels_path AFTER INSERT ON panels
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
 
+-- Rejects at commit a asset without the `panels` row its table requires.
 CREATE FUNCTION require_panels_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -120,11 +127,13 @@ END;
 $$;
 ALTER FUNCTION require_panels_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_panels_row() FROM PUBLIC;
-REVOKE ALL ON panels FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON panels FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON panels TO aps_writer;
+-- Requires the `panels` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER panels_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'panels')
     EXECUTE FUNCTION require_panels_row();
+-- Keeps a asset from losing its `panels` row.
 CREATE CONSTRAINT TRIGGER panels_kept AFTER DELETE ON panels
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_panels_row();
 
@@ -167,9 +176,12 @@ CREATE POLICY panels_blocked_insert ON panels AS RESTRICTIVE FOR INSERT TO authe
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER panel_models_audit AFTER INSERT OR DELETE ON panel_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `panel_models` row in connetto's `audit_events`.
 CREATE TRIGGER panel_models_update_audit AFTER UPDATE ON panel_models
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `panels` row in connetto's `audit_events`.
 CREATE TRIGGER panels_audit AFTER INSERT OR DELETE ON panels
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `panels` row in connetto's `audit_events`.
 CREATE TRIGGER panels_update_audit AFTER UPDATE ON panels
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();

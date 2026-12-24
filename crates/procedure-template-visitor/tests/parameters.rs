@@ -1,12 +1,12 @@
-//! The parameters a template declares and the values its parent's steps fix
-//! for them, as the template graph loads them.
+//! The step alternatives, the parameters a template declares and the values its
+//! parent's steps fix for them, as the template graph loads them.
 
 use aps_procedure_templates::{
-    procedure_template_parameters, procedure_template_step_parameters, procedure_template_steps,
-    procedure_templates,
+    procedure_template_step_alternatives, procedure_template_steps, procedure_templates,
 };
 use aps_test_utils::{Replica, Tenant};
 use aps_traits::{ProcedureTemplateNode, ProcedureTemplateStepNode, SlotRole};
+use aps_users::{procedure_template_parameters, procedure_template_step_parameters};
 use diesel::{QueryResult, SqliteConnection, connection::SimpleConnection};
 use diesel_builders::GetColumnExt;
 use procedure_template_visitor::ProcedureTemplateGraph;
@@ -124,4 +124,59 @@ fn the_graph_loads_template_parameters_and_the_values_steps_fix() {
         })
         .collect();
     assert_eq!(fixed, vec![(temperature, Some(500.0))]);
+}
+
+#[test]
+fn a_step_runs_the_alternative_at_the_lowest_position() {
+    let mut replica = Replica::new();
+    let tenant = replica.deliver(|conn| Ok(Tenant::insert(conn))).unwrap();
+    replica.act_as(Some(tenant.user()));
+    let (graph, expected) = replica
+        .write(|conn| {
+            let pizza = tenant.physical_asset_model("Pizza", conn);
+            let namespace = tenant.namespace();
+            let organization = tenant.organization();
+            let [oven, pan, grill] = ["Oven", "Pan", "Grill"].map(|name| {
+                let template = tenant.procedure_template(name, conn);
+                template.slot(namespace, "pizza", &pizza, SlotRole::Input, 1, Some(1), conn).unwrap();
+                template.publish(conn).unwrap();
+                template
+            });
+            let make = tenant.procedure_template("Make a pizza", conn);
+            let step = make.step(namespace, &oven, "bake", 0, conn).unwrap();
+            for (alternative, position) in [(&grill, 2), (&pan, 1)] {
+                conn.batch_execute(&format!(
+                    "INSERT INTO procedure_template_step_alternatives
+                        (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id,
+                        child_template_namespace_id, child_template_id, organization_namespace_id,
+                        organization_id, child_template_organization_namespace_id,
+                        child_template_organization_id, position)
+                        VALUES ({}, {}, {}, {}, {}, {}, {organization_namespace}, {organization},
+                        {organization_namespace}, {organization}, {position});",
+                    blob(step.get_column::<procedure_template_steps::namespace_id>()),
+                    blob(step.get_column::<procedure_template_steps::id>()),
+                    blob(make.get_column::<procedure_templates::namespace_id>()),
+                    blob(make.get_column::<procedure_templates::id>()),
+                    blob(alternative.get_column::<procedure_templates::namespace_id>()),
+                    blob(alternative.get_column::<procedure_templates::id>()),
+                    organization_namespace = blob(organization.namespace_id),
+                    organization = blob(organization.id),
+                ))?;
+            }
+            let expected =
+                [&oven, &pan, &grill].map(|template| template.get_column::<procedure_templates::id>());
+            Ok((ProcedureTemplateGraph::new(&make, conn)?, expected))
+        })
+        .unwrap();
+
+    let step = &graph.root().task_graph().steps()[0];
+    let children: Vec<_> = step
+        .alternatives()
+        .iter()
+        .map(|alternative| {
+            alternative.get_column::<procedure_template_step_alternatives::child_template_id>()
+        })
+        .collect();
+    assert_eq!(children, expected);
+    assert_eq!(step.child_template().id, expected[0]);
 }

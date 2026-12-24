@@ -4,13 +4,12 @@
 use core::convert::Infallible;
 
 use aps::{AssetColumns, TypedRows};
-use aps_assets::{Asset, AssetKey, assets, procedure_assets};
-use aps_procedure_templates::{
-    ProcedureTemplateKey, disposal_procedures, procedure_template_slots, procedures,
-};
-use aps_resources::asset_models;
+use aps_procedure_assets::procedure_assets;
+use aps_procedure_templates::{ProcedureTemplateKey, procedure_template_slots};
+use aps_resources::{Asset, AssetKey, asset_models, assets};
 use aps_test_utils::{Pizza, Replica, Tenant};
 use aps_traits::validation::validated;
+use aps_users::{disposal_procedures, procedures};
 use diesel::{
     ExpressionMethods, NullableExpressionMethods, QueryDsl, RunQueryDsl, SelectableHelper,
     SqliteConnection,

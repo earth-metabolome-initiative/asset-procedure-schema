@@ -4,7 +4,9 @@ version = "0.1.0"
 edition.workspace = true
 
 [dependencies]
+aps-physical_asset_models.workspace = true
 aps-test-image = { path = "../aps-test-image" }
+aps-procedure_templates.workspace = true
 pg2sqlite = { git = "https://github.com/connetto-rs/pg2sqlite", branch = "main", default-features = false, features = [
   "std",
   "diesel",
@@ -12,6 +14,7 @@ pg2sqlite = { git = "https://github.com/connetto-rs/pg2sqlite", branch = "main",
   "sqlitegis",
 ] }
 sqlitegis = { workspace = true, features = ["diesel-sqlite", "bundled-sqlite"] }
+ucumber = { workspace = true, features = ["diesel-sqlite"] }
 serde.workspace = true
 serde_json.workspace = true
 rosetta-uuid.workspace = true
@@ -21,7 +24,6 @@ diesel = { workspace = true, features = [
   "returning_clauses_for_sqlite_3_35",
 ] }
 aps-organizations.workspace = true
-aps-procedure_templates.workspace = true
 aps-resources.workspace = true
 aps-users.workspace = true
 aps-public-table_kind.workspace = true
@@ -32,6 +34,7 @@ aps-traits.workspace = true
 
 [dev-dependencies]
 aps = { path = "../../aps/aps" }
+aps-public-value_storage.workspace = true
 procedure-like.workspace = true
 rosetta-utc.workspace = true
 

@@ -13,16 +13,18 @@ members = [
   "crates/aps-connetto",
   "aps/aps-account_events",
   "aps/aps-users",
-  "aps/aps-procedure_templates",
+  "aps/aps-physical_assets",
   "aps/aps-app_blocks",
   "aps/aps-organizations",
-  "aps/aps-assets",
   "aps/aps-resources",
+  "aps/aps-procedure_templates",
+  "aps/aps-procedure_assets",
   "aps/aps-audit_events",
+  "aps/aps-ball_mill_machine_models",
   "aps/aps-commercial_products",
-  "aps/aps-ball_mill_procedure_templates",
-  "aps/aps-camera_models",
-  "aps/aps-centrifuge_procedure_templates",
+  "aps/aps-centrifuge_models",
+  "aps/aps-commercial_freeze_dryer_models",
+  "aps/aps-commercial_freezer_models",
   "aps/aps-connetto_courier_notices",
   "aps/aps-connetto_durable_instances",
   "aps/aps-connetto_durable_receipts",
@@ -39,11 +41,12 @@ members = [
   "aps/aps-connetto_policy_changes",
   "aps/aps-connetto_writers",
   "aps/aps-connetto_sync_events",
+  "aps/aps-physical_asset_models",
   "aps/aps-device_certificate_numbers",
-  "aps/aps-digital_asset_models",
-  "aps/aps-freeze_drying_procedure_templates",
-  "aps/aps-freezing_procedure_templates",
-  "aps/aps-geopositioning_device_models",
+  "aps/aps-weighing_device_models",
+  "aps/aps-freeze_dryer_models",
+  "aps/aps-freezer_models",
+  "aps/aps-photograph_procedure_templates",
   "aps/aps-platform_audit_events",
   "aps/aps-platform_user_blocks",
   "aps/aps-revoked_device_certificates",
@@ -66,6 +69,7 @@ members = [
   "aps/aps-public-connetto_settle_path",
   "aps/aps-public-connetto_sync_operation",
   "aps/aps-public-table_kind",
+  "aps/aps-public-value_storage",
   "aps/aps",
   "aps/aps-dag-connetto_durable_instances",
   "aps/aps-dag-connetto_sync_events",
@@ -73,6 +77,8 @@ members = [
   "aps/aps-dag-login_sessions",
   "aps/aps-dag-resources",
   "aps/aps-dag-users",
+  "aps/aps-dag-value_declarations",
+  "aps/aps-dag-values",
 ]
 
 [workspace.package]
@@ -85,16 +91,18 @@ procedure-template-visitor = { path = "crates/procedure-template-visitor" }
 procedure-like = { path = "crates/procedure-like" }
 aps-account_events = { version = "=0.1.0", path = "aps/aps-account_events" }
 aps-users = { version = "=0.1.0", path = "aps/aps-users" }
-aps-procedure_templates = { version = "=0.1.0", path = "aps/aps-procedure_templates" }
+aps-physical_assets = { version = "=0.1.0", path = "aps/aps-physical_assets" }
 aps-app_blocks = { version = "=0.1.0", path = "aps/aps-app_blocks" }
 aps-organizations = { version = "=0.1.0", path = "aps/aps-organizations" }
-aps-assets = { version = "=0.1.0", path = "aps/aps-assets" }
 aps-resources = { version = "=0.1.0", path = "aps/aps-resources" }
+aps-procedure_templates = { version = "=0.1.0", path = "aps/aps-procedure_templates" }
+aps-procedure_assets = { version = "=0.1.0", path = "aps/aps-procedure_assets" }
 aps-audit_events = { version = "=0.1.0", path = "aps/aps-audit_events" }
+aps-ball_mill_machine_models = { version = "=0.1.0", path = "aps/aps-ball_mill_machine_models" }
 aps-commercial_products = { version = "=0.1.0", path = "aps/aps-commercial_products" }
-aps-ball_mill_procedure_templates = { version = "=0.1.0", path = "aps/aps-ball_mill_procedure_templates" }
-aps-camera_models = { version = "=0.1.0", path = "aps/aps-camera_models" }
-aps-centrifuge_procedure_templates = { version = "=0.1.0", path = "aps/aps-centrifuge_procedure_templates" }
+aps-centrifuge_models = { version = "=0.1.0", path = "aps/aps-centrifuge_models" }
+aps-commercial_freeze_dryer_models = { version = "=0.1.0", path = "aps/aps-commercial_freeze_dryer_models" }
+aps-commercial_freezer_models = { version = "=0.1.0", path = "aps/aps-commercial_freezer_models" }
 aps-connetto_courier_notices = { version = "=0.1.0", path = "aps/aps-connetto_courier_notices" }
 aps-connetto_durable_instances = { version = "=0.1.0", path = "aps/aps-connetto_durable_instances" }
 aps-connetto_durable_receipts = { version = "=0.1.0", path = "aps/aps-connetto_durable_receipts" }
@@ -111,11 +119,12 @@ aps-connetto_oplog_xids = { version = "=0.1.0", path = "aps/aps-connetto_oplog_x
 aps-connetto_policy_changes = { version = "=0.1.0", path = "aps/aps-connetto_policy_changes" }
 aps-connetto_writers = { version = "=0.1.0", path = "aps/aps-connetto_writers" }
 aps-connetto_sync_events = { version = "=0.1.0", path = "aps/aps-connetto_sync_events" }
+aps-physical_asset_models = { version = "=0.1.0", path = "aps/aps-physical_asset_models" }
 aps-device_certificate_numbers = { version = "=0.1.0", path = "aps/aps-device_certificate_numbers" }
-aps-digital_asset_models = { version = "=0.1.0", path = "aps/aps-digital_asset_models" }
-aps-freeze_drying_procedure_templates = { version = "=0.1.0", path = "aps/aps-freeze_drying_procedure_templates" }
-aps-freezing_procedure_templates = { version = "=0.1.0", path = "aps/aps-freezing_procedure_templates" }
-aps-geopositioning_device_models = { version = "=0.1.0", path = "aps/aps-geopositioning_device_models" }
+aps-weighing_device_models = { version = "=0.1.0", path = "aps/aps-weighing_device_models" }
+aps-freeze_dryer_models = { version = "=0.1.0", path = "aps/aps-freeze_dryer_models" }
+aps-freezer_models = { version = "=0.1.0", path = "aps/aps-freezer_models" }
+aps-photograph_procedure_templates = { version = "=0.1.0", path = "aps/aps-photograph_procedure_templates" }
 aps-platform_audit_events = { version = "=0.1.0", path = "aps/aps-platform_audit_events" }
 aps-platform_user_blocks = { version = "=0.1.0", path = "aps/aps-platform_user_blocks" }
 aps-revoked_device_certificates = { version = "=0.1.0", path = "aps/aps-revoked_device_certificates" }
@@ -174,7 +183,11 @@ aps-public-connetto_sync_operation = { version = "=0.1.0", path = "aps/aps-publi
 aps-public-table_kind = { version = "=0.1.0", path = "aps/aps-public-table_kind", features = [
   "sqlite",
 ] }
+aps-public-value_storage = { version = "=0.1.0", path = "aps/aps-public-value_storage", features = [
+  "sqlite",
+] }
 sql-values = { version = "0.9", git = "https://github.com/connetto-rs/sql-values", branch = "main" }
+ucumber = { version = "0.2.0" }
 rosetta-utc = { version = "0.3.0", features = [
   "diesel",
   "serde",

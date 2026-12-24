@@ -1,4 +1,6 @@
-use sqlparser::ast::{Function, FunctionArguments, InTarget, Query, SetExpr, UnaryOperator};
+use sqlparser::ast::{
+    BinaryOperator, Function, FunctionArguments, InTarget, Query, SetExpr, UnaryOperator,
+};
 use sqlparser_expr_eval::predicate::{
     aliased_columns, filters_nothing, limits_nothing, query_members, unwrapped,
 };
@@ -36,9 +38,17 @@ fn tenant_table<DB: DatabaseLike>(database: &DB, table: &DB::Table) -> Result<bo
 
 /// Whether `clause` keeps out every row whose
 /// `(organization_namespace_id, organization_id)` is among the rows of
-/// `authz.blocking_organizations()`, read through parentheses and casts.
+/// `authz.blocking_organizations()`, read through parentheses and casts. The
+/// clause may let through the rows without an organization, which none blocks.
 fn excludes_blocking_organizations(clause: &Expr) -> bool {
-    let Expr::UnaryOp { op: UnaryOperator::Not, expr } = unwrapped(clause) else {
+    let mut clause = unwrapped(clause);
+    if let Expr::BinaryOp { left, op: BinaryOperator::Or, right } = clause
+        && let Expr::IsNull { expr: organization, .. } = unwrapped(left)
+        && matches!(unwrapped(organization), Expr::Identifier(name) if name.value == "organization_id")
+    {
+        clause = unwrapped(right);
+    }
+    let Expr::UnaryOp { op: UnaryOperator::Not, expr } = clause else {
         return false;
     };
     let Expr::In { expr: row, target: InTarget::Subquery(query), negated: false, .. } =

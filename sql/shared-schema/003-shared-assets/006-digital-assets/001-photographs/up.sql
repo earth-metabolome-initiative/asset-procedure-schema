@@ -32,9 +32,11 @@ INSERT INTO table_names (id) VALUES ('photograph_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'photograph_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('digital_asset_models')
     UNION SELECT 'photograph_models', 'photograph_models';
+-- Rejects a `photograph_models` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER photograph_models_path AFTER INSERT ON photograph_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `photograph_models` row its table requires.
 CREATE FUNCTION require_photograph_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -54,11 +56,13 @@ END;
 $$;
 ALTER FUNCTION require_photograph_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_photograph_models_row() FROM PUBLIC;
-REVOKE ALL ON photograph_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON photograph_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON photograph_models TO aps_writer;
+-- Requires the `photograph_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER photograph_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'photograph_models')
     EXECUTE FUNCTION require_photograph_models_row();
+-- Keeps a model from losing its `photograph_models` row.
 CREATE CONSTRAINT TRIGGER photograph_models_kept AFTER DELETE ON photograph_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_photograph_models_row();
 
@@ -91,6 +95,7 @@ COMMENT ON COLUMN photographs.photograph_model_organization_namespace_id IS 'Nam
 COMMENT ON COLUMN photographs.photograph_model_organization_id IS 'connetto organization owning the row named by `photograph_model_id`.';
 COMMENT ON COLUMN photographs.archived IS 'Archive state inherited from this resource.';
 COMMENT ON COLUMN photographs.photograph_model_archived IS 'Archive state of the row named by `photograph_model_id`.';
+-- Supports lookups by `photograph_model_id` and the foreign key check from `photograph_models`.
 CREATE INDEX ON photographs (photograph_model_namespace_id, photograph_model_id);
 INSERT INTO table_names (id) VALUES ('photographs');
 UPDATE table_names SET instance_table_name_id = 'photographs'
@@ -98,9 +103,11 @@ UPDATE table_names SET instance_table_name_id = 'photographs'
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'photographs'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('digital_assets')
     UNION SELECT 'photographs', 'photographs';
+-- Rejects a `photographs` row that is not on the path of its asset's `table_name_id`.
 CREATE TRIGGER photographs_path AFTER INSERT ON photographs
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
 
+-- Rejects at commit a asset without the `photographs` row its table requires.
 CREATE FUNCTION require_photographs_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -120,11 +127,13 @@ END;
 $$;
 ALTER FUNCTION require_photographs_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_photographs_row() FROM PUBLIC;
-REVOKE ALL ON photographs FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON photographs FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON photographs TO aps_writer;
+-- Requires the `photographs` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER photographs_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'photographs')
     EXECUTE FUNCTION require_photographs_row();
+-- Keeps a asset from losing its `photographs` row.
 CREATE CONSTRAINT TRIGGER photographs_kept AFTER DELETE ON photographs
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_photographs_row();
 
@@ -167,9 +176,12 @@ CREATE POLICY photograph_models_blocked_insert ON photograph_models AS RESTRICTI
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER photograph_models_audit AFTER INSERT OR DELETE ON photograph_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `photograph_models` row in connetto's `audit_events`.
 CREATE TRIGGER photograph_models_update_audit AFTER UPDATE ON photograph_models
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `photographs` row in connetto's `audit_events`.
 CREATE TRIGGER photographs_audit AFTER INSERT OR DELETE ON photographs
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `photographs` row in connetto's `audit_events`.
 CREATE TRIGGER photographs_update_audit AFTER UPDATE ON photographs
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();

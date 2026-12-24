@@ -136,16 +136,22 @@ COMMENT ON COLUMN fractioning_procedure_templates.fragment_container_model_archi
 COMMENT ON COLUMN fractioning_procedure_templates.fragment_placed_into_model_archived IS 'Archive state of the row named by `fragment_placed_into_model_id`.';
 COMMENT ON COLUMN fractioning_procedure_templates.fraction_model_archived IS 'Archive state of the row named by `fraction_model_id`.';
 COMMENT ON COLUMN fractioning_procedure_templates.source_sample_model_archived IS 'Archive state of the row named by `source_sample_model_id`.';
+-- Supports lookups by `fraction_model_id` and the foreign key check from `sample_models`.
 CREATE INDEX ON fractioning_procedure_templates (fraction_model_namespace_id, fraction_model_id);
+-- Supports lookups by `fragment_container_model_id` and the foreign key check from `volumetric_container_models`.
 CREATE INDEX ON fractioning_procedure_templates (fragment_container_model_namespace_id, fragment_container_model_id);
+-- Supports lookups by `fragment_placed_into_model_id` and the foreign key check from `volumetric_container_models`.
 CREATE INDEX ON fractioning_procedure_templates (fragment_placed_into_model_namespace_id, fragment_placed_into_model_id);
+-- Supports lookups by `weighed_with_model_id` and the foreign key check from `weighing_device_models`.
 CREATE INDEX ON fractioning_procedure_templates (weighed_with_model_namespace_id, weighed_with_model_id);
 INSERT INTO table_names (id) VALUES ('fractioning_procedure_templates');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'fractioning_procedure_templates'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
     UNION SELECT 'fractioning_procedure_templates', 'fractioning_procedure_templates';
+-- Rejects a `fractioning_procedure_templates` row off the path of its template's `table_name_id` or of a template that is not a draft.
 CREATE TRIGGER fractioning_procedure_templates_guard AFTER INSERT ON fractioning_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
+-- Rejects a changed `fractioning_procedure_templates` row of a template that is not a draft.
 CREATE TRIGGER fractioning_procedure_templates_guard_update AFTER UPDATE OF namespace_id, id, source_sample_slot_namespace_id, source_sample_slot_id, source_sample_model_namespace_id, source_sample_model_id, source_sample_slot_role_id, weighed_with_slot_namespace_id, weighed_with_slot_id, weighed_with_model_namespace_id, weighed_with_model_id, weighed_with_slot_role_id, fragment_container_slot_namespace_id, fragment_container_slot_id, fragment_container_model_namespace_id, fragment_container_model_id, fragment_container_slot_role_id, fragment_placed_into_slot_namespace_id, fragment_placed_into_slot_id, fragment_placed_into_model_namespace_id, fragment_placed_into_model_id, fragment_placed_into_slot_role_id, fraction_slot_namespace_id, fraction_slot_id, fraction_model_namespace_id, fraction_model_id, fraction_slot_role_id, mass_kg, tolerance_percentage ON fractioning_procedure_templates
     FOR EACH ROW WHEN ((OLD.namespace_id, OLD.id) IS DISTINCT FROM (NEW.namespace_id, NEW.id)
         OR (OLD.source_sample_slot_namespace_id, OLD.source_sample_slot_id) IS DISTINCT FROM (NEW.source_sample_slot_namespace_id, NEW.source_sample_slot_id)
@@ -165,9 +171,11 @@ CREATE TRIGGER fractioning_procedure_templates_guard_update AFTER UPDATE OF name
         OR OLD.fraction_slot_role_id IS DISTINCT FROM NEW.fraction_slot_role_id
         OR OLD.mass_kg IS DISTINCT FROM NEW.mass_kg
         OR OLD.tolerance_percentage IS DISTINCT FROM NEW.tolerance_percentage) EXECUTE FUNCTION guard_procedure_template_subtype();
+-- Rejects deleting the `fractioning_procedure_templates` row of a template that is not a draft.
 CREATE TRIGGER fractioning_procedure_templates_delete_guard BEFORE DELETE ON fractioning_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
 
+-- Rejects at commit a template without the `fractioning_procedure_templates` row its table requires.
 CREATE FUNCTION require_fractioning_procedure_templates_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -187,13 +195,15 @@ END;
 $$;
 ALTER FUNCTION require_fractioning_procedure_templates_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_fractioning_procedure_templates_row() FROM PUBLIC;
+-- Requires the `fractioning_procedure_templates` row of a template inserted with that table name.
 CREATE CONSTRAINT TRIGGER fractioning_procedure_templates_row AFTER INSERT ON procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'fractioning_procedure_templates')
     EXECUTE FUNCTION require_fractioning_procedure_templates_row();
+-- Keeps a template from losing its `fractioning_procedure_templates` row.
 CREATE CONSTRAINT TRIGGER fractioning_procedure_templates_kept AFTER DELETE ON fractioning_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_fractioning_procedure_templates_row();
 
-REVOKE ALL ON fractioning_procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON fractioning_procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT, INSERT, UPDATE (mass_kg, tolerance_percentage) ON fractioning_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE fractioning_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fractioning_procedure_templates FORCE ROW LEVEL SECURITY;
@@ -261,6 +271,7 @@ COMMENT ON COLUMN fractioning_procedures.status_id IS 'Execution status copied f
 COMMENT ON COLUMN fractioning_procedures.mass_kg IS 'Mass in kilograms.';
 COMMENT ON COLUMN fractioning_procedures.archived IS 'Archive state inherited from this resource.';
 COMMENT ON COLUMN fractioning_procedures.fractioning_procedure_template_archived IS 'Archive state of the row named by `fractioning_procedure_template_id`.';
+-- Supports lookups by `fractioning_procedure_template_id` and the foreign key check from `fractioning_procedure_templates`.
 CREATE INDEX ON fractioning_procedures (fractioning_procedure_template_namespace_id, fractioning_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('fractioning_procedures');
 UPDATE table_names SET instance_table_name_id = 'fractioning_procedures'
@@ -268,13 +279,16 @@ UPDATE table_names SET instance_table_name_id = 'fractioning_procedures'
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'fractioning_procedures'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedures'
     UNION SELECT 'fractioning_procedures', 'fractioning_procedures';
+-- Rejects a `fractioning_procedures` row off the path of its procedure's `table_name_id` or inserted closed.
 CREATE TRIGGER fractioning_procedures_guard AFTER INSERT ON fractioning_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
+-- Rejects a changed `fractioning_procedures` row of a closed procedure.
 CREATE TRIGGER fractioning_procedures_guard_update AFTER UPDATE OF namespace_id, id, fractioning_procedure_template_namespace_id, fractioning_procedure_template_id, status_id, mass_kg ON fractioning_procedures
     FOR EACH ROW WHEN ((OLD.namespace_id, OLD.id) IS DISTINCT FROM (NEW.namespace_id, NEW.id)
         OR (OLD.fractioning_procedure_template_namespace_id, OLD.fractioning_procedure_template_id) IS DISTINCT FROM (NEW.fractioning_procedure_template_namespace_id, NEW.fractioning_procedure_template_id)
         OR OLD.status_id IS DISTINCT FROM NEW.status_id
         OR OLD.mass_kg IS DISTINCT FROM NEW.mass_kg) EXECUTE FUNCTION guard_procedure_subtype();
+-- Rejects deleting the `fractioning_procedures` row of a closed procedure that still exists.
 CREATE TRIGGER fractioning_procedures_delete_guard BEFORE DELETE ON fractioning_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
 
@@ -287,13 +301,15 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON fractioning_procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON fractioning_procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT UPDATE (status_id) ON fractioning_procedures TO aps_writer;
 ALTER FUNCTION copy_fractioning_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_fractioning_procedures_status() FROM PUBLIC;
+-- Copies a changed procedure status into its `fractioning_procedures` row.
 CREATE TRIGGER procedures_status_copy_fractioning_procedures AFTER UPDATE OF status_id ON procedures
     FOR EACH ROW WHEN (OLD.status_id IS DISTINCT FROM NEW.status_id) EXECUTE FUNCTION copy_fractioning_procedures_status();
 
+-- Rejects at commit a procedure without the `fractioning_procedures` row its table requires.
 CREATE FUNCTION require_fractioning_procedures_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -313,12 +329,15 @@ END;
 $$;
 ALTER FUNCTION require_fractioning_procedures_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_fractioning_procedures_row() FROM PUBLIC;
+-- Requires the `fractioning_procedures` row of a procedure inserted with that table name.
 CREATE CONSTRAINT TRIGGER fractioning_procedures_row AFTER INSERT ON procedures
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'fractioning_procedures')
     EXECUTE FUNCTION require_fractioning_procedures_row();
+-- Keeps a procedure from losing its `fractioning_procedures` row.
 CREATE CONSTRAINT TRIGGER fractioning_procedures_kept AFTER DELETE ON fractioning_procedures
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_fractioning_procedures_row();
 
+-- Copies its procedure's status into a new `fractioning_procedures` row.
 CREATE FUNCTION initialize_fractioning_procedures_status() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -337,6 +356,7 @@ END;
 $$;
 ALTER FUNCTION initialize_fractioning_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION initialize_fractioning_procedures_status() FROM PUBLIC;
+-- Gives a new `fractioning_procedures` row the status of its procedure.
 CREATE TRIGGER fractioning_procedures_status_initialize BEFORE INSERT ON fractioning_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_fractioning_procedures_status();
 
@@ -370,14 +390,19 @@ CREATE POLICY fractioning_procedures_blocked_update ON fractioning_procedures AS
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER fractioning_procedure_templates_audit AFTER INSERT OR DELETE ON fractioning_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `fractioning_procedure_templates` row in connetto's `audit_events`.
 CREATE TRIGGER fractioning_procedure_templates_update_audit AFTER UPDATE ON fractioning_procedure_templates
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `fractioning_procedures` row in connetto's `audit_events`.
 CREATE TRIGGER fractioning_procedures_audit AFTER INSERT OR DELETE ON fractioning_procedures
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `fractioning_procedures` row in connetto's `audit_events`.
 CREATE TRIGGER fractioning_procedures_update_audit AFTER UPDATE ON fractioning_procedures
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 
+-- Supports lookups by `source_sample_model_id` and the foreign key check from `sample_models`.
 CREATE INDEX ON public.fractioning_procedure_templates (source_sample_model_namespace_id, source_sample_model_id);
+-- Supports lookups by `source_sample_slot_id` and the foreign key check from `procedure_template_slots`.
 CREATE INDEX ON public.fractioning_procedure_templates (source_sample_slot_namespace_id, source_sample_slot_id);
 
 -- Checks the typed slot contract of the fragment and fraction slots after definition edits.
@@ -423,8 +448,10 @@ $$;
 ALTER FUNCTION public.check_fractioning_slot_cardinality() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION public.check_fractioning_slot_cardinality() FROM PUBLIC;
 GRANT SELECT ON public.fractioning_procedure_templates TO aps_writer;
+-- Requires at commit the fragment destination and fraction slots of a written fractioning template to bind exactly one asset each.
 CREATE CONSTRAINT TRIGGER fractioning_template_slots AFTER INSERT OR UPDATE OF namespace_id, id, source_sample_slot_namespace_id, source_sample_slot_id, source_sample_model_namespace_id, source_sample_model_id, source_sample_slot_role_id, weighed_with_slot_namespace_id, weighed_with_slot_id, weighed_with_model_namespace_id, weighed_with_model_id, weighed_with_slot_role_id, fragment_container_slot_namespace_id, fragment_container_slot_id, fragment_container_model_namespace_id, fragment_container_model_id, fragment_container_slot_role_id, fragment_placed_into_slot_namespace_id, fragment_placed_into_slot_id, fragment_placed_into_model_namespace_id, fragment_placed_into_model_id, fragment_placed_into_slot_role_id, fraction_slot_namespace_id, fraction_slot_id, fraction_model_namespace_id, fraction_model_id, fraction_slot_role_id, mass_kg, tolerance_percentage ON public.fractioning_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.check_fractioning_slots();
+-- Rechecks at commit the single-asset slots of a fractioning template after a count change.
 CREATE CONSTRAINT TRIGGER fractioning_slot_cardinality AFTER UPDATE OF minimum_count, maximum_count ON public.procedure_template_slots
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
     WHEN (OLD.minimum_count IS DISTINCT FROM NEW.minimum_count OR OLD.maximum_count IS DISTINCT FROM NEW.maximum_count)

@@ -35,9 +35,11 @@ INSERT INTO table_names (id) VALUES ('pipette_tip_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'pipette_tip_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
     UNION SELECT 'pipette_tip_models', 'pipette_tip_models';
+-- Rejects a `pipette_tip_models` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER pipette_tip_models_path AFTER INSERT ON pipette_tip_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `pipette_tip_models` row its table requires.
 CREATE FUNCTION require_pipette_tip_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -57,11 +59,13 @@ END;
 $$;
 ALTER FUNCTION require_pipette_tip_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_pipette_tip_models_row() FROM PUBLIC;
-REVOKE ALL ON pipette_tip_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON pipette_tip_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON pipette_tip_models TO aps_writer;
+-- Requires the `pipette_tip_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER pipette_tip_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'pipette_tip_models')
     EXECUTE FUNCTION require_pipette_tip_models_row();
+-- Keeps a model from losing its `pipette_tip_models` row.
 CREATE CONSTRAINT TRIGGER pipette_tip_models_kept AFTER DELETE ON pipette_tip_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_pipette_tip_models_row();
 
@@ -97,14 +101,17 @@ COMMENT ON COLUMN commercial_pipette_tip_models.pipette_tip_model_organization_n
 COMMENT ON COLUMN commercial_pipette_tip_models.pipette_tip_model_organization_id IS 'connetto organization owning the row named by `pipette_tip_model_id`.';
 COMMENT ON COLUMN commercial_pipette_tip_models.archived IS 'Archive state inherited from this resource.';
 COMMENT ON COLUMN commercial_pipette_tip_models.pipette_tip_model_archived IS 'Archive state of the row named by `pipette_tip_model_id`.';
+-- Supports lookups by `pipette_tip_model_id` and the foreign key check from `pipette_tip_models`.
 CREATE INDEX ON commercial_pipette_tip_models (pipette_tip_model_namespace_id, pipette_tip_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_pipette_tip_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'commercial_pipette_tip_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('pipette_tip_models', 'commercial_products')
     UNION SELECT 'commercial_pipette_tip_models', 'commercial_pipette_tip_models';
+-- Rejects a `commercial_pipette_tip_models` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER commercial_pipette_tip_models_path AFTER INSERT ON commercial_pipette_tip_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `commercial_pipette_tip_models` row its table requires.
 CREATE FUNCTION require_commercial_pipette_tip_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -124,11 +131,13 @@ END;
 $$;
 ALTER FUNCTION require_commercial_pipette_tip_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_pipette_tip_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_pipette_tip_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_pipette_tip_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON commercial_pipette_tip_models TO aps_writer;
+-- Requires the `commercial_pipette_tip_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_pipette_tip_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_pipette_tip_models')
     EXECUTE FUNCTION require_commercial_pipette_tip_models_row();
+-- Keeps a model from losing its `commercial_pipette_tip_models` row.
 CREATE CONSTRAINT TRIGGER commercial_pipette_tip_models_kept AFTER DELETE ON commercial_pipette_tip_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_pipette_tip_models_row();
 
@@ -162,6 +171,7 @@ COMMENT ON COLUMN commercial_pipette_tip_lots.parent_model_organization_namespac
 COMMENT ON COLUMN commercial_pipette_tip_lots.parent_model_organization_id IS 'connetto organization owning the row named by `commercial_pipette_tip_model_id`.';
 COMMENT ON COLUMN commercial_pipette_tip_lots.archived IS 'Archive state inherited from this resource.';
 COMMENT ON COLUMN commercial_pipette_tip_lots.commercial_pipette_tip_model_archived IS 'Archive state of the row named by `commercial_pipette_tip_model_id`.';
+-- Supports lookups by `commercial_pipette_tip_model_id` and the foreign key check from `commercial_pipette_tip_models`.
 CREATE INDEX ON commercial_pipette_tip_lots (commercial_pipette_tip_model_namespace_id, commercial_pipette_tip_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_pipette_tip_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -169,9 +179,11 @@ INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_
     UNION SELECT 'commercial_pipette_tip_lots', 'commercial_pipette_tip_lots';
 INSERT INTO table_name_admitted_parents (table_name_id, parent_table_name_id)
     VALUES ('commercial_pipette_tip_lots', 'commercial_pipette_tip_models');
+-- Rejects a `commercial_pipette_tip_lots` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER commercial_pipette_tip_lots_path AFTER INSERT ON commercial_pipette_tip_lots
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `commercial_pipette_tip_lots` row its table requires.
 CREATE FUNCTION require_commercial_pipette_tip_lots_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -191,11 +203,13 @@ END;
 $$;
 ALTER FUNCTION require_commercial_pipette_tip_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_pipette_tip_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_pipette_tip_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_pipette_tip_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON commercial_pipette_tip_lots TO aps_writer;
+-- Requires the `commercial_pipette_tip_lots` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_pipette_tip_lots_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_pipette_tip_lots')
     EXECUTE FUNCTION require_commercial_pipette_tip_lots_row();
+-- Keeps a model from losing its `commercial_pipette_tip_lots` row.
 CREATE CONSTRAINT TRIGGER commercial_pipette_tip_lots_kept AFTER DELETE ON commercial_pipette_tip_lots
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_pipette_tip_lots_row();
 
@@ -228,6 +242,7 @@ COMMENT ON COLUMN pipette_tips.pipette_tip_model_organization_namespace_id IS 'N
 COMMENT ON COLUMN pipette_tips.pipette_tip_model_organization_id IS 'connetto organization owning the row named by `pipette_tip_model_id`.';
 COMMENT ON COLUMN pipette_tips.archived IS 'Archive state inherited from this resource.';
 COMMENT ON COLUMN pipette_tips.pipette_tip_model_archived IS 'Archive state of the row named by `pipette_tip_model_id`.';
+-- Supports lookups by `pipette_tip_model_id` and the foreign key check from `pipette_tip_models`.
 CREATE INDEX ON pipette_tips (pipette_tip_model_namespace_id, pipette_tip_model_id);
 INSERT INTO table_names (id) VALUES ('pipette_tips');
 UPDATE table_names SET instance_table_name_id = 'pipette_tips'
@@ -235,9 +250,11 @@ UPDATE table_names SET instance_table_name_id = 'pipette_tips'
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'pipette_tips'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
     UNION SELECT 'pipette_tips', 'pipette_tips';
+-- Rejects a `pipette_tips` row that is not on the path of its asset's `table_name_id`.
 CREATE TRIGGER pipette_tips_path AFTER INSERT ON pipette_tips
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
 
+-- Rejects at commit a asset without the `pipette_tips` row its table requires.
 CREATE FUNCTION require_pipette_tips_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -257,11 +274,13 @@ END;
 $$;
 ALTER FUNCTION require_pipette_tips_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_pipette_tips_row() FROM PUBLIC;
-REVOKE ALL ON pipette_tips FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON pipette_tips FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON pipette_tips TO aps_writer;
+-- Requires the `pipette_tips` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER pipette_tips_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'pipette_tips')
     EXECUTE FUNCTION require_pipette_tips_row();
+-- Keeps a asset from losing its `pipette_tips` row.
 CREATE CONSTRAINT TRIGGER pipette_tips_kept AFTER DELETE ON pipette_tips
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_pipette_tips_row();
 
@@ -342,17 +361,24 @@ CREATE POLICY pipette_tips_blocked_insert ON pipette_tips AS RESTRICTIVE FOR INS
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER pipette_tip_models_audit AFTER INSERT OR DELETE ON pipette_tip_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `pipette_tip_models` row in connetto's `audit_events`.
 CREATE TRIGGER pipette_tip_models_update_audit AFTER UPDATE ON pipette_tip_models
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `commercial_pipette_tip_models` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_pipette_tip_models_audit AFTER INSERT OR DELETE ON commercial_pipette_tip_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `commercial_pipette_tip_models` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_pipette_tip_models_update_audit AFTER UPDATE ON commercial_pipette_tip_models
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `commercial_pipette_tip_lots` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_pipette_tip_lots_audit AFTER INSERT OR DELETE ON commercial_pipette_tip_lots
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `commercial_pipette_tip_lots` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_pipette_tip_lots_update_audit AFTER UPDATE ON commercial_pipette_tip_lots
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `pipette_tips` row in connetto's `audit_events`.
 CREATE TRIGGER pipette_tips_audit AFTER INSERT OR DELETE ON pipette_tips
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `pipette_tips` row in connetto's `audit_events`.
 CREATE TRIGGER pipette_tips_update_audit AFTER UPDATE ON pipette_tips
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
