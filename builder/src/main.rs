@@ -509,10 +509,13 @@ mod tests {
 
     #[test]
     fn a_join_is_allowed_in_the_crate_that_depends_on_the_other_table() {
-        // `middles` refers to itself, which the search must survive.
+        // The search from `asset_model_ancestors` meets `bases` on two paths.
         let ancestors_reached = join_allowances(
-            "CREATE TABLE asset_model_ancestors (id INT PRIMARY KEY);
-             CREATE TABLE middles (id INT PRIMARY KEY REFERENCES asset_model_ancestors (id), parent_id INT REFERENCES middles (id));
+            "CREATE TABLE bases (id INT PRIMARY KEY);
+             CREATE TABLE lefts (id INT PRIMARY KEY REFERENCES bases (id));
+             CREATE TABLE rights (id INT PRIMARY KEY REFERENCES bases (id));
+             CREATE TABLE asset_model_ancestors (id INT PRIMARY KEY REFERENCES lefts (id), right_id INT REFERENCES rights (id));
+             CREATE TABLE middles (id INT PRIMARY KEY REFERENCES asset_model_ancestors (id));
              CREATE TABLE assets (id INT PRIMARY KEY REFERENCES middles (id));",
             &[],
         );
