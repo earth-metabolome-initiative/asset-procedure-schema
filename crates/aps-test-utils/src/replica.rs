@@ -1,4 +1,4 @@
-//! The SQLite replica translated for an APS caller kind.
+//! The SQLite replica translated once for every APS caller kind.
 
 use std::{
     fs::File,
@@ -25,6 +25,7 @@ use pg2sqlite::{
     },
     programs::unprepared_programs,
 };
+use pg2sqlite_runtime::statement_refusals::Authorizer;
 use serde::{Deserialize, Serialize};
 
 const SETTINGS: [&str; 8] = [
@@ -38,6 +39,10 @@ const SETTINGS: [&str; 8] = [
     "app.verified_email",
 ];
 
+diesel::define_sql_function! {
+    /// Answers the PostgreSQL role the connection acts as.
+    fn acting_role() -> Text;
+}
 diesel::define_sql_function! {
     /// Answers `app.user_id` in its stored form.
     fn app_user_id() -> Nullable<Binary>;
@@ -105,13 +110,14 @@ fn jsonb_functions() -> JsonbFunctions {
     JsonbFunctions::new("pg_jsonb", "pg_jsonb_text", "pg_jsonb_order")
 }
 
-/// The options every caller kind's replica translates under.
+/// The options the replica translates under.
 fn options() -> Pg2SqliteOptions {
     let mut options = Pg2SqliteOptions::default()
         .with_uuid_representation(UuidRepresentation::Blob)
         .with_uuid_function_name("uuidv4")
         .with_rls_audit_table_name("rls_audit")
         .with_rls_exemption_function("connetto_write_exempt")
+        .with_runtime_role_function("acting_role")
         .with_deployment(connetto_schema_lint::requests())
         .with_server_derived_write_function("server_derived_write")
         .with_jsonb_functions(jsonb_functions())
@@ -190,9 +196,8 @@ impl ReplicaFunction {
     }
 }
 
-/// Translates `schema` for each of [`CallerKind::ALL`], running it once on a
-/// database of its own of a leased cluster.
-fn translate(schema: &[String]) -> Vec<ReplicaScript> {
+/// Translates `schema` over the database of a leased cluster it runs on.
+fn translate(schema: &[String]) -> ReplicaScript {
     let translator = schema.iter().fold(Pg2Sqlite::default(), |translator, batch| {
         translator.sql(batch).unwrap_or_else(|error| panic!("the schema does not parse: {error}"))
     });
@@ -201,13 +206,13 @@ fn translate(schema: &[String]) -> Vec<ReplicaScript> {
     let database =
         aps_test_image::provision(&repository(), &lease).expect("the provisioned cluster");
     let mut connection = database.connect().expect("a connection to the database");
-    let translations = translator
+    let (report, _) = translator
         .on_server(&mut Server::new(&mut connection, SCHEMAS))
-        .translate_with_manifest_as(&options(), CallerKind::ALL.map(CallerKind::role))
+        .translate_with_manifest(&options())
         .unwrap_or_else(|error| panic!("pg2sqlite refuses the schema: {error}"));
     drop((connection, database));
     lease.close().expect("the released lease");
-    translations.iter().map(|(report, _)| ReplicaScript::from(&report.script)).collect()
+    ReplicaScript::from(&report.script)
 }
 
 /// The `Cargo.lock` entries of every package from a registry or a git
@@ -223,7 +228,7 @@ fn external_packages() -> Vec<String> {
         .collect()
 }
 
-/// The key the translations of `schema` are cached under, which also hashes
+/// The key the translation of `schema` is cached under, which also hashes
 /// the PostgreSQL major, `image`, the text of `tests/Dockerfile` pinning the
 /// server and its extensions, the external packages of `Cargo.lock`, which
 /// pin pg2sqlite, and this file, which holds the translation options and the
@@ -238,12 +243,12 @@ fn cache_key(schema: &[String], image: &str) -> u64 {
     hasher.finish()
 }
 
-/// The replica translated for `kind`, read from the cache under the workspace
-/// `target/`, or translated with those of every other kind and cached there.
+/// The translated replica, read from the cache under the workspace `target/`,
+/// or translated and cached there.
 ///
 /// Translating the whole schema takes pg2sqlite minutes. A file lock lets one
 /// test process translate while the others wait for its result.
-fn cached_script(kind: CallerKind) -> ReplicaScript {
+fn cached_script() -> ReplicaScript {
     let root = repository();
     let schema = [
         aps_test_image::roles(&root),
@@ -256,21 +261,18 @@ fn cached_script(kind: CallerKind) -> ReplicaScript {
     let key = cache_key(&schema, &image);
     let directory = root.join("target/aps-replica");
     std::fs::create_dir_all(&directory).expect("replica cache directory");
-    let file = |kind: CallerKind| directory.join(format!("{key:016x}-{}.json", kind.role()));
-    let cached = file(kind);
+    let cached = directory.join(format!("{key:016x}.json"));
     let lock = File::create(directory.join("lock")).expect("replica cache lock file");
     lock.lock().expect("replica cache lock");
     let script = match std::fs::read(&cached) {
         Ok(bytes) => serde_json::from_slice(&bytes).expect("cached replica script"),
         Err(error) if error.kind() == ErrorKind::NotFound => {
             let written = directory.join("translating.json");
-            let mut scripts = translate(&schema[1..]);
-            for (kind, script) in CallerKind::ALL.into_iter().zip(&scripts) {
-                std::fs::write(&written, serde_json::to_vec(script).expect("replica script JSON"))
-                    .expect("writing the replica cache");
-                std::fs::rename(&written, file(kind)).expect("publishing the replica cache");
-            }
-            scripts.swap_remove(kind.index())
+            let script = translate(&schema[1..]);
+            std::fs::write(&written, serde_json::to_vec(&script).expect("replica script JSON"))
+                .expect("writing the replica cache");
+            std::fs::rename(&written, &cached).expect("publishing the replica cache");
+            script
         }
         Err(error) => panic!("reading {}: {error}", cached.display()),
     };
@@ -278,13 +280,9 @@ fn cached_script(kind: CallerKind) -> ReplicaScript {
     script
 }
 
-static SCRIPTS: [LazyLock<ReplicaScript>; 3] = [
-    LazyLock::new(|| cached_script(CallerKind::ALL[0])),
-    LazyLock::new(|| cached_script(CallerKind::ALL[1])),
-    LazyLock::new(|| cached_script(CallerKind::ALL[2])),
-];
+static SCRIPT: LazyLock<ReplicaScript> = LazyLock::new(cached_script);
 
-static PREPARED: [Once; 3] = [Once::new(), Once::new(), Once::new()];
+static PREPARED: Once = Once::new();
 
 /// An APS caller's PostgreSQL role.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -296,9 +294,6 @@ pub enum CallerKind {
 }
 
 impl CallerKind {
-    /// Every caller kind, each at its [`CallerKind::index`].
-    const ALL: [Self; 3] = [Self::Authenticated, Self::BotInstallation, Self::Delegated];
-
     /// The PostgreSQL role name.
     #[must_use]
     pub fn role(self) -> &'static str {
@@ -306,14 +301,6 @@ impl CallerKind {
             Self::Authenticated => "authenticated",
             Self::BotInstallation => "bot_installation",
             Self::Delegated => "delegated",
-        }
-    }
-
-    fn index(self) -> usize {
-        match self {
-            Self::Authenticated => 0,
-            Self::BotInstallation => 1,
-            Self::Delegated => 2,
         }
     }
 }
@@ -342,12 +329,12 @@ fn stored_uuid(uuid: rosetta_uuid::Uuid) -> Vec<u8> {
     uuid.as_bytes().to_vec()
 }
 
-/// An in-memory SQLite replica for one caller kind.
+/// An in-memory SQLite replica acting as one caller kind.
 pub struct Replica {
     connection: SqliteConnection,
+    authorizer: Authorizer,
     exempt: Arc<AtomicBool>,
     settings: Arc<Mutex<ReplicaSettings>>,
-    script: &'static ReplicaScript,
 }
 
 impl Replica {
@@ -363,14 +350,14 @@ impl Replica {
         Self::for_kind(CallerKind::Authenticated)
     }
 
-    /// A fresh replica translated for `kind`.
+    /// A fresh replica acting as `kind`.
     ///
     /// # Panics
     ///
     /// Panics if translation, registration, or statement preparation fails.
     #[must_use]
     pub fn for_kind(kind: CallerKind) -> Self {
-        let script = &*SCRIPTS[kind.index()];
+        let script = &*SCRIPT;
         sqlitegis::sqlite::register_on_every_new_connection();
         let mut connection =
             SqliteConnection::establish(":memory:").expect("in-memory SQLite database");
@@ -388,6 +375,8 @@ impl Replica {
             rosetta_uuid::Uuid::new_v4().as_bytes().to_vec()
         })
         .expect("uuidv4");
+        acting_role_utils::register_nondeterministic_impl(&mut connection, move || kind.role())
+            .expect("acting_role");
         let settings = Arc::new(Mutex::new(ReplicaSettings::default()));
         app_user_id_utils::register_nondeterministic_impl(
             &mut connection,
@@ -459,7 +448,7 @@ impl Replica {
                 .batch_execute(statement)
                 .unwrap_or_else(|error| panic!("SQLite refuses {statement}: {error}"));
         }
-        PREPARED[kind.index()].call_once(|| {
+        PREPARED.call_once(|| {
             let unprepared =
                 unprepared_programs(&mut connection, &helpers).expect("replica programs");
             assert!(
@@ -469,7 +458,10 @@ impl Replica {
             );
         });
         exempt.store(false, Ordering::Relaxed);
-        Self { connection, exempt, settings, script }
+        let authorizer =
+            Authorizer::load(&mut connection, kind.role()).expect("the role's statement refusals");
+        authorizer.install(&mut connection);
+        Self { connection, authorizer, exempt, settings }
     }
 
     /// Makes `user` the caller `app.user_id` names, or no one.
@@ -508,7 +500,7 @@ impl Replica {
     ) -> QueryResult<T> {
         self.connection.transaction(|connection| {
             let value = write(connection)?;
-            for statement in &self.script.before_commit {
+            for statement in &SCRIPT.before_commit {
                 connection.batch_execute(statement)?;
             }
             Ok(value)
@@ -516,7 +508,7 @@ impl Replica {
     }
 
     /// Runs `delivery` as rows the server sends, which the replica's write
-    /// guards let through, in one transaction.
+    /// guards and statement authorizer let through, in one transaction.
     ///
     /// # Errors
     ///
@@ -526,7 +518,9 @@ impl Replica {
         delivery: impl FnOnce(&mut SqliteConnection) -> QueryResult<T>,
     ) -> QueryResult<T> {
         self.exempt.store(true, Ordering::Relaxed);
+        self.connection.remove_authorizer();
         let outcome = self.write(delivery);
+        self.authorizer.install(&mut self.connection);
         self.exempt.store(false, Ordering::Relaxed);
         outcome
     }
