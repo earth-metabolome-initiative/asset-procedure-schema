@@ -1,9 +1,9 @@
 //! The replica keeps the server's tables to the server's deliveries.
 
 use aps::{
-    TableKind, asset_models, catalog_function_parameters, catalog_functions,
-    model_property_declarations, model_property_values, origin_presences,
-    procedure_template_argument_values, procedure_template_call_bindings,
+    TableKind, agent_consents, asset_models, catalog_function_parameters, catalog_functions,
+    installation_optional_tables, model_property_declarations, model_property_values,
+    origin_presences, procedure_template_argument_values, procedure_template_call_bindings,
     procedure_template_parameters, procedure_template_rule_reads, procedure_template_rules,
     procedure_template_statements, procedure_template_step_alternatives,
     procedure_template_step_edges, procedure_template_steps, procedure_template_variables,
@@ -30,6 +30,29 @@ fn insert_user(connection: &mut diesel::SqliteConnection, id: Uuid) -> diesel::Q
         .bind::<UuidSql, _>(Uuid::new_v4())
         .execute(connection)?;
     Ok(())
+}
+
+#[test]
+fn a_replica_reads_what_its_role_may() {
+    for (kind, reads_consents, reads_optional_tables) in [
+        (CallerKind::Authenticated, true, true),
+        (CallerKind::BotInstallation, false, true),
+        (CallerKind::Delegated, true, false),
+    ] {
+        let mut replica = Replica::for_kind(kind);
+        // A delivery lifts the role's refusals only while it runs.
+        replica
+            .deliver(|connection| {
+                agent_consents::table.count().get_result::<i64>(connection)?;
+                installation_optional_tables::table.count().get_result::<i64>(connection)
+            })
+            .expect("delivery");
+        let consents = agent_consents::table.count().get_result::<i64>(replica.connection());
+        assert_eq!(consents.is_ok(), reads_consents, "{kind:?}: {consents:?}");
+        let optional_tables =
+            installation_optional_tables::table.count().get_result::<i64>(replica.connection());
+        assert_eq!(optional_tables.is_ok(), reads_optional_tables, "{kind:?}: {optional_tables:?}");
+    }
 }
 
 #[test]
@@ -283,12 +306,13 @@ fn t1_kinds_name_their_storage() {
         ("uuid", ValueStorage::Uuid),
     ];
     assert!(kinds.iter().map(|(kind, storage)| (kind.as_str(), *storage)).eq(expected));
-    assert_foreign_key(
+    assert_message(
         replica
             .deliver(|connection| {
                 insert_property(connection, &tenant, model, "uuid", ValueStorage::Text)
             })
             .expect_err("wrong storage"),
+        "violates foreign key constraint \"value_declarations_kind_storage_fkey\"",
     );
 }
 
@@ -2756,7 +2780,7 @@ fn t607_unit_rules_are_declared_lookup_rows() {
         ["any", "parameter", "product", "unit"]
     );
     let key = replica.deliver(insert_parameter).expect("parameter with a declared rule");
-    assert_foreign_key(
+    assert_message(
         replica
             .deliver(|connection| {
                 update(catalog_function_parameters::table.find(key))
@@ -2764,5 +2788,6 @@ fn t607_unit_rules_are_declared_lookup_rows() {
                     .execute(connection)
             })
             .expect_err("undeclared unit rule"),
+        "violates foreign key constraint \"catalog_function_parameters_unit_rule_id_fkey\"",
     );
 }
