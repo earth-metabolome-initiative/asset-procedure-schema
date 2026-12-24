@@ -1226,6 +1226,23 @@ mod tests {
     }
 
     #[test]
+    #[should_panic(expected = "`role_id` generates no slot role")]
+    fn a_slot_role_that_varies_by_row_is_refused() {
+        let database = parsed(
+            "CREATE TABLE slots (
+                 kind INT,
+                 role_id TEXT GENERATED ALWAYS AS (CASE WHEN kind = 1 THEN 'consumed' WHEN kind = 2 THEN 'produced' END) STORED
+             );",
+        );
+        let column = parsed_table(&database, "slots")
+            .columns(&database)
+            .unwrap()
+            .find(|column| column.column_name() == "role_id")
+            .unwrap();
+        SlotRole::of(column);
+    }
+
+    #[test]
     fn the_stored_completion_check_requires_its_column() {
         let database = parsed(
             "CREATE TABLE statuses (id TEXT PRIMARY KEY);

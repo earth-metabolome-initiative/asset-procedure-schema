@@ -459,9 +459,33 @@ fn run_step(command: &mut Command, step: &str) {
 
 #[cfg(test)]
 mod tests {
-    use std::ffi::OsString;
+    use std::{collections::HashMap, ffi::OsString};
 
-    use super::{Mode, ModeError};
+    use synql::prelude::Workspace;
+
+    use super::{Mode, ModeError, generate_join_allowances, table};
+
+    /// The allowances emitted beside `assets`, `middles` and
+    /// `asset_model_ancestors`, which `sql` creates, with the tables of
+    /// `grouped` generated into one crate.
+    fn join_allowances(sql: &str, grouped: &[&str]) -> [Option<String>; 3] {
+        let database = crate::gate::fixture(sql);
+        let workspace: Workspace = Workspace::new()
+            .name("aps")
+            .expect("a valid workspace name")
+            .crate_tables(
+                grouped
+                    .iter()
+                    .map(|name| ((*name).to_owned(), "grouped".to_owned()))
+                    .collect::<HashMap<_, _>>(),
+            )
+            .into();
+        ["assets", "middles", "asset_model_ancestors"].map(|name| {
+            generate_join_allowances(table(&database, name).unwrap(), &database, &workspace)
+                .unwrap()
+                .map(|allowances| allowances.to_string().replace(' ', ""))
+        })
+    }
 
     /// The mode `arguments` select.
     fn mode(arguments: &[&str]) -> Result<Mode, ModeError> {
@@ -480,6 +504,57 @@ mod tests {
         assert_eq!(
             mode(&["--scope-policies"]),
             Err(ModeError::Unknown(OsString::from("--scope-policies")))
+        );
+    }
+
+    #[test]
+    fn a_join_is_allowed_in_the_crate_that_depends_on_the_other_table() {
+        // `middles` refers to itself, which the search must survive.
+        let ancestors_reached = join_allowances(
+            "CREATE TABLE asset_model_ancestors (id INT PRIMARY KEY);
+             CREATE TABLE middles (id INT PRIMARY KEY REFERENCES asset_model_ancestors (id), parent_id INT REFERENCES middles (id));
+             CREATE TABLE assets (id INT PRIMARY KEY REFERENCES middles (id));",
+            &[],
+        );
+        assert_eq!(
+            ancestors_reached,
+            [
+                Some("::diesel::allow_tables_to_appear_in_same_query!(assets,aps_asset_model_ancestors::asset_model_ancestors);".to_owned()),
+                None,
+                None,
+            ]
+        );
+        let assets_reached = join_allowances(
+            "CREATE TABLE assets (id INT PRIMARY KEY);
+             CREATE TABLE middles (id INT PRIMARY KEY REFERENCES assets (id));
+             CREATE TABLE asset_model_ancestors (id INT PRIMARY KEY REFERENCES middles (id));",
+            &[],
+        );
+        assert_eq!(
+            assets_reached,
+            [
+                None,
+                None,
+                Some("::diesel::allow_tables_to_appear_in_same_query!(asset_model_ancestors,aps_assets::assets);".to_owned()),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_join_of_two_tables_of_one_crate_is_allowed_once() {
+        let allowances = join_allowances(
+            "CREATE TABLE assets (id INT PRIMARY KEY);
+             CREATE TABLE middles (id INT PRIMARY KEY);
+             CREATE TABLE asset_model_ancestors (id INT PRIMARY KEY);",
+            &["assets", "asset_model_ancestors"],
+        );
+        assert_eq!(
+            allowances,
+            [
+                Some("::diesel::allow_tables_to_appear_in_same_query!(assets,aps_grouped::asset_model_ancestors);".to_owned()),
+                None,
+                None,
+            ]
         );
     }
 }
