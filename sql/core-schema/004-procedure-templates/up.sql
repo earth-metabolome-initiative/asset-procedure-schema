@@ -1603,6 +1603,20 @@ $$;
 ALTER FUNCTION require_draft_procedure_template(UUID, UUID) OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_draft_procedure_template(UUID, UUID) FROM PUBLIC;
 
+-- Keeps the variables of a template that is not a draft from being deleted
+-- through their declaration.
+CREATE FUNCTION guard_procedure_template_variable_declaration() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM public.require_draft_procedure_template(OLD.resource_namespace_id, OLD.resource_id);
+    RETURN OLD;
+END;
+$$;
+ALTER FUNCTION guard_procedure_template_variable_declaration() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_procedure_template_variable_declaration() FROM PUBLIC;
+-- Rejects deleting the declaration of a variable of a template that is not a draft.
+CREATE TRIGGER value_declarations_template_guard BEFORE DELETE ON value_declarations
+    FOR EACH ROW WHEN (OLD.table_name_id = 'procedure_template_variables') EXECUTE FUNCTION guard_procedure_template_variable_declaration();
+
 -- Guards a typed template subtype, whose `id` is the template id, and keeps
 -- its table on the path of the template's `table_name_id`.
 CREATE FUNCTION guard_procedure_template_subtype() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$

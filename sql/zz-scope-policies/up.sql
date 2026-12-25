@@ -1057,10 +1057,6 @@ CREATE POLICY declaration_choices_scope_update ON declaration_choices AS RESTRIC
   WITH CHECK ((SELECT authz.scope_allows('declaration_choices', 'update'::authz.list_verb))
     AND (SELECT authz.scope_allows('declaration_choices', 'read'::authz.list_verb)));
 
-CREATE POLICY declaration_choices_scope_delete ON declaration_choices AS RESTRICTIVE FOR DELETE TO bot_installation, delegated
-  USING ((SELECT authz.scope_allows('declaration_choices', 'delete'::authz.list_verb))
-    AND (SELECT authz.scope_allows('declaration_choices', 'read'::authz.list_verb)));
-
 CREATE POLICY digital_asset_models_scope_read ON digital_asset_models AS RESTRICTIVE FOR SELECT TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('digital_asset_models', 'read'::authz.list_verb)));
 
@@ -1501,10 +1497,6 @@ CREATE POLICY model_property_declarations_scope_update ON model_property_declara
   USING ((SELECT authz.scope_allows('model_property_declarations', 'update'::authz.list_verb))
     AND (SELECT authz.scope_allows('model_property_declarations', 'read'::authz.list_verb)))
   WITH CHECK ((SELECT authz.scope_allows('model_property_declarations', 'update'::authz.list_verb))
-    AND (SELECT authz.scope_allows('model_property_declarations', 'read'::authz.list_verb)));
-
-CREATE POLICY model_property_declarations_scope_delete ON model_property_declarations AS RESTRICTIVE FOR DELETE TO bot_installation, delegated
-  USING ((SELECT authz.scope_allows('model_property_declarations', 'delete'::authz.list_verb))
     AND (SELECT authz.scope_allows('model_property_declarations', 'read'::authz.list_verb)));
 
 CREATE POLICY model_property_values_scope_read ON model_property_values AS RESTRICTIVE FOR SELECT TO bot_installation, delegated
@@ -2522,10 +2514,6 @@ CREATE POLICY procedure_template_variables_scope_update ON procedure_template_va
     AND (SELECT authz.scope_allows('value_declarations', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('variable_directions', 'read'::authz.list_verb)));
 
-CREATE POLICY procedure_template_variables_scope_delete ON procedure_template_variables AS RESTRICTIVE FOR DELETE TO bot_installation, delegated
-  USING ((SELECT authz.scope_allows('procedure_template_variables', 'delete'::authz.list_verb))
-    AND (SELECT authz.scope_allows('procedure_template_variables', 'read'::authz.list_verb)));
-
 CREATE POLICY procedure_templates_scope_read ON procedure_templates AS RESTRICTIVE FOR SELECT TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('procedure_templates', 'read'::authz.list_verb)));
 
@@ -2921,6 +2909,10 @@ CREATE POLICY value_declarations_scope_update ON value_declarations AS RESTRICTI
   USING ((SELECT authz.scope_allows('value_declarations', 'update'::authz.list_verb))
     AND (SELECT authz.scope_allows('value_declarations', 'read'::authz.list_verb)))
   WITH CHECK ((SELECT authz.scope_allows('value_declarations', 'update'::authz.list_verb))
+    AND (SELECT authz.scope_allows('value_declarations', 'read'::authz.list_verb)));
+
+CREATE POLICY value_declarations_scope_delete ON value_declarations AS RESTRICTIVE FOR DELETE TO bot_installation, delegated
+  USING ((SELECT authz.scope_allows('value_declarations', 'delete'::authz.list_verb))
     AND (SELECT authz.scope_allows('value_declarations', 'read'::authz.list_verb)));
 
 CREATE POLICY value_deviations_scope_read ON value_deviations AS RESTRICTIVE FOR SELECT TO bot_installation, delegated

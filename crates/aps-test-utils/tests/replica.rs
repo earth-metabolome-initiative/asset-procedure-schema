@@ -2240,6 +2240,94 @@ fn t420_archiving_owners_archives_declarations() {
     );
 }
 
+#[test]
+fn t659_declarations_are_deleted_through_value_declarations() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (draft_variable, published_variable, property) = replica
+        .deliver(|connection| {
+            let draft = insert_template(connection, &tenant, "draft declarations")?;
+            let draft_variable = insert_variable(
+                connection,
+                &tenant,
+                draft,
+                "flag",
+                "boolean",
+                ValueStorage::Boolean,
+            )?;
+            let published = insert_template(connection, &tenant, "published declarations")?;
+            let published_variable = insert_variable(
+                connection,
+                &tenant,
+                published,
+                "flag",
+                "boolean",
+                ValueStorage::Boolean,
+            )?;
+            update(procedure_templates::table.find((tenant.namespace(), published)))
+                .set(procedure_templates::state_id.eq("published"))
+                .execute(connection)?;
+            let property =
+                insert_property(connection, &tenant, model, "boolean", ValueStorage::Boolean)?;
+            Ok((draft_variable, published_variable, property))
+        })
+        .expect("declarations of two templates and of a model");
+    let delete_declaration = |replica: &mut Replica, declaration: Uuid| {
+        replica.write(|connection| {
+            diesel::delete(value_declarations::table.find((tenant.namespace(), declaration)))
+                .execute(connection)
+        })
+    };
+    assert_message(
+        delete_declaration(&mut replica, published_variable).expect_err("published template"),
+        "is not a draft, so its definition cannot change",
+    );
+    for refused in [
+        replica.write(|connection| {
+            diesel::delete(
+                procedure_template_variables::table.find((tenant.namespace(), draft_variable)),
+            )
+            .execute(connection)
+        }),
+        replica.write(|connection| {
+            diesel::delete(model_property_declarations::table.find((tenant.namespace(), property)))
+                .execute(connection)
+        }),
+    ] {
+        assert_message(
+            refused.expect_err("a client deletes no row of a declaration's table"),
+            "not authorized",
+        );
+    }
+    delete_declaration(&mut replica, draft_variable).expect("draft template");
+    delete_declaration(&mut replica, property).expect("model");
+    for declaration in [draft_variable, property] {
+        assert_eq!(
+            value_declarations::table
+                .find((tenant.namespace(), declaration))
+                .count()
+                .get_result::<i64>(replica.connection())
+                .expect("declarations"),
+            0
+        );
+    }
+    assert_eq!(
+        procedure_template_variables::table
+            .find((tenant.namespace(), draft_variable))
+            .count()
+            .get_result::<i64>(replica.connection())
+            .expect("variables"),
+        0
+    );
+    assert_eq!(
+        model_property_declarations::table
+            .find((tenant.namespace(), property))
+            .count()
+            .get_result::<i64>(replica.connection())
+            .expect("properties"),
+        0
+    );
+}
+
 fn grant_reader(
     connection: &mut SqliteConnection,
     owner: &Tenant,

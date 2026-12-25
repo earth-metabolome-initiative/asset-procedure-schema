@@ -244,6 +244,23 @@ const SHARED: &[(&str, &str)] = &[
 ];
 
 const ALLOWED_CASCADES: &[(&str, &str, ReferentialEvent)] = &[
+    ("declaration_choices", "declaration_choices_declaration_fkey", ReferentialEvent::Delete),
+    ("declaration_choices", "declaration_choices_declaration_owner_fkey", ReferentialEvent::Delete),
+    (
+        "model_property_declarations",
+        "model_property_declarations_declaration_owner_fkey",
+        ReferentialEvent::Delete,
+    ),
+    (
+        "model_property_declarations",
+        "model_property_declarations_namespace_id_id_archived_fkey",
+        ReferentialEvent::Delete,
+    ),
+    (
+        "model_property_declarations",
+        "model_property_declarations_namespace_id_id_table_name_id_fkey",
+        ReferentialEvent::Delete,
+    ),
     (
         "photograph_models",
         "photograph_models_namespace_id_id_mime_type_organization_n_fkey",
@@ -258,6 +275,21 @@ const ALLOWED_CASCADES: &[(&str, &str, ReferentialEvent)] = &[
         "procedure_template_step_edges",
         "procedure_template_step_edges_successor_step_namespace_id__fkey",
         ReferentialEvent::Update,
+    ),
+    (
+        "procedure_template_variables",
+        "procedure_template_variables_declaration_owner_fkey",
+        ReferentialEvent::Delete,
+    ),
+    (
+        "procedure_template_variables",
+        "procedure_template_variables_namespace_id_id_archived_fkey",
+        ReferentialEvent::Delete,
+    ),
+    (
+        "procedure_template_variables",
+        "procedure_template_variables_namespace_id_id_table_name_id_fkey",
+        ReferentialEvent::Delete,
     ),
     (
         "value_declarations",
