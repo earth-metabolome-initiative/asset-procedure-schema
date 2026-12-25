@@ -3708,11 +3708,11 @@ ALTER FUNCTION readable_declarations() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION readable_declarations() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION readable_declarations() TO authenticated, bot_installation, delegated;
 
-GRANT SELECT, INSERT ON value_declarations TO authenticated, bot_installation, delegated;
-GRANT SELECT, INSERT, UPDATE (choice, position, is_default), DELETE ON declaration_choices TO authenticated, bot_installation, delegated;
-GRANT SELECT, INSERT, UPDATE (name, description, applies_to_assets), DELETE ON model_property_declarations
+GRANT SELECT, INSERT, DELETE ON value_declarations TO authenticated, bot_installation, delegated;
+GRANT SELECT, INSERT, UPDATE (choice, position, is_default) ON declaration_choices TO authenticated, bot_installation, delegated;
+GRANT SELECT, INSERT, UPDATE (name, description, applies_to_assets) ON model_property_declarations
     TO authenticated, bot_installation, delegated;
-GRANT SELECT, INSERT, UPDATE (name, description, direction_id, fillable_after_close, previous_of_variable_namespace_id, previous_of_variable_id), DELETE
+GRANT SELECT, INSERT, UPDATE (name, description, direction_id, fillable_after_close, previous_of_variable_namespace_id, previous_of_variable_id)
     ON procedure_template_variables TO authenticated, bot_installation, delegated;
 GRANT SELECT ON catalog_function_parameters TO authenticated, bot_installation, delegated;
 
@@ -3732,8 +3732,13 @@ CREATE POLICY value_declarations_insert ON value_declarations FOR INSERT TO auth
         AND (retrieved_from_declaration_id IS NULL
             OR (retrieved_from_declaration_namespace_id, retrieved_from_declaration_id) IN (SELECT * FROM public.readable_declarations()))
         AND (resource_namespace_id, resource_id) IN (SELECT owner.namespace_id, owner.id FROM public.resources owner));
+CREATE POLICY value_declarations_delete ON value_declarations FOR DELETE TO authenticated, bot_installation, delegated
+    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)));
 CREATE POLICY value_declarations_archived_insert ON value_declarations AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived AND NOT asset_model_archived AND NOT placed_into_declaration_archived AND NOT retrieved_from_declaration_archived);
+CREATE POLICY value_declarations_archived_delete ON value_declarations AS RESTRICTIVE FOR DELETE TO authenticated, bot_installation, delegated
+    USING (NOT archived);
 CREATE POLICY value_declarations_blocked ON value_declarations AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (organization_id IS NULL OR NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
@@ -3763,15 +3768,10 @@ CREATE POLICY procedure_template_variables_update ON procedure_template_variable
         OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
     WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
         OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
-CREATE POLICY procedure_template_variables_delete ON procedure_template_variables FOR DELETE TO authenticated, bot_installation, delegated
-    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY procedure_template_variables_archived_insert ON procedure_template_variables AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY procedure_template_variables_archived_update ON procedure_template_variables AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY procedure_template_variables_archived_delete ON procedure_template_variables AS RESTRICTIVE FOR DELETE TO authenticated, bot_installation, delegated
-    USING (NOT archived);
 CREATE POLICY procedure_template_variables_blocked ON procedure_template_variables AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
@@ -3785,15 +3785,10 @@ CREATE POLICY model_property_declarations_update ON model_property_declarations 
         OR (model_namespace_id, model_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
     WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
         OR (model_namespace_id, model_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
-CREATE POLICY model_property_declarations_delete ON model_property_declarations FOR DELETE TO authenticated, bot_installation, delegated
-    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-        OR (model_namespace_id, model_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY model_property_declarations_archived_insert ON model_property_declarations AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY model_property_declarations_archived_update ON model_property_declarations AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY model_property_declarations_archived_delete ON model_property_declarations AS RESTRICTIVE FOR DELETE TO authenticated, bot_installation, delegated
-    USING (NOT archived);
 CREATE POLICY model_property_declarations_blocked ON model_property_declarations AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
@@ -3807,15 +3802,10 @@ CREATE POLICY declaration_choices_update ON declaration_choices FOR UPDATE TO au
         OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
     WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
         OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
-CREATE POLICY declaration_choices_delete ON declaration_choices FOR DELETE TO authenticated, bot_installation, delegated
-    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-        OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY declaration_choices_archived_insert ON declaration_choices AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (NOT archived);
 CREATE POLICY declaration_choices_archived_update ON declaration_choices AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
-CREATE POLICY declaration_choices_archived_delete ON declaration_choices AS RESTRICTIVE FOR DELETE TO authenticated, bot_installation, delegated
-    USING (NOT archived);
 CREATE POLICY declaration_choices_blocked ON declaration_choices AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));

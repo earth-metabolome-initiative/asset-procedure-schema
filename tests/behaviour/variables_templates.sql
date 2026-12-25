@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(200);
+SELECT plan(207);
 
 SELECT set_eq($$SELECT id, storage_id::text FROM value_kinds$$,
   $$VALUES ('number', 'float'), ('integer', 'integer'), ('boolean', 'boolean'), ('text', 'text'), ('choice', 'text'), ('molecular_formula', 'text'),
@@ -1084,6 +1084,54 @@ SELECT lives_ok($$SELECT pg_temp.variable(pg_temp.u('f3', 4), pg_temp.u('f2', 41
       'asset_model_namespace_id', '30000000-0000-7000-8000-000000000001', 'asset_model_id', pg_temp.u('f3', 3),
       'asset_model_organization_namespace_id', '30000000-0000-7000-8000-000000000001', 'asset_model_organization_id', pg_temp.u('f3', 1)))$$,
     'T418 accepts a model shared by another organization');
+RESET ROLE;
+
+-- A choice property of the flask, and a property of the tall flask that the second user reads but does not write.
+SELECT pg_temp.property(pg_temp.u('f4', 1), 'a1000000-0000-7000-8000-000000000001', 'finish', '{"value_kind_id": "choice", "storage_id": "text"}');
+INSERT INTO declaration_choices (namespace_id, id, declaration_namespace_id, declaration_id, resource_namespace_id, resource_id,
+    choice, position, is_default, organization_namespace_id, organization_id)
+  VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('f4', 2), '30000000-0000-7000-8000-000000000001', pg_temp.u('f4', 1),
+    '30000000-0000-7000-8000-000000000001', 'a1000000-0000-7000-8000-000000000001', 'matte', 1, true,
+    '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001');
+SELECT pg_temp.property(pg_temp.u('f4', 3), 'a1000000-0000-7000-8000-000000000002', 'neck height', '{"value_kind_id": "boolean", "storage_id": "boolean"}');
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
+SELECT lives_ok($$DELETE FROM value_declarations WHERE id = pg_temp.u('f4', 3);
+    DO $check$ BEGIN
+        IF NOT EXISTS (SELECT 1 FROM value_declarations WHERE id = pg_temp.u('f4', 3)) THEN
+            RAISE EXCEPTION 'a reader deleted a declaration';
+        END IF;
+    END $check$;$$,
+    'T659 a caller who reads a model but does not write it deletes none of its declarations');
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
+SELECT lives_ok($$DELETE FROM value_declarations WHERE id = pg_temp.u('f2', 424);
+    DO $check$ BEGIN
+        IF EXISTS (SELECT 1 FROM procedure_template_variables WHERE id = pg_temp.u('f2', 424)) THEN
+            RAISE EXCEPTION 'the variable outlived its declaration';
+        END IF;
+    END $check$; SET CONSTRAINTS ALL IMMEDIATE$$,
+    'T659 a writer deletes a declaration of a draft template and its variable goes with it');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$DELETE FROM value_declarations WHERE id = pg_temp.u('f4', 1);
+    DO $check$ BEGIN
+        IF EXISTS (SELECT 1 FROM model_property_declarations WHERE id = pg_temp.u('f4', 1))
+            OR EXISTS (SELECT 1 FROM declaration_choices WHERE id = pg_temp.u('f4', 2)) THEN
+            RAISE EXCEPTION 'the property or its choice outlived its declaration';
+        END IF;
+    END $check$; SET CONSTRAINTS ALL IMMEDIATE$$,
+    'T659 a writer deletes a declaration of a model and its property and choices go with it');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$DELETE FROM value_declarations WHERE id = pg_temp.u('b1', 1)$$, '23514',
+    'procedure template cb000000-0000-7000-8000-000000000001 is not a draft, so its definition cannot change',
+    'T659 refuses deleting a declaration of a published template');
+SELECT throws_ok($$DELETE FROM procedure_template_variables WHERE id = pg_temp.u('b1', 31)$$, '42501',
+    'permission denied for table procedure_template_variables', 'T659 a client deletes no variable row');
+SELECT throws_ok($$DELETE FROM model_property_declarations WHERE id = 'a2000000-0000-7000-8000-000000000008'$$, '42501',
+    'permission denied for table model_property_declarations', 'T659 a client deletes no property row');
+SELECT throws_ok($$DELETE FROM declaration_choices WHERE id = 'a3000000-0000-7000-8000-000000000003'$$, '42501',
+    'permission denied for table declaration_choices', 'T659 a client deletes no choice row');
 RESET ROLE;
 
 SELECT * FROM finish();
