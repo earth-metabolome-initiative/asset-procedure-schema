@@ -25,9 +25,9 @@ SELECT lives_ok($statement$DELETE FROM disposal_procedure_templates WHERE namesp
 SET LOCAL ROLE authenticated;
 SET CONSTRAINTS ALL DEFERRED;
 UPDATE procedure_templates SET state_id = 'published' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '7a000000-0000-7000-8000-000000000011';
-SELECT throws_ok($statement$SELECT pg_temp.new_procedure('7a000000-0000-7000-8000-000000000020', '7a000000-0000-7000-8000-000000000011', 'planned', NULL, NULL, NULL, 'disposal_procedures'); SET CONSTRAINTS ALL IMMEDIATE; DO $reject$ BEGIN RAISE EXCEPTION 'unexpected acceptance' USING ERRCODE = 'ZX001'; END $reject$;$statement$, '23503', NULL, 'N18 root requires its typed procedure row');
+SELECT throws_ok($statement$SELECT pg_temp.new_procedure('7a000000-0000-7000-8000-000000000020', '7a000000-0000-7000-8000-000000000011', 'planned', NULL, NULL, 1, 'disposal_procedures'); SET CONSTRAINTS ALL IMMEDIATE; DO $reject$ BEGIN RAISE EXCEPTION 'unexpected acceptance' USING ERRCODE = 'ZX001'; END $reject$;$statement$, '23503', NULL, 'N18 root requires its typed procedure row');
 SET CONSTRAINTS ALL DEFERRED;
-SELECT pg_temp.new_procedure('7a000000-0000-7000-8000-000000000021', '7a000000-0000-7000-8000-000000000011', 'planned', NULL, NULL, NULL, 'disposal_procedures');
+SELECT pg_temp.new_procedure('7a000000-0000-7000-8000-000000000021', '7a000000-0000-7000-8000-000000000011', 'planned', NULL, NULL, 1, 'disposal_procedures');
 INSERT INTO disposal_procedures (namespace_id, id, organization_namespace_id, organization_id, disposal_procedure_template_namespace_id, disposal_procedure_template_id, disposal_procedure_template_organization_namespace_id, disposal_procedure_template_organization_id) VALUES ('30000000-0000-7000-8000-000000000001', '7a000000-0000-7000-8000-000000000021', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '7a000000-0000-7000-8000-000000000011', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001');
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;

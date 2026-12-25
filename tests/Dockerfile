@@ -3,8 +3,8 @@ ARG POSTGRES_IMAGE=postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e
 FROM ${POSTGRES_IMAGE} AS extensions
 ARG RUST_TOOLCHAIN=1.99.1
 ARG CARGO_PGRX_VERSION=0.20.1
-# The commit of the `v0.1.0` tag, the `pg_ucumber` version the migrations create.
-ARG UCUMBER_COMMIT=e527f3efd456925c6a87f71c92ec803258f1de32
+# The commit of the `v0.2.0` tag, whose `pg_ucumber` is the version `0.1.0` the migrations create.
+ARG UCUMBER_COMMIT=903fb38f0c3e1f44d9bd78e012731fc796f806f5
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
     "postgresql-server-dev-18=${PG_VERSION}" \

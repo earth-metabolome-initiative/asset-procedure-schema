@@ -413,6 +413,28 @@ fn tenancy_blocks_each_granted_command() {
     );
 }
 
+/// A row without an organization is blocked by none, so the clause may name
+/// that exception and no other.
+#[test]
+fn tenancy_lets_rows_without_an_organization_through() {
+    for (blocked, violation) in [
+        (format!("organization_id IS NULL OR {BLOCKED}"), None),
+        (format!("((organization_id IS NULL) OR ({STORED_BLOCKED}))"), None),
+        (format!("id IS NULL OR {BLOCKED}"), Some("restrictive _blocked policy")),
+        (format!("organization_id IS NOT NULL OR {BLOCKED}"), Some("restrictive _blocked policy")),
+        (format!("organization_id IS NULL AND {BLOCKED}"), Some("restrictive _blocked policy")),
+        (
+            format!("organization_id IS NULL OR true OR {BLOCKED}"),
+            Some("restrictive _blocked policy"),
+        ),
+    ] {
+        let schema = format!(
+            "CREATE TABLE asset_models (namespace_id UUID, id UUID, PRIMARY KEY (namespace_id, id), organization_namespace_id UUID, organization_id UUID); GRANT SELECT, INSERT ON asset_models TO authenticated; ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY; ALTER TABLE asset_models FORCE ROW LEVEL SECURITY; CREATE POLICY asset_models_blocked ON asset_models AS RESTRICTIVE FOR ALL TO authenticated USING ({blocked}) WITH CHECK ({blocked});"
+        );
+        check(OrganizationTenancy::default(), &schema, violation);
+    }
+}
+
 const STORED_BLOCKED: &str = "NOT ((organization_namespace_id, organization_id) IN ( SELECT blocking_organizations.namespace_id,
     blocking_organizations.id
    FROM authz.blocking_organizations() blocking_organizations(namespace_id, id)))";

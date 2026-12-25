@@ -79,15 +79,20 @@ COMMENT ON COLUMN harvesting_procedure_templates.archived IS 'Archive state inhe
 COMMENT ON COLUMN harvesting_procedure_templates.sample_source_model_archived IS 'Archive state of the row named by `sample_source_model_id`.';
 COMMENT ON COLUMN harvesting_procedure_templates.sample_model_archived IS 'Archive state of the row named by `sample_model_id`.';
 COMMENT ON COLUMN harvesting_procedure_templates.source_family_model_archived IS 'Archive state of the row named by `source_family_model_id`.';
+-- Supports lookups by `sample_model_id` and `source_family_model_id`, and the foreign key check from `sample_models`.
 CREATE INDEX ON harvesting_procedure_templates (sample_model_namespace_id, sample_model_id, source_family_model_namespace_id, source_family_model_id);
+-- Supports lookups by `sample_source_model_id` and `source_family_model_id`, and the foreign key check from `asset_model_ancestors`.
 CREATE INDEX ON harvesting_procedure_templates (sample_source_model_namespace_id, sample_source_model_id, source_family_model_namespace_id, source_family_model_id);
+-- Supports lookups by `source_family_model_id` and the foreign key check from `sample_source_models`.
 CREATE INDEX ON harvesting_procedure_templates (source_family_model_namespace_id, source_family_model_id);
 INSERT INTO table_names (id) VALUES ('harvesting_procedure_templates');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'harvesting_procedure_templates'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
     UNION SELECT 'harvesting_procedure_templates', 'harvesting_procedure_templates';
+-- Rejects a `harvesting_procedure_templates` row off the path of its template's `table_name_id` or of a template that is not a draft.
 CREATE TRIGGER harvesting_procedure_templates_guard AFTER INSERT ON harvesting_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
+-- Rejects a changed `harvesting_procedure_templates` row of a template that is not a draft.
 CREATE TRIGGER harvesting_procedure_templates_guard_update AFTER UPDATE OF namespace_id, id, sample_source_slot_namespace_id, sample_source_slot_id, sample_source_model_namespace_id, sample_source_model_id, sample_source_slot_role_id, sample_slot_namespace_id, sample_slot_id, sample_model_namespace_id, sample_model_id, source_family_model_namespace_id, source_family_model_id, sample_slot_role_id ON harvesting_procedure_templates
     FOR EACH ROW WHEN ((OLD.namespace_id, OLD.id) IS DISTINCT FROM (NEW.namespace_id, NEW.id)
         OR (OLD.sample_source_slot_namespace_id, OLD.sample_source_slot_id) IS DISTINCT FROM (NEW.sample_source_slot_namespace_id, NEW.sample_source_slot_id)
@@ -97,9 +102,11 @@ CREATE TRIGGER harvesting_procedure_templates_guard_update AFTER UPDATE OF names
         OR (OLD.sample_model_namespace_id, OLD.sample_model_id) IS DISTINCT FROM (NEW.sample_model_namespace_id, NEW.sample_model_id)
         OR (OLD.source_family_model_namespace_id, OLD.source_family_model_id) IS DISTINCT FROM (NEW.source_family_model_namespace_id, NEW.source_family_model_id)
         OR OLD.sample_slot_role_id IS DISTINCT FROM NEW.sample_slot_role_id) EXECUTE FUNCTION guard_procedure_template_subtype();
+-- Rejects deleting the `harvesting_procedure_templates` row of a template that is not a draft.
 CREATE TRIGGER harvesting_procedure_templates_delete_guard BEFORE DELETE ON harvesting_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
 
+-- Rejects at commit a template without the `harvesting_procedure_templates` row its table requires.
 CREATE FUNCTION require_harvesting_procedure_templates_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -119,13 +126,15 @@ END;
 $$;
 ALTER FUNCTION require_harvesting_procedure_templates_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_harvesting_procedure_templates_row() FROM PUBLIC;
+-- Requires the `harvesting_procedure_templates` row of a template inserted with that table name.
 CREATE CONSTRAINT TRIGGER harvesting_procedure_templates_row AFTER INSERT ON procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'harvesting_procedure_templates')
     EXECUTE FUNCTION require_harvesting_procedure_templates_row();
+-- Keeps a template from losing its `harvesting_procedure_templates` row.
 CREATE CONSTRAINT TRIGGER harvesting_procedure_templates_kept AFTER DELETE ON harvesting_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_harvesting_procedure_templates_row();
 
-REVOKE ALL ON harvesting_procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON harvesting_procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT, INSERT ON harvesting_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE harvesting_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE harvesting_procedure_templates FORCE ROW LEVEL SECURITY;
@@ -178,6 +187,7 @@ COMMENT ON COLUMN harvesting_procedures.harvesting_procedure_template_organizati
 COMMENT ON COLUMN harvesting_procedures.status_id IS 'Execution status copied from the parent procedure.';
 COMMENT ON COLUMN harvesting_procedures.archived IS 'Archive state inherited from this resource.';
 COMMENT ON COLUMN harvesting_procedures.harvesting_procedure_template_archived IS 'Archive state of the row named by `harvesting_procedure_template_id`.';
+-- Supports lookups by `harvesting_procedure_template_id` and the foreign key check from `harvesting_procedure_templates`.
 CREATE INDEX ON harvesting_procedures (harvesting_procedure_template_namespace_id, harvesting_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('harvesting_procedures');
 UPDATE table_names SET instance_table_name_id = 'harvesting_procedures'
@@ -185,12 +195,15 @@ UPDATE table_names SET instance_table_name_id = 'harvesting_procedures'
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'harvesting_procedures'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedures'
     UNION SELECT 'harvesting_procedures', 'harvesting_procedures';
+-- Rejects a `harvesting_procedures` row off the path of its procedure's `table_name_id` or inserted closed.
 CREATE TRIGGER harvesting_procedures_guard AFTER INSERT ON harvesting_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
+-- Rejects a changed `harvesting_procedures` row of a closed procedure.
 CREATE TRIGGER harvesting_procedures_guard_update AFTER UPDATE OF namespace_id, id, harvesting_procedure_template_namespace_id, harvesting_procedure_template_id, status_id ON harvesting_procedures
     FOR EACH ROW WHEN ((OLD.namespace_id, OLD.id) IS DISTINCT FROM (NEW.namespace_id, NEW.id)
         OR (OLD.harvesting_procedure_template_namespace_id, OLD.harvesting_procedure_template_id) IS DISTINCT FROM (NEW.harvesting_procedure_template_namespace_id, NEW.harvesting_procedure_template_id)
         OR OLD.status_id IS DISTINCT FROM NEW.status_id) EXECUTE FUNCTION guard_procedure_subtype();
+-- Rejects deleting the `harvesting_procedures` row of a closed procedure that still exists.
 CREATE TRIGGER harvesting_procedures_delete_guard BEFORE DELETE ON harvesting_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
 
@@ -203,13 +216,15 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON harvesting_procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON harvesting_procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT UPDATE (status_id) ON harvesting_procedures TO aps_writer;
 ALTER FUNCTION copy_harvesting_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_harvesting_procedures_status() FROM PUBLIC;
+-- Copies a changed procedure status into its `harvesting_procedures` row.
 CREATE TRIGGER procedures_status_copy_harvesting_procedures AFTER UPDATE OF status_id ON procedures
     FOR EACH ROW WHEN (OLD.status_id IS DISTINCT FROM NEW.status_id) EXECUTE FUNCTION copy_harvesting_procedures_status();
 
+-- Rejects at commit a procedure without the `harvesting_procedures` row its table requires.
 CREATE FUNCTION require_harvesting_procedures_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -229,12 +244,15 @@ END;
 $$;
 ALTER FUNCTION require_harvesting_procedures_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_harvesting_procedures_row() FROM PUBLIC;
+-- Requires the `harvesting_procedures` row of a procedure inserted with that table name.
 CREATE CONSTRAINT TRIGGER harvesting_procedures_row AFTER INSERT ON procedures
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'harvesting_procedures')
     EXECUTE FUNCTION require_harvesting_procedures_row();
+-- Keeps a procedure from losing its `harvesting_procedures` row.
 CREATE CONSTRAINT TRIGGER harvesting_procedures_kept AFTER DELETE ON harvesting_procedures
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_harvesting_procedures_row();
 
+-- Copies its procedure's status into a new `harvesting_procedures` row.
 CREATE FUNCTION initialize_harvesting_procedures_status() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -253,6 +271,7 @@ END;
 $$;
 ALTER FUNCTION initialize_harvesting_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION initialize_harvesting_procedures_status() FROM PUBLIC;
+-- Gives a new `harvesting_procedures` row the status of its procedure.
 CREATE TRIGGER harvesting_procedures_status_initialize BEFORE INSERT ON harvesting_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_harvesting_procedures_status();
 
@@ -276,9 +295,12 @@ CREATE POLICY harvesting_procedures_blocked_insert ON harvesting_procedures AS R
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER harvesting_procedure_templates_audit AFTER INSERT OR DELETE ON harvesting_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `harvesting_procedure_templates` row in connetto's `audit_events`.
 CREATE TRIGGER harvesting_procedure_templates_update_audit AFTER UPDATE ON harvesting_procedure_templates
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `harvesting_procedures` row in connetto's `audit_events`.
 CREATE TRIGGER harvesting_procedures_audit AFTER INSERT OR DELETE ON harvesting_procedures
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `harvesting_procedures` row in connetto's `audit_events`.
 CREATE TRIGGER harvesting_procedures_update_audit AFTER UPDATE ON harvesting_procedures
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();

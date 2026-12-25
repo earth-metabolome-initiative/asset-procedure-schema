@@ -4,14 +4,14 @@
 mod error;
 mod slots;
 
-use aps_assets::{AssetKey, ProcedureAsset, ProcedureAssetKey, procedure_assets};
 use aps_organizations::OrganizationKey;
+use aps_procedure_assets::{ProcedureAsset, ProcedureAssetKey, procedure_assets};
 use aps_procedure_templates::{
-    ProcedureKey, ProcedureTemplateSlot, ProcedureTemplateSlotKey, procedure_template_slots,
-    procedure_templates, procedures,
+    ProcedureTemplateSlot, ProcedureTemplateSlotKey, procedure_template_slots, procedure_templates,
 };
-use aps_resources::{AssetModelKey, ResourceKey, resources};
+use aps_resources::{AssetKey, AssetModelKey, ResourceKey, resources};
 use aps_traits::validation::{IntoValidationError, flatten, validated};
+use aps_users::{ProcedureKey, procedures};
 use diesel::{
     Connection, ExpressionMethods, QueryDsl, RunQueryDsl,
     dsl::{Eq, Find, Update},
@@ -75,8 +75,6 @@ pub trait ProcedureBuilder<C>:
     + SetColumn<procedures::step_id>
     + SetColumn<procedures::root_procedure_namespace_id>
     + SetColumn<procedures::root_procedure_id>
-    + SetColumn<procedures::repeat_procedure_asset_namespace_id>
-    + SetColumn<procedures::repeat_procedure_asset_id>
     + SetColumn<procedures::performed_by_id>
     + TrySetColumn<procedures::ended_at>
     + ValidateColumn<procedures::ended_at, Error: IntoValidationError>
@@ -110,8 +108,6 @@ impl<C, B> ProcedureBuilder<C> for B where
         + SetColumn<procedures::step_id>
         + SetColumn<procedures::root_procedure_namespace_id>
         + SetColumn<procedures::root_procedure_id>
-        + SetColumn<procedures::repeat_procedure_asset_namespace_id>
-        + SetColumn<procedures::repeat_procedure_asset_id>
         + SetColumn<procedures::performed_by_id>
         + TrySetColumn<procedures::ended_at>
         + ValidateColumn<procedures::ended_at, Error: IntoValidationError>
@@ -241,7 +237,7 @@ where
         E: From<GuidedProcedureError>,
     {
         let (template, step, repeat) = self.next_procedure::<T>()?;
-        let procedure = self.procedure_builder::<T>(template, step, repeat, "in_progress")?;
+        let procedure = self.procedure_builder::<T>(template, step, "in_progress")?;
         let mut slots = Slots::new(template, step);
         let builder = complete(procedure.builder, &mut slots, self.connection)?;
         let ended_at =
@@ -291,13 +287,13 @@ where
         TableBuilder<T>: ProcedureBuilder<C>,
         Skip: ExecuteDsl<C>,
     {
-        let (template, step, repeat) = self.next_procedure::<T>()?;
+        let (template, step, _) = self.next_procedure::<T>()?;
         if step.is_none() {
             return Err(GuidedProcedureError::RootSkipped {
                 template: template.template().get_column::<procedure_templates::name>(),
             });
         }
-        let procedure = self.procedure_builder::<T>(template, step, repeat, "planned")?;
+        let procedure = self.procedure_builder::<T>(template, step, "planned")?;
         let builder = procedure.builder.set_column::<procedures::performed_by_id>(None::<Uuid>);
         flatten(builder.insert(self.connection))?;
         diesel::update(procedures::table.find(procedure.key))
@@ -404,7 +400,6 @@ where
         &mut self,
         template: &'graph TemplateNode,
         step: Option<&'graph StepNode>,
-        repeat: Option<ProcedureAssetKey>,
         status: &'static str,
     ) -> Result<NewProcedure<T>, GuidedProcedureError>
     where
@@ -453,10 +448,6 @@ where
             .set_column::<procedures::step_id>(step.map(|step| step.id))
             .set_column::<procedures::root_procedure_namespace_id>(root.namespace_id)
             .set_column::<procedures::root_procedure_id>(root.id)
-            .set_column::<procedures::repeat_procedure_asset_namespace_id>(
-                repeat.map(|row| row.namespace_id),
-            )
-            .set_column::<procedures::repeat_procedure_asset_id>(repeat.map(|row| row.id))
             .set_column::<procedures::performed_by_id>(Some(self.author));
         Ok(NewProcedure { key, builder })
     }

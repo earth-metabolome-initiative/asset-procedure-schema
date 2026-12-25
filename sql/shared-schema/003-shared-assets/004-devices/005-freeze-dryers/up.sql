@@ -35,9 +35,11 @@ INSERT INTO table_names (id) VALUES ('freeze_dryer_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'freeze_dryer_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
     UNION SELECT 'freeze_dryer_models', 'freeze_dryer_models';
+-- Rejects a `freeze_dryer_models` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER freeze_dryer_models_path AFTER INSERT ON freeze_dryer_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `freeze_dryer_models` row its table requires.
 CREATE FUNCTION require_freeze_dryer_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -57,11 +59,13 @@ END;
 $$;
 ALTER FUNCTION require_freeze_dryer_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_freeze_dryer_models_row() FROM PUBLIC;
-REVOKE ALL ON freeze_dryer_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON freeze_dryer_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON freeze_dryer_models TO aps_writer;
+-- Requires the `freeze_dryer_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER freeze_dryer_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'freeze_dryer_models')
     EXECUTE FUNCTION require_freeze_dryer_models_row();
+-- Keeps a model from losing its `freeze_dryer_models` row.
 CREATE CONSTRAINT TRIGGER freeze_dryer_models_kept AFTER DELETE ON freeze_dryer_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_freeze_dryer_models_row();
 
@@ -97,14 +101,17 @@ COMMENT ON COLUMN commercial_freeze_dryer_models.freeze_dryer_model_organization
 COMMENT ON COLUMN commercial_freeze_dryer_models.freeze_dryer_model_organization_id IS 'connetto organization owning the row named by `freeze_dryer_model_id`.';
 COMMENT ON COLUMN commercial_freeze_dryer_models.archived IS 'Archive state inherited from this resource.';
 COMMENT ON COLUMN commercial_freeze_dryer_models.freeze_dryer_model_archived IS 'Archive state of the row named by `freeze_dryer_model_id`.';
+-- Supports lookups by `freeze_dryer_model_id` and the foreign key check from `freeze_dryer_models`.
 CREATE INDEX ON commercial_freeze_dryer_models (freeze_dryer_model_namespace_id, freeze_dryer_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_freeze_dryer_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'commercial_freeze_dryer_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('freeze_dryer_models', 'commercial_products')
     UNION SELECT 'commercial_freeze_dryer_models', 'commercial_freeze_dryer_models';
+-- Rejects a `commercial_freeze_dryer_models` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER commercial_freeze_dryer_models_path AFTER INSERT ON commercial_freeze_dryer_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `commercial_freeze_dryer_models` row its table requires.
 CREATE FUNCTION require_commercial_freeze_dryer_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -124,11 +131,13 @@ END;
 $$;
 ALTER FUNCTION require_commercial_freeze_dryer_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_freeze_dryer_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_freeze_dryer_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_freeze_dryer_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON commercial_freeze_dryer_models TO aps_writer;
+-- Requires the `commercial_freeze_dryer_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_freeze_dryer_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_freeze_dryer_models')
     EXECUTE FUNCTION require_commercial_freeze_dryer_models_row();
+-- Keeps a model from losing its `commercial_freeze_dryer_models` row.
 CREATE CONSTRAINT TRIGGER commercial_freeze_dryer_models_kept AFTER DELETE ON commercial_freeze_dryer_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_freeze_dryer_models_row();
 
@@ -164,6 +173,7 @@ COMMENT ON COLUMN commercial_freeze_dryer_lots.parent_model_organization_namespa
 COMMENT ON COLUMN commercial_freeze_dryer_lots.parent_model_organization_id IS 'connetto organization owning the row named by `commercial_freeze_dryer_model_id`.';
 COMMENT ON COLUMN commercial_freeze_dryer_lots.archived IS 'Archive state inherited from this resource.';
 COMMENT ON COLUMN commercial_freeze_dryer_lots.commercial_freeze_dryer_model_archived IS 'Archive state of the row named by `commercial_freeze_dryer_model_id`.';
+-- Supports lookups by `commercial_freeze_dryer_model_id` and the foreign key check from `commercial_freeze_dryer_models`.
 CREATE INDEX ON commercial_freeze_dryer_lots (commercial_freeze_dryer_model_namespace_id, commercial_freeze_dryer_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_freeze_dryer_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -171,9 +181,11 @@ INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_
     UNION SELECT 'commercial_freeze_dryer_lots', 'commercial_freeze_dryer_lots';
 INSERT INTO table_name_admitted_parents (table_name_id, parent_table_name_id)
     VALUES ('commercial_freeze_dryer_lots', 'commercial_freeze_dryer_models');
+-- Rejects a `commercial_freeze_dryer_lots` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER commercial_freeze_dryer_lots_path AFTER INSERT ON commercial_freeze_dryer_lots
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `commercial_freeze_dryer_lots` row its table requires.
 CREATE FUNCTION require_commercial_freeze_dryer_lots_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -193,11 +205,13 @@ END;
 $$;
 ALTER FUNCTION require_commercial_freeze_dryer_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_freeze_dryer_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_freeze_dryer_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_freeze_dryer_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON commercial_freeze_dryer_lots TO aps_writer;
+-- Requires the `commercial_freeze_dryer_lots` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_freeze_dryer_lots_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_freeze_dryer_lots')
     EXECUTE FUNCTION require_commercial_freeze_dryer_lots_row();
+-- Keeps a model from losing its `commercial_freeze_dryer_lots` row.
 CREATE CONSTRAINT TRIGGER commercial_freeze_dryer_lots_kept AFTER DELETE ON commercial_freeze_dryer_lots
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_freeze_dryer_lots_row();
 
@@ -230,6 +244,7 @@ COMMENT ON COLUMN freeze_dryers.commercial_freeze_dryer_lot_organization_namespa
 COMMENT ON COLUMN freeze_dryers.commercial_freeze_dryer_lot_organization_id IS 'connetto organization owning the row named by `commercial_freeze_dryer_lot_id`.';
 COMMENT ON COLUMN freeze_dryers.archived IS 'Archive state inherited from this resource.';
 COMMENT ON COLUMN freeze_dryers.commercial_freeze_dryer_lot_archived IS 'Archive state of the row named by `commercial_freeze_dryer_lot_id`.';
+-- Supports lookups by `commercial_freeze_dryer_lot_id` and the foreign key check from `commercial_freeze_dryer_lots`.
 CREATE INDEX ON freeze_dryers (commercial_freeze_dryer_lot_namespace_id, commercial_freeze_dryer_lot_id);
 INSERT INTO table_names (id) VALUES ('freeze_dryers');
 UPDATE table_names SET instance_table_name_id = 'freeze_dryers'
@@ -237,9 +252,11 @@ UPDATE table_names SET instance_table_name_id = 'freeze_dryers'
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'freeze_dryers'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
     UNION SELECT 'freeze_dryers', 'freeze_dryers';
+-- Rejects a `freeze_dryers` row that is not on the path of its asset's `table_name_id`.
 CREATE TRIGGER freeze_dryers_path AFTER INSERT ON freeze_dryers
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
 
+-- Rejects at commit a asset without the `freeze_dryers` row its table requires.
 CREATE FUNCTION require_freeze_dryers_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -259,11 +276,13 @@ END;
 $$;
 ALTER FUNCTION require_freeze_dryers_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_freeze_dryers_row() FROM PUBLIC;
-REVOKE ALL ON freeze_dryers FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON freeze_dryers FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON freeze_dryers TO aps_writer;
+-- Requires the `freeze_dryers` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER freeze_dryers_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'freeze_dryers')
     EXECUTE FUNCTION require_freeze_dryers_row();
+-- Keeps a asset from losing its `freeze_dryers` row.
 CREATE CONSTRAINT TRIGGER freeze_dryers_kept AFTER DELETE ON freeze_dryers
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_freeze_dryers_row();
 
@@ -344,17 +363,24 @@ CREATE POLICY freeze_dryers_blocked_insert ON freeze_dryers AS RESTRICTIVE FOR I
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER freeze_dryer_models_audit AFTER INSERT OR DELETE ON freeze_dryer_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `freeze_dryer_models` row in connetto's `audit_events`.
 CREATE TRIGGER freeze_dryer_models_update_audit AFTER UPDATE ON freeze_dryer_models
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `commercial_freeze_dryer_models` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_freeze_dryer_models_audit AFTER INSERT OR DELETE ON commercial_freeze_dryer_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `commercial_freeze_dryer_models` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_freeze_dryer_models_update_audit AFTER UPDATE ON commercial_freeze_dryer_models
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `commercial_freeze_dryer_lots` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_freeze_dryer_lots_audit AFTER INSERT OR DELETE ON commercial_freeze_dryer_lots
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `commercial_freeze_dryer_lots` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_freeze_dryer_lots_update_audit AFTER UPDATE ON commercial_freeze_dryer_lots
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `freeze_dryers` row in connetto's `audit_events`.
 CREATE TRIGGER freeze_dryers_audit AFTER INSERT OR DELETE ON freeze_dryers
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `freeze_dryers` row in connetto's `audit_events`.
 CREATE TRIGGER freeze_dryers_update_audit AFTER UPDATE ON freeze_dryers
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();

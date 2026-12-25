@@ -101,15 +101,20 @@ COMMENT ON COLUMN ball_mill_procedure_templates.archived IS 'Archive state inher
 COMMENT ON COLUMN ball_mill_procedure_templates.bead_model_archived IS 'Archive state of the row named by `bead_model_id`.';
 COMMENT ON COLUMN ball_mill_procedure_templates.milled_with_model_archived IS 'Archive state of the row named by `milled_with_model_id`.';
 COMMENT ON COLUMN ball_mill_procedure_templates.milled_container_model_archived IS 'Archive state of the row named by `milled_container_model_id`.';
+-- Supports lookups by `bead_model_id` and the foreign key check from `bead_models`.
 CREATE INDEX ON ball_mill_procedure_templates (bead_model_namespace_id, bead_model_id);
+-- Supports lookups by `milled_container_model_id` and the foreign key check from `volumetric_container_models`.
 CREATE INDEX ON ball_mill_procedure_templates (milled_container_model_namespace_id, milled_container_model_id);
+-- Supports lookups by `milled_with_model_id` and the foreign key check from `ball_mill_machine_models`.
 CREATE INDEX ON ball_mill_procedure_templates (milled_with_model_namespace_id, milled_with_model_id);
 INSERT INTO table_names (id) VALUES ('ball_mill_procedure_templates');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'ball_mill_procedure_templates'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedure_templates'
     UNION SELECT 'ball_mill_procedure_templates', 'ball_mill_procedure_templates';
+-- Rejects a `ball_mill_procedure_templates` row off the path of its template's `table_name_id` or of a template that is not a draft.
 CREATE TRIGGER ball_mill_procedure_templates_guard AFTER INSERT ON ball_mill_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
+-- Rejects a changed `ball_mill_procedure_templates` row of a template that is not a draft.
 CREATE TRIGGER ball_mill_procedure_templates_guard_update AFTER UPDATE OF namespace_id, id, bead_slot_namespace_id, bead_slot_id, bead_model_namespace_id, bead_model_id, bead_slot_role_id, milled_with_slot_namespace_id, milled_with_slot_id, milled_with_model_namespace_id, milled_with_model_id, milled_with_slot_role_id, milled_container_slot_namespace_id, milled_container_slot_id, milled_container_model_namespace_id, milled_container_model_id, milled_container_slot_role_id, temperature_k, temperature_tolerance_percentage, duration_s, duration_tolerance_percentage, frequency_hz, frequency_hz_tolerance_percentage, bead_count ON ball_mill_procedure_templates
     FOR EACH ROW WHEN ((OLD.namespace_id, OLD.id) IS DISTINCT FROM (NEW.namespace_id, NEW.id)
         OR (OLD.bead_slot_namespace_id, OLD.bead_slot_id) IS DISTINCT FROM (NEW.bead_slot_namespace_id, NEW.bead_slot_id)
@@ -128,9 +133,11 @@ CREATE TRIGGER ball_mill_procedure_templates_guard_update AFTER UPDATE OF namesp
         OR OLD.frequency_hz IS DISTINCT FROM NEW.frequency_hz
         OR OLD.frequency_hz_tolerance_percentage IS DISTINCT FROM NEW.frequency_hz_tolerance_percentage
         OR OLD.bead_count IS DISTINCT FROM NEW.bead_count) EXECUTE FUNCTION guard_procedure_template_subtype();
+-- Rejects deleting the `ball_mill_procedure_templates` row of a template that is not a draft.
 CREATE TRIGGER ball_mill_procedure_templates_delete_guard BEFORE DELETE ON ball_mill_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_subtype();
 
+-- Rejects at commit a template without the `ball_mill_procedure_templates` row its table requires.
 CREATE FUNCTION require_ball_mill_procedure_templates_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -150,13 +157,15 @@ END;
 $$;
 ALTER FUNCTION require_ball_mill_procedure_templates_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_ball_mill_procedure_templates_row() FROM PUBLIC;
+-- Requires the `ball_mill_procedure_templates` row of a template inserted with that table name.
 CREATE CONSTRAINT TRIGGER ball_mill_procedure_templates_row AFTER INSERT ON procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'ball_mill_procedure_templates')
     EXECUTE FUNCTION require_ball_mill_procedure_templates_row();
+-- Keeps a template from losing its `ball_mill_procedure_templates` row.
 CREATE CONSTRAINT TRIGGER ball_mill_procedure_templates_kept AFTER DELETE ON ball_mill_procedure_templates
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_ball_mill_procedure_templates_row();
 
-REVOKE ALL ON ball_mill_procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON ball_mill_procedure_templates FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT, INSERT, UPDATE (temperature_k, temperature_tolerance_percentage, duration_s, duration_tolerance_percentage, frequency_hz, frequency_hz_tolerance_percentage, bead_count) ON ball_mill_procedure_templates TO authenticated, bot_installation, delegated;
 ALTER TABLE ball_mill_procedure_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ball_mill_procedure_templates FORCE ROW LEVEL SECURITY;
@@ -225,6 +234,7 @@ COMMENT ON COLUMN ball_mill_procedures.temperature_k IS 'Measured temperature k.
 COMMENT ON COLUMN ball_mill_procedures.frequency_hz IS 'Measured frequency hz.';
 COMMENT ON COLUMN ball_mill_procedures.archived IS 'Archive state inherited from this resource.';
 COMMENT ON COLUMN ball_mill_procedures.ball_mill_procedure_template_archived IS 'Archive state of the row named by `ball_mill_procedure_template_id`.';
+-- Supports lookups by `ball_mill_procedure_template_id` and the foreign key check from `ball_mill_procedure_templates`.
 CREATE INDEX ON ball_mill_procedures (ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id);
 INSERT INTO table_names (id) VALUES ('ball_mill_procedures');
 UPDATE table_names SET instance_table_name_id = 'ball_mill_procedures'
@@ -232,14 +242,17 @@ UPDATE table_names SET instance_table_name_id = 'ball_mill_procedures'
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'ball_mill_procedures'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id = 'procedures'
     UNION SELECT 'ball_mill_procedures', 'ball_mill_procedures';
+-- Rejects a `ball_mill_procedures` row off the path of its procedure's `table_name_id` or inserted closed.
 CREATE TRIGGER ball_mill_procedures_guard AFTER INSERT ON ball_mill_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
+-- Rejects a changed `ball_mill_procedures` row of a closed procedure.
 CREATE TRIGGER ball_mill_procedures_guard_update AFTER UPDATE OF namespace_id, id, ball_mill_procedure_template_namespace_id, ball_mill_procedure_template_id, status_id, temperature_k, frequency_hz ON ball_mill_procedures
     FOR EACH ROW WHEN ((OLD.namespace_id, OLD.id) IS DISTINCT FROM (NEW.namespace_id, NEW.id)
         OR (OLD.ball_mill_procedure_template_namespace_id, OLD.ball_mill_procedure_template_id) IS DISTINCT FROM (NEW.ball_mill_procedure_template_namespace_id, NEW.ball_mill_procedure_template_id)
         OR OLD.status_id IS DISTINCT FROM NEW.status_id
         OR OLD.temperature_k IS DISTINCT FROM NEW.temperature_k
         OR OLD.frequency_hz IS DISTINCT FROM NEW.frequency_hz) EXECUTE FUNCTION guard_procedure_subtype();
+-- Rejects deleting the `ball_mill_procedures` row of a closed procedure that still exists.
 CREATE TRIGGER ball_mill_procedures_delete_guard BEFORE DELETE ON ball_mill_procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_subtype();
 
@@ -252,13 +265,15 @@ BEGIN
     RETURN NULL;
 END;
 $$;
-REVOKE ALL ON ball_mill_procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON ball_mill_procedures FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT UPDATE (status_id) ON ball_mill_procedures TO aps_writer;
 ALTER FUNCTION copy_ball_mill_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION copy_ball_mill_procedures_status() FROM PUBLIC;
+-- Copies a changed procedure status into its `ball_mill_procedures` row.
 CREATE TRIGGER procedures_status_copy_ball_mill_procedures AFTER UPDATE OF status_id ON procedures
     FOR EACH ROW WHEN (OLD.status_id IS DISTINCT FROM NEW.status_id) EXECUTE FUNCTION copy_ball_mill_procedures_status();
 
+-- Rejects at commit a procedure without the `ball_mill_procedures` row its table requires.
 CREATE FUNCTION require_ball_mill_procedures_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -278,12 +293,15 @@ END;
 $$;
 ALTER FUNCTION require_ball_mill_procedures_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_ball_mill_procedures_row() FROM PUBLIC;
+-- Requires the `ball_mill_procedures` row of a procedure inserted with that table name.
 CREATE CONSTRAINT TRIGGER ball_mill_procedures_row AFTER INSERT ON procedures
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'ball_mill_procedures')
     EXECUTE FUNCTION require_ball_mill_procedures_row();
+-- Keeps a procedure from losing its `ball_mill_procedures` row.
 CREATE CONSTRAINT TRIGGER ball_mill_procedures_kept AFTER DELETE ON ball_mill_procedures
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_ball_mill_procedures_row();
 
+-- Copies its procedure's status into a new `ball_mill_procedures` row.
 CREATE FUNCTION initialize_ball_mill_procedures_status() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -302,6 +320,7 @@ END;
 $$;
 ALTER FUNCTION initialize_ball_mill_procedures_status() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION initialize_ball_mill_procedures_status() FROM PUBLIC;
+-- Gives a new `ball_mill_procedures` row the status of its procedure.
 CREATE TRIGGER ball_mill_procedures_status_initialize BEFORE INSERT ON ball_mill_procedures
     FOR EACH ROW EXECUTE FUNCTION initialize_ball_mill_procedures_status();
 
@@ -328,10 +347,13 @@ CREATE POLICY ball_mill_procedures_blocked_update ON ball_mill_procedures AS RES
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER ball_mill_procedure_templates_audit AFTER INSERT OR DELETE ON ball_mill_procedure_templates
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `ball_mill_procedure_templates` row in connetto's `audit_events`.
 CREATE TRIGGER ball_mill_procedure_templates_update_audit AFTER UPDATE ON ball_mill_procedure_templates
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `ball_mill_procedures` row in connetto's `audit_events`.
 CREATE TRIGGER ball_mill_procedures_audit AFTER INSERT OR DELETE ON ball_mill_procedures
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `ball_mill_procedures` row in connetto's `audit_events`.
 CREATE TRIGGER ball_mill_procedures_update_audit AFTER UPDATE ON ball_mill_procedures
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 CREATE POLICY ball_mill_procedures_update ON ball_mill_procedures FOR UPDATE TO authenticated, bot_installation, delegated

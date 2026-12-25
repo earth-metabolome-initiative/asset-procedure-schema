@@ -5,6 +5,7 @@
 use std::convert::Infallible;
 
 use diesel_builders::{BuilderError, EitherValidationError, IncompleteBuilderError};
+use rosetta_utc::TimestampUTC;
 use rosetta_uuid::Uuid;
 use sqlitegis::diesel::GeographyValue;
 use validation_errors::ValidationError;
@@ -22,6 +23,10 @@ pub enum ColumnValue {
     GeographyPoint(GeographyValue),
     /// A `UUID` value.
     Uuid(Uuid),
+    /// A `TIMESTAMPTZ` value.
+    Timestamptz(TimestampUTC),
+    /// A `BYTEA` value.
+    Bytea(Vec<u8>),
 }
 
 impl ColumnValue {
@@ -33,6 +38,8 @@ impl ColumnValue {
             Self::SmallInt(_) => SqlType::SmallInt,
             Self::GeographyPoint(_) => SqlType::GeographyPoint,
             Self::Uuid(_) => SqlType::Uuid,
+            Self::Timestamptz(_) => SqlType::Timestamptz,
+            Self::Bytea(_) => SqlType::Bytea,
         }
     }
 }
@@ -79,6 +86,8 @@ column_value_types!(
     SmallInt(i16),
     GeographyPoint(GeographyValue),
     Uuid(Uuid),
+    Timestamptz(TimestampUTC),
+    Bytea(Vec<u8>),
 );
 
 /// `value` as the Rust type `T` of `table.column`.

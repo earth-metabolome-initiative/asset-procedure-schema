@@ -25,9 +25,13 @@ jobs:
           submodules: true
       - name: Install Rust and libpq
         run: |
-          rustup toolchain install nightly --profile minimal --component clippy,rustfmt && rustup default nightly
+          rustup toolchain install nightly --profile minimal --component clippy,rustfmt,llvm-tools-preview && rustup default nightly
           sudo apt-get update
           sudo apt-get install -y libpq-dev
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+        with:
+          tool: cargo-llvm-cov
       - name: Test image
         uses: ./.github/actions/test-image
       - name: Install taplo
@@ -46,7 +50,15 @@ jobs:
             target
           key: ${{ runner.os }}-builder-${{ hashFiles('Cargo.lock') }}
       - name: SQLippy reports nothing on the schema read from PostgreSQL 18 and the generated crates match it
-        run: cargo run --locked --release
+        # Only the builder is instrumented, not the cargo commands it runs.
+        run: |
+          (
+            source <(cargo llvm-cov show-env --sh)
+            cargo llvm-cov clean --workspace
+            cargo build --locked --release
+          )
+          profile=$(source <(cargo llvm-cov show-env --sh) && echo "$LLVM_PROFILE_FILE")
+          LLVM_PROFILE_FILE=$profile ../target/release/builder
       - name: The generated files are committed
         working-directory: .
         run: |
@@ -56,3 +68,13 @@ jobs:
             git diff -- . ':!builder/TIME_REQUIREMENTS.md'
             exit 1
           fi
+      - name: Generate coverage
+        run: |
+          source <(cargo llvm-cov show-env --sh)
+          cargo llvm-cov report --release --lcov --output-path ../target/builder.lcov
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: target/builder.lcov
+          fail_ci_if_error: false

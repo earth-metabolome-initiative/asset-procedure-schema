@@ -29,9 +29,11 @@ INSERT INTO table_names (id) VALUES ('packaging_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'packaging_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
     UNION SELECT 'packaging_models', 'packaging_models';
+-- Rejects a `packaging_models` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER packaging_models_path AFTER INSERT ON packaging_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `packaging_models` row its table requires.
 CREATE FUNCTION require_packaging_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -51,11 +53,13 @@ END;
 $$;
 ALTER FUNCTION require_packaging_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_packaging_models_row() FROM PUBLIC;
-REVOKE ALL ON packaging_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON packaging_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON packaging_models TO aps_writer;
+-- Requires the `packaging_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER packaging_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'packaging_models')
     EXECUTE FUNCTION require_packaging_models_row();
+-- Keeps a model from losing its `packaging_models` row.
 CREATE CONSTRAINT TRIGGER packaging_models_kept AFTER DELETE ON packaging_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_packaging_models_row();
 
@@ -79,5 +83,6 @@ CREATE POLICY packaging_models_blocked_insert ON packaging_models AS RESTRICTIVE
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER packaging_models_audit AFTER INSERT OR DELETE ON packaging_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `packaging_models` row in connetto's `audit_events`.
 CREATE TRIGGER packaging_models_update_audit AFTER UPDATE ON packaging_models
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();

@@ -36,6 +36,8 @@ pub enum TableKind {
     AssetMoveKinds,
     #[serde(rename = "asset_moves")]
     AssetMoves,
+    #[serde(rename = "asset_property_values")]
+    AssetPropertyValues,
     #[serde(rename = "asset_uses")]
     AssetUses,
     #[serde(rename = "assets")]
@@ -56,6 +58,8 @@ pub enum TableKind {
     CameraModels,
     #[serde(rename = "cameras")]
     Cameras,
+    #[serde(rename = "catalog_function_parameters")]
+    CatalogFunctionParameters,
     #[serde(rename = "centrifuge_models")]
     CentrifugeModels,
     #[serde(rename = "centrifuge_procedure_templates")]
@@ -134,6 +138,8 @@ pub enum TableKind {
     ContainerSealingProcedures,
     #[serde(rename = "containers")]
     Containers,
+    #[serde(rename = "coolant_models")]
+    CoolantModels,
     #[serde(rename = "digital_asset_models")]
     DigitalAssetModels,
     #[serde(rename = "digital_assets")]
@@ -142,6 +148,8 @@ pub enum TableKind {
     DisposalProcedureTemplates,
     #[serde(rename = "disposal_procedures")]
     DisposalProcedures,
+    #[serde(rename = "drawings")]
+    Drawings,
     #[serde(rename = "fractioning_procedure_templates")]
     FractioningProcedureTemplates,
     #[serde(rename = "fractioning_procedures")]
@@ -182,6 +190,10 @@ pub enum TableKind {
     MassSpectrometerModels,
     #[serde(rename = "mass_spectrometers")]
     MassSpectrometers,
+    #[serde(rename = "model_property_declarations")]
+    ModelPropertyDeclarations,
+    #[serde(rename = "model_property_values")]
+    ModelPropertyValues,
     #[serde(rename = "move_exits")]
     MoveExits,
     #[serde(rename = "packaging_models")]
@@ -226,20 +238,32 @@ pub enum TableKind {
     ProcedureAssets,
     #[serde(rename = "procedure_parameter_values")]
     ProcedureParameterValues,
+    #[serde(rename = "procedure_template_argument_values")]
+    ProcedureTemplateArgumentValues,
+    #[serde(rename = "procedure_template_constraint_argument_values")]
+    ProcedureTemplateConstraintArgumentValues,
+    #[serde(rename = "procedure_template_origin_condition_values")]
+    ProcedureTemplateOriginConditionValues,
     #[serde(rename = "procedure_template_parameters")]
     ProcedureTemplateParameters,
     #[serde(rename = "procedure_template_slot_bindings")]
     ProcedureTemplateSlotBindings,
     #[serde(rename = "procedure_template_slots")]
     ProcedureTemplateSlots,
+    #[serde(rename = "procedure_template_step_alternatives")]
+    ProcedureTemplateStepAlternatives,
     #[serde(rename = "procedure_template_step_edges")]
     ProcedureTemplateStepEdges,
     #[serde(rename = "procedure_template_step_parameters")]
     ProcedureTemplateStepParameters,
     #[serde(rename = "procedure_template_steps")]
     ProcedureTemplateSteps,
+    #[serde(rename = "procedure_template_variables")]
+    ProcedureTemplateVariables,
     #[serde(rename = "procedure_templates")]
     ProcedureTemplates,
+    #[serde(rename = "procedure_values")]
+    ProcedureValues,
     #[serde(rename = "procedures")]
     Procedures,
     #[serde(rename = "retrieval_procedure_templates")]
@@ -262,6 +286,10 @@ pub enum TableKind {
     SupernatantProcedureTemplates,
     #[serde(rename = "supernatant_procedures")]
     SupernatantProcedures,
+    #[serde(rename = "value_declarations")]
+    ValueDeclarations,
+    #[serde(rename = "values")]
+    Values,
     #[serde(rename = "volume_measuring_device_models")]
     VolumeMeasuringDeviceModels,
     #[serde(rename = "volume_measuring_devices")]
@@ -296,6 +324,7 @@ impl ::diesel::serialize::ToSql<self::sql_types::TableKind, ::diesel::pg::Pg> fo
             Self::AssetModels => b"asset_models",
             Self::AssetMoveKinds => b"asset_move_kinds",
             Self::AssetMoves => b"asset_moves",
+            Self::AssetPropertyValues => b"asset_property_values",
             Self::AssetUses => b"asset_uses",
             Self::Assets => b"assets",
             Self::BallMillMachineModels => b"ball_mill_machine_models",
@@ -306,6 +335,7 @@ impl ::diesel::serialize::ToSql<self::sql_types::TableKind, ::diesel::pg::Pg> fo
             Self::Brands => b"brands",
             Self::CameraModels => b"camera_models",
             Self::Cameras => b"cameras",
+            Self::CatalogFunctionParameters => b"catalog_function_parameters",
             Self::CentrifugeModels => b"centrifuge_models",
             Self::CentrifugeProcedureTemplates => b"centrifuge_procedure_templates",
             Self::CentrifugeProcedures => b"centrifuge_procedures",
@@ -353,10 +383,12 @@ impl ::diesel::serialize::ToSql<self::sql_types::TableKind, ::diesel::pg::Pg> fo
             Self::ContainerSealingProcedureTemplates => b"container_sealing_procedure_templates",
             Self::ContainerSealingProcedures => b"container_sealing_procedures",
             Self::Containers => b"containers",
+            Self::CoolantModels => b"coolant_models",
             Self::DigitalAssetModels => b"digital_asset_models",
             Self::DigitalAssets => b"digital_assets",
             Self::DisposalProcedureTemplates => b"disposal_procedure_templates",
             Self::DisposalProcedures => b"disposal_procedures",
+            Self::Drawings => b"drawings",
             Self::FractioningProcedureTemplates => b"fractioning_procedure_templates",
             Self::FractioningProcedures => b"fractioning_procedures",
             Self::FreezeDryerModels => b"freeze_dryer_models",
@@ -377,6 +409,8 @@ impl ::diesel::serialize::ToSql<self::sql_types::TableKind, ::diesel::pg::Pg> fo
             Self::Markers => b"markers",
             Self::MassSpectrometerModels => b"mass_spectrometer_models",
             Self::MassSpectrometers => b"mass_spectrometers",
+            Self::ModelPropertyDeclarations => b"model_property_declarations",
+            Self::ModelPropertyValues => b"model_property_values",
             Self::MoveExits => b"move_exits",
             Self::PackagingModels => b"packaging_models",
             Self::PackagingProcedureTemplates => b"packaging_procedure_templates",
@@ -399,13 +433,23 @@ impl ::diesel::serialize::ToSql<self::sql_types::TableKind, ::diesel::pg::Pg> fo
             Self::PouringProcedures => b"pouring_procedures",
             Self::ProcedureAssets => b"procedure_assets",
             Self::ProcedureParameterValues => b"procedure_parameter_values",
+            Self::ProcedureTemplateArgumentValues => b"procedure_template_argument_values",
+            Self::ProcedureTemplateConstraintArgumentValues => {
+                b"procedure_template_constraint_argument_values"
+            }
+            Self::ProcedureTemplateOriginConditionValues => {
+                b"procedure_template_origin_condition_values"
+            }
             Self::ProcedureTemplateParameters => b"procedure_template_parameters",
             Self::ProcedureTemplateSlotBindings => b"procedure_template_slot_bindings",
             Self::ProcedureTemplateSlots => b"procedure_template_slots",
+            Self::ProcedureTemplateStepAlternatives => b"procedure_template_step_alternatives",
             Self::ProcedureTemplateStepEdges => b"procedure_template_step_edges",
             Self::ProcedureTemplateStepParameters => b"procedure_template_step_parameters",
             Self::ProcedureTemplateSteps => b"procedure_template_steps",
+            Self::ProcedureTemplateVariables => b"procedure_template_variables",
             Self::ProcedureTemplates => b"procedure_templates",
+            Self::ProcedureValues => b"procedure_values",
             Self::Procedures => b"procedures",
             Self::RetrievalProcedureTemplates => b"retrieval_procedure_templates",
             Self::RetrievalProcedures => b"retrieval_procedures",
@@ -417,6 +461,8 @@ impl ::diesel::serialize::ToSql<self::sql_types::TableKind, ::diesel::pg::Pg> fo
             Self::StorageProcedures => b"storage_procedures",
             Self::SupernatantProcedureTemplates => b"supernatant_procedure_templates",
             Self::SupernatantProcedures => b"supernatant_procedures",
+            Self::ValueDeclarations => b"value_declarations",
+            Self::Values => b"values",
             Self::VolumeMeasuringDeviceModels => b"volume_measuring_device_models",
             Self::VolumeMeasuringDevices => b"volume_measuring_devices",
             Self::VolumetricContainerModels => b"volumetric_container_models",
@@ -442,6 +488,7 @@ impl ::diesel::deserialize::FromSql<self::sql_types::TableKind, ::diesel::pg::Pg
             b"asset_models" => Ok(Self::AssetModels),
             b"asset_move_kinds" => Ok(Self::AssetMoveKinds),
             b"asset_moves" => Ok(Self::AssetMoves),
+            b"asset_property_values" => Ok(Self::AssetPropertyValues),
             b"asset_uses" => Ok(Self::AssetUses),
             b"assets" => Ok(Self::Assets),
             b"ball_mill_machine_models" => Ok(Self::BallMillMachineModels),
@@ -452,6 +499,7 @@ impl ::diesel::deserialize::FromSql<self::sql_types::TableKind, ::diesel::pg::Pg
             b"brands" => Ok(Self::Brands),
             b"camera_models" => Ok(Self::CameraModels),
             b"cameras" => Ok(Self::Cameras),
+            b"catalog_function_parameters" => Ok(Self::CatalogFunctionParameters),
             b"centrifuge_models" => Ok(Self::CentrifugeModels),
             b"centrifuge_procedure_templates" => Ok(Self::CentrifugeProcedureTemplates),
             b"centrifuge_procedures" => Ok(Self::CentrifugeProcedures),
@@ -505,10 +553,12 @@ impl ::diesel::deserialize::FromSql<self::sql_types::TableKind, ::diesel::pg::Pg
             }
             b"container_sealing_procedures" => Ok(Self::ContainerSealingProcedures),
             b"containers" => Ok(Self::Containers),
+            b"coolant_models" => Ok(Self::CoolantModels),
             b"digital_asset_models" => Ok(Self::DigitalAssetModels),
             b"digital_assets" => Ok(Self::DigitalAssets),
             b"disposal_procedure_templates" => Ok(Self::DisposalProcedureTemplates),
             b"disposal_procedures" => Ok(Self::DisposalProcedures),
+            b"drawings" => Ok(Self::Drawings),
             b"fractioning_procedure_templates" => Ok(Self::FractioningProcedureTemplates),
             b"fractioning_procedures" => Ok(Self::FractioningProcedures),
             b"freeze_dryer_models" => Ok(Self::FreezeDryerModels),
@@ -529,6 +579,8 @@ impl ::diesel::deserialize::FromSql<self::sql_types::TableKind, ::diesel::pg::Pg
             b"markers" => Ok(Self::Markers),
             b"mass_spectrometer_models" => Ok(Self::MassSpectrometerModels),
             b"mass_spectrometers" => Ok(Self::MassSpectrometers),
+            b"model_property_declarations" => Ok(Self::ModelPropertyDeclarations),
+            b"model_property_values" => Ok(Self::ModelPropertyValues),
             b"move_exits" => Ok(Self::MoveExits),
             b"packaging_models" => Ok(Self::PackagingModels),
             b"packaging_procedure_templates" => Ok(Self::PackagingProcedureTemplates),
@@ -551,13 +603,23 @@ impl ::diesel::deserialize::FromSql<self::sql_types::TableKind, ::diesel::pg::Pg
             b"pouring_procedures" => Ok(Self::PouringProcedures),
             b"procedure_assets" => Ok(Self::ProcedureAssets),
             b"procedure_parameter_values" => Ok(Self::ProcedureParameterValues),
+            b"procedure_template_argument_values" => Ok(Self::ProcedureTemplateArgumentValues),
+            b"procedure_template_constraint_argument_values" => {
+                Ok(Self::ProcedureTemplateConstraintArgumentValues)
+            }
+            b"procedure_template_origin_condition_values" => {
+                Ok(Self::ProcedureTemplateOriginConditionValues)
+            }
             b"procedure_template_parameters" => Ok(Self::ProcedureTemplateParameters),
             b"procedure_template_slot_bindings" => Ok(Self::ProcedureTemplateSlotBindings),
             b"procedure_template_slots" => Ok(Self::ProcedureTemplateSlots),
+            b"procedure_template_step_alternatives" => Ok(Self::ProcedureTemplateStepAlternatives),
             b"procedure_template_step_edges" => Ok(Self::ProcedureTemplateStepEdges),
             b"procedure_template_step_parameters" => Ok(Self::ProcedureTemplateStepParameters),
             b"procedure_template_steps" => Ok(Self::ProcedureTemplateSteps),
+            b"procedure_template_variables" => Ok(Self::ProcedureTemplateVariables),
             b"procedure_templates" => Ok(Self::ProcedureTemplates),
+            b"procedure_values" => Ok(Self::ProcedureValues),
             b"procedures" => Ok(Self::Procedures),
             b"retrieval_procedure_templates" => Ok(Self::RetrievalProcedureTemplates),
             b"retrieval_procedures" => Ok(Self::RetrievalProcedures),
@@ -569,6 +631,8 @@ impl ::diesel::deserialize::FromSql<self::sql_types::TableKind, ::diesel::pg::Pg
             b"storage_procedures" => Ok(Self::StorageProcedures),
             b"supernatant_procedure_templates" => Ok(Self::SupernatantProcedureTemplates),
             b"supernatant_procedures" => Ok(Self::SupernatantProcedures),
+            b"value_declarations" => Ok(Self::ValueDeclarations),
+            b"values" => Ok(Self::Values),
             b"volume_measuring_device_models" => Ok(Self::VolumeMeasuringDeviceModels),
             b"volume_measuring_devices" => Ok(Self::VolumeMeasuringDevices),
             b"volumetric_container_models" => Ok(Self::VolumetricContainerModels),
@@ -606,6 +670,7 @@ impl ::diesel::serialize::ToSql<self::sql_types::TableKind, ::diesel::sqlite::Sq
             Self::AssetModels => "asset_models",
             Self::AssetMoveKinds => "asset_move_kinds",
             Self::AssetMoves => "asset_moves",
+            Self::AssetPropertyValues => "asset_property_values",
             Self::AssetUses => "asset_uses",
             Self::Assets => "assets",
             Self::BallMillMachineModels => "ball_mill_machine_models",
@@ -616,6 +681,7 @@ impl ::diesel::serialize::ToSql<self::sql_types::TableKind, ::diesel::sqlite::Sq
             Self::Brands => "brands",
             Self::CameraModels => "camera_models",
             Self::Cameras => "cameras",
+            Self::CatalogFunctionParameters => "catalog_function_parameters",
             Self::CentrifugeModels => "centrifuge_models",
             Self::CentrifugeProcedureTemplates => "centrifuge_procedure_templates",
             Self::CentrifugeProcedures => "centrifuge_procedures",
@@ -661,10 +727,12 @@ impl ::diesel::serialize::ToSql<self::sql_types::TableKind, ::diesel::sqlite::Sq
             Self::ContainerSealingProcedureTemplates => "container_sealing_procedure_templates",
             Self::ContainerSealingProcedures => "container_sealing_procedures",
             Self::Containers => "containers",
+            Self::CoolantModels => "coolant_models",
             Self::DigitalAssetModels => "digital_asset_models",
             Self::DigitalAssets => "digital_assets",
             Self::DisposalProcedureTemplates => "disposal_procedure_templates",
             Self::DisposalProcedures => "disposal_procedures",
+            Self::Drawings => "drawings",
             Self::FractioningProcedureTemplates => "fractioning_procedure_templates",
             Self::FractioningProcedures => "fractioning_procedures",
             Self::FreezeDryerModels => "freeze_dryer_models",
@@ -685,6 +753,8 @@ impl ::diesel::serialize::ToSql<self::sql_types::TableKind, ::diesel::sqlite::Sq
             Self::Markers => "markers",
             Self::MassSpectrometerModels => "mass_spectrometer_models",
             Self::MassSpectrometers => "mass_spectrometers",
+            Self::ModelPropertyDeclarations => "model_property_declarations",
+            Self::ModelPropertyValues => "model_property_values",
             Self::MoveExits => "move_exits",
             Self::PackagingModels => "packaging_models",
             Self::PackagingProcedureTemplates => "packaging_procedure_templates",
@@ -707,13 +777,23 @@ impl ::diesel::serialize::ToSql<self::sql_types::TableKind, ::diesel::sqlite::Sq
             Self::PouringProcedures => "pouring_procedures",
             Self::ProcedureAssets => "procedure_assets",
             Self::ProcedureParameterValues => "procedure_parameter_values",
+            Self::ProcedureTemplateArgumentValues => "procedure_template_argument_values",
+            Self::ProcedureTemplateConstraintArgumentValues => {
+                "procedure_template_constraint_argument_values"
+            }
+            Self::ProcedureTemplateOriginConditionValues => {
+                "procedure_template_origin_condition_values"
+            }
             Self::ProcedureTemplateParameters => "procedure_template_parameters",
             Self::ProcedureTemplateSlotBindings => "procedure_template_slot_bindings",
             Self::ProcedureTemplateSlots => "procedure_template_slots",
+            Self::ProcedureTemplateStepAlternatives => "procedure_template_step_alternatives",
             Self::ProcedureTemplateStepEdges => "procedure_template_step_edges",
             Self::ProcedureTemplateStepParameters => "procedure_template_step_parameters",
             Self::ProcedureTemplateSteps => "procedure_template_steps",
+            Self::ProcedureTemplateVariables => "procedure_template_variables",
             Self::ProcedureTemplates => "procedure_templates",
+            Self::ProcedureValues => "procedure_values",
             Self::Procedures => "procedures",
             Self::RetrievalProcedureTemplates => "retrieval_procedure_templates",
             Self::RetrievalProcedures => "retrieval_procedures",
@@ -725,6 +805,8 @@ impl ::diesel::serialize::ToSql<self::sql_types::TableKind, ::diesel::sqlite::Sq
             Self::StorageProcedures => "storage_procedures",
             Self::SupernatantProcedureTemplates => "supernatant_procedure_templates",
             Self::SupernatantProcedures => "supernatant_procedures",
+            Self::ValueDeclarations => "value_declarations",
+            Self::Values => "values",
             Self::VolumeMeasuringDeviceModels => "volume_measuring_device_models",
             Self::VolumeMeasuringDevices => "volume_measuring_devices",
             Self::VolumetricContainerModels => "volumetric_container_models",
@@ -754,6 +836,7 @@ impl ::diesel::deserialize::FromSql<self::sql_types::TableKind, ::diesel::sqlite
             "asset_models" => Ok(Self::AssetModels),
             "asset_move_kinds" => Ok(Self::AssetMoveKinds),
             "asset_moves" => Ok(Self::AssetMoves),
+            "asset_property_values" => Ok(Self::AssetPropertyValues),
             "asset_uses" => Ok(Self::AssetUses),
             "assets" => Ok(Self::Assets),
             "ball_mill_machine_models" => Ok(Self::BallMillMachineModels),
@@ -764,6 +847,7 @@ impl ::diesel::deserialize::FromSql<self::sql_types::TableKind, ::diesel::sqlite
             "brands" => Ok(Self::Brands),
             "camera_models" => Ok(Self::CameraModels),
             "cameras" => Ok(Self::Cameras),
+            "catalog_function_parameters" => Ok(Self::CatalogFunctionParameters),
             "centrifuge_models" => Ok(Self::CentrifugeModels),
             "centrifuge_procedure_templates" => Ok(Self::CentrifugeProcedureTemplates),
             "centrifuge_procedures" => Ok(Self::CentrifugeProcedures),
@@ -813,10 +897,12 @@ impl ::diesel::deserialize::FromSql<self::sql_types::TableKind, ::diesel::sqlite
             "container_sealing_procedure_templates" => Ok(Self::ContainerSealingProcedureTemplates),
             "container_sealing_procedures" => Ok(Self::ContainerSealingProcedures),
             "containers" => Ok(Self::Containers),
+            "coolant_models" => Ok(Self::CoolantModels),
             "digital_asset_models" => Ok(Self::DigitalAssetModels),
             "digital_assets" => Ok(Self::DigitalAssets),
             "disposal_procedure_templates" => Ok(Self::DisposalProcedureTemplates),
             "disposal_procedures" => Ok(Self::DisposalProcedures),
+            "drawings" => Ok(Self::Drawings),
             "fractioning_procedure_templates" => Ok(Self::FractioningProcedureTemplates),
             "fractioning_procedures" => Ok(Self::FractioningProcedures),
             "freeze_dryer_models" => Ok(Self::FreezeDryerModels),
@@ -837,6 +923,8 @@ impl ::diesel::deserialize::FromSql<self::sql_types::TableKind, ::diesel::sqlite
             "markers" => Ok(Self::Markers),
             "mass_spectrometer_models" => Ok(Self::MassSpectrometerModels),
             "mass_spectrometers" => Ok(Self::MassSpectrometers),
+            "model_property_declarations" => Ok(Self::ModelPropertyDeclarations),
+            "model_property_values" => Ok(Self::ModelPropertyValues),
             "move_exits" => Ok(Self::MoveExits),
             "packaging_models" => Ok(Self::PackagingModels),
             "packaging_procedure_templates" => Ok(Self::PackagingProcedureTemplates),
@@ -859,13 +947,23 @@ impl ::diesel::deserialize::FromSql<self::sql_types::TableKind, ::diesel::sqlite
             "pouring_procedures" => Ok(Self::PouringProcedures),
             "procedure_assets" => Ok(Self::ProcedureAssets),
             "procedure_parameter_values" => Ok(Self::ProcedureParameterValues),
+            "procedure_template_argument_values" => Ok(Self::ProcedureTemplateArgumentValues),
+            "procedure_template_constraint_argument_values" => {
+                Ok(Self::ProcedureTemplateConstraintArgumentValues)
+            }
+            "procedure_template_origin_condition_values" => {
+                Ok(Self::ProcedureTemplateOriginConditionValues)
+            }
             "procedure_template_parameters" => Ok(Self::ProcedureTemplateParameters),
             "procedure_template_slot_bindings" => Ok(Self::ProcedureTemplateSlotBindings),
             "procedure_template_slots" => Ok(Self::ProcedureTemplateSlots),
+            "procedure_template_step_alternatives" => Ok(Self::ProcedureTemplateStepAlternatives),
             "procedure_template_step_edges" => Ok(Self::ProcedureTemplateStepEdges),
             "procedure_template_step_parameters" => Ok(Self::ProcedureTemplateStepParameters),
             "procedure_template_steps" => Ok(Self::ProcedureTemplateSteps),
+            "procedure_template_variables" => Ok(Self::ProcedureTemplateVariables),
             "procedure_templates" => Ok(Self::ProcedureTemplates),
+            "procedure_values" => Ok(Self::ProcedureValues),
             "procedures" => Ok(Self::Procedures),
             "retrieval_procedure_templates" => Ok(Self::RetrievalProcedureTemplates),
             "retrieval_procedures" => Ok(Self::RetrievalProcedures),
@@ -877,6 +975,8 @@ impl ::diesel::deserialize::FromSql<self::sql_types::TableKind, ::diesel::sqlite
             "storage_procedures" => Ok(Self::StorageProcedures),
             "supernatant_procedure_templates" => Ok(Self::SupernatantProcedureTemplates),
             "supernatant_procedures" => Ok(Self::SupernatantProcedures),
+            "value_declarations" => Ok(Self::ValueDeclarations),
+            "values" => Ok(Self::Values),
             "volume_measuring_device_models" => Ok(Self::VolumeMeasuringDeviceModels),
             "volume_measuring_devices" => Ok(Self::VolumeMeasuringDevices),
             "volumetric_container_models" => Ok(Self::VolumetricContainerModels),

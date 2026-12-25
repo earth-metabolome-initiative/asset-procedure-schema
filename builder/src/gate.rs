@@ -120,7 +120,39 @@ impl Schema {
         for rule in MISSING_DOC_RULES {
             constrainer.set_rule_level(rule, Level::Allow);
         }
-        // The three update keys follow their parent's update permission.
+        // F6 states an absent bound of a number by its own infinity.
+        for column in ["minimum_float", "maximum_float"] {
+            constrainer.allow_column(
+                "non_finite_number_allowed",
+                TargetName::new("value_declarations", false),
+                column,
+            );
+        }
+        // Decision W1 rules out one table per value kind.
+        constrainer
+            .allow_table("nullable_attribute_group", TargetName::new("value_declarations", false));
+        // The archive state of these rows is a copy of their owner's.
+        for table in [
+            "value_declarations",
+            "declaration_choices",
+            "model_property_declarations",
+            "procedure_template_variables",
+        ] {
+            constrainer.allow_column(
+                "boolean_state_without_time",
+                TargetName::new(table, false),
+                "archived",
+            );
+        }
+        // `value_declarations_model_columns` and
+        // `value_declarations_owner_presence` make every row naming a typing
+        // declaration name an owner.
+        constrainer.allow_foreign_key(
+            "nullable_composite_foreign_key",
+            TargetName::new("value_declarations", false),
+            "value_declarations_typing_declaration_fkey",
+        );
+        // A row under these keys follows its parent.
         for &(table, foreign_key, event) in ALLOWED_CASCADES {
             constrainer.allow_referential_action(
                 "cascade_into_row_level_security_table",
@@ -133,6 +165,18 @@ impl Schema {
         // the visibility helper the scope policies share, so the read scope
         // that filters the walk stays on the trigger path.
         constrainer.allow_table("authorization_in_trigger", TargetName::new("asset_moves", false));
+        // A client names the asset of a binding, and `fill_procedure_asset()`
+        // names it on the relatives of that binding that still name none.
+        constrainer.allow_table(
+            "definer_maintained_column_client_writable",
+            TargetName::new("procedure_assets", false),
+        );
+        // A client starts, completes or aborts its run, and `guard_procedure()`
+        // aborts the open children of an aborted run at the run's end time.
+        constrainer.allow_table(
+            "definer_maintained_column_client_writable",
+            TargetName::new("procedures", false),
+        );
         sql_procedure_rules::register_procedure_constraints(&mut constrainer);
         constrainer.diagnostics(&self.database)
     }
@@ -178,8 +222,24 @@ const SHARED: &[(&str, &str)] = &[
     ("procedure_template_slots", "A binding or a run may fill a slot of a shared template"),
     ("procedure_template_steps", "A run may execute a step of a shared template"),
     (
+        "procedure_template_step_alternatives",
+        "A run may execute an alternative of a step of a shared template",
+    ),
+    (
+        "procedure_template_origin_requirements",
+        "A run checks the origin requirements of a shared template",
+    ),
+    (
         "procedure_template_parameters",
         "A value or a step parameter may name a parameter of a shared template",
+    ),
+    (
+        "procedure_template_step_parameters",
+        "A run reads the value a step of a shared template fixes for a parameter",
+    ),
+    (
+        "value_declarations",
+        "A variable, a value or a property may name a declaration of a shared model or template",
     ),
 ];
 
@@ -198,5 +258,10 @@ const ALLOWED_CASCADES: &[(&str, &str, ReferentialEvent)] = &[
         "procedure_template_step_edges",
         "procedure_template_step_edges_successor_step_namespace_id__fkey",
         ReferentialEvent::Update,
+    ),
+    (
+        "value_declarations",
+        "value_declarations_organization_namespace_id_organization__fkey",
+        ReferentialEvent::Delete,
     ),
 ];

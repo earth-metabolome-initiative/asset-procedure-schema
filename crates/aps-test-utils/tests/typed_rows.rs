@@ -3,11 +3,11 @@
 
 use aps::{
     AssetColumns, ProcedureColumns, TypedRows,
-    aps_assets::AssetKey,
     aps_procedure_templates::{
-        ProcedureKey, ProcedureTemplateKey, ProcedureTemplateSlotKey, ProcedureTemplateStepKey,
+        ProcedureTemplateKey, ProcedureTemplateSlotKey, ProcedureTemplateStepKey,
     },
-    aps_resources::AssetModelKey,
+    aps_resources::{AssetKey, AssetModelKey},
+    aps_users::ProcedureKey,
     asset_models, containers, procedures, resources, storage_procedures,
 };
 use aps_test_utils::{Replica, Tenant};
@@ -84,8 +84,8 @@ fn template(
             VALUES ({id}, 'ownable', {organization}, {project}, 'project', {user});
         INSERT INTO procedure_templates
             (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id,
-            table_name_id, name)
-            VALUES ({id}, {organization}, {project}, '{table}', '{name}');
+            table_name_id, name, first_version_namespace_id, first_version_id)
+            VALUES ({id}, {organization}, {project}, '{table}', '{name}', {id});
         INSERT INTO procedure_template_slots
             (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id,
             procedure_template_id, name, asset_model_namespace_id, asset_model_id, asset_model_organization_namespace_id,
@@ -171,9 +171,13 @@ fn storage() -> (Replica, Tenant, Storage) {
             let mut statements = format!(
                 "INSERT INTO procedure_template_steps
                     (namespace_id, id, organization_namespace_id, organization_id, parent_template_namespace_id,
-                    parent_template_id, child_template_namespace_id, child_template_id,
-                    child_template_organization_namespace_id, child_template_organization_id, name, position)
-                    VALUES ({step}, {organization}, {root}, {child}, {organization}, 'store', 0);"
+                    parent_template_id, name, position)
+                    VALUES ({step}, {organization}, {root}, 'store', 0);
+                INSERT INTO procedure_template_step_alternatives
+                    (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id,
+                    child_template_namespace_id, child_template_id, child_template_organization_namespace_id,
+                    child_template_organization_id, organization_namespace_id, organization_id, position)
+                    VALUES ({step}, {root}, {child}, {organization}, {organization}, 0);"
             );
             for (child_slot, parent_slot, model) in
                 [(fridge_slot, root_fridge, fridge), (vial_slot, root_vial, vial)]
@@ -232,7 +236,7 @@ fn in_progress(
         parent_template: None,
         step: None,
         root_procedure: key,
-        repeat_procedure_asset: None,
+        iteration: 1,
         planned_for: None,
         started_at: Some(at),
         ended_at: None,
@@ -287,8 +291,6 @@ fn insert_root(columns: &ProcedureColumns, conn: &mut SqliteConnection) -> Query
         .set_column::<procedures::step_id>(None)
         .set_column::<procedures::root_procedure_namespace_id>(key.namespace_id)
         .set_column::<procedures::root_procedure_id>(key.id)
-        .set_column::<procedures::repeat_procedure_asset_namespace_id>(None)
-        .set_column::<procedures::repeat_procedure_asset_id>(None)
         .set_column::<procedures::planned_for>(None)
         .set_column::<procedures::performed_by_id>(columns.performed_by_id)
         .try_set_column::<procedures::started_at>(columns.started_at)

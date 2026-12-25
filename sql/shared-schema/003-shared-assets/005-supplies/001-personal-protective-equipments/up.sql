@@ -35,9 +35,11 @@ INSERT INTO table_names (id) VALUES ('personal_protective_equipment_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'personal_protective_equipment_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_asset_models')
     UNION SELECT 'personal_protective_equipment_models', 'personal_protective_equipment_models';
+-- Rejects a `personal_protective_equipment_models` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER personal_protective_equipment_models_path AFTER INSERT ON personal_protective_equipment_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `personal_protective_equipment_models` row its table requires.
 CREATE FUNCTION require_personal_protective_equipment_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -57,11 +59,13 @@ END;
 $$;
 ALTER FUNCTION require_personal_protective_equipment_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_personal_protective_equipment_models_row() FROM PUBLIC;
-REVOKE ALL ON personal_protective_equipment_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON personal_protective_equipment_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON personal_protective_equipment_models TO aps_writer;
+-- Requires the `personal_protective_equipment_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER personal_protective_equipment_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'personal_protective_equipment_models')
     EXECUTE FUNCTION require_personal_protective_equipment_models_row();
+-- Keeps a model from losing its `personal_protective_equipment_models` row.
 CREATE CONSTRAINT TRIGGER personal_protective_equipment_models_kept AFTER DELETE ON personal_protective_equipment_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_personal_protective_equipment_models_row();
 
@@ -97,14 +101,17 @@ COMMENT ON COLUMN commercial_personal_protective_equipment_models.personal_prote
 COMMENT ON COLUMN commercial_personal_protective_equipment_models.personal_protective_equipment_model_organization_id IS 'connetto organization owning the row named by `personal_protective_equipment_model_id`.';
 COMMENT ON COLUMN commercial_personal_protective_equipment_models.archived IS 'Archive state inherited from this resource.';
 COMMENT ON COLUMN commercial_personal_protective_equipment_models.personal_protective_equipment_model_archived IS 'Archive state of the row named by `personal_protective_equipment_model_id`.';
+-- Supports lookups by `personal_protective_equipment_model_id` and the foreign key check from `personal_protective_equipment_models`.
 CREATE INDEX ON commercial_personal_protective_equipment_models (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_personal_protective_equipment_models');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'commercial_personal_protective_equipment_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('personal_protective_equipment_models', 'commercial_products')
     UNION SELECT 'commercial_personal_protective_equipment_models', 'commercial_personal_protective_equipment_models';
+-- Rejects a `commercial_personal_protective_equipment_models` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER commercial_personal_protective_equipment_models_path AFTER INSERT ON commercial_personal_protective_equipment_models
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `commercial_personal_protective_equipment_models` row its table requires.
 CREATE FUNCTION require_commercial_personal_protective_equipment_models_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -124,11 +131,13 @@ END;
 $$;
 ALTER FUNCTION require_commercial_personal_protective_equipment_models_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_personal_protective_equipment_models_row() FROM PUBLIC;
-REVOKE ALL ON commercial_personal_protective_equipment_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_personal_protective_equipment_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON commercial_personal_protective_equipment_models TO aps_writer;
+-- Requires the `commercial_personal_protective_equipment_models` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_personal_protective_equipment_models_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_personal_protective_equipment_models')
     EXECUTE FUNCTION require_commercial_personal_protective_equipment_models_row();
+-- Keeps a model from losing its `commercial_personal_protective_equipment_models` row.
 CREATE CONSTRAINT TRIGGER commercial_personal_protective_equipment_models_kept AFTER DELETE ON commercial_personal_protective_equipment_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_personal_protective_equipment_models_row();
 
@@ -162,6 +171,7 @@ COMMENT ON COLUMN commercial_personal_protective_equipment_lots.parent_model_org
 COMMENT ON COLUMN commercial_personal_protective_equipment_lots.parent_model_organization_id IS 'connetto organization owning the row named by `commercial_personal_protective_equipment_model_id`.';
 COMMENT ON COLUMN commercial_personal_protective_equipment_lots.archived IS 'Archive state inherited from this resource.';
 COMMENT ON COLUMN commercial_personal_protective_equipment_lots.commercial_personal_protective_equipment_model_archived IS 'Archive state of the row named by `commercial_personal_protective_equipment_model_id`.';
+-- Supports lookups by `commercial_personal_protective_equipment_model_id` and the foreign key check from `commercial_personal_protective_equipment_models`.
 CREATE INDEX ON commercial_personal_protective_equipment_lots (commercial_personal_protective_equipment_model_namespace_id, commercial_personal_protective_equipment_model_id);
 INSERT INTO table_names (id) VALUES ('commercial_personal_protective_equipment_lots');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
@@ -169,9 +179,11 @@ INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_
     UNION SELECT 'commercial_personal_protective_equipment_lots', 'commercial_personal_protective_equipment_lots';
 INSERT INTO table_name_admitted_parents (table_name_id, parent_table_name_id)
     VALUES ('commercial_personal_protective_equipment_lots', 'commercial_personal_protective_equipment_models');
+-- Rejects a `commercial_personal_protective_equipment_lots` row that is not on the path of its model's `table_name_id`.
 CREATE TRIGGER commercial_personal_protective_equipment_lots_path AFTER INSERT ON commercial_personal_protective_equipment_lots
     FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
+-- Rejects at commit a model without the `commercial_personal_protective_equipment_lots` row its table requires.
 CREATE FUNCTION require_commercial_personal_protective_equipment_lots_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -191,11 +203,13 @@ END;
 $$;
 ALTER FUNCTION require_commercial_personal_protective_equipment_lots_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_commercial_personal_protective_equipment_lots_row() FROM PUBLIC;
-REVOKE ALL ON commercial_personal_protective_equipment_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON commercial_personal_protective_equipment_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON commercial_personal_protective_equipment_lots TO aps_writer;
+-- Requires the `commercial_personal_protective_equipment_lots` row of a model inserted with that table name.
 CREATE CONSTRAINT TRIGGER commercial_personal_protective_equipment_lots_row AFTER INSERT ON asset_models
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_personal_protective_equipment_lots')
     EXECUTE FUNCTION require_commercial_personal_protective_equipment_lots_row();
+-- Keeps a model from losing its `commercial_personal_protective_equipment_lots` row.
 CREATE CONSTRAINT TRIGGER commercial_personal_protective_equipment_lots_kept AFTER DELETE ON commercial_personal_protective_equipment_lots
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_personal_protective_equipment_lots_row();
 
@@ -228,6 +242,7 @@ COMMENT ON COLUMN personal_protective_equipments.personal_protective_equipment_m
 COMMENT ON COLUMN personal_protective_equipments.personal_protective_equipment_model_organization_id IS 'connetto organization owning the row named by `personal_protective_equipment_model_id`.';
 COMMENT ON COLUMN personal_protective_equipments.archived IS 'Archive state inherited from this resource.';
 COMMENT ON COLUMN personal_protective_equipments.personal_protective_equipment_model_archived IS 'Archive state of the row named by `personal_protective_equipment_model_id`.';
+-- Supports lookups by `personal_protective_equipment_model_id` and the foreign key check from `personal_protective_equipment_models`.
 CREATE INDEX ON personal_protective_equipments (personal_protective_equipment_model_namespace_id, personal_protective_equipment_model_id);
 INSERT INTO table_names (id) VALUES ('personal_protective_equipments');
 UPDATE table_names SET instance_table_name_id = 'personal_protective_equipments'
@@ -235,9 +250,11 @@ UPDATE table_names SET instance_table_name_id = 'personal_protective_equipments'
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
     SELECT 'personal_protective_equipments'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('physical_assets')
     UNION SELECT 'personal_protective_equipments', 'personal_protective_equipments';
+-- Rejects a `personal_protective_equipments` row that is not on the path of its asset's `table_name_id`.
 CREATE TRIGGER personal_protective_equipments_path AFTER INSERT ON personal_protective_equipments
     FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
 
+-- Rejects at commit a asset without the `personal_protective_equipments` row its table requires.
 CREATE FUNCTION require_personal_protective_equipments_row() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -257,11 +274,13 @@ END;
 $$;
 ALTER FUNCTION require_personal_protective_equipments_row() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_personal_protective_equipments_row() FROM PUBLIC;
-REVOKE ALL ON personal_protective_equipments FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer;
+REVOKE ALL ON personal_protective_equipments FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT ON personal_protective_equipments TO aps_writer;
+-- Requires the `personal_protective_equipments` row of a asset inserted with that table name.
 CREATE CONSTRAINT TRIGGER personal_protective_equipments_row AFTER INSERT ON assets
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'personal_protective_equipments')
     EXECUTE FUNCTION require_personal_protective_equipments_row();
+-- Keeps a asset from losing its `personal_protective_equipments` row.
 CREATE CONSTRAINT TRIGGER personal_protective_equipments_kept AFTER DELETE ON personal_protective_equipments
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_personal_protective_equipments_row();
 
@@ -342,17 +361,24 @@ CREATE POLICY personal_protective_equipments_blocked_insert ON personal_protecti
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER personal_protective_equipment_models_audit AFTER INSERT OR DELETE ON personal_protective_equipment_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `personal_protective_equipment_models` row in connetto's `audit_events`.
 CREATE TRIGGER personal_protective_equipment_models_update_audit AFTER UPDATE ON personal_protective_equipment_models
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `commercial_personal_protective_equipment_models` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_personal_protective_equipment_models_audit AFTER INSERT OR DELETE ON commercial_personal_protective_equipment_models
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `commercial_personal_protective_equipment_models` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_personal_protective_equipment_models_update_audit AFTER UPDATE ON commercial_personal_protective_equipment_models
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `commercial_personal_protective_equipment_lots` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_personal_protective_equipment_lots_audit AFTER INSERT OR DELETE ON commercial_personal_protective_equipment_lots
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `commercial_personal_protective_equipment_lots` row in connetto's `audit_events`.
 CREATE TRIGGER commercial_personal_protective_equipment_lots_update_audit AFTER UPDATE ON commercial_personal_protective_equipment_lots
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `personal_protective_equipments` row in connetto's `audit_events`.
 CREATE TRIGGER personal_protective_equipments_audit AFTER INSERT OR DELETE ON personal_protective_equipments
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `personal_protective_equipments` row in connetto's `audit_events`.
 CREATE TRIGGER personal_protective_equipments_update_audit AFTER UPDATE ON personal_protective_equipments
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
