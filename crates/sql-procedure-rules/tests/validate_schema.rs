@@ -1,28 +1,26 @@
-//! Test to validate the schema against the rules.
+//! Validates the migration sequence applied by `tests/run.sh`.
 
-#[cfg(test)]
-mod tests {
-    use std::path::Path;
+use std::path::Path;
 
-    use sql_procedure_rules::register_procedure_constraints;
-    use sql_rules::prelude::*;
-    use sql_traits::prelude::ParserDB;
-    use sqlparser::dialect::PostgreSqlDialect;
+use aps_test_image::{SCOPE_POLICIES, connetto_schema_lint::SCHEMAS};
+use pg_diesel::PgDieselDatabase;
+use sql_procedure_rules::register_procedure_constraints;
+use sqlippy::prelude::*;
 
-    #[test]
-    fn validate_schema() {
-        // Parse the database schema from the root of the repository
-        let db = ParserDB::from_path::<PostgreSqlDialect>(Path::new("../../"))
-            .expect("Failed to parse database schema");
-        assert!(db.has_tables(), "Database should have tables");
-
-        // Validate the database schema with all available constraints
-        let mut constrainer = DefaultConstrainer::<ParserDB>::default();
-        register_procedure_constraints(&mut constrainer);
-
-        // We panic if the validation fails to show the error
-        if let Err(e) = constrainer.validate_schema(&db) {
-            panic!("{}", e);
-        }
-    }
+#[test]
+fn validate_schema() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let lease = aps_test_image::pool().unwrap().lease().unwrap();
+    let base = aps_test_image::apply_base(&root, &lease).unwrap();
+    base.aps
+        .apply(
+            &aps_test_image::read(&root.join("sql").join(SCOPE_POLICIES).join("up.sql")).unwrap(),
+        )
+        .unwrap();
+    let database = base.aps.read(SCHEMAS).unwrap();
+    drop(base);
+    lease.close().unwrap();
+    let mut constrainer = GenericConstrainer::<PgDieselDatabase>::default();
+    register_procedure_constraints(&mut constrainer);
+    constrainer.validate_schema(&database).unwrap();
 }

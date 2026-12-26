@@ -1,163 +1,357 @@
--- ============================================================================
 -- Migration: Shared Assets / Devices / Phone Devices
--- Purpose:
---   Adds phone-specific device tables to APS with a dual-capability model DAG:
---   every phone device model is both a camera model and a geopositioning
---   device model, and every commercial phone model is both a commercial camera
---   model and a commercial geopositioning device model.
---
--- APS placement (inheritance and specialization):
---
---   entities
---     +-- ownables
---         +-- namespaced_ownables
---             +-- asset_models
---             |   +-- physical_asset_models
---             |   |   +-- camera_models
---             |   |   |   +-- phone_device_models
---             |   |   +-- geopositioning_device_models
---             |   |       +-- phone_device_models
---             |   +-- commercial_products
---             |   |   +-- commercial_camera_models
---             |   |   |   +-- commercial_phone_device_models
---             |   |   +-- commercial_geopositioning_device_models
---             |   |       +-- commercial_phone_device_models
---             |   +-- commercial_product_lots
---             |       +-- commercial_camera_lots
---             |       |   +-- commercial_phone_device_lots
---             |       +-- commercial_geopositioning_device_lots
---             |           +-- commercial_phone_device_lots
---             +-- assets
---                 +-- physical_assets
---                     +-- cameras
---                     |   +-- phone_devices
---                     +-- geopositioning_devices
---                         +-- phone_devices
---
--- Integrity bridge to core APS tables:
---   phone_devices.id
---     -> cameras.id
---     -> geopositioning_devices.id
---
--- Metadata registration:
---   Every new table in this migration is inserted into `table_names` so APS
---   entities can resolve their concrete table type.
---
--- Security context (local, inherited through ancestor PK extension):
---   This migration does not define table-local RLS policies. Effective access
---   to rows is inherited from ancestor `ownables` rows through PK/FK identity
---   chains in the model and asset hierarchies.
---
---   PK-extension chains used for inherited access checks:
---   - `phone_device_models`:
---       phone_device_models.id
---         -> camera_models.id / geopositioning_device_models.id
---         -> physical_asset_models.id
---         -> asset_models.id
---         -> namespaced_ownables.id
---         -> ownables.id
---   - `commercial_phone_device_models`:
---       commercial_phone_device_models.id
---         -> commercial_camera_models.id / commercial_geopositioning_device_models.id
---         -> commercial_products.id
---         -> asset_models.id
---         -> namespaced_ownables.id
---         -> ownables.id
---   - `commercial_phone_device_lots`:
---       commercial_phone_device_lots.id
---         -> commercial_camera_lots.id / commercial_geopositioning_device_lots.id
---         -> commercial_product_lots.id
---         -> physical_asset_models.id
---         -> asset_models.id
---         -> namespaced_ownables.id
---         -> ownables.id
---   - `phone_devices`:
---       phone_devices.id
---         -> cameras.id / geopositioning_devices.id
---         -> physical_assets.id
---         -> assets.id
---         -> namespaced_ownables.id
---         -> ownables.id
---
---   SQL/RLS semantics for these specific phone tables:
---   - `SELECT`: allowed when caller has at least viewer role on ancestor
---     `ownables.owner_id` (role >= 2).
---   - `INSERT`: allowed when caller has at least editor role on ancestor
---     `ownables.owner_id` (role >= 3).
---   - `UPDATE`: allowed when caller has at least editor role on ancestor
---     `ownables.owner_id` (role >= 3).
---   - `DELETE`: allowed when caller has admin role on ancestor
---     `ownables.owner_id` (role >= 4).
---   - Role resolution is SQL-native in APS via `get_owner_role(...)`, which
---     composes `team_members` membership and `owner_grants`.
---
---   Zanzibar semantics for these specific phone tables:
---   - Equivalent permissions are modeled as relation checks on `ownable:{id}`
---     (`viewer`, `editor`, `admin`) for each table row.
---   - Membership and grants are represented as graph traversal
---     (user -> team -> owner, plus explicit owner grants).
---   - Zanzibar-style syntax expresses relationship intent, while SQL/RLS
---     enforces row filtering and write authorization inside PostgreSQL.
--- ============================================================================
+-- Purpose: Phone Devices for project inventories.
+-- APS placement
+--   `resources` of kind `'ownable'`
+--       +-- asset_models
+--           +-- physical_asset_models
+--               +-- camera_models
+--                   +-- phone_device_models
+--                   +-- commercial_camera_models
+--                       +-- commercial_phone_device_models
+--               +-- commercial_product_lots
+--                   +-- commercial_camera_lots
+--                       +-- commercial_phone_device_lots
+--       +-- assets
+--           +-- physical_assets
+--               +-- cameras
+--                   +-- phone_devices
+-- Commercial tables decision: Vendor models and lots provide purchase traceability.
 
--- Model catalog for phone-capable devices.
--- A row exists only when the same model identity is valid as both a camera
--- model and a geopositioning device model.
 CREATE TABLE phone_device_models (
-	-- Stable model identifier shared with parent camera/geopositioning models.
-	id UUID PRIMARY KEY,
-	-- Enforces camera-model ancestry for every phone device model.
-	CONSTRAINT phone_device_models_camera
-		FOREIGN KEY (id) REFERENCES camera_models (id) ON DELETE CASCADE,
-	-- Enforces geopositioning-model ancestry for every phone device model.
-	CONSTRAINT phone_device_models_geopositioning
-		FOREIGN KEY (id) REFERENCES geopositioning_device_models (id) ON DELETE CASCADE
+    namespace_id UUID NOT NULL,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES camera_models (namespace_id, id) ON DELETE CASCADE,
+    organization_namespace_id UUID NOT NULL,
+    organization_id UUID NOT NULL,
+    CONSTRAINT phone_device_models_geopositioning
+    FOREIGN KEY (namespace_id, id) REFERENCES geopositioning_device_models (namespace_id, id) ON DELETE CASCADE,
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
--- Registers this table name so APS entities can reference this concrete model type.
-INSERT INTO table_names (id) VALUES ('phone_device_models') ON CONFLICT DO NOTHING;
+COMMENT ON TABLE phone_device_models IS 'Model catalog for phone-capable devices. A row exists only when the same model identity is valid as both a camera model and a geopositioning device model.';
+COMMENT ON COLUMN phone_device_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN phone_device_models.id IS 'Stable model identifier shared with parent camera/geopositioning models.';
+COMMENT ON COLUMN phone_device_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN phone_device_models.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN phone_device_models.archived IS 'Archive state inherited from this resource.';
+INSERT INTO table_names (id) VALUES ('phone_device_models');
+INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
+    SELECT 'phone_device_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('camera_models', 'geopositioning_device_models')
+    UNION SELECT 'phone_device_models', 'phone_device_models';
+-- Rejects a `phone_device_models` row that is not on the path of its model's `table_name_id`.
+CREATE TRIGGER phone_device_models_path AFTER INSERT ON phone_device_models
+    FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
--- Commercial phone model catalog.
--- This table is an id-only DAG bridge over commercial camera and commercial
--- geopositioning models, so each row must satisfy both commercial ancestries.
+-- Rejects at commit a model without the `phone_device_models` row its table requires.
+CREATE FUNCTION require_phone_device_models_row() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
+    row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.asset_models root
+        JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'phone_device_models'::public.table_kind
+    ) AND NOT EXISTS (SELECT 1 FROM public.phone_device_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
+        RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'phone_device_models'
+            USING ERRCODE = 'foreign_key_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION require_phone_device_models_row() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION require_phone_device_models_row() FROM PUBLIC;
+REVOKE ALL ON phone_device_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
+GRANT SELECT ON phone_device_models TO aps_writer;
+-- Requires the `phone_device_models` row of a model inserted with that table name.
+CREATE CONSTRAINT TRIGGER phone_device_models_row AFTER INSERT ON asset_models
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'phone_device_models')
+    EXECUTE FUNCTION require_phone_device_models_row();
+-- Keeps a model from losing its `phone_device_models` row.
+CREATE CONSTRAINT TRIGGER phone_device_models_kept AFTER DELETE ON phone_device_models
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_phone_device_models_row();
+
 CREATE TABLE commercial_phone_device_models (
-	-- Stable commercial model identifier shared with both commercial parent models.
-	id UUID PRIMARY KEY,
-	-- Enforces commercial camera-model ancestry for every commercial phone model.
-	FOREIGN KEY (id) REFERENCES commercial_camera_models (id) ON DELETE CASCADE,
-	-- Enforces commercial geopositioning-model ancestry for every commercial phone model.
-	FOREIGN KEY (id) REFERENCES commercial_geopositioning_device_models (id) ON DELETE CASCADE
+    namespace_id UUID NOT NULL,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES commercial_camera_models (namespace_id, id) ON DELETE CASCADE,
+    organization_namespace_id UUID NOT NULL,
+    organization_id UUID NOT NULL,
+    FOREIGN KEY (namespace_id, id) REFERENCES commercial_geopositioning_device_models (namespace_id, id) ON DELETE CASCADE,
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
--- Registers this table name so APS entities can reference this concrete commercial model type.
-INSERT INTO table_names (id) VALUES ('commercial_phone_device_models') ON CONFLICT DO NOTHING;
+COMMENT ON TABLE commercial_phone_device_models IS 'Commercial phone model catalog. This table is an id-only DAG bridge over commercial camera and commercial geopositioning models, so each row must satisfy both commercial ancestries.';
+COMMENT ON COLUMN commercial_phone_device_models.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN commercial_phone_device_models.id IS 'Stable commercial model identifier shared with both commercial parent models.';
+COMMENT ON COLUMN commercial_phone_device_models.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN commercial_phone_device_models.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN commercial_phone_device_models.archived IS 'Archive state inherited from this resource.';
+INSERT INTO table_names (id) VALUES ('commercial_phone_device_models');
+INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
+    SELECT 'commercial_phone_device_models'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('commercial_camera_models', 'commercial_geopositioning_device_models')
+    UNION SELECT 'commercial_phone_device_models', 'commercial_phone_device_models';
+-- Rejects a `commercial_phone_device_models` row that is not on the path of its model's `table_name_id`.
+CREATE TRIGGER commercial_phone_device_models_path AFTER INSERT ON commercial_phone_device_models
+    FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
--- Commercial lot catalog for phone devices.
--- A row exists only when the same lot identity is valid as both a commercial
--- camera lot and a commercial geopositioning-device lot.
+-- Rejects at commit a model without the `commercial_phone_device_models` row its table requires.
+CREATE FUNCTION require_commercial_phone_device_models_row() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
+    row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.asset_models root
+        JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_phone_device_models'::public.table_kind
+    ) AND NOT EXISTS (SELECT 1 FROM public.commercial_phone_device_models subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
+        RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_phone_device_models'
+            USING ERRCODE = 'foreign_key_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION require_commercial_phone_device_models_row() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION require_commercial_phone_device_models_row() FROM PUBLIC;
+REVOKE ALL ON commercial_phone_device_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
+GRANT SELECT ON commercial_phone_device_models TO aps_writer;
+-- Requires the `commercial_phone_device_models` row of a model inserted with that table name.
+CREATE CONSTRAINT TRIGGER commercial_phone_device_models_row AFTER INSERT ON asset_models
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_phone_device_models')
+    EXECUTE FUNCTION require_commercial_phone_device_models_row();
+-- Keeps a model from losing its `commercial_phone_device_models` row.
+CREATE CONSTRAINT TRIGGER commercial_phone_device_models_kept AFTER DELETE ON commercial_phone_device_models
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_phone_device_models_row();
+
 CREATE TABLE commercial_phone_device_lots (
-	-- Stable lot identifier shared with both commercial parent lot tables.
-	id UUID PRIMARY KEY,
-	-- Enforces commercial camera-lot ancestry for every commercial phone lot.
-	CONSTRAINT commercial_phone_device_lots_camera
-		FOREIGN KEY (id) REFERENCES commercial_camera_lots (id) ON DELETE CASCADE,
-	-- Enforces commercial geopositioning-lot ancestry for every commercial phone lot.
-	CONSTRAINT commercial_phone_device_lots_geopositioning
-		FOREIGN KEY (id) REFERENCES commercial_geopositioning_device_lots (id) ON DELETE CASCADE
+    namespace_id UUID NOT NULL,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES commercial_camera_lots (namespace_id, id) ON DELETE CASCADE,
+    organization_namespace_id UUID NOT NULL,
+    organization_id UUID NOT NULL,
+    CONSTRAINT commercial_phone_device_lots_geopositioning
+    FOREIGN KEY (namespace_id, id) REFERENCES commercial_geopositioning_device_lots (namespace_id, id) ON DELETE CASCADE,
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
--- Registers this table name so APS entities can reference this concrete lot type.
-INSERT INTO table_names (id) VALUES ('commercial_phone_device_lots') ON CONFLICT DO NOTHING;
+COMMENT ON TABLE commercial_phone_device_lots IS 'Commercial lot catalog for phone devices. A row exists only when the same lot identity is valid as both a commercial camera lot and a commercial geopositioning-device lot.';
+COMMENT ON COLUMN commercial_phone_device_lots.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN commercial_phone_device_lots.id IS 'Stable lot identifier shared with both commercial parent lot tables.';
+COMMENT ON COLUMN commercial_phone_device_lots.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN commercial_phone_device_lots.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN commercial_phone_device_lots.archived IS 'Archive state inherited from this resource.';
+INSERT INTO table_names (id) VALUES ('commercial_phone_device_lots');
+INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
+    SELECT 'commercial_phone_device_lots'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('commercial_camera_lots', 'commercial_geopositioning_device_lots')
+    UNION SELECT 'commercial_phone_device_lots', 'commercial_phone_device_lots';
+INSERT INTO table_name_admitted_parents (table_name_id, parent_table_name_id)
+    VALUES ('commercial_phone_device_lots', 'commercial_phone_device_models');
+-- Rejects a `commercial_phone_device_lots` row that is not on the path of its model's `table_name_id`.
+CREATE TRIGGER commercial_phone_device_lots_path AFTER INSERT ON commercial_phone_device_lots
+    FOR EACH ROW EXECUTE FUNCTION check_asset_model_subtype();
 
--- Physical phone devices tracked in inventory and procedure execution.
--- A row exists only when the same physical asset identity is valid as both a
--- camera and a geopositioning device.
+-- Rejects at commit a model without the `commercial_phone_device_lots` row its table requires.
+CREATE FUNCTION require_commercial_phone_device_lots_row() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
+    row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.asset_models root
+        JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'commercial_phone_device_lots'::public.table_kind
+    ) AND NOT EXISTS (SELECT 1 FROM public.commercial_phone_device_lots subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
+        RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'commercial_phone_device_lots'
+            USING ERRCODE = 'foreign_key_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION require_commercial_phone_device_lots_row() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION require_commercial_phone_device_lots_row() FROM PUBLIC;
+REVOKE ALL ON commercial_phone_device_lots FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
+GRANT SELECT ON commercial_phone_device_lots TO aps_writer;
+-- Requires the `commercial_phone_device_lots` row of a model inserted with that table name.
+CREATE CONSTRAINT TRIGGER commercial_phone_device_lots_row AFTER INSERT ON asset_models
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'commercial_phone_device_lots')
+    EXECUTE FUNCTION require_commercial_phone_device_lots_row();
+-- Keeps a model from losing its `commercial_phone_device_lots` row.
+CREATE CONSTRAINT TRIGGER commercial_phone_device_lots_kept AFTER DELETE ON commercial_phone_device_lots
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_commercial_phone_device_lots_row();
+
 CREATE TABLE phone_devices (
-	-- Stable device identifier shared with parent camera/geopositioning devices.
-	id UUID PRIMARY KEY,
-	-- Enforces camera-device ancestry for every phone device.
-	CONSTRAINT phone_devices_camera
-		FOREIGN KEY (id) REFERENCES cameras (id) ON DELETE CASCADE,
-	-- Enforces geopositioning-device ancestry for every phone device.
-	CONSTRAINT phone_devices_geopositioning
-		FOREIGN KEY (id) REFERENCES geopositioning_devices (id) ON DELETE CASCADE
+    namespace_id UUID NOT NULL,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    FOREIGN KEY (namespace_id, id) REFERENCES cameras (namespace_id, id) ON DELETE CASCADE,
+    organization_namespace_id UUID NOT NULL,
+    organization_id UUID NOT NULL,
+    commercial_phone_device_lot_namespace_id UUID NOT NULL,
+    commercial_phone_device_lot_id UUID NOT NULL,
+    commercial_phone_device_lot_organization_namespace_id UUID NOT NULL,
+    commercial_phone_device_lot_organization_id UUID NOT NULL,
+    FOREIGN KEY (commercial_phone_device_lot_namespace_id, commercial_phone_device_lot_id, commercial_phone_device_lot_organization_namespace_id, commercial_phone_device_lot_organization_id) REFERENCES commercial_phone_device_lots (namespace_id, id, organization_namespace_id, organization_id),
+    CONSTRAINT phone_devices_geopositioning
+    FOREIGN KEY (namespace_id, id) REFERENCES geopositioning_devices (namespace_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (namespace_id, id, commercial_phone_device_lot_namespace_id, commercial_phone_device_lot_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id) ON DELETE CASCADE,
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    commercial_phone_device_lot_archived BOOLEAN NOT NULL DEFAULT FALSE,
+    FOREIGN KEY (commercial_phone_device_lot_namespace_id, commercial_phone_device_lot_id, commercial_phone_device_lot_archived, commercial_phone_device_lot_organization_namespace_id, commercial_phone_device_lot_organization_id) REFERENCES commercial_phone_device_lots (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
--- Registers this table name so APS entities can reference this concrete physical asset type.
-INSERT INTO table_names (id) VALUES ('phone_devices') ON CONFLICT DO NOTHING;
+COMMENT ON TABLE phone_devices IS 'Physical phone devices tracked in inventory and procedure execution. A row exists only when the same physical asset identity is valid as both a camera and a geopositioning device.';
+COMMENT ON COLUMN phone_devices.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN phone_devices.id IS 'Stable device identifier shared with parent camera/geopositioning devices.';
+COMMENT ON COLUMN phone_devices.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN phone_devices.organization_id IS 'Organization containing this resource.';
+COMMENT ON COLUMN phone_devices.commercial_phone_device_lot_namespace_id IS 'Namespace of `commercial_phone_device_lot_id`.';
+COMMENT ON COLUMN phone_devices.commercial_phone_device_lot_id IS 'Commercial lot model instantiated by this physical asset.';
+COMMENT ON COLUMN phone_devices.commercial_phone_device_lot_organization_namespace_id IS 'Namespace of `commercial_phone_device_lot_organization_id`.';
+COMMENT ON COLUMN phone_devices.commercial_phone_device_lot_organization_id IS 'connetto organization owning the row named by `commercial_phone_device_lot_id`.';
+COMMENT ON COLUMN phone_devices.archived IS 'Archive state inherited from this resource.';
+COMMENT ON COLUMN phone_devices.commercial_phone_device_lot_archived IS 'Archive state of the row named by `commercial_phone_device_lot_id`.';
+-- Supports lookups by `commercial_phone_device_lot_id` and the foreign key check from `commercial_phone_device_lots`.
+CREATE INDEX ON phone_devices (commercial_phone_device_lot_namespace_id, commercial_phone_device_lot_id);
+INSERT INTO table_names (id) VALUES ('phone_devices');
+UPDATE table_names SET instance_table_name_id = 'phone_devices'
+    WHERE id = 'commercial_phone_device_lots';
+INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id)
+    SELECT 'phone_devices'::table_kind, ancestor_table_name_id FROM table_name_ancestors WHERE descendant_table_name_id IN ('cameras', 'geopositioning_devices')
+    UNION SELECT 'phone_devices', 'phone_devices';
+-- Rejects a `phone_devices` row that is not on the path of its asset's `table_name_id`.
+CREATE TRIGGER phone_devices_path AFTER INSERT ON phone_devices
+    FOR EACH ROW EXECUTE FUNCTION check_asset_subtype();
+
+-- Rejects at commit a asset without the `phone_devices` row its table requires.
+CREATE FUNCTION require_phone_devices_row() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    row_namespace_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.namespace_id ELSE NEW.namespace_id END;
+    row_id UUID := CASE TG_OP WHEN 'DELETE' THEN OLD.id ELSE NEW.id END;
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.assets root
+        JOIN public.table_name_ancestors path ON path.descendant_table_name_id = root.table_name_id
+        WHERE root.namespace_id = row_namespace_id AND root.id = row_id AND path.ancestor_table_name_id = 'phone_devices'::public.table_kind
+    ) AND NOT EXISTS (SELECT 1 FROM public.phone_devices subtype WHERE subtype.namespace_id = row_namespace_id AND subtype.id = row_id) THEN
+        RAISE EXCEPTION '% names a table extending % but has no row there', row_id, 'phone_devices'
+            USING ERRCODE = 'foreign_key_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION require_phone_devices_row() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION require_phone_devices_row() FROM PUBLIC;
+REVOKE ALL ON phone_devices FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
+GRANT SELECT ON phone_devices TO aps_writer;
+-- Requires the `phone_devices` row of a asset inserted with that table name.
+CREATE CONSTRAINT TRIGGER phone_devices_row AFTER INSERT ON assets
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.table_name_id = 'phone_devices')
+    EXECUTE FUNCTION require_phone_devices_row();
+-- Keeps a asset from losing its `phone_devices` row.
+CREATE CONSTRAINT TRIGGER phone_devices_kept AFTER DELETE ON phone_devices
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION require_phone_devices_row();
+
+GRANT SELECT, INSERT ON phone_device_models TO authenticated, bot_installation, delegated;
+ALTER TABLE phone_device_models ENABLE ROW LEVEL SECURITY;
+ALTER TABLE phone_device_models FORCE ROW LEVEL SECURITY;
+CREATE POLICY phone_device_models_select ON phone_device_models FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+CREATE POLICY phone_device_models_insert ON phone_device_models FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
+CREATE POLICY phone_device_models_archived_insert ON phone_device_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (NOT archived);
+CREATE POLICY phone_device_models_blocked_select ON phone_device_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY phone_device_models_blocked_insert ON phone_device_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT, INSERT ON commercial_phone_device_models TO authenticated, bot_installation, delegated;
+ALTER TABLE commercial_phone_device_models ENABLE ROW LEVEL SECURITY;
+ALTER TABLE commercial_phone_device_models FORCE ROW LEVEL SECURITY;
+CREATE POLICY commercial_phone_device_models_select ON commercial_phone_device_models FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+CREATE POLICY commercial_phone_device_models_insert ON commercial_phone_device_models FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
+CREATE POLICY commercial_phone_device_models_archived_insert ON commercial_phone_device_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (NOT archived);
+CREATE POLICY commercial_phone_device_models_blocked_select ON commercial_phone_device_models AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY commercial_phone_device_models_blocked_insert ON commercial_phone_device_models AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT, INSERT ON commercial_phone_device_lots TO authenticated, bot_installation, delegated;
+ALTER TABLE commercial_phone_device_lots ENABLE ROW LEVEL SECURITY;
+ALTER TABLE commercial_phone_device_lots FORCE ROW LEVEL SECURITY;
+CREATE POLICY commercial_phone_device_lots_select ON commercial_phone_device_lots FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+CREATE POLICY commercial_phone_device_lots_insert ON commercial_phone_device_lots FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
+CREATE POLICY commercial_phone_device_lots_archived_insert ON commercial_phone_device_lots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (NOT archived);
+CREATE POLICY commercial_phone_device_lots_blocked_select ON commercial_phone_device_lots AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY commercial_phone_device_lots_blocked_insert ON commercial_phone_device_lots AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT, INSERT ON phone_devices TO authenticated, bot_installation, delegated;
+ALTER TABLE phone_devices ENABLE ROW LEVEL SECURITY;
+ALTER TABLE phone_devices FORCE ROW LEVEL SECURITY;
+CREATE POLICY phone_devices_select ON phone_devices FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+CREATE POLICY phone_devices_insert ON phone_devices FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((commercial_phone_device_lot_organization_namespace_id, commercial_phone_device_lot_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (commercial_phone_device_lot_namespace_id, commercial_phone_device_lot_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+CREATE POLICY phone_devices_archived_insert ON phone_devices AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (NOT archived AND NOT commercial_phone_device_lot_archived);
+CREATE POLICY phone_devices_blocked_select ON phone_devices AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY phone_devices_blocked_insert ON phone_devices AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+-- Records every change in connetto's `audit_events`.
+CREATE TRIGGER phone_device_models_audit AFTER INSERT OR DELETE ON phone_device_models
+    FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `phone_device_models` row in connetto's `audit_events`.
+CREATE TRIGGER phone_device_models_update_audit AFTER UPDATE ON phone_device_models
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `commercial_phone_device_models` row in connetto's `audit_events`.
+CREATE TRIGGER commercial_phone_device_models_audit AFTER INSERT OR DELETE ON commercial_phone_device_models
+    FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `commercial_phone_device_models` row in connetto's `audit_events`.
+CREATE TRIGGER commercial_phone_device_models_update_audit AFTER UPDATE ON commercial_phone_device_models
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `commercial_phone_device_lots` row in connetto's `audit_events`.
+CREATE TRIGGER commercial_phone_device_lots_audit AFTER INSERT OR DELETE ON commercial_phone_device_lots
+    FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `commercial_phone_device_lots` row in connetto's `audit_events`.
+CREATE TRIGGER commercial_phone_device_lots_update_audit AFTER UPDATE ON commercial_phone_device_lots
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `phone_devices` row in connetto's `audit_events`.
+CREATE TRIGGER phone_devices_audit AFTER INSERT OR DELETE ON phone_devices
+    FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `phone_devices` row in connetto's `audit_events`.
+CREATE TRIGGER phone_devices_update_audit AFTER UPDATE ON phone_devices
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
