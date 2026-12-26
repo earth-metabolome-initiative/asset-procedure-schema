@@ -906,24 +906,27 @@ fn insert_call_binding(
     batch: Uuid,
 ) -> QueryResult<usize> {
     let organization = tenant.organization();
-    let (asset_model_namespace_id, asset_model_id, role_id, child_value_kind_id, child_direction_id) =
-        value_declarations::table
-            .find((tenant.namespace(), input))
-            .inner_join(
-                procedure_template_variables::table.on(
-                    procedure_template_variables::namespace_id
-                        .eq(value_declarations::namespace_id)
-                        .and(procedure_template_variables::id.eq(value_declarations::id)),
-                ),
-            )
-            .select((
-                value_declarations::asset_model_namespace_id,
-                value_declarations::asset_model_id,
-                value_declarations::role_id,
-                value_declarations::value_kind_id,
-                procedure_template_variables::direction_id,
-            ))
-            .first::<(Option<Uuid>, Option<Uuid>, Option<String>, String, String)>(connection)?;
+    let (
+        asset_model_namespace_id,
+        asset_model_id,
+        role_id,
+        child_value_kind_id,
+        child_direction_id,
+    ) = value_declarations::table
+        .find((tenant.namespace(), input))
+        .inner_join(
+            procedure_template_variables::table.on(procedure_template_variables::namespace_id
+                .eq(value_declarations::namespace_id)
+                .and(procedure_template_variables::id.eq(value_declarations::id))),
+        )
+        .select((
+            value_declarations::asset_model_namespace_id,
+            value_declarations::asset_model_id,
+            value_declarations::role_id,
+            value_declarations::value_kind_id,
+            procedure_template_variables::direction_id,
+        ))
+        .first::<(Option<Uuid>, Option<Uuid>, Option<String>, String, String)>(connection)?;
     let (
         parent_value_kind_id,
         batch_asset_model_namespace_id,
