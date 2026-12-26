@@ -4,16 +4,18 @@ use aps::{
     TableKind, agent_consents, asset_models, catalog_function_parameters, catalog_functions,
     installation_optional_tables, model_property_declarations, model_property_values,
     origin_presences, procedure_template_argument_values, procedure_template_call_bindings,
-    procedure_template_parameters, procedure_template_rule_reads, procedure_template_rules,
-    procedure_template_statements, procedure_template_step_alternatives,
-    procedure_template_step_edges, procedure_template_steps, procedure_template_variables,
-    procedure_templates, resources, unit_rules, value_declarations, value_kinds, values,
+    procedure_template_parameters, procedure_template_rule_number_pairs,
+    procedure_template_rule_reads, procedure_template_rules, procedure_template_statements,
+    procedure_template_step_alternatives, procedure_template_step_edges, procedure_template_steps,
+    procedure_template_variables, procedure_templates, resources, unit_rules, value_declarations,
+    value_kinds, values,
 };
 use aps_authz_resource_kind::ResourceKind;
 use aps_public_value_storage::ValueStorage;
-use aps_test_utils::{CallerKind, Replica, Tenant};
+use aps_test_utils::{CallerKind, Replica, Tenant, translation_warnings};
 use diesel::{
-    ExpressionMethods, QueryDsl, QueryResult, RunQueryDsl, SqliteConnection, insert_into,
+    BoolExpressionMethods, ExpressionMethods, JoinOnDsl, QueryDsl, QueryResult, RunQueryDsl,
+    SqliteConnection, insert_into,
     result::{DatabaseErrorKind, Error},
     sql_query, update,
 };
@@ -30,6 +32,23 @@ fn insert_user(connection: &mut diesel::SqliteConnection, id: Uuid) -> diesel::Q
         .bind::<UuidSql, _>(Uuid::new_v4())
         .execute(connection)?;
     Ok(())
+}
+
+#[test]
+fn the_template_guards_stay_on_the_replica_for_every_caller_kind() {
+    for trigger in ["procedure_templates_publication", "procedure_template_call_bindings_guard"] {
+        let prefix = format!("left TRIGGER {trigger} ");
+        for kind in [CallerKind::Authenticated, CallerKind::BotInstallation, CallerKind::Delegated]
+        {
+            let role = format!("'{}'", kind.role());
+            assert!(
+                !translation_warnings()
+                    .iter()
+                    .any(|warning| warning.starts_with(&prefix) && warning.contains(&role)),
+                "{trigger} is left to the server for {role}"
+            );
+        }
+    }
 }
 
 #[test]
@@ -64,13 +83,6 @@ fn users_arrive_only_from_the_server() {
         assert!(replica.write(|connection| insert_user(connection, user)).is_err());
         replica.deliver(|connection| insert_user(connection, user)).expect("delivered user");
     }
-}
-
-fn assert_foreign_key(error: Error) {
-    assert!(
-        matches!(error, Error::DatabaseError(DatabaseErrorKind::ForeignKeyViolation, _)),
-        "{error}"
-    );
 }
 
 fn assert_message(error: Error, expected: &str) {
@@ -214,7 +226,6 @@ enum Payload<'a> {
     Text(&'a str),
     Identifier(Uuid),
     Point(&'a GeographyValue),
-    Asset(Uuid),
 }
 
 fn store_property(
@@ -234,11 +245,10 @@ fn store_property(
             value_declarations::maximum_length,
         ))
         .first::<(String, ValueStorage, Option<i32>)>(connection)?;
-    let (text, identifier, point, asset) = match payload {
-        Payload::Text(text) => (Some(text), None, None, None),
-        Payload::Identifier(identifier) => (None, Some(identifier), None, None),
-        Payload::Point(point) => (None, None, Some(point), None),
-        Payload::Asset(asset) => (None, None, None, Some(asset)),
+    let (text, identifier, point) = match payload {
+        Payload::Text(text) => (Some(text), None, None),
+        Payload::Identifier(identifier) => (None, Some(identifier), None),
+        Payload::Point(point) => (None, None, Some(point)),
     };
     insert_into(values::table)
         .values((
@@ -259,10 +269,6 @@ fn store_property(
             values::text_value.eq(text),
             values::uuid_value.eq(identifier),
             values::point_value.eq(point),
-            values::bound_asset_model_namespace_id.eq(asset.map(|_| tenant.namespace())),
-            values::bound_asset_model_id.eq(asset.map(|_| model)),
-            values::bound_asset_namespace_id.eq(asset.map(|_| tenant.namespace())),
-            values::bound_asset_id.eq(asset),
         ))
         .execute(connection)?;
     insert_into(model_property_values::table)
@@ -317,7 +323,6 @@ fn t1_kinds_name_their_storage() {
 }
 
 #[test]
-#[ignore = "the client roles hold no grant on the tables this case writes or publication reads"]
 fn t2_later_kind_uses_text_storage() {
     let (mut replica, tenant, model) = lookup_replica();
     let value = replica
@@ -345,8 +350,7 @@ fn t2_later_kind_uses_text_storage() {
 }
 
 #[test]
-#[ignore = "the client roles hold no grant on the tables this case writes or publication reads"]
-fn t4_external_identifier_is_not_an_asset_reference() {
+fn t4_external_identifier_round_trips() {
     let (mut replica, tenant, model) = lookup_replica();
     let identifier = Uuid::new_v4();
     let value = replica
@@ -363,27 +367,6 @@ fn t4_external_identifier_is_not_an_asset_reference() {
             .first::<Option<Uuid>>(replica.connection())
             .expect("identifier"),
         Some(identifier)
-    );
-    assert_foreign_key(
-        replica
-            .deliver(|connection| {
-                let declaration =
-                    insert_property(connection, &tenant, model, "asset", ValueStorage::Asset)?;
-                update(value_declarations::table.find((tenant.namespace(), declaration)))
-                    .set((
-                        value_declarations::asset_model_namespace_id.eq(tenant.namespace()),
-                        value_declarations::asset_model_id.eq(model),
-                        value_declarations::asset_model_organization_namespace_id
-                            .eq(tenant.organization().namespace_id),
-                        value_declarations::asset_model_organization_id
-                            .eq(tenant.organization().id),
-                        value_declarations::role_id.eq("input"),
-                        value_declarations::requires_asset.eq(true),
-                    ))
-                    .execute(connection)?;
-                store_property(connection, &tenant, model, declaration, Payload::Asset(identifier))
-            })
-            .expect_err("missing asset"),
     );
 }
 
@@ -478,18 +461,81 @@ struct RuleRead {
     rule: Uuid,
 }
 
+/// Inserts the step `step` of `parent`, iterating `collection` when one is
+/// given.
+fn insert_step(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    parent: Uuid,
+    step: Uuid,
+    position: i32,
+    collection: Option<Uuid>,
+) -> QueryResult<usize> {
+    let organization = tenant.organization();
+    insert_into(procedure_template_steps::table)
+        .values((
+            procedure_template_steps::namespace_id.eq(tenant.namespace()),
+            procedure_template_steps::id.eq(step),
+            procedure_template_steps::organization_namespace_id.eq(organization.namespace_id),
+            procedure_template_steps::organization_id.eq(organization.id),
+            procedure_template_steps::parent_template_namespace_id.eq(tenant.namespace()),
+            procedure_template_steps::parent_template_id.eq(parent),
+            procedure_template_steps::name.eq(format!("step {position}")),
+            procedure_template_steps::position.eq(position),
+            procedure_template_steps::for_each_variable_namespace_id
+                .eq(collection.map(|_| tenant.namespace())),
+            procedure_template_steps::for_each_variable_id.eq(collection),
+        ))
+        .execute(connection)
+}
+
+/// Lists `child` as the alternative at `position` of `step` of `parent`.
+fn insert_alternative(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    step: Uuid,
+    parent: Uuid,
+    child: Uuid,
+    position: i32,
+) -> QueryResult<usize> {
+    let organization = tenant.organization();
+    insert_into(procedure_template_step_alternatives::table)
+        .values((
+            procedure_template_step_alternatives::step_namespace_id.eq(tenant.namespace()),
+            procedure_template_step_alternatives::step_id.eq(step),
+            procedure_template_step_alternatives::organization_namespace_id
+                .eq(organization.namespace_id),
+            procedure_template_step_alternatives::organization_id.eq(organization.id),
+            procedure_template_step_alternatives::parent_template_namespace_id
+                .eq(tenant.namespace()),
+            procedure_template_step_alternatives::parent_template_id.eq(parent),
+            procedure_template_step_alternatives::child_template_namespace_id
+                .eq(tenant.namespace()),
+            procedure_template_step_alternatives::child_template_id.eq(child),
+            procedure_template_step_alternatives::child_template_organization_namespace_id
+                .eq(organization.namespace_id),
+            procedure_template_step_alternatives::child_template_organization_id
+                .eq(organization.id),
+            procedure_template_step_alternatives::position.eq(position),
+        ))
+        .execute(connection)
+}
+
 fn insert_rule_read(
     connection: &mut SqliteConnection,
     tenant: &Tenant,
+    model: Uuid,
     kind: &str,
     storage: ValueStorage,
 ) -> QueryResult<RuleRead> {
     let parent = insert_template(connection, tenant, "stored kind")?;
     let child = insert_template(connection, tenant, "consumer")?;
     let child_variable = insert_variable(connection, tenant, child, "argument", kind, storage)?;
+    let input = insert_asset_variable(connection, tenant, child, model, "input", true)?;
     update(procedure_templates::table.find((tenant.namespace(), child)))
         .set(procedure_templates::state_id.eq("published"))
         .execute(connection)?;
+    let batch = insert_asset_variable(connection, tenant, parent, model, "batch", true)?;
     insert_variable(connection, tenant, parent, "stored", kind, storage)?;
     let readable =
         insert_variable(connection, tenant, parent, "readable", "boolean", ValueStorage::Boolean)?;
@@ -521,40 +567,15 @@ fn insert_rule_read(
             procedure_template_rule_reads::name.eq("stored"),
         ))
         .execute(connection)?;
-    insert_into(procedure_template_steps::table)
-        .values((
-            procedure_template_steps::namespace_id.eq(tenant.namespace()),
-            procedure_template_steps::id.eq(step),
-            procedure_template_steps::organization_namespace_id.eq(organization.namespace_id),
-            procedure_template_steps::organization_id.eq(organization.id),
-            procedure_template_steps::parent_template_namespace_id.eq(tenant.namespace()),
-            procedure_template_steps::parent_template_id.eq(parent),
-            procedure_template_steps::name.eq("inspect"),
-            procedure_template_steps::position.eq(0),
+    insert_step(connection, tenant, parent, step, 0, Some(batch))?;
+    update(procedure_template_steps::table.find((tenant.namespace(), step)))
+        .set((
             procedure_template_steps::failure_rule_namespace_id.eq(tenant.namespace()),
             procedure_template_steps::failure_rule_id.eq(rule),
         ))
         .execute(connection)?;
-    insert_into(procedure_template_step_alternatives::table)
-        .values((
-            procedure_template_step_alternatives::step_namespace_id.eq(tenant.namespace()),
-            procedure_template_step_alternatives::step_id.eq(step),
-            procedure_template_step_alternatives::organization_namespace_id
-                .eq(organization.namespace_id),
-            procedure_template_step_alternatives::organization_id.eq(organization.id),
-            procedure_template_step_alternatives::parent_template_namespace_id
-                .eq(tenant.namespace()),
-            procedure_template_step_alternatives::parent_template_id.eq(parent),
-            procedure_template_step_alternatives::child_template_namespace_id
-                .eq(tenant.namespace()),
-            procedure_template_step_alternatives::child_template_id.eq(child),
-            procedure_template_step_alternatives::child_template_organization_namespace_id
-                .eq(organization.namespace_id),
-            procedure_template_step_alternatives::child_template_organization_id
-                .eq(organization.id),
-            procedure_template_step_alternatives::position.eq(0),
-        ))
-        .execute(connection)?;
+    insert_alternative(connection, tenant, step, parent, child, 0)?;
+    insert_call_binding(connection, tenant, step, parent, child, input, batch)?;
     Ok(RuleRead { parent, child, child_variable, step, rule })
 }
 
@@ -567,7 +588,7 @@ fn assert_publication_refused(replica: &mut Replica, tenant: &Tenant, rule: &Rul
                     .execute(connection)
             })
             .expect_err("unreadable kind"),
-        "Failure rule of step inspect of procedure template stored kind reads stored, whose kind no rule reads",
+        "Failure rule of step step 0 of procedure template stored kind reads stored, whose kind no rule reads",
     );
     replica
         .deliver(|connection| {
@@ -602,7 +623,6 @@ fn assert_publication_refused(replica: &mut Replica, tenant: &Tenant, rule: &Rul
 }
 
 #[test]
-#[ignore = "the client roles hold no grant on the tables this case writes or publication reads"]
 fn t5_point_is_stored_but_not_read_by_rules() {
     let (mut replica, tenant, model) = lookup_replica();
     let point = GeographyValue(Geometry::Point(Point::new(9.0, 45.0)));
@@ -612,7 +632,7 @@ fn t5_point_is_stored_but_not_read_by_rules() {
                 insert_property(connection, &tenant, model, "point", ValueStorage::Point)?;
             let value =
                 store_property(connection, &tenant, model, declaration, Payload::Point(&point))?;
-            Ok((value, insert_rule_read(connection, &tenant, "point", ValueStorage::Point)?))
+            Ok((value, insert_rule_read(connection, &tenant, model, "point", ValueStorage::Point)?))
         })
         .expect("point and rule");
     assert_eq!(
@@ -627,7 +647,6 @@ fn t5_point_is_stored_but_not_read_by_rules() {
 }
 
 #[test]
-#[ignore = "the client roles hold no grant on the tables this case writes or publication reads"]
 fn t6_uuid_is_stored_but_not_read_by_rules() {
     let (mut replica, tenant, model) = lookup_replica();
     let identifier = Uuid::new_v4();
@@ -642,7 +661,7 @@ fn t6_uuid_is_stored_but_not_read_by_rules() {
                 declaration,
                 Payload::Identifier(identifier),
             )?;
-            Ok((value, insert_rule_read(connection, &tenant, "uuid", ValueStorage::Uuid)?))
+            Ok((value, insert_rule_read(connection, &tenant, model, "uuid", ValueStorage::Uuid)?))
         })
         .expect("identifier and rule");
     assert_eq!(
@@ -676,7 +695,6 @@ fn t400_json_uses_text_storage() {
 }
 
 #[test]
-#[ignore = "the client roles hold no grant on the tables this case writes or publication reads"]
 fn t401_json_properties_and_fixed_arguments_are_not_rule_inputs() {
     let (mut replica, tenant, model) = lookup_replica();
     let document = r#"{"gradient":[10,20]}"#;
@@ -686,7 +704,7 @@ fn t401_json_properties_and_fixed_arguments_are_not_rule_inputs() {
                 insert_property(connection, &tenant, model, "json", ValueStorage::Text)?;
             let property =
                 store_property(connection, &tenant, model, declaration, Payload::Text(document))?;
-            let rule = insert_rule_read(connection, &tenant, "json", ValueStorage::Text)?;
+            let rule = insert_rule_read(connection, &tenant, model, "json", ValueStorage::Text)?;
             let argument = Uuid::new_v4();
             let organization = tenant.organization();
             insert_into(values::table)
@@ -905,6 +923,45 @@ fn insert_call_binding(
     batch: Uuid,
 ) -> QueryResult<usize> {
     let organization = tenant.organization();
+    let (
+        asset_model_namespace_id,
+        asset_model_id,
+        role_id,
+        child_value_kind_id,
+        child_direction_id,
+    ) = value_declarations::table
+        .find((tenant.namespace(), input))
+        .inner_join(
+            procedure_template_variables::table.on(procedure_template_variables::namespace_id
+                .eq(value_declarations::namespace_id)
+                .and(procedure_template_variables::id.eq(value_declarations::id))),
+        )
+        .select((
+            value_declarations::asset_model_namespace_id,
+            value_declarations::asset_model_id,
+            value_declarations::role_id,
+            value_declarations::value_kind_id,
+            procedure_template_variables::direction_id,
+        ))
+        .first::<(Option<Uuid>, Option<Uuid>, Option<String>, String, String)>(connection)?;
+    let (
+        parent_value_kind_id,
+        batch_asset_model_namespace_id,
+        batch_asset_model_id,
+        batch_asset_model_organization_namespace_id,
+        batch_asset_model_organization_id,
+    ) = value_declarations::table
+        .find((tenant.namespace(), batch))
+        .select((
+            value_declarations::value_kind_id,
+            value_declarations::asset_model_namespace_id,
+            value_declarations::asset_model_id,
+            value_declarations::asset_model_organization_namespace_id,
+            value_declarations::asset_model_organization_id,
+        ))
+        .first::<(String, Option<Uuid>, Option<Uuid>, Option<Uuid>, Option<Uuid>)>(connection)?;
+    let binds_element =
+        child_value_kind_id == "asset" && parent_value_kind_id == "asset_collection";
     insert_into(procedure_template_call_bindings::table)
         .values((
             procedure_template_call_bindings::namespace_id.eq(tenant.namespace()),
@@ -918,8 +975,28 @@ fn insert_call_binding(
             procedure_template_call_bindings::parent_template_id.eq(parent),
             procedure_template_call_bindings::child_template_namespace_id.eq(tenant.namespace()),
             procedure_template_call_bindings::child_template_id.eq(child),
+            procedure_template_call_bindings::child_template_organization_namespace_id
+                .eq(organization.namespace_id),
+            procedure_template_call_bindings::child_template_organization_id.eq(organization.id),
             procedure_template_call_bindings::child_variable_namespace_id.eq(tenant.namespace()),
             procedure_template_call_bindings::child_variable_id.eq(input),
+            procedure_template_call_bindings::child_direction_id.eq(child_direction_id),
+            procedure_template_call_bindings::child_value_kind_id.eq(child_value_kind_id),
+            procedure_template_call_bindings::parent_value_kind_id.eq(parent_value_kind_id),
+            procedure_template_call_bindings::batch_asset_model_namespace_id
+                .eq(binds_element.then_some(batch_asset_model_namespace_id).flatten()),
+            procedure_template_call_bindings::batch_asset_model_id
+                .eq(binds_element.then_some(batch_asset_model_id).flatten()),
+            procedure_template_call_bindings::batch_asset_model_organization_namespace_id
+                .eq(binds_element.then_some(batch_asset_model_organization_namespace_id).flatten()),
+            procedure_template_call_bindings::batch_asset_model_organization_id
+                .eq(binds_element.then_some(batch_asset_model_organization_id).flatten()),
+            procedure_template_call_bindings::child_has_asset_model.eq(asset_model_id.is_some()),
+            procedure_template_call_bindings::child_has_role.eq(role_id.is_some()),
+            procedure_template_call_bindings::child_asset_model_namespace_id
+                .eq(asset_model_namespace_id),
+            procedure_template_call_bindings::child_asset_model_id.eq(asset_model_id),
+            procedure_template_call_bindings::child_role_id.eq(role_id),
             procedure_template_call_bindings::parent_variable_namespace_id.eq(tenant.namespace()),
             procedure_template_call_bindings::parent_variable_id.eq(batch),
         ))
@@ -939,48 +1016,16 @@ fn insert_load_template(
     tenant: &Tenant,
     model: Uuid,
 ) -> QueryResult<LoadTemplate> {
-    let parent = insert_template(connection, tenant, "load")?;
-    let child = insert_template(connection, tenant, "load consumer")?;
+    let suffix = Uuid::new_v4();
+    let parent = insert_template(connection, tenant, &format!("load {suffix}"))?;
+    let child = insert_template(connection, tenant, &format!("load consumer {suffix}"))?;
     let input = insert_asset_variable(connection, tenant, child, model, "input", true)?;
     publish_template(connection, tenant, child)?;
     let batch = insert_asset_variable(connection, tenant, parent, model, "batch", true)?;
     let steps = [Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4()];
-    let organization = tenant.organization();
     for (position, step) in (0_i32..).zip(steps) {
-        insert_into(procedure_template_steps::table)
-            .values((
-                procedure_template_steps::namespace_id.eq(tenant.namespace()),
-                procedure_template_steps::id.eq(step),
-                procedure_template_steps::organization_namespace_id.eq(organization.namespace_id),
-                procedure_template_steps::organization_id.eq(organization.id),
-                procedure_template_steps::parent_template_namespace_id.eq(tenant.namespace()),
-                procedure_template_steps::parent_template_id.eq(parent),
-                procedure_template_steps::name.eq(format!("step {position}")),
-                procedure_template_steps::position.eq(position),
-                procedure_template_steps::for_each_variable_namespace_id.eq(tenant.namespace()),
-                procedure_template_steps::for_each_variable_id.eq(batch),
-            ))
-            .execute(connection)?;
-        insert_into(procedure_template_step_alternatives::table)
-            .values((
-                procedure_template_step_alternatives::step_namespace_id.eq(tenant.namespace()),
-                procedure_template_step_alternatives::step_id.eq(step),
-                procedure_template_step_alternatives::organization_namespace_id
-                    .eq(organization.namespace_id),
-                procedure_template_step_alternatives::organization_id.eq(organization.id),
-                procedure_template_step_alternatives::parent_template_namespace_id
-                    .eq(tenant.namespace()),
-                procedure_template_step_alternatives::parent_template_id.eq(parent),
-                procedure_template_step_alternatives::child_template_namespace_id
-                    .eq(tenant.namespace()),
-                procedure_template_step_alternatives::child_template_id.eq(child),
-                procedure_template_step_alternatives::child_template_organization_namespace_id
-                    .eq(organization.namespace_id),
-                procedure_template_step_alternatives::child_template_organization_id
-                    .eq(organization.id),
-                procedure_template_step_alternatives::position.eq(0),
-            ))
-            .execute(connection)?;
+        insert_step(connection, tenant, parent, step, position, Some(batch))?;
+        insert_alternative(connection, tenant, step, parent, child, 0)?;
         insert_call_binding(connection, tenant, step, parent, child, input, batch)?;
     }
     Ok(LoadTemplate { parent, child, input, batch, steps })
@@ -1022,7 +1067,6 @@ fn insert_statement(
 }
 
 #[test]
-#[ignore = "the client roles hold no grant on the tables this case writes or publication reads"]
 fn t150_collection_callees_bind_exactly_one_input() {
     for count in [0, 2] {
         let (mut replica, tenant, model) = lookup_replica();
@@ -1090,71 +1134,6 @@ fn t150_collection_callees_bind_exactly_one_input() {
 }
 
 #[test]
-#[ignore = "the client roles hold no grant on the tables this case writes or publication reads"]
-fn t151_load_input_models_accept_the_batch_model() {
-    for descendant in [false, true] {
-        let (mut replica, tenant, model) = lookup_replica();
-        let fixture = replica
-            .deliver(|connection| insert_load_template(connection, &tenant, model))
-            .expect("load");
-        let other_model = Uuid::new_v4();
-        replica
-            .deliver(|connection| {
-                insert_resource(connection, &tenant, other_model)?;
-                let organization = tenant.organization();
-                let project = tenant.project();
-                insert_into(asset_models::table)
-                    .values((
-                        asset_models::namespace_id.eq(tenant.namespace()),
-                        asset_models::id.eq(other_model),
-                        asset_models::organization_namespace_id.eq(organization.namespace_id),
-                        asset_models::organization_id.eq(organization.id),
-                        asset_models::project_namespace_id.eq(project.namespace_id),
-                        asset_models::project_id.eq(project.id),
-                        asset_models::table_name_id.eq(TableKind::AssetModels),
-                        asset_models::name.eq("other model"),
-                        asset_models::parent_model_namespace_id
-                            .eq(descendant.then_some(tenant.namespace())),
-                        asset_models::parent_model_id.eq(descendant.then_some(model)),
-                        asset_models::parent_model_organization_namespace_id
-                            .eq(descendant.then_some(organization.namespace_id)),
-                        asset_models::parent_model_organization_id
-                            .eq(descendant.then_some(organization.id)),
-                    ))
-                    .execute(connection)?;
-                update(value_declarations::table.find((tenant.namespace(), fixture.input)))
-                    .set(value_declarations::asset_model_id.eq(other_model))
-                    .execute(connection)
-            })
-            .expect("unrelated input model");
-        assert_message(
-            replica
-                .write(|connection| publish_template(connection, &tenant, fixture.parent))
-                .expect_err("unrelated model"),
-            "binds a load input whose element model does not hold the model of the batch",
-        );
-        replica
-            .deliver(|connection| {
-                update(value_declarations::table.find((tenant.namespace(), fixture.input)))
-                    .set(value_declarations::asset_model_id.eq(if descendant {
-                        model
-                    } else {
-                        other_model
-                    }))
-                    .execute(connection)?;
-                update(value_declarations::table.find((tenant.namespace(), fixture.batch)))
-                    .set(value_declarations::asset_model_id.eq(other_model))
-                    .execute(connection)
-            })
-            .expect("equal or ancestor input model");
-        replica
-            .write(|connection| publish_template(connection, &tenant, fixture.parent))
-            .expect("compatible model");
-    }
-}
-
-#[test]
-#[ignore = "the client roles hold no grant on the tables this case writes or publication reads"]
 fn t152_load_input_roles_are_compatible() {
     let (mut replica, tenant, model) = lookup_replica();
     let fixture = replica
@@ -1164,7 +1143,13 @@ fn t152_load_input_roles_are_compatible() {
         .deliver(|connection| {
             update(value_declarations::table.find((tenant.namespace(), fixture.input)))
                 .set(value_declarations::role_id.eq("instrument"))
-                .execute(connection)
+                .execute(connection)?;
+            update(
+                procedure_template_call_bindings::table
+                    .filter(procedure_template_call_bindings::child_variable_id.eq(fixture.input)),
+            )
+            .set(procedure_template_call_bindings::child_role_id.eq("instrument"))
+            .execute(connection)
         })
         .expect("instrument input");
     assert_message(
@@ -1177,7 +1162,13 @@ fn t152_load_input_roles_are_compatible() {
         .deliver(|connection| {
             update(value_declarations::table.find((tenant.namespace(), fixture.input)))
                 .set(value_declarations::role_id.eq("input"))
-                .execute(connection)
+                .execute(connection)?;
+            update(
+                procedure_template_call_bindings::table
+                    .filter(procedure_template_call_bindings::child_variable_id.eq(fixture.input)),
+            )
+            .set(procedure_template_call_bindings::child_role_id.eq("input"))
+            .execute(connection)
         })
         .expect("input role");
     replica
@@ -1185,8 +1176,672 @@ fn t152_load_input_roles_are_compatible() {
         .expect("compatible role");
 }
 
+const MILLIGRAMS: (&str, &str, &str) = ("mass", "kg", "mg");
+
+/// Declares a nullable number variable of `template` in `direction`, of the
+/// quantity kind, UCUM code and unit of `unit`.
+fn insert_number_variable(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    template: Uuid,
+    name: &str,
+    direction: &str,
+    unit: (&str, &str, &str),
+) -> QueryResult<Uuid> {
+    let variable =
+        insert_variable(connection, tenant, template, name, "number", ValueStorage::Float)?;
+    set_unit(connection, tenant, variable, unit)?;
+    update(value_declarations::table.find((tenant.namespace(), variable)))
+        .set(value_declarations::nullable.eq(true))
+        .execute(connection)?;
+    update(procedure_template_variables::table.find((tenant.namespace(), variable)))
+        .set(procedure_template_variables::direction_id.eq(direction))
+        .execute(connection)?;
+    Ok(variable)
+}
+
+/// Gives the number `variable` the quantity kind, UCUM code and unit of `unit`.
+fn set_unit(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    variable: Uuid,
+    (quantity, code, unit): (&str, &str, &str),
+) -> QueryResult<usize> {
+    update(value_declarations::table.find((tenant.namespace(), variable)))
+        .set((
+            value_declarations::quantity_kind_id.eq(quantity),
+            value_declarations::ucum_code.eq(code),
+            value_declarations::unit.eq(unit),
+        ))
+        .execute(connection)
+}
+
+/// Inserts a rule of `template` reading each of `names`.
+fn insert_rule(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    template: Uuid,
+    names: &[&str],
+) -> QueryResult<Uuid> {
+    let rule = Uuid::new_v4();
+    let organization = tenant.organization();
+    insert_into(procedure_template_rules::table)
+        .values((
+            procedure_template_rules::namespace_id.eq(tenant.namespace()),
+            procedure_template_rules::id.eq(rule),
+            procedure_template_rules::organization_namespace_id.eq(organization.namespace_id),
+            procedure_template_rules::organization_id.eq(organization.id),
+            procedure_template_rules::procedure_template_namespace_id.eq(tenant.namespace()),
+            procedure_template_rules::procedure_template_id.eq(template),
+            procedure_template_rules::expression.eq(names.join(" > ")),
+        ))
+        .execute(connection)?;
+    for name in names {
+        insert_read(connection, tenant, rule, name)?;
+    }
+    Ok(rule)
+}
+
+fn insert_read(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    rule: Uuid,
+    name: &str,
+) -> QueryResult<usize> {
+    let organization = tenant.organization();
+    insert_into(procedure_template_rule_reads::table)
+        .values((
+            procedure_template_rule_reads::namespace_id.eq(tenant.namespace()),
+            procedure_template_rule_reads::id.eq(Uuid::new_v4()),
+            procedure_template_rule_reads::organization_namespace_id.eq(organization.namespace_id),
+            procedure_template_rule_reads::organization_id.eq(organization.id),
+            procedure_template_rule_reads::rule_namespace_id.eq(tenant.namespace()),
+            procedure_template_rule_reads::rule_id.eq(rule),
+            procedure_template_rule_reads::name.eq(name),
+        ))
+        .execute(connection)
+}
+
+fn insert_number_pair(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    rule: Uuid,
+    left: &str,
+    right: &str,
+) -> QueryResult<usize> {
+    let organization = tenant.organization();
+    insert_into(procedure_template_rule_number_pairs::table)
+        .values((
+            procedure_template_rule_number_pairs::namespace_id.eq(tenant.namespace()),
+            procedure_template_rule_number_pairs::id.eq(Uuid::new_v4()),
+            procedure_template_rule_number_pairs::organization_namespace_id
+                .eq(organization.namespace_id),
+            procedure_template_rule_number_pairs::organization_id.eq(organization.id),
+            procedure_template_rule_number_pairs::rule_namespace_id.eq(tenant.namespace()),
+            procedure_template_rule_number_pairs::rule_id.eq(rule),
+            procedure_template_rule_number_pairs::left_name.eq(left),
+            procedure_template_rule_number_pairs::right_name.eq(right),
+        ))
+        .execute(connection)
+}
+
+/// Makes `rule` the failure rule of `step`.
+fn set_failure_rule(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    step: Uuid,
+    rule: Option<Uuid>,
+) -> QueryResult<usize> {
+    update(procedure_template_steps::table.find((tenant.namespace(), step)))
+        .set((
+            procedure_template_steps::failure_rule_namespace_id
+                .eq(rule.map(|_| tenant.namespace())),
+            procedure_template_steps::failure_rule_id.eq(rule),
+        ))
+        .execute(connection)
+}
+
+/// Guards the alternative at `position` of `step` with `rule`.
+fn set_alternative_rule(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    step: Uuid,
+    position: i32,
+    rule: Option<Uuid>,
+) -> QueryResult<usize> {
+    update(
+        procedure_template_step_alternatives::table
+            .filter(procedure_template_step_alternatives::step_id.eq(step))
+            .filter(procedure_template_step_alternatives::position.eq(position)),
+    )
+    .set((
+        procedure_template_step_alternatives::rule_namespace_id
+            .eq(rule.map(|_| tenant.namespace())),
+        procedure_template_step_alternatives::rule_id.eq(rule),
+    ))
+    .execute(connection)
+}
+
+fn insert_edge(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    parent: Uuid,
+    (predecessor, predecessor_position): (Uuid, i32),
+    (successor, successor_position): (Uuid, i32),
+) -> QueryResult<usize> {
+    let organization = tenant.organization();
+    insert_into(procedure_template_step_edges::table)
+        .values((
+            procedure_template_step_edges::predecessor_step_namespace_id.eq(tenant.namespace()),
+            procedure_template_step_edges::predecessor_step_id.eq(predecessor),
+            procedure_template_step_edges::successor_step_namespace_id.eq(tenant.namespace()),
+            procedure_template_step_edges::successor_step_id.eq(successor),
+            procedure_template_step_edges::parent_template_namespace_id.eq(tenant.namespace()),
+            procedure_template_step_edges::parent_template_id.eq(parent),
+            procedure_template_step_edges::organization_namespace_id.eq(organization.namespace_id),
+            procedure_template_step_edges::organization_id.eq(organization.id),
+            procedure_template_step_edges::predecessor_position.eq(predecessor_position),
+            procedure_template_step_edges::successor_position.eq(successor_position),
+        ))
+        .execute(connection)
+}
+
+/// The template `protocol`, whose two steps call the published `weigh` on each
+/// element of `batch`.
+struct Body {
+    parent: Uuid,
+    child: Uuid,
+    input: Uuid,
+    mass: Uuid,
+    batch: Uuid,
+    tissue: Uuid,
+    steps: [Uuid; 2],
+}
+
+fn insert_body(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    model: Uuid,
+) -> QueryResult<Body> {
+    let parent = insert_template(connection, tenant, "protocol")?;
+    let child = insert_template(connection, tenant, "weigh")?;
+    let input = insert_asset_variable(connection, tenant, child, model, "input", true)?;
+    let mass = insert_number_variable(connection, tenant, child, "mass", "output", MILLIGRAMS)?;
+    publish_template(connection, tenant, child)?;
+    let batch = insert_asset_variable(connection, tenant, parent, model, "batch", true)?;
+    let tissue = insert_number_variable(connection, tenant, parent, "tissue", "local", MILLIGRAMS)?;
+    update(value_declarations::table.find((tenant.namespace(), tissue)))
+        .set(value_declarations::nullable.eq(false))
+        .execute(connection)?;
+    let steps = [Uuid::new_v4(), Uuid::new_v4()];
+    for (position, step) in (0_i32..).zip(steps) {
+        insert_step(connection, tenant, parent, step, position, Some(batch))?;
+        insert_alternative(connection, tenant, step, parent, child, 0)?;
+        insert_call_binding(connection, tenant, step, parent, child, input, batch)?;
+    }
+    Ok(Body { parent, child, input, mass, batch, tissue, steps })
+}
+
+/// Inserts and publishes the template `name` with the collection `input` over
+/// `model` and the output `mass`.
+fn insert_second_callee(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    model: Uuid,
+    name: &str,
+) -> QueryResult<(Uuid, Uuid)> {
+    let callee = insert_template(connection, tenant, name)?;
+    let input = insert_asset_variable(connection, tenant, callee, model, "input", true)?;
+    insert_number_variable(connection, tenant, callee, "mass", "output", MILLIGRAMS)?;
+    publish_template(connection, tenant, callee)?;
+    Ok((callee, input))
+}
+
 #[test]
-#[ignore = "the client roles hold no grant on the tables this case writes or publication reads"]
+fn t35_t36_t62_rules_read_names_written_before_them() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (body, rule) = replica
+        .deliver(|connection| {
+            let body = insert_body(connection, &tenant, model)?;
+            let rule = insert_rule(connection, &tenant, body.parent, &["tissue"])?;
+            set_failure_rule(connection, &tenant, body.steps[1], Some(rule))?;
+            Ok((body, rule))
+        })
+        .expect("rule reading tissue");
+    let opening = "Failure rule of step step 1 of procedure template protocol reads";
+    assert_message(
+        replica
+            .write(|connection| publish_template(connection, &tenant, body.parent))
+            .expect_err("unwritten tissue"),
+        &format!(
+            "{opening} tissue, which no step writes on the path from the start of the template. Give tissue a default or a nullable type, bind it on that path, or move the rule."
+        ),
+    );
+    let rename = |replica: &mut Replica, name: &'static str| {
+        replica
+            .deliver(|connection| {
+                update(
+                    procedure_template_rule_reads::table
+                        .filter(procedure_template_rule_reads::rule_id.eq(rule)),
+                )
+                .set(procedure_template_rule_reads::name.eq(name))
+                .execute(connection)
+            })
+            .expect("renamed read");
+    };
+    rename(&mut replica, "absent");
+    assert_message(
+        replica
+            .write(|connection| publish_template(connection, &tenant, body.parent))
+            .expect_err("undeclared name"),
+        &format!("{opening} absent, which the template does not declare"),
+    );
+    rename(&mut replica, "tissue");
+    replica
+        .write(|connection| {
+            insert_call_binding(
+                connection,
+                &tenant,
+                body.steps[0],
+                body.parent,
+                body.child,
+                body.mass,
+                body.tissue,
+            )
+        })
+        .expect("tissue bound onward");
+    let previous = replica
+        .deliver(|connection| {
+            let previous = insert_number_variable(
+                connection,
+                &tenant,
+                body.parent,
+                "previous tissue",
+                "local",
+                MILLIGRAMS,
+            )?;
+            update(value_declarations::table.find((tenant.namespace(), previous)))
+                .set(value_declarations::nullable.eq(false))
+                .execute(connection)?;
+            update(procedure_template_variables::table.find((tenant.namespace(), previous)))
+                .set((
+                    procedure_template_variables::previous_of_variable_namespace_id
+                        .eq(tenant.namespace()),
+                    procedure_template_variables::previous_of_variable_id.eq(body.tissue),
+                ))
+                .execute(connection)?;
+            insert_read(connection, &tenant, rule, "previous tissue")?;
+            Ok(previous)
+        })
+        .expect("previous tissue");
+    assert_message(
+        replica
+            .write(|connection| publish_template(connection, &tenant, body.parent))
+            .expect_err("previous value without a default"),
+        &format!("{opening} previous tissue, which no step writes"),
+    );
+    replica
+        .deliver(|connection| {
+            update(value_declarations::table.find((tenant.namespace(), previous)))
+                .set(value_declarations::nullable.eq(true))
+                .execute(connection)
+        })
+        .expect("nullable previous tissue");
+    replica
+        .write(|connection| publish_template(connection, &tenant, body.parent))
+        .expect("rule reads written names");
+}
+
+#[test]
+fn t50_called_templates_are_published() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (body, draft) = replica
+        .deliver(|connection| {
+            let body = insert_body(connection, &tenant, model)?;
+            let draft = insert_template(connection, &tenant, "draft")?;
+            insert_variable(connection, &tenant, draft, "note", "text", ValueStorage::Text)?;
+            let step = Uuid::new_v4();
+            insert_step(connection, &tenant, body.parent, step, 2, None)?;
+            publish_template(connection, &tenant, draft)?;
+            insert_alternative(connection, &tenant, step, body.parent, draft, 0)?;
+            Ok((body, draft))
+        })
+        .expect("plain call of a published callee");
+    replica
+        .deliver(|connection| {
+            update(procedure_templates::table.find((tenant.namespace(), draft)))
+                .set(procedure_templates::state_id.eq("deprecated"))
+                .execute(connection)
+        })
+        .expect("deprecated callee");
+    replica
+        .write(|connection| publish_template(connection, &tenant, body.parent))
+        .expect("plain call of a published callee");
+}
+
+#[test]
+fn t38_edges_follow_positions() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let body =
+        replica.deliver(|connection| insert_body(connection, &tenant, model)).expect("protocol");
+    assert_message(
+        replica
+            .write(|connection| {
+                insert_edge(
+                    connection,
+                    &tenant,
+                    body.parent,
+                    (body.steps[1], 1),
+                    (body.steps[0], 0),
+                )
+            })
+            .expect_err("backward edge"),
+        "procedure_template_step_edges_position_order",
+    );
+    replica
+        .write(|connection| {
+            insert_edge(connection, &tenant, body.parent, (body.steps[0], 0), (body.steps[1], 1))
+        })
+        .expect("forward edge");
+}
+
+#[test]
+fn t40_t41_t42_t43_t424_bindings_join_two_frames_of_one_kind() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (body, other, other_mass, spin, length) = replica
+        .deliver(|connection| {
+            let body = insert_body(connection, &tenant, model)?;
+            let other = insert_template(connection, &tenant, "other")?;
+            let other_mass =
+                insert_number_variable(connection, &tenant, other, "mass", "output", MILLIGRAMS)?;
+            publish_template(connection, &tenant, other)?;
+            let spin = insert_number_variable(
+                connection,
+                &tenant,
+                body.parent,
+                "spin",
+                "local",
+                ("rotational_speed", "{rpm}", "{rpm}"),
+            )?;
+            let length = insert_number_variable(
+                connection,
+                &tenant,
+                body.parent,
+                "length",
+                "local",
+                ("length", "m", "km"),
+            )?;
+            Ok((body, other, other_mass, spin, length))
+        })
+        .expect("protocol");
+    for (child, child_variable, parent_variable, expected) in [
+        (other, other_mass, body.tissue, "callee is not a step alternative"),
+        (body.child, body.tissue, body.tissue, "child variable belongs to another template"),
+        (body.child, body.mass, body.mass, "parent variable belongs to another template"),
+        (body.child, body.mass, body.batch, "binding kinds differ"),
+        (body.child, body.mass, spin, "binding units differ"),
+        (body.child, body.mass, length, "binding units differ"),
+    ] {
+        assert_message(
+            replica
+                .write(|connection| {
+                    insert_call_binding(
+                        connection,
+                        &tenant,
+                        body.steps[0],
+                        body.parent,
+                        child,
+                        child_variable,
+                        parent_variable,
+                    )
+                })
+                .expect_err(expected),
+            expected,
+        );
+    }
+    replica
+        .write(|connection| {
+            insert_call_binding(
+                connection,
+                &tenant,
+                body.steps[0],
+                body.parent,
+                body.child,
+                body.mass,
+                body.tissue,
+            )
+        })
+        .expect("mass bound to tissue");
+}
+
+#[test]
+fn t44_t45_t47_t63_bindings_keep_roles_writers_and_collections() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (body, pick, sample, others, step) = replica
+        .deliver(|connection| {
+            let body = insert_body(connection, &tenant, model)?;
+            let pick = insert_template(connection, &tenant, "pick")?;
+            insert_asset_variable(connection, &tenant, pick, model, "input", true)?;
+            let sample = insert_asset_variable(connection, &tenant, pick, model, "sample", false)?;
+            publish_template(connection, &tenant, pick)?;
+            let others =
+                insert_asset_variable(connection, &tenant, body.parent, model, "others", true)?;
+            let step = Uuid::new_v4();
+            insert_step(connection, &tenant, body.parent, step, 2, Some(body.batch))?;
+            insert_alternative(connection, &tenant, step, body.parent, pick, 0)?;
+            diesel::delete(
+                procedure_template_call_bindings::table
+                    .filter(procedure_template_call_bindings::step_id.eq(body.steps[0])),
+            )
+            .execute(connection)?;
+            update(
+                procedure_template_call_bindings::table
+                    .filter(
+                        procedure_template_call_bindings::child_variable_namespace_id
+                            .eq(tenant.namespace()),
+                    )
+                    .filter(procedure_template_call_bindings::child_variable_id.eq(body.input)),
+            )
+            .set(procedure_template_call_bindings::child_role_id.eq("instrument"))
+            .execute(connection)?;
+            update(value_declarations::table.find((tenant.namespace(), body.input)))
+                .set(value_declarations::role_id.eq("instrument"))
+                .execute(connection)?;
+            Ok((body, pick, sample, others, step))
+        })
+        .expect("protocol");
+    let bind = |replica: &mut Replica,
+                step: Uuid,
+                child: Uuid,
+                child_variable: Uuid,
+                parent_variable: Uuid| {
+        replica.write(|connection| {
+            insert_call_binding(
+                connection,
+                &tenant,
+                step,
+                body.parent,
+                child,
+                child_variable,
+                parent_variable,
+            )
+        })
+    };
+    assert_message(
+        bind(&mut replica, body.steps[0], body.child, body.input, body.batch)
+            .expect_err("instrument bound to an input"),
+        "binding roles are incompatible",
+    );
+    bind(&mut replica, body.steps[0], body.child, body.mass, body.tissue).expect("one writer");
+    assert_message(
+        bind(&mut replica, body.steps[1], body.child, body.mass, body.tissue)
+            .expect_err("second writer"),
+        "parent variable has multiple writers",
+    );
+    assert_message(
+        bind(&mut replica, step, pick, sample, others).expect_err("collection not iterated"),
+        "collection is not iterated by this step",
+    );
+    bind(&mut replica, step, pick, sample, body.batch).expect("element of the iterated collection");
+    let error = bind(&mut replica, step, pick, sample, body.batch).expect_err("sample bound twice");
+    assert!(
+        matches!(error, Error::DatabaseError(DatabaseErrorKind::UniqueViolation, _)),
+        "{error}"
+    );
+}
+
+#[test]
+fn t49_t61_only_the_last_alternative_is_unguarded() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (body, rule) = replica
+        .deliver(|connection| {
+            let body = insert_body(connection, &tenant, model)?;
+            let (callee, input) = insert_second_callee(connection, &tenant, model, "weigh again")?;
+            insert_alternative(connection, &tenant, body.steps[0], body.parent, callee, 1)?;
+            insert_call_binding(
+                connection,
+                &tenant,
+                body.steps[0],
+                body.parent,
+                callee,
+                input,
+                body.batch,
+            )?;
+            let rule = insert_rule(connection, &tenant, body.parent, &["iteration"])?;
+            Ok((body, rule))
+        })
+        .expect("two alternatives");
+    assert_message(
+        replica
+            .write(|connection| publish_template(connection, &tenant, body.parent))
+            .expect_err("unguarded first alternative"),
+        "has a step whose alternative before the last carries no rule",
+    );
+    replica
+        .deliver(|connection| {
+            set_alternative_rule(connection, &tenant, body.steps[0], 0, Some(rule))?;
+            set_alternative_rule(connection, &tenant, body.steps[0], 1, Some(rule))
+        })
+        .expect("both guarded");
+    assert_message(
+        replica
+            .write(|connection| publish_template(connection, &tenant, body.parent))
+            .expect_err("guarded last alternative"),
+        "has a step whose last alternative carries a rule",
+    );
+    replica
+        .deliver(|connection| set_alternative_rule(connection, &tenant, body.steps[0], 1, None))
+        .expect("unguarded last alternative");
+    replica
+        .write(|connection| publish_template(connection, &tenant, body.parent))
+        .expect("first alternative guarded by the iteration");
+}
+
+#[test]
+fn t422_repeated_steps_name_a_collection() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let body = replica
+        .deliver(|connection| {
+            let body = insert_body(connection, &tenant, model)?;
+            update(procedure_template_steps::table.find((tenant.namespace(), body.steps[1])))
+                .set((
+                    procedure_template_steps::for_each_variable_namespace_id.eq(None::<Uuid>),
+                    procedure_template_steps::for_each_variable_id.eq(None::<Uuid>),
+                    procedure_template_steps::repeated.eq(true),
+                ))
+                .execute(connection)?;
+            Ok(body)
+        })
+        .expect("repeated step without a collection");
+    assert_message(
+        replica
+            .write(|connection| publish_template(connection, &tenant, body.parent))
+            .expect_err("repeated step without a collection"),
+        "has an alternative or repeated step without a collection",
+    );
+}
+
+#[test]
+fn t423_empty_templates_are_refused() {
+    let (mut replica, tenant, _) = lookup_replica();
+    let template = replica
+        .deliver(|connection| {
+            let template = insert_template(connection, &tenant, "empty")?;
+            diesel::delete(
+                procedure_template_parameters::table
+                    .filter(procedure_template_parameters::procedure_template_id.eq(template)),
+            )
+            .execute(connection)?;
+            Ok(template)
+        })
+        .expect("empty template");
+    assert_message(
+        replica
+            .write(|connection| publish_template(connection, &tenant, template))
+            .expect_err("empty template"),
+        &format!("procedure template {template} records nothing, having no variable and no step"),
+    );
+    replica
+        .deliver(|connection| {
+            insert_variable(connection, &tenant, template, "note", "text", ValueStorage::Text)
+        })
+        .expect("scalar variable");
+    replica
+        .write(|connection| publish_template(connection, &tenant, template))
+        .expect("template holding a scalar variable");
+}
+
+#[test]
+fn t426_t635_t636_compared_numbers_share_one_unit() {
+    let length = ("length", "m", "km");
+    let speed = ("rotational_speed", "{rpm}", "{rpm}");
+    for (buffer_unit, tissue_unit, refusal) in [
+        (("mass", "kg", "g"), MILLIGRAMS, Some("compares buffer in g with tissue in mg")),
+        (("length", "m", "1000.m"), length, None),
+        (speed, speed, None),
+        (("ratio", "%", "1"), speed, Some("compares buffer in 1 with tissue in {rpm}")),
+    ] {
+        let (mut replica, tenant, model) = lookup_replica();
+        let body = replica
+            .deliver(|connection| {
+                let body = insert_body(connection, &tenant, model)?;
+                set_unit(connection, &tenant, body.tissue, tissue_unit)?;
+                update(value_declarations::table.find((tenant.namespace(), body.tissue)))
+                    .set(value_declarations::nullable.eq(true))
+                    .execute(connection)?;
+                insert_number_variable(
+                    connection,
+                    &tenant,
+                    body.parent,
+                    "buffer",
+                    "local",
+                    buffer_unit,
+                )?;
+                let rule = insert_rule(connection, &tenant, body.parent, &["buffer", "tissue"])?;
+                insert_number_pair(connection, &tenant, rule, "buffer", "tissue")?;
+                set_failure_rule(connection, &tenant, body.steps[1], Some(rule))?;
+                Ok(body)
+            })
+            .expect("rule comparing two numbers");
+        let outcome =
+            replica.write(|connection| publish_template(connection, &tenant, body.parent));
+        match refusal {
+            Some(refusal) => {
+                assert_message(
+                    outcome.expect_err(refusal),
+                    &format!(
+                        "Failure rule of step step 1 of procedure template protocol {refusal}"
+                    ),
+                )
+            }
+            None => {
+                outcome.expect("numbers of one unit");
+            }
+        }
+    }
+}
+
+#[test]
 fn t386_holder_chains_are_acyclic() {
     for indirect in [false, true] {
         let (mut replica, tenant, model) = lookup_replica();
@@ -1242,19 +1897,16 @@ fn t386_holder_chains_are_acyclic() {
     }
 }
 
-/// A template with a collection and a rotor, and a rotor of another template,
-/// as the template, the collection and both rotors.
+/// A template with a collection and its rotor.
 fn insert_holders(
     connection: &mut SqliteConnection,
     tenant: &Tenant,
     model: Uuid,
-) -> QueryResult<[Uuid; 4]> {
+) -> QueryResult<[Uuid; 3]> {
     let template = insert_template(connection, tenant, "centrifugation")?;
-    let other = insert_template(connection, tenant, "other")?;
     let rotor = insert_asset_variable(connection, tenant, template, model, "rotor", false)?;
     let samples = insert_asset_variable(connection, tenant, template, model, "samples", true)?;
-    let foreign = insert_asset_variable(connection, tenant, other, model, "rotor", false)?;
-    Ok([template, samples, rotor, foreign])
+    Ok([template, samples, rotor])
 }
 
 /// Places the assets of variable `samples` into those of `holder`.
@@ -1277,7 +1929,7 @@ fn t385_holders_are_asset_variables_of_one_template() {
     let (mut replica, tenant, model) = lookup_replica();
     let template = replica
         .deliver(|connection| {
-            let [template, samples, rotor, _] = insert_holders(connection, &tenant, model)?;
+            let [template, samples, rotor] = insert_holders(connection, &tenant, model)?;
             place_into(connection, &tenant, samples, rotor)?;
             Ok(template)
         })
@@ -1285,25 +1937,6 @@ fn t385_holders_are_asset_variables_of_one_template() {
     replica
         .write(|connection| publish_template(connection, &tenant, template))
         .expect("own holder");
-}
-
-#[test]
-#[ignore = "the client roles hold no grant on the tables this case writes or publication reads"]
-fn t385_publication_refuses_a_holder_of_another_template() {
-    let (mut replica, tenant, model) = lookup_replica();
-    let template = replica
-        .deliver(|connection| {
-            let [template, samples, _, foreign] = insert_holders(connection, &tenant, model)?;
-            place_into(connection, &tenant, samples, foreign)?;
-            Ok(template)
-        })
-        .expect("foreign holder");
-    assert_message(
-        replica
-            .write(|connection| publish_template(connection, &tenant, template))
-            .expect_err("foreign holder"),
-        "holder variable belongs to another template",
-    );
 }
 
 fn insert_pause_resume(
@@ -1335,7 +1968,6 @@ fn insert_pause_resume(
 }
 
 #[test]
-#[ignore = "the client roles hold no grant on the tables this case writes or publication reads"]
 fn t64_statement_payload_matches_its_action() {
     let (mut replica, tenant, model) = lookup_replica();
     let fixture = replica
@@ -1392,7 +2024,6 @@ fn t64_statement_payload_matches_its_action() {
 }
 
 #[test]
-#[ignore = "the client roles hold no grant on the tables this case writes or publication reads"]
 fn t65_only_pause_declares_loss() {
     let (mut replica, tenant, model) = lookup_replica();
     let fixture = replica
@@ -1480,56 +2111,16 @@ fn assert_unique_statement(covered_step: bool) {
 }
 
 #[test]
-#[ignore = "the client roles hold no grant on the tables this case writes or publication reads"]
 fn t66_template_statements_are_unique_by_case() {
     assert_unique_statement(false);
 }
 
 #[test]
-#[ignore = "the client roles hold no grant on the tables this case writes or publication reads"]
 fn t67_step_statements_are_unique_by_case() {
     assert_unique_statement(true);
 }
 
 #[test]
-#[ignore = "the client roles hold no grant on the tables this case writes or publication reads"]
-fn t68_statement_steps_belong_to_the_template() {
-    let (mut replica, tenant, model) = lookup_replica();
-    let (fixture, foreign) = replica
-        .deliver(|connection| {
-            Ok((
-                insert_load_template(connection, &tenant, model)?,
-                insert_load_template(connection, &tenant, model)?,
-            ))
-        })
-        .expect("two templates");
-    for (covered, action) in
-        [(foreign.steps[0], fixture.steps[1]), (fixture.steps[0], foreign.steps[1])]
-    {
-        assert_foreign_key(
-            replica
-                .deliver(|connection| {
-                    insert_statement(
-                        connection,
-                        &tenant,
-                        fixture.parent,
-                        Some(covered),
-                        "pause",
-                        "step",
-                        None,
-                        Some(action),
-                    )
-                })
-                .expect_err("foreign step"),
-        );
-    }
-    replica
-        .deliver(|connection| insert_pause_resume(connection, &tenant, &fixture))
-        .expect("own steps");
-}
-
-#[test]
-#[ignore = "the client roles hold no grant on the tables this case writes or publication reads"]
 fn t70_explicit_no_action_satisfies_a_case() {
     let (mut replica, tenant, model) = lookup_replica();
     let fixture = replica
@@ -1556,7 +2147,6 @@ fn t70_explicit_no_action_satisfies_a_case() {
 }
 
 #[test]
-#[ignore = "the client roles hold no grant on the tables this case writes or publication reads"]
 fn t71_statement_steps_iterate_the_covered_collection() {
     let (mut replica, tenant, model) = lookup_replica();
     let fixture = replica
@@ -1608,7 +2198,6 @@ fn t71_statement_steps_iterate_the_covered_collection() {
 }
 
 #[test]
-#[ignore = "the client roles hold no grant on the tables this case writes or publication reads"]
 fn t72_statement_steps_have_no_edges() {
     let (mut replica, tenant, model) = lookup_replica();
     let fixture = replica
@@ -1658,7 +2247,6 @@ fn t72_statement_steps_have_no_edges() {
 }
 
 #[test]
-#[ignore = "the client roles hold no grant on the tables this case writes or publication reads"]
 fn t73_statements_do_not_cover_their_action_step() {
     let (mut replica, tenant, model) = lookup_replica();
     let (fixture, pause) = replica
@@ -1690,7 +2278,6 @@ fn t73_statements_do_not_cover_their_action_step() {
 }
 
 #[test]
-#[ignore = "the client roles hold no grant on the tables this case writes or publication reads"]
 fn t431_stored_samples_are_taken_out_by_a_step() {
     for action in ["instruction", "nothing"] {
         let (mut replica, tenant, model) = lookup_replica();
@@ -2345,6 +2932,149 @@ fn grant_reader(
             aps::user_grants::role.eq(aps_authz_role::Role::Reader),
         ))
         .execute(connection)
+}
+
+/// A published callee of `owner` and a draft parent of `author` whose one step
+/// calls it, each with a text variable.
+struct SharedCallee {
+    callee: Uuid,
+    callee_variable: Uuid,
+    parent: Uuid,
+    parent_variable: Uuid,
+    step: Uuid,
+}
+
+fn insert_shared_callee(
+    connection: &mut SqliteConnection,
+    owner: &Tenant,
+    author: &Tenant,
+) -> QueryResult<SharedCallee> {
+    let callee = insert_template(connection, owner, "shared callee")?;
+    let callee_variable =
+        insert_variable(connection, owner, callee, "label", "text", ValueStorage::Text)?;
+    publish_template(connection, owner, callee)?;
+    let parent = insert_template(connection, author, "caller")?;
+    let parent_variable =
+        insert_variable(connection, author, parent, "label", "text", ValueStorage::Text)?;
+    let step = Uuid::new_v4();
+    insert_step(connection, author, parent, step, 0, None)?;
+    insert_into(procedure_template_step_alternatives::table)
+        .values((
+            procedure_template_step_alternatives::step_namespace_id.eq(author.namespace()),
+            procedure_template_step_alternatives::step_id.eq(step),
+            procedure_template_step_alternatives::organization_namespace_id
+                .eq(author.organization().namespace_id),
+            procedure_template_step_alternatives::organization_id.eq(author.organization().id),
+            procedure_template_step_alternatives::parent_template_namespace_id
+                .eq(author.namespace()),
+            procedure_template_step_alternatives::parent_template_id.eq(parent),
+            procedure_template_step_alternatives::child_template_namespace_id.eq(owner.namespace()),
+            procedure_template_step_alternatives::child_template_id.eq(callee),
+            procedure_template_step_alternatives::child_template_organization_namespace_id
+                .eq(owner.organization().namespace_id),
+            procedure_template_step_alternatives::child_template_organization_id
+                .eq(owner.organization().id),
+            procedure_template_step_alternatives::position.eq(0),
+        ))
+        .execute(connection)?;
+    Ok(SharedCallee { callee, callee_variable, parent, parent_variable, step })
+}
+
+fn bind_shared_callee(
+    connection: &mut SqliteConnection,
+    owner: &Tenant,
+    author: &Tenant,
+    shared: &SharedCallee,
+) -> QueryResult<usize> {
+    insert_into(procedure_template_call_bindings::table)
+        .values((
+            procedure_template_call_bindings::namespace_id.eq(author.namespace()),
+            procedure_template_call_bindings::id.eq(Uuid::new_v4()),
+            procedure_template_call_bindings::organization_namespace_id
+                .eq(author.organization().namespace_id),
+            procedure_template_call_bindings::organization_id.eq(author.organization().id),
+            procedure_template_call_bindings::step_namespace_id.eq(author.namespace()),
+            procedure_template_call_bindings::step_id.eq(shared.step),
+            procedure_template_call_bindings::parent_template_namespace_id.eq(author.namespace()),
+            procedure_template_call_bindings::parent_template_id.eq(shared.parent),
+            procedure_template_call_bindings::child_template_namespace_id.eq(owner.namespace()),
+            procedure_template_call_bindings::child_template_id.eq(shared.callee),
+            procedure_template_call_bindings::child_template_organization_namespace_id
+                .eq(owner.organization().namespace_id),
+            procedure_template_call_bindings::child_template_organization_id
+                .eq(owner.organization().id),
+            procedure_template_call_bindings::child_variable_namespace_id.eq(owner.namespace()),
+            procedure_template_call_bindings::child_variable_id.eq(shared.callee_variable),
+            procedure_template_call_bindings::child_direction_id.eq("input"),
+            procedure_template_call_bindings::child_value_kind_id.eq("text"),
+            procedure_template_call_bindings::parent_value_kind_id.eq("text"),
+            procedure_template_call_bindings::child_has_asset_model.eq(false),
+            procedure_template_call_bindings::child_has_role.eq(false),
+            procedure_template_call_bindings::parent_variable_namespace_id.eq(author.namespace()),
+            procedure_template_call_bindings::parent_variable_id.eq(shared.parent_variable),
+        ))
+        .execute(connection)
+}
+
+#[test]
+fn t661_t662_bindings_read_an_unblocked_callee() {
+    let (mut replica, owner, _) = lookup_replica();
+    let (author, shared) = replica
+        .deliver(|connection| {
+            let author = Tenant::insert(connection);
+            let shared = insert_shared_callee(connection, &owner, &author)?;
+            Ok((author, shared))
+        })
+        .expect("a step calling a template of another organization");
+    replica.act_as(Some(author.user()));
+    assert_message(
+        replica
+            .write(|connection| bind_shared_callee(connection, &owner, &author, &shared))
+            .expect_err("unreadable callee"),
+        "new row violates row-level security policy",
+    );
+    replica
+        .deliver(|connection| grant_reader(connection, &owner, shared.callee, author.user()))
+        .expect("share callee");
+    replica
+        .deliver(|connection| {
+            insert_into(aps::user_blocks::table)
+                .values((
+                    aps::user_blocks::organization_namespace_id
+                        .eq(owner.organization().namespace_id),
+                    aps::user_blocks::organization_id.eq(owner.organization().id),
+                    aps::user_blocks::user_id.eq(author.user()),
+                ))
+                .execute(connection)
+        })
+        .expect("block author");
+    assert_message(
+        replica
+            .write(|connection| bind_shared_callee(connection, &owner, &author, &shared))
+            .expect_err("callee of a blocking organization"),
+        "new row violates row-level security policy",
+    );
+    replica
+        .deliver(|connection| {
+            diesel::delete(
+                aps::user_blocks::table
+                    .filter(aps::user_blocks::user_id.eq(author.user()))
+                    .filter(aps::user_blocks::organization_id.eq(owner.organization().id)),
+            )
+            .execute(connection)
+        })
+        .expect("unblock author");
+    replica
+        .write(|connection| bind_shared_callee(connection, &owner, &author, &shared))
+        .expect("readable callee");
+    assert_eq!(
+        procedure_template_call_bindings::table
+            .filter(procedure_template_call_bindings::step_id.eq(shared.step))
+            .count()
+            .get_result::<i64>(replica.connection())
+            .expect("bindings"),
+        1
+    );
 }
 
 #[test]

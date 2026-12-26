@@ -78,6 +78,36 @@ SELECT set_config('app.installation_namespace_id', '', true), set_config('app.in
 SET ROLE authenticated;
 SELECT pg_temp.new_template('c0000000-0000-7000-8000-000000000001', 'caller performers');
 SELECT pg_temp.new_slot('d0000000-0000-7000-8000-000000000001', 'c0000000-0000-7000-8000-000000000001', 'optional input', 'a0000000-0000-7000-8000-000000000001', 'input', 0, 1);
+RESET ROLE;
+SELECT set_config('app.installation_namespace_id', :'namespace', true), set_config('app.installation_id', :'installation', true);
+SELECT set_config('app.bot_list', string_agg(tablename || ':read', ',') || ',procedure_templates:update', true)
+FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'procedure_template_rules';
+SAVEPOINT publication_scope;
+SET ROLE bot_installation;
+SELECT throws_ok($$UPDATE procedure_templates SET state_id = 'published' WHERE id = 'c0000000-0000-7000-8000-000000000001'$$,
+  '42501', NULL, 'installation publication requires rules read scope');
+ROLLBACK TO publication_scope;
+SET ROLE delegated;
+SELECT throws_ok($$UPDATE procedure_templates SET state_id = 'published' WHERE id = 'c0000000-0000-7000-8000-000000000001'$$,
+  '42501', NULL, 'delegated publication requires rules read scope');
+ROLLBACK TO publication_scope;
+SELECT set_config('app.bot_list', current_setting('app.bot_list') || ',procedure_template_rules:read', true);
+SET ROLE bot_installation;
+SELECT lives_ok($$UPDATE procedure_templates SET state_id = 'published' WHERE id = 'c0000000-0000-7000-8000-000000000001'$$,
+  'installation publishes with rules read scope');
+SELECT is((SELECT state_id FROM procedure_templates WHERE id = 'c0000000-0000-7000-8000-000000000001'), 'published',
+  'installation publication persists');
+ROLLBACK TO publication_scope;
+SELECT set_config('app.bot_list', current_setting('app.bot_list') || ',procedure_template_rules:read', true);
+SET ROLE delegated;
+SELECT lives_ok($$UPDATE procedure_templates SET state_id = 'published' WHERE id = 'c0000000-0000-7000-8000-000000000001'$$,
+  'delegated caller publishes with rules read scope');
+SELECT is((SELECT state_id FROM procedure_templates WHERE id = 'c0000000-0000-7000-8000-000000000001'), 'published',
+  'delegated publication persists');
+ROLLBACK TO publication_scope;
+RELEASE SAVEPOINT publication_scope;
+SELECT set_config('app.installation_namespace_id', '', true), set_config('app.installation_id', '', true);
+SET ROLE authenticated;
 UPDATE procedure_templates SET state_id = 'published' WHERE id = 'c0000000-0000-7000-8000-000000000001';
 SELECT lives_ok($$SELECT pg_temp.new_procedure('f0000000-0000-7000-8000-000000000001', 'c0000000-0000-7000-8000-000000000001', 'in_progress', NULL, NULL)$$, 'user starts a procedure as its performer');
 SELECT throws_ok($$UPDATE procedures SET performed_by_id = '10000000-0000-7000-8000-000000000002' WHERE id = 'f0000000-0000-7000-8000-000000000001'$$, '23514', NULL, 'user cannot spoof another performer');

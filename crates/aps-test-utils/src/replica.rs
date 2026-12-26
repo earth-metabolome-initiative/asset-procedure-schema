@@ -21,7 +21,8 @@ use pg2sqlite::{
     postgres::Server,
     prelude::{
         ArrayRepresentation, CaseFoldFunctions, HelperFunction, JsonbFunctions, Pg2Sqlite,
-        Pg2SqliteOptions, RegexFunctions, Script, SessionVariableMapping, UuidRepresentation,
+        Pg2SqliteOptions, RegexFunctions, SessionVariableMapping, TranslationReport,
+        UuidRepresentation,
     },
     programs::unprepared_programs,
 };
@@ -111,7 +112,11 @@ fn jsonb_functions() -> JsonbFunctions {
 }
 
 /// The functions of `pg_ucumber` the schema calls, which `ucumber` registers.
-const UCUM_FUNCTIONS: [&str; 2] = ["ucum_is_strict", "ucum_is_commensurable"];
+const UCUM_FUNCTIONS: [&str; 3] = ["ucum_is_strict", "ucum_is_commensurable", "ucum_is_same_unit"];
+
+const TEMPLATE_WRITERS: &str = "(namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))";
+const TEMPLATE_READERS: &str = "(organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role)) \
+     OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))";
 
 /// The options the replica translates under.
 fn options() -> Pg2SqliteOptions {
@@ -121,7 +126,16 @@ fn options() -> Pg2SqliteOptions {
         .with_rls_audit_table_name("rls_audit")
         .with_rls_exemption_function("connetto_write_exempt")
         .with_runtime_role_function("acting_role")
-        .with_deployment(connetto_schema_lint::requests())
+        .with_deployment(
+            connetto_schema_lint::requests()
+                .with_row_implication(
+                    "public",
+                    "procedure_templates",
+                    TEMPLATE_WRITERS,
+                    TEMPLATE_READERS,
+                )
+                .expect("the procedure_templates row implication"),
+        )
         .with_server_derived_write_function("server_derived_write")
         .with_jsonb_functions(jsonb_functions())
         .with_regex_functions(regex_functions())
@@ -152,6 +166,8 @@ struct ReplicaScript {
     /// The helpers every connection registers as table-valued functions
     /// before running any statement.
     functions: Vec<ReplicaFunction>,
+    /// The warnings pg2sqlite reports on the translation.
+    warnings: Vec<String>,
 }
 
 /// A helper the statements call as a table-valued function, as text.
@@ -167,12 +183,14 @@ struct ReplicaFunction {
     body: String,
 }
 
-impl<S: ToString> From<&Script<S>> for ReplicaScript {
-    fn from(script: &Script<S>) -> Self {
+impl From<&TranslationReport> for ReplicaScript {
+    fn from(report: &TranslationReport) -> Self {
+        let script = &report.script;
         Self {
             statements: script.iter().map(ToString::to_string).collect(),
             before_commit: script.before_commit.iter().map(ToString::to_string).collect(),
             functions: script.functions.iter().map(ReplicaFunction::from).collect(),
+            warnings: report.warnings.iter().map(ToString::to_string).collect(),
         }
     }
 }
@@ -216,7 +234,7 @@ fn translate(schema: &[String]) -> ReplicaScript {
         .unwrap_or_else(|error| panic!("pg2sqlite refuses the schema: {error}"));
     drop((connection, database));
     lease.close().expect("the released lease");
-    ReplicaScript::from(&report.script)
+    ReplicaScript::from(&report)
 }
 
 /// The `Cargo.lock` entries of every package from a registry or a git
@@ -287,6 +305,13 @@ fn cached_script() -> ReplicaScript {
 static SCRIPT: LazyLock<ReplicaScript> = LazyLock::new(cached_script);
 
 static PREPARED: Once = Once::new();
+
+/// The warnings pg2sqlite reports on the replica's translation, each as one
+/// line, among them every construct it leaves to the server.
+#[must_use]
+pub fn translation_warnings() -> &'static [String] {
+    &SCRIPT.warnings
+}
 
 /// An APS caller's PostgreSQL role.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

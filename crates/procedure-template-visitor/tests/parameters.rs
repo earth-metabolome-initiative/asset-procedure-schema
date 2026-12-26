@@ -1,12 +1,13 @@
 //! The step alternatives, the parameters a template declares and the values its
 //! parent's steps fix for them, as the template graph loads them.
 
-use aps_procedure_templates::{
-    procedure_template_step_alternatives, procedure_template_steps, procedure_templates,
+use aps_app_installations::{
+    procedure_template_parameters, procedure_template_step_alternatives,
+    procedure_template_step_parameters, procedure_template_steps,
 };
 use aps_test_utils::{Replica, Tenant};
 use aps_traits::{ProcedureTemplateNode, ProcedureTemplateStepNode, SlotRole};
-use aps_users::{procedure_template_parameters, procedure_template_step_parameters};
+use aps_value_declarations::procedure_templates;
 use diesel::{QueryResult, SqliteConnection, connection::SimpleConnection};
 use diesel_builders::GetColumnExt;
 use procedure_template_visitor::ProcedureTemplateGraph;

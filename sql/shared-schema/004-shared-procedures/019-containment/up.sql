@@ -370,11 +370,28 @@ REVOKE EXECUTE ON FUNCTION record_removal_exits(UUID, UUID) FROM PUBLIC;
 CREATE FUNCTION record_placements(placing_procedure_namespace UUID, placing_procedure UUID) RETURNS VOID
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
-    placement RECORD;
+    placement_contained_binding_namespace_id UUID;
+    placement_contained_binding_id UUID;
+    placement_holder_binding_namespace_id UUID;
+    placement_holder_binding_id UUID;
+    placement_organization_namespace_id UUID;
+    placement_organization_id UUID;
+    placement_asset_namespace_id UUID;
+    placement_asset_id UUID;
+    placement_container_namespace_id UUID;
+    placement_container_id UUID;
+    placement_ended_at TIMESTAMPTZ;
+    placement_contained_model_namespace_id UUID;
+    placement_contained_model_id UUID;
+    placement_holder_model_namespace_id UUID;
+    placement_holder_model_id UUID;
     locked_asset_namespace_id UUID;
     locked_asset_id UUID;
 BEGIN
-    FOR placement IN
+    FOR placement_contained_binding_namespace_id, placement_contained_binding_id, placement_holder_binding_namespace_id, placement_holder_binding_id,
+        placement_organization_namespace_id, placement_organization_id, placement_asset_namespace_id, placement_asset_id,
+        placement_container_namespace_id, placement_container_id, placement_ended_at,
+        placement_contained_model_namespace_id, placement_contained_model_id, placement_holder_model_namespace_id, placement_holder_model_id IN
         SELECT moved.contained_binding_namespace_id, moved.contained_binding_id, moved.holder_binding_namespace_id, moved.holder_binding_id, moved.organization_namespace_id, moved.organization_id, moved.asset_namespace_id, moved.asset_id, moved.container_namespace_id, moved.container_id,
             moved.ended_at, contained.asset_model_namespace_id AS contained_model_namespace_id, contained.asset_model_id AS contained_model_id, holder.asset_model_namespace_id AS holder_model_namespace_id, holder.asset_model_id AS holder_model_id
         FROM public.asset_moves moved
@@ -385,35 +402,35 @@ BEGIN
     LOOP
         FOR locked_asset_namespace_id, locked_asset_id IN
             SELECT candidate.namespace_id, candidate.id
-            FROM (VALUES (placement.asset_namespace_id, placement.asset_id), (placement.container_namespace_id, placement.container_id)) AS candidate(namespace_id, id)
+            FROM (VALUES (placement_asset_namespace_id, placement_asset_id), (placement_container_namespace_id, placement_container_id)) AS candidate(namespace_id, id)
             ORDER BY candidate.namespace_id, candidate.id
         LOOP
             PERFORM public.lock_ledger_asset(locked_asset_namespace_id, locked_asset_id);
         END LOOP;
-        PERFORM public.use_compatibility_rules(placement.holder_model_namespace_id, placement.holder_model_id, placement.contained_model_namespace_id, placement.contained_model_id);
+        PERFORM public.use_compatibility_rules(placement_holder_model_namespace_id, placement_holder_model_id, placement_contained_model_namespace_id, placement_contained_model_id);
         INSERT INTO public.container_occupancies (contained_binding_namespace_id, contained_binding_id, holder_binding_namespace_id, holder_binding_id, rule_namespace_id, rule_id, organization_namespace_id, organization_id, container_namespace_id, container_id, entered_at)
-        SELECT placement.contained_binding_namespace_id, placement.contained_binding_id, placement.holder_binding_namespace_id, placement.holder_binding_id, compatibility.namespace_id, compatibility.id, placement.organization_namespace_id, placement.organization_id,
-            placement.container_namespace_id, placement.container_id, placement.ended_at
+        SELECT placement_contained_binding_namespace_id, placement_contained_binding_id, placement_holder_binding_namespace_id, placement_holder_binding_id, compatibility.namespace_id, compatibility.id, placement_organization_namespace_id, placement_organization_id,
+            placement_container_namespace_id, placement_container_id, placement_ended_at
         FROM public.container_compatibility_rules compatibility
         JOIN public.asset_model_ancestors container ON (container.ancestor_model_namespace_id, container.ancestor_model_id) = (compatibility.container_model_namespace_id, compatibility.container_model_id)
         JOIN public.asset_model_ancestors contained ON (contained.ancestor_model_namespace_id, contained.ancestor_model_id) = (compatibility.contained_asset_model_namespace_id, compatibility.contained_asset_model_id)
-        WHERE (container.descendant_model_namespace_id, container.descendant_model_id) = (placement.holder_model_namespace_id, placement.holder_model_id)
-          AND (contained.descendant_model_namespace_id, contained.descendant_model_id) = (placement.contained_model_namespace_id, placement.contained_model_id)
+        WHERE (container.descendant_model_namespace_id, container.descendant_model_id) = (placement_holder_model_namespace_id, placement_holder_model_id)
+          AND (contained.descendant_model_namespace_id, contained.descendant_model_id) = (placement_contained_model_namespace_id, placement_contained_model_id)
           AND NOT ((compatibility.organization_namespace_id, compatibility.organization_id) IN (SELECT * FROM authz.blocking_organizations()))
         ON CONFLICT DO NOTHING;
         INSERT INTO public.move_exits (contained_binding_namespace_id, contained_binding_id, holder_binding_namespace_id, holder_binding_id, removal_binding_namespace_id, removal_binding_id, organization_namespace_id, organization_id, container_namespace_id, container_id,
             removal_procedure_namespace_id, removal_procedure_id, left_at)
         WITH removals (binding_namespace_id, binding_id, procedure_namespace_id, procedure_id, started_at) AS (
             SELECT used.namespace_id, used.id, used.procedure_namespace_id, used.procedure_id, used.started_at FROM public.asset_uses used
-            WHERE (used.asset_namespace_id, used.asset_id) = (placement.asset_namespace_id, placement.asset_id) AND used.consumes
+            WHERE (used.asset_namespace_id, used.asset_id) = (placement_asset_namespace_id, placement_asset_id) AND used.consumes
             UNION
             SELECT moved.contained_binding_namespace_id, moved.contained_binding_id, moved.procedure_namespace_id, moved.procedure_id, moved.started_at FROM public.asset_moves moved
-            WHERE (moved.asset_namespace_id, moved.asset_id) = (placement.asset_namespace_id, placement.asset_id) AND moved.kind_id IN ('into', 'from')
+            WHERE (moved.asset_namespace_id, moved.asset_id) = (placement_asset_namespace_id, placement_asset_id) AND moved.kind_id IN ('into', 'from')
         )
-        SELECT placement.contained_binding_namespace_id, placement.contained_binding_id, placement.holder_binding_namespace_id, placement.holder_binding_id, removal.binding_namespace_id, removal.binding_id, placement.organization_namespace_id, placement.organization_id,
-            placement.container_namespace_id, placement.container_id, removal.procedure_namespace_id, removal.procedure_id, removal.started_at
+        SELECT placement_contained_binding_namespace_id, placement_contained_binding_id, placement_holder_binding_namespace_id, placement_holder_binding_id, removal.binding_namespace_id, removal.binding_id, placement_organization_namespace_id, placement_organization_id,
+            placement_container_namespace_id, placement_container_id, removal.procedure_namespace_id, removal.procedure_id, removal.started_at
         FROM removals removal
-        WHERE (removal.procedure_namespace_id, removal.procedure_id) <> (placing_procedure_namespace, placing_procedure) AND removal.started_at >= placement.ended_at
+        WHERE (removal.procedure_namespace_id, removal.procedure_id) <> (placing_procedure_namespace, placing_procedure) AND removal.started_at >= placement_ended_at
         ON CONFLICT DO NOTHING;
     END LOOP;
 END;

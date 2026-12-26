@@ -12,6 +12,8 @@ CREATE TABLE procedure_templates (
     description TEXT CHECK (description <> '' AND length(description) <= 8192),
     instruction TEXT CHECK (instruction <> '' AND length(instruction) <= 65536),
     state_id TEXT NOT NULL DEFAULT 'draft' REFERENCES procedure_template_states (id),
+    is_published BOOLEAN NOT NULL GENERATED ALWAYS AS (state_id <> 'draft') STORED,
+    CONSTRAINT procedure_templates_published_key UNIQUE (namespace_id, id, organization_namespace_id, organization_id, is_published),
     version INTEGER NOT NULL DEFAULT 1 CHECK (version > 0),
     previous_version_namespace_id UUID,
     previous_version_id UUID,
@@ -50,6 +52,7 @@ COMMENT ON COLUMN procedure_templates.name IS 'Name shared by every version of t
 COMMENT ON COLUMN procedure_templates.description IS 'Free-text description of what the procedure achieves.';
 COMMENT ON COLUMN procedure_templates.instruction IS 'Instruction a person follows to perform the procedure.';
 COMMENT ON COLUMN procedure_templates.state_id IS 'Lifecycle state, `draft`, `published` or `deprecated`.';
+COMMENT ON COLUMN procedure_templates.is_published IS 'Whether this template has been published.';
 COMMENT ON COLUMN procedure_templates.version IS 'Version number, one more than the previous version''s.';
 COMMENT ON COLUMN procedure_templates.previous_version_namespace_id IS 'Namespace of `previous_version_id`.';
 COMMENT ON COLUMN procedure_templates.previous_version_id IS 'Published version this draft revises, absent on the first version.';
@@ -100,7 +103,9 @@ CREATE TABLE procedure_template_variables (
         procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id)
         REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
     CONSTRAINT procedure_template_variables_template_name_key
-        UNIQUE (procedure_template_namespace_id, procedure_template_id, name, organization_namespace_id, organization_id)
+        UNIQUE (procedure_template_namespace_id, procedure_template_id, name, organization_namespace_id, organization_id),
+    CONSTRAINT procedure_template_variables_direction_key
+        UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id, direction_id)
 );
 COMMENT ON TABLE procedure_template_variables IS 'A variable of a template, which each run of the template holds under its name.';
 COMMENT ON COLUMN procedure_template_variables.namespace_id IS 'Namespace this row''s identifier lives in.';
@@ -205,6 +210,11 @@ CREATE TABLE procedure_template_slots (
     role_id TEXT NOT NULL REFERENCES slot_roles (id),
     minimum_count INTEGER NOT NULL DEFAULT 1 CHECK (minimum_count >= 0),
     maximum_count INTEGER CHECK (maximum_count >= 1 AND maximum_count >= minimum_count),
+    maximum_bounded BOOLEAN NOT NULL GENERATED ALWAYS AS (maximum_count IS NOT NULL) STORED,
+    CONSTRAINT procedure_template_slots_limits_key
+        UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id, minimum_count, maximum_bounded),
+    CONSTRAINT procedure_template_slots_maximum_key
+        UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id, maximum_count),
     shortfall_fails BOOLEAN NOT NULL DEFAULT TRUE,
     placed_into_slot_namespace_id UUID,
     placed_into_slot_id UUID CHECK ((placed_into_slot_namespace_id, placed_into_slot_id) <> (namespace_id, id)),
@@ -244,6 +254,7 @@ COMMENT ON COLUMN procedure_template_slots.asset_model_organization_id IS 'conne
 COMMENT ON COLUMN procedure_template_slots.role_id IS 'What the procedure does to the bound assets.';
 COMMENT ON COLUMN procedure_template_slots.minimum_count IS 'Fewest assets a completed procedure binds.';
 COMMENT ON COLUMN procedure_template_slots.maximum_count IS 'Most assets a procedure binds. NULL leaves the number unbounded.';
+COMMENT ON COLUMN procedure_template_slots.maximum_bounded IS 'Whether `maximum_count` bounds the number of assets.';
 COMMENT ON COLUMN procedure_template_slots.shortfall_fails IS 'Whether a run left with fewer assets than `minimum_count`, once some failed, fails as a whole. Otherwise its performer binds another asset or goes on with fewer and a note.';
 COMMENT ON COLUMN procedure_template_slots.placed_into_slot_namespace_id IS 'Namespace of `placed_into_slot_id`.';
 COMMENT ON COLUMN procedure_template_slots.placed_into_slot_id IS 'Slot whose assets hold this slot''s assets once the procedure completes.';
@@ -280,6 +291,7 @@ CREATE TABLE procedure_template_steps (
     for_each_variable_namespace_id UUID,
     for_each_variable_id UUID,
     CHECK ((for_each_variable_namespace_id IS NULL) = (for_each_variable_id IS NULL)),
+    CONSTRAINT procedure_template_steps_one_sample_source CHECK (flow_slot_id IS NULL OR for_each_variable_id IS NULL),
     for_each_variable_value_kind_id TEXT GENERATED ALWAYS AS (CASE WHEN for_each_variable_id IS NOT NULL THEN 'asset_collection' END) STORED,
     for_each_variable_storage_id public.value_storage GENERATED ALWAYS AS (CASE WHEN for_each_variable_id IS NOT NULL THEN 'asset_collection'::public.value_storage END) STORED,
     CONSTRAINT procedure_template_steps_for_each_variable_fkey FOREIGN KEY (for_each_variable_namespace_id, for_each_variable_id, for_each_variable_value_kind_id,
@@ -297,6 +309,7 @@ CREATE TABLE procedure_template_steps (
     failure_rule_namespace_id UUID,
     failure_rule_id UUID,
     CHECK ((failure_rule_namespace_id IS NULL) = (failure_rule_id IS NULL)),
+    CONSTRAINT procedure_template_steps_failure_rule_for_each CHECK (failure_rule_id IS NULL OR for_each_variable_id IS NOT NULL),
     CONSTRAINT procedure_template_steps_failure_rule_fkey FOREIGN KEY (failure_rule_namespace_id, failure_rule_id, parent_template_namespace_id, parent_template_id,
         organization_namespace_id, organization_id)
         REFERENCES procedure_template_rules (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id)
@@ -359,7 +372,10 @@ CREATE TABLE procedure_template_step_alternatives (
     child_template_id UUID NOT NULL,
     child_template_organization_namespace_id UUID NOT NULL,
     child_template_organization_id UUID NOT NULL,
-    FOREIGN KEY (child_template_namespace_id, child_template_id, child_template_organization_namespace_id, child_template_organization_id) REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id),
+    child_template_is_published BOOLEAN NOT NULL GENERATED ALWAYS AS (TRUE) STORED,
+    CONSTRAINT procedure_template_step_alternatives_child_published_fkey
+        FOREIGN KEY (child_template_namespace_id, child_template_id, child_template_organization_namespace_id, child_template_organization_id, child_template_is_published)
+        REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id, is_published),
     organization_namespace_id UUID NOT NULL,
     organization_id UUID NOT NULL,
     position INTEGER NOT NULL CHECK (position >= 0),
@@ -389,6 +405,7 @@ COMMENT ON COLUMN procedure_template_step_alternatives.parent_template_namespace
 COMMENT ON COLUMN procedure_template_step_alternatives.parent_template_id IS 'Template the step belongs to.';
 COMMENT ON COLUMN procedure_template_step_alternatives.child_template_namespace_id IS 'Namespace of `child_template_id`.';
 COMMENT ON COLUMN procedure_template_step_alternatives.child_template_id IS 'Template the alternative runs.';
+COMMENT ON COLUMN procedure_template_step_alternatives.child_template_is_published IS 'Requires a callee that has been published.';
 COMMENT ON COLUMN procedure_template_step_alternatives.child_template_organization_namespace_id IS 'Namespace of `child_template_organization_id`.';
 COMMENT ON COLUMN procedure_template_step_alternatives.child_template_organization_id IS 'connetto organization owning the row named by `child_template_id`.';
 COMMENT ON COLUMN procedure_template_step_alternatives.organization_namespace_id IS 'Namespace of `organization_id`.';
@@ -421,7 +438,7 @@ CREATE TABLE procedure_template_step_edges (
     predecessor_position INTEGER NOT NULL,
     successor_position INTEGER NOT NULL,
     PRIMARY KEY (predecessor_step_namespace_id, predecessor_step_id, parent_template_namespace_id, parent_template_id, successor_step_namespace_id, successor_step_id, organization_namespace_id, organization_id),
-    CHECK (predecessor_position < successor_position),
+    CONSTRAINT procedure_template_step_edges_position_order CHECK (predecessor_position < successor_position),
     FOREIGN KEY (predecessor_step_namespace_id, predecessor_step_id, parent_template_namespace_id, parent_template_id, predecessor_position, organization_namespace_id, organization_id)
         REFERENCES procedure_template_steps (namespace_id, id, parent_template_namespace_id, parent_template_id, position, organization_namespace_id, organization_id) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (successor_step_namespace_id, successor_step_id, parent_template_namespace_id, parent_template_id, successor_position, organization_namespace_id, organization_id)
@@ -471,6 +488,9 @@ CREATE TABLE procedure_template_slot_bindings (
     parent_asset_model_organization_id UUID NOT NULL,
     child_role_id TEXT NOT NULL,
     parent_role_id TEXT NOT NULL,
+    child_minimum_count INTEGER NOT NULL,
+    child_maximum_count INTEGER,
+    child_maximum_bounded BOOLEAN NOT NULL GENERATED ALWAYS AS (child_maximum_count IS NOT NULL) STORED,
     organization_namespace_id UUID NOT NULL,
     organization_id UUID NOT NULL,
     PRIMARY KEY (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_slot_namespace_id, child_slot_id, organization_namespace_id, organization_id),
@@ -478,6 +498,14 @@ CREATE TABLE procedure_template_slot_bindings (
         REFERENCES procedure_template_step_alternatives (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, organization_namespace_id, organization_id, child_template_organization_namespace_id, child_template_organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (child_slot_namespace_id, child_slot_id, child_template_namespace_id, child_template_id, child_asset_model_namespace_id, child_asset_model_id, child_role_id, child_template_organization_namespace_id, child_template_organization_id)
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id),
+    CONSTRAINT procedure_template_slot_bindings_child_limits_fkey FOREIGN KEY (child_slot_namespace_id, child_slot_id, child_template_namespace_id, child_template_id,
+        child_template_organization_namespace_id, child_template_organization_id, child_minimum_count, child_maximum_bounded)
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id,
+            minimum_count, maximum_bounded),
+    CONSTRAINT procedure_template_slot_bindings_child_maximum_fkey FOREIGN KEY (child_slot_namespace_id, child_slot_id, child_template_namespace_id, child_template_id,
+        child_template_organization_namespace_id, child_template_organization_id, child_maximum_count)
+        REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id,
+            maximum_count),
     FOREIGN KEY (parent_slot_namespace_id, parent_slot_id, parent_template_namespace_id, parent_template_id, parent_asset_model_namespace_id, parent_asset_model_id, parent_role_id, organization_namespace_id, organization_id, parent_asset_model_organization_namespace_id, parent_asset_model_organization_id)
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, asset_model_namespace_id, asset_model_id, role_id, organization_namespace_id, organization_id, asset_model_organization_namespace_id, asset_model_organization_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (parent_asset_model_namespace_id, parent_asset_model_id, child_asset_model_namespace_id, child_asset_model_id, parent_asset_model_organization_namespace_id, parent_asset_model_organization_id)
@@ -507,6 +535,9 @@ COMMENT ON COLUMN procedure_template_slot_bindings.parent_asset_model_organizati
 COMMENT ON COLUMN procedure_template_slot_bindings.parent_asset_model_organization_id IS 'connetto organization owning the row named by `parent_asset_model_id`.';
 COMMENT ON COLUMN procedure_template_slot_bindings.child_role_id IS 'Role of the child slot.';
 COMMENT ON COLUMN procedure_template_slot_bindings.parent_role_id IS 'Role of the parent slot.';
+COMMENT ON COLUMN procedure_template_slot_bindings.child_minimum_count IS 'Fewest assets the child slot binds, copied from it.';
+COMMENT ON COLUMN procedure_template_slot_bindings.child_maximum_count IS 'Most assets the child slot binds, copied from it. NULL leaves the number unbounded.';
+COMMENT ON COLUMN procedure_template_slot_bindings.child_maximum_bounded IS 'Whether `child_maximum_count` bounds the number of assets.';
 COMMENT ON COLUMN procedure_template_slot_bindings.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN procedure_template_slot_bindings.organization_id IS 'connetto organization owning the parent template.';
 COMMENT ON COLUMN procedure_template_slot_bindings.archived IS 'Archive state inherited from this resource.';
@@ -654,16 +685,22 @@ INSERT INTO table_names (id) VALUES ('procedure_template_step_parameters');
 CREATE TABLE procedure_template_property_variables (
     variable_namespace_id UUID NOT NULL,
     variable_id UUID NOT NULL,
-    PRIMARY KEY (variable_namespace_id, variable_id),
     resource_namespace_id UUID NOT NULL,
     resource_id UUID NOT NULL,
-    FOREIGN KEY (resource_namespace_id, resource_id) REFERENCES resources (namespace_id, id) ON DELETE CASCADE,
-    CONSTRAINT procedure_template_property_variables_variable_fkey FOREIGN KEY (variable_namespace_id, variable_id, resource_namespace_id, resource_id)
-        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    organization_namespace_id UUID NOT NULL,
+    organization_id UUID NOT NULL,
+    PRIMARY KEY (variable_namespace_id, variable_id, resource_namespace_id, resource_id, organization_namespace_id, organization_id),
+    FOREIGN KEY (resource_namespace_id, resource_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
+    CONSTRAINT procedure_template_property_variables_variable_fkey FOREIGN KEY (variable_namespace_id, variable_id, resource_namespace_id, resource_id,
+        organization_namespace_id, organization_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id)
+        ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
     asset_variable_namespace_id UUID NOT NULL,
     asset_variable_id UUID NOT NULL,
-    CONSTRAINT procedure_template_property_variables_asset_variable_fkey FOREIGN KEY (asset_variable_namespace_id, asset_variable_id, resource_namespace_id, resource_id)
-        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) DEFERRABLE INITIALLY DEFERRED,
+    CONSTRAINT procedure_template_property_variables_asset_variable_fkey FOREIGN KEY (asset_variable_namespace_id, asset_variable_id, resource_namespace_id, resource_id,
+        organization_namespace_id, organization_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
     property_namespace_id UUID NOT NULL,
     property_id UUID NOT NULL,
     CONSTRAINT procedure_template_property_variables_property_fkey FOREIGN KEY (property_namespace_id, property_id)
@@ -675,6 +712,8 @@ COMMENT ON COLUMN procedure_template_property_variables.variable_namespace_id IS
 COMMENT ON COLUMN procedure_template_property_variables.variable_id IS 'Variable reading or writing the property.';
 COMMENT ON COLUMN procedure_template_property_variables.resource_namespace_id IS 'Namespace of `resource_id`.';
 COMMENT ON COLUMN procedure_template_property_variables.resource_id IS 'Template owning both variables.';
+COMMENT ON COLUMN procedure_template_property_variables.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN procedure_template_property_variables.organization_id IS 'connetto organization owning the template.';
 COMMENT ON COLUMN procedure_template_property_variables.asset_variable_namespace_id IS 'Namespace of `asset_variable_id`.';
 COMMENT ON COLUMN procedure_template_property_variables.asset_variable_id IS 'Variable holding the model or the asset whose property is read.';
 COMMENT ON COLUMN procedure_template_property_variables.property_namespace_id IS 'Namespace of `property_id`.';
@@ -684,8 +723,8 @@ COMMENT ON COLUMN procedure_template_property_variables.writes IS 'Whether the r
 CREATE INDEX ON procedure_template_property_variables (asset_variable_namespace_id, asset_variable_id);
 -- Supports lookups by `property_id` and the foreign key check from `model_property_declarations`.
 CREATE INDEX ON procedure_template_property_variables (property_namespace_id, property_id);
--- Supports lookups by `resource_id` and the foreign key check from `resources`.
-CREATE INDEX ON procedure_template_property_variables (resource_namespace_id, resource_id);
+-- Supports lookups by `resource_id` and the cascade from `procedure_templates`.
+CREATE INDEX ON procedure_template_property_variables (resource_namespace_id, resource_id, organization_namespace_id, organization_id);
 
 CREATE TABLE procedure_template_call_bindings (
     namespace_id UUID NOT NULL,
@@ -701,19 +740,87 @@ CREATE TABLE procedure_template_call_bindings (
         REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     child_template_namespace_id UUID NOT NULL,
     child_template_id UUID NOT NULL,
+    child_template_organization_namespace_id UUID NOT NULL,
+    child_template_organization_id UUID NOT NULL,
     CONSTRAINT procedure_template_call_bindings_alternative_fkey FOREIGN KEY (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id,
-        child_template_namespace_id, child_template_id, organization_namespace_id, organization_id)
+        child_template_namespace_id, child_template_id, child_template_organization_namespace_id, child_template_organization_id, organization_namespace_id,
+        organization_id)
         REFERENCES procedure_template_step_alternatives (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id,
-            child_template_namespace_id, child_template_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
+            child_template_namespace_id, child_template_id, child_template_organization_namespace_id, child_template_organization_id, organization_namespace_id,
+            organization_id) DEFERRABLE INITIALLY DEFERRED,
     child_variable_namespace_id UUID NOT NULL,
     child_variable_id UUID NOT NULL,
-    CONSTRAINT procedure_template_call_bindings_child_variable_fkey FOREIGN KEY (child_variable_namespace_id, child_variable_id, child_template_namespace_id, child_template_id)
-        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) DEFERRABLE INITIALLY DEFERRED,
+    child_value_kind_id TEXT NOT NULL,
+    parent_value_kind_id TEXT NOT NULL,
+    binds_element BOOLEAN NOT NULL GENERATED ALWAYS AS (child_value_kind_id = 'asset' AND parent_value_kind_id = 'asset_collection') STORED,
+    batch_asset_model_namespace_id UUID,
+    batch_asset_model_id UUID,
+    batch_asset_model_organization_namespace_id UUID,
+    batch_asset_model_organization_id UUID,
+    element_asset_model_namespace_id UUID GENERATED ALWAYS AS (
+        CASE WHEN child_value_kind_id = 'asset' AND parent_value_kind_id = 'asset_collection' THEN child_asset_model_namespace_id END) STORED,
+    element_asset_model_id UUID GENERATED ALWAYS AS (
+        CASE WHEN child_value_kind_id = 'asset' AND parent_value_kind_id = 'asset_collection' THEN child_asset_model_id END) STORED,
+    CONSTRAINT procedure_template_call_bindings_batch_presence CHECK (
+        binds_element = (batch_asset_model_namespace_id IS NOT NULL)
+        AND binds_element = (batch_asset_model_id IS NOT NULL)
+        AND binds_element = (batch_asset_model_organization_namespace_id IS NOT NULL)
+        AND binds_element = (batch_asset_model_organization_id IS NOT NULL)
+        AND (NOT binds_element OR child_has_asset_model)),
+    CONSTRAINT procedure_template_call_bindings_child_kind_fkey
+        FOREIGN KEY (child_variable_namespace_id, child_variable_id, child_template_namespace_id, child_template_id,
+            child_template_organization_namespace_id, child_template_organization_id, child_value_kind_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id, value_kind_id)
+        DEFERRABLE INITIALLY DEFERRED,
+    CONSTRAINT procedure_template_call_bindings_parent_kind_fkey
+        FOREIGN KEY (parent_variable_namespace_id, parent_variable_id, parent_template_namespace_id, parent_template_id,
+            organization_namespace_id, organization_id, parent_value_kind_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id, value_kind_id)
+        DEFERRABLE INITIALLY DEFERRED,
+    CONSTRAINT procedure_template_call_bindings_batch_model_fkey
+        FOREIGN KEY (parent_variable_namespace_id, parent_variable_id, parent_template_namespace_id, parent_template_id,
+            organization_namespace_id, organization_id, batch_asset_model_namespace_id, batch_asset_model_id,
+            batch_asset_model_organization_namespace_id, batch_asset_model_organization_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id,
+            asset_model_namespace_id, asset_model_id, asset_model_organization_namespace_id, asset_model_organization_id)
+        DEFERRABLE INITIALLY DEFERRED,
+    CONSTRAINT procedure_template_call_bindings_batch_ancestor_fkey
+        FOREIGN KEY (batch_asset_model_namespace_id, batch_asset_model_id, element_asset_model_namespace_id, element_asset_model_id,
+            batch_asset_model_organization_namespace_id, batch_asset_model_organization_id)
+        REFERENCES asset_model_ancestors (descendant_model_namespace_id, descendant_model_id, ancestor_model_namespace_id, ancestor_model_id,
+            organization_namespace_id, organization_id) MATCH FULL,
+    child_has_asset_model BOOLEAN NOT NULL,
+    child_has_role BOOLEAN NOT NULL,
+    child_asset_model_namespace_id UUID,
+    child_asset_model_id UUID,
+    child_role_id TEXT,
+    CONSTRAINT procedure_template_call_bindings_child_model_presence
+        CHECK (child_has_asset_model = (child_asset_model_namespace_id IS NOT NULL) AND child_has_asset_model = (child_asset_model_id IS NOT NULL)),
+    CONSTRAINT procedure_template_call_bindings_child_role_presence CHECK (child_has_role = (child_role_id IS NOT NULL)),
+    CONSTRAINT procedure_template_call_bindings_child_presence_fkey
+        FOREIGN KEY (child_variable_namespace_id, child_variable_id, child_template_namespace_id, child_template_id,
+            child_template_organization_namespace_id, child_template_organization_id, child_has_asset_model, child_has_role)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id, has_asset_model, has_role)
+        DEFERRABLE INITIALLY DEFERRED,
+    CONSTRAINT procedure_template_call_bindings_child_model_fkey
+        FOREIGN KEY (child_variable_namespace_id, child_variable_id, child_template_namespace_id, child_template_id,
+            child_template_organization_namespace_id, child_template_organization_id, child_asset_model_namespace_id, child_asset_model_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id, asset_model_namespace_id, asset_model_id)
+        DEFERRABLE INITIALLY DEFERRED,
+    CONSTRAINT procedure_template_call_bindings_child_role_fkey
+        FOREIGN KEY (child_variable_namespace_id, child_variable_id, child_template_namespace_id, child_template_id,
+            child_template_organization_namespace_id, child_template_organization_id, child_role_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id, role_id)
+        DEFERRABLE INITIALLY DEFERRED,
+    child_direction_id TEXT NOT NULL,
+    CONSTRAINT procedure_template_call_bindings_child_direction_fkey FOREIGN KEY (child_variable_namespace_id, child_variable_id, child_template_namespace_id, child_template_id,
+        child_template_organization_namespace_id, child_template_organization_id, child_direction_id)
+        REFERENCES procedure_template_variables (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id,
+            direction_id) DEFERRABLE INITIALLY DEFERRED,
     parent_variable_namespace_id UUID NOT NULL,
     parent_variable_id UUID NOT NULL,
-    CONSTRAINT procedure_template_call_bindings_parent_variable_fkey FOREIGN KEY (parent_variable_namespace_id, parent_variable_id, parent_template_namespace_id, parent_template_id)
-        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) DEFERRABLE INITIALLY DEFERRED,
-    CONSTRAINT procedure_template_call_bindings_child_variable_key UNIQUE (step_namespace_id, step_id, child_variable_namespace_id, child_variable_id, organization_namespace_id, organization_id)
+    CONSTRAINT procedure_template_call_bindings_child_variable_key UNIQUE (step_namespace_id, step_id, child_variable_namespace_id, child_variable_id, parent_template_namespace_id,
+        parent_template_id, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_template_call_bindings IS 'Binds a variable of a template a step calls to a variable of the template the step belongs to.';
 COMMENT ON COLUMN procedure_template_call_bindings.namespace_id IS 'Namespace this row''s identifier lives in.';
@@ -728,6 +835,21 @@ COMMENT ON COLUMN procedure_template_call_bindings.child_template_namespace_id I
 COMMENT ON COLUMN procedure_template_call_bindings.child_template_id IS 'Template the step calls, one of its alternatives.';
 COMMENT ON COLUMN procedure_template_call_bindings.child_variable_namespace_id IS 'Namespace of `child_variable_id`.';
 COMMENT ON COLUMN procedure_template_call_bindings.child_variable_id IS 'Variable of the called template.';
+COMMENT ON COLUMN procedure_template_call_bindings.child_direction_id IS 'Direction of `child_variable_id`, copied from it.';
+COMMENT ON COLUMN procedure_template_call_bindings.child_value_kind_id IS 'Kind of the callee declaration.';
+COMMENT ON COLUMN procedure_template_call_bindings.parent_value_kind_id IS 'Kind of the caller declaration.';
+COMMENT ON COLUMN procedure_template_call_bindings.binds_element IS 'Whether this binding passes one collection element.';
+COMMENT ON COLUMN procedure_template_call_bindings.element_asset_model_namespace_id IS 'Namespace of `element_asset_model_id`.';
+COMMENT ON COLUMN procedure_template_call_bindings.element_asset_model_id IS 'Callee model required by an element binding.';
+COMMENT ON COLUMN procedure_template_call_bindings.batch_asset_model_namespace_id IS 'Namespace of `batch_asset_model_id`.';
+COMMENT ON COLUMN procedure_template_call_bindings.batch_asset_model_id IS 'Model of the collection an element binding iterates.';
+COMMENT ON COLUMN procedure_template_call_bindings.batch_asset_model_organization_namespace_id IS 'Namespace of `batch_asset_model_organization_id`.';
+COMMENT ON COLUMN procedure_template_call_bindings.batch_asset_model_organization_id IS 'connetto organization owning `batch_asset_model_id`.';
+COMMENT ON COLUMN procedure_template_call_bindings.child_has_asset_model IS 'Whether the callee variable names an asset model.';
+COMMENT ON COLUMN procedure_template_call_bindings.child_has_role IS 'Whether the callee variable names a role.';
+COMMENT ON COLUMN procedure_template_call_bindings.child_asset_model_namespace_id IS 'Namespace of `child_asset_model_id`.';
+COMMENT ON COLUMN procedure_template_call_bindings.child_asset_model_id IS 'Asset model copied from the callee declaration.';
+COMMENT ON COLUMN procedure_template_call_bindings.child_role_id IS 'Role copied from the callee declaration.';
 COMMENT ON COLUMN procedure_template_call_bindings.parent_variable_namespace_id IS 'Namespace of `parent_variable_id`.';
 COMMENT ON COLUMN procedure_template_call_bindings.parent_variable_id IS 'Variable of the template the step belongs to.';
 -- Supports lookups by `parent_template_id` and the cascade from `procedure_templates`.
@@ -738,6 +860,7 @@ CREATE INDEX ON procedure_template_call_bindings (step_namespace_id, step_id, pa
 CREATE INDEX ON procedure_template_call_bindings (child_variable_namespace_id, child_variable_id);
 -- Supports lookups by `parent_variable_id` and its foreign key check.
 CREATE INDEX ON procedure_template_call_bindings (parent_variable_namespace_id, parent_variable_id);
+CREATE INDEX ON procedure_template_call_bindings (batch_asset_model_namespace_id, batch_asset_model_id, element_asset_model_namespace_id, element_asset_model_id);
 
 CREATE TABLE procedure_template_rule_reads (
     namespace_id UUID NOT NULL,
@@ -792,33 +915,41 @@ CREATE INDEX ON procedure_template_rule_number_pairs (rule_namespace_id, rule_id
 CREATE TABLE procedure_template_derived_variables (
     variable_namespace_id UUID NOT NULL,
     variable_id UUID NOT NULL,
-    PRIMARY KEY (variable_namespace_id, variable_id),
     resource_namespace_id UUID NOT NULL,
     resource_id UUID NOT NULL,
-    FOREIGN KEY (resource_namespace_id, resource_id) REFERENCES resources (namespace_id, id) ON DELETE CASCADE,
-    CONSTRAINT procedure_template_derived_variables_variable_fkey FOREIGN KEY (variable_namespace_id, variable_id, resource_namespace_id, resource_id)
-        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    organization_namespace_id UUID NOT NULL,
+    organization_id UUID NOT NULL,
+    PRIMARY KEY (variable_namespace_id, variable_id, resource_namespace_id, resource_id, organization_namespace_id, organization_id),
+    FOREIGN KEY (resource_namespace_id, resource_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
+    CONSTRAINT procedure_template_derived_variables_variable_fkey FOREIGN KEY (variable_namespace_id, variable_id, resource_namespace_id, resource_id,
+        organization_namespace_id, organization_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id)
+        ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
     catalog_function_id TEXT NOT NULL REFERENCES catalog_functions (id),
     instructs_variable_namespace_id UUID,
     instructs_variable_id UUID,
     CHECK ((instructs_variable_namespace_id IS NULL) = (instructs_variable_id IS NULL)),
-    CONSTRAINT procedure_template_derived_variables_instructs_variable_fkey FOREIGN KEY (instructs_variable_namespace_id, instructs_variable_id, resource_namespace_id, resource_id)
-        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) DEFERRABLE INITIALLY DEFERRED,
-    CONSTRAINT procedure_template_derived_variables_instructs_variable_key UNIQUE (instructs_variable_namespace_id, instructs_variable_id),
-    UNIQUE (variable_namespace_id, variable_id, resource_namespace_id, resource_id)
+    CONSTRAINT procedure_template_derived_variables_instructs_variable_fkey FOREIGN KEY (instructs_variable_namespace_id, instructs_variable_id, resource_namespace_id, resource_id,
+        organization_namespace_id, organization_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
+    CONSTRAINT procedure_template_derived_variables_instructs_variable_key UNIQUE (instructs_variable_namespace_id, instructs_variable_id, resource_namespace_id, resource_id,
+        organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_template_derived_variables IS 'A variable whose value a catalog function computes from other variables of its template.';
 COMMENT ON COLUMN procedure_template_derived_variables.variable_namespace_id IS 'Namespace of `variable_id`.';
 COMMENT ON COLUMN procedure_template_derived_variables.variable_id IS 'Variable holding the computed value.';
 COMMENT ON COLUMN procedure_template_derived_variables.resource_namespace_id IS 'Namespace of `resource_id`.';
 COMMENT ON COLUMN procedure_template_derived_variables.resource_id IS 'Template owning the variable.';
+COMMENT ON COLUMN procedure_template_derived_variables.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN procedure_template_derived_variables.organization_id IS 'connetto organization owning the template.';
 COMMENT ON COLUMN procedure_template_derived_variables.catalog_function_id IS 'Function computing the value.';
 COMMENT ON COLUMN procedure_template_derived_variables.instructs_variable_namespace_id IS 'Namespace of `instructs_variable_id`.';
 COMMENT ON COLUMN procedure_template_derived_variables.instructs_variable_id IS 'Input of the template whose instructed value the computed value is.';
 -- Supports the foreign key check from `catalog_functions`.
 CREATE INDEX ON procedure_template_derived_variables (catalog_function_id);
--- Supports lookups by `resource_id` and the foreign key check from `resources`.
-CREATE INDEX ON procedure_template_derived_variables (resource_namespace_id, resource_id);
+-- Supports lookups by `resource_id` and the cascade from `procedure_templates`.
+CREATE INDEX ON procedure_template_derived_variables (resource_namespace_id, resource_id, organization_namespace_id, organization_id);
 
 CREATE TABLE procedure_template_derived_arguments (
     namespace_id UUID NOT NULL,
@@ -827,16 +958,23 @@ CREATE TABLE procedure_template_derived_arguments (
     derived_variable_namespace_id UUID NOT NULL,
     derived_variable_id UUID NOT NULL,
     position INTEGER NOT NULL,
-    UNIQUE (derived_variable_namespace_id, derived_variable_id, position),
     resource_namespace_id UUID NOT NULL,
     resource_id UUID NOT NULL,
-    FOREIGN KEY (resource_namespace_id, resource_id) REFERENCES resources (namespace_id, id) ON DELETE CASCADE,
-    FOREIGN KEY (derived_variable_namespace_id, derived_variable_id, resource_namespace_id, resource_id)
-        REFERENCES procedure_template_derived_variables (variable_namespace_id, variable_id, resource_namespace_id, resource_id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    organization_namespace_id UUID NOT NULL,
+    organization_id UUID NOT NULL,
+    CONSTRAINT procedure_template_derived_arguments_position_key UNIQUE (derived_variable_namespace_id, derived_variable_id, resource_namespace_id, resource_id,
+        organization_namespace_id, organization_id, position),
+    FOREIGN KEY (resource_namespace_id, resource_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
+    CONSTRAINT procedure_template_derived_arguments_derived_variable_fkey FOREIGN KEY (derived_variable_namespace_id, derived_variable_id, resource_namespace_id, resource_id,
+        organization_namespace_id, organization_id)
+        REFERENCES procedure_template_derived_variables (variable_namespace_id, variable_id, resource_namespace_id, resource_id, organization_namespace_id, organization_id)
+        ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
     argument_variable_namespace_id UUID NOT NULL,
     argument_variable_id UUID NOT NULL,
-    CONSTRAINT procedure_template_derived_arguments_argument_variable_fkey FOREIGN KEY (argument_variable_namespace_id, argument_variable_id, resource_namespace_id, resource_id)
-        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) DEFERRABLE INITIALLY DEFERRED
+    CONSTRAINT procedure_template_derived_arguments_argument_variable_fkey FOREIGN KEY (argument_variable_namespace_id, argument_variable_id, resource_namespace_id, resource_id,
+        organization_namespace_id, organization_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED
 );
 COMMENT ON TABLE procedure_template_derived_arguments IS 'A variable passed to the function of a derived variable at a position.';
 COMMENT ON COLUMN procedure_template_derived_arguments.namespace_id IS 'Namespace this row''s identifier lives in.';
@@ -846,12 +984,14 @@ COMMENT ON COLUMN procedure_template_derived_arguments.derived_variable_id IS 'D
 COMMENT ON COLUMN procedure_template_derived_arguments.position IS 'Position of the parameter the argument fills.';
 COMMENT ON COLUMN procedure_template_derived_arguments.resource_namespace_id IS 'Namespace of `resource_id`.';
 COMMENT ON COLUMN procedure_template_derived_arguments.resource_id IS 'Template owning the derived variable and the argument.';
+COMMENT ON COLUMN procedure_template_derived_arguments.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN procedure_template_derived_arguments.organization_id IS 'connetto organization owning the template.';
 COMMENT ON COLUMN procedure_template_derived_arguments.argument_variable_namespace_id IS 'Namespace of `argument_variable_id`.';
 COMMENT ON COLUMN procedure_template_derived_arguments.argument_variable_id IS 'Variable passed as the argument.';
 -- Supports lookups by `argument_variable_id` and its foreign key check.
 CREATE INDEX ON procedure_template_derived_arguments (argument_variable_namespace_id, argument_variable_id);
--- Supports lookups by `resource_id` and the foreign key check from `resources`.
-CREATE INDEX ON procedure_template_derived_arguments (resource_namespace_id, resource_id);
+-- Supports lookups by `resource_id` and the cascade from `procedure_templates`.
+CREATE INDEX ON procedure_template_derived_arguments (resource_namespace_id, resource_id, organization_namespace_id, organization_id);
 
 CREATE TABLE procedure_template_constraints (
     namespace_id UUID NOT NULL,
@@ -887,18 +1027,22 @@ CREATE TABLE procedure_template_constraint_arguments (
     constraint_namespace_id UUID NOT NULL,
     constraint_id UUID NOT NULL,
     position INTEGER NOT NULL,
-    UNIQUE (constraint_namespace_id, constraint_id, position),
     organization_namespace_id UUID NOT NULL,
     organization_id UUID NOT NULL,
     procedure_template_namespace_id UUID NOT NULL,
     procedure_template_id UUID NOT NULL,
+    UNIQUE (constraint_namespace_id, constraint_id, position, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id),
     FOREIGN KEY (constraint_namespace_id, constraint_id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id)
         REFERENCES procedure_template_constraints (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     variable_namespace_id UUID,
     variable_id UUID,
     CHECK ((variable_namespace_id IS NULL) = (variable_id IS NULL)),
-    CONSTRAINT procedure_template_constraint_arguments_variable_fkey FOREIGN KEY (variable_namespace_id, variable_id, procedure_template_namespace_id, procedure_template_id)
-        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) DEFERRABLE INITIALLY DEFERRED
+    CONSTRAINT procedure_template_constraint_arguments_variable_fkey FOREIGN KEY (variable_namespace_id, variable_id, procedure_template_namespace_id, procedure_template_id,
+        organization_namespace_id, organization_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
+    fixed BOOLEAN NOT NULL,
+    CONSTRAINT procedure_template_constraint_arguments_one_source CHECK (fixed = (variable_id IS NULL)),
+    UNIQUE (constraint_namespace_id, constraint_id, position, fixed, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_template_constraint_arguments IS 'An argument of a template constraint at a position, a variable of the template or a fixed value that `procedure_template_constraint_argument_values` holds.';
 COMMENT ON COLUMN procedure_template_constraint_arguments.namespace_id IS 'Namespace this row''s identifier lives in.';
@@ -912,6 +1056,7 @@ COMMENT ON COLUMN procedure_template_constraint_arguments.procedure_template_nam
 COMMENT ON COLUMN procedure_template_constraint_arguments.procedure_template_id IS 'Template of the constraint.';
 COMMENT ON COLUMN procedure_template_constraint_arguments.variable_namespace_id IS 'Namespace of `variable_id`.';
 COMMENT ON COLUMN procedure_template_constraint_arguments.variable_id IS 'Variable passed as the argument, absent for a fixed value.';
+COMMENT ON COLUMN procedure_template_constraint_arguments.fixed IS 'Whether the argument is a fixed value that `procedure_template_constraint_argument_values` holds.';
 -- Supports lookups by `variable_id` and its foreign key check.
 CREATE INDEX ON procedure_template_constraint_arguments (variable_namespace_id, variable_id);
 
@@ -963,7 +1108,7 @@ CREATE UNIQUE INDEX procedure_template_statements_template_case_key ON procedure
     (procedure_template_namespace_id, procedure_template_id, case_id, organization_namespace_id, organization_id) WHERE step_id IS NULL;
 -- Holds one statement per step and case.
 CREATE UNIQUE INDEX procedure_template_statements_step_case_key ON procedure_template_statements
-    (step_namespace_id, step_id, case_id, organization_namespace_id, organization_id) WHERE step_id IS NOT NULL;
+    (step_namespace_id, step_id, case_id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id) WHERE step_id IS NOT NULL;
 -- Supports lookups by `procedure_template_id` and the cascade from `procedure_templates`.
 CREATE INDEX ON procedure_template_statements (procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id);
 -- Supports the foreign key check from `step_cases`.
@@ -987,8 +1132,9 @@ CREATE TABLE procedure_template_origin_requirements (
         REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     input_variable_namespace_id UUID NOT NULL,
     input_variable_id UUID NOT NULL,
-    CONSTRAINT procedure_template_origin_requirements_input_variable_fkey FOREIGN KEY (input_variable_namespace_id, input_variable_id, procedure_template_namespace_id, procedure_template_id)
-        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) DEFERRABLE INITIALLY DEFERRED,
+    CONSTRAINT procedure_template_origin_requirements_input_variable_fkey FOREIGN KEY (input_variable_namespace_id, input_variable_id, procedure_template_namespace_id, procedure_template_id,
+        organization_namespace_id, organization_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
     required_template_namespace_id UUID NOT NULL,
     required_template_id UUID NOT NULL,
     required_variable_namespace_id UUID NOT NULL,
@@ -1083,11 +1229,11 @@ CREATE TABLE procedure_template_origin_condition_arguments (
     condition_namespace_id UUID NOT NULL,
     condition_id UUID NOT NULL,
     position INTEGER NOT NULL,
-    UNIQUE (condition_namespace_id, condition_id, position),
     organization_namespace_id UUID NOT NULL,
     organization_id UUID NOT NULL,
     procedure_template_namespace_id UUID NOT NULL,
     procedure_template_id UUID NOT NULL,
+    UNIQUE (condition_namespace_id, condition_id, position, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id),
     required_template_namespace_id UUID NOT NULL,
     required_template_id UUID NOT NULL,
     FOREIGN KEY (condition_namespace_id, condition_id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id, required_template_id,
@@ -1104,8 +1250,12 @@ CREATE TABLE procedure_template_origin_condition_arguments (
     requiring_variable_id UUID,
     CHECK ((requiring_variable_namespace_id IS NULL) = (requiring_variable_id IS NULL)),
     CONSTRAINT procedure_template_origin_condition_arguments_requiring_fkey FOREIGN KEY (requiring_variable_namespace_id, requiring_variable_id,
-        procedure_template_namespace_id, procedure_template_id)
-        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id) DEFERRABLE INITIALLY DEFERRED
+        procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id)
+        REFERENCES value_declarations (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
+    fixed BOOLEAN NOT NULL,
+    CONSTRAINT procedure_template_origin_condition_arguments_one_source CHECK (
+        fixed = (origin_variable_id IS NULL AND requiring_variable_id IS NULL) AND (origin_variable_id IS NULL OR requiring_variable_id IS NULL)),
+    UNIQUE (condition_namespace_id, condition_id, position, fixed, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_template_origin_condition_arguments IS 'An argument of an origin condition at a position, a variable of the origin run, a variable of the requiring template or a fixed value that `procedure_template_origin_condition_values` holds.';
 COMMENT ON COLUMN procedure_template_origin_condition_arguments.namespace_id IS 'Namespace this row''s identifier lives in.';
@@ -1123,6 +1273,7 @@ COMMENT ON COLUMN procedure_template_origin_condition_arguments.origin_variable_
 COMMENT ON COLUMN procedure_template_origin_condition_arguments.origin_variable_id IS 'Variable of the origin run passed as the argument.';
 COMMENT ON COLUMN procedure_template_origin_condition_arguments.requiring_variable_namespace_id IS 'Namespace of `requiring_variable_id`.';
 COMMENT ON COLUMN procedure_template_origin_condition_arguments.requiring_variable_id IS 'Variable of the requiring template passed as the argument.';
+COMMENT ON COLUMN procedure_template_origin_condition_arguments.fixed IS 'Whether the argument is a fixed value that `procedure_template_origin_condition_values` holds.';
 -- Supports lookups by `origin_variable_id` and its foreign key check.
 CREATE INDEX ON procedure_template_origin_condition_arguments (origin_variable_namespace_id, origin_variable_id);
 -- Supports lookups by `requiring_variable_id` and its foreign key check.
@@ -1163,69 +1314,161 @@ REVOKE ALL ON procedure_template_variables, procedure_template_rules, procedure_
     FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service,
     connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 
--- Requires a template to record something (slots, steps, parameters or the
+-- Requires a template to record something (variables, slots, steps, parameters or the
 -- value its typed table holds), executable steps, and complete and ordered
 -- slot effects before publication.
-CREATE FUNCTION require_publishable_procedure_template(template_namespace_id UUID, template_id UUID) RETURNS VOID
+CREATE FUNCTION require_publishable_procedure_template(template_namespace_id UUID, template_id UUID, template_organization_namespace_id UUID,
+    template_organization_id UUID) RETURNS VOID
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
-    has_steps BOOLEAN := EXISTS (SELECT 1 FROM public.procedure_template_steps step WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id));
-    unreadable RECORD;
+    has_steps BOOLEAN := EXISTS (SELECT 1 FROM public.procedure_template_steps step WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
+        AND (step.organization_namespace_id, step.organization_id) = (template_organization_namespace_id, template_organization_id));
+    refusal TEXT;
     invalid_step UUID;
-    statement_use RECORD;
+    covered_step_namespace_id UUID;
+    covered_step_id UUID;
+    covered_collection_namespace_id UUID;
+    covered_collection_id UUID;
+    statement_action_namespace_id UUID;
+    statement_action_id UUID;
+    statement_collection_namespace_id UUID;
+    statement_collection_id UUID;
 BEGIN
     WITH rule_uses AS (
         SELECT step.namespace_id AS step_namespace_id, step.id AS step_id, step.failure_rule_namespace_id AS rule_namespace_id,
             step.failure_rule_id AS rule_id, 'Failure rule' AS label
         FROM public.procedure_template_steps step
         WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
+            AND (step.organization_namespace_id, step.organization_id) = (template_organization_namespace_id, template_organization_id)
             AND step.failure_rule_id IS NOT NULL
         UNION ALL
         SELECT step.namespace_id, step.id, step.decision_rule_namespace_id, step.decision_rule_id, 'Decision rule'
         FROM public.procedure_template_steps step
         WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
+            AND (step.organization_namespace_id, step.organization_id) = (template_organization_namespace_id, template_organization_id)
             AND step.decision_rule_id IS NOT NULL
         UNION ALL
         SELECT alternative.step_namespace_id, alternative.step_id, alternative.rule_namespace_id, alternative.rule_id,
             'Condition of branch ' || alternative.position::TEXT
         FROM public.procedure_template_step_alternatives alternative
         WHERE (alternative.parent_template_namespace_id, alternative.parent_template_id) = (template_namespace_id, template_id)
+            AND (alternative.organization_namespace_id, alternative.organization_id) = (template_organization_namespace_id, template_organization_id)
             AND alternative.rule_id IS NOT NULL
-    )
-    SELECT rule_use.label, step.name AS step_name, template.name AS template_name, reading.name AS variable_name INTO unreadable
-    FROM rule_uses rule_use
-    JOIN public.procedure_template_steps step ON (step.namespace_id, step.id) = (rule_use.step_namespace_id, rule_use.step_id)
-    JOIN public.procedure_templates template ON (template.namespace_id, template.id) = (step.parent_template_namespace_id, step.parent_template_id)
-    JOIN public.procedure_template_rule_reads reading ON (reading.rule_namespace_id, reading.rule_id) = (rule_use.rule_namespace_id, rule_use.rule_id)
-    JOIN public.procedure_template_variables variable ON (variable.procedure_template_namespace_id, variable.procedure_template_id)
-        = (template_namespace_id, template_id)
-        AND (variable.name, variable.organization_namespace_id, variable.organization_id)
+    ),
+    -- Each variable of the template with its declaration, and whether a read of it on a path without a write takes no value.
+    frame AS (
+        SELECT variable.name, variable.organization_namespace_id, variable.organization_id, declaration.value_kind_id, declaration.storage_id,
+            declaration.quantity_kind_id, declaration.unit,
+            variable.direction_id <> 'input' AND NOT declaration.nullable
+                AND declaration.default_float IS NULL AND declaration.default_integer IS NULL
+                AND declaration.default_boolean IS NULL AND declaration.default_text IS NULL
+                AND NOT EXISTS (
+                    SELECT 1 FROM public.declaration_choices choice
+                    JOIN public.procedure_templates template ON (template.namespace_id, template.id) = (template_namespace_id, template_id)
+                      AND (template.organization_namespace_id, template.organization_id) = (template_organization_namespace_id, template_organization_id)
+                    WHERE (choice.declaration_namespace_id, choice.declaration_id) = (declaration.namespace_id, declaration.id) AND choice.is_default
+                      AND (choice.organization_namespace_id, choice.organization_id) = (template_organization_namespace_id, template_organization_id)
+                      AND (choice.resource_namespace_id, choice.resource_id) = (template_namespace_id, template_id))
+                AND NOT EXISTS (
+                    SELECT 1 FROM public.procedure_template_derived_variables derived
+                    WHERE (derived.variable_namespace_id, derived.variable_id) = (variable.namespace_id, variable.id)
+                      AND (derived.organization_namespace_id, derived.organization_id) = (template_organization_namespace_id, template_organization_id)
+                      AND (derived.resource_namespace_id, derived.resource_id) = (template_namespace_id, template_id))
+                AND NOT EXISTS (
+                    SELECT 1 FROM public.procedure_template_property_variables property
+                    WHERE (property.variable_namespace_id, property.variable_id) = (variable.namespace_id, variable.id)
+                      AND (property.organization_namespace_id, property.organization_id) = (template_organization_namespace_id, template_organization_id)
+                      AND (property.resource_namespace_id, property.resource_id) = (template_namespace_id, template_id))
+                AND NOT EXISTS (
+                    SELECT 1 FROM public.procedure_template_call_bindings binding
+                    WHERE (binding.parent_variable_namespace_id, binding.parent_variable_id) = (variable.namespace_id, variable.id)
+                      AND (binding.organization_namespace_id, binding.organization_id) = (template_organization_namespace_id, template_organization_id)
+                      AND (binding.parent_template_namespace_id, binding.parent_template_id) = (template_namespace_id, template_id)
+                      AND binding.child_direction_id = 'output') AS unwritten
+        FROM public.procedure_template_variables variable
+        JOIN public.value_declarations declaration ON (declaration.namespace_id, declaration.id) = (variable.namespace_id, variable.id)
+          AND (declaration.organization_namespace_id, declaration.organization_id) = (template_organization_namespace_id, template_organization_id)
+          AND (declaration.resource_namespace_id, declaration.resource_id) = (template_namespace_id, template_id)
+        JOIN public.procedure_templates template ON (template.namespace_id, template.id) = (template_namespace_id, template_id)
+          AND (template.organization_namespace_id, template.organization_id) = (template_organization_namespace_id, template_organization_id)
+        WHERE (variable.procedure_template_namespace_id, variable.procedure_template_id) = (template_namespace_id, template_id)
+          AND (variable.organization_namespace_id, variable.organization_id) = (template_organization_namespace_id, template_organization_id)
+    ),
+    uses AS (
+        SELECT rule_use.rule_namespace_id, rule_use.rule_id,
+            rule_use.label || ' of step ' || step.name || ' of procedure template ' || template.name AS opening, step.name AS step_name, rule_use.label
+        FROM rule_uses rule_use
+        JOIN public.procedure_template_steps step ON (step.namespace_id, step.id) = (rule_use.step_namespace_id, rule_use.step_id)
+          AND (step.organization_namespace_id, step.organization_id) = (template_organization_namespace_id, template_organization_id)
+          AND (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
+        JOIN public.procedure_templates template ON (template.namespace_id, template.id) = (template_namespace_id, template_id)
+          AND (template.organization_namespace_id, template.organization_id) = (template_organization_namespace_id, template_organization_id)
+    ),
+    refusals AS (
+        SELECT use_row.step_name, use_row.label, reading.name AS read_name, use_row.opening || ' reads ' || reading.name || CASE
+                WHEN variable.name IS NULL THEN ', which the template does not declare'
+                WHEN variable.storage_id IN ('point'::public.value_storage, 'uuid'::public.value_storage) OR variable.value_kind_id = 'json'
+                    THEN ', whose kind no rule reads'
+                ELSE ', which no step writes on the path from the start of the template. Give ' || reading.name
+                    || ' a default or a nullable type, bind it on that path, or move the rule.'
+            END AS message
+        FROM uses use_row
+        JOIN public.procedure_template_rule_reads reading ON (reading.rule_namespace_id, reading.rule_id) = (use_row.rule_namespace_id, use_row.rule_id)
+          AND (reading.organization_namespace_id, reading.organization_id) = (template_organization_namespace_id, template_organization_id)
+        JOIN public.procedure_template_rules rule ON (rule.namespace_id, rule.id) = (reading.rule_namespace_id, reading.rule_id)
+          AND (rule.procedure_template_namespace_id, rule.procedure_template_id) = (template_namespace_id, template_id)
+          AND (rule.organization_namespace_id, rule.organization_id) = (template_organization_namespace_id, template_organization_id)
+        LEFT JOIN frame variable ON (variable.name, variable.organization_namespace_id, variable.organization_id)
             = (reading.name, reading.organization_namespace_id, reading.organization_id)
-    JOIN public.value_declarations declaration ON (declaration.namespace_id, declaration.id) = (variable.namespace_id, variable.id)
-    WHERE declaration.storage_id IN ('point'::public.value_storage, 'uuid'::public.value_storage) OR declaration.value_kind_id = 'json'
-    ORDER BY step.name, rule_use.label, reading.name
+        WHERE (variable.name IS NULL AND reading.name NOT IN ('iteration', 'now'))
+            OR variable.storage_id IN ('point'::public.value_storage, 'uuid'::public.value_storage) OR variable.value_kind_id = 'json'
+            OR variable.unwritten
+        UNION ALL
+        SELECT use_row.step_name, use_row.label, pair.left_name, use_row.opening || ' compares ' || pair.left_name || ' in '
+                || coalesce(left_variable.unit, CASE WHEN left_variable.value_kind_id = 'number' THEN '1' ELSE left_variable.value_kind_id END)
+                || ' with ' || pair.right_name || ' in '
+                || coalesce(right_variable.unit, CASE WHEN right_variable.value_kind_id = 'number' THEN '1' ELSE right_variable.value_kind_id END)
+        FROM uses use_row
+        JOIN public.procedure_template_rule_number_pairs pair ON (pair.rule_namespace_id, pair.rule_id) = (use_row.rule_namespace_id, use_row.rule_id)
+          AND (pair.organization_namespace_id, pair.organization_id) = (template_organization_namespace_id, template_organization_id)
+        JOIN public.procedure_template_rules rule ON (rule.namespace_id, rule.id) = (pair.rule_namespace_id, pair.rule_id)
+          AND (rule.procedure_template_namespace_id, rule.procedure_template_id) = (template_namespace_id, template_id)
+          AND (rule.organization_namespace_id, rule.organization_id) = (template_organization_namespace_id, template_organization_id)
+        JOIN frame left_variable ON (left_variable.name, left_variable.organization_namespace_id, left_variable.organization_id)
+            = (pair.left_name, pair.organization_namespace_id, pair.organization_id)
+        JOIN frame right_variable ON (right_variable.name, right_variable.organization_namespace_id, right_variable.organization_id)
+            = (pair.right_name, pair.organization_namespace_id, pair.organization_id)
+        WHERE left_variable.value_kind_id <> 'number' OR right_variable.value_kind_id <> 'number'
+            OR public.ucum_is_same_unit(coalesce(left_variable.unit, '1'), coalesce(right_variable.unit, '1')) IS NOT TRUE
+            OR left_variable.quantity_kind_id <> right_variable.quantity_kind_id
+    )
+    SELECT refused.message INTO refusal
+    FROM refusals refused
+    ORDER BY refused.step_name, refused.label, refused.read_name
     LIMIT 1;
-    IF FOUND THEN
-        RAISE EXCEPTION '% of step % of procedure template % reads %, whose kind no rule reads',
-            unreadable.label, unreadable.step_name, unreadable.template_name, unreadable.variable_name USING ERRCODE = 'check_violation';
+    IF refusal IS NOT NULL THEN
+        RAISE EXCEPTION '%', refusal USING ERRCODE = 'check_violation';
     END IF;
     SELECT step.id INTO invalid_step
     FROM public.procedure_template_steps step
     JOIN public.procedure_template_step_alternatives alternative
       ON (alternative.step_namespace_id, alternative.step_id) = (step.namespace_id, step.id)
+     AND (alternative.organization_namespace_id, alternative.organization_id) = (template_organization_namespace_id, template_organization_id)
+     AND (alternative.parent_template_namespace_id, alternative.parent_template_id) = (template_namespace_id, template_id)
     WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
+      AND (step.organization_namespace_id, step.organization_id) = (template_organization_namespace_id, template_organization_id)
       AND step.for_each_variable_id IS NOT NULL
       AND (SELECT count(*) FROM public.procedure_template_call_bindings binding
-           JOIN public.procedure_template_variables variable
-             ON (variable.namespace_id, variable.id) = (binding.child_variable_namespace_id, binding.child_variable_id)
            WHERE (binding.step_namespace_id, binding.step_id) = (step.namespace_id, step.id)
+             AND (binding.organization_namespace_id, binding.organization_id) = (template_organization_namespace_id, template_organization_id)
+             AND (binding.parent_template_namespace_id, binding.parent_template_id) = (template_namespace_id, template_id)
              AND (binding.child_template_namespace_id, binding.child_template_id) =
                  (alternative.child_template_namespace_id, alternative.child_template_id)
              AND (binding.parent_variable_namespace_id, binding.parent_variable_id) =
                  (step.for_each_variable_namespace_id, step.for_each_variable_id)
-             AND variable.direction_id = 'input') <> 1
+             AND binding.child_direction_id = 'input') <> 1
     ORDER BY step.id LIMIT 1;
-    IF FOUND THEN
+    IF invalid_step IS NOT NULL THEN
         RAISE EXCEPTION 'procedure template % has a callee of step % that does not bind exactly one input to its collection',
             template_id, invalid_step USING ERRCODE = '23514';
     END IF;
@@ -1235,78 +1478,62 @@ BEGIN
           ON (binding.step_namespace_id, binding.step_id) = (step.namespace_id, step.id)
          AND (binding.parent_variable_namespace_id, binding.parent_variable_id) =
              (step.for_each_variable_namespace_id, step.for_each_variable_id)
-        JOIN public.procedure_template_variables variable
-          ON (variable.namespace_id, variable.id) = (binding.child_variable_namespace_id, binding.child_variable_id)
-        JOIN public.value_declarations child ON (child.namespace_id, child.id) = (variable.namespace_id, variable.id)
+         AND (binding.organization_namespace_id, binding.organization_id) = (template_organization_namespace_id, template_organization_id)
+         AND (binding.parent_template_namespace_id, binding.parent_template_id) = (template_namespace_id, template_id)
         JOIN public.value_declarations batch
           ON (batch.namespace_id, batch.id) = (step.for_each_variable_namespace_id, step.for_each_variable_id)
+         AND (batch.organization_namespace_id, batch.organization_id) = (template_organization_namespace_id, template_organization_id)
+         AND (batch.resource_namespace_id, batch.resource_id) = (template_namespace_id, template_id)
+        JOIN public.procedure_templates template
+          ON (template.namespace_id, template.id) = (template_namespace_id, template_id)
+         AND (template.organization_namespace_id, template.organization_id) = (template_organization_namespace_id, template_organization_id)
         WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
-          AND variable.direction_id = 'input'
-          AND NOT EXISTS (
-              SELECT 1 FROM public.asset_model_ancestors ancestor
-              WHERE (ancestor.descendant_model_namespace_id, ancestor.descendant_model_id) = (batch.asset_model_namespace_id, batch.asset_model_id)
-                AND (ancestor.ancestor_model_namespace_id, ancestor.ancestor_model_id) = (child.asset_model_namespace_id, child.asset_model_id))
-    ) THEN
-        RAISE EXCEPTION 'procedure template % binds a load input whose element model does not hold the model of the batch',
-            template_id USING ERRCODE = '23514';
-    END IF;
-    IF EXISTS (
-        SELECT 1 FROM public.procedure_template_steps step
-        JOIN public.procedure_template_call_bindings binding
-          ON (binding.step_namespace_id, binding.step_id) = (step.namespace_id, step.id)
-         AND (binding.parent_variable_namespace_id, binding.parent_variable_id) =
-             (step.for_each_variable_namespace_id, step.for_each_variable_id)
-        JOIN public.procedure_template_variables variable
-          ON (variable.namespace_id, variable.id) = (binding.child_variable_namespace_id, binding.child_variable_id)
-        JOIN public.value_declarations child ON (child.namespace_id, child.id) = (variable.namespace_id, variable.id)
-        JOIN public.value_declarations batch
-          ON (batch.namespace_id, batch.id) = (step.for_each_variable_namespace_id, step.for_each_variable_id)
-        WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
-          AND variable.direction_id = 'input'
-          AND NOT EXISTS (SELECT 1 FROM public.slot_role_pairs pair WHERE pair.child_role_id = child.role_id AND pair.parent_role_id = batch.role_id)
+          AND (step.organization_namespace_id, step.organization_id) = (template_organization_namespace_id, template_organization_id)
+          AND binding.child_direction_id = 'input'
+          AND NOT EXISTS (SELECT 1 FROM public.slot_role_pairs pair WHERE pair.child_role_id = binding.child_role_id AND pair.parent_role_id = batch.role_id)
     ) THEN
         RAISE EXCEPTION 'binding roles are incompatible' USING ERRCODE = '23514';
     END IF;
     IF EXISTS (
-        SELECT 1 FROM public.procedure_template_variables variable
-        JOIN public.value_declarations declaration
-          ON (declaration.namespace_id, declaration.id) = (variable.namespace_id, variable.id)
-        LEFT JOIN public.procedure_template_variables holder
-          ON (holder.namespace_id, holder.id) = (declaration.placed_into_declaration_namespace_id, declaration.placed_into_declaration_id)
-        WHERE (variable.procedure_template_namespace_id, variable.procedure_template_id) = (template_namespace_id, template_id)
-          AND declaration.placed_into_declaration_id IS NOT NULL
-          AND (holder.procedure_template_namespace_id, holder.procedure_template_id) IS DISTINCT FROM (template_namespace_id, template_id)
-    ) THEN
-        RAISE EXCEPTION 'holder variable belongs to another template' USING ERRCODE = '23514';
-    END IF;
-    IF EXISTS (
         WITH RECURSIVE chains AS (
-            SELECT variable.namespace_id, variable.id, holder.holder_namespace_id, holder.holder_id
+            SELECT variable.namespace_id, variable.id, holder.namespace_id AS holder_namespace_id, holder.id AS holder_id
             FROM public.procedure_template_variables variable
             JOIN public.value_declarations declaration
               ON (declaration.namespace_id, declaration.id) = (variable.namespace_id, variable.id)
-            CROSS JOIN LATERAL (VALUES
-                (declaration.placed_into_declaration_namespace_id, declaration.placed_into_declaration_id),
-                (declaration.retrieved_from_declaration_namespace_id, declaration.retrieved_from_declaration_id)
-            ) holder (holder_namespace_id, holder_id)
+             AND (declaration.organization_namespace_id, declaration.organization_id) = (template_organization_namespace_id, template_organization_id)
+             AND (declaration.resource_namespace_id, declaration.resource_id) = (template_namespace_id, template_id)
+            JOIN public.value_declarations holder
+              ON ((holder.namespace_id, holder.id) = (declaration.placed_into_declaration_namespace_id, declaration.placed_into_declaration_id)
+                  OR (holder.namespace_id, holder.id) = (declaration.retrieved_from_declaration_namespace_id, declaration.retrieved_from_declaration_id))
+             AND (holder.organization_namespace_id, holder.organization_id) = (template_organization_namespace_id, template_organization_id)
+             AND (holder.resource_namespace_id, holder.resource_id) = (template_namespace_id, template_id)
+            JOIN public.procedure_templates template
+              ON (template.namespace_id, template.id) = (template_namespace_id, template_id)
+             AND (template.organization_namespace_id, template.organization_id) = (template_organization_namespace_id, template_organization_id)
             WHERE (variable.procedure_template_namespace_id, variable.procedure_template_id) = (template_namespace_id, template_id)
-              AND holder.holder_id IS NOT NULL
+              AND (variable.organization_namespace_id, variable.organization_id) = (template_organization_namespace_id, template_organization_id)
             UNION
-            SELECT chain.namespace_id, chain.id, holder.holder_namespace_id, holder.holder_id
+            SELECT chain.namespace_id, chain.id, holder.namespace_id, holder.id
             FROM chains chain
             JOIN public.value_declarations declaration
               ON (declaration.namespace_id, declaration.id) = (chain.holder_namespace_id, chain.holder_id)
-            CROSS JOIN LATERAL (VALUES
-                (declaration.placed_into_declaration_namespace_id, declaration.placed_into_declaration_id),
-                (declaration.retrieved_from_declaration_namespace_id, declaration.retrieved_from_declaration_id)
-            ) holder (holder_namespace_id, holder_id)
-            WHERE holder.holder_id IS NOT NULL
+             AND (declaration.organization_namespace_id, declaration.organization_id) = (template_organization_namespace_id, template_organization_id)
+             AND (declaration.resource_namespace_id, declaration.resource_id) = (template_namespace_id, template_id)
+            JOIN public.value_declarations holder
+              ON ((holder.namespace_id, holder.id) = (declaration.placed_into_declaration_namespace_id, declaration.placed_into_declaration_id)
+                  OR (holder.namespace_id, holder.id) = (declaration.retrieved_from_declaration_namespace_id, declaration.retrieved_from_declaration_id))
+             AND (holder.organization_namespace_id, holder.organization_id) = (template_organization_namespace_id, template_organization_id)
+             AND (holder.resource_namespace_id, holder.resource_id) = (template_namespace_id, template_id)
+            JOIN public.procedure_templates template
+              ON (template.namespace_id, template.id) = (template_namespace_id, template_id)
+             AND (template.organization_namespace_id, template.organization_id) = (template_organization_namespace_id, template_organization_id)
         )
         SELECT 1 FROM chains chain WHERE (chain.namespace_id, chain.id) = (chain.holder_namespace_id, chain.holder_id)
     ) THEN
         RAISE EXCEPTION 'holder variable contains itself' USING ERRCODE = '23514';
     END IF;
-    FOR statement_use IN
+    FOR covered_step_namespace_id, covered_step_id, covered_collection_namespace_id, covered_collection_id,
+        statement_action_namespace_id, statement_action_id, statement_collection_namespace_id, statement_collection_id IN
         SELECT covered.namespace_id, covered.id, covered.for_each_variable_namespace_id, covered.for_each_variable_id,
             action.namespace_id AS action_namespace_id, action.id AS action_id,
             action.for_each_variable_namespace_id AS action_collection_namespace_id,
@@ -1314,70 +1541,124 @@ BEGIN
         FROM public.procedure_template_steps covered
         JOIN public.procedure_template_statements statement
           ON (statement.procedure_template_namespace_id, statement.procedure_template_id) = (template_namespace_id, template_id)
+         AND (statement.organization_namespace_id, statement.organization_id) = (template_organization_namespace_id, template_organization_id)
          AND ((statement.step_namespace_id, statement.step_id) = (covered.namespace_id, covered.id)
               OR (statement.step_id IS NULL AND NOT EXISTS (
                   SELECT 1 FROM public.procedure_template_statements specific
                   WHERE (specific.step_namespace_id, specific.step_id) = (covered.namespace_id, covered.id)
+                    AND (specific.organization_namespace_id, specific.organization_id) = (template_organization_namespace_id, template_organization_id)
+                    AND (specific.procedure_template_namespace_id, specific.procedure_template_id) = (template_namespace_id, template_id)
                     AND specific.case_id = statement.case_id)))
         JOIN public.procedure_template_steps action
           ON (action.namespace_id, action.id) = (statement.statement_step_namespace_id, statement.statement_step_id)
+         AND (action.organization_namespace_id, action.organization_id) = (template_organization_namespace_id, template_organization_id)
+         AND (action.parent_template_namespace_id, action.parent_template_id) = (template_namespace_id, template_id)
         WHERE (covered.parent_template_namespace_id, covered.parent_template_id) = (template_namespace_id, template_id)
+          AND (covered.organization_namespace_id, covered.organization_id) = (template_organization_namespace_id, template_organization_id)
           AND statement.statement_step_id IS NOT NULL
         ORDER BY covered.id, action.id
     LOOP
-        IF (statement_use.namespace_id, statement_use.id) = (statement_use.action_namespace_id, statement_use.action_id) THEN
+        IF (covered_step_namespace_id, covered_step_id) = (statement_action_namespace_id, statement_action_id) THEN
             RAISE EXCEPTION 'procedure template % has statement step % covered by its own statement',
-                template_id, statement_use.action_id USING ERRCODE = '23514';
+                template_id, statement_action_id USING ERRCODE = '23514';
         END IF;
-        IF (statement_use.for_each_variable_namespace_id, statement_use.for_each_variable_id) IS DISTINCT FROM
-           (statement_use.action_collection_namespace_id, statement_use.action_collection_id) THEN
+        IF (covered_collection_namespace_id, covered_collection_id) IS DISTINCT FROM
+           (statement_collection_namespace_id, statement_collection_id) THEN
             RAISE EXCEPTION 'procedure template % has statement step % iterating another collection than step %',
-                template_id, statement_use.action_id, statement_use.id USING ERRCODE = '23514';
+                template_id, statement_action_id, covered_step_id USING ERRCODE = '23514';
         END IF;
         IF EXISTS (
             SELECT 1 FROM public.procedure_template_step_edges edge
-            WHERE (edge.predecessor_step_namespace_id, edge.predecessor_step_id) = (statement_use.action_namespace_id, statement_use.action_id)
-               OR (edge.successor_step_namespace_id, edge.successor_step_id) = (statement_use.action_namespace_id, statement_use.action_id)
+            WHERE ((edge.predecessor_step_namespace_id, edge.predecessor_step_id) = (statement_action_namespace_id, statement_action_id)
+                OR (edge.successor_step_namespace_id, edge.successor_step_id) = (statement_action_namespace_id, statement_action_id))
+              AND (edge.organization_namespace_id, edge.organization_id) = (template_organization_namespace_id, template_organization_id)
+              AND (edge.parent_template_namespace_id, edge.parent_template_id) = (template_namespace_id, template_id)
         ) THEN
             RAISE EXCEPTION 'procedure template % has statement step % with an edge',
-                template_id, statement_use.action_id USING ERRCODE = '23514';
+                template_id, statement_action_id USING ERRCODE = '23514';
         END IF;
     END LOOP;
     SELECT step.id INTO invalid_step
     FROM public.procedure_template_steps step
     LEFT JOIN public.procedure_template_statements own_pause
       ON (own_pause.step_namespace_id, own_pause.step_id) = (step.namespace_id, step.id) AND own_pause.case_id = 'pause'
+     AND (own_pause.organization_namespace_id, own_pause.organization_id) = (template_organization_namespace_id, template_organization_id)
+     AND (own_pause.procedure_template_namespace_id, own_pause.procedure_template_id) = (template_namespace_id, template_id)
     LEFT JOIN public.procedure_template_statements template_pause
       ON (template_pause.procedure_template_namespace_id, template_pause.procedure_template_id) = (template_namespace_id, template_id)
+     AND (template_pause.organization_namespace_id, template_pause.organization_id) = (template_organization_namespace_id, template_organization_id)
      AND template_pause.step_id IS NULL AND template_pause.case_id = 'pause'
     LEFT JOIN public.procedure_template_statements own_resume
       ON (own_resume.step_namespace_id, own_resume.step_id) = (step.namespace_id, step.id) AND own_resume.case_id = 'resume'
+     AND (own_resume.organization_namespace_id, own_resume.organization_id) = (template_organization_namespace_id, template_organization_id)
+     AND (own_resume.procedure_template_namespace_id, own_resume.procedure_template_id) = (template_namespace_id, template_id)
     LEFT JOIN public.procedure_template_statements template_resume
       ON (template_resume.procedure_template_namespace_id, template_resume.procedure_template_id) = (template_namespace_id, template_id)
+     AND (template_resume.organization_namespace_id, template_resume.organization_id) = (template_organization_namespace_id, template_organization_id)
      AND template_resume.step_id IS NULL AND template_resume.case_id = 'resume'
     WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
+      AND (step.organization_namespace_id, step.organization_id) = (template_organization_namespace_id, template_organization_id)
       AND coalesce(own_pause.action_id, template_pause.action_id) = 'step'
       AND coalesce(own_resume.action_id, template_resume.action_id) IN ('instruction', 'nothing')
     ORDER BY step.id LIMIT 1;
-    IF FOUND THEN
+    IF invalid_step IS NOT NULL THEN
         RAISE EXCEPTION 'procedure template % stores samples at step % and names no step to take them out',
             template_id, invalid_step USING ERRCODE = '23514';
     END IF;
     IF NOT has_steps
-        AND NOT EXISTS (SELECT 1 FROM public.procedure_template_slots slot WHERE (slot.procedure_template_namespace_id, slot.procedure_template_id) = (template_namespace_id, template_id))
-        AND NOT EXISTS (SELECT 1 FROM public.procedure_template_parameters parameter WHERE (parameter.procedure_template_namespace_id, parameter.procedure_template_id) = (template_namespace_id, template_id))
-        AND EXISTS (SELECT 1 FROM public.procedure_templates template WHERE (template.namespace_id, template.id) = (template_namespace_id, template_id) AND template.table_name_id = 'procedure_templates'::public.table_kind) THEN
-        RAISE EXCEPTION 'procedure template % records nothing, having no slots, steps, parameters or typed value', template_id USING ERRCODE = 'check_violation';
+        AND NOT EXISTS (SELECT 1 FROM public.procedure_template_variables variable WHERE (variable.procedure_template_namespace_id, variable.procedure_template_id) = (template_namespace_id, template_id)
+            AND (variable.organization_namespace_id, variable.organization_id) = (template_organization_namespace_id, template_organization_id))
+        AND NOT EXISTS (SELECT 1 FROM public.procedure_template_slots slot WHERE (slot.procedure_template_namespace_id, slot.procedure_template_id) = (template_namespace_id, template_id)
+            AND (slot.organization_namespace_id, slot.organization_id) = (template_organization_namespace_id, template_organization_id))
+        AND NOT EXISTS (SELECT 1 FROM public.procedure_template_parameters parameter WHERE (parameter.procedure_template_namespace_id, parameter.procedure_template_id) = (template_namespace_id, template_id)
+            AND (parameter.organization_namespace_id, parameter.organization_id) = (template_organization_namespace_id, template_organization_id))
+        AND EXISTS (SELECT 1 FROM public.procedure_templates template WHERE (template.namespace_id, template.id) = (template_namespace_id, template_id)
+            AND (template.organization_namespace_id, template.organization_id) = (template_organization_namespace_id, template_organization_id)
+            AND template.table_name_id = 'procedure_templates'::public.table_kind) THEN
+        RAISE EXCEPTION 'procedure template % records nothing, having no variable and no step', template_id USING ERRCODE = 'check_violation';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_template_constraint_arguments argument
+        JOIN public.procedure_templates template ON (template.namespace_id, template.id) = (template_namespace_id, template_id)
+          AND (template.organization_namespace_id, template.organization_id) = (template_organization_namespace_id, template_organization_id)
+        WHERE (argument.procedure_template_namespace_id, argument.procedure_template_id) = (template_namespace_id, template_id) AND argument.fixed
+          AND (argument.organization_namespace_id, argument.organization_id) = (template_organization_namespace_id, template_organization_id)
+          AND NOT EXISTS (SELECT 1 FROM public.procedure_template_constraint_argument_values argument_value
+              WHERE (argument_value.constraint_namespace_id, argument_value.constraint_id, argument_value.position)
+                  = (argument.constraint_namespace_id, argument.constraint_id, argument.position)
+                AND (argument_value.organization_namespace_id, argument_value.organization_id) = (template_organization_namespace_id, template_organization_id)
+                AND (argument_value.procedure_template_namespace_id, argument_value.procedure_template_id) = (template_namespace_id, template_id))
+    ) THEN
+        RAISE EXCEPTION 'procedure template % has a fixed constraint argument without a value', template_id USING ERRCODE = 'check_violation';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_template_origin_condition_arguments argument
+        JOIN public.procedure_templates template ON (template.namespace_id, template.id) = (template_namespace_id, template_id)
+          AND (template.organization_namespace_id, template.organization_id) = (template_organization_namespace_id, template_organization_id)
+        WHERE (argument.procedure_template_namespace_id, argument.procedure_template_id) = (template_namespace_id, template_id) AND argument.fixed
+          AND (argument.organization_namespace_id, argument.organization_id) = (template_organization_namespace_id, template_organization_id)
+          AND NOT EXISTS (SELECT 1 FROM public.procedure_template_origin_condition_values condition_value
+              WHERE (condition_value.condition_namespace_id, condition_value.condition_id, condition_value.position)
+                  = (argument.condition_namespace_id, argument.condition_id, argument.position)
+                AND (condition_value.organization_namespace_id, condition_value.organization_id) = (template_organization_namespace_id, template_organization_id)
+                AND (condition_value.procedure_template_namespace_id, condition_value.procedure_template_id) = (template_namespace_id, template_id))
+    ) THEN
+        RAISE EXCEPTION 'procedure template % has a fixed origin condition argument without a value', template_id USING ERRCODE = 'check_violation';
     END IF;
     IF EXISTS (
         SELECT 1 FROM public.procedure_template_slots slot
         WHERE (slot.procedure_template_namespace_id, slot.procedure_template_id) = (template_namespace_id, template_id)
+          AND (slot.organization_namespace_id, slot.organization_id) = (template_organization_namespace_id, template_organization_id)
           AND ((slot.role_id IN ('produced', 'intermediate') AND (has_steps OR slot.role_id = 'intermediate') AND NOT EXISTS (
                   SELECT 1 FROM public.procedure_template_slot_bindings binding
-                  WHERE (binding.parent_slot_namespace_id, binding.parent_slot_id) = (slot.namespace_id, slot.id) AND binding.child_role_id = 'produced'))
+                  WHERE (binding.parent_slot_namespace_id, binding.parent_slot_id) = (slot.namespace_id, slot.id) AND binding.child_role_id = 'produced'
+                    AND (binding.organization_namespace_id, binding.organization_id) = (template_organization_namespace_id, template_organization_id)
+                    AND (binding.parent_template_namespace_id, binding.parent_template_id) = (template_namespace_id, template_id)))
             OR (slot.role_id IN ('consumed', 'intermediate') AND (has_steps OR slot.role_id = 'intermediate') AND NOT EXISTS (
                   SELECT 1 FROM public.procedure_template_slot_bindings binding
-                  WHERE (binding.parent_slot_namespace_id, binding.parent_slot_id) = (slot.namespace_id, slot.id) AND binding.child_role_id = 'consumed')))
+                  WHERE (binding.parent_slot_namespace_id, binding.parent_slot_id) = (slot.namespace_id, slot.id) AND binding.child_role_id = 'consumed'
+                    AND (binding.organization_namespace_id, binding.organization_id) = (template_organization_namespace_id, template_organization_id)
+                    AND (binding.parent_template_namespace_id, binding.parent_template_id) = (template_namespace_id, template_id))))
     ) THEN
         RAISE EXCEPTION 'procedure template % has a slot that no step produces or consumes as declared', template_id
             USING ERRCODE = 'check_violation';
@@ -1385,7 +1666,10 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedure_template_steps step
         WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
-          AND NOT EXISTS (SELECT 1 FROM public.procedure_template_step_alternatives alternative WHERE (alternative.step_namespace_id, alternative.step_id) = (step.namespace_id, step.id))
+          AND (step.organization_namespace_id, step.organization_id) = (template_organization_namespace_id, template_organization_id)
+          AND NOT EXISTS (SELECT 1 FROM public.procedure_template_step_alternatives alternative WHERE (alternative.step_namespace_id, alternative.step_id) = (step.namespace_id, step.id)
+              AND (alternative.organization_namespace_id, alternative.organization_id) = (template_organization_namespace_id, template_organization_id)
+              AND (alternative.parent_template_namespace_id, alternative.parent_template_id) = (template_namespace_id, template_id))
     ) THEN
         RAISE EXCEPTION 'procedure template % has a step without an alternative', template_id
             USING ERRCODE = 'check_violation';
@@ -1393,23 +1677,43 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedure_template_step_alternatives alternative
         WHERE (alternative.parent_template_namespace_id, alternative.parent_template_id) = (template_namespace_id, template_id) AND alternative.rule_id IS NOT NULL
+          AND (alternative.organization_namespace_id, alternative.organization_id) = (template_organization_namespace_id, template_organization_id)
           AND NOT EXISTS (
               SELECT 1 FROM public.procedure_template_step_alternatives later
-              WHERE (later.step_namespace_id, later.step_id) = (alternative.step_namespace_id, alternative.step_id) AND later.position > alternative.position)
+              WHERE (later.step_namespace_id, later.step_id) = (alternative.step_namespace_id, alternative.step_id) AND later.position > alternative.position
+                AND (later.organization_namespace_id, later.organization_id) = (template_organization_namespace_id, template_organization_id)
+                AND (later.parent_template_namespace_id, later.parent_template_id) = (template_namespace_id, template_id))
     ) THEN
         RAISE EXCEPTION 'procedure template % has a step whose last alternative carries a rule', template_id
             USING ERRCODE = 'check_violation';
     END IF;
     IF EXISTS (
         SELECT 1 FROM public.procedure_template_step_alternatives alternative
+        WHERE (alternative.parent_template_namespace_id, alternative.parent_template_id) = (template_namespace_id, template_id) AND alternative.rule_id IS NULL
+          AND (alternative.organization_namespace_id, alternative.organization_id) = (template_organization_namespace_id, template_organization_id)
+          AND EXISTS (
+              SELECT 1 FROM public.procedure_template_step_alternatives later
+              WHERE (later.step_namespace_id, later.step_id) = (alternative.step_namespace_id, alternative.step_id) AND later.position > alternative.position
+                AND (later.organization_namespace_id, later.organization_id) = (template_organization_namespace_id, template_organization_id)
+                AND (later.parent_template_namespace_id, later.parent_template_id) = (template_namespace_id, template_id))
+    ) THEN
+        RAISE EXCEPTION 'procedure template % has a step whose alternative before the last carries no rule', template_id
+            USING ERRCODE = 'check_violation';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_template_step_alternatives alternative
         WHERE (alternative.parent_template_namespace_id, alternative.parent_template_id) = (template_namespace_id, template_id)
+          AND (alternative.organization_namespace_id, alternative.organization_id) = (template_organization_namespace_id, template_organization_id)
           AND EXISTS (
               SELECT 1 FROM public.procedure_template_slot_bindings bound
               WHERE (bound.step_namespace_id, bound.step_id, bound.organization_namespace_id, bound.organization_id)
                   = (alternative.step_namespace_id, alternative.step_id, alternative.organization_namespace_id, alternative.organization_id)
+                AND (bound.parent_template_namespace_id, bound.parent_template_id) = (template_namespace_id, template_id)
                 AND NOT EXISTS (
                     SELECT 1 FROM public.procedure_template_slot_bindings binding
                     WHERE (binding.step_namespace_id, binding.step_id) = (alternative.step_namespace_id, alternative.step_id)
+                      AND (binding.organization_namespace_id, binding.organization_id) = (template_organization_namespace_id, template_organization_id)
+                      AND (binding.parent_template_namespace_id, binding.parent_template_id) = (template_namespace_id, template_id)
                       AND (binding.child_template_namespace_id, binding.child_template_id) = (alternative.child_template_namespace_id, alternative.child_template_id)
                       AND (binding.parent_slot_namespace_id, binding.parent_slot_id) = (bound.parent_slot_namespace_id, bound.parent_slot_id)))
     ) THEN
@@ -1419,35 +1723,35 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedure_template_steps step
         WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id) AND step.flow_slot_id IS NULL AND step.for_each_variable_id IS NULL
-          AND (step.repeated OR (SELECT count(*) FROM public.procedure_template_step_alternatives alternative WHERE (alternative.step_namespace_id, alternative.step_id) = (step.namespace_id, step.id)) > 1)
+          AND (step.organization_namespace_id, step.organization_id) = (template_organization_namespace_id, template_organization_id)
+          AND (step.repeated OR (SELECT count(*) FROM public.procedure_template_step_alternatives alternative WHERE (alternative.step_namespace_id, alternative.step_id) = (step.namespace_id, step.id)
+              AND (alternative.organization_namespace_id, alternative.organization_id) = (template_organization_namespace_id, template_organization_id)
+              AND (alternative.parent_template_namespace_id, alternative.parent_template_id) = (template_namespace_id, template_id)) > 1)
     ) THEN
-        RAISE EXCEPTION 'procedure template % has an alternative or repeated step without a flow slot', template_id
+        RAISE EXCEPTION 'procedure template % has an alternative or repeated step without a collection', template_id
             USING ERRCODE = 'check_violation';
     END IF;
     IF EXISTS (
         SELECT 1 FROM public.procedure_template_steps step
         WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id) AND step.flow_slot_id IS NOT NULL
+          AND (step.organization_namespace_id, step.organization_id) = (template_organization_namespace_id, template_organization_id)
           AND NOT EXISTS (
               SELECT 1 FROM public.procedure_template_slot_bindings binding
-              WHERE (binding.step_namespace_id, binding.step_id) = (step.namespace_id, step.id) AND (binding.parent_slot_namespace_id, binding.parent_slot_id) = (step.flow_slot_namespace_id, step.flow_slot_id))
+              WHERE (binding.step_namespace_id, binding.step_id) = (step.namespace_id, step.id) AND (binding.parent_slot_namespace_id, binding.parent_slot_id) = (step.flow_slot_namespace_id, step.flow_slot_id)
+                AND (binding.organization_namespace_id, binding.organization_id) = (template_organization_namespace_id, template_organization_id)
+                AND (binding.parent_template_namespace_id, binding.parent_template_id) = (template_namespace_id, template_id))
     ) THEN
         RAISE EXCEPTION 'procedure template % flows a step over a slot the step does not bind', template_id
             USING ERRCODE = 'check_violation';
     END IF;
     IF EXISTS (
-        SELECT 1 FROM public.procedure_template_step_alternatives alternative
-        JOIN public.procedure_templates child ON (child.namespace_id, child.id) = (alternative.child_template_namespace_id, alternative.child_template_id)
-        WHERE (alternative.parent_template_namespace_id, alternative.parent_template_id) = (template_namespace_id, template_id) AND child.state_id <> 'published'
-    ) THEN
-        RAISE EXCEPTION 'procedure template % has a step whose template is not published', template_id
-            USING ERRCODE = 'check_violation';
-    END IF;
-    IF EXISTS (
         SELECT 1 FROM public.procedure_template_slot_bindings binding
-        JOIN public.procedure_template_slots child ON (child.namespace_id, child.id) = (binding.child_slot_namespace_id, binding.child_slot_id)
         JOIN public.procedure_template_slots parent ON (parent.namespace_id, parent.id) = (binding.parent_slot_namespace_id, binding.parent_slot_id)
+         AND (parent.organization_namespace_id, parent.organization_id) = (template_organization_namespace_id, template_organization_id)
+         AND (parent.procedure_template_namespace_id, parent.procedure_template_id) = (template_namespace_id, template_id)
         WHERE (binding.parent_template_namespace_id, binding.parent_template_id) = (template_namespace_id, template_id)
-          AND child.minimum_count > parent.maximum_count
+          AND (binding.organization_namespace_id, binding.organization_id) = (template_organization_namespace_id, template_organization_id)
+          AND binding.child_minimum_count > parent.maximum_count
     ) THEN
         RAISE EXCEPTION 'procedure template % binds a child slot requiring more assets than the parent supplies', template_id
             USING ERRCODE = 'check_violation';
@@ -1455,8 +1759,13 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedure_template_slot_bindings binding
         JOIN public.procedure_template_steps step ON (step.namespace_id, step.id) = (binding.step_namespace_id, binding.step_id)
+         AND (step.organization_namespace_id, step.organization_id) = (template_organization_namespace_id, template_organization_id)
+         AND (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
         JOIN public.procedure_template_slots parent ON (parent.namespace_id, parent.id) = (binding.parent_slot_namespace_id, binding.parent_slot_id)
+         AND (parent.organization_namespace_id, parent.organization_id) = (template_organization_namespace_id, template_organization_id)
+         AND (parent.procedure_template_namespace_id, parent.procedure_template_id) = (template_namespace_id, template_id)
         WHERE (binding.parent_template_namespace_id, binding.parent_template_id) = (template_namespace_id, template_id) AND binding.child_role_id IN ('produced', 'consumed')
+          AND (binding.organization_namespace_id, binding.organization_id) = (template_organization_namespace_id, template_organization_id)
           AND step.optional AND parent.minimum_count > 0
     ) THEN
         RAISE EXCEPTION 'procedure template % has an optional step fulfilling a required slot', template_id
@@ -1465,12 +1774,16 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedure_template_slot_bindings binding
         JOIN public.procedure_template_steps step ON (step.namespace_id, step.id) = (binding.step_namespace_id, binding.step_id)
-        JOIN public.procedure_template_slots child ON (child.namespace_id, child.id) = (binding.child_slot_namespace_id, binding.child_slot_id)
+         AND (step.organization_namespace_id, step.organization_id) = (template_organization_namespace_id, template_organization_id)
+         AND (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
         JOIN public.procedure_template_slots parent ON (parent.namespace_id, parent.id) = (binding.parent_slot_namespace_id, binding.parent_slot_id)
+         AND (parent.organization_namespace_id, parent.organization_id) = (template_organization_namespace_id, template_organization_id)
+         AND (parent.procedure_template_namespace_id, parent.procedure_template_id) = (template_namespace_id, template_id)
         WHERE (binding.parent_template_namespace_id, binding.parent_template_id) = (template_namespace_id, template_id) AND binding.child_role_id IN ('produced', 'consumed')
+          AND (binding.organization_namespace_id, binding.organization_id) = (template_organization_namespace_id, template_organization_id)
           AND (step.flow_slot_namespace_id, step.flow_slot_id) IS DISTINCT FROM (parent.namespace_id, parent.id)
-          AND child.maximum_count IS NOT NULL
-          AND (parent.maximum_count IS NULL OR child.maximum_count < parent.maximum_count)
+          AND binding.child_maximum_count IS NOT NULL
+          AND (parent.maximum_count IS NULL OR binding.child_maximum_count < parent.maximum_count)
     ) THEN
         RAISE EXCEPTION 'procedure template % has a fulfilling child slot with insufficient capacity', template_id
             USING ERRCODE = 'check_violation';
@@ -1478,9 +1791,12 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.procedure_template_slot_bindings effect
         WHERE (effect.parent_template_namespace_id, effect.parent_template_id) = (template_namespace_id, template_id) AND effect.child_role_id IN ('produced', 'consumed')
+          AND (effect.organization_namespace_id, effect.organization_id) = (template_organization_namespace_id, template_organization_id)
           AND EXISTS (
               SELECT 1 FROM public.procedure_template_slot_bindings other
               WHERE (other.parent_slot_namespace_id, other.parent_slot_id) = (effect.parent_slot_namespace_id, effect.parent_slot_id) AND other.child_role_id = effect.child_role_id
+                AND (other.organization_namespace_id, other.organization_id) = (template_organization_namespace_id, template_organization_id)
+                AND (other.parent_template_namespace_id, other.parent_template_id) = (template_namespace_id, template_id)
                 AND ((other.step_namespace_id, other.step_id) <> (effect.step_namespace_id, effect.step_id)
                   OR ((other.child_template_namespace_id, other.child_template_id) = (effect.child_template_namespace_id, effect.child_template_id)
                     AND (other.child_slot_namespace_id, other.child_slot_id) <> (effect.child_slot_namespace_id, effect.child_slot_id))))
@@ -1492,17 +1808,22 @@ BEGIN
         WITH RECURSIVE paths (predecessor_step_namespace_id, predecessor_step_id, successor_step_namespace_id, successor_step_id) AS (
             SELECT edge.predecessor_step_namespace_id, edge.predecessor_step_id, edge.successor_step_namespace_id, edge.successor_step_id
             FROM public.procedure_template_step_edges edge WHERE (edge.parent_template_namespace_id, edge.parent_template_id) = (template_namespace_id, template_id)
+                AND (edge.organization_namespace_id, edge.organization_id) = (template_organization_namespace_id, template_organization_id)
             UNION
             SELECT path.predecessor_step_namespace_id, path.predecessor_step_id, edge.successor_step_namespace_id, edge.successor_step_id
             FROM paths path
             JOIN public.procedure_template_step_edges edge ON (edge.predecessor_step_namespace_id, edge.predecessor_step_id) = (path.successor_step_namespace_id, path.successor_step_id)
             WHERE (edge.parent_template_namespace_id, edge.parent_template_id) = (template_namespace_id, template_id)
+              AND (edge.organization_namespace_id, edge.organization_id) = (template_organization_namespace_id, template_organization_id)
         )
         SELECT 1 FROM public.procedure_template_slot_bindings effect
         WHERE (effect.parent_template_namespace_id, effect.parent_template_id) = (template_namespace_id, template_id)
+          AND (effect.organization_namespace_id, effect.organization_id) = (template_organization_namespace_id, template_organization_id)
           AND EXISTS (
               SELECT 1 FROM public.procedure_template_slot_bindings other
               WHERE (other.parent_slot_namespace_id, other.parent_slot_id) = (effect.parent_slot_namespace_id, effect.parent_slot_id)
+                AND (other.organization_namespace_id, other.organization_id) = (template_organization_namespace_id, template_organization_id)
+                AND (other.parent_template_namespace_id, other.parent_template_id) = (template_namespace_id, template_id)
                 AND (other.step_namespace_id, other.step_id) <> (effect.step_namespace_id, effect.step_id)
                 AND ((effect.child_role_id = 'produced' AND NOT EXISTS (
                     SELECT 1 FROM paths path
@@ -1517,14 +1838,15 @@ BEGIN
     END IF;
 END;
 $$;
-ALTER FUNCTION require_publishable_procedure_template(UUID, UUID) OWNER TO aps_writer;
-GRANT SELECT ON value_declarations, procedure_template_variables, procedure_template_rule_reads, procedure_template_call_bindings, procedure_template_statements, slot_role_pairs TO aps_writer;
-REVOKE EXECUTE ON FUNCTION require_publishable_procedure_template(UUID, UUID) FROM PUBLIC;
+ALTER FUNCTION require_publishable_procedure_template(UUID, UUID, UUID, UUID) OWNER TO aps_writer;
+GRANT SELECT ON value_declarations, procedure_template_variables, procedure_template_rule_reads, procedure_template_call_bindings, procedure_template_statements, slot_role_pairs,
+    declaration_choices, procedure_template_derived_variables, procedure_template_property_variables, procedure_template_rule_number_pairs, procedure_template_rules,
+    procedure_template_constraint_arguments, procedure_template_origin_condition_arguments TO aps_writer;
+REVOKE EXECUTE ON FUNCTION require_publishable_procedure_template(UUID, UUID, UUID, UUID) FROM PUBLIC;
 
 -- Guards the life of a template. It is inserted as a draft whose previous
 -- version, if any, is no draft, goes only from draft to published to
--- deprecated, is published only when publishable, and once no draft keeps its
--- name, description and instruction.
+-- deprecated, and once no draft keeps its name, description and instruction.
 CREATE FUNCTION guard_procedure_template() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     IF TG_OP = 'INSERT' THEN
@@ -1535,6 +1857,7 @@ BEGIN
         IF NEW.previous_version_id IS NOT NULL AND NOT EXISTS (
             SELECT 1 FROM public.procedure_templates previous
             WHERE (previous.namespace_id, previous.id) = (NEW.previous_version_namespace_id, NEW.previous_version_id) AND previous.state_id <> 'draft'
+              AND (previous.organization_namespace_id, previous.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
         ) THEN
             RAISE EXCEPTION 'procedure template % follows a version that is not published', NEW.id
                 USING ERRCODE = 'check_violation';
@@ -1553,10 +1876,6 @@ BEGIN
         RAISE EXCEPTION 'procedure template % is %, so it cannot change', NEW.id, OLD.state_id
             USING ERRCODE = 'check_violation';
     END IF;
-    IF OLD.state_id = 'draft' AND NEW.state_id = 'published' THEN
-        PERFORM public.lock_procedure_template(NEW.namespace_id, NEW.id);
-        PERFORM public.require_publishable_procedure_template(NEW.namespace_id, NEW.id);
-    END IF;
     RETURN NEW;
 END;
 $$;
@@ -1565,6 +1884,20 @@ REVOKE EXECUTE ON FUNCTION guard_procedure_template() FROM PUBLIC;
 -- Rejects a template inserted or changed against its draft, published, deprecated lifecycle.
 CREATE TRIGGER procedure_templates_guard AFTER INSERT OR UPDATE OF namespace_id, id, table_name_id, name, description, instruction, state_id, version, previous_version_namespace_id, previous_version_id, previous_version ON procedure_templates
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template();
+
+-- Publishes a template only when it is publishable.
+CREATE FUNCTION guard_procedure_template_publication() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM public.lock_procedure_template(NEW.namespace_id, NEW.id);
+    PERFORM public.require_publishable_procedure_template(NEW.namespace_id, NEW.id, NEW.organization_namespace_id, NEW.organization_id);
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION guard_procedure_template_publication() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_procedure_template_publication() FROM PUBLIC;
+-- Rejects publishing a template that is not publishable.
+CREATE TRIGGER procedure_templates_publication AFTER UPDATE OF state_id ON procedure_templates
+    FOR EACH ROW WHEN (OLD.state_id = 'draft' AND NEW.state_id = 'published') EXECUTE FUNCTION guard_procedure_template_publication();
 
 -- Locks a template row, so a change to the template's definition and its
 -- publication run one after the other.
@@ -1766,7 +2099,7 @@ CREATE TRIGGER procedure_template_step_edges_guard_update AFTER UPDATE OF predec
 CREATE TRIGGER procedure_template_slot_bindings_guard AFTER INSERT OR DELETE ON procedure_template_slot_bindings
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_step_relation();
 -- Rejects a changed slot binding of a template that is not a draft.
-CREATE TRIGGER procedure_template_slot_bindings_guard_update AFTER UPDATE OF step_namespace_id, step_id, child_slot_namespace_id, child_slot_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, parent_slot_namespace_id, parent_slot_id, child_asset_model_namespace_id, child_asset_model_id, parent_asset_model_namespace_id, parent_asset_model_id, child_role_id, parent_role_id ON procedure_template_slot_bindings
+CREATE TRIGGER procedure_template_slot_bindings_guard_update AFTER UPDATE OF step_namespace_id, step_id, child_slot_namespace_id, child_slot_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, parent_slot_namespace_id, parent_slot_id, child_asset_model_namespace_id, child_asset_model_id, parent_asset_model_namespace_id, parent_asset_model_id, child_role_id, parent_role_id, child_minimum_count, child_maximum_count ON procedure_template_slot_bindings
     FOR EACH ROW WHEN ((OLD.step_namespace_id, OLD.step_id) IS DISTINCT FROM (NEW.step_namespace_id, NEW.step_id)
         OR (OLD.child_slot_namespace_id, OLD.child_slot_id) IS DISTINCT FROM (NEW.child_slot_namespace_id, NEW.child_slot_id)
         OR (OLD.parent_template_namespace_id, OLD.parent_template_id) IS DISTINCT FROM (NEW.parent_template_namespace_id, NEW.parent_template_id)
@@ -1775,7 +2108,9 @@ CREATE TRIGGER procedure_template_slot_bindings_guard_update AFTER UPDATE OF ste
         OR (OLD.child_asset_model_namespace_id, OLD.child_asset_model_id) IS DISTINCT FROM (NEW.child_asset_model_namespace_id, NEW.child_asset_model_id)
         OR (OLD.parent_asset_model_namespace_id, OLD.parent_asset_model_id) IS DISTINCT FROM (NEW.parent_asset_model_namespace_id, NEW.parent_asset_model_id)
         OR OLD.child_role_id IS DISTINCT FROM NEW.child_role_id
-        OR OLD.parent_role_id IS DISTINCT FROM NEW.parent_role_id) EXECUTE FUNCTION guard_procedure_template_step_relation();
+        OR OLD.parent_role_id IS DISTINCT FROM NEW.parent_role_id
+        OR OLD.child_minimum_count IS DISTINCT FROM NEW.child_minimum_count
+        OR OLD.child_maximum_count IS DISTINCT FROM NEW.child_maximum_count) EXECUTE FUNCTION guard_procedure_template_step_relation();
 -- Rejects a step parameter added to or removed from a template that is not a draft.
 CREATE TRIGGER procedure_template_step_parameters_guard AFTER INSERT OR DELETE ON procedure_template_step_parameters
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_step_relation();
@@ -1789,6 +2124,111 @@ CREATE TRIGGER procedure_template_step_parameters_guard_update AFTER UPDATE OF s
         OR OLD.number_value IS DISTINCT FROM NEW.number_value
         OR OLD.text_value IS DISTINCT FROM NEW.text_value
         OR OLD.boolean_value IS DISTINCT FROM NEW.boolean_value) EXECUTE FUNCTION guard_procedure_template_step_relation();
+
+-- Keeps a call binding to an alternative of its step, between a variable of the
+-- callee and one of the step's template of one kind, of commensurable units and
+-- compatible roles, passing an element only of the collection the step iterates,
+-- and with one writer of each parent variable per path.
+CREATE FUNCTION guard_procedure_template_call_binding() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM public.procedure_template_step_alternatives alternative
+        WHERE (alternative.step_namespace_id, alternative.step_id, alternative.parent_template_namespace_id, alternative.parent_template_id)
+            = (NEW.step_namespace_id, NEW.step_id, NEW.parent_template_namespace_id, NEW.parent_template_id)
+          AND (alternative.child_template_namespace_id, alternative.child_template_id) = (NEW.child_template_namespace_id, NEW.child_template_id)
+          AND (alternative.organization_namespace_id, alternative.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+    ) THEN
+        RAISE EXCEPTION 'callee is not a step alternative' USING ERRCODE = 'check_violation';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.procedure_template_variables child
+        WHERE (child.namespace_id, child.id) = (NEW.child_variable_namespace_id, NEW.child_variable_id)
+          AND (child.procedure_template_namespace_id, child.procedure_template_id) = (NEW.child_template_namespace_id, NEW.child_template_id)
+          AND (child.organization_namespace_id, child.organization_id) = (NEW.child_template_organization_namespace_id, NEW.child_template_organization_id)
+    ) THEN
+        RAISE EXCEPTION 'child variable belongs to another template' USING ERRCODE = 'check_violation';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.procedure_template_variables parent
+        WHERE (parent.namespace_id, parent.id) = (NEW.parent_variable_namespace_id, NEW.parent_variable_id)
+          AND (parent.procedure_template_namespace_id, parent.procedure_template_id) = (NEW.parent_template_namespace_id, NEW.parent_template_id)
+          AND (parent.organization_namespace_id, parent.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+    ) THEN
+        RAISE EXCEPTION 'parent variable belongs to another template' USING ERRCODE = 'check_violation';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.value_declarations child
+        JOIN public.value_declarations parent ON (parent.namespace_id, parent.id) = (NEW.parent_variable_namespace_id, NEW.parent_variable_id)
+          AND (parent.organization_namespace_id, parent.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+          AND (parent.resource_namespace_id, parent.resource_id) = (NEW.parent_template_namespace_id, NEW.parent_template_id)
+        JOIN public.procedure_templates template ON (template.namespace_id, template.id) = (NEW.parent_template_namespace_id, NEW.parent_template_id)
+          AND (template.organization_namespace_id, template.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+        WHERE (child.namespace_id, child.id) = (NEW.child_variable_namespace_id, NEW.child_variable_id)
+          AND (child.organization_namespace_id, child.organization_id) = (NEW.child_template_organization_namespace_id, NEW.child_template_organization_id)
+          AND (child.resource_namespace_id, child.resource_id) = (NEW.child_template_namespace_id, NEW.child_template_id)
+          AND child.value_kind_id <> parent.value_kind_id AND NOT (child.value_kind_id = 'asset' AND parent.value_kind_id = 'asset_collection')
+    ) THEN
+        RAISE EXCEPTION 'binding kinds differ' USING ERRCODE = 'check_violation';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.value_declarations child
+        JOIN public.value_declarations parent ON (parent.namespace_id, parent.id) = (NEW.parent_variable_namespace_id, NEW.parent_variable_id)
+          AND (parent.organization_namespace_id, parent.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+          AND (parent.resource_namespace_id, parent.resource_id) = (NEW.parent_template_namespace_id, NEW.parent_template_id)
+        JOIN public.procedure_templates template ON (template.namespace_id, template.id) = (NEW.parent_template_namespace_id, NEW.parent_template_id)
+          AND (template.organization_namespace_id, template.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+        WHERE (child.namespace_id, child.id) = (NEW.child_variable_namespace_id, NEW.child_variable_id)
+          AND (child.organization_namespace_id, child.organization_id) = (NEW.child_template_organization_namespace_id, NEW.child_template_organization_id)
+          AND (child.resource_namespace_id, child.resource_id) = (NEW.child_template_namespace_id, NEW.child_template_id)
+          AND child.value_kind_id = 'number' AND parent.value_kind_id = 'number'
+          AND (public.ucum_is_commensurable(coalesce(child.unit, '1'), coalesce(parent.unit, '1')) IS NOT TRUE
+              OR child.quantity_kind_id <> parent.quantity_kind_id)
+    ) THEN
+        RAISE EXCEPTION 'binding units differ' USING ERRCODE = 'check_violation';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.value_declarations child
+        JOIN public.value_declarations parent ON (parent.namespace_id, parent.id) = (NEW.parent_variable_namespace_id, NEW.parent_variable_id)
+          AND (parent.organization_namespace_id, parent.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+          AND (parent.resource_namespace_id, parent.resource_id) = (NEW.parent_template_namespace_id, NEW.parent_template_id)
+        JOIN public.procedure_templates template ON (template.namespace_id, template.id) = (NEW.parent_template_namespace_id, NEW.parent_template_id)
+          AND (template.organization_namespace_id, template.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+        WHERE (child.namespace_id, child.id) = (NEW.child_variable_namespace_id, NEW.child_variable_id)
+          AND (child.organization_namespace_id, child.organization_id) = (NEW.child_template_organization_namespace_id, NEW.child_template_organization_id)
+          AND (child.resource_namespace_id, child.resource_id) = (NEW.child_template_namespace_id, NEW.child_template_id)
+          AND child.role_id IS NOT NULL AND parent.role_id IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM public.slot_role_pairs pair WHERE pair.child_role_id = child.role_id AND pair.parent_role_id = parent.role_id)
+    ) THEN
+        RAISE EXCEPTION 'binding roles are incompatible' USING ERRCODE = 'check_violation';
+    END IF;
+    IF NEW.child_value_kind_id = 'asset' AND NEW.parent_value_kind_id = 'asset_collection' AND EXISTS (
+        SELECT 1 FROM public.procedure_template_steps step
+        WHERE (step.namespace_id, step.id) = (NEW.step_namespace_id, NEW.step_id)
+          AND (step.organization_namespace_id, step.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+          AND (step.parent_template_namespace_id, step.parent_template_id) = (NEW.parent_template_namespace_id, NEW.parent_template_id)
+          AND (step.for_each_variable_namespace_id, step.for_each_variable_id) IS DISTINCT FROM (NEW.parent_variable_namespace_id, NEW.parent_variable_id)
+    ) THEN
+        RAISE EXCEPTION 'collection is not iterated by this step' USING ERRCODE = 'check_violation';
+    END IF;
+    IF NEW.child_direction_id = 'output' AND EXISTS (
+        SELECT 1 FROM public.procedure_template_call_bindings other
+        WHERE (other.parent_variable_namespace_id, other.parent_variable_id) = (NEW.parent_variable_namespace_id, NEW.parent_variable_id)
+          AND (other.namespace_id, other.id) <> (NEW.namespace_id, NEW.id)
+          AND (other.organization_namespace_id, other.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+          AND other.child_direction_id = 'output'
+          AND ((other.step_namespace_id, other.step_id) <> (NEW.step_namespace_id, NEW.step_id)
+              OR (other.child_template_namespace_id, other.child_template_id) = (NEW.child_template_namespace_id, NEW.child_template_id))
+    ) THEN
+        RAISE EXCEPTION 'parent variable has multiple writers' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION guard_procedure_template_call_binding() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_procedure_template_call_binding() FROM PUBLIC;
+-- Rejects a call binding outside its step, its frames, its kinds, its units, its roles or its one writer per path.
+CREATE TRIGGER procedure_template_call_bindings_guard BEFORE INSERT ON procedure_template_call_bindings
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_call_binding();
 
 -- Lists the templates the caller reads, which are those connetto grants the
 -- caller and, transitively, the templates their steps run, through steps
@@ -2060,6 +2500,228 @@ CREATE POLICY procedure_template_step_parameters_archived_update ON procedure_te
 CREATE POLICY procedure_template_step_parameters_archived_delete ON procedure_template_step_parameters AS RESTRICTIVE FOR DELETE TO authenticated, bot_installation, delegated
     USING (NOT archived);
 CREATE POLICY procedure_template_step_parameters_blocked ON procedure_template_step_parameters AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+-- The template tables of the variable stack, which a writer of the template writes and its readers read.
+GRANT SELECT, INSERT, DELETE ON procedure_template_rules TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_template_rules_select ON procedure_template_rules FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM public.readable_templates()));
+CREATE POLICY procedure_template_rules_insert ON procedure_template_rules FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
+CREATE POLICY procedure_template_rules_delete ON procedure_template_rules FOR DELETE TO authenticated, bot_installation, delegated
+    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)));
+CREATE POLICY procedure_template_rules_blocked ON procedure_template_rules AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT, INSERT, DELETE ON procedure_template_rule_reads TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_template_rule_reads_select ON procedure_template_rule_reads FOR SELECT TO authenticated, bot_installation, delegated
+    USING ((rule_namespace_id, rule_id) IN (SELECT rule.namespace_id, rule.id FROM public.procedure_template_rules rule));
+CREATE POLICY procedure_template_rule_reads_insert ON procedure_template_rule_reads FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (rule_namespace_id, rule_id) IN (SELECT rule.namespace_id, rule.id FROM public.procedure_template_rules rule
+        WHERE (rule.organization_namespace_id, rule.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (rule.procedure_template_namespace_id, rule.procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
+CREATE POLICY procedure_template_rule_reads_delete ON procedure_template_rule_reads FOR DELETE TO authenticated, bot_installation, delegated
+    USING ((rule_namespace_id, rule_id) IN (SELECT rule.namespace_id, rule.id FROM public.procedure_template_rules rule
+        WHERE (rule.organization_namespace_id, rule.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (rule.procedure_template_namespace_id, rule.procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
+CREATE POLICY procedure_template_rule_reads_blocked ON procedure_template_rule_reads AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT, INSERT, DELETE ON procedure_template_rule_number_pairs TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_template_rule_number_pairs_select ON procedure_template_rule_number_pairs FOR SELECT TO authenticated, bot_installation, delegated
+    USING ((rule_namespace_id, rule_id) IN (SELECT rule.namespace_id, rule.id FROM public.procedure_template_rules rule));
+CREATE POLICY procedure_template_rule_number_pairs_insert ON procedure_template_rule_number_pairs FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace()) AND (rule_namespace_id, rule_id) IN (SELECT rule.namespace_id, rule.id FROM public.procedure_template_rules rule
+        WHERE (rule.organization_namespace_id, rule.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (rule.procedure_template_namespace_id, rule.procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
+CREATE POLICY procedure_template_rule_number_pairs_delete ON procedure_template_rule_number_pairs FOR DELETE TO authenticated, bot_installation, delegated
+    USING ((rule_namespace_id, rule_id) IN (SELECT rule.namespace_id, rule.id FROM public.procedure_template_rules rule
+        WHERE (rule.organization_namespace_id, rule.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (rule.procedure_template_namespace_id, rule.procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
+CREATE POLICY procedure_template_rule_number_pairs_blocked ON procedure_template_rule_number_pairs AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT, INSERT, DELETE ON procedure_template_call_bindings TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_template_call_bindings_select ON procedure_template_call_bindings FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        OR (parent_template_namespace_id, parent_template_id) IN (SELECT * FROM public.readable_templates()));
+CREATE POLICY procedure_template_call_bindings_insert ON procedure_template_call_bindings FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND ((child_template_organization_namespace_id, child_template_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (child_template_namespace_id, child_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+CREATE POLICY procedure_template_call_bindings_delete ON procedure_template_call_bindings FOR DELETE TO authenticated, bot_installation, delegated
+    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)));
+CREATE POLICY procedure_template_call_bindings_blocked ON procedure_template_call_bindings AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY procedure_template_call_bindings_blocked_callee ON procedure_template_call_bindings AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (NOT ((child_template_organization_namespace_id, child_template_organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY procedure_template_call_bindings_batch_read ON procedure_template_call_bindings AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (batch_asset_model_id IS NULL
+        OR ((batch_asset_model_organization_namespace_id, batch_asset_model_organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (batch_asset_model_namespace_id, batch_asset_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+CREATE POLICY procedure_template_call_bindings_blocked_batch ON procedure_template_call_bindings AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (batch_asset_model_id IS NULL
+        OR NOT ((batch_asset_model_organization_namespace_id, batch_asset_model_organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT, INSERT, DELETE ON procedure_template_property_variables TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_template_property_variables_select ON procedure_template_property_variables FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM public.readable_templates()));
+CREATE POLICY procedure_template_property_variables_insert ON procedure_template_property_variables FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (property_namespace_id, property_id) IN (SELECT property.namespace_id, property.id FROM public.model_property_declarations property));
+CREATE POLICY procedure_template_property_variables_delete ON procedure_template_property_variables FOR DELETE TO authenticated, bot_installation, delegated
+    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)));
+CREATE POLICY procedure_template_property_variables_blocked ON procedure_template_property_variables AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT, INSERT, DELETE ON procedure_template_derived_variables TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_template_derived_variables_select ON procedure_template_derived_variables FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM public.readable_templates()));
+CREATE POLICY procedure_template_derived_variables_insert ON procedure_template_derived_variables FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
+CREATE POLICY procedure_template_derived_variables_delete ON procedure_template_derived_variables FOR DELETE TO authenticated, bot_installation, delegated
+    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)));
+CREATE POLICY procedure_template_derived_variables_blocked ON procedure_template_derived_variables AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT, INSERT, DELETE ON procedure_template_derived_arguments TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_template_derived_arguments_select ON procedure_template_derived_arguments FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM public.readable_templates()));
+CREATE POLICY procedure_template_derived_arguments_insert ON procedure_template_derived_arguments FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
+CREATE POLICY procedure_template_derived_arguments_delete ON procedure_template_derived_arguments FOR DELETE TO authenticated, bot_installation, delegated
+    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)));
+CREATE POLICY procedure_template_derived_arguments_blocked ON procedure_template_derived_arguments AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT, INSERT, DELETE ON procedure_template_constraints TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_template_constraints_select ON procedure_template_constraints FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM public.readable_templates()));
+CREATE POLICY procedure_template_constraints_insert ON procedure_template_constraints FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
+CREATE POLICY procedure_template_constraints_delete ON procedure_template_constraints FOR DELETE TO authenticated, bot_installation, delegated
+    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)));
+CREATE POLICY procedure_template_constraints_blocked ON procedure_template_constraints AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT, INSERT, DELETE ON procedure_template_constraint_arguments TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_template_constraint_arguments_select ON procedure_template_constraint_arguments FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM public.readable_templates()));
+CREATE POLICY procedure_template_constraint_arguments_insert ON procedure_template_constraint_arguments FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
+CREATE POLICY procedure_template_constraint_arguments_delete ON procedure_template_constraint_arguments FOR DELETE TO authenticated, bot_installation, delegated
+    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)));
+CREATE POLICY procedure_template_constraint_arguments_blocked ON procedure_template_constraint_arguments AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT, INSERT, DELETE ON procedure_template_statements TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_template_statements_select ON procedure_template_statements FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM public.readable_templates()));
+CREATE POLICY procedure_template_statements_insert ON procedure_template_statements FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
+CREATE POLICY procedure_template_statements_delete ON procedure_template_statements FOR DELETE TO authenticated, bot_installation, delegated
+    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)));
+CREATE POLICY procedure_template_statements_blocked ON procedure_template_statements AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT, INSERT, DELETE ON procedure_template_origin_requirements TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_template_origin_requirements_select ON procedure_template_origin_requirements FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM public.readable_templates()));
+CREATE POLICY procedure_template_origin_requirements_insert ON procedure_template_origin_requirements FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (required_variable_namespace_id, required_variable_id) IN (SELECT declaration.namespace_id, declaration.id FROM public.value_declarations declaration)
+        AND (hidden_variable_id IS NULL
+            OR (hidden_variable_namespace_id, hidden_variable_id) IN (SELECT declaration.namespace_id, declaration.id FROM public.value_declarations declaration)));
+CREATE POLICY procedure_template_origin_requirements_delete ON procedure_template_origin_requirements FOR DELETE TO authenticated, bot_installation, delegated
+    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)));
+CREATE POLICY procedure_template_origin_requirements_blocked ON procedure_template_origin_requirements AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT, INSERT, DELETE ON procedure_template_origin_conditions TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_template_origin_conditions_select ON procedure_template_origin_conditions FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM public.readable_templates()));
+CREATE POLICY procedure_template_origin_conditions_insert ON procedure_template_origin_conditions FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
+CREATE POLICY procedure_template_origin_conditions_delete ON procedure_template_origin_conditions FOR DELETE TO authenticated, bot_installation, delegated
+    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)));
+CREATE POLICY procedure_template_origin_conditions_blocked ON procedure_template_origin_conditions AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT, INSERT, DELETE ON procedure_template_origin_condition_arguments TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_template_origin_condition_arguments_select ON procedure_template_origin_condition_arguments FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM public.readable_templates()));
+CREATE POLICY procedure_template_origin_condition_arguments_insert ON procedure_template_origin_condition_arguments FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (origin_variable_id IS NULL
+            OR (origin_variable_namespace_id, origin_variable_id) IN (SELECT declaration.namespace_id, declaration.id FROM public.value_declarations declaration)));
+CREATE POLICY procedure_template_origin_condition_arguments_delete ON procedure_template_origin_condition_arguments FOR DELETE TO authenticated, bot_installation, delegated
+    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)));
+CREATE POLICY procedure_template_origin_condition_arguments_blocked ON procedure_template_origin_condition_arguments AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
