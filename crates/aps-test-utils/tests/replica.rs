@@ -12,7 +12,7 @@ use aps::{
 };
 use aps_authz_resource_kind::ResourceKind;
 use aps_public_value_storage::ValueStorage;
-use aps_test_utils::{CallerKind, Replica, Tenant};
+use aps_test_utils::{CallerKind, Replica, Tenant, translation_warnings};
 use diesel::{
     BoolExpressionMethods, ExpressionMethods, JoinOnDsl, QueryDsl, QueryResult, RunQueryDsl,
     SqliteConnection, insert_into,
@@ -32,6 +32,23 @@ fn insert_user(connection: &mut diesel::SqliteConnection, id: Uuid) -> diesel::Q
         .bind::<UuidSql, _>(Uuid::new_v4())
         .execute(connection)?;
     Ok(())
+}
+
+#[test]
+fn the_template_guards_stay_on_the_replica_for_every_caller_kind() {
+    for trigger in ["procedure_templates_publication", "procedure_template_call_bindings_guard"] {
+        let prefix = format!("left TRIGGER {trigger} ");
+        for kind in [CallerKind::Authenticated, CallerKind::BotInstallation, CallerKind::Delegated]
+        {
+            let role = format!("'{}'", kind.role());
+            assert!(
+                !translation_warnings()
+                    .iter()
+                    .any(|warning| warning.starts_with(&prefix) && warning.contains(&role)),
+                "{trigger} is left to the server for {role}"
+            );
+        }
+    }
 }
 
 #[test]
