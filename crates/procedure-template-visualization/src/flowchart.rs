@@ -7,11 +7,12 @@
 use core::convert::Infallible;
 use std::{collections::BTreeMap, rc::Rc};
 
-use aps_procedure_templates::{
-    ProcedureTemplateSlot, ProcedureTemplateSlotKey, procedure_template_slot_bindings,
-    procedure_template_slots, procedure_template_steps, procedure_templates,
+use aps_app_installations::{procedure_template_slot_bindings, procedure_template_steps};
+use aps_physical_asset_models::{
+    ProcedureTemplateSlot, ProcedureTemplateSlotKey, procedure_template_slots,
 };
 use aps_traits::SlotRole;
+use aps_value_declarations::procedure_templates;
 use diesel_builders::GetColumnExt;
 use mermaid_builder::{
     prelude::{

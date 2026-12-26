@@ -34,6 +34,58 @@ pub(crate) enum ScopePolicyError {
     Stale,
 }
 
+/// Tables the write guards of `table` read as their owner, whose read scope
+/// the insert and update policies of `table` require as a foreign key target's.
+struct GuardReads {
+    table: &'static str,
+    insert: &'static [&'static str],
+    update: &'static [&'static str],
+}
+
+const CALL_BINDING_GUARD_READS: &[&str] = &[
+    "procedure_template_step_alternatives",
+    "procedure_template_steps",
+    "procedure_template_variables",
+    "slot_role_pairs",
+    "value_declarations",
+];
+
+const GUARD_READS: [GuardReads; 2] = [
+    GuardReads {
+        table: "procedure_templates",
+        insert: &["table_name_ancestors"],
+        update: &[
+            "declaration_choices",
+            "procedure_template_call_bindings",
+            "procedure_template_constraint_argument_values",
+            "procedure_template_constraint_arguments",
+            "procedure_template_derived_variables",
+            "procedure_template_origin_condition_arguments",
+            "procedure_template_origin_condition_values",
+            "procedure_template_parameters",
+            "procedure_template_property_variables",
+            "procedure_template_rule_number_pairs",
+            "procedure_template_rule_reads",
+            "procedure_template_rules",
+            "procedure_template_slot_bindings",
+            "procedure_template_slots",
+            "procedure_template_statements",
+            "procedure_template_step_alternatives",
+            "procedure_template_step_edges",
+            "procedure_template_steps",
+            "procedure_template_variables",
+            "slot_role_pairs",
+            "table_name_ancestors",
+            "value_declarations",
+        ],
+    },
+    GuardReads {
+        table: "procedure_template_call_bindings",
+        insert: CALL_BINDING_GUARD_READS,
+        update: CALL_BINDING_GUARD_READS,
+    },
+];
+
 /// The longest suffix a generated policy name carries after its prefix.
 const LONGEST_SUFFIX: &str = "_scope_insert";
 
@@ -76,6 +128,10 @@ pub(crate) fn policies(
         let delegated_privileges = table.privileges(delegated, database)?;
         let mut insert_targets = BTreeSet::new();
         let mut update_targets = BTreeSet::new();
+        for guard in GUARD_READS.iter().filter(|guard| guard.table == table.table_name()) {
+            insert_targets.extend(guard.insert.iter().copied());
+            update_targets.extend(guard.update.iter().copied());
+        }
         for key in table.foreign_keys(database)? {
             let target = key.referenced_table(database)?.table_name();
             if target == table.table_name() {
@@ -176,7 +232,9 @@ mod tests {
 
     use tempfile::TempDir;
 
-    use super::{LONGEST_SUFFIX, SLICE, ScopePolicyError, policies, policy_prefix, update};
+    use super::{
+        GUARD_READS, LONGEST_SUFFIX, SLICE, ScopePolicyError, policies, policy_prefix, update,
+    };
     use crate::gate::fixture;
 
     const ROLES: &str = "CREATE ROLE bot_installation NOLOGIN;
@@ -286,6 +344,39 @@ CREATE POLICY projects_scope_update ON projects AS RESTRICTIVE FOR UPDATE TO bot
         let root = TempDir::new().expect("temporary schema root");
         update(root.path(), &policies, true).expect("written policies");
         assert_eq!(fs::read_to_string(root.path().join(SLICE)).expect("policy slice"), EXPECTED);
+    }
+
+    #[test]
+    fn writes_on_a_guarded_table_require_the_read_scope_of_what_its_guard_reads() {
+        assert!(GUARD_READS[0].update.contains(&"procedure_template_rules"));
+        for guard in &GUARD_READS {
+            let guarded = guard.table;
+            let database = fixture(&format!(
+                "{ROLES}{CONNETTO}CREATE TABLE {guarded} (id INT PRIMARY KEY);
+ALTER TABLE {guarded} ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE ON {guarded} TO delegated;
+"
+            ));
+            let policies = policies(&database, &connetto_tables()).expect("generated policies");
+            for (verb, targets) in [("insert", guard.insert), ("update", guard.update)] {
+                let mut sorted = targets.to_vec();
+                sorted.sort_unstable();
+                let reads: String = sorted
+                    .iter()
+                    .map(|target| {
+                        format!(
+                            "\n    AND (SELECT authz.scope_allows('{target}', 'read'::authz.list_verb))"
+                        )
+                    })
+                    .collect();
+                assert!(
+                    policies.contains(&format!(
+                        "WITH CHECK ((SELECT authz.scope_allows('{guarded}', '{verb}'::authz.list_verb))\n    AND (SELECT authz.scope_allows('{guarded}', 'read'::authz.list_verb)){reads});"
+                    )),
+                    "{policies}"
+                );
+            }
+        }
     }
 
     #[test]

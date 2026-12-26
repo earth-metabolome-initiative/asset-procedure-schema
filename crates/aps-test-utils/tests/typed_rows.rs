@@ -3,11 +3,11 @@
 
 use aps::{
     AssetColumns, ProcedureColumns, TypedRows,
-    aps_procedure_templates::{
-        ProcedureTemplateKey, ProcedureTemplateSlotKey, ProcedureTemplateStepKey,
-    },
-    aps_resources::{AssetKey, AssetModelKey},
-    aps_users::ProcedureKey,
+    aps_app_installations::{ProcedureKey, ProcedureTemplateStepKey},
+    aps_assets::AssetKey,
+    aps_physical_asset_models::ProcedureTemplateSlotKey,
+    aps_resources::AssetModelKey,
+    aps_value_declarations::ProcedureTemplateKey,
     asset_models, containers, procedures, resources, storage_procedures,
 };
 use aps_test_utils::{Replica, Tenant};
@@ -195,9 +195,10 @@ fn storage() -> (Replica, Tenant, Storage) {
                         parent_slot_namespace_id, parent_slot_id, child_asset_model_namespace_id, child_asset_model_id,
                         parent_asset_model_namespace_id, parent_asset_model_id,
                         parent_asset_model_organization_namespace_id, parent_asset_model_organization_id,
-                        child_role_id, parent_role_id, organization_namespace_id, organization_id)
+                        child_role_id, parent_role_id, child_minimum_count, child_maximum_count, organization_namespace_id,
+                        organization_id)
                         VALUES ({step}, {child_slot}, {root}, {child}, {organization}, {parent_slot}, {model},
-                        {model}, {organization}, 'input', 'input', {organization});"
+                        {model}, {organization}, 'input', 'input', 1, 1, {organization});"
                 ));
             }
             conn.batch_execute(&statements)

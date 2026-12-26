@@ -82,7 +82,7 @@ SELECT pg_temp.alternative_rule(pg_temp.u('ea', 12), 0, pg_temp.u('6a', 12));
 SELECT pg_temp.new_binding(pg_temp.u('ea', 12), pg_temp.u('da', 1), pg_temp.u('da', 12));
 SELECT pg_temp.new_binding(pg_temp.u('ea', 12), pg_temp.u('da', 2), pg_temp.u('da', 12));
 SELECT throws_ok($statement$SELECT pg_temp.publish(pg_temp.u('ca', 12)); SET CONSTRAINTS ALL IMMEDIATE$statement$, '23514',
-  'procedure template ca000000-0000-7000-8000-000000000012 has an alternative or repeated step without a flow slot',
+  'procedure template ca000000-0000-7000-8000-000000000012 has an alternative or repeated step without a collection',
   'an alternative step needs a flow slot');
 SET CONSTRAINTS ALL DEFERRED;
 SELECT pg_temp.new_template(pg_temp.u('ca', 13), 'repetition without flow');
@@ -91,7 +91,7 @@ SELECT pg_temp.new_step(pg_temp.u('ea', 13), pg_temp.u('ca', 13), pg_temp.u('ca'
 UPDATE procedure_template_steps SET repeated = TRUE WHERE id = pg_temp.u('ea', 13);
 SELECT pg_temp.new_binding(pg_temp.u('ea', 13), pg_temp.u('da', 1), pg_temp.u('da', 13));
 SELECT throws_ok($statement$SELECT pg_temp.publish(pg_temp.u('ca', 13)); SET CONSTRAINTS ALL IMMEDIATE$statement$, '23514',
-  'procedure template ca000000-0000-7000-8000-000000000013 has an alternative or repeated step without a flow slot',
+  'procedure template ca000000-0000-7000-8000-000000000013 has an alternative or repeated step without a collection',
   'a repeated step needs a flow slot');
 SET CONSTRAINTS ALL DEFERRED;
 

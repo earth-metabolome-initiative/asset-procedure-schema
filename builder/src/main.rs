@@ -365,6 +365,7 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
             .group_tables(1.0)
             .generate_workspace_toml()
             .generate_rustfmt()
+            .format_code()
             .callback(generate_procedure_like)
             .callback(generate_shape)
             .callback(generate_join_allowances)

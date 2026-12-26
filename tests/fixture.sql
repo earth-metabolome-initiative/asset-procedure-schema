@@ -158,12 +158,12 @@ CREATE FUNCTION pg_temp.new_binding(step UUID, child_slot UUID, parent_slot UUID
       child_template_namespace_id, child_template_id, child_template_organization_namespace_id, child_template_organization_id,
       parent_slot_namespace_id, parent_slot_id, child_asset_model_namespace_id, child_asset_model_id, parent_asset_model_namespace_id,
       parent_asset_model_id, parent_asset_model_organization_namespace_id, parent_asset_model_organization_id, child_role_id, parent_role_id,
-      organization_namespace_id, organization_id)
+      child_minimum_count, child_maximum_count, organization_namespace_id, organization_id)
     SELECT pg_temp.ns(step), step, child.namespace_id, child.id, parent.procedure_template_namespace_id, parent.procedure_template_id,
       child.procedure_template_namespace_id, child.procedure_template_id, child.organization_namespace_id, child.organization_id,
       parent.namespace_id, parent.id, child.asset_model_namespace_id, child.asset_model_id, parent.asset_model_namespace_id,
       parent.asset_model_id, parent.asset_model_organization_namespace_id, parent.asset_model_organization_id, child.role_id, parent.role_id,
-      parent.organization_namespace_id, parent.organization_id
+      child.minimum_count, child.maximum_count, parent.organization_namespace_id, parent.organization_id
     FROM public.procedure_template_slots child, public.procedure_template_slots parent
     WHERE child.id = child_slot AND parent.id = parent_slot;
 $$;

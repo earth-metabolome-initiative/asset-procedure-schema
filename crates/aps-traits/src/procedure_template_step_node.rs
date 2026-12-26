@@ -1,6 +1,7 @@
 //! The order of the steps of a procedure template and the slots they bind.
 
-use aps_procedure_templates::*;
+use aps_app_installations::*;
+use aps_physical_asset_models::*;
 use diesel_builders::{BuildableTable, BuilderResult, Insert, TableBuilder};
 use validation_errors::ValidationError;
 
@@ -112,6 +113,8 @@ impl ProcedureTemplateStepNode for ProcedureTemplateStep {
                 .parent_asset_model_id(*parent_slot.asset_model_id())
                 .child_asset_model_namespace_id(*child_slot.asset_model_namespace_id())
                 .child_asset_model_id(*child_slot.asset_model_id())
+                .child_minimum_count(*child_slot.minimum_count())
+                .child_maximum_count(*child_slot.maximum_count())
                 .parent_asset_model_organization_namespace_id(
                     *parent_slot.asset_model_organization_namespace_id(),
                 )

@@ -231,7 +231,7 @@ SELECT lives_ok($$
   SELECT pg_temp.insert_row('procedure_template_constraints', pg_temp.entity(pg_temp.u('b8', 1))
     || pg_temp.key('procedure_template', pg_temp.u('cb', 10)) || '{"catalog_function_id":"sample_minimum"}');
   SELECT pg_temp.insert_row('procedure_template_constraint_arguments', pg_temp.entity(pg_temp.u('b8', 2))
-    || pg_temp.key('procedure_template', pg_temp.u('cb', 10)) || pg_temp.key('constraint', pg_temp.u('b8', 1)) || '{"position":1}');
+    || pg_temp.key('procedure_template', pg_temp.u('cb', 10)) || pg_temp.key('constraint', pg_temp.u('b8', 1)) || '{"position":1,"fixed":true}');
   SELECT pg_temp.value(pg_temp.u('a1', 81), pg_temp.u('b7', 1), pg_temp.u('cb', 10), 'procedure_template_constraint_argument_values', '{"float_value":2}');
   SELECT pg_temp.insert_row('procedure_template_constraint_argument_values', pg_temp.entity(pg_temp.u('a1', 81))
     || pg_temp.key('procedure_template', pg_temp.u('cb', 10)) || pg_temp.key('constraint', pg_temp.u('b8', 1))
@@ -255,7 +255,7 @@ SELECT lives_ok($$
     || pg_temp.key('required_template', pg_temp.u('cb', 1)) || '{"catalog_function_id":"sample_minimum"}');
   SELECT pg_temp.insert_row('procedure_template_origin_condition_arguments', pg_temp.entity(pg_temp.u('b8', 4))
     || pg_temp.key('condition', pg_temp.u('b8', 3)) || pg_temp.key('procedure_template', pg_temp.u('cb', 11))
-    || pg_temp.key('required_template', pg_temp.u('cb', 1)) || '{"position":1}');
+    || pg_temp.key('required_template', pg_temp.u('cb', 1)) || '{"position":1,"fixed":true}');
   SELECT pg_temp.value(pg_temp.u('a1', 82), pg_temp.u('b7', 1), pg_temp.u('cb', 11), 'procedure_template_origin_condition_values', '{"float_value":60}');
   SELECT pg_temp.insert_row('procedure_template_origin_condition_values', pg_temp.entity(pg_temp.u('a1', 82))
     || pg_temp.key('procedure_template', pg_temp.u('cb', 11)) || pg_temp.key('condition', pg_temp.u('b8', 3))
@@ -269,7 +269,18 @@ UPDATE procedure_templates SET state_id = 'published' WHERE id IN (pg_temp.u('cb
 SELECT pg_temp.insert_row('procedure_template_call_bindings', pg_temp.entity(pg_temp.u('b4', binding))
   || pg_temp.key('parent_template', pg_temp.u('cb', 10)) || pg_temp.key('step', pg_temp.u('b3', step))
   || pg_temp.key('child_template', pg_temp.u('cb', child)) || pg_temp.key('child_variable', pg_temp.u('b1', variable))
-  || pg_temp.key('parent_variable', pg_temp.u('b1', 31)))
+  || pg_temp.key('child_template_organization', '20000000-0000-7000-8000-000000000001')
+  || pg_temp.key('parent_variable', pg_temp.u('b1', 31))
+  || jsonb_build_object('child_direction_id', (SELECT direction_id FROM procedure_template_variables WHERE id = pg_temp.u('b1', variable)))
+  || (SELECT jsonb_build_object('child_has_asset_model', declaration.asset_model_id IS NOT NULL, 'child_has_role', declaration.role_id IS NOT NULL,
+      'child_asset_model_namespace_id', declaration.asset_model_namespace_id, 'child_asset_model_id', declaration.asset_model_id, 'child_role_id', declaration.role_id,
+      'child_value_kind_id', declaration.value_kind_id, 'parent_value_kind_id', parent_declaration.value_kind_id,
+      'batch_asset_model_namespace_id', CASE WHEN declaration.value_kind_id = 'asset' AND parent_declaration.value_kind_id = 'asset_collection' THEN parent_declaration.asset_model_namespace_id END,
+      'batch_asset_model_id', CASE WHEN declaration.value_kind_id = 'asset' AND parent_declaration.value_kind_id = 'asset_collection' THEN parent_declaration.asset_model_id END,
+      'batch_asset_model_organization_namespace_id', CASE WHEN declaration.value_kind_id = 'asset' AND parent_declaration.value_kind_id = 'asset_collection' THEN parent_declaration.asset_model_organization_namespace_id END,
+      'batch_asset_model_organization_id', CASE WHEN declaration.value_kind_id = 'asset' AND parent_declaration.value_kind_id = 'asset_collection' THEN parent_declaration.asset_model_organization_id END)
+      FROM value_declarations declaration CROSS JOIN value_declarations parent_declaration
+      WHERE declaration.id = pg_temp.u('b1', variable) AND parent_declaration.id = pg_temp.u('b1', 31)))
   FROM (VALUES (1, 1, 1, 11), (2, 1, 2, 21), (3, 2, 3, 41), (4, 3, 1, 11), (5, 4, 1, 11), (6, 5, 1, 11))
     bindings(binding, step, child, variable);
 UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 10);

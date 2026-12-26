@@ -680,19 +680,39 @@ CREATE TABLE value_declarations (
         REFERENCES value_declarations (namespace_id, id, value_kind_id, storage_id, resource_namespace_id, resource_id, organization_namespace_id, organization_id)
         DEFERRABLE INITIALLY DEFERRED,
     role_id TEXT REFERENCES slot_roles (id),
+    has_asset_model BOOLEAN NOT NULL GENERATED ALWAYS AS (asset_model_id IS NOT NULL) STORED,
+    has_role BOOLEAN NOT NULL GENERATED ALWAYS AS (role_id IS NOT NULL) STORED,
     requires_asset BOOLEAN,
     placed_into_declaration_namespace_id UUID,
     placed_into_declaration_id UUID,
     CHECK ((placed_into_declaration_namespace_id IS NULL) = (placed_into_declaration_id IS NULL)),
     placed_into_declaration_value_kind_id TEXT GENERATED ALWAYS AS (CASE WHEN placed_into_declaration_id IS NOT NULL THEN 'asset' END) STORED,
     placed_into_declaration_storage_id public.value_storage GENERATED ALWAYS AS (CASE WHEN placed_into_declaration_id IS NOT NULL THEN 'asset'::public.value_storage END) STORED,
-    CONSTRAINT value_declarations_placed_into_declaration_fkey FOREIGN KEY (placed_into_declaration_namespace_id, placed_into_declaration_id, placed_into_declaration_value_kind_id, placed_into_declaration_storage_id) REFERENCES value_declarations (namespace_id, id, value_kind_id, storage_id) DEFERRABLE INITIALLY DEFERRED,
+    CONSTRAINT value_declarations_placed_into_owner CHECK (placed_into_declaration_id IS NULL OR resource_id IS NOT NULL),
+    placed_into_resource_namespace_id UUID GENERATED ALWAYS AS (CASE WHEN placed_into_declaration_id IS NOT NULL THEN resource_namespace_id END) STORED,
+    placed_into_resource_id UUID GENERATED ALWAYS AS (CASE WHEN placed_into_declaration_id IS NOT NULL THEN resource_id END) STORED,
+    placed_into_organization_namespace_id UUID GENERATED ALWAYS AS (CASE WHEN placed_into_declaration_id IS NOT NULL THEN organization_namespace_id END) STORED,
+    placed_into_organization_id UUID GENERATED ALWAYS AS (CASE WHEN placed_into_declaration_id IS NOT NULL THEN organization_id END) STORED,
+    CONSTRAINT value_declarations_placed_into_declaration_fkey
+        FOREIGN KEY (placed_into_declaration_namespace_id, placed_into_declaration_id, placed_into_declaration_value_kind_id, placed_into_declaration_storage_id,
+            placed_into_resource_namespace_id, placed_into_resource_id, placed_into_organization_namespace_id, placed_into_organization_id)
+        REFERENCES value_declarations (namespace_id, id, value_kind_id, storage_id, resource_namespace_id, resource_id, organization_namespace_id, organization_id)
+        DEFERRABLE INITIALLY DEFERRED,
     retrieved_from_declaration_namespace_id UUID,
     retrieved_from_declaration_id UUID,
     CHECK ((retrieved_from_declaration_namespace_id IS NULL) = (retrieved_from_declaration_id IS NULL)),
     retrieved_from_declaration_value_kind_id TEXT GENERATED ALWAYS AS (CASE WHEN retrieved_from_declaration_id IS NOT NULL THEN 'asset' END) STORED,
     retrieved_from_declaration_storage_id public.value_storage GENERATED ALWAYS AS (CASE WHEN retrieved_from_declaration_id IS NOT NULL THEN 'asset'::public.value_storage END) STORED,
-    CONSTRAINT value_declarations_retrieved_from_declaration_fkey FOREIGN KEY (retrieved_from_declaration_namespace_id, retrieved_from_declaration_id, retrieved_from_declaration_value_kind_id, retrieved_from_declaration_storage_id) REFERENCES value_declarations (namespace_id, id, value_kind_id, storage_id) DEFERRABLE INITIALLY DEFERRED,
+    CONSTRAINT value_declarations_retrieved_from_owner CHECK (retrieved_from_declaration_id IS NULL OR resource_id IS NOT NULL),
+    retrieved_from_resource_namespace_id UUID GENERATED ALWAYS AS (CASE WHEN retrieved_from_declaration_id IS NOT NULL THEN resource_namespace_id END) STORED,
+    retrieved_from_resource_id UUID GENERATED ALWAYS AS (CASE WHEN retrieved_from_declaration_id IS NOT NULL THEN resource_id END) STORED,
+    retrieved_from_organization_namespace_id UUID GENERATED ALWAYS AS (CASE WHEN retrieved_from_declaration_id IS NOT NULL THEN organization_namespace_id END) STORED,
+    retrieved_from_organization_id UUID GENERATED ALWAYS AS (CASE WHEN retrieved_from_declaration_id IS NOT NULL THEN organization_id END) STORED,
+    CONSTRAINT value_declarations_retrieved_from_declaration_fkey
+        FOREIGN KEY (retrieved_from_declaration_namespace_id, retrieved_from_declaration_id, retrieved_from_declaration_value_kind_id, retrieved_from_declaration_storage_id,
+            retrieved_from_resource_namespace_id, retrieved_from_resource_id, retrieved_from_organization_namespace_id, retrieved_from_organization_id)
+        REFERENCES value_declarations (namespace_id, id, value_kind_id, storage_id, resource_namespace_id, resource_id, organization_namespace_id, organization_id)
+        DEFERRABLE INITIALLY DEFERRED,
     minimum_count INTEGER,
     maximum_count INTEGER,
     shortfall_fails BOOLEAN,
@@ -745,6 +765,14 @@ CREATE TABLE value_declarations (
     UNIQUE (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id, archived),
     UNIQUE (namespace_id, id, value_kind_id, storage_id, resource_namespace_id, resource_id),
     UNIQUE (namespace_id, id, value_kind_id, storage_id, resource_namespace_id, resource_id, organization_namespace_id, organization_id),
+    CONSTRAINT value_declarations_presence_key UNIQUE (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id,
+        has_asset_model, has_role),
+    CONSTRAINT value_declarations_model_key UNIQUE (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id,
+        asset_model_namespace_id, asset_model_id),
+    CONSTRAINT value_declarations_kind_key UNIQUE (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id, value_kind_id),
+    CONSTRAINT value_declarations_model_owner_key UNIQUE (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id,
+        asset_model_namespace_id, asset_model_id, asset_model_organization_namespace_id, asset_model_organization_id),
+    CONSTRAINT value_declarations_role_key UNIQUE (namespace_id, id, resource_namespace_id, resource_id, organization_namespace_id, organization_id, role_id),
     UNIQUE (namespace_id, id, role_id),
     UNIQUE (namespace_id, id, maximum_length),
     UNIQUE (namespace_id, id, clock_checked)
@@ -752,6 +780,8 @@ CREATE TABLE value_declarations (
 COMMENT ON TABLE value_declarations IS 'What a value holds and the limits it keeps, declared by a model property, a template variable or a catalog function parameter.';
 COMMENT ON COLUMN value_declarations.namespace_id IS 'Namespace this row''s identifier lives in.';
 COMMENT ON COLUMN value_declarations.id IS 'Identifier of the declaration.';
+COMMENT ON COLUMN value_declarations.has_asset_model IS 'Whether this declaration names an asset model.';
+COMMENT ON COLUMN value_declarations.has_role IS 'Whether this declaration names a role.';
 COMMENT ON COLUMN value_declarations.organization_namespace_id IS 'Namespace of `organization_id`, `NULL` exactly where the declaration has no owner.';
 COMMENT ON COLUMN value_declarations.organization_id IS 'connetto organization owning the declaration, `NULL` for a catalog function parameter.';
 COMMENT ON COLUMN value_declarations.resource_namespace_id IS 'Namespace of `resource_id`.';
@@ -792,11 +822,19 @@ COMMENT ON COLUMN value_declarations.placed_into_declaration_id IS 'Declaration 
 COMMENT ON COLUMN value_declarations.placed_into_declaration_archived IS 'Archive state of the row named by `placed_into_declaration_id`.';
 COMMENT ON COLUMN value_declarations.placed_into_declaration_value_kind_id IS 'Kind of `placed_into_declaration_id`, `asset` where it is named.';
 COMMENT ON COLUMN value_declarations.placed_into_declaration_storage_id IS 'Storage of `placed_into_declaration_id`, `asset` where it is named.';
+COMMENT ON COLUMN value_declarations.placed_into_resource_namespace_id IS 'Namespace of the owner when a holder is named.';
+COMMENT ON COLUMN value_declarations.placed_into_resource_id IS 'Owner required of the holder.';
+COMMENT ON COLUMN value_declarations.placed_into_organization_namespace_id IS 'Namespace of the organization when a holder is named.';
+COMMENT ON COLUMN value_declarations.placed_into_organization_id IS 'Organization required of the holder.';
 COMMENT ON COLUMN value_declarations.retrieved_from_declaration_namespace_id IS 'Namespace of `retrieved_from_declaration_id`.';
 COMMENT ON COLUMN value_declarations.retrieved_from_declaration_id IS 'Declaration of the asset this asset is retrieved from.';
 COMMENT ON COLUMN value_declarations.retrieved_from_declaration_archived IS 'Archive state of the row named by `retrieved_from_declaration_id`.';
 COMMENT ON COLUMN value_declarations.retrieved_from_declaration_value_kind_id IS 'Kind of `retrieved_from_declaration_id`, `asset` where it is named.';
 COMMENT ON COLUMN value_declarations.retrieved_from_declaration_storage_id IS 'Storage of `retrieved_from_declaration_id`, `asset` where it is named.';
+COMMENT ON COLUMN value_declarations.retrieved_from_resource_namespace_id IS 'Namespace of the owner when a source holder is named.';
+COMMENT ON COLUMN value_declarations.retrieved_from_resource_id IS 'Owner required of the source holder.';
+COMMENT ON COLUMN value_declarations.retrieved_from_organization_namespace_id IS 'Namespace of the organization when a source holder is named.';
+COMMENT ON COLUMN value_declarations.retrieved_from_organization_id IS 'Organization required of the source holder.';
 COMMENT ON COLUMN value_declarations.minimum_count IS 'Fewest assets a collection holds.';
 COMMENT ON COLUMN value_declarations.maximum_count IS 'Most assets a collection holds.';
 COMMENT ON COLUMN value_declarations.shortfall_fails IS 'Whether a collection with fewer assets than `minimum_count` fails its step.';

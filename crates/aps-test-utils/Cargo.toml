@@ -6,7 +6,8 @@ edition.workspace = true
 [dependencies]
 aps-physical_asset_models.workspace = true
 aps-test-image = { path = "../aps-test-image" }
-aps-procedure_templates.workspace = true
+aps-value_declarations.workspace = true
+aps-app_installations.workspace = true
 pg2sqlite = { git = "https://github.com/connetto-rs/pg2sqlite", branch = "main", default-features = false, features = [
   "std",
   "diesel",

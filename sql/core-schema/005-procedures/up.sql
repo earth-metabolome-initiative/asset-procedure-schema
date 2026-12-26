@@ -550,7 +550,8 @@ CREATE TABLE model_property_values (
         asset_model_namespace_id, asset_model_id)
         REFERENCES public.values (namespace_id, id, organization_namespace_id, organization_id, declaration_namespace_id, declaration_id, resource_namespace_id,
             resource_id) DEFERRABLE INITIALLY DEFERRED,
-    CONSTRAINT model_property_values_model_declaration_key UNIQUE (asset_model_namespace_id, asset_model_id, declaration_namespace_id, declaration_id)
+    CONSTRAINT model_property_values_model_declaration_key UNIQUE (asset_model_namespace_id, asset_model_id, declaration_namespace_id, declaration_id, organization_namespace_id,
+        organization_id)
 );
 COMMENT ON TABLE model_property_values IS 'A value of a property for a model and the models below it, unless one of them holds its own.';
 COMMENT ON COLUMN model_property_values.namespace_id IS 'Namespace this row''s identifier lives in.';
@@ -667,7 +668,7 @@ CREATE TABLE procedure_template_argument_values (
         REFERENCES public.values (namespace_id, id, organization_namespace_id, organization_id, declaration_namespace_id, declaration_id, resource_namespace_id,
             resource_id) DEFERRABLE INITIALLY DEFERRED,
     CONSTRAINT procedure_template_argument_values_step_child_variable_key UNIQUE (step_namespace_id, step_id, child_template_namespace_id, child_template_id,
-        child_variable_namespace_id, child_variable_id)
+        child_variable_namespace_id, child_variable_id, parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_template_argument_values IS 'A fixed value a step passes to an input of one of its alternatives.';
 COMMENT ON COLUMN procedure_template_argument_values.namespace_id IS 'Namespace this row''s identifier lives in.';
@@ -710,8 +711,11 @@ CREATE TABLE procedure_template_origin_condition_values (
         REFERENCES procedure_template_origin_conditions (namespace_id, id, procedure_template_namespace_id, procedure_template_id, catalog_function_id,
             organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
     position INTEGER NOT NULL,
-    CONSTRAINT procedure_template_origin_condition_values_argument_fkey FOREIGN KEY (condition_namespace_id, condition_id, position)
-        REFERENCES procedure_template_origin_condition_arguments (condition_namespace_id, condition_id, position) DEFERRABLE INITIALLY DEFERRED,
+    fixed BOOLEAN NOT NULL GENERATED ALWAYS AS (true) STORED,
+    CONSTRAINT procedure_template_origin_condition_values_argument_fkey FOREIGN KEY (condition_namespace_id, condition_id, position, fixed, procedure_template_namespace_id,
+        procedure_template_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_origin_condition_arguments (condition_namespace_id, condition_id, position, fixed, procedure_template_namespace_id, procedure_template_id,
+            organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
     declaration_namespace_id UUID NOT NULL,
     declaration_id UUID NOT NULL,
     FOREIGN KEY (declaration_namespace_id, declaration_id, catalog_function_id, position)
@@ -720,7 +724,8 @@ CREATE TABLE procedure_template_origin_condition_values (
         declaration_id, procedure_template_namespace_id, procedure_template_id)
         REFERENCES public.values (namespace_id, id, organization_namespace_id, organization_id, declaration_namespace_id, declaration_id, resource_namespace_id,
             resource_id) DEFERRABLE INITIALLY DEFERRED,
-    CONSTRAINT procedure_template_origin_condition_values_position_key UNIQUE (condition_namespace_id, condition_id, position)
+    CONSTRAINT procedure_template_origin_condition_values_position_key UNIQUE (condition_namespace_id, condition_id, position, procedure_template_namespace_id,
+        procedure_template_id, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_template_origin_condition_values IS 'A fixed value an origin condition takes at a position, a value of the parameter of its function there.';
 COMMENT ON COLUMN procedure_template_origin_condition_values.namespace_id IS 'Namespace this row''s identifier lives in.';
@@ -734,6 +739,7 @@ COMMENT ON COLUMN procedure_template_origin_condition_values.condition_namespace
 COMMENT ON COLUMN procedure_template_origin_condition_values.condition_id IS 'Condition taking the value.';
 COMMENT ON COLUMN procedure_template_origin_condition_values.catalog_function_id IS 'Function of the condition.';
 COMMENT ON COLUMN procedure_template_origin_condition_values.position IS 'Position of the argument the value fills.';
+COMMENT ON COLUMN procedure_template_origin_condition_values.fixed IS 'Always true, keeping the value to an argument that is a fixed value.';
 COMMENT ON COLUMN procedure_template_origin_condition_values.declaration_namespace_id IS 'Namespace of `declaration_id`.';
 COMMENT ON COLUMN procedure_template_origin_condition_values.declaration_id IS 'Parameter of the function at `position`.';
 -- Supports lookups by `procedure_template_id` and the cascade from `procedure_templates`.
@@ -760,8 +766,11 @@ CREATE TABLE procedure_template_constraint_argument_values (
         REFERENCES procedure_template_constraints (namespace_id, id, procedure_template_namespace_id, procedure_template_id, catalog_function_id,
             organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
     position INTEGER NOT NULL,
-    CONSTRAINT procedure_template_constraint_argument_values_argument_fkey FOREIGN KEY (constraint_namespace_id, constraint_id, position)
-        REFERENCES procedure_template_constraint_arguments (constraint_namespace_id, constraint_id, position) DEFERRABLE INITIALLY DEFERRED,
+    fixed BOOLEAN NOT NULL GENERATED ALWAYS AS (true) STORED,
+    CONSTRAINT procedure_template_constraint_argument_values_argument_fkey FOREIGN KEY (constraint_namespace_id, constraint_id, position, fixed, procedure_template_namespace_id,
+        procedure_template_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_constraint_arguments (constraint_namespace_id, constraint_id, position, fixed, procedure_template_namespace_id, procedure_template_id,
+            organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
     declaration_namespace_id UUID NOT NULL,
     declaration_id UUID NOT NULL,
     FOREIGN KEY (declaration_namespace_id, declaration_id, catalog_function_id, position)
@@ -770,7 +779,8 @@ CREATE TABLE procedure_template_constraint_argument_values (
         declaration_namespace_id, declaration_id, procedure_template_namespace_id, procedure_template_id)
         REFERENCES public.values (namespace_id, id, organization_namespace_id, organization_id, declaration_namespace_id, declaration_id, resource_namespace_id,
             resource_id) DEFERRABLE INITIALLY DEFERRED,
-    CONSTRAINT procedure_template_constraint_argument_values_position_key UNIQUE (constraint_namespace_id, constraint_id, position)
+    CONSTRAINT procedure_template_constraint_argument_values_position_key UNIQUE (constraint_namespace_id, constraint_id, position, procedure_template_namespace_id,
+        procedure_template_id, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_template_constraint_argument_values IS 'A fixed value a template constraint takes at a position, a value of the parameter of its function there.';
 COMMENT ON COLUMN procedure_template_constraint_argument_values.namespace_id IS 'Namespace this row''s identifier lives in.';
@@ -784,6 +794,7 @@ COMMENT ON COLUMN procedure_template_constraint_argument_values.constraint_names
 COMMENT ON COLUMN procedure_template_constraint_argument_values.constraint_id IS 'Constraint taking the value.';
 COMMENT ON COLUMN procedure_template_constraint_argument_values.catalog_function_id IS 'Function of the constraint.';
 COMMENT ON COLUMN procedure_template_constraint_argument_values.position IS 'Position of the argument the value fills.';
+COMMENT ON COLUMN procedure_template_constraint_argument_values.fixed IS 'Always true, keeping the value to an argument that is a fixed value.';
 COMMENT ON COLUMN procedure_template_constraint_argument_values.declaration_namespace_id IS 'Namespace of `declaration_id`.';
 COMMENT ON COLUMN procedure_template_constraint_argument_values.declaration_id IS 'Parameter of the function at `position`.';
 -- Supports lookups by `procedure_template_id` and the cascade from `procedure_templates`.
@@ -1673,6 +1684,7 @@ ALTER TABLE procedure_template_origin_condition_values ENABLE ROW LEVEL SECURITY
 ALTER TABLE procedure_template_origin_condition_values FORCE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_constraint_argument_values ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_constraint_argument_values FORCE ROW LEVEL SECURITY;
+GRANT SELECT ON procedure_template_origin_condition_values, procedure_template_constraint_argument_values TO aps_writer;
 ALTER TABLE asset_value_inheritances ENABLE ROW LEVEL SECURITY;
 ALTER TABLE asset_value_inheritances FORCE ROW LEVEL SECURITY;
 ALTER TABLE procedure_value_corrections ENABLE ROW LEVEL SECURITY;
@@ -2018,9 +2030,16 @@ REVOKE EXECUTE ON FUNCTION require_flow_ready(UUID, UUID, UUID, UUID, UUID, UUID
 CREATE FUNCTION require_run_flow_ready(run_namespace_id UUID, run_id UUID, whole_batch BOOLEAN) RETURNS VOID
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
-    taken RECORD;
+    taken_parent_namespace_id UUID;
+    taken_parent_id UUID;
+    taken_step_namespace_id UUID;
+    taken_step_id UUID;
+    taken_iteration BIGINT;
+    taken_flowing_namespace_id UUID;
+    taken_flowing_id UUID;
 BEGIN
-    FOR taken IN
+    FOR taken_parent_namespace_id, taken_parent_id, taken_step_namespace_id, taken_step_id, taken_iteration,
+        taken_flowing_namespace_id, taken_flowing_id IN
         SELECT run.parent_procedure_namespace_id, run.parent_procedure_id, run.step_namespace_id, run.step_id, sample.iteration,
             sample.namespace_id AS flowing_namespace_id, sample.id AS flowing_id
         FROM public.procedures run
@@ -2028,8 +2047,8 @@ BEGIN
         WHERE (run.namespace_id, run.id) = (run_namespace_id, run_id)
         ORDER BY sample.namespace_id, sample.id
     LOOP
-        PERFORM public.require_flow_ready(run_id, taken.parent_procedure_namespace_id, taken.parent_procedure_id, taken.step_namespace_id, taken.step_id,
-            taken.flowing_namespace_id, taken.flowing_id, taken.iteration, whole_batch);
+        PERFORM public.require_flow_ready(run_id, taken_parent_namespace_id, taken_parent_id, taken_step_namespace_id, taken_step_id,
+            taken_flowing_namespace_id, taken_flowing_id, taken_iteration, whole_batch);
     END LOOP;
 END;
 $$;
@@ -3276,9 +3295,10 @@ CREATE TRIGGER procedure_loop_decisions_guard BEFORE INSERT ON procedure_loop_de
 CREATE FUNCTION check_loop_decision_deviations() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
-    taken RECORD;
+    taken_run_namespace_id UUID;
+    taken_run_id UUID;
 BEGIN
-    FOR taken IN
+    FOR taken_run_namespace_id, taken_run_id IN
         SELECT run.namespace_id, run.id
         FROM public.procedure_decisions decision
         JOIN public.procedure_template_steps step ON (step.namespace_id, step.id) = (decision.step_namespace_id, decision.step_id) AND step.flow_slot_id IS NOT NULL
@@ -3291,7 +3311,7 @@ BEGIN
               WHERE (binding.namespace_id, binding.id, decision.for_each_asset_namespace_id, decision.for_each_asset_id, decision.iteration)
                   IN (SELECT * FROM public.run_flow_samples(run.namespace_id, run.id)))
     LOOP
-        PERFORM public.require_deviations_noted(taken.namespace_id, taken.id);
+        PERFORM public.require_deviations_noted(taken_run_namespace_id, taken_run_id);
     END LOOP;
     RETURN NULL;
 END;
@@ -3807,6 +3827,96 @@ CREATE POLICY declaration_choices_archived_insert ON declaration_choices AS REST
 CREATE POLICY declaration_choices_archived_update ON declaration_choices AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT archived) WITH CHECK (NOT archived);
 CREATE POLICY declaration_choices_blocked ON declaration_choices AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+-- The values a template or a model owns, which a writer of the owner writes and its readers read.
+GRANT SELECT, INSERT, DELETE ON public.values TO authenticated, bot_installation, delegated;
+CREATE POLICY values_select ON public.values FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM public.readable_templates())
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM public.readable_models()));
+CREATE POLICY values_insert ON public.values FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (resource_namespace_id, resource_id) IN (SELECT owner.namespace_id, owner.id FROM public.resources owner)
+        AND (declaration_namespace_id, declaration_id) IN (SELECT declaration.namespace_id, declaration.id FROM public.value_declarations declaration)
+        AND (bound_asset_model_id IS NULL
+            OR (bound_asset_model_namespace_id, bound_asset_model_id) IN (SELECT model.namespace_id, model.id FROM public.asset_models model))
+        AND (bound_asset_id IS NULL OR (bound_asset_namespace_id, bound_asset_id) IN (SELECT asset.namespace_id, asset.id FROM public.assets asset)));
+CREATE POLICY values_delete ON public.values FOR DELETE TO authenticated, bot_installation, delegated
+    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)));
+CREATE POLICY values_blocked ON public.values AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT, INSERT, DELETE ON model_property_values TO authenticated, bot_installation, delegated;
+CREATE POLICY model_property_values_select ON model_property_values FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (asset_model_namespace_id, asset_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        OR (asset_model_namespace_id, asset_model_id) IN (SELECT * FROM public.readable_models()));
+CREATE POLICY model_property_values_insert ON model_property_values FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (asset_model_namespace_id, asset_model_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (declaration_namespace_id, declaration_id) IN (SELECT property.namespace_id, property.id FROM public.model_property_declarations property)
+        AND (declaration_namespace_id, declaration_id) IN (SELECT declaration.namespace_id, declaration.id FROM public.value_declarations declaration));
+CREATE POLICY model_property_values_delete ON model_property_values FOR DELETE TO authenticated, bot_installation, delegated
+    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (asset_model_namespace_id, asset_model_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)));
+CREATE POLICY model_property_values_blocked ON model_property_values AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT, INSERT, DELETE ON procedure_template_argument_values TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_template_argument_values_select ON procedure_template_argument_values FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        OR (parent_template_namespace_id, parent_template_id) IN (SELECT * FROM public.readable_templates()));
+CREATE POLICY procedure_template_argument_values_insert ON procedure_template_argument_values FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (child_variable_namespace_id, child_variable_id) IN (SELECT declaration.namespace_id, declaration.id FROM public.value_declarations declaration));
+CREATE POLICY procedure_template_argument_values_delete ON procedure_template_argument_values FOR DELETE TO authenticated, bot_installation, delegated
+    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)));
+CREATE POLICY procedure_template_argument_values_blocked ON procedure_template_argument_values AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT, INSERT, DELETE ON procedure_template_origin_condition_values TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_template_origin_condition_values_select ON procedure_template_origin_condition_values FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM public.readable_templates()));
+CREATE POLICY procedure_template_origin_condition_values_insert ON procedure_template_origin_condition_values FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
+CREATE POLICY procedure_template_origin_condition_values_delete ON procedure_template_origin_condition_values FOR DELETE TO authenticated, bot_installation, delegated
+    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)));
+CREATE POLICY procedure_template_origin_condition_values_blocked ON procedure_template_origin_condition_values AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT, INSERT, DELETE ON procedure_template_constraint_argument_values TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_template_constraint_argument_values_select ON procedure_template_constraint_argument_values FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM public.readable_templates()));
+CREATE POLICY procedure_template_constraint_argument_values_insert ON procedure_template_constraint_argument_values FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
+CREATE POLICY procedure_template_constraint_argument_values_delete ON procedure_template_constraint_argument_values FOR DELETE TO authenticated, bot_installation, delegated
+    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)));
+CREATE POLICY procedure_template_constraint_argument_values_blocked ON procedure_template_constraint_argument_values AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 

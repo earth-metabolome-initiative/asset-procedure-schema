@@ -3,16 +3,16 @@
 
 use std::fmt::Debug;
 
-use aps_physical_asset_models::physical_asset_models;
-use aps_procedure_templates::{
-    procedure_template_slot_bindings, procedure_template_slots,
-    procedure_template_step_alternatives, procedure_template_step_edges, procedure_template_steps,
-    procedure_templates,
+use aps_app_installations::{
+    procedure_template_slot_bindings, procedure_template_step_alternatives,
+    procedure_template_step_edges, procedure_template_steps,
 };
+use aps_physical_asset_models::{physical_asset_models, procedure_template_slots};
 use aps_resources::resources;
 use aps_traits::{
     IntoValidationError, ProcedureTemplateNode, ProcedureTemplateStepNode, Publish, SlotRole,
 };
+use aps_value_declarations::procedure_templates;
 use diesel::{Connection, query_dsl::methods::ExecuteDsl};
 use diesel_builders::{Insert, NestedModel, TableBuilder};
 

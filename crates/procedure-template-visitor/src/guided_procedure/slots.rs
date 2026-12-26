@@ -1,10 +1,10 @@
 //! The slots a procedure binds itself, those no step binding fills.
 
+use aps_assets::{AssetKey, assets};
 use aps_organizations::OrganizationKey;
-use aps_procedure_templates::{
-    ProcedureTemplateSlot, procedure_template_slots, procedure_templates,
-};
-use aps_resources::{AssetKey, AssetModelKey, asset_models, assets};
+use aps_physical_asset_models::{ProcedureTemplateSlot, procedure_template_slots};
+use aps_resources::{AssetModelKey, asset_models};
+use aps_value_declarations::procedure_templates;
 use diesel_builders::{GetColumnExt, GetModel};
 
 use crate::{StepNode, TemplateNode, guided_procedure::GuidedProcedureError};

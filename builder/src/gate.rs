@@ -152,8 +152,7 @@ impl Schema {
             TargetName::new("value_declarations", false),
             "value_declarations_typing_declaration_fkey",
         );
-        // A row under these keys follows its parent.
-        for &(table, foreign_key, event) in ALLOWED_CASCADES {
+        for &(table, foreign_key, event, _reason) in ALLOWED_CASCADES {
             constrainer.allow_referential_action(
                 "cascade_into_row_level_security_table",
                 TargetName::new(table, false),
@@ -243,57 +242,163 @@ const SHARED: &[(&str, &str)] = &[
     ),
 ];
 
-const ALLOWED_CASCADES: &[(&str, &str, ReferentialEvent)] = &[
-    ("declaration_choices", "declaration_choices_declaration_fkey", ReferentialEvent::Delete),
-    ("declaration_choices", "declaration_choices_declaration_owner_fkey", ReferentialEvent::Delete),
+/// Referential actions that rewrite a row of a table under row-level
+/// security, each with the owner row the rewritten row follows.
+const ALLOWED_CASCADES: &[(&str, &str, ReferentialEvent, &str)] = &[
+    (
+        "declaration_choices",
+        "declaration_choices_declaration_fkey",
+        ReferentialEvent::Delete,
+        "A choice is part of the declaration it lists a value of",
+    ),
+    (
+        "declaration_choices",
+        "declaration_choices_declaration_owner_fkey",
+        ReferentialEvent::Delete,
+        "A choice is part of the declaration it lists a value of",
+    ),
     (
         "model_property_declarations",
         "model_property_declarations_declaration_owner_fkey",
         ReferentialEvent::Delete,
+        "A property row specialises its declaration",
     ),
     (
         "model_property_declarations",
         "model_property_declarations_namespace_id_id_archived_fkey",
         ReferentialEvent::Delete,
+        "A property row specialises its declaration",
     ),
     (
         "model_property_declarations",
         "model_property_declarations_namespace_id_id_table_name_id_fkey",
         ReferentialEvent::Delete,
+        "A property row specialises its declaration",
+    ),
+    (
+        "model_property_values",
+        "model_property_values_namespace_id_id_table_name_id_fkey",
+        ReferentialEvent::Delete,
+        "A property value row specialises its value",
     ),
     (
         "photograph_models",
         "photograph_models_namespace_id_id_mime_type_organization_n_fkey",
         ReferentialEvent::Update,
+        "A photograph model copies the MIME type of its digital model",
+    ),
+    (
+        "procedure_template_argument_values",
+        "procedure_template_argument_v_namespace_id_id_table_name_i_fkey",
+        ReferentialEvent::Delete,
+        "An argument value row specialises its value",
+    ),
+    (
+        "procedure_template_constraint_argument_values",
+        "procedure_template_constraint_namespace_id_id_table_name_i_fkey",
+        ReferentialEvent::Delete,
+        "A constraint argument value row specialises its value",
+    ),
+    (
+        "procedure_template_constraint_arguments",
+        "procedure_template_constraint_constraint_namespace_id_cons_fkey",
+        ReferentialEvent::Delete,
+        "An argument is part of its constraint",
+    ),
+    (
+        "procedure_template_derived_arguments",
+        "procedure_template_derived_arguments_derived_variable_fkey",
+        ReferentialEvent::Delete,
+        "An argument is part of its derived variable",
+    ),
+    (
+        "procedure_template_derived_variables",
+        "procedure_template_derived_variables_variable_fkey",
+        ReferentialEvent::Delete,
+        "A derived variable row specialises its declaration",
+    ),
+    (
+        "procedure_template_origin_condition_arguments",
+        "procedure_template_origin_con_condition_namespace_id_condi_fkey",
+        ReferentialEvent::Delete,
+        "An argument is part of its condition",
+    ),
+    (
+        "procedure_template_origin_condition_values",
+        "procedure_template_origin_con_namespace_id_id_table_name_i_fkey",
+        ReferentialEvent::Delete,
+        "A condition argument value row specialises its value",
+    ),
+    (
+        "procedure_template_origin_conditions",
+        "procedure_template_origin_con_requirement_namespace_id_req_fkey",
+        ReferentialEvent::Delete,
+        "A condition is part of its requirement",
+    ),
+    (
+        "procedure_template_property_variables",
+        "procedure_template_property_variables_variable_fkey",
+        ReferentialEvent::Delete,
+        "A property variable row specialises its declaration",
+    ),
+    (
+        "procedure_template_rule_number_pairs",
+        "procedure_template_rule_number_pairs_left_name_fkey",
+        ReferentialEvent::Delete,
+        "A pair records two names its rule reads",
+    ),
+    (
+        "procedure_template_rule_number_pairs",
+        "procedure_template_rule_number_pairs_right_name_fkey",
+        ReferentialEvent::Delete,
+        "A pair records two names its rule reads",
+    ),
+    (
+        "procedure_template_rule_reads",
+        "procedure_template_rule_reads_rule_namespace_id_rule_id_or_fkey",
+        ReferentialEvent::Delete,
+        "A read records a name its rule reads",
     ),
     (
         "procedure_template_step_edges",
         "procedure_template_step_edges_predecessor_step_namespace_i_fkey",
         ReferentialEvent::Update,
+        "An edge copies the position of its predecessor step",
     ),
     (
         "procedure_template_step_edges",
         "procedure_template_step_edges_successor_step_namespace_id__fkey",
         ReferentialEvent::Update,
+        "An edge copies the position of its successor step",
     ),
     (
         "procedure_template_variables",
         "procedure_template_variables_declaration_owner_fkey",
         ReferentialEvent::Delete,
+        "A variable row specialises its declaration",
     ),
     (
         "procedure_template_variables",
         "procedure_template_variables_namespace_id_id_archived_fkey",
         ReferentialEvent::Delete,
+        "A variable row specialises its declaration",
     ),
     (
         "procedure_template_variables",
         "procedure_template_variables_namespace_id_id_table_name_id_fkey",
         ReferentialEvent::Delete,
+        "A variable row specialises its declaration",
     ),
     (
         "value_declarations",
         "value_declarations_organization_namespace_id_organization__fkey",
         ReferentialEvent::Delete,
+        "A declaration belongs to the resource owning it",
+    ),
+    (
+        "values",
+        "values_organization_namespace_id_organization_id_resource__fkey",
+        ReferentialEvent::Delete,
+        "A value belongs to the resource owning it",
     ),
 ];
