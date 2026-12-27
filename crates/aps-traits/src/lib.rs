@@ -2,6 +2,10 @@
 //! steps, step edges and slot bindings of procedure templates, on any Diesel
 //! connection the regenerated `aps/` crates support.
 
+#[cfg(all(test, target_os = "linux"))]
+#[global_allocator]
+static ALLOCATOR: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
+
 mod can_contain;
 mod procedure_template_node;
 mod procedure_template_step_node;

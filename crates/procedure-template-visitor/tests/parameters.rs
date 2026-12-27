@@ -1,6 +1,10 @@
 //! The step alternatives, the parameters a template declares and the values its
 //! parent's steps fix for them, as the template graph loads them.
 
+#[cfg(target_os = "linux")]
+#[global_allocator]
+static ALLOCATOR: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
+
 use aps_app_installations::{
     procedure_template_parameters, procedure_template_step_alternatives,
     procedure_template_step_parameters, procedure_template_steps,

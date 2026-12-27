@@ -42,6 +42,9 @@ aps-public-value_storage.workspace = true
 procedure-like.workspace = true
 rosetta-utc.workspace = true
 
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+tikv-jemallocator = "0.6"
+
 [features]
 # The PostgreSQL connection the `postgres` test writes the fixtures through,
 # against the database `tests/run.sh` prepares.

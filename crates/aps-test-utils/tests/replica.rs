@@ -1,5 +1,9 @@
 //! The replica keeps the server's tables to the server's deliveries.
 
+#[cfg(target_os = "linux")]
+#[global_allocator]
+static ALLOCATOR: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
+
 use aps::{
     TableKind, agent_consents, asset_models, catalog_function_parameters, catalog_functions,
     installation_optional_tables, model_property_declarations, model_property_values,

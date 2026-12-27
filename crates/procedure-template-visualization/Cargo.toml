@@ -17,5 +17,8 @@ thiserror = "2.0"
 [dev-dependencies]
 aps-test-utils.workspace = true
 
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+tikv-jemallocator = "0.6"
+
 [lints]
 workspace = true
