@@ -1,5 +1,9 @@
 //! The flowchart of the pizza template drawn from the SQLite replica.
 
+#[cfg(target_os = "linux")]
+#[global_allocator]
+static ALLOCATOR: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
+
 use aps_test_utils::{Replica, Tenant};
 use procedure_template_visitor::ProcedureTemplateGraph;
 use procedure_template_visualization::flowchart;

@@ -1,6 +1,10 @@
 //! A runner writes and reads the rows of typed tables it knows only by
 //! `table_name_id`, on the SQLite replica.
 
+#[cfg(target_os = "linux")]
+#[global_allocator]
+static ALLOCATOR: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
+
 use aps::{
     AssetColumns, ProcedureColumns, TypedRows,
     aps_app_installations::{ProcedureKey, ProcedureTemplateStepKey},

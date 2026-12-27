@@ -1,6 +1,10 @@
 //! The template graph, its pseudocode and guided runs of the pizza template on
 //! the SQLite replica.
 
+#[cfg(target_os = "linux")]
+#[global_allocator]
+static ALLOCATOR: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
+
 use core::convert::Infallible;
 
 use aps::{AssetColumns, TypedRows};

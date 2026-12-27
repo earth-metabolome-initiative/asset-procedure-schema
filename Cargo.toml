@@ -87,6 +87,7 @@ aps-traits = { path = "crates/aps-traits" }
 aps-test-utils = { path = "crates/aps-test-utils" }
 procedure-template-visitor = { path = "crates/procedure-template-visitor" }
 procedure-like = { path = "crates/procedure-like" }
+tikv-jemallocator = "0.6"
 aps-account_events = { version = "=0.1.0", path = "aps/aps-account_events" }
 aps-app_installations = { version = "=0.1.0", path = "aps/aps-app_installations" }
 aps-sample_models = { version = "=0.1.0", path = "aps/aps-sample_models" }
