@@ -25,7 +25,7 @@ aps = { path = "../../aps/aps" }
 aps-test-utils.workspace = true
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
-tikv-jemallocator.workspace = true
+tikv-jemallocator = "0.6"
 
 [lints]
 workspace = true
