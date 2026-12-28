@@ -623,10 +623,11 @@ CREATE TABLE value_declarations (
     resource_id UUID,
     CHECK ((organization_namespace_id IS NULL) = (organization_id IS NULL) AND (organization_id IS NULL) = (resource_namespace_id IS NULL)
         AND (resource_namespace_id IS NULL) = (resource_id IS NULL)),
+    owner_kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (owner_kind = 'ownable'::authz.resource_kind),
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived),
-    FOREIGN KEY (organization_namespace_id, organization_id, resource_namespace_id, resource_id, archived)
-        REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived)
+    FOREIGN KEY (organization_namespace_id, organization_id, resource_namespace_id, resource_id, owner_kind, archived)
+        REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived)
         ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
     table_name_id public.table_kind NOT NULL REFERENCES table_names (id),
     value_kind_id TEXT NOT NULL,
@@ -786,6 +787,7 @@ COMMENT ON COLUMN value_declarations.organization_namespace_id IS 'Namespace of 
 COMMENT ON COLUMN value_declarations.organization_id IS 'connetto organization owning the declaration, `NULL` for a catalog function parameter.';
 COMMENT ON COLUMN value_declarations.resource_namespace_id IS 'Namespace of `resource_id`.';
 COMMENT ON COLUMN value_declarations.resource_id IS 'Resource owning the declaration, `NULL` for a catalog function parameter.';
+COMMENT ON COLUMN value_declarations.owner_kind IS 'Resource kind of the owner, fixed to `''ownable''` even for a catalog function parameter, which has no owner.';
 COMMENT ON COLUMN value_declarations.archived IS 'Archive state copied from `resource_id`, always false for a catalog function parameter.';
 COMMENT ON COLUMN value_declarations.table_name_id IS 'Table holding the row that declares this value.';
 COMMENT ON COLUMN value_declarations.value_kind_id IS 'Kind of the value.';

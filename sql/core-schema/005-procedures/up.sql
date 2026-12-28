@@ -6,8 +6,9 @@ CREATE TABLE public.values (
     organization_id UUID NOT NULL,
     resource_namespace_id UUID NOT NULL,
     resource_id UUID NOT NULL,
-    FOREIGN KEY (organization_namespace_id, organization_id, resource_namespace_id, resource_id)
-        REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id) ON DELETE CASCADE,
+    owner_kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (owner_kind = 'ownable'::authz.resource_kind),
+    FOREIGN KEY (organization_namespace_id, organization_id, resource_namespace_id, resource_id, owner_kind)
+        REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind) ON DELETE CASCADE,
     table_name_id public.table_kind NOT NULL REFERENCES table_names (id),
     declaration_namespace_id UUID NOT NULL,
     declaration_id UUID NOT NULL,
@@ -60,6 +61,7 @@ COMMENT ON COLUMN public.values.organization_namespace_id IS 'Namespace of `orga
 COMMENT ON COLUMN public.values.organization_id IS 'connetto organization owning the resource that owns the value.';
 COMMENT ON COLUMN public.values.resource_namespace_id IS 'Namespace of `resource_id`.';
 COMMENT ON COLUMN public.values.resource_id IS 'Resource owning the value, a run, a model, an asset or a template.';
+COMMENT ON COLUMN public.values.owner_kind IS 'Resource kind of the owner, fixed to `''ownable''`.';
 COMMENT ON COLUMN public.values.table_name_id IS 'Table holding the owner row of the value.';
 COMMENT ON COLUMN public.values.declaration_namespace_id IS 'Namespace of `declaration_id`.';
 COMMENT ON COLUMN public.values.declaration_id IS 'Declaration the value is a value of.';

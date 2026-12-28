@@ -2721,13 +2721,15 @@ pub mod values_model {
                 organization_namespace_id,
                 organization_id,
                 resource_namespace_id,
-                resource_id
+                resource_id,
+                owner_kind
             ),
             (
                 ::aps_resources::resources::organization_namespace_id,
                 ::aps_resources::resources::organization_id,
                 ::aps_resources::resources::namespace_id,
-                ::aps_resources::resources::id
+                ::aps_resources::resources::id,
+                ::aps_resources::resources::kind
             )
         )
     )]
@@ -2853,6 +2855,10 @@ pub mod values_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         resource_id: ::rosetta_uuid::Uuid,
+        /// Resource kind of the owner, fixed to `'ownable'`.
+        #[table_model(database_default)]
+        #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
+        owner_kind: ::aps_authz_resource_kind::ResourceKind,
         /// Table holding the owner row of the value.
         #[infallible]
         #[diesel(sql_type = ::aps_public_table_kind::sql_types::TableKind)]
@@ -2977,6 +2983,25 @@ pub mod values_model {
         values::resource_namespace_id,
         values::resource_id
     );
+    impl ::diesel_builders::ValidateColumn<values::owner_kind>
+        for <values::table as ::diesel_builders::TableExt>::NewValues
+    {
+        type Error = ::validation_errors::ValidationError;
+        #[inline]
+        fn validate_column(
+            owner_kind: &::aps_authz_resource_kind::ResourceKind,
+        ) -> Result<(), Self::Error> {
+            use diesel::Column;
+            if *owner_kind != ::aps_authz_resource_kind::ResourceKind::Ownable {
+                return Err(::validation_errors::ValidationError::check_violated(
+                    <crate::values::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[crate::values::owner_kind::NAME],
+                    "owner_kind = 'ownable'::authz.resource_kind",
+                ));
+            }
+            Ok(())
+        }
+    }
     impl ::diesel_builders::ValidateColumn<values::float_value>
         for <values::table as ::diesel_builders::TableExt>::NewValues
     {
