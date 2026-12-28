@@ -449,7 +449,7 @@ COMMENT ON COLUMN procedure_parameter_values.organization_id IS 'connetto organi
 COMMENT ON COLUMN procedure_parameter_values.number_value IS 'Value of a number parameter, in the parameter''s unit.';
 COMMENT ON COLUMN procedure_parameter_values.text_value IS 'Value of a text parameter.';
 COMMENT ON COLUMN procedure_parameter_values.boolean_value IS 'Value of a boolean parameter.';
-COMMENT ON COLUMN procedure_parameter_values.instructed_number_value IS 'Value the run was instructed to use for a number parameter, its parent''s step parameter, else the template default. The recording device sends it and the server checks it.';
+COMMENT ON COLUMN procedure_parameter_values.instructed_number_value IS 'Value the run was instructed to use for a number parameter, its parent''s step parameter, else the template default. The server copies it in when the value is recorded.';
 COMMENT ON COLUMN procedure_parameter_values.instructed_text_value IS 'Value the run was instructed to use for a text parameter.';
 COMMENT ON COLUMN procedure_parameter_values.instructed_boolean_value IS 'Value the run was instructed to use for a boolean parameter.';
 COMMENT ON COLUMN procedure_parameter_values.deviation_reason IS 'Why the recorded value differs from the instructed one, or why a value outside a strict range stands.';
@@ -2965,12 +2965,29 @@ $$;
 ALTER FUNCTION instructed_parameter_value(UUID, UUID, UUID, UUID) OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION instructed_parameter_value(UUID, UUID, UUID, UUID) FROM PUBLIC;
 
--- Rejects recording a parameter value on a closed procedure, except a value
--- of a parameter fillable after close on a completed one, and a recorded
--- value naming another instructed value than its run's.
-CREATE FUNCTION guard_procedure_parameter_value() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+-- Copies into a new `procedure_parameter_values` row the value its run was
+-- instructed to use.
+CREATE FUNCTION initialize_procedure_parameter_values_instructed() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     instructed RECORD;
+BEGIN
+    SELECT * INTO instructed FROM public.instructed_parameter_value(NEW.procedure_namespace_id, NEW.procedure_id, NEW.parameter_namespace_id, NEW.parameter_id);
+    NEW.instructed_number_value := instructed.number_value;
+    NEW.instructed_text_value := instructed.text_value;
+    NEW.instructed_boolean_value := instructed.boolean_value;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION initialize_procedure_parameter_values_instructed() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION initialize_procedure_parameter_values_instructed() FROM PUBLIC;
+-- Gives a new parameter value the value its run was instructed to use.
+CREATE TRIGGER procedure_parameter_values_instructed_initialize BEFORE INSERT ON procedure_parameter_values
+    FOR EACH ROW EXECUTE FUNCTION initialize_procedure_parameter_values_instructed();
+
+-- Rejects recording a parameter value on a closed procedure, except a value
+-- of a parameter fillable after close on a completed one.
+CREATE FUNCTION guard_procedure_parameter_value() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     IF TG_OP = 'DELETE' THEN
         PERFORM public.lock_procedure(OLD.organization_namespace_id, OLD.organization_id, OLD.procedure_namespace_id, OLD.procedure_id);
@@ -2990,14 +3007,6 @@ BEGIN
         )) THEN
         RAISE EXCEPTION 'procedure % is %, so its parameter values cannot change', NEW.procedure_id, NEW.status_id
             USING ERRCODE = 'check_violation';
-    END IF;
-    IF TG_OP = 'INSERT' THEN
-        SELECT * INTO instructed FROM public.instructed_parameter_value(NEW.procedure_namespace_id, NEW.procedure_id, NEW.parameter_namespace_id, NEW.parameter_id);
-        IF (NEW.instructed_number_value, NEW.instructed_text_value, NEW.instructed_boolean_value)
-            IS DISTINCT FROM (instructed.number_value, instructed.text_value, instructed.boolean_value) THEN
-            RAISE EXCEPTION 'procedure % records parameter % with an instructed value other than its step or template sets', NEW.procedure_id, NEW.parameter_id
-                USING ERRCODE = 'check_violation';
-        END IF;
     END IF;
     RETURN NEW;
 END;
@@ -3633,7 +3642,7 @@ REVOKE EXECUTE ON FUNCTION initialize_procedure_parameter_values_status() FROM P
 CREATE TRIGGER procedure_parameter_values_status_initialize BEFORE INSERT ON procedure_parameter_values
     FOR EACH ROW EXECUTE FUNCTION initialize_procedure_parameter_values_status();
 
-GRANT SELECT, INSERT (procedure_namespace_id, procedure_id, parameter_namespace_id, parameter_id, procedure_template_namespace_id, procedure_template_id, value_kind_id, organization_namespace_id, organization_id, number_value, text_value, boolean_value, instructed_number_value, instructed_text_value, instructed_boolean_value, deviation_reason, archived), UPDATE (number_value, text_value, boolean_value, deviation_reason), DELETE ON procedure_parameter_values TO authenticated, bot_installation, delegated;
+GRANT SELECT, INSERT (procedure_namespace_id, procedure_id, parameter_namespace_id, parameter_id, procedure_template_namespace_id, procedure_template_id, value_kind_id, organization_namespace_id, organization_id, number_value, text_value, boolean_value, deviation_reason, archived), UPDATE (number_value, text_value, boolean_value, deviation_reason), DELETE ON procedure_parameter_values TO authenticated, bot_installation, delegated;
 ALTER TABLE procedure_parameter_values ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_parameter_values FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedure_parameter_values_select ON procedure_parameter_values FOR SELECT TO authenticated, bot_installation, delegated

@@ -10506,13 +10506,15 @@ pub mod procedure_parameter_values_model {
         #[infallible]
         boolean_value: Option<bool>,
         /// Value the run was instructed to use for a number parameter, its
-        /// parent's step parameter, else the template default. The recording
-        /// device sends it and the server checks it.
+        /// parent's step parameter, else the template default. The server
+        /// copies it in when the value is recorded.
+        #[table_model(generated)]
         instructed_number_value: Option<f64>,
         /// Value the run was instructed to use for a text parameter.
+        #[table_model(generated)]
         instructed_text_value: Option<String>,
         /// Value the run was instructed to use for a boolean parameter.
-        #[infallible]
+        #[table_model(generated)]
         instructed_boolean_value: Option<bool>,
         /// Why the recorded value differs from the instructed one, or why a
         /// value outside a strict range stands.
@@ -10574,69 +10576,6 @@ pub mod procedure_parameter_values_model {
                     ::validation_errors::ValidationError::exceeds_max_length(
                         <crate::procedure_parameter_values::table as ::diesel_builders::TableExt>::TABLE_NAME,
                         crate::procedure_parameter_values::text_value::NAME,
-                        8192usize,
-                    ),
-                );
-            }
-            Ok(())
-        }
-    }
-    impl ::diesel_builders::ValidateColumn<procedure_parameter_values::instructed_number_value>
-        for <procedure_parameter_values::table as ::diesel_builders::TableExt>::NewValues
-    {
-        type Error = ::validation_errors::ValidationError;
-        #[inline]
-        fn validate_column(instructed_number_value: &f64) -> Result<(), Self::Error> {
-            use diesel::Column;
-            if ::sql_values::postgres::PgFloat8::from(*instructed_number_value)
-                <= ::sql_values::postgres::PgFloat8::from(f64::NEG_INFINITY)
-            {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::procedure_parameter_values::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[
-                            crate::procedure_parameter_values::instructed_number_value::NAME,
-                        ],
-                        "instructed_number_value > '-Infinity'::DOUBLE PRECISION",
-                    ),
-                );
-            }
-            if ::sql_values::postgres::PgFloat8::from(*instructed_number_value)
-                >= ::sql_values::postgres::PgFloat8::from(f64::INFINITY)
-            {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::procedure_parameter_values::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[
-                            crate::procedure_parameter_values::instructed_number_value::NAME,
-                        ],
-                        "instructed_number_value < 'Infinity'::DOUBLE PRECISION",
-                    ),
-                );
-            }
-            Ok(())
-        }
-    }
-    impl ::diesel_builders::ValidateColumn<procedure_parameter_values::instructed_text_value>
-        for <procedure_parameter_values::table as ::diesel_builders::TableExt>::NewValues
-    {
-        type Error = ::validation_errors::ValidationError;
-        #[inline]
-        fn validate_column(instructed_text_value: &String) -> Result<(), Self::Error> {
-            use diesel::Column;
-            if instructed_text_value.is_empty() {
-                return Err(
-                    ::validation_errors::ValidationError::empty(
-                        <crate::procedure_parameter_values::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        crate::procedure_parameter_values::instructed_text_value::NAME,
-                    ),
-                );
-            }
-            if instructed_text_value.chars().count() > 8192usize {
-                return Err(
-                    ::validation_errors::ValidationError::exceeds_max_length(
-                        <crate::procedure_parameter_values::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        crate::procedure_parameter_values::instructed_text_value::NAME,
                         8192usize,
                     ),
                 );
@@ -10738,68 +10677,6 @@ pub mod procedure_parameter_values_model {
                             crate::procedure_parameter_values::value_kind_id::NAME,
                         ],
                         "(boolean_value IS NOT NULL) = (value_kind_id = 'boolean'::TEXT)",
-                    ),
-                );
-            }
-            if let (Some(value_kind_id), Some(instructed_number_value)) = (
-                <Self as diesel_builders::MayGetColumn<
-                    procedure_parameter_values::value_kind_id,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    procedure_parameter_values::instructed_number_value,
-                >>::may_get_column_ref(self),
-            ) && !((*instructed_number_value).is_none() || (value_kind_id.as_str() == "number"))
-            {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::procedure_parameter_values::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[
-                            crate::procedure_parameter_values::instructed_number_value::NAME,
-                            crate::procedure_parameter_values::value_kind_id::NAME,
-                        ],
-                        "(instructed_number_value IS NULL) OR (value_kind_id = 'number'::TEXT)",
-                    ),
-                );
-            }
-            if let (Some(value_kind_id), Some(instructed_text_value)) = (
-                <Self as diesel_builders::MayGetColumn<
-                    procedure_parameter_values::value_kind_id,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    procedure_parameter_values::instructed_text_value,
-                >>::may_get_column_ref(self),
-            ) && !(instructed_text_value.as_deref().is_none()
-                || (value_kind_id.as_str() == "text"))
-            {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::procedure_parameter_values::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[
-                            crate::procedure_parameter_values::instructed_text_value::NAME,
-                            crate::procedure_parameter_values::value_kind_id::NAME,
-                        ],
-                        "(instructed_text_value IS NULL) OR (value_kind_id = 'text'::TEXT)",
-                    ),
-                );
-            }
-            if let (Some(value_kind_id), Some(instructed_boolean_value)) = (
-                <Self as diesel_builders::MayGetColumn<
-                    procedure_parameter_values::value_kind_id,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    procedure_parameter_values::instructed_boolean_value,
-                >>::may_get_column_ref(self),
-            ) && !((*instructed_boolean_value).is_none()
-                || (value_kind_id.as_str() == "boolean"))
-            {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::procedure_parameter_values::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[
-                            crate::procedure_parameter_values::instructed_boolean_value::NAME,
-                            crate::procedure_parameter_values::value_kind_id::NAME,
-                        ],
-                        "(instructed_boolean_value IS NULL) OR (value_kind_id = 'boolean'::TEXT)",
                     ),
                 );
             }

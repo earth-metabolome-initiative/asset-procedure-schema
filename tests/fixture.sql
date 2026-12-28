@@ -218,19 +218,15 @@ $$;
 CREATE FUNCTION pg_temp.bind(binding UUID, procedure UUID, slot UUID, asset UUID) RETURNS VOID LANGUAGE sql AS $$
   SELECT pg_temp.bind_model(binding, procedure, slot, asset, (SELECT bound.model_id FROM public.assets bound WHERE bound.id = asset));
 $$;
--- Records a number with the value its step or template instructs, as a device does.
+-- Records a number, as a device does.
 CREATE FUNCTION pg_temp.record_number(procedure UUID, parameter UUID, recorded DOUBLE PRECISION, reason TEXT DEFAULT NULL) RETURNS VOID LANGUAGE sql AS $$
   INSERT INTO public.procedure_parameter_values
     (procedure_namespace_id, procedure_id, parameter_namespace_id, parameter_id, procedure_template_namespace_id, procedure_template_id,
-      value_kind_id, organization_namespace_id, organization_id, number_value, instructed_number_value, deviation_reason)
+      value_kind_id, organization_namespace_id, organization_id, number_value, deviation_reason)
     SELECT executed.namespace_id, procedure, read_parameter.namespace_id, parameter, executed.procedure_template_namespace_id,
-      executed.procedure_template_id, 'number', executed.organization_namespace_id, executed.organization_id, recorded,
-      coalesce(fixed.number_value, read_parameter.default_number), reason
+      executed.procedure_template_id, 'number', executed.organization_namespace_id, executed.organization_id, recorded, reason
     FROM public.procedures executed
     JOIN public.procedure_template_parameters read_parameter ON read_parameter.id = parameter
-    LEFT JOIN public.procedure_template_step_parameters fixed
-      ON (fixed.step_namespace_id, fixed.step_id, fixed.parameter_namespace_id, fixed.parameter_id)
-        = (executed.step_namespace_id, executed.step_id, read_parameter.namespace_id, read_parameter.id)
     WHERE executed.id = procedure;
 $$;
 -- Records the outcome of a flowing asset, named by its parent binding, at an iteration of a step.
