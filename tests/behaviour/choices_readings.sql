@@ -20,15 +20,14 @@ CREATE FUNCTION pg_temp.new_parameter(parameter UUID, template UUID, parameter_n
       '30000000-0000-7000-8000-000000000001', template, parameter_name, kind, quantity, default_value, minimum, maximum, enforcement, tolerance,
       default_words, default_flag, late);
 $$;
--- Records a reading of `run` with the value used, the value instructed and the reason they differ.
+-- Records a reading of `run` with the value used and the reason it differs from the instructed one.
 CREATE FUNCTION pg_temp.read(run UUID, parameter UUID, used_number DOUBLE PRECISION, used_text TEXT, used_boolean BOOLEAN,
-    instructed_number DOUBLE PRECISION, instructed_text TEXT, instructed_boolean BOOLEAN, reason TEXT DEFAULT NULL) RETURNS VOID LANGUAGE sql AS $$
+    reason TEXT DEFAULT NULL) RETURNS VOID LANGUAGE sql AS $$
   INSERT INTO public.procedure_parameter_values (procedure_namespace_id, procedure_id, parameter_namespace_id, parameter_id,
       procedure_template_namespace_id, procedure_template_id, value_kind_id, organization_namespace_id, organization_id, number_value, text_value,
-      boolean_value, instructed_number_value, instructed_text_value, instructed_boolean_value, deviation_reason)
+      boolean_value, deviation_reason)
     SELECT executed.namespace_id, run, read_parameter.namespace_id, parameter, executed.procedure_template_namespace_id, executed.procedure_template_id,
-      read_parameter.value_kind_id, executed.organization_namespace_id, executed.organization_id, used_number, used_text, used_boolean,
-      instructed_number, instructed_text, instructed_boolean, reason
+      read_parameter.value_kind_id, executed.organization_namespace_id, executed.organization_id, used_number, used_text, used_boolean, reason
     FROM public.procedures executed, public.procedure_template_parameters read_parameter
     WHERE executed.id = run AND read_parameter.id = parameter;
 $$;
@@ -37,7 +36,7 @@ CREATE FUNCTION pg_temp.close(run UUID, status TEXT, reason TEXT DEFAULT NULL) R
 $$;
 GRANT EXECUTE ON FUNCTION pg_temp.u(TEXT, INTEGER),
   pg_temp.new_parameter(UUID, UUID, TEXT, TEXT, TEXT, DOUBLE PRECISION, DOUBLE PRECISION, DOUBLE PRECISION, TEXT, DOUBLE PRECISION, TEXT, BOOLEAN, BOOLEAN),
-  pg_temp.read(UUID, UUID, DOUBLE PRECISION, TEXT, BOOLEAN, DOUBLE PRECISION, TEXT, BOOLEAN, TEXT), pg_temp.close(UUID, TEXT, TEXT)
+  pg_temp.read(UUID, UUID, DOUBLE PRECISION, TEXT, BOOLEAN, TEXT), pg_temp.close(UUID, TEXT, TEXT)
   TO authenticated, bot_installation, delegated;
 SET ROLE authenticated;
 SELECT plan(17);
@@ -82,20 +81,24 @@ SELECT pg_temp.new_procedure(pg_temp.u('fa', 1), pg_temp.u('ca', 1), 'in_progres
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
 
-SELECT throws_ok($statement$SELECT pg_temp.read(pg_temp.u('fa', 1), pg_temp.u('7a', 2), 10, NULL, NULL, 10, NULL, NULL); SET CONSTRAINTS ALL IMMEDIATE$statement$,
-  '23514', 'procedure fa000000-0000-7000-8000-000000000001 records parameter 7a000000-0000-7000-8000-000000000002 with an instructed value other than its step or template sets',
-  'the instructed value is the step''s, which replaces the template default');
+SELECT throws_ok($statement$INSERT INTO public.procedure_parameter_values (procedure_namespace_id, procedure_id, parameter_namespace_id, parameter_id,
+      procedure_template_namespace_id, procedure_template_id, value_kind_id, organization_namespace_id, organization_id, number_value, instructed_number_value)
+    SELECT executed.namespace_id, executed.id, read_parameter.namespace_id, read_parameter.id, executed.procedure_template_namespace_id,
+      executed.procedure_template_id, 'number', executed.organization_namespace_id, executed.organization_id, 21, 20
+    FROM public.procedures executed, public.procedure_template_parameters read_parameter
+    WHERE executed.id = pg_temp.u('fa', 1) AND read_parameter.id = pg_temp.u('7a', 2)$statement$,
+  '42501', NULL, 'a reading cannot name its instructed value');
+SELECT lives_ok($statement$SELECT pg_temp.read(pg_temp.u('fa', 1), pg_temp.u('7a', 1), 7.2, NULL, NULL);
+  SELECT pg_temp.read(pg_temp.u('fa', 1), pg_temp.u('7a', 2), 21, NULL, NULL);
+  SELECT pg_temp.read(pg_temp.u('fa', 1), pg_temp.u('7a', 3), NULL, 'cloudy', NULL, 'algae bloom');
+  SELECT pg_temp.read(pg_temp.u('fa', 1), pg_temp.u('7a', 4), NULL, NULL, FALSE); SET CONSTRAINTS ALL IMMEDIATE$statement$,
+  'readings store the value used');
 SET CONSTRAINTS ALL DEFERRED;
-SELECT throws_ok($statement$SELECT pg_temp.read(pg_temp.u('fa', 1), pg_temp.u('7a', 1), 7, NULL, NULL, NULL, NULL, NULL); SET CONSTRAINTS ALL IMMEDIATE$statement$,
-  '23514', 'procedure fa000000-0000-7000-8000-000000000001 records parameter 7a000000-0000-7000-8000-000000000001 with an instructed value other than its step or template sets',
-  'a reading names the template default as instructed when the step sets none');
-SET CONSTRAINTS ALL DEFERRED;
-SELECT lives_ok($statement$SELECT pg_temp.read(pg_temp.u('fa', 1), pg_temp.u('7a', 1), 7.2, NULL, NULL, 7, NULL, NULL);
-  SELECT pg_temp.read(pg_temp.u('fa', 1), pg_temp.u('7a', 2), 21, NULL, NULL, 20, NULL, NULL);
-  SELECT pg_temp.read(pg_temp.u('fa', 1), pg_temp.u('7a', 3), NULL, 'cloudy', NULL, NULL, 'clear', NULL, 'algae bloom');
-  SELECT pg_temp.read(pg_temp.u('fa', 1), pg_temp.u('7a', 4), NULL, NULL, FALSE, NULL, NULL, TRUE); SET CONSTRAINTS ALL IMMEDIATE$statement$,
-  'readings store the effective value next to the instructed one');
-SET CONSTRAINTS ALL DEFERRED;
+SELECT results_eq($query$SELECT parameter.name::text, recorded.instructed_number_value, recorded.instructed_text_value, recorded.instructed_boolean_value
+    FROM procedure_parameter_values recorded JOIN procedure_template_parameters parameter ON parameter.id = recorded.parameter_id
+    WHERE recorded.procedure_id = pg_temp.u('fa', 1) ORDER BY parameter.name$query$,
+  $query$VALUES ('colour', NULL::double precision, 'clear', NULL::boolean), ('ph', 7, NULL, NULL), ('sealed', NULL, NULL, TRUE), ('soak', 20, NULL, NULL)$query$,
+  'each reading holds as instructed the value its step sets, else its template default');
 SELECT set_eq($query$SELECT * FROM procedure_parameter_deviations('30000000-0000-7000-8000-000000000001', 'fa000000-0000-7000-8000-000000000001')$query$,
   ARRAY['colour', 'sealed'], 'a number within its tolerance of the instructed value is no deviation, a differing text or boolean is');
 UPDATE procedure_parameter_values SET number_value = 25 WHERE procedure_id = pg_temp.u('fa', 1) AND parameter_id = pg_temp.u('7a', 2);
@@ -113,17 +116,17 @@ SELECT lives_ok($statement$UPDATE procedure_parameter_values SET deviation_reaso
   'a strict range miss with its reason completes');
 SET CONSTRAINTS ALL DEFERRED;
 
-SELECT throws_ok($statement$SELECT pg_temp.read(pg_temp.u('fa', 1), pg_temp.u('7a', 5), 9, NULL, NULL, NULL, NULL, NULL); SET CONSTRAINTS ALL IMMEDIATE$statement$,
+SELECT throws_ok($statement$SELECT pg_temp.read(pg_temp.u('fa', 1), pg_temp.u('7a', 5), 9, NULL, NULL); SET CONSTRAINTS ALL IMMEDIATE$statement$,
   '23514', 'procedure fa000000-0000-7000-8000-000000000001 records parameter 7a000000-0000-7000-8000-000000000005 outside its strict range without a reason',
   'a late value missing its strict range needs its reason');
 SET CONSTRAINTS ALL DEFERRED;
-SELECT lives_ok($statement$SELECT pg_temp.read(pg_temp.u('fa', 1), pg_temp.u('7a', 5), 9, NULL, NULL, NULL, NULL, NULL, 'sample contaminated in transit'); SET CONSTRAINTS ALL IMMEDIATE$statement$,
+SELECT lives_ok($statement$SELECT pg_temp.read(pg_temp.u('fa', 1), pg_temp.u('7a', 5), 9, NULL, NULL, 'sample contaminated in transit'); SET CONSTRAINTS ALL IMMEDIATE$statement$,
   'a late value missing its strict range is stored with its reason');
 SET CONSTRAINTS ALL DEFERRED;
 
 -- Runs of the measurement alone read the template defaults.
 SELECT pg_temp.new_procedure(pg_temp.u('fa', 2), pg_temp.u('ca', 1), 'in_progress', NULL, NULL);
-SELECT pg_temp.read(pg_temp.u('fa', 2), pg_temp.u('7a', 1), 9, NULL, NULL, 7, NULL, NULL);
+SELECT pg_temp.read(pg_temp.u('fa', 2), pg_temp.u('7a', 1), 9, NULL, NULL);
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
 SELECT throws_ok($statement$SELECT pg_temp.close(pg_temp.u('fa', 2), 'failed', '  '); SET CONSTRAINTS ALL IMMEDIATE$statement$,
@@ -133,7 +136,7 @@ SELECT lives_ok($statement$SELECT pg_temp.close(pg_temp.u('fa', 2), 'failed', 'w
   'a strict range miss without a reason leaves the run to fail with a note');
 SET CONSTRAINTS ALL DEFERRED;
 SELECT pg_temp.new_procedure(pg_temp.u('fa', 3), pg_temp.u('ca', 1), 'in_progress', NULL, NULL);
-SELECT pg_temp.read(pg_temp.u('fa', 3), pg_temp.u('7a', 2), 150, NULL, NULL, 10, NULL, NULL);
+SELECT pg_temp.read(pg_temp.u('fa', 3), pg_temp.u('7a', 2), 150, NULL, NULL);
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
 SELECT throws_ok($statement$SELECT pg_temp.close(pg_temp.u('fa', 3), 'completed'); SET CONSTRAINTS ALL IMMEDIATE$statement$,

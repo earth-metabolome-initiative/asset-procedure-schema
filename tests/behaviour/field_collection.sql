@@ -54,14 +54,14 @@ BEGIN
   END IF;
 END
 $$;
--- Records a text or boolean value with the value its template instructs.
+-- Records a text or boolean value.
 CREATE FUNCTION pg_temp.record(run UUID, parameter UUID, recorded_text TEXT, recorded_boolean BOOLEAN DEFAULT NULL) RETURNS VOID LANGUAGE sql AS $$
   INSERT INTO public.procedure_parameter_values
     (procedure_namespace_id, procedure_id, parameter_namespace_id, parameter_id, procedure_template_namespace_id, procedure_template_id,
-      value_kind_id, organization_namespace_id, organization_id, text_value, boolean_value, instructed_text_value, instructed_boolean_value)
+      value_kind_id, organization_namespace_id, organization_id, text_value, boolean_value)
     SELECT executed.namespace_id, run, read_parameter.namespace_id, parameter, executed.procedure_template_namespace_id,
       executed.procedure_template_id, read_parameter.value_kind_id, executed.organization_namespace_id, executed.organization_id,
-      recorded_text, recorded_boolean, read_parameter.default_text, read_parameter.default_boolean
+      recorded_text, recorded_boolean
     FROM public.procedures executed
     JOIN public.procedure_template_parameters read_parameter ON read_parameter.id = parameter
     WHERE executed.id = run;
