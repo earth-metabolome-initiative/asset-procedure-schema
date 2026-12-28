@@ -464,6 +464,64 @@ SELECT throws_ok($$UPDATE procedure_template_slots SET placed_into_slot_namespac
   WHERE namespace_id = '30000000-0000-7000-8000-000000000002' AND id = 'd8000000-0000-7000-8000-000000000023'; SET CONSTRAINTS ALL IMMEDIATE$$,
   '23503', 'holder slot requires compatible models', 'a blocking organization''s rule admits no holder slot of the caller it blocks');
 SET CONSTRAINTS ALL DEFERRED;
+
+-- A block cuts what the blocking organization's template opens, even a template of a third organization.
+RESET ROLE;
+DELETE FROM user_blocks WHERE organization_namespace_id = '30000000-0000-7000-8000-000000000001' AND organization_id = '20000000-0000-7000-8000-000000000001';
+INSERT INTO users (id, owned_namespace_id) VALUES ('10000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000003');
+SET ROLE authenticated;
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000003');
+INSERT INTO organizations (namespace_id, id, created_by_id) VALUES ('30000000-0000-7000-8000-000000000003', '20000000-0000-7000-8000-000000000004', authz.caller_id());
+INSERT INTO resources (namespace_id, id, kind, organization_namespace_id, organization_id) VALUES ('30000000-0000-7000-8000-000000000003', '20000000-0000-7000-8000-000000000004', 'organization', '30000000-0000-7000-8000-000000000003', '20000000-0000-7000-8000-000000000004');
+INSERT INTO memberships (organization_namespace_id, organization_id, user_id, state) VALUES ('30000000-0000-7000-8000-000000000003', '20000000-0000-7000-8000-000000000004', authz.caller_id(), 'active');
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+INSERT INTO resources (organization_namespace_id, organization_id, namespace_id, id, kind, parent_namespace_id, parent_id, parent_kind)
+VALUES ('30000000-0000-7000-8000-000000000003', '20000000-0000-7000-8000-000000000004', '30000000-0000-7000-8000-000000000003', '50000000-0000-7000-8000-000000000004', 'project', '30000000-0000-7000-8000-000000000003', '20000000-0000-7000-8000-000000000004', 'organization');
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+INSERT INTO resources (namespace_id, id, organization_namespace_id, organization_id, parent_namespace_id, parent_id, created_by_id, kind, parent_kind)
+VALUES ('30000000-0000-7000-8000-000000000003', 'c8000000-0000-7000-8000-000000000026', '30000000-0000-7000-8000-000000000003', '20000000-0000-7000-8000-000000000004', '30000000-0000-7000-8000-000000000003', '50000000-0000-7000-8000-000000000004', authz.caller_id(), 'ownable', 'project');
+INSERT INTO procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name, first_version_namespace_id, first_version_id)
+VALUES ('30000000-0000-7000-8000-000000000003', 'c8000000-0000-7000-8000-000000000026', '30000000-0000-7000-8000-000000000003', '20000000-0000-7000-8000-000000000004', '30000000-0000-7000-8000-000000000003', '50000000-0000-7000-8000-000000000004', 'procedure_templates', 'outside leaf', '30000000-0000-7000-8000-000000000003', 'c8000000-0000-7000-8000-000000000026');
+INSERT INTO procedure_template_parameters (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id, name, value_kind_id)
+VALUES ('30000000-0000-7000-8000-000000000003', '7a000000-0000-7000-8000-000000000026', '30000000-0000-7000-8000-000000000003', '20000000-0000-7000-8000-000000000004', '30000000-0000-7000-8000-000000000003', 'c8000000-0000-7000-8000-000000000026', 'note', 'text');
+UPDATE procedure_templates SET state_id = 'published' WHERE namespace_id = '30000000-0000-7000-8000-000000000003' AND id = 'c8000000-0000-7000-8000-000000000026';
+SELECT pg_temp.add_member('20000000-0000-7000-8000-000000000004', '10000000-0000-7000-8000-000000000001');
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000003');
+INSERT INTO user_grants (organization_namespace_id, organization_id, resource_namespace_id, resource_id, resource_kind, user_id, role)
+VALUES ('30000000-0000-7000-8000-000000000003', '20000000-0000-7000-8000-000000000004', '30000000-0000-7000-8000-000000000003', 'c8000000-0000-7000-8000-000000000026', 'ownable', '10000000-0000-7000-8000-000000000001', 'reader');
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
+SELECT pg_temp.new_template('c8000000-0000-7000-8000-000000000027', 'blocking middle');
+SELECT pg_temp.new_step('e8000000-0000-7000-8000-000000000027', 'c8000000-0000-7000-8000-000000000027', 'c8000000-0000-7000-8000-000000000026', 'outside', 0);
+UPDATE procedure_templates SET state_id = 'published' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'c8000000-0000-7000-8000-000000000027';
+INSERT INTO user_grants (organization_namespace_id, organization_id, resource_namespace_id, resource_id, resource_kind, user_id, role)
+VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'c8000000-0000-7000-8000-000000000027', 'ownable', '10000000-0000-7000-8000-000000000002', 'reader');
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
+INSERT INTO resources (namespace_id, id, organization_namespace_id, organization_id, parent_namespace_id, parent_id, created_by_id, kind, parent_kind)
+VALUES ((SELECT authz.caller_namespace()), 'c8000000-0000-7000-8000-000000000028', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000002', '50000000-0000-7000-8000-000000000003', authz.caller_id(), 'ownable', 'project');
+INSERT INTO procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name, first_version_namespace_id, first_version_id)
+VALUES ((SELECT authz.caller_namespace()), 'c8000000-0000-7000-8000-000000000028', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000002', '50000000-0000-7000-8000-000000000003', 'procedure_templates', 'outer', (SELECT authz.caller_namespace()), 'c8000000-0000-7000-8000-000000000028');
+INSERT INTO procedure_template_steps (namespace_id, id, organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id, name, position)
+VALUES ((SELECT authz.caller_namespace()), 'e8000000-0000-7000-8000-000000000028', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000003', (SELECT authz.caller_namespace()), 'c8000000-0000-7000-8000-000000000028', 'middle', 0);
+INSERT INTO procedure_template_step_alternatives (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, child_template_organization_namespace_id, child_template_organization_id, organization_namespace_id, organization_id, position)
+VALUES ((SELECT authz.caller_namespace()), 'e8000000-0000-7000-8000-000000000028', (SELECT authz.caller_namespace()), 'c8000000-0000-7000-8000-000000000028', '30000000-0000-7000-8000-000000000001', 'c8000000-0000-7000-8000-000000000027', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000003', 0);
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+RESET ROLE;
+INSERT INTO user_blocks (organization_namespace_id, organization_id, user_id)
+VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002');
+SET ROLE authenticated;
+SELECT is_empty($$SELECT 1 FROM procedure_templates WHERE id = 'c8000000-0000-7000-8000-000000000027'$$,
+  'a blocked reader reads no template of the blocking organization its own template runs');
+SELECT is_empty($$SELECT 1 FROM procedure_template_steps WHERE id = 'e8000000-0000-7000-8000-000000000027'$$,
+  'a blocked reader reads no step of the blocking organization''s template');
+SELECT is_empty($$SELECT 1 FROM procedure_templates WHERE id = 'c8000000-0000-7000-8000-000000000026'$$,
+  'a blocked reader reads no template of a third organization through a blocking organization''s template');
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
 SELECT * FROM finish();
 ROLLBACK;
