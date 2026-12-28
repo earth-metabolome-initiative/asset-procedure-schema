@@ -9,12 +9,11 @@ use aps_app_installations::{
 };
 use aps_assets::AssetKey;
 use aps_organizations::OrganizationKey;
-use aps_physical_asset_models::{
-    ProcedureTemplateSlot, ProcedureTemplateSlotKey, procedure_template_slots,
+use aps_procedure_templates::{
+    ProcedureTemplateSlot, ProcedureTemplateSlotKey, procedure_template_slots, procedure_templates,
 };
 use aps_resources::{AssetModelKey, ResourceKey, resources};
 use aps_traits::validation::{IntoValidationError, flatten, validated};
-use aps_value_declarations::procedure_templates;
 use diesel::{
     Connection, ExpressionMethods, QueryDsl, RunQueryDsl,
     dsl::{Eq, Find, Update},
@@ -122,6 +121,9 @@ impl<C, B> ProcedureBuilder<C> for B where
 /// The slot `row` binds.
 fn row_slot(row: &ProcedureAsset) -> ProcedureTemplateSlotKey {
     ProcedureTemplateSlotKey {
+        procedure_template_namespace_id: row
+            .get_column::<procedure_assets::procedure_template_namespace_id>(),
+        procedure_template_id: row.get_column::<procedure_assets::procedure_template_id>(),
         namespace_id: row.get_column::<procedure_assets::slot_namespace_id>(),
         id: row.get_column::<procedure_assets::slot_id>(),
     }

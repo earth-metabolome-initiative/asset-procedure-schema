@@ -164,8 +164,8 @@ fn insert_declaration(
             value_declarations::id.eq(declaration),
             value_declarations::organization_namespace_id.eq(organization.namespace_id),
             value_declarations::organization_id.eq(organization.id),
-            value_declarations::resource_namespace_id.eq(tenant.namespace()),
-            value_declarations::resource_id.eq(resource),
+            value_declarations::owner_namespace_id.eq(tenant.namespace()),
+            value_declarations::owner_id.eq(resource),
             value_declarations::table_name_id.eq(table),
             value_declarations::value_kind_id.eq(kind),
             value_declarations::storage_id.eq(storage),
@@ -242,7 +242,7 @@ fn store_property(
     let value = Uuid::new_v4();
     let organization = tenant.organization();
     let (kind, storage, maximum_length) = value_declarations::table
-        .find((tenant.namespace(), declaration))
+        .find((tenant.namespace(), model, tenant.namespace(), declaration))
         .select((
             value_declarations::value_kind_id,
             value_declarations::storage_id,
@@ -265,8 +265,8 @@ fn store_property(
             values::table_name_id.eq(TableKind::ModelPropertyValues),
             values::declaration_namespace_id.eq(tenant.namespace()),
             values::declaration_id.eq(declaration),
-            values::declaration_resource_namespace_id.eq(tenant.namespace()),
-            values::declaration_resource_id.eq(model),
+            values::declaration_owner_namespace_id.eq(tenant.namespace()),
+            values::declaration_owner_id.eq(model),
             values::value_kind_id.eq(kind),
             values::storage_id.eq(storage),
             values::maximum_length.eq(maximum_length),
@@ -344,7 +344,7 @@ fn t2_later_kind_uses_text_storage() {
         .expect("later text kind");
     assert_eq!(
         values::table
-            .find((tenant.namespace(), value))
+            .find((tenant.namespace(), model, tenant.namespace(), value))
             .select(values::text_value)
             .first::<Option<String>>(replica.connection())
             .expect("text")
@@ -366,7 +366,7 @@ fn t4_external_identifier_round_trips() {
         .expect("external identifier");
     assert_eq!(
         values::table
-            .find((tenant.namespace(), value))
+            .find((tenant.namespace(), model, tenant.namespace(), value))
             .select(values::uuid_value)
             .first::<Option<Uuid>>(replica.connection())
             .expect("identifier"),
@@ -395,6 +395,8 @@ fn insert_template(
             procedure_templates::name.eq(name),
             procedure_templates::first_version_namespace_id.eq(tenant.namespace()),
             procedure_templates::first_version_id.eq(template),
+            procedure_templates::live_namespace_id.eq(tenant.namespace()),
+            procedure_templates::live_id.eq(template),
         ))
         .execute(connection)?;
     insert_into(procedure_template_parameters::table)
@@ -543,9 +545,14 @@ fn insert_rule_read(
     insert_variable(connection, tenant, parent, "stored", kind, storage)?;
     let readable =
         insert_variable(connection, tenant, parent, "readable", "boolean", ValueStorage::Boolean)?;
-    update(value_declarations::table.find((tenant.namespace(), readable)))
-        .set(value_declarations::default_boolean.eq(true))
-        .execute(connection)?;
+    update(value_declarations::table.find((
+        tenant.namespace(),
+        parent,
+        tenant.namespace(),
+        readable,
+    )))
+    .set(value_declarations::default_boolean.eq(true))
+    .execute(connection)?;
     let organization = tenant.organization();
     let step = Uuid::new_v4();
     let rule = Uuid::new_v4();
@@ -566,20 +573,27 @@ fn insert_rule_read(
             procedure_template_rule_reads::id.eq(Uuid::new_v4()),
             procedure_template_rule_reads::organization_namespace_id.eq(organization.namespace_id),
             procedure_template_rule_reads::organization_id.eq(organization.id),
+            procedure_template_rule_reads::procedure_template_namespace_id.eq(tenant.namespace()),
+            procedure_template_rule_reads::procedure_template_id.eq(parent),
             procedure_template_rule_reads::rule_namespace_id.eq(tenant.namespace()),
             procedure_template_rule_reads::rule_id.eq(rule),
             procedure_template_rule_reads::name.eq("stored"),
         ))
         .execute(connection)?;
     insert_step(connection, tenant, parent, step, 0, Some(batch))?;
-    update(procedure_template_steps::table.find((tenant.namespace(), step)))
-        .set((
-            procedure_template_steps::failure_rule_namespace_id.eq(tenant.namespace()),
-            procedure_template_steps::failure_rule_id.eq(rule),
-        ))
-        .execute(connection)?;
+    update(procedure_template_steps::table.find((
+        tenant.namespace(),
+        parent,
+        tenant.namespace(),
+        step,
+    )))
+    .set((
+        procedure_template_steps::failure_rule_namespace_id.eq(tenant.namespace()),
+        procedure_template_steps::failure_rule_id.eq(rule),
+    ))
+    .execute(connection)?;
     insert_alternative(connection, tenant, step, parent, child, 0)?;
-    insert_call_binding(connection, tenant, step, parent, child, input, batch)?;
+    insert_call_binding(connection, tenant, step, parent, child, (child, input), (parent, batch))?;
     Ok(RuleRead { parent, child, child_variable, step, rule })
 }
 
@@ -603,9 +617,14 @@ fn assert_publication_refused(replica: &mut Replica, tenant: &Tenant, rule: &Rul
             )
             .set(procedure_template_rule_reads::name.eq("readable"))
             .execute(connection)?;
-            update(procedure_template_rules::table.find((tenant.namespace(), rule.rule)))
-                .set(procedure_template_rules::expression.eq("readable"))
-                .execute(connection)?;
+            update(procedure_template_rules::table.find((
+                tenant.namespace(),
+                rule.parent,
+                tenant.namespace(),
+                rule.rule,
+            )))
+            .set(procedure_template_rules::expression.eq("readable"))
+            .execute(connection)?;
             Ok(())
         })
         .expect("boolean read");
@@ -641,7 +660,7 @@ fn t5_point_is_stored_but_not_read_by_rules() {
         .expect("point and rule");
     assert_eq!(
         values::table
-            .find((tenant.namespace(), value))
+            .find((tenant.namespace(), model, tenant.namespace(), value))
             .select(values::point_value)
             .first::<Option<GeographyValue>>(replica.connection())
             .expect("point"),
@@ -670,7 +689,7 @@ fn t6_uuid_is_stored_but_not_read_by_rules() {
         .expect("identifier and rule");
     assert_eq!(
         values::table
-            .find((tenant.namespace(), value))
+            .find((tenant.namespace(), model, tenant.namespace(), value))
             .select(values::uuid_value)
             .first::<Option<Uuid>>(replica.connection())
             .expect("identifier"),
@@ -722,8 +741,8 @@ fn t401_json_properties_and_fixed_arguments_are_not_rule_inputs() {
                     values::table_name_id.eq(TableKind::ProcedureTemplateArgumentValues),
                     values::declaration_namespace_id.eq(tenant.namespace()),
                     values::declaration_id.eq(rule.child_variable),
-                    values::declaration_resource_namespace_id.eq(tenant.namespace()),
-                    values::declaration_resource_id.eq(rule.child),
+                    values::declaration_owner_namespace_id.eq(tenant.namespace()),
+                    values::declaration_owner_id.eq(rule.child),
                     values::value_kind_id.eq("json"),
                     values::storage_id.eq(ValueStorage::Text),
                     values::maximum_length.eq(4096),
@@ -753,10 +772,10 @@ fn t401_json_properties_and_fixed_arguments_are_not_rule_inputs() {
             Ok((property, argument, rule))
         })
         .expect("JSON values");
-    for identifier in [property, argument] {
+    for (owner, identifier) in [(model, property), (rule.parent, argument)] {
         assert_eq!(
             values::table
-                .find((tenant.namespace(), identifier))
+                .find((tenant.namespace(), owner, tenant.namespace(), identifier))
                 .select(values::text_value)
                 .first::<Option<String>>(replica.connection())
                 .expect("JSON")
@@ -789,6 +808,8 @@ fn t403_catalog_functions_state_their_use() {
                 insert_into(catalog_functions::table)
                     .values((
                         catalog_functions::id.eq(usage),
+                        catalog_functions::owner_namespace_id.eq(Uuid::new_v4()),
+                        catalog_functions::owner_id.eq(Uuid::new_v4()),
                         catalog_functions::result_kind_id.eq("boolean"),
                         catalog_functions::use_id.eq(usage),
                         catalog_functions::label.eq("Example"),
@@ -812,13 +833,16 @@ fn t403_catalog_functions_state_their_use() {
     }
 }
 
-fn insert_parameter(connection: &mut SqliteConnection) -> QueryResult<(Uuid, Uuid)> {
+fn insert_parameter(connection: &mut SqliteConnection) -> QueryResult<(Uuid, Uuid, Uuid, Uuid)> {
     let namespace =
         "bc3cf2e2-768c-4af9-bf86-65f23378a212".parse::<Uuid>().expect("catalog namespace");
     let identifier = Uuid::new_v4();
+    let owner = Uuid::new_v4();
     insert_into(catalog_functions::table)
         .values((
             catalog_functions::id.eq("bounded_count"),
+            catalog_functions::owner_namespace_id.eq(namespace),
+            catalog_functions::owner_id.eq(owner),
             catalog_functions::result_kind_id.eq("boolean"),
             catalog_functions::use_id.eq("constraint"),
             catalog_functions::label.eq("Bounded count"),
@@ -827,6 +851,8 @@ fn insert_parameter(connection: &mut SqliteConnection) -> QueryResult<(Uuid, Uui
         .execute(connection)?;
     insert_into(value_declarations::table)
         .values((
+            value_declarations::owner_namespace_id.eq(namespace),
+            value_declarations::owner_id.eq(owner),
             value_declarations::namespace_id.eq(namespace),
             value_declarations::id.eq(identifier),
             value_declarations::table_name_id.eq(TableKind::CatalogFunctionParameters),
@@ -838,6 +864,8 @@ fn insert_parameter(connection: &mut SqliteConnection) -> QueryResult<(Uuid, Uui
         .execute(connection)?;
     insert_into(catalog_function_parameters::table)
         .values((
+            catalog_function_parameters::owner_namespace_id.eq(namespace),
+            catalog_function_parameters::owner_id.eq(owner),
             catalog_function_parameters::namespace_id.eq(namespace),
             catalog_function_parameters::id.eq(identifier),
             catalog_function_parameters::catalog_function_id.eq("bounded_count"),
@@ -848,7 +876,7 @@ fn insert_parameter(connection: &mut SqliteConnection) -> QueryResult<(Uuid, Uui
             catalog_function_parameters::unit_rule_id.eq("any"),
         ))
         .execute(connection)?;
-    Ok((namespace, identifier))
+    Ok((namespace, owner, namespace, identifier))
 }
 
 #[test]
@@ -923,8 +951,8 @@ fn insert_call_binding(
     step: Uuid,
     parent: Uuid,
     child: Uuid,
-    input: Uuid,
-    batch: Uuid,
+    (input_owner, input): (Uuid, Uuid),
+    (batch_owner, batch): (Uuid, Uuid),
 ) -> QueryResult<usize> {
     let organization = tenant.organization();
     let (
@@ -934,11 +962,19 @@ fn insert_call_binding(
         child_value_kind_id,
         child_direction_id,
     ) = value_declarations::table
-        .find((tenant.namespace(), input))
+        .find((tenant.namespace(), input_owner, tenant.namespace(), input))
         .inner_join(
             procedure_template_variables::table.on(procedure_template_variables::namespace_id
                 .eq(value_declarations::namespace_id)
-                .and(procedure_template_variables::id.eq(value_declarations::id))),
+                .and(procedure_template_variables::id.eq(value_declarations::id))
+                .and(
+                    procedure_template_variables::procedure_template_namespace_id
+                        .eq(value_declarations::owner_namespace_id),
+                )
+                .and(
+                    procedure_template_variables::procedure_template_id
+                        .eq(value_declarations::owner_id),
+                )),
         )
         .select((
             value_declarations::asset_model_namespace_id,
@@ -955,7 +991,7 @@ fn insert_call_binding(
         batch_asset_model_organization_namespace_id,
         batch_asset_model_organization_id,
     ) = value_declarations::table
-        .find((tenant.namespace(), batch))
+        .find((tenant.namespace(), batch_owner, tenant.namespace(), batch))
         .select((
             value_declarations::value_kind_id,
             value_declarations::asset_model_namespace_id,
@@ -1030,7 +1066,15 @@ fn insert_load_template(
     for (position, step) in (0_i32..).zip(steps) {
         insert_step(connection, tenant, parent, step, position, Some(batch))?;
         insert_alternative(connection, tenant, step, parent, child, 0)?;
-        insert_call_binding(connection, tenant, step, parent, child, input, batch)?;
+        insert_call_binding(
+            connection,
+            tenant,
+            step,
+            parent,
+            child,
+            (child, input),
+            (parent, batch),
+        )?;
     }
     Ok(LoadTemplate { parent, child, input, batch, steps })
 }
@@ -1100,8 +1144,8 @@ fn t150_collection_callees_bind_exactly_one_input() {
                         fixture.steps[0],
                         fixture.parent,
                         fixture.child,
-                        input,
-                        fixture.batch,
+                        (fixture.child, input),
+                        (fixture.parent, fixture.batch),
                     )?;
                 }
                 Ok(())
@@ -1126,8 +1170,8 @@ fn t150_collection_callees_bind_exactly_one_input() {
                     fixture.steps[0],
                     fixture.parent,
                     fixture.child,
-                    fixture.input,
-                    fixture.batch,
+                    (fixture.child, fixture.input),
+                    (fixture.parent, fixture.batch),
                 )
             })
             .expect("one input");
@@ -1145,9 +1189,14 @@ fn t152_load_input_roles_are_compatible() {
         .expect("load");
     replica
         .deliver(|connection| {
-            update(value_declarations::table.find((tenant.namespace(), fixture.input)))
-                .set(value_declarations::role_id.eq("instrument"))
-                .execute(connection)?;
+            update(value_declarations::table.find((
+                tenant.namespace(),
+                fixture.child,
+                tenant.namespace(),
+                fixture.input,
+            )))
+            .set(value_declarations::role_id.eq("instrument"))
+            .execute(connection)?;
             update(
                 procedure_template_call_bindings::table
                     .filter(procedure_template_call_bindings::child_variable_id.eq(fixture.input)),
@@ -1164,9 +1213,14 @@ fn t152_load_input_roles_are_compatible() {
     );
     replica
         .deliver(|connection| {
-            update(value_declarations::table.find((tenant.namespace(), fixture.input)))
-                .set(value_declarations::role_id.eq("input"))
-                .execute(connection)?;
+            update(value_declarations::table.find((
+                tenant.namespace(),
+                fixture.child,
+                tenant.namespace(),
+                fixture.input,
+            )))
+            .set(value_declarations::role_id.eq("input"))
+            .execute(connection)?;
             update(
                 procedure_template_call_bindings::table
                     .filter(procedure_template_call_bindings::child_variable_id.eq(fixture.input)),
@@ -1194,13 +1248,23 @@ fn insert_number_variable(
 ) -> QueryResult<Uuid> {
     let variable =
         insert_variable(connection, tenant, template, name, "number", ValueStorage::Float)?;
-    set_unit(connection, tenant, variable, unit)?;
-    update(value_declarations::table.find((tenant.namespace(), variable)))
-        .set(value_declarations::nullable.eq(true))
-        .execute(connection)?;
-    update(procedure_template_variables::table.find((tenant.namespace(), variable)))
-        .set(procedure_template_variables::direction_id.eq(direction))
-        .execute(connection)?;
+    set_unit(connection, tenant, template, variable, unit)?;
+    update(value_declarations::table.find((
+        tenant.namespace(),
+        template,
+        tenant.namespace(),
+        variable,
+    )))
+    .set(value_declarations::nullable.eq(true))
+    .execute(connection)?;
+    update(procedure_template_variables::table.find((
+        tenant.namespace(),
+        template,
+        tenant.namespace(),
+        variable,
+    )))
+    .set(procedure_template_variables::direction_id.eq(direction))
+    .execute(connection)?;
     Ok(variable)
 }
 
@@ -1208,16 +1272,22 @@ fn insert_number_variable(
 fn set_unit(
     connection: &mut SqliteConnection,
     tenant: &Tenant,
+    template: Uuid,
     variable: Uuid,
     (quantity, code, unit): (&str, &str, &str),
 ) -> QueryResult<usize> {
-    update(value_declarations::table.find((tenant.namespace(), variable)))
-        .set((
-            value_declarations::quantity_kind_id.eq(quantity),
-            value_declarations::ucum_code.eq(code),
-            value_declarations::unit.eq(unit),
-        ))
-        .execute(connection)
+    update(value_declarations::table.find((
+        tenant.namespace(),
+        template,
+        tenant.namespace(),
+        variable,
+    )))
+    .set((
+        value_declarations::quantity_kind_id.eq(quantity),
+        value_declarations::ucum_code.eq(code),
+        value_declarations::unit.eq(unit),
+    ))
+    .execute(connection)
 }
 
 /// Inserts a rule of `template` reading each of `names`.
@@ -1241,7 +1311,7 @@ fn insert_rule(
         ))
         .execute(connection)?;
     for name in names {
-        insert_read(connection, tenant, rule, name)?;
+        insert_read(connection, tenant, template, rule, name)?;
     }
     Ok(rule)
 }
@@ -1249,6 +1319,7 @@ fn insert_rule(
 fn insert_read(
     connection: &mut SqliteConnection,
     tenant: &Tenant,
+    template: Uuid,
     rule: Uuid,
     name: &str,
 ) -> QueryResult<usize> {
@@ -1259,6 +1330,8 @@ fn insert_read(
             procedure_template_rule_reads::id.eq(Uuid::new_v4()),
             procedure_template_rule_reads::organization_namespace_id.eq(organization.namespace_id),
             procedure_template_rule_reads::organization_id.eq(organization.id),
+            procedure_template_rule_reads::procedure_template_namespace_id.eq(tenant.namespace()),
+            procedure_template_rule_reads::procedure_template_id.eq(template),
             procedure_template_rule_reads::rule_namespace_id.eq(tenant.namespace()),
             procedure_template_rule_reads::rule_id.eq(rule),
             procedure_template_rule_reads::name.eq(name),
@@ -1269,6 +1342,7 @@ fn insert_read(
 fn insert_number_pair(
     connection: &mut SqliteConnection,
     tenant: &Tenant,
+    template: Uuid,
     rule: Uuid,
     left: &str,
     right: &str,
@@ -1281,6 +1355,9 @@ fn insert_number_pair(
             procedure_template_rule_number_pairs::organization_namespace_id
                 .eq(organization.namespace_id),
             procedure_template_rule_number_pairs::organization_id.eq(organization.id),
+            procedure_template_rule_number_pairs::procedure_template_namespace_id
+                .eq(tenant.namespace()),
+            procedure_template_rule_number_pairs::procedure_template_id.eq(template),
             procedure_template_rule_number_pairs::rule_namespace_id.eq(tenant.namespace()),
             procedure_template_rule_number_pairs::rule_id.eq(rule),
             procedure_template_rule_number_pairs::left_name.eq(left),
@@ -1293,16 +1370,21 @@ fn insert_number_pair(
 fn set_failure_rule(
     connection: &mut SqliteConnection,
     tenant: &Tenant,
+    parent: Uuid,
     step: Uuid,
     rule: Option<Uuid>,
 ) -> QueryResult<usize> {
-    update(procedure_template_steps::table.find((tenant.namespace(), step)))
-        .set((
-            procedure_template_steps::failure_rule_namespace_id
-                .eq(rule.map(|_| tenant.namespace())),
-            procedure_template_steps::failure_rule_id.eq(rule),
-        ))
-        .execute(connection)
+    update(procedure_template_steps::table.find((
+        tenant.namespace(),
+        parent,
+        tenant.namespace(),
+        step,
+    )))
+    .set((
+        procedure_template_steps::failure_rule_namespace_id.eq(rule.map(|_| tenant.namespace())),
+        procedure_template_steps::failure_rule_id.eq(rule),
+    ))
+    .execute(connection)
 }
 
 /// Guards the alternative at `position` of `step` with `rule`.
@@ -1374,14 +1456,27 @@ fn insert_body(
     publish_template(connection, tenant, child)?;
     let batch = insert_asset_variable(connection, tenant, parent, model, "batch", true)?;
     let tissue = insert_number_variable(connection, tenant, parent, "tissue", "local", MILLIGRAMS)?;
-    update(value_declarations::table.find((tenant.namespace(), tissue)))
-        .set(value_declarations::nullable.eq(false))
-        .execute(connection)?;
+    update(value_declarations::table.find((
+        tenant.namespace(),
+        parent,
+        tenant.namespace(),
+        tissue,
+    )))
+    .set(value_declarations::nullable.eq(false))
+    .execute(connection)?;
     let steps = [Uuid::new_v4(), Uuid::new_v4()];
     for (position, step) in (0_i32..).zip(steps) {
         insert_step(connection, tenant, parent, step, position, Some(batch))?;
         insert_alternative(connection, tenant, step, parent, child, 0)?;
-        insert_call_binding(connection, tenant, step, parent, child, input, batch)?;
+        insert_call_binding(
+            connection,
+            tenant,
+            step,
+            parent,
+            child,
+            (child, input),
+            (parent, batch),
+        )?;
     }
     Ok(Body { parent, child, input, mass, batch, tissue, steps })
 }
@@ -1408,7 +1503,7 @@ fn t35_t36_t62_rules_read_names_written_before_them() {
         .deliver(|connection| {
             let body = insert_body(connection, &tenant, model)?;
             let rule = insert_rule(connection, &tenant, body.parent, &["tissue"])?;
-            set_failure_rule(connection, &tenant, body.steps[1], Some(rule))?;
+            set_failure_rule(connection, &tenant, body.parent, body.steps[1], Some(rule))?;
             Ok((body, rule))
         })
         .expect("rule reading tissue");
@@ -1449,8 +1544,8 @@ fn t35_t36_t62_rules_read_names_written_before_them() {
                 body.steps[0],
                 body.parent,
                 body.child,
-                body.mass,
-                body.tissue,
+                (body.child, body.mass),
+                (body.parent, body.tissue),
             )
         })
         .expect("tissue bound onward");
@@ -1464,17 +1559,27 @@ fn t35_t36_t62_rules_read_names_written_before_them() {
                 "local",
                 MILLIGRAMS,
             )?;
-            update(value_declarations::table.find((tenant.namespace(), previous)))
-                .set(value_declarations::nullable.eq(false))
-                .execute(connection)?;
-            update(procedure_template_variables::table.find((tenant.namespace(), previous)))
-                .set((
-                    procedure_template_variables::previous_of_variable_namespace_id
-                        .eq(tenant.namespace()),
-                    procedure_template_variables::previous_of_variable_id.eq(body.tissue),
-                ))
-                .execute(connection)?;
-            insert_read(connection, &tenant, rule, "previous tissue")?;
+            update(value_declarations::table.find((
+                tenant.namespace(),
+                body.parent,
+                tenant.namespace(),
+                previous,
+            )))
+            .set(value_declarations::nullable.eq(false))
+            .execute(connection)?;
+            update(procedure_template_variables::table.find((
+                tenant.namespace(),
+                body.parent,
+                tenant.namespace(),
+                previous,
+            )))
+            .set((
+                procedure_template_variables::previous_of_variable_namespace_id
+                    .eq(tenant.namespace()),
+                procedure_template_variables::previous_of_variable_id.eq(body.tissue),
+            ))
+            .execute(connection)?;
+            insert_read(connection, &tenant, body.parent, rule, "previous tissue")?;
             Ok(previous)
         })
         .expect("previous tissue");
@@ -1486,9 +1591,14 @@ fn t35_t36_t62_rules_read_names_written_before_them() {
     );
     replica
         .deliver(|connection| {
-            update(value_declarations::table.find((tenant.namespace(), previous)))
-                .set(value_declarations::nullable.eq(true))
-                .execute(connection)
+            update(value_declarations::table.find((
+                tenant.namespace(),
+                body.parent,
+                tenant.namespace(),
+                previous,
+            )))
+            .set(value_declarations::nullable.eq(true))
+            .execute(connection)
         })
         .expect("nullable previous tissue");
     replica
@@ -1579,12 +1689,27 @@ fn t40_t41_t42_t43_t424_bindings_join_two_frames_of_one_kind() {
         })
         .expect("protocol");
     for (child, child_variable, parent_variable, expected) in [
-        (other, other_mass, body.tissue, "callee is not a step alternative"),
-        (body.child, body.tissue, body.tissue, "child variable belongs to another template"),
-        (body.child, body.mass, body.mass, "parent variable belongs to another template"),
-        (body.child, body.mass, body.batch, "binding kinds differ"),
-        (body.child, body.mass, spin, "binding units differ"),
-        (body.child, body.mass, length, "binding units differ"),
+        (
+            other,
+            (other, other_mass),
+            (body.parent, body.tissue),
+            "callee is not a step alternative",
+        ),
+        (
+            body.child,
+            (body.parent, body.tissue),
+            (body.parent, body.tissue),
+            "child variable belongs to another template",
+        ),
+        (
+            body.child,
+            (body.child, body.mass),
+            (body.child, body.mass),
+            "parent variable belongs to another template",
+        ),
+        (body.child, (body.child, body.mass), (body.parent, body.batch), "binding kinds differ"),
+        (body.child, (body.child, body.mass), (body.parent, spin), "binding units differ"),
+        (body.child, (body.child, body.mass), (body.parent, length), "binding units differ"),
     ] {
         assert_message(
             replica
@@ -1611,8 +1736,8 @@ fn t40_t41_t42_t43_t424_bindings_join_two_frames_of_one_kind() {
                 body.steps[0],
                 body.parent,
                 body.child,
-                body.mass,
-                body.tissue,
+                (body.child, body.mass),
+                (body.parent, body.tissue),
             )
         })
         .expect("mass bound to tissue");
@@ -1648,17 +1773,22 @@ fn t44_t45_t47_t63_bindings_keep_roles_writers_and_collections() {
             )
             .set(procedure_template_call_bindings::child_role_id.eq("instrument"))
             .execute(connection)?;
-            update(value_declarations::table.find((tenant.namespace(), body.input)))
-                .set(value_declarations::role_id.eq("instrument"))
-                .execute(connection)?;
+            update(value_declarations::table.find((
+                tenant.namespace(),
+                body.child,
+                tenant.namespace(),
+                body.input,
+            )))
+            .set(value_declarations::role_id.eq("instrument"))
+            .execute(connection)?;
             Ok((body, pick, sample, others, step))
         })
         .expect("protocol");
     let bind = |replica: &mut Replica,
                 step: Uuid,
                 child: Uuid,
-                child_variable: Uuid,
-                parent_variable: Uuid| {
+                child_variable: (Uuid, Uuid),
+                parent_variable: (Uuid, Uuid)| {
         replica.write(|connection| {
             insert_call_binding(
                 connection,
@@ -1672,22 +1802,44 @@ fn t44_t45_t47_t63_bindings_keep_roles_writers_and_collections() {
         })
     };
     assert_message(
-        bind(&mut replica, body.steps[0], body.child, body.input, body.batch)
-            .expect_err("instrument bound to an input"),
+        bind(
+            &mut replica,
+            body.steps[0],
+            body.child,
+            (body.child, body.input),
+            (body.parent, body.batch),
+        )
+        .expect_err("instrument bound to an input"),
         "binding roles are incompatible",
     );
-    bind(&mut replica, body.steps[0], body.child, body.mass, body.tissue).expect("one writer");
+    bind(
+        &mut replica,
+        body.steps[0],
+        body.child,
+        (body.child, body.mass),
+        (body.parent, body.tissue),
+    )
+    .expect("one writer");
     assert_message(
-        bind(&mut replica, body.steps[1], body.child, body.mass, body.tissue)
-            .expect_err("second writer"),
+        bind(
+            &mut replica,
+            body.steps[1],
+            body.child,
+            (body.child, body.mass),
+            (body.parent, body.tissue),
+        )
+        .expect_err("second writer"),
         "parent variable has multiple writers",
     );
     assert_message(
-        bind(&mut replica, step, pick, sample, others).expect_err("collection not iterated"),
+        bind(&mut replica, step, pick, (pick, sample), (body.parent, others))
+            .expect_err("collection not iterated"),
         "collection is not iterated by this step",
     );
-    bind(&mut replica, step, pick, sample, body.batch).expect("element of the iterated collection");
-    let error = bind(&mut replica, step, pick, sample, body.batch).expect_err("sample bound twice");
+    bind(&mut replica, step, pick, (pick, sample), (body.parent, body.batch))
+        .expect("element of the iterated collection");
+    let error = bind(&mut replica, step, pick, (pick, sample), (body.parent, body.batch))
+        .expect_err("sample bound twice");
     assert!(
         matches!(error, Error::DatabaseError(DatabaseErrorKind::UniqueViolation, _)),
         "{error}"
@@ -1708,8 +1860,8 @@ fn t49_t61_only_the_last_alternative_is_unguarded() {
                 body.steps[0],
                 body.parent,
                 callee,
-                input,
-                body.batch,
+                (callee, input),
+                (body.parent, body.batch),
             )?;
             let rule = insert_rule(connection, &tenant, body.parent, &["iteration"])?;
             Ok((body, rule))
@@ -1747,13 +1899,18 @@ fn t422_repeated_steps_name_a_collection() {
     let body = replica
         .deliver(|connection| {
             let body = insert_body(connection, &tenant, model)?;
-            update(procedure_template_steps::table.find((tenant.namespace(), body.steps[1])))
-                .set((
-                    procedure_template_steps::for_each_variable_namespace_id.eq(None::<Uuid>),
-                    procedure_template_steps::for_each_variable_id.eq(None::<Uuid>),
-                    procedure_template_steps::repeated.eq(true),
-                ))
-                .execute(connection)?;
+            update(procedure_template_steps::table.find((
+                tenant.namespace(),
+                body.parent,
+                tenant.namespace(),
+                body.steps[1],
+            )))
+            .set((
+                procedure_template_steps::for_each_variable_namespace_id.eq(None::<Uuid>),
+                procedure_template_steps::for_each_variable_id.eq(None::<Uuid>),
+                procedure_template_steps::repeated.eq(true),
+            ))
+            .execute(connection)?;
             Ok(body)
         })
         .expect("repeated step without a collection");
@@ -1809,10 +1966,15 @@ fn t426_t635_t636_compared_numbers_share_one_unit() {
         let body = replica
             .deliver(|connection| {
                 let body = insert_body(connection, &tenant, model)?;
-                set_unit(connection, &tenant, body.tissue, tissue_unit)?;
-                update(value_declarations::table.find((tenant.namespace(), body.tissue)))
-                    .set(value_declarations::nullable.eq(true))
-                    .execute(connection)?;
+                set_unit(connection, &tenant, body.parent, body.tissue, tissue_unit)?;
+                update(value_declarations::table.find((
+                    tenant.namespace(),
+                    body.parent,
+                    tenant.namespace(),
+                    body.tissue,
+                )))
+                .set(value_declarations::nullable.eq(true))
+                .execute(connection)?;
                 insert_number_variable(
                     connection,
                     &tenant,
@@ -1822,8 +1984,8 @@ fn t426_t635_t636_compared_numbers_share_one_unit() {
                     buffer_unit,
                 )?;
                 let rule = insert_rule(connection, &tenant, body.parent, &["buffer", "tissue"])?;
-                insert_number_pair(connection, &tenant, rule, "buffer", "tissue")?;
-                set_failure_rule(connection, &tenant, body.steps[1], Some(rule))?;
+                insert_number_pair(connection, &tenant, body.parent, rule, "buffer", "tissue")?;
+                set_failure_rule(connection, &tenant, body.parent, body.steps[1], Some(rule))?;
                 Ok(body)
             })
             .expect("rule comparing two numbers");
@@ -1858,24 +2020,33 @@ fn t386_holder_chains_are_acyclic() {
                     let other = insert_asset_variable(
                         connection, &tenant, template, model, "other", false,
                     )?;
-                    update(value_declarations::table.find((tenant.namespace(), other)))
-                        .set((
-                            value_declarations::retrieved_from_declaration_namespace_id
-                                .eq(tenant.namespace()),
-                            value_declarations::retrieved_from_declaration_id.eq(holder),
-                        ))
-                        .execute(connection)?;
+                    update(value_declarations::table.find((
+                        tenant.namespace(),
+                        template,
+                        tenant.namespace(),
+                        other,
+                    )))
+                    .set((
+                        value_declarations::retrieved_from_declaration_namespace_id
+                            .eq(tenant.namespace()),
+                        value_declarations::retrieved_from_declaration_id.eq(holder),
+                    ))
+                    .execute(connection)?;
                     other
                 } else {
                     holder
                 };
-                update(value_declarations::table.find((tenant.namespace(), holder)))
-                    .set((
-                        value_declarations::placed_into_declaration_namespace_id
-                            .eq(tenant.namespace()),
-                        value_declarations::placed_into_declaration_id.eq(target),
-                    ))
-                    .execute(connection)?;
+                update(value_declarations::table.find((
+                    tenant.namespace(),
+                    template,
+                    tenant.namespace(),
+                    holder,
+                )))
+                .set((
+                    value_declarations::placed_into_declaration_namespace_id.eq(tenant.namespace()),
+                    value_declarations::placed_into_declaration_id.eq(target),
+                ))
+                .execute(connection)?;
                 Ok((template, holder))
             })
             .expect("holder chain");
@@ -1887,12 +2058,17 @@ fn t386_holder_chains_are_acyclic() {
         );
         replica
             .deliver(|connection| {
-                update(value_declarations::table.find((tenant.namespace(), holder)))
-                    .set((
-                        value_declarations::placed_into_declaration_namespace_id.eq(None::<Uuid>),
-                        value_declarations::placed_into_declaration_id.eq(None::<Uuid>),
-                    ))
-                    .execute(connection)
+                update(value_declarations::table.find((
+                    tenant.namespace(),
+                    template,
+                    tenant.namespace(),
+                    holder,
+                )))
+                .set((
+                    value_declarations::placed_into_declaration_namespace_id.eq(None::<Uuid>),
+                    value_declarations::placed_into_declaration_id.eq(None::<Uuid>),
+                ))
+                .execute(connection)
             })
             .expect("terminating chain");
         replica
@@ -1917,15 +2093,21 @@ fn insert_holders(
 fn place_into(
     connection: &mut SqliteConnection,
     tenant: &Tenant,
+    template: Uuid,
     samples: Uuid,
     holder: Uuid,
 ) -> QueryResult<usize> {
-    update(value_declarations::table.find((tenant.namespace(), samples)))
-        .set((
-            value_declarations::placed_into_declaration_namespace_id.eq(tenant.namespace()),
-            value_declarations::placed_into_declaration_id.eq(holder),
-        ))
-        .execute(connection)
+    update(value_declarations::table.find((
+        tenant.namespace(),
+        template,
+        tenant.namespace(),
+        samples,
+    )))
+    .set((
+        value_declarations::placed_into_declaration_namespace_id.eq(tenant.namespace()),
+        value_declarations::placed_into_declaration_id.eq(holder),
+    ))
+    .execute(connection)
 }
 
 #[test]
@@ -1934,7 +2116,7 @@ fn t385_holders_are_asset_variables_of_one_template() {
     let template = replica
         .deliver(|connection| {
             let [template, samples, rotor] = insert_holders(connection, &tenant, model)?;
-            place_into(connection, &tenant, samples, rotor)?;
+            place_into(connection, &tenant, template, samples, rotor)?;
             Ok(template)
         })
         .expect("own holder");
@@ -2165,9 +2347,14 @@ fn t71_statement_steps_iterate_the_covered_collection() {
                 "other collection",
                 true,
             )?;
-            update(procedure_template_steps::table.find((tenant.namespace(), fixture.steps[1])))
-                .set(procedure_template_steps::for_each_variable_id.eq(other))
-                .execute(connection)?;
+            update(procedure_template_steps::table.find((
+                tenant.namespace(),
+                fixture.parent,
+                tenant.namespace(),
+                fixture.steps[1],
+            )))
+            .set(procedure_template_steps::for_each_variable_id.eq(other))
+            .execute(connection)?;
             update(
                 procedure_template_call_bindings::table
                     .filter(procedure_template_call_bindings::step_id.eq(fixture.steps[1])),
@@ -2185,9 +2372,14 @@ fn t71_statement_steps_iterate_the_covered_collection() {
     );
     replica
         .deliver(|connection| {
-            update(procedure_template_steps::table.find((tenant.namespace(), fixture.steps[1])))
-                .set(procedure_template_steps::for_each_variable_id.eq(fixture.batch))
-                .execute(connection)?;
+            update(procedure_template_steps::table.find((
+                tenant.namespace(),
+                fixture.parent,
+                tenant.namespace(),
+                fixture.steps[1],
+            )))
+            .set(procedure_template_steps::for_each_variable_id.eq(fixture.batch))
+            .execute(connection)?;
             update(
                 procedure_template_call_bindings::table
                     .filter(procedure_template_call_bindings::step_id.eq(fixture.steps[1])),
@@ -2257,9 +2449,14 @@ fn t73_statements_do_not_cover_their_action_step() {
         .deliver(|connection| {
             let fixture = insert_load_template(connection, &tenant, model)?;
             let (pause, _) = insert_pause_resume(connection, &tenant, &fixture)?;
-            update(procedure_template_statements::table.find((tenant.namespace(), pause)))
-                .set(procedure_template_statements::step_id.eq(fixture.steps[1]))
-                .execute(connection)?;
+            update(procedure_template_statements::table.find((
+                tenant.namespace(),
+                fixture.parent,
+                tenant.namespace(),
+                pause,
+            )))
+            .set(procedure_template_statements::step_id.eq(fixture.steps[1]))
+            .execute(connection)?;
             Ok((fixture, pause))
         })
         .expect("self coverage");
@@ -2271,9 +2468,14 @@ fn t73_statements_do_not_cover_their_action_step() {
     );
     replica
         .deliver(|connection| {
-            update(procedure_template_statements::table.find((tenant.namespace(), pause)))
-                .set(procedure_template_statements::step_id.eq(fixture.steps[0]))
-                .execute(connection)
+            update(procedure_template_statements::table.find((
+                tenant.namespace(),
+                fixture.parent,
+                tenant.namespace(),
+                pause,
+            )))
+            .set(procedure_template_statements::step_id.eq(fixture.steps[0]))
+            .execute(connection)
         })
         .expect("distinct covered step");
     replica
@@ -2289,15 +2491,20 @@ fn t431_stored_samples_are_taken_out_by_a_step() {
             .deliver(|connection| {
                 let fixture = insert_load_template(connection, &tenant, model)?;
                 let (_, resume) = insert_pause_resume(connection, &tenant, &fixture)?;
-                update(procedure_template_statements::table.find((tenant.namespace(), resume)))
-                    .set((
-                        procedure_template_statements::action_id.eq(action),
-                        procedure_template_statements::instruction
-                            .eq((action == "instruction").then_some("Take out samples")),
-                        procedure_template_statements::statement_step_namespace_id.eq(None::<Uuid>),
-                        procedure_template_statements::statement_step_id.eq(None::<Uuid>),
-                    ))
-                    .execute(connection)?;
+                update(procedure_template_statements::table.find((
+                    tenant.namespace(),
+                    fixture.parent,
+                    tenant.namespace(),
+                    resume,
+                )))
+                .set((
+                    procedure_template_statements::action_id.eq(action),
+                    procedure_template_statements::instruction
+                        .eq((action == "instruction").then_some("Take out samples")),
+                    procedure_template_statements::statement_step_namespace_id.eq(None::<Uuid>),
+                    procedure_template_statements::statement_step_id.eq(None::<Uuid>),
+                ))
+                .execute(connection)?;
                 Ok((fixture, resume))
             })
             .expect("resume without a step");
@@ -2309,15 +2516,20 @@ fn t431_stored_samples_are_taken_out_by_a_step() {
         );
         replica
             .deliver(|connection| {
-                update(procedure_template_statements::table.find((tenant.namespace(), resume)))
-                    .set((
-                        procedure_template_statements::action_id.eq("step"),
-                        procedure_template_statements::instruction.eq(None::<String>),
-                        procedure_template_statements::statement_step_namespace_id
-                            .eq(tenant.namespace()),
-                        procedure_template_statements::statement_step_id.eq(fixture.steps[2]),
-                    ))
-                    .execute(connection)
+                update(procedure_template_statements::table.find((
+                    tenant.namespace(),
+                    fixture.parent,
+                    tenant.namespace(),
+                    resume,
+                )))
+                .set((
+                    procedure_template_statements::action_id.eq("step"),
+                    procedure_template_statements::instruction.eq(None::<String>),
+                    procedure_template_statements::statement_step_namespace_id
+                        .eq(tenant.namespace()),
+                    procedure_template_statements::statement_step_id.eq(fixture.steps[2]),
+                ))
+                .execute(connection)
             })
             .expect("resume step");
         replica
@@ -2397,7 +2609,7 @@ fn t378_t417_property_names_are_free_along_the_model_line() {
 #[test]
 fn t24_t28_t29_asset_typing_uses_a_model_in_its_template() {
     let (mut replica, tenant, model) = lookup_replica();
-    let (asset, typing) = replica
+    let (template, asset, typing) = replica
         .deliver(|connection| {
             let template = insert_template(connection, &tenant, "typed assets")?;
             let typing = insert_declaration(
@@ -2412,7 +2624,54 @@ fn t24_t28_t29_asset_typing_uses_a_model_in_its_template() {
             insert_variable_row(connection, &tenant, template, typing, "model")?;
             let asset =
                 insert_asset_variable(connection, &tenant, template, model, "sample", false)?;
-            update(value_declarations::table.find((tenant.namespace(), asset)))
+            update(value_declarations::table.find((
+                tenant.namespace(),
+                template,
+                tenant.namespace(),
+                asset,
+            )))
+            .set((
+                value_declarations::asset_model_namespace_id.eq(None::<Uuid>),
+                value_declarations::asset_model_id.eq(None::<Uuid>),
+                value_declarations::asset_model_organization_namespace_id.eq(None::<Uuid>),
+                value_declarations::asset_model_organization_id.eq(None::<Uuid>),
+                value_declarations::typing_declaration_namespace_id.eq(tenant.namespace()),
+                value_declarations::typing_declaration_id.eq(typing),
+            ))
+            .execute(connection)?;
+            Ok((template, asset, typing))
+        })
+        .expect("asset typed by its template model variable");
+    assert_message(
+        replica
+            .deliver(|connection| {
+                update(value_declarations::table.find((
+                    tenant.namespace(),
+                    template,
+                    tenant.namespace(),
+                    asset,
+                )))
+                .set((
+                    value_declarations::asset_model_namespace_id.eq(tenant.namespace()),
+                    value_declarations::asset_model_id.eq(model),
+                    value_declarations::asset_model_organization_namespace_id
+                        .eq(tenant.organization().namespace_id),
+                    value_declarations::asset_model_organization_id.eq(tenant.organization().id),
+                ))
+                .execute(connection)
+            })
+            .expect_err("both typing sources"),
+        "value_declarations_model_columns",
+    );
+    assert_message(
+        replica
+            .deliver(|connection| {
+                update(value_declarations::table.find((
+                    tenant.namespace(),
+                    template,
+                    tenant.namespace(),
+                    typing,
+                )))
                 .set((
                     value_declarations::asset_model_namespace_id.eq(None::<Uuid>),
                     value_declarations::asset_model_id.eq(None::<Uuid>),
@@ -2421,40 +2680,7 @@ fn t24_t28_t29_asset_typing_uses_a_model_in_its_template() {
                     value_declarations::typing_declaration_namespace_id.eq(tenant.namespace()),
                     value_declarations::typing_declaration_id.eq(typing),
                 ))
-                .execute(connection)?;
-            Ok((asset, typing))
-        })
-        .expect("asset typed by its template model variable");
-    assert_message(
-        replica
-            .deliver(|connection| {
-                update(value_declarations::table.find((tenant.namespace(), asset)))
-                    .set((
-                        value_declarations::asset_model_namespace_id.eq(tenant.namespace()),
-                        value_declarations::asset_model_id.eq(model),
-                        value_declarations::asset_model_organization_namespace_id
-                            .eq(tenant.organization().namespace_id),
-                        value_declarations::asset_model_organization_id
-                            .eq(tenant.organization().id),
-                    ))
-                    .execute(connection)
-            })
-            .expect_err("both typing sources"),
-        "value_declarations_model_columns",
-    );
-    assert_message(
-        replica
-            .deliver(|connection| {
-                update(value_declarations::table.find((tenant.namespace(), typing)))
-                    .set((
-                        value_declarations::asset_model_namespace_id.eq(None::<Uuid>),
-                        value_declarations::asset_model_id.eq(None::<Uuid>),
-                        value_declarations::asset_model_organization_namespace_id.eq(None::<Uuid>),
-                        value_declarations::asset_model_organization_id.eq(None::<Uuid>),
-                        value_declarations::typing_declaration_namespace_id.eq(tenant.namespace()),
-                        value_declarations::typing_declaration_id.eq(typing),
-                    ))
-                    .execute(connection)
+                .execute(connection)
             })
             .expect_err("model variable without a fixed model"),
         "value_declarations_model_columns",
@@ -2464,7 +2690,7 @@ fn t24_t28_t29_asset_typing_uses_a_model_in_its_template() {
 #[test]
 fn t31_t33_previous_variables_keep_kind_and_direction() {
     let (mut replica, tenant, _) = lookup_replica();
-    let (source, previous, scalar) = replica
+    let (template, source, previous, scalar) = replica
         .deliver(|connection| {
             let template = insert_template(connection, &tenant, "previous values")?;
             let source = insert_variable(
@@ -2493,27 +2719,43 @@ fn t31_t33_previous_variables_keep_kind_and_direction() {
             )?;
             update(
                 procedure_template_variables::table
+                    .filter(
+                        procedure_template_variables::procedure_template_namespace_id
+                            .eq(tenant.namespace()),
+                    )
+                    .filter(procedure_template_variables::procedure_template_id.eq(template))
+                    .filter(procedure_template_variables::namespace_id.eq(tenant.namespace()))
                     .filter(procedure_template_variables::id.eq_any([source, scalar])),
             )
             .set(procedure_template_variables::direction_id.eq("output"))
             .execute(connection)?;
-            update(procedure_template_variables::table.find((tenant.namespace(), previous)))
-                .set((
-                    procedure_template_variables::direction_id.eq("local"),
-                    procedure_template_variables::previous_of_variable_namespace_id
-                        .eq(tenant.namespace()),
-                    procedure_template_variables::previous_of_variable_id.eq(source),
-                ))
-                .execute(connection)?;
-            Ok((source, previous, scalar))
+            update(procedure_template_variables::table.find((
+                tenant.namespace(),
+                template,
+                tenant.namespace(),
+                previous,
+            )))
+            .set((
+                procedure_template_variables::direction_id.eq("local"),
+                procedure_template_variables::previous_of_variable_namespace_id
+                    .eq(tenant.namespace()),
+                procedure_template_variables::previous_of_variable_id.eq(source),
+            ))
+            .execute(connection)?;
+            Ok((template, source, previous, scalar))
         })
         .expect("local follows an output of its kind and template");
     assert_message(
         replica
             .deliver(|connection| {
-                update(procedure_template_variables::table.find((tenant.namespace(), previous)))
-                    .set(procedure_template_variables::previous_of_variable_id.eq(scalar))
-                    .execute(connection)
+                update(procedure_template_variables::table.find((
+                    tenant.namespace(),
+                    template,
+                    tenant.namespace(),
+                    previous,
+                )))
+                .set(procedure_template_variables::previous_of_variable_id.eq(scalar))
+                .execute(connection)
             })
             .expect_err("different kind"),
         "previous variable kind differs",
@@ -2521,9 +2763,14 @@ fn t31_t33_previous_variables_keep_kind_and_direction() {
     assert_message(
         replica
             .deliver(|connection| {
-                update(procedure_template_variables::table.find((tenant.namespace(), source)))
-                    .set(procedure_template_variables::direction_id.eq("input"))
-                    .execute(connection)
+                update(procedure_template_variables::table.find((
+                    tenant.namespace(),
+                    template,
+                    tenant.namespace(),
+                    source,
+                )))
+                .set(procedure_template_variables::direction_id.eq("input"))
+                .execute(connection)
             })
             .expect_err("input source"),
         "previous variable is an input or itself",
@@ -2531,9 +2778,14 @@ fn t31_t33_previous_variables_keep_kind_and_direction() {
     assert_message(
         replica
             .deliver(|connection| {
-                update(procedure_template_variables::table.find((tenant.namespace(), previous)))
-                    .set(procedure_template_variables::previous_of_variable_id.eq(previous))
-                    .execute(connection)
+                update(procedure_template_variables::table.find((
+                    tenant.namespace(),
+                    template,
+                    tenant.namespace(),
+                    previous,
+                )))
+                .set(procedure_template_variables::previous_of_variable_id.eq(previous))
+                .execute(connection)
             })
             .expect_err("self-reference"),
         "previous variable is an input or itself",
@@ -2584,9 +2836,14 @@ macro_rules! choice_unique {
                 .expect("distinct choices with one default");
             let error = replica
                 .deliver(|connection| {
-                    update(aps::declaration_choices::table.find((tenant.namespace(), second)))
-                        .set($change)
-                        .execute(connection)
+                    update(aps::declaration_choices::table.find((
+                        tenant.namespace(),
+                        model,
+                        tenant.namespace(),
+                        second,
+                    )))
+                    .set($change)
+                    .execute(connection)
                 })
                 .expect_err("duplicate choice attribute");
             assert!(
@@ -2669,9 +2926,14 @@ fn t406_t641_number_units_accept_strict_spellings() {
     for unit in ["uL", "Cel", "mg/kg/min", "{rpm}", "m2", "m", "m.s", "s.m"] {
         replica
             .deliver(|connection| {
-                update(value_declarations::table.find((tenant.namespace(), declaration)))
-                    .set(value_declarations::unit.eq(unit))
-                    .execute(connection)
+                update(value_declarations::table.find((
+                    tenant.namespace(),
+                    model,
+                    tenant.namespace(),
+                    declaration,
+                )))
+                .set(value_declarations::unit.eq(unit))
+                .execute(connection)
             })
             .expect("strict UCUM unit");
     }
@@ -2684,22 +2946,32 @@ fn t407_number_units_match_named_kinds() {
         .deliver(|connection| {
             let declaration =
                 insert_property(connection, &tenant, model, "number", ValueStorage::Float)?;
-            update(value_declarations::table.find((tenant.namespace(), declaration)))
-                .set((
-                    value_declarations::unit.eq("mg"),
-                    value_declarations::quantity_kind_id.eq("mass"),
-                    value_declarations::ucum_code.eq("kg"),
-                ))
-                .execute(connection)?;
+            update(value_declarations::table.find((
+                tenant.namespace(),
+                model,
+                tenant.namespace(),
+                declaration,
+            )))
+            .set((
+                value_declarations::unit.eq("mg"),
+                value_declarations::quantity_kind_id.eq("mass"),
+                value_declarations::ucum_code.eq("kg"),
+            ))
+            .execute(connection)?;
             Ok(declaration)
         })
         .expect("mass in milligrams");
     assert_message(
         replica
             .deliver(|connection| {
-                update(value_declarations::table.find((tenant.namespace(), declaration)))
-                    .set(value_declarations::unit.eq("s"))
-                    .execute(connection)
+                update(value_declarations::table.find((
+                    tenant.namespace(),
+                    model,
+                    tenant.namespace(),
+                    declaration,
+                )))
+                .set(value_declarations::unit.eq("s"))
+                .execute(connection)
             })
             .expect_err("mass measured in seconds"),
         "value_declarations_unit_kind",
@@ -2730,15 +3002,16 @@ fn t609_parameter_declarations_have_no_owner_and_are_readable() {
             value_declarations::minimum_float,
             value_declarations::maximum_float,
             value_declarations::unit,
-            value_declarations::resource_id,
+            value_declarations::organization_namespace_id,
+            value_declarations::organization_id,
         ))
-        .first::<(String, Option<f64>, Option<f64>, Option<String>, Option<Uuid>)>(
+        .first::<(String, Option<f64>, Option<f64>, Option<String>, Option<Uuid>, Option<Uuid>)>(
             replica.connection(),
         )
         .expect("catalog parameter without grants");
     assert_eq!(
         declaration,
-        ("number".to_owned(), Some(1.0), Some(100.0), Some("mg".to_owned()), None)
+        ("number".to_owned(), Some(1.0), Some(100.0), Some("mg".to_owned()), None, None)
     );
     assert_message(
         replica
@@ -2748,8 +3021,6 @@ fn t609_parameter_declarations_have_no_owner_and_are_readable() {
                         value_declarations::organization_namespace_id
                             .eq(tenant.organization().namespace_id),
                         value_declarations::organization_id.eq(tenant.organization().id),
-                        value_declarations::resource_namespace_id.eq(tenant.namespace()),
-                        value_declarations::resource_id.eq(model),
                     ))
                     .execute(connection)
             })
@@ -2764,14 +3035,17 @@ fn t609_parameter_declarations_have_no_owner_and_are_readable() {
     assert_message(
         replica
             .deliver(|connection| {
-                update(value_declarations::table.find((tenant.namespace(), property)))
-                    .set((
-                        value_declarations::organization_namespace_id.eq(None::<Uuid>),
-                        value_declarations::organization_id.eq(None::<Uuid>),
-                        value_declarations::resource_namespace_id.eq(None::<Uuid>),
-                        value_declarations::resource_id.eq(None::<Uuid>),
-                    ))
-                    .execute(connection)
+                update(value_declarations::table.find((
+                    tenant.namespace(),
+                    model,
+                    tenant.namespace(),
+                    property,
+                )))
+                .set((
+                    value_declarations::organization_namespace_id.eq(None::<Uuid>),
+                    value_declarations::organization_id.eq(None::<Uuid>),
+                ))
+                .execute(connection)
             })
             .expect_err("ownerless property"),
         "value_declarations_owner_presence",
@@ -2806,10 +3080,10 @@ fn t420_archiving_owners_archives_declarations() {
             })
             .expect("archive owning resource");
     }
-    for declaration in [variable, property] {
+    for (owner, declaration) in [(template, variable), (model, property)] {
         assert!(
             value_declarations::table
-                .find((tenant.namespace(), declaration))
+                .find((tenant.namespace(), owner, tenant.namespace(), declaration))
                 .select(value_declarations::archived)
                 .first::<bool>(replica.connection())
                 .expect("declaration archive")
@@ -2817,14 +3091,14 @@ fn t420_archiving_owners_archives_declarations() {
     }
     assert!(
         procedure_template_variables::table
-            .find((tenant.namespace(), variable))
+            .find((tenant.namespace(), template, tenant.namespace(), variable))
             .select(procedure_template_variables::archived)
             .first::<bool>(replica.connection())
             .expect("variable archive")
     );
     assert!(
         model_property_declarations::table
-            .find((tenant.namespace(), property))
+            .find((tenant.namespace(), model, tenant.namespace(), property))
             .select(model_property_declarations::archived)
             .first::<bool>(replica.connection())
             .expect("property archive")
@@ -2834,7 +3108,7 @@ fn t420_archiving_owners_archives_declarations() {
 #[test]
 fn t659_declarations_are_deleted_through_value_declarations() {
     let (mut replica, tenant, model) = lookup_replica();
-    let (draft_variable, published_variable, property) = replica
+    let (draft, draft_variable, published, published_variable, property) = replica
         .deliver(|connection| {
             let draft = insert_template(connection, &tenant, "draft declarations")?;
             let draft_variable = insert_variable(
@@ -2859,29 +3133,43 @@ fn t659_declarations_are_deleted_through_value_declarations() {
                 .execute(connection)?;
             let property =
                 insert_property(connection, &tenant, model, "boolean", ValueStorage::Boolean)?;
-            Ok((draft_variable, published_variable, property))
+            Ok((draft, draft_variable, published, published_variable, property))
         })
         .expect("declarations of two templates and of a model");
-    let delete_declaration = |replica: &mut Replica, declaration: Uuid| {
+    let delete_declaration = |replica: &mut Replica, owner: Uuid, declaration: Uuid| {
         replica.write(|connection| {
-            diesel::delete(value_declarations::table.find((tenant.namespace(), declaration)))
-                .execute(connection)
+            diesel::delete(value_declarations::table.find((
+                tenant.namespace(),
+                owner,
+                tenant.namespace(),
+                declaration,
+            )))
+            .execute(connection)
         })
     };
     assert_message(
-        delete_declaration(&mut replica, published_variable).expect_err("published template"),
+        delete_declaration(&mut replica, published, published_variable)
+            .expect_err("published template"),
         "is not a draft, so its definition cannot change",
     );
     for refused in [
         replica.write(|connection| {
-            diesel::delete(
-                procedure_template_variables::table.find((tenant.namespace(), draft_variable)),
-            )
+            diesel::delete(procedure_template_variables::table.find((
+                tenant.namespace(),
+                draft,
+                tenant.namespace(),
+                draft_variable,
+            )))
             .execute(connection)
         }),
         replica.write(|connection| {
-            diesel::delete(model_property_declarations::table.find((tenant.namespace(), property)))
-                .execute(connection)
+            diesel::delete(model_property_declarations::table.find((
+                tenant.namespace(),
+                model,
+                tenant.namespace(),
+                property,
+            )))
+            .execute(connection)
         }),
     ] {
         assert_message(
@@ -2889,12 +3177,12 @@ fn t659_declarations_are_deleted_through_value_declarations() {
             "not authorized",
         );
     }
-    delete_declaration(&mut replica, draft_variable).expect("draft template");
-    delete_declaration(&mut replica, property).expect("model");
-    for declaration in [draft_variable, property] {
+    delete_declaration(&mut replica, draft, draft_variable).expect("draft template");
+    delete_declaration(&mut replica, model, property).expect("model");
+    for (owner, declaration) in [(draft, draft_variable), (model, property)] {
         assert_eq!(
             value_declarations::table
-                .find((tenant.namespace(), declaration))
+                .find((tenant.namespace(), owner, tenant.namespace(), declaration))
                 .count()
                 .get_result::<i64>(replica.connection())
                 .expect("declarations"),
@@ -2903,7 +3191,7 @@ fn t659_declarations_are_deleted_through_value_declarations() {
     }
     assert_eq!(
         procedure_template_variables::table
-            .find((tenant.namespace(), draft_variable))
+            .find((tenant.namespace(), draft, tenant.namespace(), draft_variable))
             .count()
             .get_result::<i64>(replica.connection())
             .expect("variables"),
@@ -2911,7 +3199,7 @@ fn t659_declarations_are_deleted_through_value_declarations() {
     );
     assert_eq!(
         model_property_declarations::table
-            .find((tenant.namespace(), property))
+            .find((tenant.namespace(), model, tenant.namespace(), property))
             .count()
             .get_result::<i64>(replica.connection())
             .expect("properties"),
@@ -3242,7 +3530,7 @@ fn t419_declarations_are_read_with_templates_and_models() {
     );
     assert_eq!(
         value_declarations::table
-            .filter(value_declarations::resource_id.eq(child))
+            .filter(value_declarations::owner_id.eq(child))
             .count()
             .get_result::<i64>(replica.connection())
             .expect("run-only declaration visibility"),
@@ -3264,7 +3552,7 @@ fn t419_declarations_are_read_with_templates_and_models() {
         .expect("share parent template and descendant model");
     assert_eq!(
         value_declarations::table
-            .filter(value_declarations::resource_id.eq_any([parent, child]))
+            .filter(value_declarations::owner_id.eq_any([parent, child]))
             .count()
             .get_result::<i64>(replica.connection())
             .expect("called declarations"),
@@ -3280,7 +3568,7 @@ fn t419_declarations_are_read_with_templates_and_models() {
     );
     assert_eq!(
         value_declarations::table
-            .find((tenant.namespace(), property))
+            .find((tenant.namespace(), model, tenant.namespace(), property))
             .count()
             .get_result::<i64>(replica.connection())
             .expect("ancestor property declaration"),
@@ -3288,7 +3576,7 @@ fn t419_declarations_are_read_with_templates_and_models() {
     );
     assert_eq!(
         model_property_declarations::table
-            .find((tenant.namespace(), property))
+            .find((tenant.namespace(), model, tenant.namespace(), property))
             .count()
             .get_result::<i64>(replica.connection())
             .expect("ancestor property"),
@@ -3306,7 +3594,7 @@ macro_rules! declaration_check {
                     let declaration = insert_property(
                         connection, &tenant, model, $kind, ValueStorage::$storage,
                     )?;
-                    update(value_declarations::table.find((tenant.namespace(), declaration)))
+                    update(value_declarations::table.find((tenant.namespace(), model, tenant.namespace(), declaration)))
                         .set($accepted)
                         .execute(connection)?;
                     Ok(declaration)
@@ -3315,7 +3603,7 @@ macro_rules! declaration_check {
             $(
                 assert_message(
                     replica.deliver(|connection| {
-                        update(value_declarations::table.find((tenant.namespace(), declaration)))
+                        update(value_declarations::table.find((tenant.namespace(), model, tenant.namespace(), declaration)))
                             .set($rejected)
                             .execute(connection)
                     }).expect_err("refused declaration"),

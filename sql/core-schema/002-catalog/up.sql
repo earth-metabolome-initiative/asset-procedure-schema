@@ -403,7 +403,11 @@ CREATE TABLE catalog_functions (
     label TEXT NOT NULL CHECK (label <> '' AND length(label) <= 255),
     description TEXT NOT NULL CHECK (description <> '' AND length(description) <= 4096),
     result_unit_rule_id TEXT REFERENCES unit_rules (id),
-    result_unit_position INTEGER
+    result_unit_position INTEGER,
+    owner_namespace_id UUID NOT NULL,
+    owner_id UUID NOT NULL,
+    UNIQUE (owner_namespace_id, owner_id),
+    UNIQUE (id, owner_namespace_id, owner_id)
 );
 COMMENT ON TABLE catalog_functions IS 'Function that templates and models call, written with its rows by the migration that adds it.';
 COMMENT ON COLUMN catalog_functions.id IS 'Function name, which is the name of its SQL function.';
@@ -413,6 +417,8 @@ COMMENT ON COLUMN catalog_functions.label IS 'Name the app lists the function by
 COMMENT ON COLUMN catalog_functions.description IS 'What the function holds or computes, as the app shows it.';
 COMMENT ON COLUMN catalog_functions.result_unit_rule_id IS 'Unit rule of a number result.';
 COMMENT ON COLUMN catalog_functions.result_unit_position IS 'Position of the number parameter whose unit a result under the rule `parameter` takes.';
+COMMENT ON COLUMN catalog_functions.owner_namespace_id IS 'Namespace of `owner_id`.';
+COMMENT ON COLUMN catalog_functions.owner_id IS 'Identifier the function owns its parameter declarations under in `value_declarations`.';
 -- Supports the foreign key check from `value_kinds`.
 CREATE INDEX ON catalog_functions (result_kind_id);
 -- Supports listing the functions of one use and the foreign key check from `catalog_function_uses`.

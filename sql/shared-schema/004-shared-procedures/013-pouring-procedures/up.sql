@@ -417,7 +417,7 @@ BEGIN
     SELECT template.poured_into_slot_namespace_id, template.poured_into_slot_id INTO poured_into_slot_namespace, poured_into_slot
     FROM public.pouring_procedure_templates template
     WHERE (template.namespace_id, template.id) = (NEW.namespace_id, NEW.id);
-    PERFORM public.require_single_typed_slot(poured_into_slot_namespace, poured_into_slot);
+    PERFORM public.require_single_typed_slot(NEW.namespace_id, NEW.id, poured_into_slot_namespace, poured_into_slot);
     RETURN NULL;
 END;
 $$;
@@ -434,7 +434,7 @@ BEGIN
     SELECT template.poured_into_slot_namespace_id, template.poured_into_slot_id INTO poured_into_slot_namespace, poured_into_slot
     FROM public.pouring_procedure_templates template
     WHERE (template.namespace_id, template.id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id) AND (template.poured_into_slot_namespace_id, template.poured_into_slot_id) = (NEW.namespace_id, NEW.id);
-    PERFORM public.require_single_typed_slot(poured_into_slot_namespace, poured_into_slot);
+    PERFORM public.require_single_typed_slot(NEW.procedure_template_namespace_id, NEW.procedure_template_id, poured_into_slot_namespace, poured_into_slot);
     RETURN NULL;
 END;
 $$;

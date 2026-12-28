@@ -7,11 +7,11 @@ static ALLOCATOR: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 
 use aps_app_installations::{
     procedure_template_parameters, procedure_template_step_alternatives,
-    procedure_template_step_parameters, procedure_template_steps,
+    procedure_template_step_parameters,
 };
+use aps_procedure_templates::{procedure_template_steps, procedure_templates};
 use aps_test_utils::{Replica, Tenant};
 use aps_traits::{ProcedureTemplateNode, ProcedureTemplateStepNode, SlotRole};
-use aps_value_declarations::procedure_templates;
 use diesel::{QueryResult, SqliteConnection, connection::SimpleConnection};
 use diesel_builders::GetColumnExt;
 use procedure_template_visitor::ProcedureTemplateGraph;

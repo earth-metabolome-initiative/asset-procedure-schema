@@ -310,17 +310,17 @@ CREATE TRIGGER weighing_procedures_update_audit AFTER UPDATE ON weighing_procedu
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 
 -- Requires a typed slot to bind exactly one asset.
-CREATE FUNCTION public.require_single_typed_slot(slot_namespace UUID, slot_identifier UUID) RETURNS VOID
+CREATE FUNCTION public.require_single_typed_slot(template_namespace UUID, template_identifier UUID, slot_namespace UUID, slot_identifier UUID) RETURNS VOID
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     IF EXISTS (SELECT 1 FROM public.procedure_template_slots slot
-        WHERE slot.namespace_id = slot_namespace AND slot.id = slot_identifier AND (slot.minimum_count <> 1 OR slot.maximum_count IS DISTINCT FROM 1)) THEN
+        WHERE (slot.procedure_template_namespace_id, slot.procedure_template_id, slot.namespace_id, slot.id) = (template_namespace, template_identifier, slot_namespace, slot_identifier) AND (slot.minimum_count <> 1 OR slot.maximum_count IS DISTINCT FROM 1)) THEN
         RAISE EXCEPTION 'typed slot requires exactly one asset' USING ERRCODE = 'check_violation';
     END IF;
 END;
 $$;
-ALTER FUNCTION public.require_single_typed_slot(UUID, UUID) OWNER TO aps_writer;
-REVOKE EXECUTE ON FUNCTION public.require_single_typed_slot(UUID, UUID) FROM PUBLIC;
+ALTER FUNCTION public.require_single_typed_slot(UUID, UUID, UUID, UUID) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION public.require_single_typed_slot(UUID, UUID, UUID, UUID) FROM PUBLIC;
 
 -- Checks the typed slot contract of the weighed asset slot after definition edits.
 CREATE FUNCTION public.check_weighing_slots() RETURNS TRIGGER
@@ -333,7 +333,7 @@ BEGIN
         SELECT template.weighed_asset_slot_namespace_id, template.weighed_asset_slot_id FROM public.weighing_procedure_templates template
         WHERE template.namespace_id = NEW.namespace_id AND template.id = NEW.id
     LOOP
-        PERFORM public.require_single_typed_slot(weighed_asset_slot_namespace_id, weighed_asset_slot);
+        PERFORM public.require_single_typed_slot(NEW.namespace_id, NEW.id, weighed_asset_slot_namespace_id, weighed_asset_slot);
     END LOOP;
     RETURN NULL;
 END;
@@ -352,7 +352,7 @@ BEGIN
         SELECT template.weighed_asset_slot_namespace_id, template.weighed_asset_slot_id FROM public.weighing_procedure_templates template
         WHERE template.namespace_id = NEW.procedure_template_namespace_id AND template.id = NEW.procedure_template_id AND template.weighed_asset_slot_namespace_id = NEW.namespace_id AND template.weighed_asset_slot_id = NEW.id
     LOOP
-        PERFORM public.require_single_typed_slot(weighed_asset_slot_namespace_id, weighed_asset_slot);
+        PERFORM public.require_single_typed_slot(NEW.procedure_template_namespace_id, NEW.procedure_template_id, weighed_asset_slot_namespace_id, weighed_asset_slot);
     END LOOP;
     RETURN NULL;
 END;

@@ -53,6 +53,7 @@ dependencies = [
  "aps-authz-resource_kind",
  "aps-ball_mill_machine_models",
  "aps-centrifuge_models",
+ "aps-commercial_freezer_models",
  "aps-commercial_products",
  "aps-connetto_courier_notices",
  "aps-connetto_durable_instances",
@@ -71,12 +72,13 @@ dependencies = [
  "aps-connetto_sync_events",
  "aps-connetto_writers",
  "aps-device_certificate_numbers",
+ "aps-freezer_models",
  "aps-model_property_declarations",
  "aps-organizations",
  "aps-photograph_procedure_templates",
- "aps-physical_asset_models",
  "aps-platform_audit_events",
  "aps-platform_user_blocks",
+ "aps-procedure_templates",
  "aps-public-table_kind",
  "aps-resources",
  "aps-revoked_device_certificates",
@@ -84,7 +86,6 @@ dependencies = [
  "aps-traits",
  "aps-user_blocks",
  "aps-users",
- "aps-value_declarations",
  "aps-values",
  "diesel",
  "diesel-builders",
@@ -128,12 +129,11 @@ dependencies = [
  "aps-authz-resource_kind",
  "aps-authz-role",
  "aps-organizations",
- "aps-physical_asset_models",
+ "aps-procedure_templates",
  "aps-public-table_kind",
  "aps-public-value_storage",
  "aps-resources",
  "aps-users",
- "aps-value_declarations",
  "aps-values",
  "diesel",
  "diesel-builders",
@@ -151,7 +151,7 @@ name = "aps-assets"
 version = "0.1.0"
 dependencies = [
  "aps-authz-resource_kind",
- "aps-physical_asset_models",
+ "aps-procedure_templates",
  "aps-public-table_kind",
  "aps-resources",
  "diesel",
@@ -273,9 +273,8 @@ dependencies = [
  "aps-assets",
  "aps-authz-resource_kind",
  "aps-commercial_products",
- "aps-physical_asset_models",
+ "aps-procedure_templates",
  "aps-resources",
- "aps-value_declarations",
  "diesel",
  "diesel-builders",
  "procedure-like",
@@ -293,9 +292,8 @@ dependencies = [
  "aps-assets",
  "aps-authz-resource_kind",
  "aps-commercial_products",
- "aps-physical_asset_models",
+ "aps-procedure_templates",
  "aps-resources",
- "aps-value_declarations",
  "diesel",
  "diesel-builders",
  "procedure-like",
@@ -306,15 +304,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "aps-commercial_freezer_models"
+version = "0.1.0"
+dependencies = [
+ "aps-assets",
+ "aps-authz-resource_kind",
+ "aps-commercial_products",
+ "aps-freezer_models",
+ "aps-resources",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
 name = "aps-commercial_products"
 version = "0.1.0"
 dependencies = [
  "aps-app_installations",
  "aps-assets",
  "aps-authz-resource_kind",
- "aps-physical_asset_models",
+ "aps-freezer_models",
+ "aps-procedure_templates",
  "aps-resources",
- "aps-value_declarations",
  "diesel",
  "diesel-builders",
  "procedure-like",
@@ -332,10 +347,9 @@ version = "0.1.0"
 dependencies = [
  "aps-app_installations",
  "aps-assets",
- "aps-physical_asset_models",
+ "aps-procedure_templates",
  "aps-resources",
  "aps-users",
- "aps-value_declarations",
  "connetto-client",
  "connetto-core",
  "diesel",
@@ -550,15 +564,16 @@ dependencies = [
  "aps-assets",
  "aps-ball_mill_machine_models",
  "aps-centrifuge_models",
+ "aps-commercial_freezer_models",
  "aps-commercial_products",
+ "aps-freezer_models",
  "aps-model_property_declarations",
  "aps-organizations",
  "aps-photograph_procedure_templates",
- "aps-physical_asset_models",
+ "aps-procedure_templates",
  "aps-resources",
  "aps-sample_models",
  "aps-users",
- "aps-value_declarations",
  "aps-values",
 ]
 
@@ -577,14 +592,15 @@ dependencies = [
  "aps-assets",
  "aps-ball_mill_machine_models",
  "aps-centrifuge_models",
+ "aps-commercial_freezer_models",
  "aps-commercial_products",
+ "aps-freezer_models",
  "aps-model_property_declarations",
  "aps-photograph_procedure_templates",
- "aps-physical_asset_models",
+ "aps-procedure_templates",
  "aps-resources",
  "aps-sample_models",
  "aps-users",
- "aps-value_declarations",
  "aps-values",
 ]
 
@@ -596,11 +612,11 @@ dependencies = [
  "aps-ball_mill_machine_models",
  "aps-centrifuge_models",
  "aps-commercial_products",
+ "aps-freezer_models",
  "aps-model_property_declarations",
  "aps-photograph_procedure_templates",
  "aps-sample_models",
  "aps-users",
- "aps-value_declarations",
 ]
 
 [[package]]
@@ -611,10 +627,12 @@ dependencies = [
  "aps-ball_mill_machine_models",
  "aps-centrifuge_models",
  "aps-commercial_products",
+ "aps-freezer_models",
  "aps-model_property_declarations",
  "aps-photograph_procedure_templates",
+ "aps-procedure_templates",
  "aps-sample_models",
- "aps-value_declarations",
+ "aps-users",
  "aps-values",
 ]
 
@@ -626,6 +644,7 @@ dependencies = [
  "aps-ball_mill_machine_models",
  "aps-centrifuge_models",
  "aps-commercial_products",
+ "aps-freezer_models",
  "aps-model_property_declarations",
  "aps-photograph_procedure_templates",
  "aps-sample_models",
@@ -643,14 +662,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "aps-freezer_models"
+version = "0.1.0"
+dependencies = [
+ "aps-app_installations",
+ "aps-authz-resource_kind",
+ "aps-procedure_templates",
+ "aps-resources",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "sql-values",
+ "validation-errors",
+]
+
+[[package]]
 name = "aps-model_property_declarations"
 version = "0.1.0"
 dependencies = [
  "aps-app_installations",
  "aps-assets",
+ "aps-authz-resource_kind",
+ "aps-procedure_templates",
  "aps-public-table_kind",
  "aps-resources",
- "aps-value_declarations",
  "aps-values",
  "diesel",
  "diesel-builders",
@@ -682,32 +719,13 @@ dependencies = [
  "aps-app_installations",
  "aps-authz-resource_kind",
  "aps-commercial_products",
- "aps-physical_asset_models",
+ "aps-procedure_templates",
  "aps-resources",
- "aps-value_declarations",
  "diesel",
  "diesel-builders",
  "procedure-like",
  "rosetta-uuid",
  "serde",
- "validation-errors",
-]
-
-[[package]]
-name = "aps-physical_asset_models"
-version = "0.1.0"
-dependencies = [
- "aps-authz-resource_kind",
- "aps-public-table_kind",
- "aps-resources",
- "aps-value_declarations",
- "diesel",
- "diesel-builders",
- "procedure-like",
- "regex",
- "rosetta-uuid",
- "serde",
- "sql-values",
  "validation-errors",
 ]
 
@@ -734,6 +752,24 @@ dependencies = [
  "rosetta-utc",
  "rosetta-uuid",
  "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-procedure_templates"
+version = "0.1.0"
+dependencies = [
+ "aps-authz-resource_kind",
+ "aps-public-table_kind",
+ "aps-public-value_storage",
+ "aps-resources",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "sql-values",
+ "ucumber",
  "validation-errors",
 ]
 
@@ -818,6 +854,7 @@ dependencies = [
  "rosetta-utc",
  "rosetta-uuid",
  "serde",
+ "sql-values",
  "validation-errors",
 ]
 
@@ -839,9 +876,8 @@ dependencies = [
  "aps-app_installations",
  "aps-assets",
  "aps-authz-resource_kind",
- "aps-physical_asset_models",
+ "aps-procedure_templates",
  "aps-resources",
- "aps-value_declarations",
  "diesel",
  "diesel-builders",
  "procedure-like",
@@ -870,14 +906,13 @@ dependencies = [
  "aps-authz-resource_kind",
  "aps-authz-role",
  "aps-organizations",
- "aps-physical_asset_models",
+ "aps-procedure_templates",
  "aps-public-table_kind",
  "aps-public-value_storage",
  "aps-resources",
  "aps-test-image",
  "aps-traits",
  "aps-users",
- "aps-value_declarations",
  "diesel",
  "diesel-builders",
  "pg2sqlite",
@@ -898,11 +933,10 @@ version = "0.1.0"
 dependencies = [
  "aps-app_installations",
  "aps-organizations",
- "aps-physical_asset_models",
+ "aps-procedure_templates",
  "aps-public-table_kind",
  "aps-resources",
  "aps-test-utils",
- "aps-value_declarations",
  "diesel",
  "diesel-builders",
  "rosetta-uuid",
@@ -932,6 +966,7 @@ dependencies = [
  "aps-authz-role",
  "aps-authz-team_role",
  "aps-organizations",
+ "aps-procedure_templates",
  "aps-resources",
  "diesel",
  "diesel-builders",
@@ -943,34 +978,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "aps-value_declarations"
-version = "0.1.0"
-dependencies = [
- "aps-authz-resource_kind",
- "aps-public-table_kind",
- "aps-public-value_storage",
- "aps-resources",
- "aps-users",
- "diesel",
- "diesel-builders",
- "rosetta-utc",
- "rosetta-uuid",
- "serde",
- "sql-values",
- "ucumber",
- "validation-errors",
-]
-
-[[package]]
 name = "aps-values"
 version = "0.1.0"
 dependencies = [
  "aps-assets",
  "aps-authz-resource_kind",
+ "aps-procedure_templates",
  "aps-public-table_kind",
  "aps-public-value_storage",
  "aps-resources",
- "aps-value_declarations",
+ "aps-users",
  "diesel",
  "diesel-builders",
  "rosetta-utc",
@@ -1484,8 +1501,7 @@ dependencies = [
 [[package]]
 name = "diesel-builders"
 version = "0.3.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8541277fc620438780844c5d2787c8a2b00518e46761a489675e1f1ecc400725"
+source = "git+https://github.com/connetto-rs/diesel-builders?branch=main#6e389b3f30fcf099b386dc6e356a8d2ef468042f"
 dependencies = [
  "diesel",
  "diesel-builders-derive",
@@ -1498,8 +1514,7 @@ dependencies = [
 [[package]]
 name = "diesel-builders-derive"
 version = "0.3.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "50a8b4038f7e3b15146b4db7ec5aabf4523cdf6d405e2e366220924d936e4a2c"
+source = "git+https://github.com/connetto-rs/diesel-builders?branch=main#6e389b3f30fcf099b386dc6e356a8d2ef468042f"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1641,7 +1656,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2873,12 +2888,11 @@ dependencies = [
  "aps-app_installations",
  "aps-assets",
  "aps-organizations",
- "aps-physical_asset_models",
+ "aps-procedure_templates",
  "aps-resources",
  "aps-test-utils",
  "aps-traits",
  "aps-users",
- "aps-value_declarations",
  "diesel",
  "diesel-builders",
  "procedure-like",
@@ -2894,10 +2908,9 @@ name = "procedure-template-visualization"
 version = "0.1.0"
 dependencies = [
  "aps-app_installations",
- "aps-physical_asset_models",
+ "aps-procedure_templates",
  "aps-test-utils",
  "aps-traits",
- "aps-value_declarations",
  "diesel-builders",
  "mermaid-builder",
  "procedure-template-visitor",
@@ -3370,7 +3383,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -3635,7 +3648,7 @@ dependencies = [
 [[package]]
 name = "sql-traits"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/sql-traits?branch=main#a1ef4f2ac0b9dee5eff2ab357d813bb2e03cba48"
+source = "git+https://github.com/connetto-rs/sql-traits?branch=main#bbd100c4240b6ac2a31a35f2b9405629398beb74"
 dependencies = [
  "geometric-traits",
  "once_cell",
@@ -3668,7 +3681,7 @@ dependencies = [
 [[package]]
 name = "sql_relations"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/synql?branch=main#b1b3269904fbbd3f7c55b569f37552b138302a3f"
+source = "git+https://github.com/connetto-rs/synql?branch=main#9916496ec5bd0a0c3661333c60225f3e679bb5d0"
 dependencies = [
  "sql-traits",
  "sqlparser",
@@ -3683,7 +3696,7 @@ checksum = "3bbd3cea1af3f188e6608fc3dee34d27b6b41758ffc2c1a4edea2ebbaebe2ca8"
 [[package]]
 name = "sqlippy"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/SQLippy?branch=main#24b2f8cd73232c7b87acb5dc118aba0128d0bdc8"
+source = "git+https://github.com/connetto-rs/SQLippy?branch=main#9161606ac397aedcc093e36c9059a93f96d7ac91"
 dependencies = [
  "heck",
  "inflection-rs",
@@ -3906,7 +3919,7 @@ dependencies = [
 [[package]]
 name = "synql"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/synql?branch=main#b1b3269904fbbd3f7c55b569f37552b138302a3f"
+source = "git+https://github.com/connetto-rs/synql?branch=main#9916496ec5bd0a0c3661333c60225f3e679bb5d0"
 dependencies = [
  "enumflags2",
  "geometric-traits",
@@ -3974,10 +3987,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.4",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -4263,8 +4276,7 @@ dependencies = [
 [[package]]
 name = "tuplities"
 version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "858331f5e5080803f141b9611438da74c75722175807425dc287e61910ea9e24"
+source = "git+https://github.com/connetto-rs/tuplities?branch=main#dfdca67a6df84e3eca241b3308d8729c66578f53"
 dependencies = [
  "typenum",
 ]
@@ -4379,8 +4391,7 @@ dependencies = [
 [[package]]
 name = "validation-errors"
 version = "0.3.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "38cb71208f92e719bc7afce4a9eb058b9601e2e31cca79d9e91236c668759738"
+source = "git+https://github.com/connetto-rs/diesel-builders?branch=main#6e389b3f30fcf099b386dc6e356a8d2ef468042f"
 dependencies = [
  "diesel",
  "diesel-builders",

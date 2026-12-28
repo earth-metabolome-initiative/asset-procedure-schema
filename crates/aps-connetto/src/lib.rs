@@ -8,8 +8,8 @@ use aps_app_installations::{
     procedure_parameter_values, procedures,
 };
 use aps_assets::{Asset, AssetKey, assets};
+use aps_procedure_templates::{ProcedureTemplate, ProcedureTemplateKey, procedure_templates};
 use aps_resources::{AssetModelKey, ResourceKey};
-use aps_value_declarations::{ProcedureTemplate, ProcedureTemplateKey, procedure_templates};
 use connetto_client::{KeyedSpec, LiveQuery, LiveSpec, Watchable};
 use connetto_core::traits::{MaybeSend, Transport};
 use diesel::prelude::*;
@@ -179,6 +179,10 @@ impl KeyedSpec for RunParameterValues {
                 id: row.get_column::<procedure_parameter_values::procedure_id>(),
             },
             ProcedureTemplateParameterKey {
+                procedure_template_namespace_id:
+                    row.get_column::<procedure_parameter_values::procedure_template_namespace_id>(),
+                procedure_template_id: row
+                    .get_column::<procedure_parameter_values::procedure_template_id>(),
                 namespace_id: row
                     .get_column::<procedure_parameter_values::parameter_namespace_id>(),
                 id: row.get_column::<procedure_parameter_values::parameter_id>(),

@@ -91,21 +91,9 @@ pub use aps_app_installations::ProcedureTemplateCallBinding;
 #[doc(no_inline)]
 pub use aps_app_installations::ProcedureTemplateParameter;
 #[doc(no_inline)]
-pub use aps_app_installations::ProcedureTemplateRule;
-#[doc(no_inline)]
-pub use aps_app_installations::ProcedureTemplateRuleNumberPair;
-#[doc(no_inline)]
-pub use aps_app_installations::ProcedureTemplateRuleRead;
-#[doc(no_inline)]
 pub use aps_app_installations::ProcedureTemplateSlotBinding;
 #[doc(no_inline)]
-pub use aps_app_installations::ProcedureTemplateStatement;
-#[doc(no_inline)]
-pub use aps_app_installations::ProcedureTemplateStep;
-#[doc(no_inline)]
 pub use aps_app_installations::ProcedureTemplateStepAlternative;
-#[doc(no_inline)]
-pub use aps_app_installations::ProcedureTemplateStepEdge;
 #[doc(no_inline)]
 pub use aps_app_installations::ProcedureTemplateStepParameter;
 #[doc(no_inline)]
@@ -118,10 +106,6 @@ pub use aps_app_installations::ProcedureValueCorrection;
 pub use aps_app_installations::RetrievalProcedure;
 #[doc(no_inline)]
 pub use aps_app_installations::SlotRolePair;
-#[doc(no_inline)]
-pub use aps_app_installations::StatementAction;
-#[doc(no_inline)]
-pub use aps_app_installations::StepCase;
 #[doc(no_inline)]
 pub use aps_app_installations::StopKind;
 #[doc(no_inline)]
@@ -207,23 +191,11 @@ pub use aps_app_installations::procedure_template_call_bindings;
 #[doc(no_inline)]
 pub use aps_app_installations::procedure_template_parameters;
 #[doc(no_inline)]
-pub use aps_app_installations::procedure_template_rule_number_pairs;
-#[doc(no_inline)]
-pub use aps_app_installations::procedure_template_rule_reads;
-#[doc(no_inline)]
-pub use aps_app_installations::procedure_template_rules;
-#[doc(no_inline)]
 pub use aps_app_installations::procedure_template_slot_bindings;
-#[doc(no_inline)]
-pub use aps_app_installations::procedure_template_statements;
 #[doc(no_inline)]
 pub use aps_app_installations::procedure_template_step_alternatives;
 #[doc(no_inline)]
-pub use aps_app_installations::procedure_template_step_edges;
-#[doc(no_inline)]
 pub use aps_app_installations::procedure_template_step_parameters;
-#[doc(no_inline)]
-pub use aps_app_installations::procedure_template_steps;
 #[doc(no_inline)]
 pub use aps_app_installations::procedure_template_variables;
 #[doc(no_inline)]
@@ -236,10 +208,6 @@ pub use aps_app_installations::procedures;
 pub use aps_app_installations::retrieval_procedures;
 #[doc(no_inline)]
 pub use aps_app_installations::slot_role_pairs;
-#[doc(no_inline)]
-pub use aps_app_installations::statement_actions;
-#[doc(no_inline)]
-pub use aps_app_installations::step_cases;
 #[doc(no_inline)]
 pub use aps_app_installations::stop_kinds;
 #[doc(no_inline)]
@@ -389,6 +357,20 @@ pub use aps_centrifuge_models::commercial_centrifuge_lots;
 #[doc(no_inline)]
 pub use aps_centrifuge_models::commercial_centrifuge_models;
 #[doc(no_inline)]
+pub use aps_commercial_freezer_models;
+#[doc(no_inline)]
+pub use aps_commercial_freezer_models::CommercialFreezerLot;
+#[doc(no_inline)]
+pub use aps_commercial_freezer_models::CommercialFreezerModel;
+#[doc(no_inline)]
+pub use aps_commercial_freezer_models::Freezer;
+#[doc(no_inline)]
+pub use aps_commercial_freezer_models::commercial_freezer_lots;
+#[doc(no_inline)]
+pub use aps_commercial_freezer_models::commercial_freezer_models;
+#[doc(no_inline)]
+pub use aps_commercial_freezer_models::freezers;
+#[doc(no_inline)]
 pub use aps_commercial_products;
 #[doc(no_inline)]
 pub use aps_commercial_products::Camera;
@@ -402,10 +384,6 @@ pub use aps_commercial_products::CommercialCameraModel;
 pub use aps_commercial_products::CommercialFreezeDryerLot;
 #[doc(no_inline)]
 pub use aps_commercial_products::CommercialFreezeDryerModel;
-#[doc(no_inline)]
-pub use aps_commercial_products::CommercialFreezerLot;
-#[doc(no_inline)]
-pub use aps_commercial_products::CommercialFreezerModel;
 #[doc(no_inline)]
 pub use aps_commercial_products::CommercialGeopositioningDeviceLot;
 #[doc(no_inline)]
@@ -451,14 +429,6 @@ pub use aps_commercial_products::FreezeDryingProcedure;
 #[doc(no_inline)]
 pub use aps_commercial_products::FreezeDryingProcedureTemplate;
 #[doc(no_inline)]
-pub use aps_commercial_products::Freezer;
-#[doc(no_inline)]
-pub use aps_commercial_products::FreezerModel;
-#[doc(no_inline)]
-pub use aps_commercial_products::FreezingProcedure;
-#[doc(no_inline)]
-pub use aps_commercial_products::FreezingProcedureTemplate;
-#[doc(no_inline)]
 pub use aps_commercial_products::GeolocationMethod;
 #[doc(no_inline)]
 pub use aps_commercial_products::GeopositioningDevice;
@@ -488,10 +458,6 @@ pub use aps_commercial_products::commercial_camera_models;
 pub use aps_commercial_products::commercial_freeze_dryer_lots;
 #[doc(no_inline)]
 pub use aps_commercial_products::commercial_freeze_dryer_models;
-#[doc(no_inline)]
-pub use aps_commercial_products::commercial_freezer_lots;
-#[doc(no_inline)]
-pub use aps_commercial_products::commercial_freezer_models;
 #[doc(no_inline)]
 pub use aps_commercial_products::commercial_geopositioning_device_lots;
 #[doc(no_inline)]
@@ -536,14 +502,6 @@ pub use aps_commercial_products::freeze_dryers;
 pub use aps_commercial_products::freeze_drying_procedure_templates;
 #[doc(no_inline)]
 pub use aps_commercial_products::freeze_drying_procedures;
-#[doc(no_inline)]
-pub use aps_commercial_products::freezer_models;
-#[doc(no_inline)]
-pub use aps_commercial_products::freezers;
-#[doc(no_inline)]
-pub use aps_commercial_products::freezing_procedure_templates;
-#[doc(no_inline)]
-pub use aps_commercial_products::freezing_procedures;
 #[doc(no_inline)]
 pub use aps_commercial_products::geolocation_methods;
 #[doc(no_inline)]
@@ -697,6 +655,20 @@ pub use aps_device_certificate_numbers::DeviceCertificateNumber;
 #[doc(no_inline)]
 pub use aps_device_certificate_numbers::device_certificate_numbers;
 #[doc(no_inline)]
+pub use aps_freezer_models;
+#[doc(no_inline)]
+pub use aps_freezer_models::FreezerModel;
+#[doc(no_inline)]
+pub use aps_freezer_models::FreezingProcedure;
+#[doc(no_inline)]
+pub use aps_freezer_models::FreezingProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_freezer_models::freezer_models;
+#[doc(no_inline)]
+pub use aps_freezer_models::freezing_procedure_templates;
+#[doc(no_inline)]
+pub use aps_freezer_models::freezing_procedures;
+#[doc(no_inline)]
 pub use aps_model_property_declarations;
 #[doc(no_inline)]
 pub use aps_model_property_declarations::AssetPropertyValue;
@@ -771,60 +743,6 @@ pub use aps_photograph_procedure_templates::photograph_procedure_templates;
 #[doc(no_inline)]
 pub use aps_photograph_procedure_templates::photograph_procedures;
 #[doc(no_inline)]
-pub use aps_physical_asset_models;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::ContainerCompatibilityRule;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::ContainerModel;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::CoolantModel;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::DisposalProcedureTemplate;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::PhysicalAssetModel;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::ProcedureTemplateSlot;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::RetrievalProcedureTemplate;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::StorageProcedureTemplate;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::VolumetricContainerModel;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::WeighedContainerModel;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::WeighedVolumetricContainerModel;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::WeighingDeviceModel;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::WeighingProcedureTemplate;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::container_compatibility_rules;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::container_models;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::coolant_models;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::disposal_procedure_templates;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::physical_asset_models;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::procedure_template_slots;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::retrieval_procedure_templates;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::storage_procedure_templates;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::volumetric_container_models;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::weighed_container_models;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::weighed_volumetric_container_models;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::weighing_device_models;
-#[doc(no_inline)]
-pub use aps_physical_asset_models::weighing_procedure_templates;
-#[doc(no_inline)]
 pub use aps_platform_audit_events;
 #[doc(no_inline)]
 pub use aps_platform_audit_events::PlatformAuditEvent;
@@ -837,11 +755,127 @@ pub use aps_platform_user_blocks::PlatformUserBlock;
 #[doc(no_inline)]
 pub use aps_platform_user_blocks::platform_user_blocks;
 #[doc(no_inline)]
+pub use aps_procedure_templates;
+#[doc(no_inline)]
+pub use aps_procedure_templates::CatalogFunction;
+#[doc(no_inline)]
+pub use aps_procedure_templates::CatalogFunctionUse;
+#[doc(no_inline)]
+pub use aps_procedure_templates::DeclarationChoice;
+#[doc(no_inline)]
+pub use aps_procedure_templates::DisposalProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_procedure_templates::ProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_procedure_templates::ProcedureTemplateDerivedArgument;
+#[doc(no_inline)]
+pub use aps_procedure_templates::ProcedureTemplateDerivedVariable;
+#[doc(no_inline)]
+pub use aps_procedure_templates::ProcedureTemplateRule;
+#[doc(no_inline)]
+pub use aps_procedure_templates::ProcedureTemplateRuleNumberPair;
+#[doc(no_inline)]
+pub use aps_procedure_templates::ProcedureTemplateRuleRead;
+#[doc(no_inline)]
+pub use aps_procedure_templates::ProcedureTemplateSlot;
+#[doc(no_inline)]
+pub use aps_procedure_templates::ProcedureTemplateState;
+#[doc(no_inline)]
+pub use aps_procedure_templates::ProcedureTemplateStatement;
+#[doc(no_inline)]
+pub use aps_procedure_templates::ProcedureTemplateStep;
+#[doc(no_inline)]
+pub use aps_procedure_templates::ProcedureTemplateStepEdge;
+#[doc(no_inline)]
+pub use aps_procedure_templates::QuantityKind;
+#[doc(no_inline)]
+pub use aps_procedure_templates::RangeEnforcement;
+#[doc(no_inline)]
+pub use aps_procedure_templates::RetrievalProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_procedure_templates::SlotRole;
+#[doc(no_inline)]
+pub use aps_procedure_templates::StatementAction;
+#[doc(no_inline)]
+pub use aps_procedure_templates::StepCase;
+#[doc(no_inline)]
+pub use aps_procedure_templates::StorageProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_procedure_templates::UnitRule;
+#[doc(no_inline)]
+pub use aps_procedure_templates::ValueDeclaration;
+#[doc(no_inline)]
+pub use aps_procedure_templates::ValueKind;
+#[doc(no_inline)]
+pub use aps_procedure_templates::WeighingDeviceModel;
+#[doc(no_inline)]
+pub use aps_procedure_templates::WeighingProcedureTemplate;
+#[doc(no_inline)]
+pub use aps_procedure_templates::catalog_function_uses;
+#[doc(no_inline)]
+pub use aps_procedure_templates::catalog_functions;
+#[doc(no_inline)]
+pub use aps_procedure_templates::declaration_choices;
+#[doc(no_inline)]
+pub use aps_procedure_templates::disposal_procedure_templates;
+#[doc(no_inline)]
+pub use aps_procedure_templates::procedure_template_derived_arguments;
+#[doc(no_inline)]
+pub use aps_procedure_templates::procedure_template_derived_variables;
+#[doc(no_inline)]
+pub use aps_procedure_templates::procedure_template_rule_number_pairs;
+#[doc(no_inline)]
+pub use aps_procedure_templates::procedure_template_rule_reads;
+#[doc(no_inline)]
+pub use aps_procedure_templates::procedure_template_rules;
+#[doc(no_inline)]
+pub use aps_procedure_templates::procedure_template_slots;
+#[doc(no_inline)]
+pub use aps_procedure_templates::procedure_template_statements;
+#[doc(no_inline)]
+pub use aps_procedure_templates::procedure_template_states;
+#[doc(no_inline)]
+pub use aps_procedure_templates::procedure_template_step_edges;
+#[doc(no_inline)]
+pub use aps_procedure_templates::procedure_template_steps;
+#[doc(no_inline)]
+pub use aps_procedure_templates::procedure_templates;
+#[doc(no_inline)]
+pub use aps_procedure_templates::quantity_kinds;
+#[doc(no_inline)]
+pub use aps_procedure_templates::range_enforcements;
+#[doc(no_inline)]
+pub use aps_procedure_templates::retrieval_procedure_templates;
+#[doc(no_inline)]
+pub use aps_procedure_templates::slot_roles;
+#[doc(no_inline)]
+pub use aps_procedure_templates::statement_actions;
+#[doc(no_inline)]
+pub use aps_procedure_templates::step_cases;
+#[doc(no_inline)]
+pub use aps_procedure_templates::storage_procedure_templates;
+#[doc(no_inline)]
+pub use aps_procedure_templates::unit_rules;
+#[doc(no_inline)]
+pub use aps_procedure_templates::value_declarations;
+#[doc(no_inline)]
+pub use aps_procedure_templates::value_kinds;
+#[doc(no_inline)]
+pub use aps_procedure_templates::weighing_device_models;
+#[doc(no_inline)]
+pub use aps_procedure_templates::weighing_procedure_templates;
+#[doc(no_inline)]
 pub use aps_resources;
 #[doc(no_inline)]
 pub use aps_resources::AssetModel;
 #[doc(no_inline)]
 pub use aps_resources::Brand;
+#[doc(no_inline)]
+pub use aps_resources::ContainerCompatibilityRule;
+#[doc(no_inline)]
+pub use aps_resources::ContainerModel;
+#[doc(no_inline)]
+pub use aps_resources::CoolantModel;
 #[doc(no_inline)]
 pub use aps_resources::DigitalAssetModel;
 #[doc(no_inline)]
@@ -850,6 +884,8 @@ pub use aps_resources::Drawing;
 pub use aps_resources::Grant;
 #[doc(no_inline)]
 pub use aps_resources::PhotographModel;
+#[doc(no_inline)]
+pub use aps_resources::PhysicalAssetModel;
 #[doc(no_inline)]
 pub use aps_resources::Proposal;
 #[doc(no_inline)]
@@ -867,9 +903,21 @@ pub use aps_resources::TableNameAdmittedParent;
 #[doc(no_inline)]
 pub use aps_resources::TableNameAncestor;
 #[doc(no_inline)]
+pub use aps_resources::VolumetricContainerModel;
+#[doc(no_inline)]
+pub use aps_resources::WeighedContainerModel;
+#[doc(no_inline)]
+pub use aps_resources::WeighedVolumetricContainerModel;
+#[doc(no_inline)]
 pub use aps_resources::asset_models;
 #[doc(no_inline)]
 pub use aps_resources::brands;
+#[doc(no_inline)]
+pub use aps_resources::container_compatibility_rules;
+#[doc(no_inline)]
+pub use aps_resources::container_models;
+#[doc(no_inline)]
+pub use aps_resources::coolant_models;
 #[doc(no_inline)]
 pub use aps_resources::digital_asset_models;
 #[doc(no_inline)]
@@ -878,6 +926,8 @@ pub use aps_resources::drawings;
 pub use aps_resources::grants;
 #[doc(no_inline)]
 pub use aps_resources::photograph_models;
+#[doc(no_inline)]
+pub use aps_resources::physical_asset_models;
 #[doc(no_inline)]
 pub use aps_resources::proposals;
 #[doc(no_inline)]
@@ -894,6 +944,12 @@ pub use aps_resources::table_name_admitted_parents;
 pub use aps_resources::table_name_ancestors;
 #[doc(no_inline)]
 pub use aps_resources::table_names;
+#[doc(no_inline)]
+pub use aps_resources::volumetric_container_models;
+#[doc(no_inline)]
+pub use aps_resources::weighed_container_models;
+#[doc(no_inline)]
+pub use aps_resources::weighed_volumetric_container_models;
 #[doc(no_inline)]
 pub use aps_revoked_device_certificates;
 #[doc(no_inline)]
@@ -991,7 +1047,15 @@ pub use aps_users::LoginSession;
 #[doc(no_inline)]
 pub use aps_users::Membership;
 #[doc(no_inline)]
+pub use aps_users::OriginPresence;
+#[doc(no_inline)]
 pub use aps_users::PlatformOperator;
+#[doc(no_inline)]
+pub use aps_users::ProcedureOriginDeviation;
+#[doc(no_inline)]
+pub use aps_users::ProcedureOriginFlag;
+#[doc(no_inline)]
+pub use aps_users::ProcedureTemplateOriginRequirement;
 #[doc(no_inline)]
 pub use aps_users::TeamMember;
 #[doc(no_inline)]
@@ -1011,83 +1075,21 @@ pub use aps_users::login_sessions;
 #[doc(no_inline)]
 pub use aps_users::memberships;
 #[doc(no_inline)]
+pub use aps_users::origin_presences;
+#[doc(no_inline)]
 pub use aps_users::platform_operators;
+#[doc(no_inline)]
+pub use aps_users::procedure_origin_deviations;
+#[doc(no_inline)]
+pub use aps_users::procedure_origin_flags;
+#[doc(no_inline)]
+pub use aps_users::procedure_template_origin_requirements;
 #[doc(no_inline)]
 pub use aps_users::team_members;
 #[doc(no_inline)]
 pub use aps_users::user_grants;
 #[doc(no_inline)]
 pub use aps_users::users;
-#[doc(no_inline)]
-pub use aps_value_declarations;
-#[doc(no_inline)]
-pub use aps_value_declarations::CatalogFunction;
-#[doc(no_inline)]
-pub use aps_value_declarations::CatalogFunctionUse;
-#[doc(no_inline)]
-pub use aps_value_declarations::DeclarationChoice;
-#[doc(no_inline)]
-pub use aps_value_declarations::OriginPresence;
-#[doc(no_inline)]
-pub use aps_value_declarations::ProcedureOriginDeviation;
-#[doc(no_inline)]
-pub use aps_value_declarations::ProcedureOriginFlag;
-#[doc(no_inline)]
-pub use aps_value_declarations::ProcedureTemplate;
-#[doc(no_inline)]
-pub use aps_value_declarations::ProcedureTemplateDerivedArgument;
-#[doc(no_inline)]
-pub use aps_value_declarations::ProcedureTemplateDerivedVariable;
-#[doc(no_inline)]
-pub use aps_value_declarations::ProcedureTemplateOriginRequirement;
-#[doc(no_inline)]
-pub use aps_value_declarations::ProcedureTemplateState;
-#[doc(no_inline)]
-pub use aps_value_declarations::QuantityKind;
-#[doc(no_inline)]
-pub use aps_value_declarations::RangeEnforcement;
-#[doc(no_inline)]
-pub use aps_value_declarations::SlotRole;
-#[doc(no_inline)]
-pub use aps_value_declarations::UnitRule;
-#[doc(no_inline)]
-pub use aps_value_declarations::ValueDeclaration;
-#[doc(no_inline)]
-pub use aps_value_declarations::ValueKind;
-#[doc(no_inline)]
-pub use aps_value_declarations::catalog_function_uses;
-#[doc(no_inline)]
-pub use aps_value_declarations::catalog_functions;
-#[doc(no_inline)]
-pub use aps_value_declarations::declaration_choices;
-#[doc(no_inline)]
-pub use aps_value_declarations::origin_presences;
-#[doc(no_inline)]
-pub use aps_value_declarations::procedure_origin_deviations;
-#[doc(no_inline)]
-pub use aps_value_declarations::procedure_origin_flags;
-#[doc(no_inline)]
-pub use aps_value_declarations::procedure_template_derived_arguments;
-#[doc(no_inline)]
-pub use aps_value_declarations::procedure_template_derived_variables;
-#[doc(no_inline)]
-pub use aps_value_declarations::procedure_template_origin_requirements;
-#[doc(no_inline)]
-pub use aps_value_declarations::procedure_template_states;
-#[doc(no_inline)]
-pub use aps_value_declarations::procedure_templates;
-#[doc(no_inline)]
-pub use aps_value_declarations::quantity_kinds;
-#[doc(no_inline)]
-pub use aps_value_declarations::range_enforcements;
-#[doc(no_inline)]
-pub use aps_value_declarations::slot_roles;
-#[doc(no_inline)]
-pub use aps_value_declarations::unit_rules;
-#[doc(no_inline)]
-pub use aps_value_declarations::value_declarations;
-#[doc(no_inline)]
-pub use aps_value_declarations::value_kinds;
 #[doc(no_inline)]
 pub use aps_values;
 #[doc(no_inline)]
@@ -1158,7 +1160,7 @@ pub fn procedure_shape(
             Some(&aps_commercial_products::FREEZE_DRYING_PROCEDURES_SHAPE)
         }
         crate::TableKind::FreezingProcedures => {
-            Some(&aps_commercial_products::FREEZING_PROCEDURES_SHAPE)
+            Some(&aps_freezer_models::FREEZING_PROCEDURES_SHAPE)
         }
         crate::TableKind::GeopositioningProcedures => {
             Some(&aps_commercial_products::GEOPOSITIONING_PROCEDURES_SHAPE)
@@ -1207,7 +1209,7 @@ pub fn template_shape(
             Some(&aps_app_installations::CONTAINER_SEALING_PROCEDURE_TEMPLATES_SHAPE)
         }
         crate::TableKind::DisposalProcedureTemplates => {
-            Some(&aps_physical_asset_models::DISPOSAL_PROCEDURE_TEMPLATES_SHAPE)
+            Some(&aps_procedure_templates::DISPOSAL_PROCEDURE_TEMPLATES_SHAPE)
         }
         crate::TableKind::FractioningProcedureTemplates => {
             Some(&aps_sample_models::FRACTIONING_PROCEDURE_TEMPLATES_SHAPE)
@@ -1216,7 +1218,7 @@ pub fn template_shape(
             Some(&aps_commercial_products::FREEZE_DRYING_PROCEDURE_TEMPLATES_SHAPE)
         }
         crate::TableKind::FreezingProcedureTemplates => {
-            Some(&aps_commercial_products::FREEZING_PROCEDURE_TEMPLATES_SHAPE)
+            Some(&aps_freezer_models::FREEZING_PROCEDURE_TEMPLATES_SHAPE)
         }
         crate::TableKind::GeopositioningProcedureTemplates => {
             Some(&aps_commercial_products::GEOPOSITIONING_PROCEDURE_TEMPLATES_SHAPE)
@@ -1234,16 +1236,16 @@ pub fn template_shape(
             Some(&aps_sample_models::POURING_PROCEDURE_TEMPLATES_SHAPE)
         }
         crate::TableKind::RetrievalProcedureTemplates => {
-            Some(&aps_physical_asset_models::RETRIEVAL_PROCEDURE_TEMPLATES_SHAPE)
+            Some(&aps_procedure_templates::RETRIEVAL_PROCEDURE_TEMPLATES_SHAPE)
         }
         crate::TableKind::StorageProcedureTemplates => {
-            Some(&aps_physical_asset_models::STORAGE_PROCEDURE_TEMPLATES_SHAPE)
+            Some(&aps_procedure_templates::STORAGE_PROCEDURE_TEMPLATES_SHAPE)
         }
         crate::TableKind::SupernatantProcedureTemplates => {
             Some(&aps_sample_models::SUPERNATANT_PROCEDURE_TEMPLATES_SHAPE)
         }
         crate::TableKind::WeighingProcedureTemplates => {
-            Some(&aps_physical_asset_models::WEIGHING_PROCEDURE_TEMPLATES_SHAPE)
+            Some(&aps_procedure_templates::WEIGHING_PROCEDURE_TEMPLATES_SHAPE)
         }
         _ => None,
     }
@@ -1285,10 +1287,10 @@ pub fn asset_model_shape(
             Some(&aps_commercial_products::COMMERCIAL_FREEZE_DRYER_MODELS_SHAPE)
         }
         crate::TableKind::CommercialFreezerLots => {
-            Some(&aps_commercial_products::COMMERCIAL_FREEZER_LOTS_SHAPE)
+            Some(&aps_commercial_freezer_models::COMMERCIAL_FREEZER_LOTS_SHAPE)
         }
         crate::TableKind::CommercialFreezerModels => {
-            Some(&aps_commercial_products::COMMERCIAL_FREEZER_MODELS_SHAPE)
+            Some(&aps_commercial_freezer_models::COMMERCIAL_FREEZER_MODELS_SHAPE)
         }
         crate::TableKind::CommercialGeopositioningDeviceLots => {
             Some(&aps_commercial_products::COMMERCIAL_GEOPOSITIONING_DEVICE_LOTS_SHAPE)
@@ -1341,18 +1343,16 @@ pub fn asset_model_shape(
         crate::TableKind::CommercialWeighingDeviceModels => {
             Some(&aps_commercial_products::COMMERCIAL_WEIGHING_DEVICE_MODELS_SHAPE)
         }
-        crate::TableKind::ContainerModels => {
-            Some(&aps_physical_asset_models::CONTAINER_MODELS_SHAPE)
-        }
+        crate::TableKind::ContainerModels => Some(&aps_resources::CONTAINER_MODELS_SHAPE),
         crate::TableKind::ContainerSealerModels => {
             Some(&aps_app_installations::CONTAINER_SEALER_MODELS_SHAPE)
         }
-        crate::TableKind::CoolantModels => Some(&aps_physical_asset_models::COOLANT_MODELS_SHAPE),
+        crate::TableKind::CoolantModels => Some(&aps_resources::COOLANT_MODELS_SHAPE),
         crate::TableKind::DigitalAssetModels => Some(&aps_resources::DIGITAL_ASSET_MODELS_SHAPE),
         crate::TableKind::FreezeDryerModels => {
             Some(&aps_commercial_products::FREEZE_DRYER_MODELS_SHAPE)
         }
-        crate::TableKind::FreezerModels => Some(&aps_commercial_products::FREEZER_MODELS_SHAPE),
+        crate::TableKind::FreezerModels => Some(&aps_freezer_models::FREEZER_MODELS_SHAPE),
         crate::TableKind::GeopositioningDeviceModels => {
             Some(&aps_commercial_products::GEOPOSITIONING_DEVICE_MODELS_SHAPE)
         }
@@ -1369,9 +1369,7 @@ pub fn asset_model_shape(
             Some(&aps_commercial_products::PHONE_DEVICE_MODELS_SHAPE)
         }
         crate::TableKind::PhotographModels => Some(&aps_resources::PHOTOGRAPH_MODELS_SHAPE),
-        crate::TableKind::PhysicalAssetModels => {
-            Some(&aps_physical_asset_models::PHYSICAL_ASSET_MODELS_SHAPE)
-        }
+        crate::TableKind::PhysicalAssetModels => Some(&aps_resources::PHYSICAL_ASSET_MODELS_SHAPE),
         crate::TableKind::PipetteTipModels => Some(&aps_assets::PIPETTE_TIP_MODELS_SHAPE),
         crate::TableKind::SampleModels => Some(&aps_sample_models::SAMPLE_MODELS_SHAPE),
         crate::TableKind::SampleSourceModels => {
@@ -1381,16 +1379,16 @@ pub fn asset_model_shape(
             Some(&aps_assets::VOLUME_MEASURING_DEVICE_MODELS_SHAPE)
         }
         crate::TableKind::VolumetricContainerModels => {
-            Some(&aps_physical_asset_models::VOLUMETRIC_CONTAINER_MODELS_SHAPE)
+            Some(&aps_resources::VOLUMETRIC_CONTAINER_MODELS_SHAPE)
         }
         crate::TableKind::WeighedContainerModels => {
-            Some(&aps_physical_asset_models::WEIGHED_CONTAINER_MODELS_SHAPE)
+            Some(&aps_resources::WEIGHED_CONTAINER_MODELS_SHAPE)
         }
         crate::TableKind::WeighedVolumetricContainerModels => {
-            Some(&aps_physical_asset_models::WEIGHED_VOLUMETRIC_CONTAINER_MODELS_SHAPE)
+            Some(&aps_resources::WEIGHED_VOLUMETRIC_CONTAINER_MODELS_SHAPE)
         }
         crate::TableKind::WeighingDeviceModels => {
-            Some(&aps_physical_asset_models::WEIGHING_DEVICE_MODELS_SHAPE)
+            Some(&aps_procedure_templates::WEIGHING_DEVICE_MODELS_SHAPE)
         }
         _ => None,
     }
@@ -1407,7 +1405,7 @@ pub struct ProcedureColumns {
     /// User creating the procedure.
     pub created_by_id: ::rosetta_uuid::Uuid,
     /// Template the procedure executes.
-    pub procedure_template: crate::aps_value_declarations::ProcedureTemplateKey,
+    pub procedure_template: crate::aps_procedure_templates::ProcedureTemplateKey,
     /// Organization owning the template.
     pub procedure_template_organization: crate::aps_organizations::OrganizationKey,
     /// Status of the procedure.
@@ -1415,9 +1413,9 @@ pub struct ProcedureColumns {
     /// Procedure running the step this procedure executes.
     pub parent_procedure: Option<crate::aps_app_installations::ProcedureKey>,
     /// Template of the parent procedure.
-    pub parent_template: Option<crate::aps_value_declarations::ProcedureTemplateKey>,
+    pub parent_template: Option<crate::aps_procedure_templates::ProcedureTemplateKey>,
     /// Step of the parent template this procedure executes.
-    pub step: Option<crate::aps_app_installations::ProcedureTemplateStepKey>,
+    pub step: Option<crate::aps_procedure_templates::ProcedureTemplateStepKey>,
     /// Root of the procedure tree.
     pub root_procedure: crate::aps_app_installations::ProcedureKey,
     /// Iteration of the step this procedure runs, from 1.

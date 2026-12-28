@@ -17,7 +17,8 @@ rosetta-utc.workspace = true
 sql-values.workspace = true
 sqlitegis.workspace = true
 aps-resources.workspace = true
-aps-value_declarations.workspace = true
+aps-procedure_templates.workspace = true
+aps-users.workspace = true
 aps-assets.workspace = true
 
 [lints]
