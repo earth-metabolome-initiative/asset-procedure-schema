@@ -1240,7 +1240,7 @@ checksum = "65036b2f761dc2d20b4634890f73bdbad811d5edb677f84fd652ae9256051fcb"
 [[package]]
 name = "connetto-client"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-rs?rev=8bbec2cc71ea68a8af5b434bc24857a34f0fe937#8bbec2cc71ea68a8af5b434bc24857a34f0fe937"
+source = "git+https://github.com/connetto-rs/connetto-rs?rev=8d9b27b153a9b3b5299c22a89be9f37501bcc398#8d9b27b153a9b3b5299c22a89be9f37501bcc398"
 dependencies = [
  "base64",
  "connetto-core",
@@ -1277,7 +1277,7 @@ dependencies = [
 [[package]]
 name = "connetto-core"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-rs?rev=8bbec2cc71ea68a8af5b434bc24857a34f0fe937#8bbec2cc71ea68a8af5b434bc24857a34f0fe937"
+source = "git+https://github.com/connetto-rs/connetto-rs?rev=8d9b27b153a9b3b5299c22a89be9f37501bcc398#8d9b27b153a9b3b5299c22a89be9f37501bcc398"
 dependencies = [
  "diesel",
  "futures-util",
@@ -2683,7 +2683,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 [[package]]
 name = "pg2sqlite"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#18ab9f891bf3be7d3529c6c9663c26a07594b2e7"
+source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#ff4299f72aece0e8c1d2fa6b78fb4bdef7913744"
 dependencies = [
  "diesel",
  "libsqlite3-sys",
@@ -2704,7 +2704,7 @@ dependencies = [
 [[package]]
 name = "pg2sqlite-runtime"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#18ab9f891bf3be7d3529c6c9663c26a07594b2e7"
+source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#ff4299f72aece0e8c1d2fa6b78fb4bdef7913744"
 dependencies = [
  "diesel",
  "diesel-dynamic-schema",
