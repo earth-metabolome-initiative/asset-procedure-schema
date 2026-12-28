@@ -21,8 +21,7 @@ use pg2sqlite::{
     postgres::Server,
     prelude::{
         ArrayRepresentation, CaseFoldFunctions, HelperFunction, JsonbFunctions, Pg2Sqlite,
-        Pg2SqliteOptions, RegexFunctions, SessionVariableMapping, TranslationReport,
-        UuidRepresentation,
+        Pg2SqliteOptions, SessionVariableMapping, TranslationReport, UuidRepresentation,
     },
     programs::unprepared_programs,
 };
@@ -101,11 +100,6 @@ fn setting_function(setting: &str) -> String {
     setting.replace('.', "_")
 }
 
-/// The function the replica's `~` and `!~` call.
-fn regex_functions() -> RegexFunctions {
-    RegexFunctions::new("pg_regex_match")
-}
-
 /// The functions and collation the replica's `jsonb` columns use.
 fn jsonb_functions() -> JsonbFunctions {
     JsonbFunctions::new("pg_jsonb", "pg_jsonb_text", "pg_jsonb_order")
@@ -138,7 +132,6 @@ fn options() -> Pg2SqliteOptions {
         )
         .with_server_derived_write_function("server_derived_write")
         .with_jsonb_functions(jsonb_functions())
-        .with_regex_functions(regex_functions())
         .with_array_representation(ArrayRepresentation::Json)
         .with_sqlitegis_enabled()
         .with_user_defined_functions(UCUM_FUNCTIONS)
@@ -392,7 +385,6 @@ impl Replica {
             SqliteConnection::establish(":memory:").expect("in-memory SQLite database");
         ucumber::sqlite::register(&mut connection).expect("UCUM functions");
         jsonb_functions().register(&mut connection).expect("jsonb functions");
-        regex_functions().register(&mut connection).expect("regex functions");
         pg_lower_utils::register_impl(&mut connection, |text: Option<String>| {
             text.map(|text| text.to_lowercase())
         })

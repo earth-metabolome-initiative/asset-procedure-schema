@@ -1240,7 +1240,7 @@ checksum = "65036b2f761dc2d20b4634890f73bdbad811d5edb677f84fd652ae9256051fcb"
 [[package]]
 name = "connetto-client"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-rs?rev=91de3695422f599230427337d6fc85540aee4149#91de3695422f599230427337d6fc85540aee4149"
+source = "git+https://github.com/connetto-rs/connetto-rs?rev=8bbec2cc71ea68a8af5b434bc24857a34f0fe937#8bbec2cc71ea68a8af5b434bc24857a34f0fe937"
 dependencies = [
  "base64",
  "connetto-core",
@@ -1264,8 +1264,6 @@ dependencies = [
  "socket2",
  "sqlite-diff-rs",
  "sqlite-wasm-rs",
- "sqlparser",
- "sqlparser-walk",
  "thiserror 2.0.24",
  "tokio",
  "tracing",
@@ -1279,7 +1277,7 @@ dependencies = [
 [[package]]
 name = "connetto-core"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-rs?rev=91de3695422f599230427337d6fc85540aee4149#91de3695422f599230427337d6fc85540aee4149"
+source = "git+https://github.com/connetto-rs/connetto-rs?rev=8bbec2cc71ea68a8af5b434bc24857a34f0fe937#8bbec2cc71ea68a8af5b434bc24857a34f0fe937"
 dependencies = [
  "diesel",
  "futures-util",
@@ -2685,7 +2683,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 [[package]]
 name = "pg2sqlite"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#1a8f3330d6f6d9fbdab05555ae2ece60341c0eb8"
+source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#18ab9f891bf3be7d3529c6c9663c26a07594b2e7"
 dependencies = [
  "diesel",
  "libsqlite3-sys",
@@ -2706,7 +2704,7 @@ dependencies = [
 [[package]]
 name = "pg2sqlite-runtime"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#1a8f3330d6f6d9fbdab05555ae2ece60341c0eb8"
+source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#18ab9f891bf3be7d3529c6c9663c26a07594b2e7"
 dependencies = [
  "diesel",
  "diesel-dynamic-schema",
@@ -2716,7 +2714,7 @@ dependencies = [
 [[package]]
 name = "pg_diesel"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg_diesel?branch=main#e45ee5d1f7878b39497e49e4f268cb3c6fc5f86b"
+source = "git+https://github.com/connetto-rs/pg_diesel?branch=main#d5b6d10e6d1a73063f36df753592a4dd4b9367bf"
 dependencies = [
  "diesel",
  "libc",
@@ -2728,7 +2726,7 @@ dependencies = [
 [[package]]
 name = "pg_diesel_core"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg_diesel?branch=main#e45ee5d1f7878b39497e49e4f268cb3c6fc5f86b"
+source = "git+https://github.com/connetto-rs/pg_diesel?branch=main#d5b6d10e6d1a73063f36df753592a4dd4b9367bf"
 dependencies = [
  "bigdecimal",
  "diesel",
@@ -2744,7 +2742,7 @@ dependencies = [
 [[package]]
 name = "pg_diesel_pg18"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg_diesel?branch=main#e45ee5d1f7878b39497e49e4f268cb3c6fc5f86b"
+source = "git+https://github.com/connetto-rs/pg_diesel?branch=main#d5b6d10e6d1a73063f36df753592a4dd4b9367bf"
 dependencies = [
  "bigdecimal",
  "diesel",
@@ -3637,7 +3635,7 @@ dependencies = [
 [[package]]
 name = "sql-traits"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/sql-traits?branch=main#e4521bcdf426255772c76b6761eda7131f5b920d"
+source = "git+https://github.com/connetto-rs/sql-traits?branch=main#a1ef4f2ac0b9dee5eff2ab357d813bb2e03cba48"
 dependencies = [
  "geometric-traits",
  "once_cell",
@@ -3719,15 +3717,8 @@ dependencies = [
  "js-sys",
  "rsqlite-vfs",
  "sqlcipher-src",
- "sqlite3mc-src",
  "wasm-bindgen",
 ]
-
-[[package]]
-name = "sqlite3mc-src"
-version = "208.0.0+sqlite3mc-2.8.0-sqlite-3.54.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f66b8c77e5e072e11de15aabd96ca0569f57dd0f405cb12a63460f7e695d503d"
 
 [[package]]
 name = "sqlitegis"
@@ -3774,7 +3765,7 @@ dependencies = [
 [[package]]
 name = "sqlparser-expr-eval"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/sqlparser-expr-eval?branch=main#b2d7ad950c08759d4ea8dc5f844b8e8976789456"
+source = "git+https://github.com/connetto-rs/sqlparser-expr-eval?branch=main#accf82d1e589f07e2a496e2fb2fab73a520d5c63"
 dependencies = [
  "quine-mc_cluskey",
  "recursive",
