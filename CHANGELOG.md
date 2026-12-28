@@ -18,3 +18,4 @@ All notable changes to this project will be documented in this file.
 * Whoever reads a model reads its ancestors and their rules, and whoever reads a template reads the child templates its steps run.
 * The compatibility rules of an organization neither admit a holder slot nor count a placement of a caller it blocks.
 * APS rows follow their `resources` project parent and archive state through cascading keys.
+* Only a resource of kind `ownable` owns a value declaration or a value.

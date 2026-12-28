@@ -966,6 +966,7 @@ name = "aps-values"
 version = "0.1.0"
 dependencies = [
  "aps-assets",
+ "aps-authz-resource_kind",
  "aps-public-table_kind",
  "aps-public-value_storage",
  "aps-resources",
@@ -1303,7 +1304,7 @@ dependencies = [
 [[package]]
 name = "connetto-schema-lint"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-schema?rev=4265acb4a27731b85b4bd2f1d95252d72ddb7be8#4265acb4a27731b85b4bd2f1d95252d72ddb7be8"
+source = "git+https://github.com/connetto-rs/connetto-schema?rev=62b81108a4b9edbdedc9df7e10b2df1a00a33f46#62b81108a4b9edbdedc9df7e10b2df1a00a33f46"
 dependencies = [
  "connetto-schema-source",
  "pg_diesel",
@@ -1315,7 +1316,7 @@ dependencies = [
 [[package]]
 name = "connetto-schema-source"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-schema?rev=4265acb4a27731b85b4bd2f1d95252d72ddb7be8#4265acb4a27731b85b4bd2f1d95252d72ddb7be8"
+source = "git+https://github.com/connetto-rs/connetto-schema?rev=62b81108a4b9edbdedc9df7e10b2df1a00a33f46#62b81108a4b9edbdedc9df7e10b2df1a00a33f46"
 
 [[package]]
 name = "constant_time_eq"
