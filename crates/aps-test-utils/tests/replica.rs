@@ -16,12 +16,24 @@ use aps::{
 };
 use aps_authz_resource_kind::ResourceKind;
 use aps_public_value_storage::ValueStorage;
-use aps_test_utils::{CallerKind, Replica, Tenant, translation_warnings};
+use aps_test_utils::{CallerKind, Replica, ReplicaSettings, Tenant, translation_warnings};
+use connetto_core::{
+    auth::DEFAULT_USER_SETTING,
+    schema::{
+        APP_NAMESPACE_SETTING, APP_SETTING, BOT_LIST_FUNCTION, BOT_LIST_SETTING, CALLER_FUNCTION,
+        INSTALLATION_NAMESPACE_SETTING, INSTALLATION_SETTING, LINK_IDS_SETTING, UNBOUND_SETTINGS,
+        VERIFIED_EMAIL_SETTING,
+    },
+};
 use diesel::{
     BoolExpressionMethods, ExpressionMethods, JoinOnDsl, QueryDsl, QueryResult, RunQueryDsl,
-    SqliteConnection, insert_into,
+    SqliteConnection,
+    dsl::sql,
+    insert_into,
     result::{DatabaseErrorKind, Error},
-    sql_query, update,
+    sql_query,
+    sql_types::Binary,
+    update,
 };
 use rosetta_uuid::{Uuid, diesel_impls::Uuid as UuidSql};
 use sqlitegis::{
@@ -86,6 +98,42 @@ fn users_arrive_only_from_the_server() {
         replica.act_as(Some(user));
         assert!(replica.write(|connection| insert_user(connection, user)).is_err());
         replica.deliver(|connection| insert_user(connection, user)).expect("delivered user");
+    }
+}
+
+#[test]
+fn every_setting_answers_its_own_value() {
+    let [user, installation_namespace, installation, app_namespace, app] =
+        std::array::from_fn(|_| Uuid::new_v4());
+    let mut replica = Replica::new();
+    replica.set_settings(ReplicaSettings {
+        user_id: Some(user),
+        installation: Some((installation_namespace, installation)),
+        app: Some((app_namespace, app)),
+        bot_list: Some("assets:read".to_owned()),
+        link_ids: Some("[]".to_owned()),
+        verified_email: Some("user@example.org".to_owned()),
+    });
+    let functions =
+        [(DEFAULT_USER_SETTING, CALLER_FUNCTION), (BOT_LIST_SETTING, BOT_LIST_FUNCTION)]
+            .into_iter()
+            .chain(UNBOUND_SETTINGS);
+    for (setting, function) in functions {
+        let expected = match setting {
+            DEFAULT_USER_SETTING => user.as_bytes().to_vec(),
+            INSTALLATION_NAMESPACE_SETTING => installation_namespace.as_bytes().to_vec(),
+            INSTALLATION_SETTING => installation.as_bytes().to_vec(),
+            APP_NAMESPACE_SETTING => app_namespace.as_bytes().to_vec(),
+            APP_SETTING => app.as_bytes().to_vec(),
+            BOT_LIST_SETTING => b"assets:read".to_vec(),
+            LINK_IDS_SETTING => b"[]".to_vec(),
+            VERIFIED_EMAIL_SETTING => b"user@example.org".to_vec(),
+            other => panic!("no value for {other}"),
+        };
+        let answered = diesel::select(sql::<Binary>(&format!("CAST({function}() AS BLOB)")))
+            .get_result::<Vec<u8>>(replica.connection())
+            .expect(setting);
+        assert_eq!(answered, expected, "{setting}");
     }
 }
 

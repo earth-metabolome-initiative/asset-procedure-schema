@@ -50,7 +50,7 @@ fn settings() -> impl Iterator<Item = (&'static str, &'static str)> {
 fn setting_function(setting: &str) -> &'static str {
     settings()
         .find_map(|(name, function)| (name == setting).then_some(function))
-        .unwrap_or_else(|| panic!("connetto names no function for {setting}"))
+        .expect("connetto names a function for every setting")
 }
 
 /// The functions of `pg_ucumber` the schema calls, which `ucumber` registers.
@@ -294,7 +294,7 @@ fn register_uuid_setting(
                     .map(|uuid| uuid.as_bytes().to_vec())
             },
         )
-        .unwrap_or_else(|error| panic!("SQLite refuses the function of {setting}: {error}"));
+        .expect("setting function");
 }
 
 /// Registers the function of `setting`, answering the text `select` reads.
@@ -311,7 +311,7 @@ fn register_text_setting(
             SqliteFunctionBehavior::INNOCUOUS,
             move || select(&settings.lock().expect("replica settings lock")),
         )
-        .unwrap_or_else(|error| panic!("SQLite refuses the function of {setting}: {error}"));
+        .expect("setting function");
 }
 
 /// Registers `function`, answering whether `flag` is raised.
@@ -323,7 +323,7 @@ fn register_flag(connection: &mut SqliteConnection, function: &str, flag: &Arc<A
             SqliteFunctionBehavior::INNOCUOUS,
             move || flag.load(Ordering::Relaxed),
         )
-        .unwrap_or_else(|error| panic!("SQLite refuses {function}: {error}"));
+        .expect("flag function");
 }
 
 /// An in-memory SQLite replica acting as one caller kind.
