@@ -3795,6 +3795,33 @@ CREATE POLICY value_declarations_blocked ON value_declarations AS RESTRICTIVE FO
     USING (organization_id IS NULL OR NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
+CREATE POLICY procedure_template_origin_requirements_insert ON procedure_template_origin_requirements FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (required_template_namespace_id, required_template_id) IN (SELECT * FROM public.readable_templates())
+        AND (required_template_namespace_id, required_template_id, required_variable_namespace_id, required_variable_id)
+            IN (SELECT * FROM public.readable_declarations())
+        AND (hidden_variable_id IS NULL
+            OR (required_template_namespace_id, required_template_id, hidden_variable_namespace_id, hidden_variable_id)
+                IN (SELECT * FROM public.readable_declarations())));
+CREATE POLICY procedure_template_origin_condition_arguments_insert ON procedure_template_origin_condition_arguments FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (origin_variable_id IS NULL
+            OR (required_template_namespace_id, required_template_id, origin_variable_namespace_id, origin_variable_id)
+                IN (SELECT * FROM public.readable_declarations())));
+
+CREATE POLICY procedure_template_property_variables_insert ON procedure_template_property_variables FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (resource_namespace_id, resource_id, organization_namespace_id, organization_id)
+            IN (SELECT template.namespace_id, template.id, template.organization_namespace_id, template.organization_id FROM public.procedure_templates template)
+        AND (property_model_namespace_id, property_model_id, property_namespace_id, property_id)
+            IN (SELECT property.model_namespace_id, property.model_id, property.namespace_id, property.id FROM public.model_property_declarations property)
+        AND (property_model_namespace_id, property_model_id, property_namespace_id, property_id) IN (SELECT * FROM public.readable_declarations()));
+
 CREATE POLICY procedure_template_variables_select ON procedure_template_variables FOR SELECT TO authenticated, bot_installation, delegated
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
             OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))

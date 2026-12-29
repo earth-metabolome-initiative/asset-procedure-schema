@@ -537,10 +537,10 @@ pub mod centrifuge_procedure_templates_model {
                 centrifuged_container_model_organization_id
             ),
             (
-                ::aps_resources::volumetric_container_models::namespace_id,
-                ::aps_resources::volumetric_container_models::id,
-                ::aps_resources::volumetric_container_models::organization_namespace_id,
-                ::aps_resources::volumetric_container_models::organization_id
+                ::aps_procedure_templates::volumetric_container_models::namespace_id,
+                ::aps_procedure_templates::volumetric_container_models::id,
+                ::aps_procedure_templates::volumetric_container_models::organization_namespace_id,
+                ::aps_procedure_templates::volumetric_container_models::organization_id
             )
         )
     )]
@@ -554,11 +554,11 @@ pub mod centrifuge_procedure_templates_model {
                 centrifuged_container_model_organization_id
             ),
             (
-                ::aps_resources::volumetric_container_models::namespace_id,
-                ::aps_resources::volumetric_container_models::id,
-                ::aps_resources::volumetric_container_models::archived,
-                ::aps_resources::volumetric_container_models::organization_namespace_id,
-                ::aps_resources::volumetric_container_models::organization_id
+                ::aps_procedure_templates::volumetric_container_models::namespace_id,
+                ::aps_procedure_templates::volumetric_container_models::id,
+                ::aps_procedure_templates::volumetric_container_models::archived,
+                ::aps_procedure_templates::volumetric_container_models::organization_namespace_id,
+                ::aps_procedure_templates::volumetric_container_models::organization_id
             )
         )
     )]
@@ -1196,7 +1196,7 @@ pub mod centrifuge_procedure_templates_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         centrifuge_procedure_templates,
-        ::aps_resources::volumetric_container_models
+        ::aps_procedure_templates::volumetric_container_models
     );
 }
 pub use centrifuge_procedure_templates_model::*;
@@ -1214,7 +1214,7 @@ pub mod centrifuge_procedures_model {
         ::diesel_builders::prelude::TableModel,
     )]
     /// Recorded execution of a centrifuge template.
-    #[table_model(ancestors(aps_resources::resources, aps_app_installations::procedures))]
+    #[table_model(ancestors(aps_resources::resources, aps_value_declarations::procedures))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
@@ -1222,8 +1222,8 @@ pub mod centrifuge_procedures_model {
         foreign_key(
             (namespace_id, id),
             (
-                ::aps_app_installations::procedures::namespace_id,
-                ::aps_app_installations::procedures::id
+                ::aps_value_declarations::procedures::namespace_id,
+                ::aps_value_declarations::procedures::id
             )
         )
     )]
@@ -1276,22 +1276,22 @@ pub mod centrifuge_procedures_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
-        #[same_as(aps_app_installations::procedures::organization_namespace_id)]
+        #[same_as(aps_value_declarations::procedures::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing the parent resource.
-        #[same_as(aps_app_installations::procedures::organization_id)]
+        #[same_as(aps_value_declarations::procedures::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
         /// Namespace of `centrifuge_procedure_template_id`.
-        #[same_as(aps_app_installations::procedures::procedure_template_namespace_id)]
+        #[same_as(aps_value_declarations::procedures::procedure_template_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         centrifuge_procedure_template_namespace_id: ::rosetta_uuid::Uuid,
         /// Typed template executed by this procedure.
-        #[same_as(aps_app_installations::procedures::procedure_template_id)]
+        #[same_as(aps_value_declarations::procedures::procedure_template_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         centrifuge_procedure_template_id: ::rosetta_uuid::Uuid,
@@ -1305,7 +1305,7 @@ pub mod centrifuge_procedures_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         centrifuge_procedure_template_organization_id: ::rosetta_uuid::Uuid,
         /// Execution status copied from the parent procedure.
-        #[same_as(aps_app_installations::procedures::status_id)]
+        #[same_as(aps_value_declarations::procedures::status_id)]
         #[table_model(database_default)]
         #[infallible]
         status_id: String,
@@ -1314,7 +1314,7 @@ pub mod centrifuge_procedures_model {
         /// Measured speed rpm.
         speed_rpm: Option<f64>,
         /// Archive state inherited from this resource.
-        #[same_as(aps_app_installations::procedures::archived)]
+        #[same_as(aps_value_declarations::procedures::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -1437,7 +1437,7 @@ pub mod centrifuge_procedures_model {
             Ok(())
         }
     }
-    impl ::diesel_builders::GetColumn<aps_app_installations::procedures::namespace_id>
+    impl ::diesel_builders::GetColumn<aps_value_declarations::procedures::namespace_id>
         for CentrifugeProcedure
     {
         fn get_column_ref(
@@ -1447,7 +1447,7 @@ pub mod centrifuge_procedures_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_app_installations::procedures::id> for CentrifugeProcedure {
+    impl ::diesel_builders::GetColumn<aps_value_declarations::procedures::id> for CentrifugeProcedure {
         fn get_column_ref(
             &self,
         ) -> &<centrifuge_procedures::id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -1514,8 +1514,8 @@ pub mod centrifuge_procedures_model {
         T: ::diesel::associations::HasTable<Table = centrifuge_procedures::table>
             + ::diesel_builders::SetColumn<centrifuge_procedures::namespace_id>
             + ::diesel_builders::SetColumn<centrifuge_procedures::id>
-            + ::diesel_builders::SetColumn<::aps_app_installations::procedures::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_app_installations::procedures::id>
+            + ::diesel_builders::SetColumn<::aps_value_declarations::procedures::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_value_declarations::procedures::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
@@ -1527,9 +1527,9 @@ pub mod centrifuge_procedures_model {
             );
             ::diesel_builders::SetColumn::<centrifuge_procedures::id>::set_column(self, key.id);
             ::diesel_builders::SetColumn::<
-                ::aps_app_installations::procedures::namespace_id,
+                ::aps_value_declarations::procedures::namespace_id,
             >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<::aps_app_installations::procedures::id>::set_column(
+            ::diesel_builders::SetColumn::<::aps_value_declarations::procedures::id>::set_column(
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
@@ -1575,67 +1575,63 @@ pub mod centrifuge_procedures_model {
         T: ::diesel::associations::HasTable<Table = centrifuge_procedures::table>
             + ::diesel_builders::TrySetColumn<centrifuge_procedures::namespace_id>
             + ::diesel_builders::TrySetColumn<centrifuge_procedures::id>
-            + ::diesel_builders::TrySetColumn<
-                ::aps_app_installations::procedures::namespace_id,
-            > + ::diesel_builders::TrySetColumn<::aps_app_installations::procedures::id>
+            + ::diesel_builders::TrySetColumn<::aps_value_declarations::procedures::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_value_declarations::procedures::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                centrifuge_procedures::namespace_id,
-            >>::Error,
+            <T as ::diesel_builders::ValidateColumn<centrifuge_procedures::namespace_id>>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<centrifuge_procedures::id>>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<centrifuge_procedures::id>>::Error>,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_app_installations::procedures::namespace_id,
+                ::aps_value_declarations::procedures::namespace_id,
             >>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_app_installations::procedures::id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::resources::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_value_declarations::procedures::id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::resources::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
     {
         #[inline]
         fn try_key_ref(
             &mut self,
             key: CentrifugeProcedureKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError> {
+            ::diesel_builders::TrySetColumn::<centrifuge_procedures::namespace_id>::try_set_column(
+                self,
+                key.namespace_id,
+            )?;
+            ::diesel_builders::TrySetColumn::<centrifuge_procedures::id>::try_set_column(
+                self, key.id,
+            )?;
             ::diesel_builders::TrySetColumn::<
-                centrifuge_procedures::namespace_id,
+                ::aps_value_declarations::procedures::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
-                centrifuge_procedures::id,
-            >::try_set_column(self, key.id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_app_installations::procedures::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_app_installations::procedures::id,
+                ::aps_value_declarations::procedures::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::resources::id,
-            >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
+                self, key.id,
+            )?;
             Ok(self)
         }
     }
-    impl From<CentrifugeProcedureKey> for ::aps_app_installations::ProcedureKey {
+    impl From<CentrifugeProcedureKey> for ::aps_value_declarations::ProcedureKey {
         #[inline]
         fn from(key: CentrifugeProcedureKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -1692,7 +1688,7 @@ pub mod centrifuge_procedures_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         centrifuge_procedures,
-        ::aps_app_installations::procedures
+        ::aps_value_declarations::procedures
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         centrifuge_procedures,

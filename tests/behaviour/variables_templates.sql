@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(269);
+SELECT plan(353);
 
 SELECT set_eq($$SELECT id, storage_id::text FROM value_kinds$$,
   $$VALUES ('number', 'float'), ('integer', 'integer'), ('boolean', 'boolean'), ('text', 'text'), ('choice', 'text'), ('molecular_formula', 'text'),
@@ -32,8 +32,8 @@ RESET ROLE;
 SELECT lives_ok($$INSERT INTO catalog_functions (id, result_kind_id, use_id, label, description, owner_namespace_id, owner_id) VALUES
     ('example_constraint', 'boolean', 'constraint', 'Example constraint', 'Holds when its arguments meet the example.', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000001')$$,
   'a function used as a constraint holds its label and description');
-SELECT lives_ok($$INSERT INTO catalog_functions (id, result_kind_id, use_id, label, description, owner_namespace_id, owner_id) VALUES
-    ('example_derived', 'number', 'derived', 'Example derived value', 'Computes the example from its arguments.', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000002')$$,
+SELECT lives_ok($$INSERT INTO catalog_functions (id, result_kind_id, use_id, label, description, result_unit_rule_id, owner_namespace_id, owner_id) VALUES
+    ('example_derived', 'number', 'derived', 'Example derived value', 'Computes the example from its arguments.', 'any', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000002')$$,
   'a function used as a derived value holds its label and description');
 SELECT lives_ok($$INSERT INTO catalog_functions (id, result_kind_id, use_id, label, description, owner_namespace_id, owner_id) VALUES
     ('example_recipe_condition', 'boolean', 'recipe_condition', 'Minimum share of a family of ingredients', 'Holds when the family makes up at least the share.', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000003')$$,
@@ -150,11 +150,11 @@ SELECT lives_ok($$
       'minimum_float', '-Infinity', 'maximum_float', 'Infinity'))
     FROM (VALUES ('a4000000-0000-7000-8000-000000000001'::uuid), ('a4000000-0000-7000-8000-000000000002')) declared (id);
   INSERT INTO catalog_function_parameters (owner_namespace_id, owner_id, namespace_id, id, catalog_function_id, position, name, label, description, names_property,
-      unit_rule_id, unit_position, ratio_scale) VALUES
+      value_kind_id, unit_rule_id, unit_position, ratio_scale) VALUES
     ('bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000005', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4000000-0000-7000-8000-000000000001', 'at_least', 1, 'value', 'Value',
-      'The value compared with the bound.', false, 'any', NULL, false),
+      'The value compared with the bound.', false, 'number', 'any', NULL, false),
     ('bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000005', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4000000-0000-7000-8000-000000000002', 'at_least', 2, 'bound', 'Bound',
-      'The least admissible value, in the unit of the value.', false, 'parameter', 1, false)$$,
+      'The least admissible value, in the unit of the value.', false, 'number', 'parameter', 1, false)$$,
   'a parameter of a catalog function is a declaration holding its kind and both bounds');
 SELECT is((SELECT count(*) FROM value_declarations WHERE table_name_id = 'catalog_function_parameters'
     AND organization_id IS NULL), 2::BIGINT,
@@ -215,12 +215,16 @@ $$;
 CREATE FUNCTION pg_temp.requirement(requirement UUID, template UUID, input_variable UUID, required_template UUID, required_variable UUID,
     presence TEXT, details JSONB) RETURNS VOID LANGUAGE sql AS $$
   INSERT INTO public.procedure_template_origin_requirements (namespace_id, id, organization_namespace_id, organization_id,
-      procedure_template_namespace_id, procedure_template_id, input_variable_namespace_id, input_variable_id, required_template_namespace_id,
-      required_template_id, required_variable_namespace_id, required_variable_id, presence_id, through_sources, maximum_age,
+      procedure_template_namespace_id, procedure_template_id, input_variable_namespace_id, input_variable_id, input_value_kind_id, required_template_namespace_id,
+      required_template_id, required_template_organization_namespace_id, required_template_organization_id, required_variable_namespace_id,
+      required_variable_id, presence_id, through_sources, maximum_age,
       range_enforcement_id, hidden_variable_namespace_id, hidden_variable_id)
     VALUES ('30000000-0000-7000-8000-000000000001', requirement, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
       '30000000-0000-7000-8000-000000000001', template, '30000000-0000-7000-8000-000000000001', input_variable,
-      '30000000-0000-7000-8000-000000000001', required_template, '30000000-0000-7000-8000-000000000001', required_variable, presence,
+      (SELECT declaration.value_kind_id FROM public.value_declarations declaration WHERE declaration.id = input_variable),
+      '30000000-0000-7000-8000-000000000001', required_template,
+      '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
+      '30000000-0000-7000-8000-000000000001', required_variable, presence,
       coalesce((details ->> 'through_sources')::boolean, false), (details ->> 'maximum_age')::integer,
       coalesce(details ->> 'range_enforcement_id', 'strict'),
       CASE WHEN details ? 'hidden_variable_id' THEN '30000000-0000-7000-8000-000000000001'::uuid END, (details ->> 'hidden_variable_id')::uuid);
@@ -341,13 +345,83 @@ SELECT lives_ok($$
   SELECT pg_temp.variable(pg_temp.u('b1', 33), pg_temp.u('cb', 10), 'rotor volume', 'local',
     '{"value_kind_id": "number", "storage_id": "float", "quantity_kind_id": "volume", "unit": "mL", "minimum_float": 0, "maximum_float": "Infinity"}');
   INSERT INTO procedure_template_property_variables (variable_namespace_id, variable_id, resource_namespace_id, resource_id, organization_namespace_id,
-      organization_id, asset_variable_namespace_id, asset_variable_id, property_model_namespace_id, property_model_id, property_namespace_id, property_id)
+      organization_id, value_kind_id, unit_text, asset_variable_kind_id,
+      asset_variable_namespace_id, asset_variable_id, property_model_namespace_id, property_model_id, property_namespace_id, property_id)
     VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 33), '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10),
-      '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
+      '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', 'number', 'mL', 'asset',
       '30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 32), '30000000-0000-7000-8000-000000000001', 'a1000000-0000-7000-8000-000000000001',
       '30000000-0000-7000-8000-000000000001', 'a2000000-0000-7000-8000-000000000001');
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'a local reads a property declared on an ancestor of the model of an asset variable of its template, with its kind and unit');
+
+SAVEPOINT property_rules;
+SET CONSTRAINTS ALL DEFERRED;
+-- Reads, or under `writing` writes, `property` through `asset_variable` in the protocol's `variable`.
+CREATE FUNCTION pg_temp.property_variable(variable UUID, asset_variable UUID, property UUID, writing BOOLEAN) RETURNS VOID LANGUAGE sql AS $$
+  INSERT INTO public.procedure_template_property_variables (variable_namespace_id, variable_id, resource_namespace_id, resource_id, organization_namespace_id,
+      organization_id, value_kind_id, unit_text, asset_variable_kind_id, asset_variable_namespace_id, asset_variable_id, property_model_namespace_id,
+      property_model_id, property_namespace_id, property_id, writes)
+    SELECT declared.namespace_id, declared.id, declared.owner_namespace_id, declared.owner_id, declared.organization_namespace_id, declared.organization_id,
+      declared.value_kind_id, declared.unit_text, asset.value_kind_id, asset.namespace_id, asset.id, held.owner_namespace_id, held.owner_id,
+      held.namespace_id, held.id, writing
+    FROM public.value_declarations declared, public.value_declarations asset, public.value_declarations held
+    WHERE declared.id = variable AND asset.id = asset_variable AND held.id = property;
+$$;
+SELECT pg_temp.property(pg_temp.u('e1', 511), 'a1000000-0000-7000-8000-000000000001', 'remaining volume',
+  '{"value_kind_id": "number", "storage_id": "float", "quantity_kind_id": "volume", "unit": "mL", "minimum_float": 0, "maximum_float": "Infinity"}');
+UPDATE model_property_declarations SET applies_to_assets = true WHERE id = pg_temp.u('e1', 511);
+SELECT pg_temp.variable(pg_temp.u('b1', 500 + position::integer), pg_temp.u('cb', 10), 'read ' || position, direction, jsonb_build_object('value_kind_id', 'number',
+    'storage_id', 'float', 'quantity_kind_id', quantity, 'unit', unit, 'minimum_float', 0, 'maximum_float', 'Infinity', 'nullable', true))
+  FROM (VALUES (1, 'local', 'volume', 'mL'), (2, 'local', 'volume', 'uL'), (3, 'local', 'length', 'mm'), (4, 'input', 'volume', 'mL'),
+    (5, 'output', 'volume', 'mL')) read_variable (position, direction, quantity, unit);
+SELECT pg_temp.variable(pg_temp.u('b1', 506), pg_temp.u('cb', 10), 'read count', 'local',
+  '{"value_kind_id": "integer", "storage_id": "integer", "minimum_integer": 0, "maximum_integer": 9}');
+SELECT throws_ok(format('SELECT pg_temp.property_variable(%L, %L, %L, %L); SET CONSTRAINTS ALL IMMEDIATE', pg_temp.u('b1', variable), pg_temp.u('b1', asset), property, writing),
+    code, message, description)
+  FROM (VALUES
+    (501, 33, 'a2000000-0000-7000-8000-000000000001', false, '23514',
+      'new row for relation "procedure_template_property_variables" violates check constraint "procedure_template_property_variables_asset_variable_kind"',
+      'T507 refuses a scalar as the asset variable'),
+    (501, 1, 'a2000000-0000-7000-8000-000000000001', false, '23503',
+      'insert or update on table "procedure_template_property_variables" violates foreign key constraint "procedure_template_property_variables_asset_variable_fkey"',
+      'T507 refuses the asset variable of another template'),
+    (503, 41, 'a2000000-0000-7000-8000-000000000015', false, '23514', 'property is not declared for the model of its variable',
+      'T508 refuses a property of a model the declared model does not descend from'),
+    (503, 42, 'a2000000-0000-7000-8000-000000000015', false, '23514', 'property is not declared for the model of its variable',
+      'T508 refuses a property of a model the typing model does not descend from'),
+    (502, 32, 'a2000000-0000-7000-8000-000000000001', false, '23503',
+      'insert or update on table "procedure_template_property_variables" violates foreign key constraint "procedure_template_property_variables_property_fkey"',
+      'T509 refuses another unit than that of the property'),
+    (506, 32, 'a2000000-0000-7000-8000-000000000001', false, '23503',
+      'insert or update on table "procedure_template_property_variables" violates foreign key constraint "procedure_template_property_variables_property_fkey"',
+      'T509 refuses another kind than that of the property'),
+    (504, 32, 'a2000000-0000-7000-8000-000000000001', false, '23514', 'property variable is no local', 'T510 refuses an input reading a property'),
+    (505, 32, 'a2000000-0000-7000-8000-000000000001', false, '23514', 'property variable is no local', 'T510 refuses an output reading a property'),
+    (505, 32, 'a2000000-0000-7000-8000-000000000001', true, '23514', 'property variable writes a property of the model',
+      'T511 refuses writing a property of the model alone'),
+    (505, 41, 'e1000000-0000-7000-8000-000000000511', true, '23514', 'property variable writes a property of the model',
+      'T511 refuses writing through an asset model')) refused (variable, asset, property, writing, code, message, description);
+SELECT lives_ok(format('SELECT pg_temp.property_variable(%L, %L, %L, false); SET CONSTRAINTS ALL IMMEDIATE', pg_temp.u('b1', variable), pg_temp.u('b1', asset), property), description)
+  FROM (VALUES (501, 32, 'a2000000-0000-7000-8000-000000000001', 'T507 T509 T510 a local reads a property of the ancestor of the model of a rotor'),
+    (503, 32, 'a2000000-0000-7000-8000-000000000015', 'T508 a local reads a property of the model of a rotor')) reading (variable, asset, property, description);
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.variable(pg_temp.u('b1', 507), pg_temp.u('cb', 10), 'typing model', 'input',
+    '{"value_kind_id": "asset_model", "storage_id": "asset_model", "asset_model_namespace_id": "30000000-0000-7000-8000-000000000001",
+      "asset_model_id": "a1000000-0000-7000-8000-000000000001"}'),
+  pg_temp.variable(pg_temp.u('b1', 508), pg_temp.u('cb', 10), 'typed asset', 'input',
+    '{"value_kind_id": "asset", "storage_id": "asset", "typing_declaration_namespace_id": "30000000-0000-7000-8000-000000000001",
+      "typing_declaration_id": "b1000000-0000-7000-8000-000000000507", "role_id": "input", "requires_asset": false}');
+  SELECT pg_temp.property_variable(pg_temp.u('b1', 504), pg_temp.u('b1', 508), pg_temp.u('e1', 511), true);
+  UPDATE procedure_template_variables SET direction_id = 'local' WHERE id = pg_temp.u('b1', 505);
+  SELECT pg_temp.property_variable(pg_temp.u('b1', 505), pg_temp.u('b1', 507), 'a2000000-0000-7000-8000-000000000001', false);
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'T508 T511 a variable writes a property of assets through the model of its typing variable, and a local reads one of a model');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$UPDATE procedure_template_variables SET direction_id = 'input' WHERE id = pg_temp.u('b1', 501); SET CONSTRAINTS ALL IMMEDIATE$$, '23503',
+  'update or delete on table "procedure_template_variables" violates foreign key constraint "procedure_template_property_variables_reading_direction_fkey" on table "procedure_template_property_variables"',
+  'T510 keeps a reading variable a local');
+ROLLBACK TO property_rules;
+SET CONSTRAINTS ALL IMMEDIATE;
 SELECT lives_ok($$
   SELECT pg_temp.variable(pg_temp.u('b1', 34), pg_temp.u('cb', 10), 'mass', 'output',
     '{"value_kind_id": "number", "storage_id": "float", "quantity_kind_id": "mass", "unit": "g", "minimum_float": 0, "maximum_float": "Infinity",
@@ -459,10 +533,10 @@ SELECT lives_ok($$
     '{"value_kind_id": "number", "storage_id": "float", "quantity_kind_id": "mass", "unit": "mg", "minimum_float": 0, "maximum_float": "Infinity",
       "nullable": true}');
   INSERT INTO procedure_template_derived_variables (variable_namespace_id, variable_id, resource_namespace_id, resource_id, organization_namespace_id,
-      organization_id, catalog_function_id, instructs_variable_namespace_id, instructs_variable_id)
+      organization_id, catalog_function_id, result_kind_id, instructs_variable_namespace_id, instructs_variable_id)
     VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 38), '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10),
       '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
-      'example_derived', '30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 37));
+      'example_derived', 'number', '30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 37));
   INSERT INTO procedure_template_derived_arguments (namespace_id, id, derived_variable_namespace_id, derived_variable_id, position, resource_namespace_id,
       resource_id, organization_namespace_id, organization_id, argument_variable_namespace_id, argument_variable_id)
     VALUES ('30000000-0000-7000-8000-000000000001', gen_random_uuid(), '30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 38), 1, '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10),
@@ -470,6 +544,20 @@ SELECT lives_ok($$
       '30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 35));
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'a nullable derived variable over a nullable argument instructs an input of its template of the kind of its result');
+SELECT throws_ok(format('UPDATE procedure_template_derived_variables SET %s WHERE variable_id = pg_temp.u(''b1'', 38); SET CONSTRAINTS ALL IMMEDIATE', change), '23503',
+    'insert or update on table "procedure_template_derived_variables" violates foreign key constraint "procedure_template_derived_variables_' || constraint_name || '"',
+    'T617 refuses ' || description)
+  FROM (VALUES ('instructs_variable_id = pg_temp.u(''b1'', 34)', 'instructs_variable_fkey', 'instructing an output'),
+    ('instructs_variable_id = pg_temp.u(''b1'', 62)', 'instructs_variable_fkey', 'instructing a variable of another template'),
+    ('instructs_variable_id = pg_temp.u(''b1'', 32)', 'instructs_kind_fkey', 'instructing a variable of another kind'),
+    ('result_kind_id = ''asset''', 'result_kind_fkey', 'a kind the function does not compute')) refused (change, constraint_name, description);
+SELECT throws_ok($$INSERT INTO procedure_template_derived_variables (variable_namespace_id, variable_id, resource_namespace_id, resource_id, organization_namespace_id,
+      organization_id, catalog_function_id, result_kind_id, instructs_variable_namespace_id, instructs_variable_id)
+    VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 36), '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10),
+      '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
+      'example_derived', 'number', '30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 37))$$, '23505',
+  'duplicate key value violates unique constraint "procedure_template_derived_variables_instructs_variable_key"',
+  'T617 refuses a second derived variable instructing one input');
 SELECT lives_ok($$
   INSERT INTO procedure_template_constraints (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id,
       procedure_template_id, catalog_function_id)
@@ -521,17 +609,18 @@ SELECT lives_ok($$
   'a hidden requirement names the group of the allocating run as the value to hide, with no age');
 SELECT lives_ok($$
   INSERT INTO procedure_template_origin_conditions (namespace_id, id, organization_namespace_id, organization_id, requirement_namespace_id,
-      requirement_id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id, required_template_id, catalog_function_id)
+      requirement_id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id, required_template_id,
+      required_template_organization_namespace_id, required_template_organization_id, catalog_function_id)
     SELECT '30000000-0000-7000-8000-000000000001', condition_id, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
       '30000000-0000-7000-8000-000000000001', pg_temp.u('b7', 1), '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 21),
-      '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 20), 'at_least'
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 20), '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', 'at_least'
     FROM unnest(ARRAY[pg_temp.u('b8', 1), pg_temp.u('b8', 2)]) condition_id;
   INSERT INTO procedure_template_origin_condition_arguments (namespace_id, id, condition_namespace_id, condition_id, position, organization_namespace_id,
       organization_id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id, required_template_id,
-      origin_variable_namespace_id, origin_variable_id, requiring_variable_namespace_id, requiring_variable_id, fixed)
+      required_template_organization_namespace_id, required_template_organization_id, origin_variable_namespace_id, origin_variable_id, requiring_variable_namespace_id, requiring_variable_id, fixed)
     SELECT '30000000-0000-7000-8000-000000000001', gen_random_uuid(), '30000000-0000-7000-8000-000000000001', condition_id, argument_position, '30000000-0000-7000-8000-000000000001',
       '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 21), '30000000-0000-7000-8000-000000000001',
-      pg_temp.u('cb', 20), CASE WHEN origin_variable IS NOT NULL THEN '30000000-0000-7000-8000-000000000001'::uuid END, origin_variable,
+      pg_temp.u('cb', 20), '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', CASE WHEN origin_variable IS NOT NULL THEN '30000000-0000-7000-8000-000000000001'::uuid END, origin_variable,
       CASE WHEN requiring_variable IS NOT NULL THEN '30000000-0000-7000-8000-000000000001'::uuid END, requiring_variable,
       origin_variable IS NULL AND requiring_variable IS NULL
     FROM (VALUES (pg_temp.u('b8', 1), 1, pg_temp.u('b1', 52), NULL::uuid), (pg_temp.u('b8', 1), 2, NULL, pg_temp.u('b1', 62)),
@@ -539,6 +628,89 @@ SELECT lives_ok($$
       origin_variable, requiring_variable);
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'T345 a requirement narrows its origin by constraints whose arguments each name an origin variable, a requiring variable or a fixed value');
+SAVEPOINT origin_rules;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.variable(pg_temp.u('b1', number), pg_temp.u('cb', 21), variable_name, direction,
+    '{"value_kind_id": "number", "storage_id": "float", "quantity_kind_id": "mass", "unit": "g", "minimum_float": 0, "maximum_float": "Infinity", "nullable": true}')
+  FROM (VALUES (63, 'corrected weight', 'local'), (64, 'final weight', 'output')) variable (number, variable_name, direction);
+SELECT pg_temp.variable(pg_temp.u('b1', 65), pg_temp.u('cb', 21), 'animals', 'input',
+    '{"value_kind_id": "asset_collection", "storage_id": "asset_collection", "asset_model_namespace_id": "30000000-0000-7000-8000-000000000001",
+      "asset_model_id": "a1000000-0000-7000-8000-000000000001", "role_id": "input", "minimum_count": 1, "maximum_count": 8, "shortfall_fails": true}');
+SELECT throws_ok(format('SELECT pg_temp.requirement(%L, %L, %L, %L, %L, %L, %L); SET CONSTRAINTS ALL IMMEDIATE', pg_temp.u('b7', 9), pg_temp.u('cb', 21),
+      pg_temp.u('b1', input), pg_temp.u('cb', template), pg_temp.u('b1', required), presence, details), '23514',
+    CASE WHEN refusal LIKE 'origin %' THEN refusal ELSE 'new row for relation "procedure_template_origin_requirements" violates check constraint "procedure_template_origin_requirements_'
+      || refusal || '"' END, description)
+  FROM (VALUES
+    (63, 20, 52, 'required', '{}', 'origin requirement names a variable that is no input', 'T336 refuses a requirement on a local'),
+    (64, 20, 52, 'required', '{}', 'origin requirement names a variable that is no input', 'T336 refuses a requirement on an output'),
+    (62, 20, 51, 'required', '{}', 'origin requirement kinds differ', 'T337 refuses a required variable of another kind'),
+    (62, 1, 3, 'required', '{}', 'origin requirement on a value names a variable that is no output', 'T338 refuses a value requirement on a local'),
+    (61, 20, 52, 'required', '{}', 'origin requirement on an asset names a variable that is no asset', 'T339 refuses an asset requirement on a number'),
+    (62, 21, 64, 'required', '{}', 'origin requirement names a variable of its own template', 'T340 refuses a variable of the requiring template'),
+    (62, 20, 52, 'forbidden', '{}', 'asset_only', 'T341 refuses forbidding the history of a scalar'),
+    (62, 20, 52, 'required', '{"through_sources": true}', 'asset_only', 'T342 refuses the sources of a scalar'),
+    (62, 20, 52, 'required', '{"maximum_age": 0}', 'maximum_age', 'T343 refuses a maximum age of zero'),
+    (62, 20, 52, 'required', '{"maximum_age": -1}', 'maximum_age', 'T343 refuses a negative maximum age'),
+    (61, 20, 53, 'forbidden', '{"maximum_age": 60}', 'maximum_age', 'T343 refuses a maximum age under forbidden'),
+    (61, 20, 53, 'hidden', '{"maximum_age": 60, "hidden_variable_id": "b1000000-0000-7000-8000-000000000051"}', 'maximum_age', 'T498 refuses a maximum age under hidden'),
+    (61, 20, 53, 'required', '{"hidden_variable_id": "b1000000-0000-7000-8000-000000000051"}', 'hidden_variable', 'T496 refuses a hidden variable under required'),
+    (61, 20, 53, 'forbidden', '{"hidden_variable_id": "b1000000-0000-7000-8000-000000000051"}', 'hidden_variable', 'T496 refuses a hidden variable under forbidden'),
+    (61, 20, 53, 'hidden', '{}', 'hidden_variable', 'T496 refuses hidden without the variable to hide'),
+    (65, 20, 53, 'required', '{}', 'no_collection', 'refuses a requirement on a collection')
+  ) refused (input, template, required, presence, details, refusal, description);
+SELECT throws_ok($$SELECT pg_temp.requirement(pg_temp.u('b7', 9), pg_temp.u('cb', 21), pg_temp.u('b1', 61), pg_temp.u('cb', 20), pg_temp.u('b1', 53), 'hidden',
+    '{"hidden_variable_id": "b1000000-0000-7000-8000-000000000002"}'); SET CONSTRAINTS ALL IMMEDIATE$$, '23503',
+  'insert or update on table "procedure_template_origin_requirements" violates foreign key constraint "procedure_template_origin_requirements_hidden_variable_fkey"',
+  'T497 refuses hiding a variable of another template');
+SELECT throws_ok($$UPDATE procedure_template_variables SET direction_id = 'local' WHERE id = pg_temp.u('b1', 62); SET CONSTRAINTS ALL IMMEDIATE$$, '23503',
+  'update or delete on table "procedure_template_variables" violates foreign key constraint "procedure_template_origin_requirements_input_direction_fkey" on table "procedure_template_origin_requirements"',
+  'T336 keeps the variable of a requirement an input');
+SELECT throws_ok($$INSERT INTO procedure_template_origin_conditions (namespace_id, id, organization_namespace_id, organization_id, requirement_namespace_id,
+      requirement_id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id, required_template_id,
+      required_template_organization_namespace_id, required_template_organization_id, catalog_function_id)
+    VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('b8', 9), '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('b7', 1), '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 21),
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 20), '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', 'example_derived')$$, '23514',
+  'function has incompatible result or use', 'T344 refuses a derived function as a condition');
+-- Adds to the condition of the weight an argument at `argument_position` naming one of the two variables.
+CREATE FUNCTION pg_temp.condition_argument(argument_position INTEGER, origin UUID, requiring UUID) RETURNS VOID LANGUAGE sql AS $$
+  INSERT INTO public.procedure_template_origin_condition_arguments (namespace_id, id, condition_namespace_id, condition_id, position, organization_namespace_id,
+      organization_id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id, required_template_id,
+      required_template_organization_namespace_id, required_template_organization_id, origin_variable_namespace_id, origin_variable_id, requiring_variable_namespace_id, requiring_variable_id, fixed)
+    VALUES ('30000000-0000-7000-8000-000000000001', gen_random_uuid(), '30000000-0000-7000-8000-000000000001', pg_temp.u('b8', 1), argument_position,
+      '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 21),
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 20), '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', CASE WHEN origin IS NOT NULL THEN '30000000-0000-7000-8000-000000000001'::uuid END, origin,
+      CASE WHEN requiring IS NOT NULL THEN '30000000-0000-7000-8000-000000000001'::uuid END, requiring, false);
+$$;
+DELETE FROM procedure_template_origin_condition_arguments WHERE condition_id = pg_temp.u('b8', 1);
+SELECT throws_ok(format('SELECT pg_temp.condition_argument(%L, %L, %L)', argument_position, pg_temp.u('b1', origin), pg_temp.u('b1', requiring)), '23514', refusal, description)
+  FROM (VALUES (1, 2, NULL::integer, 'origin condition argument is outside the template of the required variable', 'T346 refuses an origin variable of a third template'),
+    (2, NULL, 52, 'origin condition argument is outside the requiring template', 'T347 refuses a requiring variable of the origin template'),
+    (1, 51, NULL, 'function argument is incompatible', 'T348 refuses an origin variable of another kind than its parameter'),
+    (2, NULL, 61, 'function argument is incompatible', 'T348 refuses a requiring variable of another kind than its parameter'),
+    (3, 52, NULL, 'function argument is incompatible', 'T348 refuses an argument at a position without a parameter')
+  ) refused (argument_position, origin, requiring, refusal, description);
+SELECT lives_ok($$SELECT pg_temp.condition_argument(1, pg_temp.u('b1', 52), NULL), pg_temp.condition_argument(2, NULL, pg_temp.u('b1', 62));
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'T346 T347 T348 a condition compares the origin weight with the weight of the requiring run');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.fixed_value(pg_temp.u('e9', 649), pg_temp.u('cb', 21), 'procedure_template_origin_condition_values',
+    'condition', pg_temp.u('b8', 2), 2); UPDATE public.values SET float_value = 'NaN' WHERE id = pg_temp.u('e9', 649)$$, '23514',
+  'new row for relation "values" violates check constraint "values_float_finite"', 'T349 refuses a fixed origin argument that is no finite number');
+SELECT lives_ok($$SELECT pg_temp.requirement(pg_temp.u('b7', 10 + position), pg_temp.u('cb', 21), pg_temp.u('b1', 62), pg_temp.u('cb', position), required, 'required', '{}')
+    FROM (VALUES (1, pg_temp.u('b1', 2)), (2, pg_temp.u('b1', 12))) producer (position, required);
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'T375 two producers of one input are two requirements');
+SET CONSTRAINTS ALL DEFERRED;
+GRANT EXECUTE ON FUNCTION pg_temp.requirement(UUID, UUID, UUID, UUID, UUID, TEXT, JSONB) TO authenticated;
+SET ROLE authenticated;
+SELECT lives_ok($$SELECT pg_temp.requirement(pg_temp.u('b7', 20), pg_temp.u('cb', 21), pg_temp.u('b1', 62), pg_temp.u('cb', 20), pg_temp.u('b1', 52), 'required', '{}');
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'T480 an author reading the required template writes the requirement');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.requirement(pg_temp.u('b7', 21), pg_temp.u('cb', 21), pg_temp.u('b1', 62), pg_temp.u('cb', 99), pg_temp.u('b1', 99), 'required', '{}')$$,
+  '42501', 'new row violates row-level security policy for table "procedure_template_origin_requirements"',
+  'T480 refuses a variable of a template its author cannot read');
+RESET ROLE;
+ROLLBACK TO origin_rules;
+SET CONSTRAINTS ALL IMMEDIATE;
 SAVEPOINT condition_sources;
 SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 21))$$, '23514',
   'procedure template cb000000-0000-7000-8000-000000000021 has a fixed origin condition argument without a value',
@@ -782,6 +954,12 @@ SELECT throws_ok($$UPDATE procedure_template_call_bindings SET child_role_id = N
   'new row for relation "procedure_template_call_bindings" violates check constraint "procedure_template_call_bindings_child_role_presence"',
   'T44 requires a role copy when its presence flag is true');
 ROLLBACK TO body_checks;
+SELECT pg_temp.requirement(pg_temp.u('b7', 72), pg_temp.u('cb', 10), pg_temp.u('b1', 37), pg_temp.u('cb', 20), pg_temp.u('b1', 52), 'required', '{}');
+UPDATE procedure_template_rule_reads SET name = 'weight' WHERE rule_id = pg_temp.u('b2', 3);
+SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10))$$, '23514',
+  'Decision rule of step dry until dry of procedure template protocol reads weight, which the template does not declare',
+  'T372 refuses a rule reading the origin run of a requirement of its template');
+ROLLBACK TO body_checks;
 UPDATE procedure_template_rule_reads SET name = 'sample' WHERE rule_id = pg_temp.u('b2', 3);
 SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10))$$, '23514',
   'Decision rule of step dry until dry of procedure template protocol reads sample, which the template does not declare',
@@ -1015,6 +1193,22 @@ SET CONSTRAINTS ALL DEFERRED;
 
 -- A second version of the protocol keeps the first as its first version.
 SELECT pg_temp.create_ownable(pg_temp.u('cb', 11));
+-- Writes the version `template_version` of the protocol under `first_version`.
+CREATE FUNCTION pg_temp.protocol_version(template_version INTEGER, first_version UUID) RETURNS VOID LANGUAGE sql AS $$
+  INSERT INTO public.procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name,
+      version, previous_version_namespace_id, previous_version_id, previous_version, first_version_namespace_id, first_version_id, live_namespace_id, live_id)
+    VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 11), '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
+      '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'procedure_templates',
+      CASE WHEN template_version = 1 THEN 'other protocol' ELSE 'protocol' END, template_version,
+      CASE WHEN template_version > 1 THEN '30000000-0000-7000-8000-000000000001'::uuid END, CASE WHEN template_version > 1 THEN pg_temp.u('cb', 10) END,
+      nullif(template_version - 1, 0), '30000000-0000-7000-8000-000000000001', first_version, '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 11));
+$$;
+SELECT throws_ok($$SELECT pg_temp.protocol_version(2, pg_temp.u('cb', 1))$$, '23514',
+  'procedure template cb000000-0000-7000-8000-000000000011 does not keep the first version of the version it follows',
+  'T350 refuses a later version of another chain');
+SELECT throws_ok($$SELECT pg_temp.protocol_version(1, pg_temp.u('cb', 1))$$, '23514',
+  'new row for relation "procedure_templates" violates check constraint "procedure_templates_first_version_itself"',
+  'T350 refuses a first version naming another template');
 SELECT lives_ok($$
   INSERT INTO procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name,
       version, previous_version_namespace_id, previous_version_id, previous_version, first_version_namespace_id, first_version_id, live_namespace_id, live_id)
@@ -1101,6 +1295,67 @@ SELECT throws_ok($$UPDATE catalog_function_parameters SET unit_rule_id = 'undecl
     WHERE id = 'a4000000-0000-7000-8000-000000000001'$$, '23503',
   'insert or update on table "catalog_function_parameters" violates foreign key constraint "catalog_function_parameters_unit_rule_id_fkey"',
   'T607 refuses an undeclared unit rule');
+ROLLBACK TO parameter_bounds;
+
+-- A catalog function `scale` of a number in any unit, a factor in `1`, a bound in the unit of the number and a flag.
+SELECT lives_ok($$
+  INSERT INTO catalog_functions (id, result_kind_id, use_id, label, description, result_unit_rule_id, result_unit_position, owner_namespace_id, owner_id)
+    VALUES ('scale', 'number', 'derived', 'Scale', 'Multiplies the number by the factor.', 'parameter', 1,
+      'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000614');
+  SELECT pg_temp.declare(jsonb_build_object('namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'id', pg_temp.u('d6', position),
+      'owner_namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'owner_id', 'a4f00000-0000-7000-8000-000000000614',
+      'table_name_id', 'catalog_function_parameters') || limits)
+    FROM (VALUES (1, '{"value_kind_id": "number", "storage_id": "float", "minimum_float": "-Infinity", "maximum_float": "Infinity"}'::jsonb),
+      (2, '{"value_kind_id": "number", "storage_id": "float", "minimum_float": 0, "maximum_float": "Infinity", "unit": "1"}'),
+      (3, '{"value_kind_id": "number", "storage_id": "float", "minimum_float": "-Infinity", "maximum_float": "Infinity"}'),
+      (4, '{"value_kind_id": "boolean", "storage_id": "boolean"}')) declared (position, limits);
+  INSERT INTO catalog_function_parameters (owner_namespace_id, owner_id, namespace_id, id, catalog_function_id, position, name, label, description,
+      value_kind_id, unit_text, unit_rule_id, unit_position, ratio_scale)
+    SELECT 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000614', 'bc3cf2e2-768c-4af9-bf86-65f23378a212',
+      pg_temp.u('d6', position), 'scale', position, 'parameter ' || position, 'Parameter', 'An argument.', kind, unit, rule, followed, ratio
+    FROM (VALUES (1, 'number', '', 'any', NULL::integer, true), (2, 'number', '1', 'unit', NULL, true), (3, 'number', '', 'parameter', 1, false),
+      (4, 'boolean', '', NULL, NULL, NULL)) parameter (position, kind, unit, rule, followed, ratio);
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'T614 T615 T616 T639 a function states a unit rule and a ratio scale for each number and none for a boolean');
+SET CONSTRAINTS ALL DEFERRED;
+-- Refuses the change `change` of the parameter at `parameter_position` of `scale` by `constraint_name`.
+CREATE FUNCTION pg_temp.refuses_parameter(parameter_position INTEGER, change TEXT, constraint_name TEXT, description TEXT) RETURNS TEXT LANGUAGE sql AS $$
+  SELECT throws_ok(format('UPDATE catalog_function_parameters SET %s WHERE catalog_function_id = ''scale'' AND position = %s', change, parameter_position),
+    '23514', format('new row for relation "catalog_function_parameters" violates check constraint "%s"', constraint_name), description)
+$$;
+SELECT pg_temp.refuses_parameter(4, $$unit_rule_id = 'any'$$, 'catalog_function_parameters_unit_rule', 'T614 refuses a unit rule on a boolean parameter');
+SELECT pg_temp.refuses_parameter(1, 'unit_rule_id = NULL', 'catalog_function_parameters_unit_rule', 'T614 refuses a number parameter without a unit rule');
+SELECT pg_temp.refuses_parameter(1, $$unit_rule_id = 'product'$$, 'catalog_function_parameters_unit_rule', 'T614 refuses the rule product on a parameter');
+SELECT pg_temp.refuses_parameter(1, $$unit_rule_id = 'unit'$$, 'catalog_function_parameters_unit_rule', 'T614 refuses the rule unit without its unit');
+SELECT pg_temp.refuses_parameter(2, $$unit_rule_id = 'any'$$, 'catalog_function_parameters_unit_rule', 'T614 refuses a unit without the rule unit');
+SELECT throws_ok($$UPDATE catalog_function_parameters SET unit_text = 'mg' WHERE catalog_function_id = 'scale' AND position = 2; SET CONSTRAINTS ALL IMMEDIATE$$,
+  '23503', 'insert or update on table "catalog_function_parameters" violates foreign key constraint "catalog_function_parameters_declaration_unit_fkey"',
+  'T614 refuses a parameter naming another unit than its declaration');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.refuses_parameter(1, 'unit_position = 2', 'catalog_function_parameters_unit_position', 'T615 refuses a position without the rule parameter');
+SELECT pg_temp.refuses_parameter(3, 'unit_position = NULL', 'catalog_function_parameters_unit_position', 'T615 refuses the rule parameter without a position');
+SELECT pg_temp.refuses_parameter(3, 'unit_position = 3', 'catalog_function_parameters_unit_position', 'T615 refuses the position of the parameter itself');
+SELECT throws_ok($$UPDATE catalog_function_parameters SET unit_position = 4 WHERE catalog_function_id = 'scale' AND position = 3$$, '23503',
+  'insert or update on table "catalog_function_parameters" violates foreign key constraint "catalog_function_parameters_unit_position_fkey"',
+  'T615 refuses the position of a boolean parameter');
+SELECT pg_temp.refuses_parameter(4, 'ratio_scale = false', 'catalog_function_parameters_ratio_scale', 'T639 refuses a ratio scale on a boolean parameter');
+SELECT pg_temp.refuses_parameter(1, 'ratio_scale = NULL', 'catalog_function_parameters_ratio_scale', 'T639 refuses a number parameter without a ratio scale');
+SELECT throws_ok(format('UPDATE catalog_functions SET %s WHERE id = %L', change, function), '23514',
+    'new row for relation "catalog_functions" violates check constraint "catalog_functions_result_unit_rule"', 'T616 refuses ' || description)
+  FROM (VALUES ('at_least', $$result_unit_rule_id = 'any'$$, 'a unit rule on a boolean result'),
+    ('scale', 'result_unit_rule_id = NULL, result_unit_position = NULL', 'a number result without a unit rule'),
+    ('scale', $$result_unit_rule_id = 'unit', result_unit_position = NULL$$, 'the rule unit on a result'),
+    ('scale', $$result_unit_rule_id = 'product'$$, 'a position without the rule parameter'),
+    ('scale', 'result_unit_position = NULL', 'the rule parameter without a position')) refused (function, change, description);
+SELECT lives_ok($$UPDATE catalog_functions SET result_unit_rule_id = 'product', result_unit_position = NULL WHERE id = 'scale'$$,
+  'T616 a number result follows the product of its arguments');
+SET ROLE authenticated;
+SELECT is((SELECT count(*) FROM catalog_functions WHERE id = 'scale'), 1::BIGINT, 'T324 a client reads a function a migration added');
+SELECT throws_ok($$INSERT INTO catalog_functions (id, result_kind_id, use_id, label, description, owner_namespace_id, owner_id)
+    VALUES ('forged', 'boolean', 'constraint', 'Forged', 'Written by a client.', '30000000-0000-7000-8000-000000000001', gen_random_uuid())$$, '42501',
+  'permission denied for table catalog_functions', 'T324 a client adds no function to the catalog');
+RESET ROLE;
+ROLLBACK TO parameter_bounds;
 
 SET ROLE authenticated;
 SELECT pg_temp.new_template(pg_temp.u('ec', 90), 'JSON consumer');
@@ -1251,6 +1506,19 @@ FROM unnest(ARRAY['no-such-unit', 'm+2', 'm02', 'm1', '(m)']) spelling;
 SELECT lives_ok($$INSERT INTO quantity_kinds (id, unit_symbol, ucum_code)
     SELECT spelling, spelling, spelling FROM unnest(ARRAY['m2', 'm', 'm.s', 's.m']) spelling$$,
     'T408 T641 accepts strict quantity codes');
+SELECT is(evaluated, expected, 'T474 ' || expression) FROM (VALUES
+  ('mg is strict', ucum_is_strict('mg'), true),
+  ('no-such-unit is not strict', ucum_is_strict('no-such-unit'), false),
+  ('mg is commensurable with kg', ucum_is_commensurable('mg', 'kg'), true),
+  ('mg is not commensurable with mL', ucum_is_commensurable('mg', 'mL'), false),
+  ('km is the same unit as 1000.m', ucum_is_same_unit('km', '1000.m'), true),
+  ('mg is not the same unit as g', ucum_is_same_unit('mg', 'g'), false),
+  ('mg is on a ratio scale', ucum_is_ratio_scale('mg'), true),
+  ('Cel is not on a ratio scale', ucum_is_ratio_scale('Cel'), false),
+  ('the coherent unit of Cel is K', ucum_coherent_unit('Cel') = 'K', true),
+  ('the coherent unit of mL is m3', ucum_coherent_unit('mL') = 'm3', true),
+  ('25 Cel is 298.15 K', ucum_convert(25, 'Cel', 'K') = 298.15, true),
+  ('5 mg is 0.000005 kg', ucum_convert(5, 'mg', 'kg') = 0.000005, true)) agreement (expression, evaluated, expected);
 SELECT ok(ucum_is_valid('m+2') AND ucum_is_strict('m2') AND ucum_is_commensurable('mg', 'kg')
     AND ucum_is_same_unit('km', '1000.m') AND ucum_is_ratio_scale('mg')
     AND ucum_coherent_unit('Cel') = 'K' AND abs(ucum_convert(5, 'mg', 'kg') - 0.000005) < 1e-12,

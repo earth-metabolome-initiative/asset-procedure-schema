@@ -8,12 +8,12 @@ static ALLOCATOR: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 use core::convert::Infallible;
 
 use aps::{AssetColumns, TypedRows};
-use aps_app_installations::{disposal_procedures, procedure_assets, procedures};
 use aps_assets::{Asset, AssetKey, assets};
 use aps_procedure_templates::{ProcedureTemplateKey, procedure_template_slots};
 use aps_resources::asset_models;
 use aps_test_utils::{Pizza, Replica, Tenant};
 use aps_traits::validation::validated;
+use aps_value_declarations::{disposal_procedures, procedure_assets, procedures};
 use diesel::{
     ExpressionMethods, NullableExpressionMethods, QueryDsl, RunQueryDsl, SelectableHelper,
     SqliteConnection,

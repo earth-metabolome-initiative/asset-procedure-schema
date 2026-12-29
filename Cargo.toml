@@ -12,20 +12,16 @@ members = [
   "crates/procedure-like",
   "crates/aps-connetto",
   "aps/aps-account_events",
-  "aps/aps-app_installations",
+  "aps/aps-value_declarations",
   "aps/aps-sample_models",
   "aps/aps-app_blocks",
   "aps/aps-organizations",
   "aps/aps-assets",
   "aps/aps-resources",
-  "aps/aps-model_property_declarations",
-  "aps/aps-values",
   "aps/aps-audit_events",
   "aps/aps-ball_mill_machine_models",
   "aps/aps-commercial_products",
-  "aps/aps-procedure_templates",
   "aps/aps-centrifuge_models",
-  "aps/aps-commercial_freezer_models",
   "aps/aps-connetto_courier_notices",
   "aps/aps-connetto_durable_instances",
   "aps/aps-connetto_durable_receipts",
@@ -42,9 +38,8 @@ members = [
   "aps/aps-connetto_policy_changes",
   "aps/aps-connetto_writers",
   "aps/aps-connetto_sync_events",
+  "aps/aps-procedure_templates",
   "aps/aps-device_certificate_numbers",
-  "aps/aps-users",
-  "aps/aps-freezer_models",
   "aps/aps-photograph_procedure_templates",
   "aps/aps-platform_audit_events",
   "aps/aps-platform_user_blocks",
@@ -89,20 +84,16 @@ aps-test-utils = { path = "crates/aps-test-utils" }
 procedure-template-visitor = { path = "crates/procedure-template-visitor" }
 procedure-like = { path = "crates/procedure-like" }
 aps-account_events = { version = "=0.1.0", path = "aps/aps-account_events" }
-aps-app_installations = { version = "=0.1.0", path = "aps/aps-app_installations" }
+aps-value_declarations = { version = "=0.1.0", path = "aps/aps-value_declarations" }
 aps-sample_models = { version = "=0.1.0", path = "aps/aps-sample_models" }
 aps-app_blocks = { version = "=0.1.0", path = "aps/aps-app_blocks" }
 aps-organizations = { version = "=0.1.0", path = "aps/aps-organizations" }
 aps-assets = { version = "=0.1.0", path = "aps/aps-assets" }
 aps-resources = { version = "=0.1.0", path = "aps/aps-resources" }
-aps-model_property_declarations = { version = "=0.1.0", path = "aps/aps-model_property_declarations" }
-aps-values = { version = "=0.1.0", path = "aps/aps-values" }
 aps-audit_events = { version = "=0.1.0", path = "aps/aps-audit_events" }
 aps-ball_mill_machine_models = { version = "=0.1.0", path = "aps/aps-ball_mill_machine_models" }
 aps-commercial_products = { version = "=0.1.0", path = "aps/aps-commercial_products" }
-aps-procedure_templates = { version = "=0.1.0", path = "aps/aps-procedure_templates" }
 aps-centrifuge_models = { version = "=0.1.0", path = "aps/aps-centrifuge_models" }
-aps-commercial_freezer_models = { version = "=0.1.0", path = "aps/aps-commercial_freezer_models" }
 aps-connetto_courier_notices = { version = "=0.1.0", path = "aps/aps-connetto_courier_notices" }
 aps-connetto_durable_instances = { version = "=0.1.0", path = "aps/aps-connetto_durable_instances" }
 aps-connetto_durable_receipts = { version = "=0.1.0", path = "aps/aps-connetto_durable_receipts" }
@@ -119,9 +110,8 @@ aps-connetto_oplog_xids = { version = "=0.1.0", path = "aps/aps-connetto_oplog_x
 aps-connetto_policy_changes = { version = "=0.1.0", path = "aps/aps-connetto_policy_changes" }
 aps-connetto_writers = { version = "=0.1.0", path = "aps/aps-connetto_writers" }
 aps-connetto_sync_events = { version = "=0.1.0", path = "aps/aps-connetto_sync_events" }
+aps-procedure_templates = { version = "=0.1.0", path = "aps/aps-procedure_templates" }
 aps-device_certificate_numbers = { version = "=0.1.0", path = "aps/aps-device_certificate_numbers" }
-aps-users = { version = "=0.1.0", path = "aps/aps-users" }
-aps-freezer_models = { version = "=0.1.0", path = "aps/aps-freezer_models" }
 aps-photograph_procedure_templates = { version = "=0.1.0", path = "aps/aps-photograph_procedure_templates" }
 aps-platform_audit_events = { version = "=0.1.0", path = "aps/aps-platform_audit_events" }
 aps-platform_user_blocks = { version = "=0.1.0", path = "aps/aps-platform_user_blocks" }

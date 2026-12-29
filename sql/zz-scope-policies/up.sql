@@ -2272,6 +2272,7 @@ CREATE POLICY procedure_template_derived_variables_scope_insert ON procedure_tem
   WITH CHECK ((SELECT authz.scope_allows('procedure_template_derived_variables', 'insert'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_derived_variables', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('catalog_functions', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('procedure_template_variables', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_templates', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('value_declarations', 'read'::authz.list_verb)));
 
@@ -2291,6 +2292,7 @@ CREATE POLICY procedure_template_origin_condition_arguments_scope_read ON proced
 CREATE POLICY procedure_template_origin_condition_arguments_scope_insert ON procedure_template_origin_condition_arguments AS RESTRICTIVE FOR INSERT TO bot_installation, delegated
   WITH CHECK ((SELECT authz.scope_allows('procedure_template_origin_condition_arguments', 'insert'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_origin_condition_arguments', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('catalog_function_parameters', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_origin_conditions', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_templates', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('value_declarations', 'read'::authz.list_verb)));
@@ -2354,6 +2356,7 @@ CREATE POLICY procedure_template_origin_requirements_scope_insert ON procedure_t
   WITH CHECK ((SELECT authz.scope_allows('procedure_template_origin_requirements', 'insert'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_origin_requirements', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('origin_presences', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('procedure_template_variables', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_templates', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('range_enforcements', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('value_declarations', 'read'::authz.list_verb)));
@@ -2398,7 +2401,9 @@ CREATE POLICY procedure_template_property_variables_scope_read ON procedure_temp
 CREATE POLICY procedure_template_property_variables_scope_insert ON procedure_template_property_variables AS RESTRICTIVE FOR INSERT TO bot_installation, delegated
   WITH CHECK ((SELECT authz.scope_allows('procedure_template_property_variables', 'insert'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_property_variables', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('asset_model_ancestors', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('model_property_declarations', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('procedure_template_variables', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_templates', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('value_declarations', 'read'::authz.list_verb)));
 

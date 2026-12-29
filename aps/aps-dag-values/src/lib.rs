@@ -1,122 +1,4 @@
 #[doc(no_inline)]
-pub use aps_app_installations;
-#[doc(no_inline)]
-pub use aps_app_installations::AssetCollectionElement;
-#[doc(no_inline)]
-pub use aps_app_installations::AssetMove;
-#[doc(no_inline)]
-pub use aps_app_installations::AssetUse;
-#[doc(no_inline)]
-pub use aps_app_installations::ContainerOccupancy;
-#[doc(no_inline)]
-pub use aps_app_installations::ContainerSealingProcedure;
-#[doc(no_inline)]
-pub use aps_app_installations::DisposalProcedure;
-#[doc(no_inline)]
-pub use aps_app_installations::MoveExit;
-#[doc(no_inline)]
-pub use aps_app_installations::Procedure;
-#[doc(no_inline)]
-pub use aps_app_installations::ProcedureAsset;
-#[doc(no_inline)]
-pub use aps_app_installations::ProcedureBoundValue;
-#[doc(no_inline)]
-pub use aps_app_installations::ProcedureBranchDecision;
-#[doc(no_inline)]
-pub use aps_app_installations::ProcedureDecision;
-#[doc(no_inline)]
-pub use aps_app_installations::ProcedureDecisionEvaluation;
-#[doc(no_inline)]
-pub use aps_app_installations::ProcedureDecisionEvaluationInput;
-#[doc(no_inline)]
-pub use aps_app_installations::ProcedureDecisionInput;
-#[doc(no_inline)]
-pub use aps_app_installations::ProcedureFailureDecision;
-#[doc(no_inline)]
-pub use aps_app_installations::ProcedureLoadSample;
-#[doc(no_inline)]
-pub use aps_app_installations::ProcedureLoopDecision;
-#[doc(no_inline)]
-pub use aps_app_installations::ProcedureParameterValue;
-#[doc(no_inline)]
-pub use aps_app_installations::ProcedureSkipDecision;
-#[doc(no_inline)]
-pub use aps_app_installations::ProcedureStepStop;
-#[doc(no_inline)]
-pub use aps_app_installations::ProcedureStepStopSample;
-#[doc(no_inline)]
-pub use aps_app_installations::ProcedureStopReversal;
-#[doc(no_inline)]
-pub use aps_app_installations::ProcedureTemplateArgumentValue;
-#[doc(no_inline)]
-pub use aps_app_installations::ProcedureValue;
-#[doc(no_inline)]
-pub use aps_app_installations::ProcedureValueCorrection;
-#[doc(no_inline)]
-pub use aps_app_installations::RetrievalProcedure;
-#[doc(no_inline)]
-pub use aps_app_installations::StorageProcedure;
-#[doc(no_inline)]
-pub use aps_app_installations::WeighingProcedure;
-#[doc(no_inline)]
-pub use aps_app_installations::asset_collection_elements;
-#[doc(no_inline)]
-pub use aps_app_installations::asset_moves;
-#[doc(no_inline)]
-pub use aps_app_installations::asset_uses;
-#[doc(no_inline)]
-pub use aps_app_installations::container_occupancies;
-#[doc(no_inline)]
-pub use aps_app_installations::container_sealing_procedures;
-#[doc(no_inline)]
-pub use aps_app_installations::disposal_procedures;
-#[doc(no_inline)]
-pub use aps_app_installations::move_exits;
-#[doc(no_inline)]
-pub use aps_app_installations::procedure_assets;
-#[doc(no_inline)]
-pub use aps_app_installations::procedure_bound_values;
-#[doc(no_inline)]
-pub use aps_app_installations::procedure_branch_decisions;
-#[doc(no_inline)]
-pub use aps_app_installations::procedure_decision_evaluation_inputs;
-#[doc(no_inline)]
-pub use aps_app_installations::procedure_decision_evaluations;
-#[doc(no_inline)]
-pub use aps_app_installations::procedure_decision_inputs;
-#[doc(no_inline)]
-pub use aps_app_installations::procedure_decisions;
-#[doc(no_inline)]
-pub use aps_app_installations::procedure_failure_decisions;
-#[doc(no_inline)]
-pub use aps_app_installations::procedure_load_samples;
-#[doc(no_inline)]
-pub use aps_app_installations::procedure_loop_decisions;
-#[doc(no_inline)]
-pub use aps_app_installations::procedure_parameter_values;
-#[doc(no_inline)]
-pub use aps_app_installations::procedure_skip_decisions;
-#[doc(no_inline)]
-pub use aps_app_installations::procedure_step_stop_samples;
-#[doc(no_inline)]
-pub use aps_app_installations::procedure_step_stops;
-#[doc(no_inline)]
-pub use aps_app_installations::procedure_stop_reversals;
-#[doc(no_inline)]
-pub use aps_app_installations::procedure_template_argument_values;
-#[doc(no_inline)]
-pub use aps_app_installations::procedure_value_corrections;
-#[doc(no_inline)]
-pub use aps_app_installations::procedure_values;
-#[doc(no_inline)]
-pub use aps_app_installations::procedures;
-#[doc(no_inline)]
-pub use aps_app_installations::retrieval_procedures;
-#[doc(no_inline)]
-pub use aps_app_installations::storage_procedures;
-#[doc(no_inline)]
-pub use aps_app_installations::weighing_procedures;
-#[doc(no_inline)]
 pub use aps_ball_mill_machine_models;
 #[doc(no_inline)]
 pub use aps_ball_mill_machine_models::BallMillProcedure;
@@ -133,27 +15,15 @@ pub use aps_commercial_products;
 #[doc(no_inline)]
 pub use aps_commercial_products::FreezeDryingProcedure;
 #[doc(no_inline)]
+pub use aps_commercial_products::FreezingProcedure;
+#[doc(no_inline)]
 pub use aps_commercial_products::GeopositioningProcedure;
 #[doc(no_inline)]
 pub use aps_commercial_products::freeze_drying_procedures;
 #[doc(no_inline)]
+pub use aps_commercial_products::freezing_procedures;
+#[doc(no_inline)]
 pub use aps_commercial_products::geopositioning_procedures;
-#[doc(no_inline)]
-pub use aps_freezer_models;
-#[doc(no_inline)]
-pub use aps_freezer_models::FreezingProcedure;
-#[doc(no_inline)]
-pub use aps_freezer_models::freezing_procedures;
-#[doc(no_inline)]
-pub use aps_model_property_declarations;
-#[doc(no_inline)]
-pub use aps_model_property_declarations::AssetPropertyValue;
-#[doc(no_inline)]
-pub use aps_model_property_declarations::ModelPropertyValue;
-#[doc(no_inline)]
-pub use aps_model_property_declarations::asset_property_values;
-#[doc(no_inline)]
-pub use aps_model_property_declarations::model_property_values;
 #[doc(no_inline)]
 pub use aps_photograph_procedure_templates;
 #[doc(no_inline)]
@@ -187,24 +57,148 @@ pub use aps_sample_models::pouring_procedures;
 #[doc(no_inline)]
 pub use aps_sample_models::supernatant_procedures;
 #[doc(no_inline)]
-pub use aps_values;
+pub use aps_value_declarations;
 #[doc(no_inline)]
-pub use aps_values::AssetValueInheritance;
+pub use aps_value_declarations::AssetCollectionElement;
 #[doc(no_inline)]
-pub use aps_values::ProcedureTemplateConstraintArgumentValue;
+pub use aps_value_declarations::AssetMove;
 #[doc(no_inline)]
-pub use aps_values::ProcedureTemplateOriginConditionValue;
+pub use aps_value_declarations::AssetPropertyValue;
 #[doc(no_inline)]
-pub use aps_values::Value;
+pub use aps_value_declarations::AssetUse;
 #[doc(no_inline)]
-pub use aps_values::ValueDeviation;
+pub use aps_value_declarations::AssetValueInheritance;
 #[doc(no_inline)]
-pub use aps_values::asset_value_inheritances;
+pub use aps_value_declarations::ContainerOccupancy;
 #[doc(no_inline)]
-pub use aps_values::procedure_template_constraint_argument_values;
+pub use aps_value_declarations::ContainerSealingProcedure;
 #[doc(no_inline)]
-pub use aps_values::procedure_template_origin_condition_values;
+pub use aps_value_declarations::DisposalProcedure;
 #[doc(no_inline)]
-pub use aps_values::value_deviations;
+pub use aps_value_declarations::ModelPropertyValue;
 #[doc(no_inline)]
-pub use aps_values::values;
+pub use aps_value_declarations::MoveExit;
+#[doc(no_inline)]
+pub use aps_value_declarations::Procedure;
+#[doc(no_inline)]
+pub use aps_value_declarations::ProcedureAsset;
+#[doc(no_inline)]
+pub use aps_value_declarations::ProcedureBoundValue;
+#[doc(no_inline)]
+pub use aps_value_declarations::ProcedureBranchDecision;
+#[doc(no_inline)]
+pub use aps_value_declarations::ProcedureDecision;
+#[doc(no_inline)]
+pub use aps_value_declarations::ProcedureDecisionEvaluation;
+#[doc(no_inline)]
+pub use aps_value_declarations::ProcedureDecisionEvaluationInput;
+#[doc(no_inline)]
+pub use aps_value_declarations::ProcedureDecisionInput;
+#[doc(no_inline)]
+pub use aps_value_declarations::ProcedureFailureDecision;
+#[doc(no_inline)]
+pub use aps_value_declarations::ProcedureLoadSample;
+#[doc(no_inline)]
+pub use aps_value_declarations::ProcedureLoopDecision;
+#[doc(no_inline)]
+pub use aps_value_declarations::ProcedureParameterValue;
+#[doc(no_inline)]
+pub use aps_value_declarations::ProcedureSkipDecision;
+#[doc(no_inline)]
+pub use aps_value_declarations::ProcedureStepStop;
+#[doc(no_inline)]
+pub use aps_value_declarations::ProcedureStepStopSample;
+#[doc(no_inline)]
+pub use aps_value_declarations::ProcedureStopReversal;
+#[doc(no_inline)]
+pub use aps_value_declarations::ProcedureTemplateArgumentValue;
+#[doc(no_inline)]
+pub use aps_value_declarations::ProcedureTemplateConstraintArgumentValue;
+#[doc(no_inline)]
+pub use aps_value_declarations::ProcedureTemplateOriginConditionValue;
+#[doc(no_inline)]
+pub use aps_value_declarations::ProcedureValue;
+#[doc(no_inline)]
+pub use aps_value_declarations::ProcedureValueCorrection;
+#[doc(no_inline)]
+pub use aps_value_declarations::RetrievalProcedure;
+#[doc(no_inline)]
+pub use aps_value_declarations::StorageProcedure;
+#[doc(no_inline)]
+pub use aps_value_declarations::Value;
+#[doc(no_inline)]
+pub use aps_value_declarations::ValueDeviation;
+#[doc(no_inline)]
+pub use aps_value_declarations::WeighingProcedure;
+#[doc(no_inline)]
+pub use aps_value_declarations::asset_collection_elements;
+#[doc(no_inline)]
+pub use aps_value_declarations::asset_moves;
+#[doc(no_inline)]
+pub use aps_value_declarations::asset_property_values;
+#[doc(no_inline)]
+pub use aps_value_declarations::asset_uses;
+#[doc(no_inline)]
+pub use aps_value_declarations::asset_value_inheritances;
+#[doc(no_inline)]
+pub use aps_value_declarations::container_occupancies;
+#[doc(no_inline)]
+pub use aps_value_declarations::container_sealing_procedures;
+#[doc(no_inline)]
+pub use aps_value_declarations::disposal_procedures;
+#[doc(no_inline)]
+pub use aps_value_declarations::model_property_values;
+#[doc(no_inline)]
+pub use aps_value_declarations::move_exits;
+#[doc(no_inline)]
+pub use aps_value_declarations::procedure_assets;
+#[doc(no_inline)]
+pub use aps_value_declarations::procedure_bound_values;
+#[doc(no_inline)]
+pub use aps_value_declarations::procedure_branch_decisions;
+#[doc(no_inline)]
+pub use aps_value_declarations::procedure_decision_evaluation_inputs;
+#[doc(no_inline)]
+pub use aps_value_declarations::procedure_decision_evaluations;
+#[doc(no_inline)]
+pub use aps_value_declarations::procedure_decision_inputs;
+#[doc(no_inline)]
+pub use aps_value_declarations::procedure_decisions;
+#[doc(no_inline)]
+pub use aps_value_declarations::procedure_failure_decisions;
+#[doc(no_inline)]
+pub use aps_value_declarations::procedure_load_samples;
+#[doc(no_inline)]
+pub use aps_value_declarations::procedure_loop_decisions;
+#[doc(no_inline)]
+pub use aps_value_declarations::procedure_parameter_values;
+#[doc(no_inline)]
+pub use aps_value_declarations::procedure_skip_decisions;
+#[doc(no_inline)]
+pub use aps_value_declarations::procedure_step_stop_samples;
+#[doc(no_inline)]
+pub use aps_value_declarations::procedure_step_stops;
+#[doc(no_inline)]
+pub use aps_value_declarations::procedure_stop_reversals;
+#[doc(no_inline)]
+pub use aps_value_declarations::procedure_template_argument_values;
+#[doc(no_inline)]
+pub use aps_value_declarations::procedure_template_constraint_argument_values;
+#[doc(no_inline)]
+pub use aps_value_declarations::procedure_template_origin_condition_values;
+#[doc(no_inline)]
+pub use aps_value_declarations::procedure_value_corrections;
+#[doc(no_inline)]
+pub use aps_value_declarations::procedure_values;
+#[doc(no_inline)]
+pub use aps_value_declarations::procedures;
+#[doc(no_inline)]
+pub use aps_value_declarations::retrieval_procedures;
+#[doc(no_inline)]
+pub use aps_value_declarations::storage_procedures;
+#[doc(no_inline)]
+pub use aps_value_declarations::value_deviations;
+#[doc(no_inline)]
+pub use aps_value_declarations::values;
+#[doc(no_inline)]
+pub use aps_value_declarations::weighing_procedures;

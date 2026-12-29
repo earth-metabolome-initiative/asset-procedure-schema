@@ -646,6 +646,7 @@ CREATE TABLE value_declarations (
     CHECK ((quantity_kind_id IS NULL) = (ucum_code IS NULL)),
     FOREIGN KEY (quantity_kind_id, ucum_code) REFERENCES quantity_kinds (id, ucum_code),
     unit TEXT CHECK (unit <> '' AND length(unit) <= 63),
+    unit_text TEXT NOT NULL GENERATED ALWAYS AS (coalesce(unit, '')) STORED,
     minimum_float DOUBLE PRECISION CHECK (minimum_float < 'Infinity'::DOUBLE PRECISION),
     maximum_float DOUBLE PRECISION CHECK (maximum_float > '-Infinity'::DOUBLE PRECISION AND maximum_float <= 'Infinity'::DOUBLE PRECISION),
     tolerance_percentage DOUBLE PRECISION CONSTRAINT value_declarations_tolerance_positive CHECK (tolerance_percentage > 0.0 AND tolerance_percentage <= 100.0),
@@ -761,6 +762,8 @@ CREATE TABLE value_declarations (
     CONSTRAINT value_declarations_model_owner_key UNIQUE (owner_namespace_id, owner_id, namespace_id, id, organization_namespace_id, organization_id,
         asset_model_namespace_id, asset_model_id, asset_model_organization_namespace_id, asset_model_organization_id),
     CONSTRAINT value_declarations_role_key UNIQUE (owner_namespace_id, owner_id, namespace_id, id, organization_namespace_id, organization_id, role_id),
+    CONSTRAINT value_declarations_unit_key UNIQUE (owner_namespace_id, owner_id, namespace_id, id, value_kind_id, unit_text),
+    CONSTRAINT value_declarations_owned_unit_key UNIQUE (owner_namespace_id, owner_id, namespace_id, id, organization_namespace_id, organization_id, value_kind_id, unit_text),
     UNIQUE (owner_namespace_id, owner_id, namespace_id, id, role_id),
     UNIQUE (owner_namespace_id, owner_id, namespace_id, id, maximum_length),
     UNIQUE (owner_namespace_id, owner_id, namespace_id, id, clock_checked)
@@ -987,12 +990,26 @@ CREATE TABLE catalog_function_parameters (
     label TEXT NOT NULL CHECK (label <> '' AND length(label) <= 255),
     description TEXT NOT NULL CHECK (description <> '' AND length(description) <= 4096),
     names_property BOOLEAN NOT NULL DEFAULT FALSE,
-    unit_rule_id TEXT NOT NULL REFERENCES unit_rules (id),
+    value_kind_id TEXT NOT NULL,
+    unit_text TEXT NOT NULL DEFAULT '',
+    CONSTRAINT catalog_function_parameters_declaration_unit_fkey FOREIGN KEY (owner_namespace_id, owner_id, namespace_id, id, value_kind_id, unit_text)
+        REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id, value_kind_id, unit_text) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    unit_rule_id TEXT REFERENCES unit_rules (id),
+    CONSTRAINT catalog_function_parameters_unit_rule CHECK (
+        (value_kind_id = 'number' AND unit_rule_id IS NOT NULL AND unit_rule_id <> 'product' AND (unit_rule_id = 'unit') = (unit_text <> ''))
+        OR (value_kind_id <> 'number' AND unit_rule_id IS NULL)),
     unit_position INTEGER,
-    ratio_scale BOOLEAN NOT NULL DEFAULT FALSE,
+    unit_position_value_kind_id TEXT GENERATED ALWAYS AS (CASE WHEN unit_position IS NOT NULL THEN 'number' END) STORED,
+    CONSTRAINT catalog_function_parameters_unit_position CHECK (
+        (unit_position IS NOT NULL) = (unit_rule_id IS NOT NULL AND unit_rule_id = 'parameter')
+        AND (unit_position IS NULL OR unit_position <> position)),
+    ratio_scale BOOLEAN,
+    CONSTRAINT catalog_function_parameters_ratio_scale CHECK ((value_kind_id = 'number') = (ratio_scale IS NOT NULL)),
     UNIQUE (catalog_function_id, position),
+    CONSTRAINT catalog_function_parameters_position_kind_key UNIQUE (catalog_function_id, position, value_kind_id),
     UNIQUE (owner_namespace_id, owner_id, namespace_id, id, catalog_function_id, position),
-    FOREIGN KEY (catalog_function_id, unit_position) REFERENCES catalog_function_parameters (catalog_function_id, position)
+    CONSTRAINT catalog_function_parameters_unit_position_fkey FOREIGN KEY (catalog_function_id, unit_position, unit_position_value_kind_id)
+        REFERENCES catalog_function_parameters (catalog_function_id, position, value_kind_id)
 );
 COMMENT ON TABLE catalog_function_parameters IS 'A parameter of a catalog function, keyed in the reserved namespace of catalog parameters.';
 COMMENT ON COLUMN catalog_function_parameters.namespace_id IS 'Namespace this row''s identifier lives in.';
@@ -1006,9 +1023,12 @@ COMMENT ON COLUMN catalog_function_parameters.name IS 'Name of the parameter.';
 COMMENT ON COLUMN catalog_function_parameters.label IS 'Label shown for the parameter.';
 COMMENT ON COLUMN catalog_function_parameters.description IS 'What the parameter receives.';
 COMMENT ON COLUMN catalog_function_parameters.names_property IS 'Whether the argument names a property.';
-COMMENT ON COLUMN catalog_function_parameters.unit_rule_id IS 'How the unit of the argument is judged.';
-COMMENT ON COLUMN catalog_function_parameters.unit_position IS 'Position of the parameter whose unit this parameter follows.';
-COMMENT ON COLUMN catalog_function_parameters.ratio_scale IS 'Whether the argument must be on a ratio scale.';
+COMMENT ON COLUMN catalog_function_parameters.value_kind_id IS 'Kind of the declaration.';
+COMMENT ON COLUMN catalog_function_parameters.unit_text IS 'Unit of the declaration, empty where it names none.';
+COMMENT ON COLUMN catalog_function_parameters.unit_rule_id IS 'How the unit of a number argument is judged.';
+COMMENT ON COLUMN catalog_function_parameters.unit_position IS 'Position of the number parameter whose unit this parameter follows, under the rule `parameter`.';
+COMMENT ON COLUMN catalog_function_parameters.unit_position_value_kind_id IS 'Constant `number` where `unit_position` is present.';
+COMMENT ON COLUMN catalog_function_parameters.ratio_scale IS 'Whether a number argument must be on a ratio scale.';
 -- Supports the foreign key check from `unit_rules`.
 CREATE INDEX ON catalog_function_parameters (unit_rule_id);
 -- Supports the foreign key check of `unit_position`.
