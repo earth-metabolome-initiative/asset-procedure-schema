@@ -349,12 +349,18 @@ dependencies = [
  "aps-assets",
  "aps-procedure_templates",
  "aps-resources",
+ "aps-test-utils",
+ "aps-traits",
  "aps-users",
  "connetto-client",
  "connetto-core",
  "diesel",
  "diesel-builders",
+ "procedure-template-visitor",
+ "rosetta-utc",
+ "rosetta-uuid",
  "serde",
+ "tikv-jemallocator",
 ]
 
 [[package]]

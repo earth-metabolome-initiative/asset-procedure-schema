@@ -21,5 +21,15 @@ connetto-client = { git = "https://github.com/connetto-rs/connetto-rs", rev = "8
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 connetto-client = { git = "https://github.com/connetto-rs/connetto-rs", rev = "8d9b27b153a9b3b5299c22a89be9f37501bcc398" }
 
+[dev-dependencies]
+aps-test-utils.workspace = true
+aps-traits.workspace = true
+procedure-template-visitor.workspace = true
+rosetta-utc.workspace = true
+rosetta-uuid.workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+tikv-jemallocator = "0.6"
+
 [lints]
 workspace = true

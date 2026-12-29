@@ -49,10 +49,7 @@ impl KeyedSpec for PublishedTemplates {
     type Key = ProcedureTemplateKey;
 
     fn key(row: &ProcedureTemplate) -> ProcedureTemplateKey {
-        ProcedureTemplateKey {
-            namespace_id: row.get_column::<procedure_templates::namespace_id>(),
-            id: row.get_column::<procedure_templates::id>(),
-        }
+        row.key()
     }
 }
 
@@ -85,10 +82,7 @@ impl KeyedSpec for RunProcedures {
     type Key = ProcedureKey;
 
     fn key(row: &Procedure) -> ProcedureKey {
-        ProcedureKey {
-            namespace_id: row.get_column::<procedures::namespace_id>(),
-            id: row.get_column::<procedures::id>(),
-        }
+        row.key()
     }
 }
 
@@ -126,10 +120,7 @@ impl KeyedSpec for RunProcedureAssets {
     type Key = ProcedureAssetKey;
 
     fn key(row: &ProcedureAsset) -> ProcedureAssetKey {
-        ProcedureAssetKey {
-            namespace_id: row.get_column::<procedure_assets::namespace_id>(),
-            id: row.get_column::<procedure_assets::id>(),
-        }
+        row.key()
     }
 }
 
@@ -227,9 +218,6 @@ impl KeyedSpec for BindingCandidates {
     type Key = AssetKey;
 
     fn key(row: &Asset) -> AssetKey {
-        AssetKey {
-            namespace_id: row.get_column::<assets::namespace_id>(),
-            id: row.get_column::<assets::id>(),
-        }
+        row.key()
     }
 }

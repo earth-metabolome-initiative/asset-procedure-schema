@@ -50,13 +50,10 @@ fn finished(
     Ok(validated(builder.try_set_column::<procedures::ended_at>(Some(at)))?)
 }
 
-/// Starts a run of `graph` for `tenant` and records its root, binding the
-/// four slots of the pizza to their models.
-fn root_recorded<'graph>(
+/// Starts a run of `graph` for `tenant`, with nothing recorded yet.
+fn started<'graph>(
     graph: &'graph ProcedureTemplateGraph,
     tenant: &Tenant,
-    pizza: &Pizza,
-    at: TimestampUTC,
     conn: &'graph mut SqliteConnection,
 ) -> GuidedProcedure<'graph, SqliteConnection> {
     GuidedProcedure::new(
@@ -67,15 +64,27 @@ fn root_recorded<'graph>(
         tenant.user(),
         conn,
     )
-    .and_then::<procedures::table, GuidedProcedureError>(|builder, slots, _| {
-        slots
-            .bind_model("flour", pizza.flour())?
-            .bind_model("dough", pizza.dough())?
-            .bind_model("pizza", pizza.pizza())?
-            .bind_model("oven", pizza.oven())?;
-        finished(builder, at)
-    })
-    .expect("root recorded")
+}
+
+/// Starts a run of `graph` for `tenant` and records its root, binding the
+/// four slots of the pizza to their models.
+fn root_recorded<'graph>(
+    graph: &'graph ProcedureTemplateGraph,
+    tenant: &Tenant,
+    pizza: &Pizza,
+    at: TimestampUTC,
+    conn: &'graph mut SqliteConnection,
+) -> GuidedProcedure<'graph, SqliteConnection> {
+    started(graph, tenant, conn)
+        .and_then::<procedures::table, GuidedProcedureError>(|builder, slots, _| {
+            slots
+                .bind_model("flour", pizza.flour())?
+                .bind_model("dough", pizza.dough())?
+                .bind_model("pizza", pizza.pizza())?
+                .bind_model("oven", pizza.oven())?;
+            finished(builder, at)
+        })
+        .expect("root recorded")
 }
 
 #[test]
@@ -199,23 +208,16 @@ fn an_asset_bound_at_the_root_is_handed_to_the_step_using_its_slot() {
                 .filter(assets::id.eq(oven_key.id))
                 .select(Asset::as_select())
                 .first(conn)?,);
-            let mut run = GuidedProcedure::new(
-                &graph,
-                tenant.namespace(),
-                tenant.organization(),
-                tenant.project(),
-                tenant.user(),
-                conn,
-            )
-            .and_then::<procedures::table, GuidedProcedureError>(|builder, slots, _| {
-                slots
-                    .bind_model("flour", pizza.flour())?
-                    .bind_model("dough", pizza.dough())?
-                    .bind_model("pizza", pizza.pizza())?
-                    .bind_asset("oven", &oven)?;
-                finished(builder, at)
-            })
-            .expect("root recorded");
+            let mut run = started(&graph, &tenant, conn)
+                .and_then::<procedures::table, GuidedProcedureError>(|builder, slots, _| {
+                    slots
+                        .bind_model("flour", pizza.flour())?
+                        .bind_model("dough", pizza.dough())?
+                        .bind_model("pizza", pizza.pizza())?
+                        .bind_asset("oven", &oven)?;
+                    finished(builder, at)
+                })
+                .expect("root recorded");
             for _ in 0..3 {
                 run = run
                     .and_then::<procedures::table, GuidedProcedureError>(|builder, _, _| {
@@ -283,22 +285,137 @@ fn finishing_early_names_the_template_still_to_record() {
 }
 
 #[test]
+fn finishing_before_the_root_names_the_root() {
+    let (mut replica, tenant, _, graph) = pizza(&["Add olives"]);
+    let error =
+        replica.write(|conn| Ok(started(&graph, &tenant, conn).finish())).unwrap().unwrap_err();
+    assert!(
+        matches!(&error, GuidedProcedureError::Unrecorded { template } if template == "Make a pizza"),
+        "{error}"
+    );
+}
+
+#[test]
+fn the_root_cannot_be_skipped() {
+    let (mut replica, tenant, _, graph) = pizza(&["Add olives"]);
+    let error = replica
+        .write(|conn| {
+            Ok(started(&graph, &tenant, conn)
+                .skip::<procedures::table>(TimestampUTC::now(), None)
+                .map(drop))
+        })
+        .unwrap()
+        .unwrap_err();
+    assert!(
+        matches!(&error, GuidedProcedureError::RootSkipped { template } if template == "Make a pizza"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_procedure_without_an_end_is_refused() {
+    let (mut replica, tenant, pizza, graph) = pizza(&["Add olives"]);
+    let error = replica
+        .write(|conn| {
+            Ok(started(&graph, &tenant, conn)
+                .and_then::<procedures::table, GuidedProcedureError>(|builder, slots, _| {
+                    slots.bind_model("flour", pizza.flour())?;
+                    Ok(builder)
+                })
+                .map(drop))
+        })
+        .unwrap()
+        .unwrap_err();
+    assert!(
+        matches!(&error, GuidedProcedureError::MissingEndedAt { template } if template == "Make a pizza"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_procedure_past_the_last_step_is_refused() {
+    let (mut replica, tenant, pizza, graph) = pizza(&["Add olives"]);
+    let at = TimestampUTC::now();
+    let error = replica
+        .write(|conn| {
+            let mut run = root_recorded(&graph, &tenant, &pizza, at, conn);
+            for _ in 0..3 {
+                run = run
+                    .and_then::<procedures::table, GuidedProcedureError>(|builder, _, _| {
+                        finished(builder, at)
+                    })
+                    .expect("step recorded");
+            }
+            Ok(run
+                .and_then::<procedures::table, GuidedProcedureError>(|builder, _, _| {
+                    finished(builder, at)
+                })
+                .map(drop))
+        })
+        .unwrap()
+        .unwrap_err();
+    assert!(matches!(error, GuidedProcedureError::NoMoreProcedures), "{error}");
+}
+
+#[test]
+fn a_slot_the_template_does_not_declare_is_refused() {
+    let (mut replica, tenant, pizza, graph) = pizza(&["Add olives"]);
+    let error = replica
+        .write(|conn| {
+            Ok(started(&graph, &tenant, conn)
+                .and_then::<procedures::table, GuidedProcedureError>(|builder, slots, _| {
+                    slots.bind_model("sauce", pizza.flour())?;
+                    Ok(builder)
+                })
+                .map(drop))
+        })
+        .unwrap()
+        .unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            GuidedProcedureError::UnknownSlot { template, slot }
+                if template == "Make a pizza" && slot == "sauce"
+        ),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_slot_its_step_fills_is_refused() {
+    let (mut replica, tenant, pizza, graph) = pizza(&["Add olives"]);
+    let at = TimestampUTC::now();
+    let error = replica
+        .write(|conn| {
+            Ok(root_recorded(&graph, &tenant, &pizza, at, conn)
+                .and_then::<procedures::table, GuidedProcedureError>(|builder, slots, _| {
+                    slots.bind_model("flour", pizza.flour())?;
+                    finished(builder, at)
+                })
+                .map(drop))
+        })
+        .unwrap()
+        .unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            GuidedProcedureError::InheritedSlot { template, slot }
+                if template == "Prepare dough" && slot == "flour"
+        ),
+        "{error}"
+    );
+}
+
+#[test]
 fn a_procedure_table_of_another_template_is_refused() {
     let (mut replica, tenant, _, graph) = pizza(&["Add olives"]);
     let error = replica
         .write(|conn| {
-            Ok(GuidedProcedure::new(
-                &graph,
-                tenant.namespace(),
-                tenant.organization(),
-                tenant.project(),
-                tenant.user(),
-                conn,
-            )
-            .and_then::<disposal_procedures::table, GuidedProcedureError>(|builder, _, _| {
-                Ok(builder)
-            })
-            .map(drop))
+            Ok(started(&graph, &tenant, conn)
+                .and_then::<disposal_procedures::table, GuidedProcedureError>(|builder, _, _| {
+                    Ok(builder)
+                })
+                .map(drop))
         })
         .unwrap()
         .unwrap_err();
