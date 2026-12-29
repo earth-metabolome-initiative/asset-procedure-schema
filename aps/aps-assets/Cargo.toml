@@ -13,7 +13,7 @@ rosetta-uuid.workspace = true
 aps-authz-resource_kind.workspace = true
 aps-public-table_kind.workspace = true
 aps-resources.workspace = true
-aps-physical_asset_models.workspace = true
+aps-procedure_templates.workspace = true
 procedure-like = { path = "../../crates/procedure-like" }
 
 [lints]

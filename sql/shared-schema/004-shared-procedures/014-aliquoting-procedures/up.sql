@@ -417,7 +417,7 @@ BEGIN
     SELECT template.aliquoted_into_slot_namespace_id, template.aliquoted_into_slot_id INTO aliquoted_into_slot_namespace, aliquoted_into_slot
     FROM public.aliquoting_procedure_templates template
     WHERE (template.namespace_id, template.id) = (NEW.namespace_id, NEW.id);
-    PERFORM public.require_single_typed_slot(aliquoted_into_slot_namespace, aliquoted_into_slot);
+    PERFORM public.require_single_typed_slot(NEW.namespace_id, NEW.id, aliquoted_into_slot_namespace, aliquoted_into_slot);
     RETURN NULL;
 END;
 $$;
@@ -434,7 +434,7 @@ BEGIN
     SELECT template.aliquoted_into_slot_namespace_id, template.aliquoted_into_slot_id INTO aliquoted_into_slot_namespace, aliquoted_into_slot
     FROM public.aliquoting_procedure_templates template
     WHERE (template.namespace_id, template.id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id) AND (template.aliquoted_into_slot_namespace_id, template.aliquoted_into_slot_id) = (NEW.namespace_id, NEW.id);
-    PERFORM public.require_single_typed_slot(aliquoted_into_slot_namespace, aliquoted_into_slot);
+    PERFORM public.require_single_typed_slot(NEW.procedure_template_namespace_id, NEW.procedure_template_id, aliquoted_into_slot_namespace, aliquoted_into_slot);
     RETURN NULL;
 END;
 $$;

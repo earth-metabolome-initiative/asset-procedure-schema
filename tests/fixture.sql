@@ -97,9 +97,9 @@ CREATE FUNCTION pg_temp.new_template(template UUID, template_name TEXT, template
 RETURNS VOID LANGUAGE sql AS $$
   SELECT pg_temp.create_ownable(template);
   INSERT INTO public.procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id,
-      table_name_id, name, first_version_namespace_id, first_version_id)
+      table_name_id, name, first_version_namespace_id, first_version_id, live_namespace_id, live_id)
     VALUES ((SELECT authz.caller_namespace()), template, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
-      '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', template_table, template_name, (SELECT authz.caller_namespace()), template);
+      '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', template_table, template_name, (SELECT authz.caller_namespace()), template, (SELECT authz.caller_namespace()), template);
 $$;
 CREATE FUNCTION pg_temp.new_slot(slot UUID, template UUID, slot_name TEXT, model UUID, role TEXT, minimum INTEGER, maximum INTEGER)
 RETURNS VOID LANGUAGE sql AS $$

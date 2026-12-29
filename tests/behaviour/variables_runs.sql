@@ -45,7 +45,7 @@ BEGIN
 END
 $$;
 CREATE FUNCTION pg_temp.declare(identifier UUID, resource UUID, owner_table TEXT, limits JSONB) RETURNS VOID LANGUAGE sql AS $$
-  SELECT pg_temp.insert_row('value_declarations', pg_temp.entity(identifier) || pg_temp.key('resource', resource)
+  SELECT pg_temp.insert_row('value_declarations', pg_temp.entity(identifier) || pg_temp.key('owner', resource)
     || jsonb_build_object('table_name_id', owner_table, 'ucum_code',
         (SELECT ucum_code FROM quantity_kinds WHERE id = limits->>'quantity_kind_id'))
     || CASE WHEN limits->>'asset_model_id' IS NOT NULL THEN jsonb_build_object(
@@ -61,7 +61,7 @@ $$;
 CREATE FUNCTION pg_temp.value(identifier UUID, declaration UUID, resource UUID, owner_table TEXT, payload JSONB) RETURNS VOID LANGUAGE sql AS $$
   SELECT pg_temp.insert_row('public.values', pg_temp.entity(identifier) || pg_temp.key('resource', resource)
     || jsonb_build_object('table_name_id', owner_table, 'declaration_namespace_id', declared.namespace_id, 'declaration_id', declared.id,
-      'declaration_resource_namespace_id', declared.resource_namespace_id, 'declaration_resource_id', declared.resource_id,
+      'declaration_owner_namespace_id', declared.owner_namespace_id, 'declaration_owner_id', declared.owner_id,
       'value_kind_id', declared.value_kind_id, 'storage_id', declared.storage_id, 'role_id', declared.role_id,
       'maximum_length', declared.maximum_length, 'clock_checked', declared.clock_checked) || payload)
     FROM value_declarations declared WHERE declared.id = declaration
@@ -218,14 +218,17 @@ SELECT lives_ok($$
 SET CONSTRAINTS ALL DEFERRED;
 
 SELECT lives_ok($$
-  INSERT INTO catalog_functions (id, result_kind_id, use_id, label, description)
-    VALUES ('sample_minimum', 'boolean', 'constraint', 'Minimum sample mass', 'Compares the mass with a minimum.');
+  INSERT INTO catalog_functions (id, result_kind_id, use_id, label, description, owner_namespace_id, owner_id)
+    VALUES ('sample_minimum', 'boolean', 'constraint', 'Minimum sample mass', 'Compares the mass with a minimum.', 'bc3cf2e2-768c-4af9-bf86-65f23378a212',
+      'a4f00000-0000-7000-8000-000000000011');
   SELECT pg_temp.insert_row('value_declarations',
     jsonb_build_object('namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'id', pg_temp.u('b7', 1),
-      'table_name_id', 'catalog_function_parameters', 'value_kind_id', 'number', 'storage_id', 'float',
+      'table_name_id', 'catalog_function_parameters', 'owner_namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212',
+      'owner_id', 'a4f00000-0000-7000-8000-000000000011', 'organization_namespace_id', NULL, 'organization_id', NULL, 'value_kind_id', 'number', 'storage_id', 'float',
       'minimum_float', 0, 'maximum_float', 100));
   SELECT pg_temp.insert_row('catalog_function_parameters',
-    jsonb_build_object('namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'id', pg_temp.u('b7', 1),
+    jsonb_build_object('owner_namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'owner_id', 'a4f00000-0000-7000-8000-000000000011',
+      'namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'id', pg_temp.u('b7', 1),
       'catalog_function_id', 'sample_minimum', 'position', 1, 'name', 'minimum', 'label', 'Minimum',
       'description', 'Minimum sample mass.', 'unit_rule_id', 'any'));
   SELECT pg_temp.insert_row('procedure_template_constraints', pg_temp.entity(pg_temp.u('b8', 1))
@@ -235,7 +238,8 @@ SELECT lives_ok($$
   SELECT pg_temp.value(pg_temp.u('a1', 81), pg_temp.u('b7', 1), pg_temp.u('cb', 10), 'procedure_template_constraint_argument_values', '{"float_value":2}');
   SELECT pg_temp.insert_row('procedure_template_constraint_argument_values', pg_temp.entity(pg_temp.u('a1', 81))
     || pg_temp.key('procedure_template', pg_temp.u('cb', 10)) || pg_temp.key('constraint', pg_temp.u('b8', 1))
-    || jsonb_build_object('declaration_namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'declaration_id', pg_temp.u('b7', 1),
+    || jsonb_build_object('declaration_owner_namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212',
+      'declaration_owner_id', 'a4f00000-0000-7000-8000-000000000011', 'declaration_namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'declaration_id', pg_temp.u('b7', 1),
       'catalog_function_id', 'sample_minimum', 'position', 1));
   UPDATE public.values SET float_value = 3 WHERE id = pg_temp.u('a1', 81);
   SET CONSTRAINTS ALL IMMEDIATE$$,
@@ -259,10 +263,11 @@ SELECT lives_ok($$
   SELECT pg_temp.value(pg_temp.u('a1', 82), pg_temp.u('b7', 1), pg_temp.u('cb', 11), 'procedure_template_origin_condition_values', '{"float_value":60}');
   SELECT pg_temp.insert_row('procedure_template_origin_condition_values', pg_temp.entity(pg_temp.u('a1', 82))
     || pg_temp.key('procedure_template', pg_temp.u('cb', 11)) || pg_temp.key('condition', pg_temp.u('b8', 3))
-    || jsonb_build_object('declaration_namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'declaration_id', pg_temp.u('b7', 1),
+    || jsonb_build_object('declaration_owner_namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212',
+      'declaration_owner_id', 'a4f00000-0000-7000-8000-000000000011', 'declaration_namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'declaration_id', pg_temp.u('b7', 1),
       'catalog_function_id', 'sample_minimum', 'position', 1));
   SET CONSTRAINTS ALL IMMEDIATE$$,
-  'an origin condition stores a fixed minimum under the parameter declaration without a declaration owner');
+  'an origin condition stores a fixed minimum under the parameter declaration of its catalog function');
 SET CONSTRAINTS ALL DEFERRED;
 
 UPDATE procedure_templates SET state_id = 'published' WHERE id IN (pg_temp.u('cb', 11), pg_temp.u('cb', 12));
@@ -582,9 +587,11 @@ SELECT lives_ok($$
 SELECT lives_ok($$
   SELECT pg_temp.insert_row('procedure_origin_deviations', pg_temp.entity(pg_temp.u('e7', 1))
     || pg_temp.key('procedure', pg_temp.u('cc', 11)) || pg_temp.key('requirement', pg_temp.u('b9', 1))
+    || pg_temp.key('requirement_template', pg_temp.u('cb', 11))
     || '{"reason":"The reference weighing used a capped tube."}');
   SELECT pg_temp.insert_row('procedure_origin_deviations', pg_temp.entity(pg_temp.u('e7', number + 1))
     || pg_temp.key('procedure', pg_temp.u('cc', 11)) || pg_temp.key('requirement', pg_temp.u('b9', 2))
+    || pg_temp.key('requirement_template', pg_temp.u('cb', 11))
     || jsonb_build_object('person_id', ('10000000-0000-7000-8000-' || lpad(number::text, 12, '0'))::uuid))
     FROM generate_series(1, 2) number;
   SET CONSTRAINTS ALL IMMEDIATE$$,
@@ -592,9 +599,11 @@ SELECT lives_ok($$
 SELECT lives_ok($$
   SELECT pg_temp.insert_row('procedure_origin_flags', pg_temp.entity(pg_temp.u('e8', 1))
     || pg_temp.key('procedure', pg_temp.u('cc', 11)) || pg_temp.key('requirement', pg_temp.u('b9', 1))
+    || pg_temp.key('requirement_template', pg_temp.u('cb', 11))
     || '{"flagged_at":"2000-01-01T00:00:00Z"}');
   SELECT pg_temp.insert_row('procedure_origin_flags', pg_temp.entity(pg_temp.u('e8', 2))
     || pg_temp.key('procedure', pg_temp.u('cc', 11)) || pg_temp.key('requirement', pg_temp.u('b9', 3))
+    || pg_temp.key('requirement_template', pg_temp.u('cb', 11))
     || '{"person_id":"10000000-0000-7000-8000-000000000001"}');
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'an ordinary origin flag names no person and a hidden origin flag names its recorder');
@@ -603,6 +612,7 @@ SELECT lives_ok($$
   SELECT pg_temp.complete(11);
   SELECT pg_temp.insert_row('procedure_origin_deviations', pg_temp.entity(pg_temp.u('e7', 4))
     || pg_temp.key('procedure', pg_temp.u('cc', 11)) || pg_temp.key('requirement', pg_temp.u('b9', 3))
+    || pg_temp.key('requirement_template', pg_temp.u('cb', 11))
     || '{"person_id":"10000000-0000-7000-8000-000000000001","reason":"The recorder reviewed the allocation before weighing."}');
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'a completed run stores the flagged recorder reason without changing its completion');
@@ -678,7 +688,7 @@ SELECT lives_ok($$
   SELECT pg_temp.insert_row('public.values',
     (pg_temp.entity(pg_temp.u('a1', 505)) || '{"namespace_id":"30000000-0000-7000-8000-000000000002"}')
     || pg_temp.key('resource', pg_temp.u('cc', 501)) || pg_temp.key('declaration', pg_temp.u('b1', 3))
-    || pg_temp.key('declaration_resource', pg_temp.u('cb', 1))
+    || pg_temp.key('declaration_owner', pg_temp.u('cb', 1))
     || '{"table_name_id":"procedure_values","value_kind_id":"boolean","storage_id":"boolean","boolean_value":false}');
   SELECT pg_temp.insert_row('procedure_values',
     (pg_temp.entity(pg_temp.u('a1', 505)) || '{"namespace_id":"30000000-0000-7000-8000-000000000002"}')
@@ -898,12 +908,12 @@ SELECT lives_ok($$
       'project', '10000000-0000-7000-8000-000000000001' FROM unnest(ARRAY[pg_temp.u('cb', 20), pg_temp.u('d2', 20)]) identifier;
   SELECT pg_temp.insert_row('procedure_templates', pg_temp.entity(pg_temp.u('cb', 20))
     || '{"organization_id":"20000000-0000-7000-8000-000000000002","table_name_id":"procedure_templates","name":"shared reference weighing"}'
-    || pg_temp.key('project', '50000000-0000-7000-8000-000000000002') || pg_temp.key('first_version', pg_temp.u('cb', 20)));
+    || pg_temp.key('project', '50000000-0000-7000-8000-000000000002') || pg_temp.key('first_version', pg_temp.u('cb', 20)) || pg_temp.key('live', pg_temp.u('cb', 20)));
   SELECT pg_temp.insert_row('asset_models', pg_temp.entity(pg_temp.u('d2', 20))
     || '{"organization_id":"20000000-0000-7000-8000-000000000002","table_name_id":"asset_models","name":"shared reference balance"}'
     || pg_temp.key('project', '50000000-0000-7000-8000-000000000002'));
   SELECT pg_temp.insert_row('value_declarations', pg_temp.entity(pg_temp.u('b1', 90))
-    || pg_temp.key('resource', pg_temp.u('cb', 20))
+    || pg_temp.key('owner', pg_temp.u('cb', 20))
     || '{"organization_id":"20000000-0000-7000-8000-000000000002","table_name_id":"procedure_template_variables","value_kind_id":"number",
       "storage_id":"float","unit":"mg","minimum_float":0,"maximum_float":100}');
   SELECT pg_temp.insert_row('procedure_template_variables',
@@ -956,6 +966,7 @@ SELECT lives_ok($$
     || jsonb_build_object('bound_by_id', '10000000-0000-7000-8000-000000000001', 'bound_at', now()));
   SELECT pg_temp.insert_row('procedure_origin_flags', pg_temp.entity(pg_temp.u('e8', 3))
     || pg_temp.key('procedure', pg_temp.u('cc', 503)) || pg_temp.key('requirement', pg_temp.u('b9', 2))
+    || pg_temp.key('requirement_template', pg_temp.u('cb', 11))
     || '{"person_id":"10000000-0000-7000-8000-000000000001"}');
   SELECT pg_temp.complete(503);
   SET CONSTRAINTS ALL IMMEDIATE$$,

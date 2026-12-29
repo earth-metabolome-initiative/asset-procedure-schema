@@ -418,8 +418,8 @@ BEGIN
     INTO fragment_placed_into_slot_namespace, fragment_placed_into_slot, fraction_slot_namespace, fraction_slot
     FROM public.fractioning_procedure_templates template
     WHERE (template.namespace_id, template.id) = (NEW.namespace_id, NEW.id);
-    PERFORM public.require_single_typed_slot(fragment_placed_into_slot_namespace, fragment_placed_into_slot);
-    PERFORM public.require_single_typed_slot(fraction_slot_namespace, fraction_slot);
+    PERFORM public.require_single_typed_slot(NEW.namespace_id, NEW.id, fragment_placed_into_slot_namespace, fragment_placed_into_slot);
+    PERFORM public.require_single_typed_slot(NEW.namespace_id, NEW.id, fraction_slot_namespace, fraction_slot);
     RETURN NULL;
 END;
 $$;
@@ -440,8 +440,8 @@ BEGIN
     FROM public.fractioning_procedure_templates template
     WHERE (template.namespace_id, template.id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id)
       AND ((template.fragment_placed_into_slot_namespace_id, template.fragment_placed_into_slot_id) = (NEW.namespace_id, NEW.id) OR (template.fraction_slot_namespace_id, template.fraction_slot_id) = (NEW.namespace_id, NEW.id));
-    PERFORM public.require_single_typed_slot(fragment_placed_into_slot_namespace, fragment_placed_into_slot);
-    PERFORM public.require_single_typed_slot(fraction_slot_namespace, fraction_slot);
+    PERFORM public.require_single_typed_slot(NEW.procedure_template_namespace_id, NEW.procedure_template_id, fragment_placed_into_slot_namespace, fragment_placed_into_slot);
+    PERFORM public.require_single_typed_slot(NEW.procedure_template_namespace_id, NEW.procedure_template_id, fraction_slot_namespace, fraction_slot);
     RETURN NULL;
 END;
 $$;

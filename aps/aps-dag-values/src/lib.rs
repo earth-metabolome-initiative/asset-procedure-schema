@@ -133,15 +133,17 @@ pub use aps_commercial_products;
 #[doc(no_inline)]
 pub use aps_commercial_products::FreezeDryingProcedure;
 #[doc(no_inline)]
-pub use aps_commercial_products::FreezingProcedure;
-#[doc(no_inline)]
 pub use aps_commercial_products::GeopositioningProcedure;
 #[doc(no_inline)]
 pub use aps_commercial_products::freeze_drying_procedures;
 #[doc(no_inline)]
-pub use aps_commercial_products::freezing_procedures;
-#[doc(no_inline)]
 pub use aps_commercial_products::geopositioning_procedures;
+#[doc(no_inline)]
+pub use aps_freezer_models;
+#[doc(no_inline)]
+pub use aps_freezer_models::FreezingProcedure;
+#[doc(no_inline)]
+pub use aps_freezer_models::freezing_procedures;
 #[doc(no_inline)]
 pub use aps_model_property_declarations;
 #[doc(no_inline)]

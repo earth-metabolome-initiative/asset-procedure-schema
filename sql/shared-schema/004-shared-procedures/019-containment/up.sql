@@ -33,9 +33,9 @@ ALTER FUNCTION use_compatibility_rules(UUID, UUID, UUID, UUID) OWNER TO aps_writ
 REVOKE EXECUTE ON FUNCTION use_compatibility_rules(UUID, UUID, UUID, UUID) FROM PUBLIC;
 GRANT SELECT, UPDATE (in_use) ON container_compatibility_rules TO aps_writer;
 
--- Requires the model of `holder_slot` to admit the model of every slot placed
+-- Requires the model of `holder_slot` in its template to admit the model of every slot placed
 -- into or retrieved from it, relying on the rules that admit them.
-CREATE FUNCTION require_slot_holder(holder_slot_namespace UUID, holder_slot UUID) RETURNS VOID
+CREATE FUNCTION require_slot_holder(template_namespace UUID, template_identifier UUID, holder_slot_namespace UUID, holder_slot UUID) RETURNS VOID
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     holder_model_namespace UUID;
@@ -43,10 +43,12 @@ DECLARE
     held_model_namespace UUID;
     held_model UUID;
 BEGIN
-    SELECT holder.asset_model_namespace_id, holder.asset_model_id INTO holder_model_namespace, holder_model FROM public.procedure_template_slots holder WHERE (holder.namespace_id, holder.id) = (holder_slot_namespace, holder_slot);
+    SELECT holder.asset_model_namespace_id, holder.asset_model_id INTO holder_model_namespace, holder_model FROM public.procedure_template_slots holder
+    WHERE (holder.procedure_template_namespace_id, holder.procedure_template_id, holder.namespace_id, holder.id) = (template_namespace, template_identifier, holder_slot_namespace, holder_slot);
     FOR held_model_namespace, held_model IN
         SELECT DISTINCT held.asset_model_namespace_id, held.asset_model_id FROM public.procedure_template_slots held
-        WHERE (held.placed_into_slot_namespace_id, held.placed_into_slot_id) = (holder_slot_namespace, holder_slot) OR (held.retrieved_from_slot_namespace_id, held.retrieved_from_slot_id) = (holder_slot_namespace, holder_slot)
+        WHERE (held.procedure_template_namespace_id, held.procedure_template_id) = (template_namespace, template_identifier)
+          AND ((held.placed_into_slot_namespace_id, held.placed_into_slot_id) = (holder_slot_namespace, holder_slot) OR (held.retrieved_from_slot_namespace_id, held.retrieved_from_slot_id) = (holder_slot_namespace, holder_slot))
         ORDER BY held.asset_model_namespace_id, held.asset_model_id
     LOOP
         PERFORM public.use_compatibility_rules(holder_model_namespace, holder_model, held_model_namespace, held_model);
@@ -56,19 +58,19 @@ BEGIN
     END LOOP;
 END;
 $$;
-ALTER FUNCTION require_slot_holder(UUID, UUID) OWNER TO aps_writer;
-REVOKE EXECUTE ON FUNCTION require_slot_holder(UUID, UUID) FROM PUBLIC;
+ALTER FUNCTION require_slot_holder(UUID, UUID, UUID, UUID) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION require_slot_holder(UUID, UUID, UUID, UUID) FROM PUBLIC;
 
 -- Checks the holders of a written slot and the slot as a holder.
 CREATE FUNCTION check_slot_holders() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-    PERFORM public.require_slot_holder(NEW.namespace_id, NEW.id);
+    PERFORM public.require_slot_holder(NEW.procedure_template_namespace_id, NEW.procedure_template_id, NEW.namespace_id, NEW.id);
     IF NEW.placed_into_slot_id IS NOT NULL THEN
-        PERFORM public.require_slot_holder(NEW.placed_into_slot_namespace_id, NEW.placed_into_slot_id);
+        PERFORM public.require_slot_holder(NEW.procedure_template_namespace_id, NEW.procedure_template_id, NEW.placed_into_slot_namespace_id, NEW.placed_into_slot_id);
     END IF;
     IF NEW.retrieved_from_slot_id IS NOT NULL THEN
-        PERFORM public.require_slot_holder(NEW.retrieved_from_slot_namespace_id, NEW.retrieved_from_slot_id);
+        PERFORM public.require_slot_holder(NEW.procedure_template_namespace_id, NEW.procedure_template_id, NEW.retrieved_from_slot_namespace_id, NEW.retrieved_from_slot_id);
     END IF;
     RETURN NULL;
 END;

@@ -1,12 +1,11 @@
 //! The slots and steps a procedure template declares.
 
 use aps_app_installations::*;
-use aps_physical_asset_models::*;
+use aps_procedure_templates::*;
 use aps_resources::{
     asset_models_model::{GetAssetModelOrganizationId, GetAssetModelOrganizationNamespaceId},
     *,
 };
-use aps_value_declarations::*;
 use diesel::{
     Connection, QueryDsl, RunQueryDsl,
     dsl::{Eq, Find, Update},
@@ -46,11 +45,10 @@ pub trait ProcedureTemplateNode: GetModel<procedure_templates::table> {
     ///
     /// ```rust
     /// use aps_app_installations::*;
-    /// use aps_physical_asset_models::*;
+    /// use aps_procedure_templates::*;
     /// use aps_resources::*;
     /// use aps_test_utils::{Replica, Tenant};
     /// use aps_traits::{ProcedureTemplateNode, SlotRole};
-    /// use aps_value_declarations::*;
     ///
     /// let mut replica = Replica::new();
     /// let tenant = replica.deliver(|conn| Ok(Tenant::insert(conn))).unwrap();
@@ -83,11 +81,14 @@ pub trait ProcedureTemplateNode: GetModel<procedure_templates::table> {
         let template = self.get_model_ref();
         let template_key = template.key();
         let builder = validated(procedure_template_slots::table::try_builder())?
-            .key(ProcedureTemplateSlotKey { namespace_id: namespace, id: Uuid::new_v4() })
+            .key(ProcedureTemplateSlotKey {
+                procedure_template_namespace_id: template_key.namespace_id,
+                procedure_template_id: template_key.id,
+                namespace_id: namespace,
+                id: Uuid::new_v4(),
+            })
             .organization_namespace_id(*template.organization_namespace_id())
-            .organization_id(*template.organization_id())
-            .procedure_template_namespace_id(template_key.namespace_id)
-            .procedure_template_id(template_key.id);
+            .organization_id(*template.organization_id());
         let model = asset_model.get_model_ref();
         let model_key = model.key();
         let builder = validated(builder.try_name(name))?
@@ -115,11 +116,10 @@ pub trait ProcedureTemplateNode: GetModel<procedure_templates::table> {
     ///
     /// ```rust
     /// use aps_app_installations::*;
-    /// use aps_physical_asset_models::*;
+    /// use aps_procedure_templates::*;
     /// use aps_resources::*;
     /// use aps_test_utils::{Replica, Tenant};
     /// use aps_traits::{ProcedureTemplateNode, SlotRole};
-    /// use aps_value_declarations::*;
     ///
     /// let mut replica = Replica::new();
     /// let tenant = replica.deliver(|conn| Ok(Tenant::insert(conn))).unwrap();
@@ -153,13 +153,16 @@ pub trait ProcedureTemplateNode: GetModel<procedure_templates::table> {
     {
         let template = self.get_model_ref();
         let template_key = template.key();
-        let step_key = ProcedureTemplateStepKey { namespace_id: namespace, id: Uuid::new_v4() };
+        let step_key = ProcedureTemplateStepKey {
+            parent_template_namespace_id: template_key.namespace_id,
+            parent_template_id: template_key.id,
+            namespace_id: namespace,
+            id: Uuid::new_v4(),
+        };
         let builder = procedure_template_steps::table::builder()
             .key(step_key)
             .organization_namespace_id(*template.organization_namespace_id())
-            .organization_id(*template.organization_id())
-            .parent_template_namespace_id(template_key.namespace_id)
-            .parent_template_id(template_key.id);
+            .organization_id(*template.organization_id());
         let builder = validated(builder.try_name(name))?;
         let step = flatten(validated(builder.try_position(position))?.insert(conn))?;
         let child_template = child.get_model_ref();

@@ -7,13 +7,12 @@ use aps_authz_membership_state::MembershipState;
 use aps_authz_resource_kind::ResourceKind;
 use aps_authz_role::Role;
 use aps_organizations::*;
-use aps_physical_asset_models::*;
+use aps_procedure_templates::*;
 use aps_resources::{
     asset_models_model::{SetAssetModelOrganizationId, SetAssetModelOrganizationNamespaceId},
     *,
 };
 use aps_users::*;
-use aps_value_declarations::*;
 use diesel::{
     Connection, Insertable, RunQueryDsl, query_builder::InsertStatement,
     query_dsl::methods::ExecuteDsl,
@@ -355,6 +354,9 @@ impl Tenant {
             .project_id(self.project.id)
             .first_version_namespace_id(self.namespace)
             .first_version_id(id)
+            .live_namespace_id(self.namespace)
+            .live_id(id)
+            .kind(ResourceKind::Ownable)
             .created_by_id(self.user)
             .table_name_id(aps_public_table_kind::TableKind::ProcedureTemplates)
             .try_name(name)

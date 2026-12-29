@@ -16,7 +16,7 @@ pub mod aliquoting_procedure_templates_model {
     /// Typed slots and parameters for aliquoting.
     #[table_model(ancestors(
         aps_resources::resources,
-        aps_value_declarations::procedure_templates
+        aps_procedure_templates::procedure_templates
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
@@ -25,8 +25,8 @@ pub mod aliquoting_procedure_templates_model {
         foreign_key(
             (namespace_id, id),
             (
-                ::aps_value_declarations::procedure_templates::namespace_id,
-                ::aps_value_declarations::procedure_templates::id
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::id
             )
         )
     )]
@@ -44,15 +44,15 @@ pub mod aliquoting_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -104,15 +104,15 @@ pub mod aliquoting_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -125,10 +125,10 @@ pub mod aliquoting_procedure_templates_model {
                 aliquoted_from_model_organization_id
             ),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id,
-                ::aps_physical_asset_models::volumetric_container_models::organization_namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::organization_id
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id,
+                ::aps_resources::volumetric_container_models::organization_namespace_id,
+                ::aps_resources::volumetric_container_models::organization_id
             )
         )
     )]
@@ -142,11 +142,11 @@ pub mod aliquoting_procedure_templates_model {
                 aliquoted_from_model_organization_id
             ),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id,
-                ::aps_physical_asset_models::volumetric_container_models::archived,
-                ::aps_physical_asset_models::volumetric_container_models::organization_namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::organization_id
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id,
+                ::aps_resources::volumetric_container_models::archived,
+                ::aps_resources::volumetric_container_models::organization_namespace_id,
+                ::aps_resources::volumetric_container_models::organization_id
             )
         )
     )]
@@ -164,15 +164,15 @@ pub mod aliquoting_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -185,10 +185,10 @@ pub mod aliquoting_procedure_templates_model {
                 aliquoted_into_model_organization_id
             ),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id,
-                ::aps_physical_asset_models::volumetric_container_models::organization_namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::organization_id
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id,
+                ::aps_resources::volumetric_container_models::organization_namespace_id,
+                ::aps_resources::volumetric_container_models::organization_id
             )
         )
     )]
@@ -202,11 +202,11 @@ pub mod aliquoting_procedure_templates_model {
                 aliquoted_into_model_organization_id
             ),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id,
-                ::aps_physical_asset_models::volumetric_container_models::archived,
-                ::aps_physical_asset_models::volumetric_container_models::organization_namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::organization_id
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id,
+                ::aps_resources::volumetric_container_models::archived,
+                ::aps_resources::volumetric_container_models::organization_namespace_id,
+                ::aps_resources::volumetric_container_models::organization_id
             )
         )
     )]
@@ -223,14 +223,14 @@ pub mod aliquoting_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::placed_into_slot_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::placed_into_slot_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::placed_into_slot_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::placed_into_slot_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -248,15 +248,15 @@ pub mod aliquoting_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -308,15 +308,15 @@ pub mod aliquoting_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -354,10 +354,6 @@ pub mod aliquoting_procedure_templates_model {
             )
         )
     )]
-    #[table_model(default(
-        aps_resources::resources::kind,
-        ::aps_authz_resource_kind::ResourceKind::Ownable
-    ))]
     #[diesel(table_name = aliquoting_procedure_templates)]
     pub struct AliquotingProcedureTemplate {
         /// Namespace this row's identifier lives in.
@@ -369,12 +365,12 @@ pub mod aliquoting_procedure_templates_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
-        #[same_as(aps_value_declarations::procedure_templates::organization_namespace_id)]
+        #[same_as(aps_procedure_templates::procedure_templates::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing the parent resource.
-        #[same_as(aps_value_declarations::procedure_templates::organization_id)]
+        #[same_as(aps_procedure_templates::procedure_templates::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
@@ -523,7 +519,7 @@ pub mod aliquoting_procedure_templates_model {
         #[table_model(database_default)]
         volume_l_tolerance_percentage: f64,
         /// Archive state inherited from this resource.
-        #[same_as(aps_value_declarations::procedure_templates::archived)]
+        #[same_as(aps_procedure_templates::procedure_templates::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -670,7 +666,7 @@ pub mod aliquoting_procedure_templates_model {
             Ok(())
         }
     }
-    impl ::diesel_builders::GetColumn<aps_value_declarations::procedure_templates::namespace_id>
+    impl ::diesel_builders::GetColumn<aps_procedure_templates::procedure_templates::namespace_id>
         for AliquotingProcedureTemplate
     {
         fn get_column_ref(
@@ -679,7 +675,7 @@ pub mod aliquoting_procedure_templates_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_value_declarations::procedure_templates::id>
+    impl ::diesel_builders::GetColumn<aps_procedure_templates::procedure_templates::id>
         for AliquotingProcedureTemplate
     {
         fn get_column_ref(
@@ -752,8 +748,8 @@ pub mod aliquoting_procedure_templates_model {
             + ::diesel_builders::SetColumn<aliquoting_procedure_templates::namespace_id>
             + ::diesel_builders::SetColumn<aliquoting_procedure_templates::id>
             + ::diesel_builders::SetColumn<
-                ::aps_value_declarations::procedure_templates::namespace_id,
-            > + ::diesel_builders::SetColumn<::aps_value_declarations::procedure_templates::id>
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+            > + ::diesel_builders::SetColumn<::aps_procedure_templates::procedure_templates::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
@@ -766,10 +762,10 @@ pub mod aliquoting_procedure_templates_model {
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<
-                ::aps_value_declarations::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::namespace_id,
             >::set_column(self, key.namespace_id);
             ::diesel_builders::SetColumn::<
-                ::aps_value_declarations::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::id,
             >::set_column(self, key.id);
             ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
                 self,
@@ -815,8 +811,8 @@ pub mod aliquoting_procedure_templates_model {
             + ::diesel_builders::TrySetColumn<aliquoting_procedure_templates::namespace_id>
             + ::diesel_builders::TrySetColumn<aliquoting_procedure_templates::id>
             + ::diesel_builders::TrySetColumn<
-                ::aps_value_declarations::procedure_templates::namespace_id,
-            > + ::diesel_builders::TrySetColumn<::aps_value_declarations::procedure_templates::id>
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+            > + ::diesel_builders::TrySetColumn<::aps_procedure_templates::procedure_templates::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError: From<
@@ -829,12 +825,12 @@ pub mod aliquoting_procedure_templates_model {
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_value_declarations::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::namespace_id,
             >>::Error,
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_value_declarations::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::id,
             >>::Error,
         >,
         ::validation_errors::ValidationError:
@@ -858,10 +854,10 @@ pub mod aliquoting_procedure_templates_model {
                 self, key.id,
             )?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_value_declarations::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_value_declarations::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
@@ -872,7 +868,7 @@ pub mod aliquoting_procedure_templates_model {
             Ok(self)
         }
     }
-    impl From<AliquotingProcedureTemplateKey> for ::aps_value_declarations::ProcedureTemplateKey {
+    impl From<AliquotingProcedureTemplateKey> for ::aps_procedure_templates::ProcedureTemplateKey {
         #[inline]
         fn from(key: AliquotingProcedureTemplateKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -968,11 +964,11 @@ pub mod aliquoting_procedure_templates_model {
         };
     ::diesel::allow_tables_to_appear_in_same_query!(
         aliquoting_procedure_templates,
-        ::aps_physical_asset_models::procedure_template_slots
+        ::aps_procedure_templates::procedure_template_slots
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         aliquoting_procedure_templates,
-        ::aps_value_declarations::procedure_templates
+        ::aps_procedure_templates::procedure_templates
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         aliquoting_procedure_templates,
@@ -988,7 +984,7 @@ pub mod aliquoting_procedure_templates_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         aliquoting_procedure_templates,
-        ::aps_physical_asset_models::volumetric_container_models
+        ::aps_resources::volumetric_container_models
     );
 }
 pub use aliquoting_procedure_templates_model::*;
@@ -1445,7 +1441,7 @@ pub mod fractioning_procedure_templates_model {
     /// Typed slots and parameters for fractioning.
     #[table_model(ancestors(
         aps_resources::resources,
-        aps_value_declarations::procedure_templates
+        aps_procedure_templates::procedure_templates
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
@@ -1454,8 +1450,8 @@ pub mod fractioning_procedure_templates_model {
         foreign_key(
             (namespace_id, id),
             (
-                ::aps_value_declarations::procedure_templates::namespace_id,
-                ::aps_value_declarations::procedure_templates::id
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::id
             )
         )
     )]
@@ -1473,15 +1469,15 @@ pub mod fractioning_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -1533,15 +1529,15 @@ pub mod fractioning_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -1554,10 +1550,10 @@ pub mod fractioning_procedure_templates_model {
                 weighed_with_model_organization_id
             ),
             (
-                ::aps_physical_asset_models::weighing_device_models::namespace_id,
-                ::aps_physical_asset_models::weighing_device_models::id,
-                ::aps_physical_asset_models::weighing_device_models::organization_namespace_id,
-                ::aps_physical_asset_models::weighing_device_models::organization_id
+                ::aps_procedure_templates::weighing_device_models::namespace_id,
+                ::aps_procedure_templates::weighing_device_models::id,
+                ::aps_procedure_templates::weighing_device_models::organization_namespace_id,
+                ::aps_procedure_templates::weighing_device_models::organization_id
             )
         )
     )]
@@ -1571,11 +1567,11 @@ pub mod fractioning_procedure_templates_model {
                 weighed_with_model_organization_id
             ),
             (
-                ::aps_physical_asset_models::weighing_device_models::namespace_id,
-                ::aps_physical_asset_models::weighing_device_models::id,
-                ::aps_physical_asset_models::weighing_device_models::archived,
-                ::aps_physical_asset_models::weighing_device_models::organization_namespace_id,
-                ::aps_physical_asset_models::weighing_device_models::organization_id
+                ::aps_procedure_templates::weighing_device_models::namespace_id,
+                ::aps_procedure_templates::weighing_device_models::id,
+                ::aps_procedure_templates::weighing_device_models::archived,
+                ::aps_procedure_templates::weighing_device_models::organization_namespace_id,
+                ::aps_procedure_templates::weighing_device_models::organization_id
             )
         )
     )]
@@ -1593,15 +1589,15 @@ pub mod fractioning_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -1614,10 +1610,10 @@ pub mod fractioning_procedure_templates_model {
                 fragment_container_model_organization_id
             ),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id,
-                ::aps_physical_asset_models::volumetric_container_models::organization_namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::organization_id
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id,
+                ::aps_resources::volumetric_container_models::organization_namespace_id,
+                ::aps_resources::volumetric_container_models::organization_id
             )
         )
     )]
@@ -1631,11 +1627,11 @@ pub mod fractioning_procedure_templates_model {
                 fragment_container_model_organization_id
             ),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id,
-                ::aps_physical_asset_models::volumetric_container_models::archived,
-                ::aps_physical_asset_models::volumetric_container_models::organization_namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::organization_id
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id,
+                ::aps_resources::volumetric_container_models::archived,
+                ::aps_resources::volumetric_container_models::organization_namespace_id,
+                ::aps_resources::volumetric_container_models::organization_id
             )
         )
     )]
@@ -1653,15 +1649,15 @@ pub mod fractioning_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -1674,10 +1670,10 @@ pub mod fractioning_procedure_templates_model {
                 fragment_placed_into_model_organization_id
             ),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id,
-                ::aps_physical_asset_models::volumetric_container_models::organization_namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::organization_id
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id,
+                ::aps_resources::volumetric_container_models::organization_namespace_id,
+                ::aps_resources::volumetric_container_models::organization_id
             )
         )
     )]
@@ -1691,11 +1687,11 @@ pub mod fractioning_procedure_templates_model {
                 fragment_placed_into_model_organization_id
             ),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id,
-                ::aps_physical_asset_models::volumetric_container_models::archived,
-                ::aps_physical_asset_models::volumetric_container_models::organization_namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::organization_id
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id,
+                ::aps_resources::volumetric_container_models::archived,
+                ::aps_resources::volumetric_container_models::organization_namespace_id,
+                ::aps_resources::volumetric_container_models::organization_id
             )
         )
     )]
@@ -1712,14 +1708,14 @@ pub mod fractioning_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::placed_into_slot_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::placed_into_slot_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::placed_into_slot_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::placed_into_slot_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -1737,15 +1733,15 @@ pub mod fractioning_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -1783,10 +1779,6 @@ pub mod fractioning_procedure_templates_model {
             )
         )
     )]
-    #[table_model(default(
-        aps_resources::resources::kind,
-        ::aps_authz_resource_kind::ResourceKind::Ownable
-    ))]
     #[diesel(table_name = fractioning_procedure_templates)]
     pub struct FractioningProcedureTemplate {
         /// Namespace this row's identifier lives in.
@@ -1798,12 +1790,12 @@ pub mod fractioning_procedure_templates_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
-        #[same_as(aps_value_declarations::procedure_templates::organization_namespace_id)]
+        #[same_as(aps_procedure_templates::procedure_templates::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing the parent resource.
-        #[same_as(aps_value_declarations::procedure_templates::organization_id)]
+        #[same_as(aps_procedure_templates::procedure_templates::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
@@ -1951,7 +1943,7 @@ pub mod fractioning_procedure_templates_model {
         /// Allowed mass deviation as a percentage of the target.
         tolerance_percentage: f64,
         /// Archive state inherited from this resource.
-        #[same_as(aps_value_declarations::procedure_templates::archived)]
+        #[same_as(aps_procedure_templates::procedure_templates::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -2097,7 +2089,7 @@ pub mod fractioning_procedure_templates_model {
             Ok(())
         }
     }
-    impl ::diesel_builders::GetColumn<aps_value_declarations::procedure_templates::namespace_id>
+    impl ::diesel_builders::GetColumn<aps_procedure_templates::procedure_templates::namespace_id>
         for FractioningProcedureTemplate
     {
         fn get_column_ref(
@@ -2106,7 +2098,7 @@ pub mod fractioning_procedure_templates_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_value_declarations::procedure_templates::id>
+    impl ::diesel_builders::GetColumn<aps_procedure_templates::procedure_templates::id>
         for FractioningProcedureTemplate
     {
         fn get_column_ref(
@@ -2179,8 +2171,8 @@ pub mod fractioning_procedure_templates_model {
             + ::diesel_builders::SetColumn<fractioning_procedure_templates::namespace_id>
             + ::diesel_builders::SetColumn<fractioning_procedure_templates::id>
             + ::diesel_builders::SetColumn<
-                ::aps_value_declarations::procedure_templates::namespace_id,
-            > + ::diesel_builders::SetColumn<::aps_value_declarations::procedure_templates::id>
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+            > + ::diesel_builders::SetColumn<::aps_procedure_templates::procedure_templates::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
@@ -2193,10 +2185,10 @@ pub mod fractioning_procedure_templates_model {
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<
-                ::aps_value_declarations::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::namespace_id,
             >::set_column(self, key.namespace_id);
             ::diesel_builders::SetColumn::<
-                ::aps_value_declarations::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::id,
             >::set_column(self, key.id);
             ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
                 self,
@@ -2242,8 +2234,8 @@ pub mod fractioning_procedure_templates_model {
             + ::diesel_builders::TrySetColumn<fractioning_procedure_templates::namespace_id>
             + ::diesel_builders::TrySetColumn<fractioning_procedure_templates::id>
             + ::diesel_builders::TrySetColumn<
-                ::aps_value_declarations::procedure_templates::namespace_id,
-            > + ::diesel_builders::TrySetColumn<::aps_value_declarations::procedure_templates::id>
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+            > + ::diesel_builders::TrySetColumn<::aps_procedure_templates::procedure_templates::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError: From<
@@ -2256,12 +2248,12 @@ pub mod fractioning_procedure_templates_model {
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_value_declarations::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::namespace_id,
             >>::Error,
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_value_declarations::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::id,
             >>::Error,
         >,
         ::validation_errors::ValidationError:
@@ -2285,10 +2277,10 @@ pub mod fractioning_procedure_templates_model {
                 self, key.id,
             )?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_value_declarations::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_value_declarations::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
@@ -2299,7 +2291,7 @@ pub mod fractioning_procedure_templates_model {
             Ok(self)
         }
     }
-    impl From<FractioningProcedureTemplateKey> for ::aps_value_declarations::ProcedureTemplateKey {
+    impl From<FractioningProcedureTemplateKey> for ::aps_procedure_templates::ProcedureTemplateKey {
         #[inline]
         fn from(key: FractioningProcedureTemplateKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -2395,11 +2387,11 @@ pub mod fractioning_procedure_templates_model {
         };
     ::diesel::allow_tables_to_appear_in_same_query!(
         fractioning_procedure_templates,
-        ::aps_physical_asset_models::procedure_template_slots
+        ::aps_procedure_templates::procedure_template_slots
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         fractioning_procedure_templates,
-        ::aps_value_declarations::procedure_templates
+        ::aps_procedure_templates::procedure_templates
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         fractioning_procedure_templates,
@@ -2411,11 +2403,11 @@ pub mod fractioning_procedure_templates_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         fractioning_procedure_templates,
-        ::aps_physical_asset_models::volumetric_container_models
+        ::aps_resources::volumetric_container_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         fractioning_procedure_templates,
-        ::aps_physical_asset_models::weighing_device_models
+        ::aps_procedure_templates::weighing_device_models
     );
 }
 pub use fractioning_procedure_templates_model::*;
@@ -2875,7 +2867,7 @@ pub mod harvesting_procedure_templates_model {
     /// Typed slots and parameters for harvesting.
     #[table_model(ancestors(
         aps_resources::resources,
-        aps_value_declarations::procedure_templates
+        aps_procedure_templates::procedure_templates
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
@@ -2883,8 +2875,8 @@ pub mod harvesting_procedure_templates_model {
         foreign_key(
             (namespace_id, id),
             (
-                ::aps_value_declarations::procedure_templates::namespace_id,
-                ::aps_value_declarations::procedure_templates::id
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::id
             )
         )
     )]
@@ -2902,15 +2894,15 @@ pub mod harvesting_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -2982,15 +2974,15 @@ pub mod harvesting_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -3050,10 +3042,6 @@ pub mod harvesting_procedure_templates_model {
             )
         )
     )]
-    #[table_model(default(
-        aps_resources::resources::kind,
-        ::aps_authz_resource_kind::ResourceKind::Ownable
-    ))]
     #[diesel(table_name = harvesting_procedure_templates)]
     pub struct HarvestingProcedureTemplate {
         /// Namespace this row's identifier lives in.
@@ -3065,12 +3053,12 @@ pub mod harvesting_procedure_templates_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
-        #[same_as(aps_value_declarations::procedure_templates::organization_namespace_id)]
+        #[same_as(aps_procedure_templates::procedure_templates::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing the parent resource.
-        #[same_as(aps_value_declarations::procedure_templates::organization_id)]
+        #[same_as(aps_procedure_templates::procedure_templates::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
@@ -3147,7 +3135,7 @@ pub mod harvesting_procedure_templates_model {
         #[table_model(generated)]
         sample_slot_role_id: String,
         /// Archive state inherited from this resource.
-        #[same_as(aps_value_declarations::procedure_templates::archived)]
+        #[same_as(aps_procedure_templates::procedure_templates::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -3177,7 +3165,7 @@ pub mod harvesting_procedure_templates_model {
         harvesting_procedure_templates::organization_namespace_id,
         harvesting_procedure_templates::organization_id
     );
-    impl ::diesel_builders::GetColumn<aps_value_declarations::procedure_templates::namespace_id>
+    impl ::diesel_builders::GetColumn<aps_procedure_templates::procedure_templates::namespace_id>
         for HarvestingProcedureTemplate
     {
         fn get_column_ref(
@@ -3186,7 +3174,7 @@ pub mod harvesting_procedure_templates_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_value_declarations::procedure_templates::id>
+    impl ::diesel_builders::GetColumn<aps_procedure_templates::procedure_templates::id>
         for HarvestingProcedureTemplate
     {
         fn get_column_ref(
@@ -3259,8 +3247,8 @@ pub mod harvesting_procedure_templates_model {
             + ::diesel_builders::SetColumn<harvesting_procedure_templates::namespace_id>
             + ::diesel_builders::SetColumn<harvesting_procedure_templates::id>
             + ::diesel_builders::SetColumn<
-                ::aps_value_declarations::procedure_templates::namespace_id,
-            > + ::diesel_builders::SetColumn<::aps_value_declarations::procedure_templates::id>
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+            > + ::diesel_builders::SetColumn<::aps_procedure_templates::procedure_templates::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
@@ -3273,10 +3261,10 @@ pub mod harvesting_procedure_templates_model {
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<
-                ::aps_value_declarations::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::namespace_id,
             >::set_column(self, key.namespace_id);
             ::diesel_builders::SetColumn::<
-                ::aps_value_declarations::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::id,
             >::set_column(self, key.id);
             ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
                 self,
@@ -3322,8 +3310,8 @@ pub mod harvesting_procedure_templates_model {
             + ::diesel_builders::TrySetColumn<harvesting_procedure_templates::namespace_id>
             + ::diesel_builders::TrySetColumn<harvesting_procedure_templates::id>
             + ::diesel_builders::TrySetColumn<
-                ::aps_value_declarations::procedure_templates::namespace_id,
-            > + ::diesel_builders::TrySetColumn<::aps_value_declarations::procedure_templates::id>
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+            > + ::diesel_builders::TrySetColumn<::aps_procedure_templates::procedure_templates::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError: From<
@@ -3336,12 +3324,12 @@ pub mod harvesting_procedure_templates_model {
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_value_declarations::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::namespace_id,
             >>::Error,
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_value_declarations::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::id,
             >>::Error,
         >,
         ::validation_errors::ValidationError:
@@ -3365,10 +3353,10 @@ pub mod harvesting_procedure_templates_model {
                 self, key.id,
             )?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_value_declarations::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_value_declarations::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
@@ -3379,7 +3367,7 @@ pub mod harvesting_procedure_templates_model {
             Ok(self)
         }
     }
-    impl From<HarvestingProcedureTemplateKey> for ::aps_value_declarations::ProcedureTemplateKey {
+    impl From<HarvestingProcedureTemplateKey> for ::aps_procedure_templates::ProcedureTemplateKey {
         #[inline]
         fn from(key: HarvestingProcedureTemplateKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -3437,11 +3425,11 @@ pub mod harvesting_procedure_templates_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         harvesting_procedure_templates,
-        ::aps_physical_asset_models::procedure_template_slots
+        ::aps_procedure_templates::procedure_template_slots
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         harvesting_procedure_templates,
-        ::aps_value_declarations::procedure_templates
+        ::aps_procedure_templates::procedure_templates
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         harvesting_procedure_templates,
@@ -3848,7 +3836,7 @@ pub mod packaging_models_model {
     #[table_model(ancestors(
         aps_resources::resources,
         aps_resources::asset_models,
-        aps_physical_asset_models::physical_asset_models
+        aps_resources::physical_asset_models
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
@@ -3856,8 +3844,8 @@ pub mod packaging_models_model {
         foreign_key(
             (namespace_id, id),
             (
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-                ::aps_physical_asset_models::physical_asset_models::id
+                ::aps_resources::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::id
             )
         )
     )]
@@ -3876,17 +3864,17 @@ pub mod packaging_models_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
-        #[same_as(aps_physical_asset_models::physical_asset_models::organization_namespace_id)]
+        #[same_as(aps_resources::physical_asset_models::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing this resource.
-        #[same_as(aps_physical_asset_models::physical_asset_models::organization_id)]
+        #[same_as(aps_resources::physical_asset_models::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
-        #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
+        #[same_as(aps_resources::physical_asset_models::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -3919,8 +3907,7 @@ pub mod packaging_models_model {
             &self.id
         }
     }
-    impl
-        ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::namespace_id>
+    impl ::diesel_builders::GetColumn<aps_resources::physical_asset_models::namespace_id>
         for PackagingModel
     {
         fn get_column_ref(
@@ -3930,9 +3917,7 @@ pub mod packaging_models_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::id>
-        for PackagingModel
-    {
+    impl ::diesel_builders::GetColumn<aps_resources::physical_asset_models::id> for PackagingModel {
         fn get_column_ref(
             &self,
         ) -> &<packaging_models::id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -4001,9 +3986,8 @@ pub mod packaging_models_model {
             + ::diesel_builders::SetColumn<packaging_models::id>
             + ::diesel_builders::SetColumn<::aps_resources::asset_models::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::asset_models::id>
-            + ::diesel_builders::SetColumn<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-            > + ::diesel_builders::SetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
@@ -4022,11 +4006,11 @@ pub mod packaging_models_model {
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::namespace_id,
             >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::physical_asset_models::id>::set_column(
+                self, key.id,
+            );
             ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
                 self,
                 key.namespace_id,
@@ -4072,9 +4056,8 @@ pub mod packaging_models_model {
             + ::diesel_builders::TrySetColumn<packaging_models::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::id>
-            + ::diesel_builders::TrySetColumn<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-            > + ::diesel_builders::TrySetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError:
@@ -4092,14 +4075,15 @@ pub mod packaging_models_model {
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::namespace_id,
             >>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_physical_asset_models::physical_asset_models::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::physical_asset_models::id,
+                >>::Error,
+            >,
         ::validation_errors::ValidationError:
             From<
                 <T as ::diesel_builders::ValidateColumn<
@@ -4126,10 +4110,10 @@ pub mod packaging_models_model {
                 self, key.id,
             )?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::id,
+                ::aps_resources::physical_asset_models::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
@@ -4146,7 +4130,7 @@ pub mod packaging_models_model {
             Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
-    impl From<PackagingModelKey> for ::aps_physical_asset_models::PhysicalAssetModelKey {
+    impl From<PackagingModelKey> for ::aps_resources::PhysicalAssetModelKey {
         #[inline]
         fn from(key: PackagingModelKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -4231,7 +4215,7 @@ pub mod packaging_models_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         packaging_models,
-        ::aps_physical_asset_models::physical_asset_models
+        ::aps_resources::physical_asset_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(packaging_models, ::aps_resources::resources);
 }
@@ -4255,7 +4239,7 @@ pub mod packaging_procedure_templates_model {
     /// Typed slots and parameters for packaging.
     #[table_model(ancestors(
         aps_resources::resources,
-        aps_value_declarations::procedure_templates
+        aps_procedure_templates::procedure_templates
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
@@ -4263,8 +4247,8 @@ pub mod packaging_procedure_templates_model {
         foreign_key(
             (namespace_id, id),
             (
-                ::aps_value_declarations::procedure_templates::namespace_id,
-                ::aps_value_declarations::procedure_templates::id
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::id
             )
         )
     )]
@@ -4282,15 +4266,15 @@ pub mod packaging_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -4342,15 +4326,15 @@ pub mod packaging_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -4388,10 +4372,6 @@ pub mod packaging_procedure_templates_model {
             )
         )
     )]
-    #[table_model(default(
-        aps_resources::resources::kind,
-        ::aps_authz_resource_kind::ResourceKind::Ownable
-    ))]
     #[diesel(table_name = packaging_procedure_templates)]
     pub struct PackagingProcedureTemplate {
         /// Namespace this row's identifier lives in.
@@ -4403,12 +4383,12 @@ pub mod packaging_procedure_templates_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
-        #[same_as(aps_value_declarations::procedure_templates::organization_namespace_id)]
+        #[same_as(aps_procedure_templates::procedure_templates::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing the parent resource.
-        #[same_as(aps_value_declarations::procedure_templates::organization_id)]
+        #[same_as(aps_procedure_templates::procedure_templates::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
@@ -4468,7 +4448,7 @@ pub mod packaging_procedure_templates_model {
         #[table_model(generated)]
         sample_slot_role_id: String,
         /// Archive state inherited from this resource.
-        #[same_as(aps_value_declarations::procedure_templates::archived)]
+        #[same_as(aps_procedure_templates::procedure_templates::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -4494,7 +4474,7 @@ pub mod packaging_procedure_templates_model {
         packaging_procedure_templates::organization_namespace_id,
         packaging_procedure_templates::organization_id
     );
-    impl ::diesel_builders::GetColumn<aps_value_declarations::procedure_templates::namespace_id>
+    impl ::diesel_builders::GetColumn<aps_procedure_templates::procedure_templates::namespace_id>
         for PackagingProcedureTemplate
     {
         fn get_column_ref(
@@ -4503,7 +4483,7 @@ pub mod packaging_procedure_templates_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_value_declarations::procedure_templates::id>
+    impl ::diesel_builders::GetColumn<aps_procedure_templates::procedure_templates::id>
         for PackagingProcedureTemplate
     {
         fn get_column_ref(
@@ -4576,8 +4556,8 @@ pub mod packaging_procedure_templates_model {
             + ::diesel_builders::SetColumn<packaging_procedure_templates::namespace_id>
             + ::diesel_builders::SetColumn<packaging_procedure_templates::id>
             + ::diesel_builders::SetColumn<
-                ::aps_value_declarations::procedure_templates::namespace_id,
-            > + ::diesel_builders::SetColumn<::aps_value_declarations::procedure_templates::id>
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+            > + ::diesel_builders::SetColumn<::aps_procedure_templates::procedure_templates::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
@@ -4591,10 +4571,10 @@ pub mod packaging_procedure_templates_model {
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<
-                ::aps_value_declarations::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::namespace_id,
             >::set_column(self, key.namespace_id);
             ::diesel_builders::SetColumn::<
-                ::aps_value_declarations::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::id,
             >::set_column(self, key.id);
             ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
                 self,
@@ -4640,8 +4620,8 @@ pub mod packaging_procedure_templates_model {
             + ::diesel_builders::TrySetColumn<packaging_procedure_templates::namespace_id>
             + ::diesel_builders::TrySetColumn<packaging_procedure_templates::id>
             + ::diesel_builders::TrySetColumn<
-                ::aps_value_declarations::procedure_templates::namespace_id,
-            > + ::diesel_builders::TrySetColumn<::aps_value_declarations::procedure_templates::id>
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+            > + ::diesel_builders::TrySetColumn<::aps_procedure_templates::procedure_templates::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError:
@@ -4655,12 +4635,12 @@ pub mod packaging_procedure_templates_model {
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_value_declarations::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::namespace_id,
             >>::Error,
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_value_declarations::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::id,
             >>::Error,
         >,
         ::validation_errors::ValidationError:
@@ -4684,10 +4664,10 @@ pub mod packaging_procedure_templates_model {
                 self, key.id,
             )?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_value_declarations::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_value_declarations::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
@@ -4698,7 +4678,7 @@ pub mod packaging_procedure_templates_model {
             Ok(self)
         }
     }
-    impl From<PackagingProcedureTemplateKey> for ::aps_value_declarations::ProcedureTemplateKey {
+    impl From<PackagingProcedureTemplateKey> for ::aps_procedure_templates::ProcedureTemplateKey {
         #[inline]
         fn from(key: PackagingProcedureTemplateKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -4756,11 +4736,11 @@ pub mod packaging_procedure_templates_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         packaging_procedure_templates,
-        ::aps_physical_asset_models::procedure_template_slots
+        ::aps_procedure_templates::procedure_template_slots
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         packaging_procedure_templates,
-        ::aps_value_declarations::procedure_templates
+        ::aps_procedure_templates::procedure_templates
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         packaging_procedure_templates,
@@ -5157,7 +5137,7 @@ pub mod pouring_procedure_templates_model {
     /// Typed slots and parameters for pouring.
     #[table_model(ancestors(
         aps_resources::resources,
-        aps_value_declarations::procedure_templates
+        aps_procedure_templates::procedure_templates
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
@@ -5166,8 +5146,8 @@ pub mod pouring_procedure_templates_model {
         foreign_key(
             (namespace_id, id),
             (
-                ::aps_value_declarations::procedure_templates::namespace_id,
-                ::aps_value_declarations::procedure_templates::id
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::id
             )
         )
     )]
@@ -5185,15 +5165,15 @@ pub mod pouring_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -5245,15 +5225,15 @@ pub mod pouring_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -5305,15 +5285,15 @@ pub mod pouring_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -5326,10 +5306,10 @@ pub mod pouring_procedure_templates_model {
                 poured_from_model_organization_id
             ),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id,
-                ::aps_physical_asset_models::volumetric_container_models::organization_namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::organization_id
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id,
+                ::aps_resources::volumetric_container_models::organization_namespace_id,
+                ::aps_resources::volumetric_container_models::organization_id
             )
         )
     )]
@@ -5343,11 +5323,11 @@ pub mod pouring_procedure_templates_model {
                 poured_from_model_organization_id
             ),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id,
-                ::aps_physical_asset_models::volumetric_container_models::archived,
-                ::aps_physical_asset_models::volumetric_container_models::organization_namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::organization_id
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id,
+                ::aps_resources::volumetric_container_models::archived,
+                ::aps_resources::volumetric_container_models::organization_namespace_id,
+                ::aps_resources::volumetric_container_models::organization_id
             )
         )
     )]
@@ -5365,15 +5345,15 @@ pub mod pouring_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -5386,10 +5366,10 @@ pub mod pouring_procedure_templates_model {
                 poured_into_model_organization_id
             ),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id,
-                ::aps_physical_asset_models::volumetric_container_models::organization_namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::organization_id
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id,
+                ::aps_resources::volumetric_container_models::organization_namespace_id,
+                ::aps_resources::volumetric_container_models::organization_id
             )
         )
     )]
@@ -5403,11 +5383,11 @@ pub mod pouring_procedure_templates_model {
                 poured_into_model_organization_id
             ),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id,
-                ::aps_physical_asset_models::volumetric_container_models::archived,
-                ::aps_physical_asset_models::volumetric_container_models::organization_namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::organization_id
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id,
+                ::aps_resources::volumetric_container_models::archived,
+                ::aps_resources::volumetric_container_models::organization_namespace_id,
+                ::aps_resources::volumetric_container_models::organization_id
             )
         )
     )]
@@ -5424,14 +5404,14 @@ pub mod pouring_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::placed_into_slot_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::placed_into_slot_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::placed_into_slot_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::placed_into_slot_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -5449,15 +5429,15 @@ pub mod pouring_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -5495,10 +5475,6 @@ pub mod pouring_procedure_templates_model {
             )
         )
     )]
-    #[table_model(default(
-        aps_resources::resources::kind,
-        ::aps_authz_resource_kind::ResourceKind::Ownable
-    ))]
     #[diesel(table_name = pouring_procedure_templates)]
     pub struct PouringProcedureTemplate {
         /// Namespace this row's identifier lives in.
@@ -5510,12 +5486,12 @@ pub mod pouring_procedure_templates_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
-        #[same_as(aps_value_declarations::procedure_templates::organization_namespace_id)]
+        #[same_as(aps_procedure_templates::procedure_templates::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing the parent resource.
-        #[same_as(aps_value_declarations::procedure_templates::organization_id)]
+        #[same_as(aps_procedure_templates::procedure_templates::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
@@ -5665,7 +5641,7 @@ pub mod pouring_procedure_templates_model {
         #[table_model(database_default)]
         volume_l_tolerance_percentage: f64,
         /// Archive state inherited from this resource.
-        #[same_as(aps_value_declarations::procedure_templates::archived)]
+        #[same_as(aps_procedure_templates::procedure_templates::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -5812,7 +5788,7 @@ pub mod pouring_procedure_templates_model {
             Ok(())
         }
     }
-    impl ::diesel_builders::GetColumn<aps_value_declarations::procedure_templates::namespace_id>
+    impl ::diesel_builders::GetColumn<aps_procedure_templates::procedure_templates::namespace_id>
         for PouringProcedureTemplate
     {
         fn get_column_ref(
@@ -5821,7 +5797,7 @@ pub mod pouring_procedure_templates_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_value_declarations::procedure_templates::id>
+    impl ::diesel_builders::GetColumn<aps_procedure_templates::procedure_templates::id>
         for PouringProcedureTemplate
     {
         fn get_column_ref(
@@ -5894,8 +5870,8 @@ pub mod pouring_procedure_templates_model {
             + ::diesel_builders::SetColumn<pouring_procedure_templates::namespace_id>
             + ::diesel_builders::SetColumn<pouring_procedure_templates::id>
             + ::diesel_builders::SetColumn<
-                ::aps_value_declarations::procedure_templates::namespace_id,
-            > + ::diesel_builders::SetColumn<::aps_value_declarations::procedure_templates::id>
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+            > + ::diesel_builders::SetColumn<::aps_procedure_templates::procedure_templates::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
@@ -5909,10 +5885,10 @@ pub mod pouring_procedure_templates_model {
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<
-                ::aps_value_declarations::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::namespace_id,
             >::set_column(self, key.namespace_id);
             ::diesel_builders::SetColumn::<
-                ::aps_value_declarations::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::id,
             >::set_column(self, key.id);
             ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
                 self,
@@ -5958,8 +5934,8 @@ pub mod pouring_procedure_templates_model {
             + ::diesel_builders::TrySetColumn<pouring_procedure_templates::namespace_id>
             + ::diesel_builders::TrySetColumn<pouring_procedure_templates::id>
             + ::diesel_builders::TrySetColumn<
-                ::aps_value_declarations::procedure_templates::namespace_id,
-            > + ::diesel_builders::TrySetColumn<::aps_value_declarations::procedure_templates::id>
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+            > + ::diesel_builders::TrySetColumn<::aps_procedure_templates::procedure_templates::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError:
@@ -5972,12 +5948,12 @@ pub mod pouring_procedure_templates_model {
             From<<T as ::diesel_builders::ValidateColumn<pouring_procedure_templates::id>>::Error>,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_value_declarations::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::namespace_id,
             >>::Error,
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_value_declarations::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::id,
             >>::Error,
         >,
         ::validation_errors::ValidationError:
@@ -6001,10 +5977,10 @@ pub mod pouring_procedure_templates_model {
                 self, key.id,
             )?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_value_declarations::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_value_declarations::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
@@ -6015,7 +5991,7 @@ pub mod pouring_procedure_templates_model {
             Ok(self)
         }
     }
-    impl From<PouringProcedureTemplateKey> for ::aps_value_declarations::ProcedureTemplateKey {
+    impl From<PouringProcedureTemplateKey> for ::aps_procedure_templates::ProcedureTemplateKey {
         #[inline]
         fn from(key: PouringProcedureTemplateKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -6111,11 +6087,11 @@ pub mod pouring_procedure_templates_model {
         };
     ::diesel::allow_tables_to_appear_in_same_query!(
         pouring_procedure_templates,
-        ::aps_physical_asset_models::procedure_template_slots
+        ::aps_procedure_templates::procedure_template_slots
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         pouring_procedure_templates,
-        ::aps_value_declarations::procedure_templates
+        ::aps_procedure_templates::procedure_templates
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         pouring_procedure_templates,
@@ -6131,7 +6107,7 @@ pub mod pouring_procedure_templates_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         pouring_procedure_templates,
-        ::aps_physical_asset_models::volumetric_container_models
+        ::aps_resources::volumetric_container_models
     );
 }
 pub use pouring_procedure_templates_model::*;
@@ -6585,7 +6561,7 @@ pub mod sample_models_model {
     #[table_model(ancestors(
         aps_resources::resources,
         aps_resources::asset_models,
-        aps_physical_asset_models::physical_asset_models
+        aps_resources::physical_asset_models
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
@@ -6593,8 +6569,8 @@ pub mod sample_models_model {
         foreign_key(
             (namespace_id, id),
             (
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-                ::aps_physical_asset_models::physical_asset_models::id
+                ::aps_resources::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::id
             )
         )
     )]
@@ -6647,12 +6623,12 @@ pub mod sample_models_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
-        #[same_as(aps_physical_asset_models::physical_asset_models::organization_namespace_id)]
+        #[same_as(aps_resources::physical_asset_models::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing this resource.
-        #[same_as(aps_physical_asset_models::physical_asset_models::organization_id)]
+        #[same_as(aps_resources::physical_asset_models::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
@@ -6675,7 +6651,7 @@ pub mod sample_models_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         sample_source_model_organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
-        #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
+        #[same_as(aps_resources::physical_asset_models::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -6719,8 +6695,7 @@ pub mod sample_models_model {
             &self.id
         }
     }
-    impl
-        ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::namespace_id>
+    impl ::diesel_builders::GetColumn<aps_resources::physical_asset_models::namespace_id>
         for SampleModel
     {
         fn get_column_ref(
@@ -6729,9 +6704,7 @@ pub mod sample_models_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::id>
-        for SampleModel
-    {
+    impl ::diesel_builders::GetColumn<aps_resources::physical_asset_models::id> for SampleModel {
         fn get_column_ref(
             &self,
         ) -> &<sample_models::id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -6799,9 +6772,8 @@ pub mod sample_models_model {
             + ::diesel_builders::SetColumn<sample_models::id>
             + ::diesel_builders::SetColumn<::aps_resources::asset_models::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::asset_models::id>
-            + ::diesel_builders::SetColumn<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-            > + ::diesel_builders::SetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
@@ -6820,11 +6792,11 @@ pub mod sample_models_model {
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::namespace_id,
             >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::physical_asset_models::id>::set_column(
+                self, key.id,
+            );
             ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
                 self,
                 key.namespace_id,
@@ -6870,9 +6842,8 @@ pub mod sample_models_model {
             + ::diesel_builders::TrySetColumn<sample_models::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::id>
-            + ::diesel_builders::TrySetColumn<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-            > + ::diesel_builders::TrySetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError:
@@ -6890,14 +6861,15 @@ pub mod sample_models_model {
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::namespace_id,
             >>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_physical_asset_models::physical_asset_models::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::physical_asset_models::id,
+                >>::Error,
+            >,
         ::validation_errors::ValidationError:
             From<
                 <T as ::diesel_builders::ValidateColumn<
@@ -6924,10 +6896,10 @@ pub mod sample_models_model {
                 self, key.id,
             )?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::id,
+                ::aps_resources::physical_asset_models::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
@@ -6944,7 +6916,7 @@ pub mod sample_models_model {
             Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
-    impl From<SampleModelKey> for ::aps_physical_asset_models::PhysicalAssetModelKey {
+    impl From<SampleModelKey> for ::aps_resources::PhysicalAssetModelKey {
         #[inline]
         fn from(key: SampleModelKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -7054,7 +7026,7 @@ pub mod sample_models_model {
     ::diesel::allow_tables_to_appear_in_same_query!(sample_models, ::aps_resources::asset_models);
     ::diesel::allow_tables_to_appear_in_same_query!(
         sample_models,
-        ::aps_physical_asset_models::physical_asset_models
+        ::aps_resources::physical_asset_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(sample_models, ::aps_resources::resources);
     ::diesel::allow_tables_to_appear_in_same_query!(
@@ -7084,7 +7056,7 @@ pub mod sample_source_models_model {
     #[table_model(ancestors(
         aps_resources::resources,
         aps_resources::asset_models,
-        aps_physical_asset_models::physical_asset_models
+        aps_resources::physical_asset_models
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
@@ -7092,8 +7064,8 @@ pub mod sample_source_models_model {
         foreign_key(
             (namespace_id, id),
             (
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-                ::aps_physical_asset_models::physical_asset_models::id
+                ::aps_resources::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::id
             )
         )
     )]
@@ -7112,17 +7084,17 @@ pub mod sample_source_models_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
-        #[same_as(aps_physical_asset_models::physical_asset_models::organization_namespace_id)]
+        #[same_as(aps_resources::physical_asset_models::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing this resource.
-        #[same_as(aps_physical_asset_models::physical_asset_models::organization_id)]
+        #[same_as(aps_resources::physical_asset_models::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
-        #[same_as(aps_physical_asset_models::physical_asset_models::archived)]
+        #[same_as(aps_resources::physical_asset_models::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -7155,8 +7127,7 @@ pub mod sample_source_models_model {
             &self.id
         }
     }
-    impl
-        ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::namespace_id>
+    impl ::diesel_builders::GetColumn<aps_resources::physical_asset_models::namespace_id>
         for SampleSourceModel
     {
         fn get_column_ref(
@@ -7166,9 +7137,7 @@ pub mod sample_source_models_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_physical_asset_models::physical_asset_models::id>
-        for SampleSourceModel
-    {
+    impl ::diesel_builders::GetColumn<aps_resources::physical_asset_models::id> for SampleSourceModel {
         fn get_column_ref(
             &self,
         ) -> &<sample_source_models::id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -7237,9 +7206,8 @@ pub mod sample_source_models_model {
             + ::diesel_builders::SetColumn<sample_source_models::id>
             + ::diesel_builders::SetColumn<::aps_resources::asset_models::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::asset_models::id>
-            + ::diesel_builders::SetColumn<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-            > + ::diesel_builders::SetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
@@ -7258,11 +7226,11 @@ pub mod sample_source_models_model {
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::namespace_id,
             >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_resources::physical_asset_models::id>::set_column(
+                self, key.id,
+            );
             ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
                 self,
                 key.namespace_id,
@@ -7308,9 +7276,8 @@ pub mod sample_source_models_model {
             + ::diesel_builders::TrySetColumn<sample_source_models::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::id>
-            + ::diesel_builders::TrySetColumn<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-            > + ::diesel_builders::TrySetColumn<::aps_physical_asset_models::physical_asset_models::id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError: From<
@@ -7329,14 +7296,15 @@ pub mod sample_source_models_model {
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::namespace_id,
             >>::Error,
         >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_physical_asset_models::physical_asset_models::id,
-            >>::Error,
-        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_resources::physical_asset_models::id,
+                >>::Error,
+            >,
         ::validation_errors::ValidationError:
             From<
                 <T as ::diesel_builders::ValidateColumn<
@@ -7365,10 +7333,10 @@ pub mod sample_source_models_model {
                 self, key.id,
             )?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_physical_asset_models::physical_asset_models::id,
+                ::aps_resources::physical_asset_models::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
@@ -7385,7 +7353,7 @@ pub mod sample_source_models_model {
             Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
-    impl From<SampleSourceModelKey> for ::aps_physical_asset_models::PhysicalAssetModelKey {
+    impl From<SampleSourceModelKey> for ::aps_resources::PhysicalAssetModelKey {
         #[inline]
         fn from(key: SampleSourceModelKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -7470,7 +7438,7 @@ pub mod sample_source_models_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         sample_source_models,
-        ::aps_physical_asset_models::physical_asset_models
+        ::aps_resources::physical_asset_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         sample_source_models,
@@ -8306,7 +8274,7 @@ pub mod supernatant_procedure_templates_model {
     /// Typed slots and parameters for supernatant.
     #[table_model(ancestors(
         aps_resources::resources,
-        aps_value_declarations::procedure_templates
+        aps_procedure_templates::procedure_templates
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
@@ -8315,8 +8283,8 @@ pub mod supernatant_procedure_templates_model {
         foreign_key(
             (namespace_id, id),
             (
-                ::aps_value_declarations::procedure_templates::namespace_id,
-                ::aps_value_declarations::procedure_templates::id
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::id
             )
         )
     )]
@@ -8334,15 +8302,15 @@ pub mod supernatant_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -8394,15 +8362,15 @@ pub mod supernatant_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -8415,10 +8383,10 @@ pub mod supernatant_procedure_templates_model {
                 stratified_source_model_organization_id
             ),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id,
-                ::aps_physical_asset_models::volumetric_container_models::organization_namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::organization_id
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id,
+                ::aps_resources::volumetric_container_models::organization_namespace_id,
+                ::aps_resources::volumetric_container_models::organization_id
             )
         )
     )]
@@ -8432,11 +8400,11 @@ pub mod supernatant_procedure_templates_model {
                 stratified_source_model_organization_id
             ),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id,
-                ::aps_physical_asset_models::volumetric_container_models::archived,
-                ::aps_physical_asset_models::volumetric_container_models::organization_namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::organization_id
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id,
+                ::aps_resources::volumetric_container_models::archived,
+                ::aps_resources::volumetric_container_models::organization_namespace_id,
+                ::aps_resources::volumetric_container_models::organization_id
             )
         )
     )]
@@ -8454,15 +8422,15 @@ pub mod supernatant_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -8475,10 +8443,10 @@ pub mod supernatant_procedure_templates_model {
                 supernatant_destination_model_organization_id
             ),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id,
-                ::aps_physical_asset_models::volumetric_container_models::organization_namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::organization_id
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id,
+                ::aps_resources::volumetric_container_models::organization_namespace_id,
+                ::aps_resources::volumetric_container_models::organization_id
             )
         )
     )]
@@ -8492,11 +8460,11 @@ pub mod supernatant_procedure_templates_model {
                 supernatant_destination_model_organization_id
             ),
             (
-                ::aps_physical_asset_models::volumetric_container_models::namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::id,
-                ::aps_physical_asset_models::volumetric_container_models::archived,
-                ::aps_physical_asset_models::volumetric_container_models::organization_namespace_id,
-                ::aps_physical_asset_models::volumetric_container_models::organization_id
+                ::aps_resources::volumetric_container_models::namespace_id,
+                ::aps_resources::volumetric_container_models::id,
+                ::aps_resources::volumetric_container_models::archived,
+                ::aps_resources::volumetric_container_models::organization_namespace_id,
+                ::aps_resources::volumetric_container_models::organization_id
             )
         )
     )]
@@ -8513,14 +8481,14 @@ pub mod supernatant_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::placed_into_slot_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::placed_into_slot_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::placed_into_slot_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::placed_into_slot_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -8538,15 +8506,15 @@ pub mod supernatant_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -8598,15 +8566,15 @@ pub mod supernatant_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -8644,10 +8612,6 @@ pub mod supernatant_procedure_templates_model {
             )
         )
     )]
-    #[table_model(default(
-        aps_resources::resources::kind,
-        ::aps_authz_resource_kind::ResourceKind::Ownable
-    ))]
     #[diesel(table_name = supernatant_procedure_templates)]
     pub struct SupernatantProcedureTemplate {
         /// Namespace this row's identifier lives in.
@@ -8659,12 +8623,12 @@ pub mod supernatant_procedure_templates_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
-        #[same_as(aps_value_declarations::procedure_templates::organization_namespace_id)]
+        #[same_as(aps_procedure_templates::procedure_templates::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing the parent resource.
-        #[same_as(aps_value_declarations::procedure_templates::organization_id)]
+        #[same_as(aps_procedure_templates::procedure_templates::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
@@ -8814,7 +8778,7 @@ pub mod supernatant_procedure_templates_model {
         #[table_model(database_default)]
         volume_l_tolerance_percentage: f64,
         /// Archive state inherited from this resource.
-        #[same_as(aps_value_declarations::procedure_templates::archived)]
+        #[same_as(aps_procedure_templates::procedure_templates::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -8963,7 +8927,7 @@ pub mod supernatant_procedure_templates_model {
             Ok(())
         }
     }
-    impl ::diesel_builders::GetColumn<aps_value_declarations::procedure_templates::namespace_id>
+    impl ::diesel_builders::GetColumn<aps_procedure_templates::procedure_templates::namespace_id>
         for SupernatantProcedureTemplate
     {
         fn get_column_ref(
@@ -8972,7 +8936,7 @@ pub mod supernatant_procedure_templates_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_value_declarations::procedure_templates::id>
+    impl ::diesel_builders::GetColumn<aps_procedure_templates::procedure_templates::id>
         for SupernatantProcedureTemplate
     {
         fn get_column_ref(
@@ -9045,8 +9009,8 @@ pub mod supernatant_procedure_templates_model {
             + ::diesel_builders::SetColumn<supernatant_procedure_templates::namespace_id>
             + ::diesel_builders::SetColumn<supernatant_procedure_templates::id>
             + ::diesel_builders::SetColumn<
-                ::aps_value_declarations::procedure_templates::namespace_id,
-            > + ::diesel_builders::SetColumn<::aps_value_declarations::procedure_templates::id>
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+            > + ::diesel_builders::SetColumn<::aps_procedure_templates::procedure_templates::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
@@ -9059,10 +9023,10 @@ pub mod supernatant_procedure_templates_model {
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<
-                ::aps_value_declarations::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::namespace_id,
             >::set_column(self, key.namespace_id);
             ::diesel_builders::SetColumn::<
-                ::aps_value_declarations::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::id,
             >::set_column(self, key.id);
             ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
                 self,
@@ -9108,8 +9072,8 @@ pub mod supernatant_procedure_templates_model {
             + ::diesel_builders::TrySetColumn<supernatant_procedure_templates::namespace_id>
             + ::diesel_builders::TrySetColumn<supernatant_procedure_templates::id>
             + ::diesel_builders::TrySetColumn<
-                ::aps_value_declarations::procedure_templates::namespace_id,
-            > + ::diesel_builders::TrySetColumn<::aps_value_declarations::procedure_templates::id>
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+            > + ::diesel_builders::TrySetColumn<::aps_procedure_templates::procedure_templates::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError: From<
@@ -9122,12 +9086,12 @@ pub mod supernatant_procedure_templates_model {
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_value_declarations::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::namespace_id,
             >>::Error,
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_value_declarations::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::id,
             >>::Error,
         >,
         ::validation_errors::ValidationError:
@@ -9151,10 +9115,10 @@ pub mod supernatant_procedure_templates_model {
                 self, key.id,
             )?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_value_declarations::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_value_declarations::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
@@ -9165,7 +9129,7 @@ pub mod supernatant_procedure_templates_model {
             Ok(self)
         }
     }
-    impl From<SupernatantProcedureTemplateKey> for ::aps_value_declarations::ProcedureTemplateKey {
+    impl From<SupernatantProcedureTemplateKey> for ::aps_procedure_templates::ProcedureTemplateKey {
         #[inline]
         fn from(key: SupernatantProcedureTemplateKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -9261,11 +9225,11 @@ pub mod supernatant_procedure_templates_model {
         };
     ::diesel::allow_tables_to_appear_in_same_query!(
         supernatant_procedure_templates,
-        ::aps_physical_asset_models::procedure_template_slots
+        ::aps_procedure_templates::procedure_template_slots
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         supernatant_procedure_templates,
-        ::aps_value_declarations::procedure_templates
+        ::aps_procedure_templates::procedure_templates
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         supernatant_procedure_templates,
@@ -9281,7 +9245,7 @@ pub mod supernatant_procedure_templates_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         supernatant_procedure_templates,
-        ::aps_physical_asset_models::volumetric_container_models
+        ::aps_resources::volumetric_container_models
     );
 }
 pub use supernatant_procedure_templates_model::*;
