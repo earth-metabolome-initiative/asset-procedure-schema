@@ -132,12 +132,17 @@ jobs:
             echo "$count in $object"
             comm -23 <(names empty.profdata "$object") <(names "$profile" "$object") | sed "s|^|$(basename "$object")\t|" >> mismatched.txt
           done < objects.txt
-          cut -f2,3 mismatched.txt | sort | uniq -c | sort -rn | head -200
-          for name in $(cut -f2 mismatched.txt | sort -u | head -5); do
-            "$bin/llvm-profdata" show -all-functions -function="$name" "$profile" | head -20
-            for object in $(awk -F'\t' -v name="$name" '$2 == name {print $1}' mismatched.txt | sort -u | head -2); do
-              echo "mapping in $object"
-              "$bin/llvm-cov" export -format=text -skip-expansions -instr-profile=empty.profdata "$(grep "/$object\$" objects.txt | head -1)" 2>/dev/null | jq -c --arg name "$name" '.data[0].functions[] | select(.name == $name) | {count, regions: (.regions | length)}'
+          cut -f2,3 mismatched.txt | sort | uniq -c | sort -rn | head -60
+          while read -r object; do
+            "$bin/llvm-cov" report -dump -instr-profile="$profile" "$object" 2>&1 | grep -E 'mismatch' | sed "s|^|$(basename "$object"): |" | head -20
+          done < objects.txt
+          ls target/llvm-cov-target/*.profraw | wc -l
+          for name in $(grep -E 'Pizza|task_graph|ProcedureTemplateStep3key' mismatched.txt | cut -f2 | sort -u | head -3); do
+            echo "== $name"
+            "$bin/llvm-profdata" show --function="$name" "$profile" | grep -E 'Hash|Counters:'
+            for raw in target/llvm-cov-target/*.profraw; do
+              record=$("$bin/llvm-profdata" show --function="$name" "$raw" 2>/dev/null | grep -E 'Hash|Counters: [0-9]' | tr '\n' ' ')
+              [ -n "$record" ] && echo "$(basename "$raw") $record"
             done
           done
       - name: Upload coverage to Codecov
