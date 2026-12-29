@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(412);
+SELECT plan(455);
 
 SELECT set_eq($$SELECT id, storage_id::text FROM value_kinds$$,
   $$VALUES ('number', 'float'), ('integer', 'integer'), ('boolean', 'boolean'), ('text', 'text'), ('choice', 'text'), ('molecular_formula', 'text'),
@@ -2032,6 +2032,235 @@ END $$;
 SELECT is((SELECT state_id FROM procedure_templates WHERE id = pg_temp.u('c7', 24)), 'published', 'T657 a chain of four calls is published');
 SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('c7', 25))$$, '23514',
   'Step call of procedure template chain 5 starts a chain of five calls, and a template calls at most four deep', 'T657 refuses a chain of five calls');
+
+-- The origin of what a step passes on, judged at publication. The templates below weigh, treat and require, and each case drafts a parent calling them.
+INSERT INTO catalog_functions (id, result_kind_id, use_id, label, description, owner_namespace_id, owner_id) VALUES
+  ('same_asset', 'boolean', 'constraint', 'Same asset', 'Holds when both are one asset.', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', pg_temp.u('c5', 3)),
+  ('is_asset', 'boolean', 'constraint', 'Is the asset', 'Holds when the asset is the one given.', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', pg_temp.u('c5', 4)),
+  ('descends_from', 'boolean', 'constraint', 'Is a', 'Holds when the asset is of the model or of one below it.', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', pg_temp.u('c5', 5));
+SELECT pg_temp.declare(jsonb_build_object('namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'id', pg_temp.u('c5', 10 * function + position),
+    'owner_namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'owner_id', pg_temp.u('c5', function), 'table_name_id', 'catalog_function_parameters',
+    'value_kind_id', kind, 'storage_id', kind))
+  FROM (VALUES (3, 1, 'asset'), (3, 2, 'asset'), (4, 1, 'asset'), (4, 2, 'asset'), (5, 1, 'asset'), (5, 2, 'asset_model')) declared (function, position, kind);
+INSERT INTO catalog_function_parameters (owner_namespace_id, owner_id, namespace_id, id, catalog_function_id, position, name, label, description, value_kind_id)
+  SELECT 'bc3cf2e2-768c-4af9-bf86-65f23378a212', pg_temp.u('c5', function), 'bc3cf2e2-768c-4af9-bf86-65f23378a212', pg_temp.u('c5', 10 * function + position),
+    function_id, position, CASE position WHEN 1 THEN 'asset' ELSE 'given' END, 'Argument', 'What the function compares.', kind
+  FROM (VALUES (3, 'same_asset', 1, 'asset'), (3, 'same_asset', 2, 'asset'), (4, 'is_asset', 1, 'asset'), (4, 'is_asset', 2, 'asset'),
+    (5, 'descends_from', 1, 'asset'), (5, 'descends_from', 2, 'asset_model')) listed (function, function_id, position, kind);
+SET ROLE authenticated;
+SELECT pg_temp.new_model(pg_temp.u('a1', 40), 'beaker', NULL);
+SELECT pg_temp.new_asset(pg_temp.u('a5', 1), 'first flask', 'a1000000-0000-7000-8000-000000000001');
+SELECT pg_temp.new_asset(pg_temp.u('a5', 2), 'second flask', 'a1000000-0000-7000-8000-000000000001');
+SELECT pg_temp.new_template(pg_temp.u('c7', number), template_name)
+  FROM (VALUES (30, 'weigh animal'), (33, 'weigh elsewhere'), (34, 'dose'), (35, 'dose by weight'), (36, 'weigh through a call'), (37, 'irradiate'), (38, 'dissect'),
+    (39, 'store irradiated'), (40, 'harvest'), (44, 'trace'), (45, 'assay'), (46, 'incise'), (47, 'weigh perhaps'), (48, 'dose perhaps'), (49, 'keep'), (50, 'origin study')) template (number, template_name);
+SELECT pg_temp.parameter(pg_temp.u('7c', number), pg_temp.u('c7', number)) FROM unnest(ARRAY[30, 33, 34, 37, 38, 39, 40, 44, 45, 46, 47, 48, 49]) number;
+RESET ROLE;
+-- An asset variable of the flask model, or of the model `model`.
+CREATE FUNCTION pg_temp.flask(variable INTEGER, template INTEGER, variable_name TEXT, direction TEXT, role TEXT, model UUID DEFAULT 'a1000000-0000-7000-8000-000000000001')
+RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.variable(pg_temp.u('c1', variable), pg_temp.u('c7', template), variable_name, direction, jsonb_build_object('value_kind_id', 'asset', 'storage_id', 'asset',
+    'asset_model_namespace_id', '30000000-0000-7000-8000-000000000001', 'asset_model_id', model, 'role_id', role, 'requires_asset', false));
+$$;
+-- Writes `template`, the version after the template numbered before it, whose output is named `output_name`.
+CREATE FUNCTION pg_temp.next_weighing(template INTEGER, template_version INTEGER, output_name TEXT) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  SET LOCAL ROLE authenticated;
+  PERFORM pg_temp.create_ownable(pg_temp.u('c7', template));
+  RESET ROLE;
+  INSERT INTO public.procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name,
+      version, previous_version_namespace_id, previous_version_id, previous_version, first_version_namespace_id, first_version_id, live_namespace_id, live_id)
+    VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('c7', template), '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
+      '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'procedure_templates', 'weigh animal', template_version,
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('c7', template - 1), template_version - 1, '30000000-0000-7000-8000-000000000001', pg_temp.u('c7', 30),
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('c7', template));
+  PERFORM pg_temp.parameter(pg_temp.u('7c', template), pg_temp.u('c7', template));
+  PERFORM pg_temp.flask(10 * template, template, 'animal', 'input', 'input');
+  PERFORM pg_temp.mass(10 * template + 2, pg_temp.u('c7', template), output_name, 'output');
+  PERFORM pg_temp.publish(pg_temp.u('c7', template));
+END
+$$;
+-- A step of `template` calling `callee` and binding each pair of a callee variable and a variable of the template, after the step before it when it `follows`.
+CREATE FUNCTION pg_temp.runs(step INTEGER, template INTEGER, callee INTEGER, step_name TEXT, bound INTEGER[], follows BOOLEAN DEFAULT true) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  SET LOCAL ROLE authenticated;
+  PERFORM pg_temp.new_step(pg_temp.u('c3', step), pg_temp.u('c7', template), pg_temp.u('c7', callee), step_name, step % 10);
+  IF follows AND step % 10 > 0 THEN PERFORM pg_temp.new_edge(pg_temp.u('c3', step - 1), pg_temp.u('c3', step)); END IF;
+  RESET ROLE;
+  FOR pair IN 1..coalesce(array_length(bound, 1), 0) LOOP
+    PERFORM pg_temp.iterates(step, bound[pair][2]) FROM public.value_declarations
+      WHERE id = pg_temp.u('c1', bound[pair][2]) AND value_kind_id = 'asset_collection';
+    PERFORM pg_temp.binds(step, pg_temp.u('c7', callee), pg_temp.u('c1', bound[pair][1]), bound[pair][2]);
+  END LOOP;
+END
+$$;
+-- Gives the first branch of `step` a condition, so another may follow it.
+CREATE FUNCTION pg_temp.branches(step INTEGER) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.new_rule(pg_temp.u('c2', step), pg_temp.u('c7', 50), 'iteration > 1');
+  SELECT pg_temp.alternative_rule(pg_temp.u('c3', step), 0, pg_temp.u('c2', step));
+$$;
+-- Stores the fixed value `payload` of the declaration `declared` for a row of `owner_table` of `template`.
+CREATE FUNCTION pg_temp.fixes(identifier UUID, template INTEGER, owner_table TEXT, declared UUID, payload JSONB) RETURNS VOID LANGUAGE sql AS $$
+  INSERT INTO public.values (namespace_id, id, organization_namespace_id, organization_id, resource_namespace_id, resource_id, table_name_id,
+      declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id, value_kind_id, storage_id, role_id, float_value, bound_asset_namespace_id, bound_asset_id, bound_asset_model_namespace_id, bound_asset_model_id)
+    SELECT '30000000-0000-7000-8000-000000000001', identifier, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('c7', template), owner_table::public.table_kind, declaration.owner_namespace_id, declaration.owner_id,
+      declaration.namespace_id, declaration.id, declaration.value_kind_id, declaration.storage_id, declaration.role_id,
+      (payload ->> 'number')::double precision, CASE WHEN payload ? 'asset' THEN '30000000-0000-7000-8000-000000000001'::uuid END, (payload ->> 'asset')::uuid,
+      CASE WHEN payload ? 'model' THEN '30000000-0000-7000-8000-000000000001'::uuid END, (payload ->> 'model')::uuid
+    FROM public.value_declarations declaration WHERE declaration.id = declared;
+$$;
+-- Passes the fixed value `payload` to the input `variable` of the callee of `step` of the study.
+CREATE FUNCTION pg_temp.passes(step INTEGER, callee INTEGER, variable INTEGER, payload JSONB) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.fixes(pg_temp.u('ce', 1000 * step + variable), 50, 'procedure_template_argument_values', pg_temp.u('c1', variable), payload);
+  INSERT INTO public.procedure_template_argument_values (namespace_id, id, organization_namespace_id, organization_id, parent_template_namespace_id,
+      parent_template_id, step_namespace_id, step_id, child_template_namespace_id, child_template_id, child_variable_namespace_id, child_variable_id)
+    VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('ce', 1000 * step + variable), '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('c7', 50), '30000000-0000-7000-8000-000000000001', pg_temp.u('c3', step),
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('c7', callee), '30000000-0000-7000-8000-000000000001', pg_temp.u('c1', variable));
+$$;
+-- Narrows the requirement of `template` by `function_id` over the variable `origin` of the origin run and `requiring` or the fixed value `payload`, then publishes it.
+CREATE FUNCTION pg_temp.narrowed(template INTEGER, function_id TEXT, origin INTEGER, requiring INTEGER, payload JSONB DEFAULT NULL) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO public.procedure_template_origin_conditions (namespace_id, id, organization_namespace_id, organization_id, requirement_namespace_id,
+      requirement_id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id, required_template_id,
+      required_template_organization_namespace_id, required_template_organization_id, catalog_function_id)
+    SELECT namespace_id, pg_temp.u('c9', template), organization_namespace_id, organization_id, namespace_id, id, procedure_template_namespace_id, procedure_template_id,
+      required_template_namespace_id, required_template_id, required_template_organization_namespace_id, required_template_organization_id, function_id
+    FROM public.procedure_template_origin_requirements WHERE procedure_template_id = pg_temp.u('c7', template);
+  INSERT INTO public.procedure_template_origin_condition_arguments (namespace_id, id, condition_namespace_id, condition_id, position, organization_namespace_id,
+      organization_id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id, required_template_id,
+      required_template_organization_namespace_id, required_template_organization_id, origin_variable_namespace_id, origin_variable_id,
+      requiring_variable_namespace_id, requiring_variable_id, fixed)
+    SELECT namespace_id, gen_random_uuid(), namespace_id, id, argument.position, organization_namespace_id, organization_id, procedure_template_namespace_id,
+      procedure_template_id, required_template_namespace_id, required_template_id, required_template_organization_namespace_id, required_template_organization_id,
+      CASE WHEN argument.position = 1 THEN namespace_id END, CASE WHEN argument.position = 1 THEN pg_temp.u('c1', origin) END,
+      CASE WHEN argument.position = 2 AND requiring IS NOT NULL THEN namespace_id END, CASE WHEN argument.position = 2 THEN pg_temp.u('c1', requiring) END,
+      argument.position = 2 AND requiring IS NULL
+    FROM public.procedure_template_origin_conditions, generate_series(1, 2) argument (position) WHERE id = pg_temp.u('c9', template);
+  IF payload IS NOT NULL THEN
+    PERFORM pg_temp.fixes(pg_temp.u('ce', template), template, 'procedure_template_origin_condition_values', parameter.id, payload)
+      FROM public.catalog_function_parameters parameter WHERE (parameter.catalog_function_id, parameter.position) = (function_id, 2);
+    INSERT INTO public.procedure_template_origin_condition_values (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id,
+        procedure_template_id, condition_namespace_id, condition_id, catalog_function_id, position, declaration_owner_namespace_id, declaration_owner_id,
+        declaration_namespace_id, declaration_id)
+      SELECT stored.namespace_id, stored.id, stored.organization_namespace_id, stored.organization_id, stored.resource_namespace_id, stored.resource_id,
+        stored.namespace_id, pg_temp.u('c9', template), function_id, 2, stored.declaration_owner_namespace_id, stored.declaration_owner_id,
+        stored.declaration_namespace_id, stored.declaration_id
+      FROM public.values stored WHERE stored.id = pg_temp.u('ce', template);
+  END IF;
+  PERFORM pg_temp.publish(pg_temp.u('c7', template));
+END
+$$;
+SELECT pg_temp.flask(variable, template, variable_name, direction, role)
+  FROM (VALUES (300, 30, 'animal', 'input', 'input'), (301, 30, 'balance', 'input', 'instrument'), (331, 33, 'animal', 'input', 'input'), (341, 34, 'animal', 'input', 'input'), (370, 37, 'irradiated', 'input', 'input'),
+    (371, 37, 'source', 'input', 'instrument'), (380, 38, 'sample', 'input', 'input'), (390, 39, 'sample', 'input', 'input'), (400, 40, 'tissue', 'output', 'produced'), (440, 44, 'sample', 'input', 'input'), (490, 49, 'sample', 'input', 'input'),
+    (451, 45, 'balance', 'input', 'instrument'), (460, 46, 'sample', 'input', 'input'), (461, 46, 'source', 'input', 'instrument'),
+    (501, 50, 'sample', 'input', 'input'), (502, 50, 'tissue', 'local', 'produced'), (503, 50, 'source', 'input', 'instrument'), (504, 50, 'other_source', 'input', 'instrument'))
+    held (variable, template, variable_name, direction, role);
+SELECT pg_temp.flask(505, 50, 'tall_source', 'input', 'instrument', 'a1000000-0000-7000-8000-000000000002');
+SELECT pg_temp.samples(506, pg_temp.u('c7', 50), 'samples');
+SELECT pg_temp.mass(variable, pg_temp.u('c7', template), variable_name, direction)
+  FROM (VALUES (302, 30, 'mass', 'output'), (330, 33, 'mass', 'output'), (340, 34, 'weight', 'input'), (350, 35, 'animal_weight', 'input'), (360, 36, 'passed_mass', 'output'),
+    (450, 45, 'weight', 'input'), (480, 48, 'weight', 'input'), (510, 50, 'mass', 'local'), (511, 50, 'given_mass', 'input'), (512, 50, 'double_mass', 'local'), (513, 50, 'typed_mass', 'local'))
+    held (variable, template, variable_name, direction);
+SELECT pg_temp.mass(470, pg_temp.u('c7', 47), 'mass', 'output', true);
+SELECT pg_temp.derives(512, pg_temp.u('c7', 50), 'walk_sum', ARRAY[510, 511]);
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.requirement(pg_temp.u('c8', template), pg_temp.u('c7', template), pg_temp.u('c1', input), pg_temp.u('c7', required_template), pg_temp.u('c1', required), presence, details)
+  FROM (VALUES (34, 340, 30, 302, 'required', '{}'::jsonb), (45, 450, 30, 302, 'required', '{}'), (48, 480, 47, 470, 'required', '{}'), (38, 380, 37, 370, 'forbidden', '{}'),
+    (39, 390, 37, 370, 'required', '{}'), (49, 490, 37, 370, 'required', '{}'), (44, 440, 37, 370, 'required', '{"through_sources": true}'), (46, 460, 37, 370, 'forbidden', '{}'))
+    asked (template, input, required_template, required, presence, details);
+SELECT pg_temp.publish(pg_temp.u('c7', number)) FROM unnest(ARRAY[30, 33, 34, 37, 38, 39, 40, 44, 47, 48]) number;
+SELECT pg_temp.runs(70, 35, 34, 'dose', ARRAY[[340, 350]]), pg_temp.runs(80, 36, 30, 'weigh', ARRAY[[302, 360]]);
+SELECT pg_temp.publish(pg_temp.u('c7', number)) FROM unnest(ARRAY[35, 36]) number;
+SELECT pg_temp.next_weighing(31, 2, 'mass');
+SELECT pg_temp.next_weighing(32, 3, 'animal mass');
+SELECT pg_temp.failure(pg_temp.u('c7', 50));
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+
+SELECT throws_ok(format('SELECT pg_temp.publication(%L, %L)', change, pg_temp.u('c7', 50)), 'P0001', 'published', description)
+  FROM (VALUES
+    ('SELECT pg_temp.runs(60, 50, 30, ''weigh'', ARRAY[[302, 510]]), pg_temp.runs(61, 50, 34, ''dose'', ARRAY[[340, 510]])', 'T353 T355 the required output reaches the input'),
+    ('SELECT pg_temp.runs(60, 50, 31, ''weigh'', ARRAY[[312, 510]]), pg_temp.runs(61, 50, 34, ''dose'', ARRAY[[340, 510]])', 'T351 the same output of a new version meets the requirement'),
+    ('SELECT pg_temp.runs(60, 50, 36, ''weigh'', ARRAY[[360, 510]]), pg_temp.runs(61, 50, 34, ''dose'', ARRAY[[340, 510]])', 'T353 the required output reaches the input through a call'),
+    ('SELECT pg_temp.runs(60, 50, 36, ''weigh'', ARRAY[[360, 510]]), pg_temp.runs(61, 50, 35, ''dose'', ARRAY[[350, 510]])', 'T352 an inherited requirement is met through calls on both sides'),
+    ('SELECT pg_temp.runs(60, 50, 30, ''weigh'', ARRAY[[300, 506], [302, 510]]), pg_temp.runs(61, 50, 34, ''dose'', ARRAY[[341, 506], [340, 510]]); SELECT pg_temp.branches(60), pg_temp.new_alternative(pg_temp.u(''c3'', 60), pg_temp.u(''c7'', 31), 1), pg_temp.binds(60, pg_temp.u(''c7'', 31), pg_temp.u(''c1'', 310), 506), pg_temp.binds(60, pg_temp.u(''c7'', 31), pg_temp.u(''c1'', 312), 510)',
+      'T354 every branch supplies the required output'),
+    ('SELECT pg_temp.runs(60, 50, 34, ''dose'', ARRAY[[340, 511]])', 'T352 an input of the parent takes the requirement on'),
+    ('SELECT pg_temp.runs(60, 50, 34, ''dose'', ARRAY[[340, 513]])', 'Q10 a value the run records is judged on the run'),
+    ('SELECT pg_temp.runs(60, 50, 40, ''harvest'', ARRAY[[400, 502]]), pg_temp.runs(61, 50, 38, ''dissect'', ARRAY[[380, 502]])', 'T369 a new asset has no forbidden treatment'),
+    ('SELECT pg_temp.runs(60, 50, 38, ''dissect'', ARRAY[[380, 501]]), pg_temp.runs(61, 50, 37, ''irradiate'', ARRAY[[370, 501]])', 'T369 a treatment after the requiring step is no history'),
+    ('SELECT pg_temp.runs(60, 50, 37, ''irradiate'', ARRAY[[370, 501]]), pg_temp.runs(61, 50, 38, ''dissect'', ARRAY[[380, 501]], false)', 'T369 a treatment no edge orders is judged on the run'),
+    ('SELECT pg_temp.runs(60, 50, 40, ''harvest'', ARRAY[[400, 502]]), pg_temp.runs(61, 50, 37, ''irradiate'', ARRAY[[370, 502]]), pg_temp.runs(62, 50, 39, ''store'', ARRAY[[390, 502]])',
+      'T353 an asset a step held in the required variable meets the requirement'),
+    ('SELECT pg_temp.runs(60, 50, 39, ''store'', ARRAY[[390, 501]])', 'T352 an asset entering through the parent is judged on the run'),
+    ('SELECT pg_temp.runs(60, 50, 39, ''store'', NULL); SELECT pg_temp.passes(60, 39, 390, ''{"asset": "a5000000-0000-7000-8000-000000000001", "model": "a1000000-0000-7000-8000-000000000001"}'')',
+      'T355 a fixed asset is judged on its history'),
+    ('SELECT pg_temp.narrowed(49, ''is_asset'', 371, NULL, ''{"asset": "a5000000-0000-7000-8000-000000000001", "model": "a1000000-0000-7000-8000-000000000001"}''); SELECT pg_temp.runs(60, 50, 37, ''first'', ARRAY[[370, 501]]), pg_temp.runs(61, 50, 37, ''second'', ARRAY[[370, 501]]), pg_temp.runs(62, 50, 49, ''keep'', ARRAY[[490, 501]]); SELECT pg_temp.passes(60, 37, 371, ''{"asset": "a5000000-0000-7000-8000-000000000002", "model": "a1000000-0000-7000-8000-000000000001"}''), pg_temp.passes(61, 37, 371, ''{"asset": "a5000000-0000-7000-8000-000000000001", "model": "a1000000-0000-7000-8000-000000000001"}'')',
+      'T360 the last step that held an asset meets the condition an earlier one does not'),
+    ('SELECT pg_temp.runs(60, 50, 40, ''harvest'', ARRAY[[400, 502]]), pg_temp.runs(61, 50, 44, ''trace'', ARRAY[[440, 502]])', 'T353 a requirement reading the sources of a new asset is judged on the run'),
+    ('SELECT pg_temp.narrowed(46, ''same_asset'', 371, 461); SELECT pg_temp.runs(60, 50, 37, ''irradiate'', ARRAY[[370, 501], [371, 503]]), pg_temp.runs(61, 50, 46, ''incise'', ARRAY[[460, 501], [461, 504]])',
+      'T358 Q10 two asset variables may name one asset, which the run judges'),
+    ('SELECT pg_temp.narrowed(46, ''descends_from'', 371, NULL, ''{"model": "a1000000-0000-7000-8000-000000000002"}''); SELECT pg_temp.runs(60, 50, 37, ''irradiate'', ARRAY[[370, 501], [371, 503]]), pg_temp.runs(61, 50, 46, ''incise'', ARRAY[[460, 501]])',
+      'T359 a model above the fixed one is judged on the run'),
+    ('SELECT pg_temp.narrowed(45, ''descends_from'', 301, NULL, ''{"model": "a1000000-0000-7000-8000-000000000001"}''); SELECT pg_temp.runs(60, 50, 30, ''weigh'', ARRAY[[302, 510], [301, 505]]), pg_temp.runs(61, 50, 45, ''assay'', ARRAY[[450, 510]])',
+      'T359 a model below the fixed one meets the condition'),
+    ('SELECT pg_temp.narrowed(45, ''is_asset'', 301, NULL, ''{"asset": "a5000000-0000-7000-8000-000000000001", "model": "a1000000-0000-7000-8000-000000000001"}''); SELECT pg_temp.runs(60, 50, 30, ''weigh'', ARRAY[[302, 510]]), pg_temp.runs(61, 50, 45, ''assay'', ARRAY[[450, 510]]); SELECT pg_temp.passes(60, 30, 301, ''{"asset": "a5000000-0000-7000-8000-000000000001", "model": "a1000000-0000-7000-8000-000000000001"}'')',
+      'T360 the fixed instrument meets the condition'),
+    ('SELECT pg_temp.narrowed(45, ''is_asset'', 301, NULL, ''{"asset": "a5000000-0000-7000-8000-000000000001", "model": "a1000000-0000-7000-8000-000000000001"}''); SELECT pg_temp.runs(60, 50, 30, ''weigh'', ARRAY[[302, 510], [301, 503]]), pg_temp.runs(61, 50, 45, ''assay'', ARRAY[[450, 510]])',
+      'T360 an instrument chosen on the run is judged there')) accepted (change, description);
+SELECT throws_ok(format('SELECT pg_temp.publication(%L, %L)', change, pg_temp.u('c7', 50)), '23514',
+    'Step ' || step_name || ' of procedure template origin study cannot meet the origin requirement of input ' || input_name || ', since ' || cause, description)
+  FROM (VALUES
+    ('SELECT pg_temp.runs(60, 50, 32, ''weigh'', ARRAY[[322, 510]]), pg_temp.runs(61, 50, 34, ''dose'', ARRAY[[340, 510]])', 'dose', 'weight',
+      'output animal mass of step weigh writes it', 'T351 refuses the output a later version renamed'),
+    ('SELECT pg_temp.runs(60, 50, 33, ''weigh'', ARRAY[[330, 510]]), pg_temp.runs(61, 50, 35, ''dose'', ARRAY[[350, 510]])', 'dose', 'animal_weight',
+      'output mass of step weigh writes it', 'T352 refuses another producer for an inherited requirement'),
+    ('SELECT pg_temp.runs(60, 50, 33, ''weigh'', ARRAY[[330, 510]]), pg_temp.runs(61, 50, 34, ''dose'', ARRAY[[340, 510]])', 'dose', 'weight',
+      'output mass of step weigh writes it', 'T353 refuses a known different producer'),
+    ('SELECT pg_temp.runs(60, 50, 30, ''weigh'', ARRAY[[300, 506], [302, 510]]), pg_temp.runs(61, 50, 34, ''dose'', ARRAY[[341, 506], [340, 510]]); SELECT pg_temp.branches(60), pg_temp.new_alternative(pg_temp.u(''c3'', 60), pg_temp.u(''c7'', 33), 1), pg_temp.binds(60, pg_temp.u(''c7'', 33), pg_temp.u(''c1'', 331), 506), pg_temp.binds(60, pg_temp.u(''c7'', 33), pg_temp.u(''c1'', 330), 510)',
+      'dose', 'weight', 'output mass of step weigh writes it', 'T354 refuses a branch with another producer'),
+    ('SELECT pg_temp.runs(60, 50, 30, ''weigh'', ARRAY[[302, 510]]), pg_temp.runs(61, 50, 34, ''dose'', ARRAY[[340, 510]]); SELECT pg_temp.defaulted(510); UPDATE procedure_template_steps SET optional = true WHERE id = pg_temp.u(''c3'', 60)',
+      'dose', 'weight', 'mass takes its default on the path that skips optional step weigh', 'T354 refuses the default of a skipped step'),
+    ('SELECT pg_temp.runs(60, 50, 30, ''weigh'', ARRAY[[302, 510]]), pg_temp.runs(61, 50, 34, ''dose'', ARRAY[[340, 510]]); SELECT pg_temp.defaulted(510); UPDATE procedure_template_steps SET blocking = false WHERE id = pg_temp.u(''c3'', 60)',
+      'dose', 'weight', 'mass takes its default on the path that leaves non-blocking step weigh open', 'T354 refuses the default beside an open step'),
+    ('SELECT pg_temp.runs(60, 50, 30, ''weigh'', ARRAY[[302, 510]]), pg_temp.runs(61, 50, 34, ''dose'', ARRAY[[340, 510]], false); SELECT pg_temp.defaulted(510)',
+      'dose', 'weight', 'mass takes its default on the path that reaches the step before step weigh', 'T354 refuses the default of a step no edge orders before'),
+    ('SELECT pg_temp.runs(60, 50, 30, ''weigh'', ARRAY[[300, 506], [302, 510]]), pg_temp.runs(61, 50, 34, ''dose'', ARRAY[[341, 506], [340, 510]]); SELECT pg_temp.defaulted(510), pg_temp.branches(60), pg_temp.new_alternative(pg_temp.u(''c3'', 60), pg_temp.u(''c7'', 37), 1), pg_temp.binds(60, pg_temp.u(''c7'', 37), pg_temp.u(''c1'', 370), 506)',
+      'dose', 'weight', 'mass takes its default on the path that takes branch 1 of step weigh', 'T354 refuses the default of a branch leaving the variable unbound'),
+    ('SELECT pg_temp.runs(60, 50, 30, ''weigh'', ARRAY[[300, 506], [302, 510]]), pg_temp.runs(61, 50, 34, ''dose'', ARRAY[[340, 510]]); SELECT pg_temp.defaulted(510)',
+      'dose', 'weight', 'mass takes its default on the path where the for each of step weigh is empty', 'T354 refuses the default of an empty loop'),
+    ('SELECT pg_temp.runs(60, 50, 30, ''weigh'', ARRAY[[302, 510]]), pg_temp.runs(61, 50, 34, ''dose'', ARRAY[[340, 510]], false); SELECT pg_temp.defaulted(510), pg_temp.failure(pg_temp.u(''c7'', 50), 61, 60)',
+      'dose', 'weight', 'mass takes its default on the path that never meets the case of statement step weigh', 'T354 refuses the default where no statement step runs'),
+    ('SELECT pg_temp.runs(60, 50, 47, ''weigh'', ARRAY[[470, 510]]), pg_temp.runs(61, 50, 48, ''dose'', ARRAY[[480, 510]]); SELECT pg_temp.defaulted(510)',
+      'dose', 'weight', 'mass takes its default on the path where output mass of step weigh has no value', 'T354 refuses the default of an empty output'),
+    ('SELECT pg_temp.narrowed(49, ''is_asset'', 371, NULL, ''{"asset": "a5000000-0000-7000-8000-000000000001", "model": "a1000000-0000-7000-8000-000000000001"}''); SELECT pg_temp.runs(60, 50, 37, ''first'', ARRAY[[370, 501]]), pg_temp.runs(61, 50, 37, ''second'', ARRAY[[370, 501]]), pg_temp.runs(62, 50, 49, ''keep'', ARRAY[[490, 501]]); SELECT pg_temp.passes(60, 37, 371, ''{"asset": "a5000000-0000-7000-8000-000000000001", "model": "a1000000-0000-7000-8000-000000000001"}''), pg_temp.passes(61, 37, 371, ''{"asset": "a5000000-0000-7000-8000-000000000002", "model": "a1000000-0000-7000-8000-000000000001"}'')',
+      'keep', 'sample', 'condition is_asset cannot hold', 'T360 judges an asset on the last step that held it'),
+    ('SELECT pg_temp.runs(60, 50, 34, ''dose'', NULL); SELECT pg_temp.passes(60, 34, 340, ''{"number": 5}'')', 'dose', 'weight', 'the step passes a fixed value',
+      'T355 refuses a constant'),
+    ('SELECT pg_temp.runs(60, 50, 30, ''weigh'', ARRAY[[302, 510]]), pg_temp.runs(61, 50, 34, ''dose'', ARRAY[[340, 512]])', 'dose', 'weight', 'double_mass is derived',
+      'T356 refuses a derived value'),
+    ('SELECT pg_temp.runs(60, 50, 40, ''harvest'', ARRAY[[400, 502]]), pg_temp.runs(61, 50, 39, ''store'', ARRAY[[390, 502]])', 'store', 'sample',
+      'output tissue of step harvest writes it', 'T353 refuses a new asset no step held in the required variable'),
+    ('SELECT pg_temp.runs(60, 50, 37, ''irradiate'', ARRAY[[370, 501]]), pg_temp.runs(61, 50, 38, ''dissect'', ARRAY[[380, 501]])', 'dissect', 'sample',
+      'step irradiate holds the asset in irradiated', 'T369 refuses a forbidden treatment'),
+    ('SELECT pg_temp.runs(60, 50, 37, ''irradiate'', ARRAY[[370, 501]]), pg_temp.runs(61, 50, 30, ''weigh'', NULL), pg_temp.runs(62, 50, 38, ''dissect'', ARRAY[[380, 501]]); UPDATE procedure_template_steps SET optional = true WHERE id = pg_temp.u(''c3'', 60)',
+      'dissect', 'sample', 'step irradiate holds the asset in irradiated', 'T369 refuses an optional forbidden treatment further back'),
+    ('SELECT pg_temp.runs(60, 50, 37, ''irradiate'', ARRAY[[370, 506]]), pg_temp.runs(61, 50, 38, ''dissect'', ARRAY[[380, 506]])', 'dissect', 'sample',
+      'step irradiate holds the asset in irradiated', 'T369 refuses a forbidden treatment of each sample of a collection'),
+    ('SELECT pg_temp.narrowed(46, ''same_asset'', 371, 461); SELECT pg_temp.runs(60, 50, 37, ''irradiate'', ARRAY[[370, 501], [371, 503]]), pg_temp.runs(61, 50, 46, ''incise'', ARRAY[[460, 501], [461, 503]])',
+      'incise', 'sample', 'step irradiate holds the asset in irradiated', 'T358 one asset variable of the parent fixes the same asset'),
+    ('SELECT pg_temp.narrowed(46, ''same_asset'', 370, 460); SELECT pg_temp.runs(60, 50, 37, ''irradiate'', ARRAY[[370, 506]]), pg_temp.runs(61, 50, 46, ''incise'', ARRAY[[460, 506]])',
+      'incise', 'sample', 'step irradiate holds the asset in irradiated', 'T358 one collection iterated by both steps fixes the same asset'),
+    ('SELECT pg_temp.narrowed(46, ''descends_from'', 371, NULL, ''{"model": "a1000000-0000-7000-8000-000000000001"}''); SELECT pg_temp.runs(60, 50, 37, ''irradiate'', ARRAY[[370, 501], [371, 505]]), pg_temp.runs(61, 50, 46, ''incise'', ARRAY[[460, 501]])',
+      'incise', 'sample', 'step irradiate holds the asset in irradiated', 'T359 a model below the fixed one is known to descend from it'),
+    ('SELECT pg_temp.narrowed(45, ''descends_from'', 301, NULL, ''{"model": "a1000000-0000-7000-8000-000000000040"}''); SELECT pg_temp.runs(60, 50, 30, ''weigh'', ARRAY[[302, 510], [301, 503]]), pg_temp.runs(61, 50, 45, ''assay'', ARRAY[[450, 510]])',
+      'assay', 'weight', 'condition descends_from cannot hold', 'T359 refuses a disjoint model'),
+    ('SELECT pg_temp.narrowed(45, ''is_asset'', 301, NULL, ''{"asset": "a5000000-0000-7000-8000-000000000001", "model": "a1000000-0000-7000-8000-000000000001"}''); SELECT pg_temp.runs(60, 50, 30, ''weigh'', ARRAY[[302, 510]]), pg_temp.runs(61, 50, 45, ''assay'', ARRAY[[450, 510]]); SELECT pg_temp.passes(60, 30, 301, ''{"asset": "a5000000-0000-7000-8000-000000000002", "model": "a1000000-0000-7000-8000-000000000001"}'')',
+      'assay', 'weight', 'condition is_asset cannot hold', 'T360 refuses another fixed instrument')) refused (change, step_name, input_name, cause, description);
 
 -- Every part of a published definition stays as published, for a client that may write its drafts.
 SET ROLE authenticated;

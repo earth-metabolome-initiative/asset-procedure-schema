@@ -56,8 +56,10 @@ const GUARD_READS: [GuardReads; 6] = [
         table: "procedure_templates",
         insert: &["table_name_ancestors"],
         update: &[
+            "asset_model_ancestors",
             "catalog_function_parameters",
             "declaration_choices",
+            "procedure_template_argument_values",
             "procedure_template_call_bindings",
             "procedure_template_constraint_argument_values",
             "procedure_template_constraint_arguments",
@@ -65,6 +67,8 @@ const GUARD_READS: [GuardReads; 6] = [
             "procedure_template_derived_variables",
             "procedure_template_origin_condition_arguments",
             "procedure_template_origin_condition_values",
+            "procedure_template_origin_conditions",
+            "procedure_template_origin_requirements",
             "procedure_template_parameters",
             "procedure_template_property_variables",
             "procedure_template_rule_number_pairs",
@@ -81,6 +85,7 @@ const GUARD_READS: [GuardReads; 6] = [
             "step_cases",
             "table_name_ancestors",
             "value_declarations",
+            "values",
         ],
     },
     GuardReads {
