@@ -230,7 +230,7 @@ SELECT lives_ok($$
     jsonb_build_object('owner_namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'owner_id', 'a4f00000-0000-7000-8000-000000000011',
       'namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'id', pg_temp.u('b7', 1),
       'catalog_function_id', 'sample_minimum', 'position', 1, 'name', 'minimum', 'label', 'Minimum',
-      'description', 'Minimum sample mass.', 'unit_rule_id', 'any'));
+      'description', 'Minimum sample mass.', 'value_kind_id', 'number', 'unit_text', '', 'unit_rule_id', 'any', 'ratio_scale', false));
   SELECT pg_temp.insert_row('procedure_template_constraints', pg_temp.entity(pg_temp.u('b8', 1))
     || pg_temp.key('procedure_template', pg_temp.u('cb', 10)) || '{"catalog_function_id":"sample_minimum"}');
   SELECT pg_temp.insert_row('procedure_template_constraint_arguments', pg_temp.entity(pg_temp.u('b8', 2))
@@ -249,17 +249,17 @@ SET CONSTRAINTS ALL DEFERRED;
 SELECT lives_ok($$
   SELECT pg_temp.insert_row('procedure_template_origin_requirements', pg_temp.entity(pg_temp.u('b9', number))
     || pg_temp.key('procedure_template', pg_temp.u('cb', 11)) || pg_temp.key('input_variable', pg_temp.u('b1', 51))
-    || pg_temp.key('required_template', pg_temp.u('cb', 1)) || pg_temp.key('required_variable', pg_temp.u('b1', 1))
-    || jsonb_build_object('presence_id', presence, 'through_sources', false, 'range_enforcement_id', enforcement,
+    || pg_temp.key('required_template', pg_temp.u('cb', 1)) || pg_temp.key('required_template_organization', '20000000-0000-7000-8000-000000000001') || pg_temp.key('required_variable', pg_temp.u('b1', 1))
+    || jsonb_build_object('input_value_kind_id', 'number', 'presence_id', presence, 'through_sources', false, 'range_enforcement_id', enforcement,
       'maximum_age', CASE WHEN presence = 'required' THEN 86400 END)
     || pg_temp.key('hidden_variable', CASE WHEN presence = 'hidden' THEN pg_temp.u('b1', 9) END))
     FROM (VALUES (1, 'required', 'strict'), (2, 'hidden', 'guideline'), (3, 'hidden', 'strict')) requirements(number, presence, enforcement);
   SELECT pg_temp.insert_row('procedure_template_origin_conditions', pg_temp.entity(pg_temp.u('b8', 3))
     || pg_temp.key('requirement', pg_temp.u('b9', 1)) || pg_temp.key('procedure_template', pg_temp.u('cb', 11))
-    || pg_temp.key('required_template', pg_temp.u('cb', 1)) || '{"catalog_function_id":"sample_minimum"}');
+    || pg_temp.key('required_template', pg_temp.u('cb', 1)) || pg_temp.key('required_template_organization', '20000000-0000-7000-8000-000000000001') || '{"catalog_function_id":"sample_minimum"}');
   SELECT pg_temp.insert_row('procedure_template_origin_condition_arguments', pg_temp.entity(pg_temp.u('b8', 4))
     || pg_temp.key('condition', pg_temp.u('b8', 3)) || pg_temp.key('procedure_template', pg_temp.u('cb', 11))
-    || pg_temp.key('required_template', pg_temp.u('cb', 1)) || '{"position":1,"fixed":true}');
+    || pg_temp.key('required_template', pg_temp.u('cb', 1)) || pg_temp.key('required_template_organization', '20000000-0000-7000-8000-000000000001') || '{"position":1,"fixed":true}');
   SELECT pg_temp.value(pg_temp.u('a1', 82), pg_temp.u('b7', 1), pg_temp.u('cb', 11), 'procedure_template_origin_condition_values', '{"float_value":60}');
   SELECT pg_temp.insert_row('procedure_template_origin_condition_values', pg_temp.entity(pg_temp.u('a1', 82))
     || pg_temp.key('procedure_template', pg_temp.u('cb', 11)) || pg_temp.key('condition', pg_temp.u('b8', 3))

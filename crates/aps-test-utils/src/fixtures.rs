@@ -12,7 +12,7 @@ use aps_resources::{
     asset_models_model::{SetAssetModelOrganizationId, SetAssetModelOrganizationNamespaceId},
     *,
 };
-use aps_users::*;
+use aps_value_declarations::*;
 use diesel::{
     Connection, Insertable, RunQueryDsl, query_builder::InsertStatement,
     query_dsl::methods::ExecuteDsl,

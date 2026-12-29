@@ -835,10 +835,10 @@ pub mod containers_model {
                 container_model_organization_id
             ),
             (
-                ::aps_resources::container_models::namespace_id,
-                ::aps_resources::container_models::id,
-                ::aps_resources::container_models::organization_namespace_id,
-                ::aps_resources::container_models::organization_id
+                ::aps_procedure_templates::container_models::namespace_id,
+                ::aps_procedure_templates::container_models::id,
+                ::aps_procedure_templates::container_models::organization_namespace_id,
+                ::aps_procedure_templates::container_models::organization_id
             )
         )
     )]
@@ -852,11 +852,11 @@ pub mod containers_model {
                 container_model_organization_id
             ),
             (
-                ::aps_resources::container_models::namespace_id,
-                ::aps_resources::container_models::id,
-                ::aps_resources::container_models::archived,
-                ::aps_resources::container_models::organization_namespace_id,
-                ::aps_resources::container_models::organization_id
+                ::aps_procedure_templates::container_models::namespace_id,
+                ::aps_procedure_templates::container_models::id,
+                ::aps_procedure_templates::container_models::archived,
+                ::aps_procedure_templates::container_models::organization_namespace_id,
+                ::aps_procedure_templates::container_models::organization_id
             )
         )
     )]
@@ -1163,7 +1163,10 @@ pub mod containers_model {
         }
     }
     ::diesel::allow_tables_to_appear_in_same_query!(containers, ::aps_assets::assets);
-    ::diesel::allow_tables_to_appear_in_same_query!(containers, ::aps_resources::container_models);
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        containers,
+        ::aps_procedure_templates::container_models
+    );
     ::diesel::allow_tables_to_appear_in_same_query!(containers, ::aps_assets::physical_assets);
     ::diesel::allow_tables_to_appear_in_same_query!(containers, ::aps_resources::resources);
 }
@@ -1604,403 +1607,6 @@ pub mod digital_assets_model {
     ::diesel::allow_tables_to_appear_in_same_query!(digital_assets, ::aps_resources::resources);
 }
 pub use digital_assets_model::*;
-pub mod marker_models_model {
-    #[derive(
-        Copy,
-        Clone,
-        Debug,
-        Hash,
-        Ord,
-        PartialOrd,
-        Eq,
-        PartialEq,
-        ::serde::Serialize,
-        ::serde::Deserialize,
-        ::diesel::Queryable,
-        ::diesel::Selectable,
-        ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel,
-    )]
-    /// Catalog of marker model definitions.
-    #[table_model(ancestors(
-        aps_resources::resources,
-        aps_resources::asset_models,
-        aps_resources::physical_asset_models
-    ))]
-    #[table_model(error = ::validation_errors::ValidationError)]
-    #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_resources::physical_asset_models::namespace_id,
-                ::aps_resources::physical_asset_models::id
-            )
-        )
-    )]
-    #[table_model(default(
-        aps_resources::resources::kind,
-        ::aps_authz_resource_kind::ResourceKind::Ownable
-    ))]
-    #[diesel(table_name = marker_models)]
-    pub struct MarkerModel {
-        /// Namespace this row's identifier lives in.
-        #[infallible]
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        namespace_id: ::rosetta_uuid::Uuid,
-        /// Stable model identifier inherited from physical_asset_models.
-        #[infallible]
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        id: ::rosetta_uuid::Uuid,
-        /// Namespace of `organization_id`.
-        #[same_as(aps_resources::physical_asset_models::organization_namespace_id)]
-        #[infallible]
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        organization_namespace_id: ::rosetta_uuid::Uuid,
-        /// Organization containing this resource.
-        #[same_as(aps_resources::physical_asset_models::organization_id)]
-        #[infallible]
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        organization_id: ::rosetta_uuid::Uuid,
-        /// Archive state inherited from this resource.
-        #[same_as(aps_resources::physical_asset_models::archived)]
-        #[table_model(database_default)]
-        #[infallible]
-        archived: bool,
-    }
-    ::diesel_builders::prelude::unique_index!(
-        marker_models::namespace_id,
-        marker_models::id,
-        marker_models::organization_namespace_id,
-        marker_models::organization_id
-    );
-    ::diesel_builders::prelude::unique_index!(
-        marker_models::namespace_id,
-        marker_models::id,
-        marker_models::archived,
-        marker_models::organization_namespace_id,
-        marker_models::organization_id
-    );
-    impl ::diesel_builders::GetColumn<aps_resources::asset_models::namespace_id> for MarkerModel {
-        fn get_column_ref(
-            &self,
-        ) -> &<marker_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
-            &self.namespace_id
-        }
-    }
-    impl ::diesel_builders::GetColumn<aps_resources::asset_models::id> for MarkerModel {
-        fn get_column_ref(
-            &self,
-        ) -> &<marker_models::id as ::diesel_builders::ColumnTyped>::ColumnType {
-            &self.id
-        }
-    }
-    impl ::diesel_builders::GetColumn<aps_resources::physical_asset_models::namespace_id>
-        for MarkerModel
-    {
-        fn get_column_ref(
-            &self,
-        ) -> &<marker_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
-            &self.namespace_id
-        }
-    }
-    impl ::diesel_builders::GetColumn<aps_resources::physical_asset_models::id> for MarkerModel {
-        fn get_column_ref(
-            &self,
-        ) -> &<marker_models::id as ::diesel_builders::ColumnTyped>::ColumnType {
-            &self.id
-        }
-    }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id> for MarkerModel {
-        fn get_column_ref(
-            &self,
-        ) -> &<marker_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
-            &self.namespace_id
-        }
-    }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::id> for MarkerModel {
-        fn get_column_ref(
-            &self,
-        ) -> &<marker_models::id as ::diesel_builders::ColumnTyped>::ColumnType {
-            &self.id
-        }
-    }
-    impl MarkerModel {
-        /// Returns the primary key of this row.
-        #[inline]
-        #[must_use]
-        pub fn key(&self) -> MarkerModelKey {
-            MarkerModelKey { namespace_id: self.namespace_id, id: self.id }
-        }
-    }
-    /// The primary key of a row of `marker_models`.
-    #[derive(
-        Copy,
-        Clone,
-        Debug,
-        Hash,
-        Ord,
-        PartialOrd,
-        Eq,
-        PartialEq,
-        ::serde::Serialize,
-        ::serde::Deserialize,
-    )]
-    pub struct MarkerModelKey {
-        /// The `namespace_id` column of the key.
-        pub namespace_id: ::rosetta_uuid::Uuid,
-        /// The `id` column of the key.
-        pub id: ::rosetta_uuid::Uuid,
-    }
-    /// Sets the primary key of a `marker_models` row from one key on its
-    /// builder.
-    pub trait SetMarkerModelKey: Sized {
-        /// Sets every column of the primary key from `key`.
-        fn key_ref(&mut self, key: MarkerModelKey) -> &mut Self;
-        /// Sets every column of the primary key from `key`.
-        #[inline]
-        #[must_use]
-        fn key(mut self, key: MarkerModelKey) -> Self {
-            self.key_ref(key);
-            self
-        }
-    }
-    impl<T> SetMarkerModelKey for T
-    where
-        T: ::diesel::associations::HasTable<Table = marker_models::table>
-            + ::diesel_builders::SetColumn<marker_models::namespace_id>
-            + ::diesel_builders::SetColumn<marker_models::id>
-            + ::diesel_builders::SetColumn<::aps_resources::asset_models::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_resources::asset_models::id>
-            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::id>
-            + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
-    {
-        #[inline]
-        fn key_ref(&mut self, key: MarkerModelKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<marker_models::namespace_id>::set_column(
-                self,
-                key.namespace_id,
-            );
-            ::diesel_builders::SetColumn::<marker_models::id>::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<::aps_resources::asset_models::namespace_id>::set_column(
-                self,
-                key.namespace_id,
-            );
-            ::diesel_builders::SetColumn::<::aps_resources::asset_models::id>::set_column(
-                self, key.id,
-            );
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::physical_asset_models::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<::aps_resources::physical_asset_models::id>::set_column(
-                self, key.id,
-            );
-            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
-                self,
-                key.namespace_id,
-            );
-            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
-                self, key.id,
-            );
-            self
-        }
-    }
-    /// Checks and sets the primary key of a `marker_models` row from one key on
-    /// its builder.
-    pub trait TrySetMarkerModelKey: Sized {
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_key_ref(
-            &mut self,
-            key: MarkerModelKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_key(
-            mut self,
-            key: MarkerModelKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetMarkerModelKey for T
-    where
-        T: ::diesel::associations::HasTable<Table = marker_models::table>
-            + ::diesel_builders::TrySetColumn<marker_models::namespace_id>
-            + ::diesel_builders::TrySetColumn<marker_models::id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::namespace_id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::namespace_id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<marker_models::namespace_id>>::Error>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<marker_models::id>>::Error>,
-        ::validation_errors::ValidationError:
-            From<
-                <T as ::diesel_builders::ValidateColumn<
-                    ::aps_resources::asset_models::namespace_id,
-                >>::Error,
-            >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<::aps_resources::asset_models::id>>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::physical_asset_models::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError:
-            From<
-                <T as ::diesel_builders::ValidateColumn<
-                    ::aps_resources::physical_asset_models::id,
-                >>::Error,
-            >,
-        ::validation_errors::ValidationError:
-            From<
-                <T as ::diesel_builders::ValidateColumn<
-                    ::aps_resources::resources::namespace_id,
-                >>::Error,
-            >,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
-    {
-        #[inline]
-        fn try_key_ref(
-            &mut self,
-            key: MarkerModelKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<marker_models::namespace_id>::try_set_column(
-                self,
-                key.namespace_id,
-            )?;
-            ::diesel_builders::TrySetColumn::<marker_models::id>::try_set_column(self, key.id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::asset_models::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<::aps_resources::asset_models::id>::try_set_column(
-                self, key.id,
-            )?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::physical_asset_models::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::physical_asset_models::id,
-            >::try_set_column(self, key.id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::resources::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
-                self, key.id,
-            )?;
-            Ok(self)
-        }
-    }
-    impl From<MarkerModelKey> for ::aps_resources::AssetModelKey {
-        #[inline]
-        fn from(key: MarkerModelKey) -> Self {
-            Self { namespace_id: key.namespace_id, id: key.id }
-        }
-    }
-    impl From<MarkerModelKey> for ::aps_resources::PhysicalAssetModelKey {
-        #[inline]
-        fn from(key: MarkerModelKey) -> Self {
-            Self { namespace_id: key.namespace_id, id: key.id }
-        }
-    }
-    impl From<MarkerModelKey> for ::aps_resources::ResourceKey {
-        #[inline]
-        fn from(key: MarkerModelKey) -> Self {
-            Self { namespace_id: key.namespace_id, id: key.id }
-        }
-    }
-    impl ::diesel::expression_methods::EqAll<MarkerModelKey>
-        for (marker_models::namespace_id, marker_models::id)
-    {
-        type Output = <(
-            marker_models::namespace_id,
-            marker_models::id,
-        ) as ::diesel::expression_methods::EqAll<
-            (::rosetta_uuid::Uuid, ::rosetta_uuid::Uuid),
-        >>::Output;
-        #[inline]
-        fn eq_all(self, key: MarkerModelKey) -> Self::Output {
-            ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
-        }
-    }
-    /// Shape of `marker_models` the procedure runner renders.
-    pub const MARKER_MODELS_SHAPE: procedure_like::shape::AssetModelShape =
-        procedure_like::shape::AssetModelShape {
-            table_name: "marker_models",
-            asset_table_name: "markers",
-            model_column: "marker_model_id",
-            required: &[
-                procedure_like::shape::ColumnShape {
-                    name: "organization_namespace_id",
-                    label: Some("Namespace of `organization_id`."),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-                procedure_like::shape::ColumnShape {
-                    name: "organization_id",
-                    label: Some("Organization containing this resource."),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-                procedure_like::shape::ColumnShape {
-                    name: "marker_model_namespace_id",
-                    label: Some("Namespace of `marker_model_id`."),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-                procedure_like::shape::ColumnShape {
-                    name: "marker_model_id",
-                    label: Some("Marker model instantiated by this physical asset."),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-                procedure_like::shape::ColumnShape {
-                    name: "marker_model_organization_namespace_id",
-                    label: Some("Namespace of `marker_model_organization_id`."),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-                procedure_like::shape::ColumnShape {
-                    name: "marker_model_organization_id",
-                    label: Some("connetto organization owning the row named by `marker_model_id`."),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-            ],
-        };
-    ::diesel::allow_tables_to_appear_in_same_query!(marker_models, ::aps_resources::asset_models);
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        marker_models,
-        ::aps_resources::physical_asset_models
-    );
-    ::diesel::allow_tables_to_appear_in_same_query!(marker_models, ::aps_resources::resources);
-}
-pub use marker_models_model::*;
 pub mod markers_model {
     #[derive(
         Copy,
@@ -2044,10 +1650,10 @@ pub mod markers_model {
                 marker_model_organization_id
             ),
             (
-                ::aps_assets::marker_models::namespace_id,
-                ::aps_assets::marker_models::id,
-                ::aps_assets::marker_models::organization_namespace_id,
-                ::aps_assets::marker_models::organization_id
+                ::aps_resources::marker_models::namespace_id,
+                ::aps_resources::marker_models::id,
+                ::aps_resources::marker_models::organization_namespace_id,
+                ::aps_resources::marker_models::organization_id
             )
         )
     )]
@@ -2061,11 +1667,11 @@ pub mod markers_model {
                 marker_model_organization_id
             ),
             (
-                ::aps_assets::marker_models::namespace_id,
-                ::aps_assets::marker_models::id,
-                ::aps_assets::marker_models::archived,
-                ::aps_assets::marker_models::organization_namespace_id,
-                ::aps_assets::marker_models::organization_id
+                ::aps_resources::marker_models::namespace_id,
+                ::aps_resources::marker_models::id,
+                ::aps_resources::marker_models::archived,
+                ::aps_resources::marker_models::organization_namespace_id,
+                ::aps_resources::marker_models::organization_id
             )
         )
     )]
@@ -2362,408 +1968,11 @@ pub mod markers_model {
         }
     }
     ::diesel::allow_tables_to_appear_in_same_query!(markers, ::aps_assets::assets);
-    ::diesel::allow_tables_to_appear_in_same_query!(markers, ::aps_assets::marker_models);
+    ::diesel::allow_tables_to_appear_in_same_query!(markers, ::aps_resources::marker_models);
     ::diesel::allow_tables_to_appear_in_same_query!(markers, ::aps_assets::physical_assets);
     ::diesel::allow_tables_to_appear_in_same_query!(markers, ::aps_resources::resources);
 }
 pub use markers_model::*;
-pub mod panel_models_model {
-    #[derive(
-        Copy,
-        Clone,
-        Debug,
-        Hash,
-        Ord,
-        PartialOrd,
-        Eq,
-        PartialEq,
-        ::serde::Serialize,
-        ::serde::Deserialize,
-        ::diesel::Queryable,
-        ::diesel::Selectable,
-        ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel,
-    )]
-    /// Catalog of panel model definitions.
-    #[table_model(ancestors(
-        aps_resources::resources,
-        aps_resources::asset_models,
-        aps_resources::physical_asset_models
-    ))]
-    #[table_model(error = ::validation_errors::ValidationError)]
-    #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_resources::physical_asset_models::namespace_id,
-                ::aps_resources::physical_asset_models::id
-            )
-        )
-    )]
-    #[table_model(default(
-        aps_resources::resources::kind,
-        ::aps_authz_resource_kind::ResourceKind::Ownable
-    ))]
-    #[diesel(table_name = panel_models)]
-    pub struct PanelModel {
-        /// Namespace this row's identifier lives in.
-        #[infallible]
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        namespace_id: ::rosetta_uuid::Uuid,
-        /// Stable model identifier inherited from physical_asset_models.
-        #[infallible]
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        id: ::rosetta_uuid::Uuid,
-        /// Namespace of `organization_id`.
-        #[same_as(aps_resources::physical_asset_models::organization_namespace_id)]
-        #[infallible]
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        organization_namespace_id: ::rosetta_uuid::Uuid,
-        /// Organization containing this resource.
-        #[same_as(aps_resources::physical_asset_models::organization_id)]
-        #[infallible]
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        organization_id: ::rosetta_uuid::Uuid,
-        /// Archive state inherited from this resource.
-        #[same_as(aps_resources::physical_asset_models::archived)]
-        #[table_model(database_default)]
-        #[infallible]
-        archived: bool,
-    }
-    ::diesel_builders::prelude::unique_index!(
-        panel_models::namespace_id,
-        panel_models::id,
-        panel_models::organization_namespace_id,
-        panel_models::organization_id
-    );
-    ::diesel_builders::prelude::unique_index!(
-        panel_models::namespace_id,
-        panel_models::id,
-        panel_models::archived,
-        panel_models::organization_namespace_id,
-        panel_models::organization_id
-    );
-    impl ::diesel_builders::GetColumn<aps_resources::asset_models::namespace_id> for PanelModel {
-        fn get_column_ref(
-            &self,
-        ) -> &<panel_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
-            &self.namespace_id
-        }
-    }
-    impl ::diesel_builders::GetColumn<aps_resources::asset_models::id> for PanelModel {
-        fn get_column_ref(
-            &self,
-        ) -> &<panel_models::id as ::diesel_builders::ColumnTyped>::ColumnType {
-            &self.id
-        }
-    }
-    impl ::diesel_builders::GetColumn<aps_resources::physical_asset_models::namespace_id>
-        for PanelModel
-    {
-        fn get_column_ref(
-            &self,
-        ) -> &<panel_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
-            &self.namespace_id
-        }
-    }
-    impl ::diesel_builders::GetColumn<aps_resources::physical_asset_models::id> for PanelModel {
-        fn get_column_ref(
-            &self,
-        ) -> &<panel_models::id as ::diesel_builders::ColumnTyped>::ColumnType {
-            &self.id
-        }
-    }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id> for PanelModel {
-        fn get_column_ref(
-            &self,
-        ) -> &<panel_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType {
-            &self.namespace_id
-        }
-    }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::id> for PanelModel {
-        fn get_column_ref(
-            &self,
-        ) -> &<panel_models::id as ::diesel_builders::ColumnTyped>::ColumnType {
-            &self.id
-        }
-    }
-    impl PanelModel {
-        /// Returns the primary key of this row.
-        #[inline]
-        #[must_use]
-        pub fn key(&self) -> PanelModelKey {
-            PanelModelKey { namespace_id: self.namespace_id, id: self.id }
-        }
-    }
-    /// The primary key of a row of `panel_models`.
-    #[derive(
-        Copy,
-        Clone,
-        Debug,
-        Hash,
-        Ord,
-        PartialOrd,
-        Eq,
-        PartialEq,
-        ::serde::Serialize,
-        ::serde::Deserialize,
-    )]
-    pub struct PanelModelKey {
-        /// The `namespace_id` column of the key.
-        pub namespace_id: ::rosetta_uuid::Uuid,
-        /// The `id` column of the key.
-        pub id: ::rosetta_uuid::Uuid,
-    }
-    /// Sets the primary key of a `panel_models` row from one key on its
-    /// builder.
-    pub trait SetPanelModelKey: Sized {
-        /// Sets every column of the primary key from `key`.
-        fn key_ref(&mut self, key: PanelModelKey) -> &mut Self;
-        /// Sets every column of the primary key from `key`.
-        #[inline]
-        #[must_use]
-        fn key(mut self, key: PanelModelKey) -> Self {
-            self.key_ref(key);
-            self
-        }
-    }
-    impl<T> SetPanelModelKey for T
-    where
-        T: ::diesel::associations::HasTable<Table = panel_models::table>
-            + ::diesel_builders::SetColumn<panel_models::namespace_id>
-            + ::diesel_builders::SetColumn<panel_models::id>
-            + ::diesel_builders::SetColumn<::aps_resources::asset_models::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_resources::asset_models::id>
-            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::id>
-            + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
-    {
-        #[inline]
-        fn key_ref(&mut self, key: PanelModelKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<panel_models::namespace_id>::set_column(
-                self,
-                key.namespace_id,
-            );
-            ::diesel_builders::SetColumn::<panel_models::id>::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<::aps_resources::asset_models::namespace_id>::set_column(
-                self,
-                key.namespace_id,
-            );
-            ::diesel_builders::SetColumn::<::aps_resources::asset_models::id>::set_column(
-                self, key.id,
-            );
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::physical_asset_models::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<::aps_resources::physical_asset_models::id>::set_column(
-                self, key.id,
-            );
-            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
-                self,
-                key.namespace_id,
-            );
-            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
-                self, key.id,
-            );
-            self
-        }
-    }
-    /// Checks and sets the primary key of a `panel_models` row from one key on
-    /// its builder.
-    pub trait TrySetPanelModelKey: Sized {
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_key_ref(
-            &mut self,
-            key: PanelModelKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_key(
-            mut self,
-            key: PanelModelKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetPanelModelKey for T
-    where
-        T: ::diesel::associations::HasTable<Table = panel_models::table>
-            + ::diesel_builders::TrySetColumn<panel_models::namespace_id>
-            + ::diesel_builders::TrySetColumn<panel_models::id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::namespace_id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::namespace_id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<panel_models::namespace_id>>::Error>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<panel_models::id>>::Error>,
-        ::validation_errors::ValidationError:
-            From<
-                <T as ::diesel_builders::ValidateColumn<
-                    ::aps_resources::asset_models::namespace_id,
-                >>::Error,
-            >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<::aps_resources::asset_models::id>>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::physical_asset_models::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError:
-            From<
-                <T as ::diesel_builders::ValidateColumn<
-                    ::aps_resources::physical_asset_models::id,
-                >>::Error,
-            >,
-        ::validation_errors::ValidationError:
-            From<
-                <T as ::diesel_builders::ValidateColumn<
-                    ::aps_resources::resources::namespace_id,
-                >>::Error,
-            >,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
-    {
-        #[inline]
-        fn try_key_ref(
-            &mut self,
-            key: PanelModelKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<panel_models::namespace_id>::try_set_column(
-                self,
-                key.namespace_id,
-            )?;
-            ::diesel_builders::TrySetColumn::<panel_models::id>::try_set_column(self, key.id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::asset_models::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<::aps_resources::asset_models::id>::try_set_column(
-                self, key.id,
-            )?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::physical_asset_models::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::physical_asset_models::id,
-            >::try_set_column(self, key.id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::resources::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
-                self, key.id,
-            )?;
-            Ok(self)
-        }
-    }
-    impl From<PanelModelKey> for ::aps_resources::AssetModelKey {
-        #[inline]
-        fn from(key: PanelModelKey) -> Self {
-            Self { namespace_id: key.namespace_id, id: key.id }
-        }
-    }
-    impl From<PanelModelKey> for ::aps_resources::PhysicalAssetModelKey {
-        #[inline]
-        fn from(key: PanelModelKey) -> Self {
-            Self { namespace_id: key.namespace_id, id: key.id }
-        }
-    }
-    impl From<PanelModelKey> for ::aps_resources::ResourceKey {
-        #[inline]
-        fn from(key: PanelModelKey) -> Self {
-            Self { namespace_id: key.namespace_id, id: key.id }
-        }
-    }
-    impl ::diesel::expression_methods::EqAll<PanelModelKey>
-        for (panel_models::namespace_id, panel_models::id)
-    {
-        type Output = <(
-            panel_models::namespace_id,
-            panel_models::id,
-        ) as ::diesel::expression_methods::EqAll<
-            (::rosetta_uuid::Uuid, ::rosetta_uuid::Uuid),
-        >>::Output;
-        #[inline]
-        fn eq_all(self, key: PanelModelKey) -> Self::Output {
-            ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
-        }
-    }
-    /// Shape of `panel_models` the procedure runner renders.
-    pub const PANEL_MODELS_SHAPE: procedure_like::shape::AssetModelShape =
-        procedure_like::shape::AssetModelShape {
-            table_name: "panel_models",
-            asset_table_name: "panels",
-            model_column: "panel_model_id",
-            required: &[
-                procedure_like::shape::ColumnShape {
-                    name: "organization_namespace_id",
-                    label: Some("Namespace of `organization_id`."),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-                procedure_like::shape::ColumnShape {
-                    name: "organization_id",
-                    label: Some("Organization containing this resource."),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-                procedure_like::shape::ColumnShape {
-                    name: "panel_model_namespace_id",
-                    label: Some("Namespace of `panel_model_id`."),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-                procedure_like::shape::ColumnShape {
-                    name: "panel_model_id",
-                    label: Some("Panel model instantiated by this physical asset."),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-                procedure_like::shape::ColumnShape {
-                    name: "panel_model_organization_namespace_id",
-                    label: Some("Namespace of `panel_model_organization_id`."),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-                procedure_like::shape::ColumnShape {
-                    name: "panel_model_organization_id",
-                    label: Some("connetto organization owning the row named by `panel_model_id`."),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-            ],
-        };
-    ::diesel::allow_tables_to_appear_in_same_query!(panel_models, ::aps_resources::asset_models);
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        panel_models,
-        ::aps_resources::physical_asset_models
-    );
-    ::diesel::allow_tables_to_appear_in_same_query!(panel_models, ::aps_resources::resources);
-}
-pub use panel_models_model::*;
 pub mod panels_model {
     #[derive(
         Copy,
@@ -2807,10 +2016,10 @@ pub mod panels_model {
                 panel_model_organization_id
             ),
             (
-                ::aps_assets::panel_models::namespace_id,
-                ::aps_assets::panel_models::id,
-                ::aps_assets::panel_models::organization_namespace_id,
-                ::aps_assets::panel_models::organization_id
+                ::aps_resources::panel_models::namespace_id,
+                ::aps_resources::panel_models::id,
+                ::aps_resources::panel_models::organization_namespace_id,
+                ::aps_resources::panel_models::organization_id
             )
         )
     )]
@@ -2824,11 +2033,11 @@ pub mod panels_model {
                 panel_model_organization_id
             ),
             (
-                ::aps_assets::panel_models::namespace_id,
-                ::aps_assets::panel_models::id,
-                ::aps_assets::panel_models::archived,
-                ::aps_assets::panel_models::organization_namespace_id,
-                ::aps_assets::panel_models::organization_id
+                ::aps_resources::panel_models::namespace_id,
+                ::aps_resources::panel_models::id,
+                ::aps_resources::panel_models::archived,
+                ::aps_resources::panel_models::organization_namespace_id,
+                ::aps_resources::panel_models::organization_id
             )
         )
     )]
@@ -3123,446 +2332,11 @@ pub mod panels_model {
         }
     }
     ::diesel::allow_tables_to_appear_in_same_query!(panels, ::aps_assets::assets);
-    ::diesel::allow_tables_to_appear_in_same_query!(panels, ::aps_assets::panel_models);
+    ::diesel::allow_tables_to_appear_in_same_query!(panels, ::aps_resources::panel_models);
     ::diesel::allow_tables_to_appear_in_same_query!(panels, ::aps_assets::physical_assets);
     ::diesel::allow_tables_to_appear_in_same_query!(panels, ::aps_resources::resources);
 }
 pub use panels_model::*;
-pub mod personal_protective_equipment_models_model {
-    #[derive(
-        Copy,
-        Clone,
-        Debug,
-        Hash,
-        Ord,
-        PartialOrd,
-        Eq,
-        PartialEq,
-        ::serde::Serialize,
-        ::serde::Deserialize,
-        ::diesel::Queryable,
-        ::diesel::Selectable,
-        ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel,
-    )]
-    /// Catalog of personal protective equipment model definitions.
-    #[table_model(ancestors(
-        aps_resources::resources,
-        aps_resources::asset_models,
-        aps_resources::physical_asset_models
-    ))]
-    #[table_model(error = ::validation_errors::ValidationError)]
-    #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_resources::physical_asset_models::namespace_id,
-                ::aps_resources::physical_asset_models::id
-            )
-        )
-    )]
-    #[table_model(default(
-        aps_resources::resources::kind,
-        ::aps_authz_resource_kind::ResourceKind::Ownable
-    ))]
-    #[diesel(table_name = personal_protective_equipment_models)]
-    pub struct PersonalProtectiveEquipmentModel {
-        /// Namespace this row's identifier lives in.
-        #[infallible]
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        namespace_id: ::rosetta_uuid::Uuid,
-        /// Stable model identifier inherited from physical_asset_models.
-        #[infallible]
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        id: ::rosetta_uuid::Uuid,
-        /// Namespace of `organization_id`.
-        #[same_as(aps_resources::physical_asset_models::organization_namespace_id)]
-        #[infallible]
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        organization_namespace_id: ::rosetta_uuid::Uuid,
-        /// Organization containing this resource.
-        #[same_as(aps_resources::physical_asset_models::organization_id)]
-        #[infallible]
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        organization_id: ::rosetta_uuid::Uuid,
-        /// Archive state inherited from this resource.
-        #[same_as(aps_resources::physical_asset_models::archived)]
-        #[table_model(database_default)]
-        #[infallible]
-        archived: bool,
-    }
-    ::diesel_builders::prelude::unique_index!(
-        personal_protective_equipment_models::namespace_id,
-        personal_protective_equipment_models::id,
-        personal_protective_equipment_models::organization_namespace_id,
-        personal_protective_equipment_models::organization_id
-    );
-    ::diesel_builders::prelude::unique_index!(
-        personal_protective_equipment_models::namespace_id,
-        personal_protective_equipment_models::id,
-        personal_protective_equipment_models::archived,
-        personal_protective_equipment_models::organization_namespace_id,
-        personal_protective_equipment_models::organization_id
-    );
-    impl ::diesel_builders::GetColumn<aps_resources::asset_models::namespace_id>
-        for PersonalProtectiveEquipmentModel
-    {
-        fn get_column_ref(
-            &self,
-        ) -> &<personal_protective_equipment_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
-            &self.namespace_id
-        }
-    }
-    impl ::diesel_builders::GetColumn<aps_resources::asset_models::id>
-        for PersonalProtectiveEquipmentModel
-    {
-        fn get_column_ref(
-            &self,
-        ) -> &<personal_protective_equipment_models::id as ::diesel_builders::ColumnTyped>::ColumnType
-        {
-            &self.id
-        }
-    }
-    impl ::diesel_builders::GetColumn<aps_resources::physical_asset_models::namespace_id>
-        for PersonalProtectiveEquipmentModel
-    {
-        fn get_column_ref(
-            &self,
-        ) -> &<personal_protective_equipment_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
-            &self.namespace_id
-        }
-    }
-    impl ::diesel_builders::GetColumn<aps_resources::physical_asset_models::id>
-        for PersonalProtectiveEquipmentModel
-    {
-        fn get_column_ref(
-            &self,
-        ) -> &<personal_protective_equipment_models::id as ::diesel_builders::ColumnTyped>::ColumnType
-        {
-            &self.id
-        }
-    }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id>
-        for PersonalProtectiveEquipmentModel
-    {
-        fn get_column_ref(
-            &self,
-        ) -> &<personal_protective_equipment_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
-            &self.namespace_id
-        }
-    }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::id>
-        for PersonalProtectiveEquipmentModel
-    {
-        fn get_column_ref(
-            &self,
-        ) -> &<personal_protective_equipment_models::id as ::diesel_builders::ColumnTyped>::ColumnType
-        {
-            &self.id
-        }
-    }
-    impl PersonalProtectiveEquipmentModel {
-        /// Returns the primary key of this row.
-        #[inline]
-        #[must_use]
-        pub fn key(&self) -> PersonalProtectiveEquipmentModelKey {
-            PersonalProtectiveEquipmentModelKey { namespace_id: self.namespace_id, id: self.id }
-        }
-    }
-    /// The primary key of a row of `personal_protective_equipment_models`.
-    #[derive(
-        Copy,
-        Clone,
-        Debug,
-        Hash,
-        Ord,
-        PartialOrd,
-        Eq,
-        PartialEq,
-        ::serde::Serialize,
-        ::serde::Deserialize,
-    )]
-    pub struct PersonalProtectiveEquipmentModelKey {
-        /// The `namespace_id` column of the key.
-        pub namespace_id: ::rosetta_uuid::Uuid,
-        /// The `id` column of the key.
-        pub id: ::rosetta_uuid::Uuid,
-    }
-    /// Sets the primary key of a `personal_protective_equipment_models` row
-    /// from one key on its builder.
-    pub trait SetPersonalProtectiveEquipmentModelKey: Sized {
-        /// Sets every column of the primary key from `key`.
-        fn key_ref(&mut self, key: PersonalProtectiveEquipmentModelKey) -> &mut Self;
-        /// Sets every column of the primary key from `key`.
-        #[inline]
-        #[must_use]
-        fn key(mut self, key: PersonalProtectiveEquipmentModelKey) -> Self {
-            self.key_ref(key);
-            self
-        }
-    }
-    impl<T> SetPersonalProtectiveEquipmentModelKey for T
-    where
-        T: ::diesel::associations::HasTable<Table = personal_protective_equipment_models::table>
-            + ::diesel_builders::SetColumn<personal_protective_equipment_models::namespace_id>
-            + ::diesel_builders::SetColumn<personal_protective_equipment_models::id>
-            + ::diesel_builders::SetColumn<::aps_resources::asset_models::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_resources::asset_models::id>
-            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::id>
-            + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
-    {
-        #[inline]
-        fn key_ref(&mut self, key: PersonalProtectiveEquipmentModelKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                personal_protective_equipment_models::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<personal_protective_equipment_models::id>::set_column(
-                self, key.id,
-            );
-            ::diesel_builders::SetColumn::<::aps_resources::asset_models::namespace_id>::set_column(
-                self,
-                key.namespace_id,
-            );
-            ::diesel_builders::SetColumn::<::aps_resources::asset_models::id>::set_column(
-                self, key.id,
-            );
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::physical_asset_models::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<::aps_resources::physical_asset_models::id>::set_column(
-                self, key.id,
-            );
-            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
-                self,
-                key.namespace_id,
-            );
-            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
-                self, key.id,
-            );
-            self
-        }
-    }
-    /// Checks and sets the primary key of a
-    /// `personal_protective_equipment_models` row from one key on its builder.
-    pub trait TrySetPersonalProtectiveEquipmentModelKey: Sized {
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_key_ref(
-            &mut self,
-            key: PersonalProtectiveEquipmentModelKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_key(
-            mut self,
-            key: PersonalProtectiveEquipmentModelKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetPersonalProtectiveEquipmentModelKey for T
-    where
-        T: ::diesel::associations::HasTable<Table = personal_protective_equipment_models::table>
-            + ::diesel_builders::TrySetColumn<personal_protective_equipment_models::namespace_id>
-            + ::diesel_builders::TrySetColumn<personal_protective_equipment_models::id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::namespace_id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::namespace_id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                personal_protective_equipment_models::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError:
-            From<
-                <T as ::diesel_builders::ValidateColumn<
-                    personal_protective_equipment_models::id,
-                >>::Error,
-            >,
-        ::validation_errors::ValidationError:
-            From<
-                <T as ::diesel_builders::ValidateColumn<
-                    ::aps_resources::asset_models::namespace_id,
-                >>::Error,
-            >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<::aps_resources::asset_models::id>>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::physical_asset_models::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError:
-            From<
-                <T as ::diesel_builders::ValidateColumn<
-                    ::aps_resources::physical_asset_models::id,
-                >>::Error,
-            >,
-        ::validation_errors::ValidationError:
-            From<
-                <T as ::diesel_builders::ValidateColumn<
-                    ::aps_resources::resources::namespace_id,
-                >>::Error,
-            >,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
-    {
-        #[inline]
-        fn try_key_ref(
-            &mut self,
-            key: PersonalProtectiveEquipmentModelKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                personal_protective_equipment_models::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                personal_protective_equipment_models::id,
-            >::try_set_column(self, key.id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::asset_models::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<::aps_resources::asset_models::id>::try_set_column(
-                self, key.id,
-            )?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::physical_asset_models::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::physical_asset_models::id,
-            >::try_set_column(self, key.id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::resources::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
-                self, key.id,
-            )?;
-            Ok(self)
-        }
-    }
-    impl From<PersonalProtectiveEquipmentModelKey> for ::aps_resources::AssetModelKey {
-        #[inline]
-        fn from(key: PersonalProtectiveEquipmentModelKey) -> Self {
-            Self { namespace_id: key.namespace_id, id: key.id }
-        }
-    }
-    impl From<PersonalProtectiveEquipmentModelKey> for ::aps_resources::PhysicalAssetModelKey {
-        #[inline]
-        fn from(key: PersonalProtectiveEquipmentModelKey) -> Self {
-            Self { namespace_id: key.namespace_id, id: key.id }
-        }
-    }
-    impl From<PersonalProtectiveEquipmentModelKey> for ::aps_resources::ResourceKey {
-        #[inline]
-        fn from(key: PersonalProtectiveEquipmentModelKey) -> Self {
-            Self { namespace_id: key.namespace_id, id: key.id }
-        }
-    }
-    impl ::diesel::expression_methods::EqAll<PersonalProtectiveEquipmentModelKey>
-        for (
-            personal_protective_equipment_models::namespace_id,
-            personal_protective_equipment_models::id,
-        )
-    {
-        type Output =
-            <(
-                personal_protective_equipment_models::namespace_id,
-                personal_protective_equipment_models::id,
-            ) as ::diesel::expression_methods::EqAll<(
-                ::rosetta_uuid::Uuid,
-                ::rosetta_uuid::Uuid,
-            )>>::Output;
-        #[inline]
-        fn eq_all(self, key: PersonalProtectiveEquipmentModelKey) -> Self::Output {
-            ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
-        }
-    }
-    /// Shape of `personal_protective_equipment_models` the procedure runner
-    /// renders.
-    pub const PERSONAL_PROTECTIVE_EQUIPMENT_MODELS_SHAPE: procedure_like::shape::AssetModelShape =
-        procedure_like::shape::AssetModelShape {
-            table_name: "personal_protective_equipment_models",
-            asset_table_name: "personal_protective_equipments",
-            model_column: "personal_protective_equipment_model_id",
-            required: &[
-                procedure_like::shape::ColumnShape {
-                    name: "organization_namespace_id",
-                    label: Some("Namespace of `organization_id`."),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-                procedure_like::shape::ColumnShape {
-                    name: "organization_id",
-                    label: Some("Organization containing this resource."),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-                procedure_like::shape::ColumnShape {
-                    name: "personal_protective_equipment_model_namespace_id",
-                    label: Some("Namespace of `personal_protective_equipment_model_id`."),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-                procedure_like::shape::ColumnShape {
-                    name: "personal_protective_equipment_model_id",
-                    label: Some("PPE model instantiated by this physical asset."),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-                procedure_like::shape::ColumnShape {
-                    name: "personal_protective_equipment_model_organization_namespace_id",
-                    label: Some(
-                        "Namespace of `personal_protective_equipment_model_organization_id`.",
-                    ),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-                procedure_like::shape::ColumnShape {
-                    name: "personal_protective_equipment_model_organization_id",
-                    label: Some(
-                        "connetto organization owning the row named by `personal_protective_equipment_model_id`.",
-                    ),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-            ],
-        };
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        personal_protective_equipment_models,
-        ::aps_resources::asset_models
-    );
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        personal_protective_equipment_models,
-        ::aps_resources::physical_asset_models
-    );
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        personal_protective_equipment_models,
-        ::aps_resources::resources
-    );
-}
-pub use personal_protective_equipment_models_model::*;
 pub mod personal_protective_equipments_model {
     #[derive(
         Copy,
@@ -3606,10 +2380,10 @@ pub mod personal_protective_equipments_model {
                 personal_protective_equipment_model_organization_id
             ),
             (
-                ::aps_assets::personal_protective_equipment_models::namespace_id,
-                ::aps_assets::personal_protective_equipment_models::id,
-                ::aps_assets::personal_protective_equipment_models::organization_namespace_id,
-                ::aps_assets::personal_protective_equipment_models::organization_id
+                ::aps_resources::personal_protective_equipment_models::namespace_id,
+                ::aps_resources::personal_protective_equipment_models::id,
+                ::aps_resources::personal_protective_equipment_models::organization_namespace_id,
+                ::aps_resources::personal_protective_equipment_models::organization_id
             )
         )
     )]
@@ -3623,11 +2397,11 @@ pub mod personal_protective_equipments_model {
                 personal_protective_equipment_model_organization_id
             ),
             (
-                ::aps_assets::personal_protective_equipment_models::namespace_id,
-                ::aps_assets::personal_protective_equipment_models::id,
-                ::aps_assets::personal_protective_equipment_models::archived,
-                ::aps_assets::personal_protective_equipment_models::organization_namespace_id,
-                ::aps_assets::personal_protective_equipment_models::organization_id
+                ::aps_resources::personal_protective_equipment_models::namespace_id,
+                ::aps_resources::personal_protective_equipment_models::id,
+                ::aps_resources::personal_protective_equipment_models::archived,
+                ::aps_resources::personal_protective_equipment_models::organization_namespace_id,
+                ::aps_resources::personal_protective_equipment_models::organization_id
             )
         )
     )]
@@ -3959,7 +2733,7 @@ pub mod personal_protective_equipments_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         personal_protective_equipments,
-        ::aps_assets::personal_protective_equipment_models
+        ::aps_resources::personal_protective_equipment_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         personal_protective_equipments,
@@ -4659,413 +3433,6 @@ pub mod physical_assets_model {
     ::diesel::allow_tables_to_appear_in_same_query!(physical_assets, ::aps_resources::resources);
 }
 pub use physical_assets_model::*;
-pub mod pipette_tip_models_model {
-    #[derive(
-        Copy,
-        Clone,
-        Debug,
-        Hash,
-        Ord,
-        PartialOrd,
-        Eq,
-        PartialEq,
-        ::serde::Serialize,
-        ::serde::Deserialize,
-        ::diesel::Queryable,
-        ::diesel::Selectable,
-        ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel,
-    )]
-    /// Catalog of pipette tip model definitions.
-    #[table_model(ancestors(
-        aps_resources::resources,
-        aps_resources::asset_models,
-        aps_resources::physical_asset_models
-    ))]
-    #[table_model(error = ::validation_errors::ValidationError)]
-    #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_resources::physical_asset_models::namespace_id,
-                ::aps_resources::physical_asset_models::id
-            )
-        )
-    )]
-    #[table_model(default(
-        aps_resources::resources::kind,
-        ::aps_authz_resource_kind::ResourceKind::Ownable
-    ))]
-    #[diesel(table_name = pipette_tip_models)]
-    pub struct PipetteTipModel {
-        /// Namespace this row's identifier lives in.
-        #[infallible]
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        namespace_id: ::rosetta_uuid::Uuid,
-        /// Stable model identifier inherited from physical_asset_models.
-        #[infallible]
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        id: ::rosetta_uuid::Uuid,
-        /// Namespace of `organization_id`.
-        #[same_as(aps_resources::physical_asset_models::organization_namespace_id)]
-        #[infallible]
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        organization_namespace_id: ::rosetta_uuid::Uuid,
-        /// Organization containing this resource.
-        #[same_as(aps_resources::physical_asset_models::organization_id)]
-        #[infallible]
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        organization_id: ::rosetta_uuid::Uuid,
-        /// Archive state inherited from this resource.
-        #[same_as(aps_resources::physical_asset_models::archived)]
-        #[table_model(database_default)]
-        #[infallible]
-        archived: bool,
-    }
-    ::diesel_builders::prelude::unique_index!(
-        pipette_tip_models::namespace_id,
-        pipette_tip_models::id,
-        pipette_tip_models::organization_namespace_id,
-        pipette_tip_models::organization_id
-    );
-    ::diesel_builders::prelude::unique_index!(
-        pipette_tip_models::namespace_id,
-        pipette_tip_models::id,
-        pipette_tip_models::archived,
-        pipette_tip_models::organization_namespace_id,
-        pipette_tip_models::organization_id
-    );
-    impl ::diesel_builders::GetColumn<aps_resources::asset_models::namespace_id> for PipetteTipModel {
-        fn get_column_ref(
-            &self,
-        ) -> &<pipette_tip_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
-        {
-            &self.namespace_id
-        }
-    }
-    impl ::diesel_builders::GetColumn<aps_resources::asset_models::id> for PipetteTipModel {
-        fn get_column_ref(
-            &self,
-        ) -> &<pipette_tip_models::id as ::diesel_builders::ColumnTyped>::ColumnType {
-            &self.id
-        }
-    }
-    impl ::diesel_builders::GetColumn<aps_resources::physical_asset_models::namespace_id>
-        for PipetteTipModel
-    {
-        fn get_column_ref(
-            &self,
-        ) -> &<pipette_tip_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
-        {
-            &self.namespace_id
-        }
-    }
-    impl ::diesel_builders::GetColumn<aps_resources::physical_asset_models::id> for PipetteTipModel {
-        fn get_column_ref(
-            &self,
-        ) -> &<pipette_tip_models::id as ::diesel_builders::ColumnTyped>::ColumnType {
-            &self.id
-        }
-    }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id> for PipetteTipModel {
-        fn get_column_ref(
-            &self,
-        ) -> &<pipette_tip_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
-        {
-            &self.namespace_id
-        }
-    }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::id> for PipetteTipModel {
-        fn get_column_ref(
-            &self,
-        ) -> &<pipette_tip_models::id as ::diesel_builders::ColumnTyped>::ColumnType {
-            &self.id
-        }
-    }
-    impl PipetteTipModel {
-        /// Returns the primary key of this row.
-        #[inline]
-        #[must_use]
-        pub fn key(&self) -> PipetteTipModelKey {
-            PipetteTipModelKey { namespace_id: self.namespace_id, id: self.id }
-        }
-    }
-    /// The primary key of a row of `pipette_tip_models`.
-    #[derive(
-        Copy,
-        Clone,
-        Debug,
-        Hash,
-        Ord,
-        PartialOrd,
-        Eq,
-        PartialEq,
-        ::serde::Serialize,
-        ::serde::Deserialize,
-    )]
-    pub struct PipetteTipModelKey {
-        /// The `namespace_id` column of the key.
-        pub namespace_id: ::rosetta_uuid::Uuid,
-        /// The `id` column of the key.
-        pub id: ::rosetta_uuid::Uuid,
-    }
-    /// Sets the primary key of a `pipette_tip_models` row from one key on its
-    /// builder.
-    pub trait SetPipetteTipModelKey: Sized {
-        /// Sets every column of the primary key from `key`.
-        fn key_ref(&mut self, key: PipetteTipModelKey) -> &mut Self;
-        /// Sets every column of the primary key from `key`.
-        #[inline]
-        #[must_use]
-        fn key(mut self, key: PipetteTipModelKey) -> Self {
-            self.key_ref(key);
-            self
-        }
-    }
-    impl<T> SetPipetteTipModelKey for T
-    where
-        T: ::diesel::associations::HasTable<Table = pipette_tip_models::table>
-            + ::diesel_builders::SetColumn<pipette_tip_models::namespace_id>
-            + ::diesel_builders::SetColumn<pipette_tip_models::id>
-            + ::diesel_builders::SetColumn<::aps_resources::asset_models::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_resources::asset_models::id>
-            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::id>
-            + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
-    {
-        #[inline]
-        fn key_ref(&mut self, key: PipetteTipModelKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<pipette_tip_models::namespace_id>::set_column(
-                self,
-                key.namespace_id,
-            );
-            ::diesel_builders::SetColumn::<pipette_tip_models::id>::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<::aps_resources::asset_models::namespace_id>::set_column(
-                self,
-                key.namespace_id,
-            );
-            ::diesel_builders::SetColumn::<::aps_resources::asset_models::id>::set_column(
-                self, key.id,
-            );
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::physical_asset_models::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<::aps_resources::physical_asset_models::id>::set_column(
-                self, key.id,
-            );
-            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
-                self,
-                key.namespace_id,
-            );
-            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
-                self, key.id,
-            );
-            self
-        }
-    }
-    /// Checks and sets the primary key of a `pipette_tip_models` row from one
-    /// key on its builder.
-    pub trait TrySetPipetteTipModelKey: Sized {
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_key_ref(
-            &mut self,
-            key: PipetteTipModelKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_key(
-            mut self,
-            key: PipetteTipModelKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetPipetteTipModelKey for T
-    where
-        T: ::diesel::associations::HasTable<Table = pipette_tip_models::table>
-            + ::diesel_builders::TrySetColumn<pipette_tip_models::namespace_id>
-            + ::diesel_builders::TrySetColumn<pipette_tip_models::id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::namespace_id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::namespace_id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<pipette_tip_models::namespace_id>>::Error>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<pipette_tip_models::id>>::Error>,
-        ::validation_errors::ValidationError:
-            From<
-                <T as ::diesel_builders::ValidateColumn<
-                    ::aps_resources::asset_models::namespace_id,
-                >>::Error,
-            >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<::aps_resources::asset_models::id>>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::physical_asset_models::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError:
-            From<
-                <T as ::diesel_builders::ValidateColumn<
-                    ::aps_resources::physical_asset_models::id,
-                >>::Error,
-            >,
-        ::validation_errors::ValidationError:
-            From<
-                <T as ::diesel_builders::ValidateColumn<
-                    ::aps_resources::resources::namespace_id,
-                >>::Error,
-            >,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
-    {
-        #[inline]
-        fn try_key_ref(
-            &mut self,
-            key: PipetteTipModelKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<pipette_tip_models::namespace_id>::try_set_column(
-                self,
-                key.namespace_id,
-            )?;
-            ::diesel_builders::TrySetColumn::<pipette_tip_models::id>::try_set_column(
-                self, key.id,
-            )?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::asset_models::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<::aps_resources::asset_models::id>::try_set_column(
-                self, key.id,
-            )?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::physical_asset_models::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::physical_asset_models::id,
-            >::try_set_column(self, key.id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::resources::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
-                self, key.id,
-            )?;
-            Ok(self)
-        }
-    }
-    impl From<PipetteTipModelKey> for ::aps_resources::AssetModelKey {
-        #[inline]
-        fn from(key: PipetteTipModelKey) -> Self {
-            Self { namespace_id: key.namespace_id, id: key.id }
-        }
-    }
-    impl From<PipetteTipModelKey> for ::aps_resources::PhysicalAssetModelKey {
-        #[inline]
-        fn from(key: PipetteTipModelKey) -> Self {
-            Self { namespace_id: key.namespace_id, id: key.id }
-        }
-    }
-    impl From<PipetteTipModelKey> for ::aps_resources::ResourceKey {
-        #[inline]
-        fn from(key: PipetteTipModelKey) -> Self {
-            Self { namespace_id: key.namespace_id, id: key.id }
-        }
-    }
-    impl ::diesel::expression_methods::EqAll<PipetteTipModelKey>
-        for (pipette_tip_models::namespace_id, pipette_tip_models::id)
-    {
-        type Output = <(
-            pipette_tip_models::namespace_id,
-            pipette_tip_models::id,
-        ) as ::diesel::expression_methods::EqAll<
-            (::rosetta_uuid::Uuid, ::rosetta_uuid::Uuid),
-        >>::Output;
-        #[inline]
-        fn eq_all(self, key: PipetteTipModelKey) -> Self::Output {
-            ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
-        }
-    }
-    /// Shape of `pipette_tip_models` the procedure runner renders.
-    pub const PIPETTE_TIP_MODELS_SHAPE: procedure_like::shape::AssetModelShape =
-        procedure_like::shape::AssetModelShape {
-            table_name: "pipette_tip_models",
-            asset_table_name: "pipette_tips",
-            model_column: "pipette_tip_model_id",
-            required: &[
-                procedure_like::shape::ColumnShape {
-                    name: "organization_namespace_id",
-                    label: Some("Namespace of `organization_id`."),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-                procedure_like::shape::ColumnShape {
-                    name: "organization_id",
-                    label: Some("Organization containing this resource."),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-                procedure_like::shape::ColumnShape {
-                    name: "pipette_tip_model_namespace_id",
-                    label: Some("Namespace of `pipette_tip_model_id`."),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-                procedure_like::shape::ColumnShape {
-                    name: "pipette_tip_model_id",
-                    label: Some("Pipette tip model instantiated by this physical asset."),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-                procedure_like::shape::ColumnShape {
-                    name: "pipette_tip_model_organization_namespace_id",
-                    label: Some("Namespace of `pipette_tip_model_organization_id`."),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-                procedure_like::shape::ColumnShape {
-                    name: "pipette_tip_model_organization_id",
-                    label: Some(
-                        "connetto organization owning the row named by `pipette_tip_model_id`.",
-                    ),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-            ],
-        };
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        pipette_tip_models,
-        ::aps_resources::asset_models
-    );
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        pipette_tip_models,
-        ::aps_resources::physical_asset_models
-    );
-    ::diesel::allow_tables_to_appear_in_same_query!(pipette_tip_models, ::aps_resources::resources);
-}
-pub use pipette_tip_models_model::*;
 pub mod pipette_tips_model {
     #[derive(
         Copy,
@@ -5109,10 +3476,10 @@ pub mod pipette_tips_model {
                 pipette_tip_model_organization_id
             ),
             (
-                ::aps_assets::pipette_tip_models::namespace_id,
-                ::aps_assets::pipette_tip_models::id,
-                ::aps_assets::pipette_tip_models::organization_namespace_id,
-                ::aps_assets::pipette_tip_models::organization_id
+                ::aps_resources::pipette_tip_models::namespace_id,
+                ::aps_resources::pipette_tip_models::id,
+                ::aps_resources::pipette_tip_models::organization_namespace_id,
+                ::aps_resources::pipette_tip_models::organization_id
             )
         )
     )]
@@ -5126,11 +3493,11 @@ pub mod pipette_tips_model {
                 pipette_tip_model_organization_id
             ),
             (
-                ::aps_assets::pipette_tip_models::namespace_id,
-                ::aps_assets::pipette_tip_models::id,
-                ::aps_assets::pipette_tip_models::archived,
-                ::aps_assets::pipette_tip_models::organization_namespace_id,
-                ::aps_assets::pipette_tip_models::organization_id
+                ::aps_resources::pipette_tip_models::namespace_id,
+                ::aps_resources::pipette_tip_models::id,
+                ::aps_resources::pipette_tip_models::archived,
+                ::aps_resources::pipette_tip_models::organization_namespace_id,
+                ::aps_resources::pipette_tip_models::organization_id
             )
         )
     )]
@@ -5442,430 +3809,13 @@ pub mod pipette_tips_model {
     }
     ::diesel::allow_tables_to_appear_in_same_query!(pipette_tips, ::aps_assets::assets);
     ::diesel::allow_tables_to_appear_in_same_query!(pipette_tips, ::aps_assets::physical_assets);
-    ::diesel::allow_tables_to_appear_in_same_query!(pipette_tips, ::aps_assets::pipette_tip_models);
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        pipette_tips,
+        ::aps_resources::pipette_tip_models
+    );
     ::diesel::allow_tables_to_appear_in_same_query!(pipette_tips, ::aps_resources::resources);
 }
 pub use pipette_tips_model::*;
-pub mod volume_measuring_device_models_model {
-    #[derive(
-        Copy,
-        Clone,
-        Debug,
-        Hash,
-        Ord,
-        PartialOrd,
-        Eq,
-        PartialEq,
-        ::serde::Serialize,
-        ::serde::Deserialize,
-        ::diesel::Queryable,
-        ::diesel::Selectable,
-        ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel,
-    )]
-    /// Catalog of volume-measuring device model definitions.
-    #[table_model(ancestors(
-        aps_resources::resources,
-        aps_resources::asset_models,
-        aps_resources::physical_asset_models
-    ))]
-    #[table_model(error = ::validation_errors::ValidationError)]
-    #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_resources::physical_asset_models::namespace_id,
-                ::aps_resources::physical_asset_models::id
-            )
-        )
-    )]
-    #[table_model(default(
-        aps_resources::resources::kind,
-        ::aps_authz_resource_kind::ResourceKind::Ownable
-    ))]
-    #[diesel(table_name = volume_measuring_device_models)]
-    pub struct VolumeMeasuringDeviceModel {
-        /// Namespace this row's identifier lives in.
-        #[infallible]
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        namespace_id: ::rosetta_uuid::Uuid,
-        /// Stable model identifier inherited from `physical_asset_models`.
-        #[infallible]
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        id: ::rosetta_uuid::Uuid,
-        /// Namespace of `organization_id`.
-        #[same_as(aps_resources::physical_asset_models::organization_namespace_id)]
-        #[infallible]
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        organization_namespace_id: ::rosetta_uuid::Uuid,
-        /// Organization containing this resource.
-        #[same_as(aps_resources::physical_asset_models::organization_id)]
-        #[infallible]
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        organization_id: ::rosetta_uuid::Uuid,
-        /// Archive state inherited from this resource.
-        #[same_as(aps_resources::physical_asset_models::archived)]
-        #[table_model(database_default)]
-        #[infallible]
-        archived: bool,
-    }
-    ::diesel_builders::prelude::unique_index!(
-        volume_measuring_device_models::namespace_id,
-        volume_measuring_device_models::id,
-        volume_measuring_device_models::organization_namespace_id,
-        volume_measuring_device_models::organization_id
-    );
-    ::diesel_builders::prelude::unique_index!(
-        volume_measuring_device_models::namespace_id,
-        volume_measuring_device_models::id,
-        volume_measuring_device_models::archived,
-        volume_measuring_device_models::organization_namespace_id,
-        volume_measuring_device_models::organization_id
-    );
-    impl ::diesel_builders::GetColumn<aps_resources::asset_models::namespace_id>
-        for VolumeMeasuringDeviceModel
-    {
-        fn get_column_ref(
-            &self,
-        ) -> &<volume_measuring_device_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
-            &self.namespace_id
-        }
-    }
-    impl ::diesel_builders::GetColumn<aps_resources::asset_models::id> for VolumeMeasuringDeviceModel {
-        fn get_column_ref(
-            &self,
-        ) -> &<volume_measuring_device_models::id as ::diesel_builders::ColumnTyped>::ColumnType
-        {
-            &self.id
-        }
-    }
-    impl ::diesel_builders::GetColumn<aps_resources::physical_asset_models::namespace_id>
-        for VolumeMeasuringDeviceModel
-    {
-        fn get_column_ref(
-            &self,
-        ) -> &<volume_measuring_device_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
-            &self.namespace_id
-        }
-    }
-    impl ::diesel_builders::GetColumn<aps_resources::physical_asset_models::id>
-        for VolumeMeasuringDeviceModel
-    {
-        fn get_column_ref(
-            &self,
-        ) -> &<volume_measuring_device_models::id as ::diesel_builders::ColumnTyped>::ColumnType
-        {
-            &self.id
-        }
-    }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::namespace_id>
-        for VolumeMeasuringDeviceModel
-    {
-        fn get_column_ref(
-            &self,
-        ) -> &<volume_measuring_device_models::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
-            &self.namespace_id
-        }
-    }
-    impl ::diesel_builders::GetColumn<aps_resources::resources::id> for VolumeMeasuringDeviceModel {
-        fn get_column_ref(
-            &self,
-        ) -> &<volume_measuring_device_models::id as ::diesel_builders::ColumnTyped>::ColumnType
-        {
-            &self.id
-        }
-    }
-    impl VolumeMeasuringDeviceModel {
-        /// Returns the primary key of this row.
-        #[inline]
-        #[must_use]
-        pub fn key(&self) -> VolumeMeasuringDeviceModelKey {
-            VolumeMeasuringDeviceModelKey { namespace_id: self.namespace_id, id: self.id }
-        }
-    }
-    /// The primary key of a row of `volume_measuring_device_models`.
-    #[derive(
-        Copy,
-        Clone,
-        Debug,
-        Hash,
-        Ord,
-        PartialOrd,
-        Eq,
-        PartialEq,
-        ::serde::Serialize,
-        ::serde::Deserialize,
-    )]
-    pub struct VolumeMeasuringDeviceModelKey {
-        /// The `namespace_id` column of the key.
-        pub namespace_id: ::rosetta_uuid::Uuid,
-        /// The `id` column of the key.
-        pub id: ::rosetta_uuid::Uuid,
-    }
-    /// Sets the primary key of a `volume_measuring_device_models` row from one
-    /// key on its builder.
-    pub trait SetVolumeMeasuringDeviceModelKey: Sized {
-        /// Sets every column of the primary key from `key`.
-        fn key_ref(&mut self, key: VolumeMeasuringDeviceModelKey) -> &mut Self;
-        /// Sets every column of the primary key from `key`.
-        #[inline]
-        #[must_use]
-        fn key(mut self, key: VolumeMeasuringDeviceModelKey) -> Self {
-            self.key_ref(key);
-            self
-        }
-    }
-    impl<T> SetVolumeMeasuringDeviceModelKey for T
-    where
-        T: ::diesel::associations::HasTable<Table = volume_measuring_device_models::table>
-            + ::diesel_builders::SetColumn<volume_measuring_device_models::namespace_id>
-            + ::diesel_builders::SetColumn<volume_measuring_device_models::id>
-            + ::diesel_builders::SetColumn<::aps_resources::asset_models::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_resources::asset_models::id>
-            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_resources::physical_asset_models::id>
-            + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
-    {
-        #[inline]
-        fn key_ref(&mut self, key: VolumeMeasuringDeviceModelKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                volume_measuring_device_models::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<volume_measuring_device_models::id>::set_column(
-                self, key.id,
-            );
-            ::diesel_builders::SetColumn::<::aps_resources::asset_models::namespace_id>::set_column(
-                self,
-                key.namespace_id,
-            );
-            ::diesel_builders::SetColumn::<::aps_resources::asset_models::id>::set_column(
-                self, key.id,
-            );
-            ::diesel_builders::SetColumn::<
-                ::aps_resources::physical_asset_models::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<::aps_resources::physical_asset_models::id>::set_column(
-                self, key.id,
-            );
-            ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
-                self,
-                key.namespace_id,
-            );
-            ::diesel_builders::SetColumn::<::aps_resources::resources::id>::set_column(
-                self, key.id,
-            );
-            self
-        }
-    }
-    /// Checks and sets the primary key of a `volume_measuring_device_models`
-    /// row from one key on its builder.
-    pub trait TrySetVolumeMeasuringDeviceModelKey: Sized {
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_key_ref(
-            &mut self,
-            key: VolumeMeasuringDeviceModelKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_key(
-            mut self,
-            key: VolumeMeasuringDeviceModelKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetVolumeMeasuringDeviceModelKey for T
-    where
-        T: ::diesel::associations::HasTable<Table = volume_measuring_device_models::table>
-            + ::diesel_builders::TrySetColumn<volume_measuring_device_models::namespace_id>
-            + ::diesel_builders::TrySetColumn<volume_measuring_device_models::id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::namespace_id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::asset_models::id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::namespace_id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::physical_asset_models::id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
-            + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                volume_measuring_device_models::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<volume_measuring_device_models::id>>::Error,
-        >,
-        ::validation_errors::ValidationError:
-            From<
-                <T as ::diesel_builders::ValidateColumn<
-                    ::aps_resources::asset_models::namespace_id,
-                >>::Error,
-            >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<::aps_resources::asset_models::id>>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                ::aps_resources::physical_asset_models::namespace_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError:
-            From<
-                <T as ::diesel_builders::ValidateColumn<
-                    ::aps_resources::physical_asset_models::id,
-                >>::Error,
-            >,
-        ::validation_errors::ValidationError:
-            From<
-                <T as ::diesel_builders::ValidateColumn<
-                    ::aps_resources::resources::namespace_id,
-                >>::Error,
-            >,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<::aps_resources::resources::id>>::Error>,
-    {
-        #[inline]
-        fn try_key_ref(
-            &mut self,
-            key: VolumeMeasuringDeviceModelKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                volume_measuring_device_models::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<volume_measuring_device_models::id>::try_set_column(
-                self, key.id,
-            )?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::asset_models::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<::aps_resources::asset_models::id>::try_set_column(
-                self, key.id,
-            )?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::physical_asset_models::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::physical_asset_models::id,
-            >::try_set_column(self, key.id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_resources::resources::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<::aps_resources::resources::id>::try_set_column(
-                self, key.id,
-            )?;
-            Ok(self)
-        }
-    }
-    impl From<VolumeMeasuringDeviceModelKey> for ::aps_resources::AssetModelKey {
-        #[inline]
-        fn from(key: VolumeMeasuringDeviceModelKey) -> Self {
-            Self { namespace_id: key.namespace_id, id: key.id }
-        }
-    }
-    impl From<VolumeMeasuringDeviceModelKey> for ::aps_resources::PhysicalAssetModelKey {
-        #[inline]
-        fn from(key: VolumeMeasuringDeviceModelKey) -> Self {
-            Self { namespace_id: key.namespace_id, id: key.id }
-        }
-    }
-    impl From<VolumeMeasuringDeviceModelKey> for ::aps_resources::ResourceKey {
-        #[inline]
-        fn from(key: VolumeMeasuringDeviceModelKey) -> Self {
-            Self { namespace_id: key.namespace_id, id: key.id }
-        }
-    }
-    impl ::diesel::expression_methods::EqAll<VolumeMeasuringDeviceModelKey>
-        for (volume_measuring_device_models::namespace_id, volume_measuring_device_models::id)
-    {
-        type Output = <(
-            volume_measuring_device_models::namespace_id,
-            volume_measuring_device_models::id,
-        ) as ::diesel::expression_methods::EqAll<
-            (::rosetta_uuid::Uuid, ::rosetta_uuid::Uuid),
-        >>::Output;
-        #[inline]
-        fn eq_all(self, key: VolumeMeasuringDeviceModelKey) -> Self::Output {
-            ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
-        }
-    }
-    /// Shape of `volume_measuring_device_models` the procedure runner renders.
-    pub const VOLUME_MEASURING_DEVICE_MODELS_SHAPE: procedure_like::shape::AssetModelShape =
-        procedure_like::shape::AssetModelShape {
-            table_name: "volume_measuring_device_models",
-            asset_table_name: "volume_measuring_devices",
-            model_column: "volume_measuring_device_model_id",
-            required: &[
-                procedure_like::shape::ColumnShape {
-                    name: "organization_namespace_id",
-                    label: Some("Namespace of `organization_id`."),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-                procedure_like::shape::ColumnShape {
-                    name: "organization_id",
-                    label: Some("Organization containing this resource."),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-                procedure_like::shape::ColumnShape {
-                    name: "volume_measuring_device_model_namespace_id",
-                    label: Some("Namespace of `volume_measuring_device_model_id`."),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-                procedure_like::shape::ColumnShape {
-                    name: "volume_measuring_device_model_id",
-                    label: Some("Volume-measuring model instantiated by this physical asset."),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-                procedure_like::shape::ColumnShape {
-                    name: "volume_measuring_device_model_organization_namespace_id",
-                    label: Some("Namespace of `volume_measuring_device_model_organization_id`."),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-                procedure_like::shape::ColumnShape {
-                    name: "volume_measuring_device_model_organization_id",
-                    label: Some(
-                        "connetto organization owning the row named by `volume_measuring_device_model_id`.",
-                    ),
-                    sql_type: procedure_like::shape::SqlType::Uuid,
-                    unit: None,
-                    required: true,
-                },
-            ],
-        };
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        volume_measuring_device_models,
-        ::aps_resources::asset_models
-    );
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        volume_measuring_device_models,
-        ::aps_resources::physical_asset_models
-    );
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        volume_measuring_device_models,
-        ::aps_resources::resources
-    );
-}
-pub use volume_measuring_device_models_model::*;
 pub mod volume_measuring_devices_model {
     #[derive(
         Copy,
@@ -5909,10 +3859,10 @@ pub mod volume_measuring_devices_model {
                 volume_measuring_device_model_organization_id
             ),
             (
-                ::aps_assets::volume_measuring_device_models::namespace_id,
-                ::aps_assets::volume_measuring_device_models::id,
-                ::aps_assets::volume_measuring_device_models::organization_namespace_id,
-                ::aps_assets::volume_measuring_device_models::organization_id
+                ::aps_resources::volume_measuring_device_models::namespace_id,
+                ::aps_resources::volume_measuring_device_models::id,
+                ::aps_resources::volume_measuring_device_models::organization_namespace_id,
+                ::aps_resources::volume_measuring_device_models::organization_id
             )
         )
     )]
@@ -5926,11 +3876,11 @@ pub mod volume_measuring_devices_model {
                 volume_measuring_device_model_organization_id
             ),
             (
-                ::aps_assets::volume_measuring_device_models::namespace_id,
-                ::aps_assets::volume_measuring_device_models::id,
-                ::aps_assets::volume_measuring_device_models::archived,
-                ::aps_assets::volume_measuring_device_models::organization_namespace_id,
-                ::aps_assets::volume_measuring_device_models::organization_id
+                ::aps_resources::volume_measuring_device_models::namespace_id,
+                ::aps_resources::volume_measuring_device_models::id,
+                ::aps_resources::volume_measuring_device_models::archived,
+                ::aps_resources::volume_measuring_device_models::organization_namespace_id,
+                ::aps_resources::volume_measuring_device_models::organization_id
             )
         )
     )]
@@ -6261,7 +4211,7 @@ pub mod volume_measuring_devices_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         volume_measuring_devices,
-        ::aps_assets::volume_measuring_device_models
+        ::aps_resources::volume_measuring_device_models
     );
 }
 pub use volume_measuring_devices_model::*;
@@ -6306,10 +4256,10 @@ pub mod volumetric_containers_model {
                 volumetric_container_model_organization_id
             ),
             (
-                ::aps_resources::volumetric_container_models::namespace_id,
-                ::aps_resources::volumetric_container_models::id,
-                ::aps_resources::volumetric_container_models::organization_namespace_id,
-                ::aps_resources::volumetric_container_models::organization_id
+                ::aps_procedure_templates::volumetric_container_models::namespace_id,
+                ::aps_procedure_templates::volumetric_container_models::id,
+                ::aps_procedure_templates::volumetric_container_models::organization_namespace_id,
+                ::aps_procedure_templates::volumetric_container_models::organization_id
             )
         )
     )]
@@ -6323,11 +4273,11 @@ pub mod volumetric_containers_model {
                 volumetric_container_model_organization_id
             ),
             (
-                ::aps_resources::volumetric_container_models::namespace_id,
-                ::aps_resources::volumetric_container_models::id,
-                ::aps_resources::volumetric_container_models::archived,
-                ::aps_resources::volumetric_container_models::organization_namespace_id,
-                ::aps_resources::volumetric_container_models::organization_id
+                ::aps_procedure_templates::volumetric_container_models::namespace_id,
+                ::aps_procedure_templates::volumetric_container_models::id,
+                ::aps_procedure_templates::volumetric_container_models::archived,
+                ::aps_procedure_templates::volumetric_container_models::organization_namespace_id,
+                ::aps_procedure_templates::volumetric_container_models::organization_id
             )
         )
     )]
@@ -6701,7 +4651,7 @@ pub mod volumetric_containers_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         volumetric_containers,
-        ::aps_resources::volumetric_container_models
+        ::aps_procedure_templates::volumetric_container_models
     );
 }
 pub use volumetric_containers_model::*;
@@ -6748,10 +4698,10 @@ pub mod weighing_devices_model {
                 weighing_device_model_organization_id
             ),
             (
-                ::aps_procedure_templates::weighing_device_models::namespace_id,
-                ::aps_procedure_templates::weighing_device_models::id,
-                ::aps_procedure_templates::weighing_device_models::organization_namespace_id,
-                ::aps_procedure_templates::weighing_device_models::organization_id
+                ::aps_resources::weighing_device_models::namespace_id,
+                ::aps_resources::weighing_device_models::id,
+                ::aps_resources::weighing_device_models::organization_namespace_id,
+                ::aps_resources::weighing_device_models::organization_id
             )
         )
     )]
@@ -6765,11 +4715,11 @@ pub mod weighing_devices_model {
                 weighing_device_model_organization_id
             ),
             (
-                ::aps_procedure_templates::weighing_device_models::namespace_id,
-                ::aps_procedure_templates::weighing_device_models::id,
-                ::aps_procedure_templates::weighing_device_models::archived,
-                ::aps_procedure_templates::weighing_device_models::organization_namespace_id,
-                ::aps_procedure_templates::weighing_device_models::organization_id
+                ::aps_resources::weighing_device_models::namespace_id,
+                ::aps_resources::weighing_device_models::id,
+                ::aps_resources::weighing_device_models::archived,
+                ::aps_resources::weighing_device_models::organization_namespace_id,
+                ::aps_resources::weighing_device_models::organization_id
             )
         )
     )]
@@ -7090,7 +5040,7 @@ pub mod weighing_devices_model {
     ::diesel::allow_tables_to_appear_in_same_query!(weighing_devices, ::aps_resources::resources);
     ::diesel::allow_tables_to_appear_in_same_query!(
         weighing_devices,
-        ::aps_procedure_templates::weighing_device_models
+        ::aps_resources::weighing_device_models
     );
 }
 pub use weighing_devices_model::*;

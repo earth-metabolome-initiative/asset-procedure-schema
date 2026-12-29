@@ -19,3 +19,8 @@ All notable changes to this project will be documented in this file.
 * The compatibility rules of an organization neither admit a holder slot nor count a placement of a caller it blocks.
 * APS rows follow their `resources` project parent and archive state through cascading keys.
 * Only a resource of kind `ownable` owns a value declaration or a value.
+* A number parameter of a catalog function states its unit rule and whether its argument is on a ratio scale, and a number result states its unit rule.
+* A variable that reads or writes a property has the kind and unit of that property, which belongs to the model line of its asset variable. A template reads properties into locals and writes only properties of assets.
+* An origin requirement constrains an input of its template by a variable of another template its author reads, and its conditions compare variables of those two templates.
+* A derived variable that instructs an input has the kind of that input, and an input has at most one.
+* Every version of a procedure template keeps the first version of the version it follows.

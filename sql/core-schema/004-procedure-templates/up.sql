@@ -24,6 +24,9 @@ CREATE TABLE procedure_templates (
     CHECK (version = previous_version + 1),
     first_version_namespace_id UUID NOT NULL,
     first_version_id UUID NOT NULL,
+    CONSTRAINT procedure_templates_first_version_itself CHECK (
+        previous_version_id IS NOT NULL OR kind <> 'ownable'::authz.resource_kind
+        OR (first_version_namespace_id, first_version_id) = (namespace_id, id)),
     FOREIGN KEY (first_version_namespace_id, first_version_id, organization_namespace_id, organization_id)
         REFERENCES procedure_templates (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
@@ -730,20 +733,29 @@ CREATE TABLE procedure_template_property_variables (
     root_kind authz.resource_kind NOT NULL DEFAULT 'ownable',
     FOREIGN KEY (resource_namespace_id, resource_id, root_kind, organization_namespace_id, organization_id)
         REFERENCES procedure_templates (namespace_id, id, kind, organization_namespace_id, organization_id) ON DELETE CASCADE,
-    CONSTRAINT procedure_template_property_variables_variable_fkey FOREIGN KEY (resource_namespace_id, resource_id, variable_namespace_id, variable_id, organization_namespace_id, organization_id)
-        REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id, organization_namespace_id, organization_id)
+    value_kind_id TEXT NOT NULL,
+    unit_text TEXT NOT NULL DEFAULT '',
+    CONSTRAINT procedure_template_property_variables_variable_fkey FOREIGN KEY (resource_namespace_id, resource_id, variable_namespace_id, variable_id, organization_namespace_id, organization_id, value_kind_id, unit_text)
+        REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id, organization_namespace_id, organization_id, value_kind_id, unit_text)
         ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
     asset_variable_namespace_id UUID NOT NULL,
     asset_variable_id UUID NOT NULL,
-    CONSTRAINT procedure_template_property_variables_asset_variable_fkey FOREIGN KEY (resource_namespace_id, resource_id, asset_variable_namespace_id, asset_variable_id, organization_namespace_id, organization_id)
-        REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
+    asset_variable_kind_id TEXT NOT NULL,
+    CONSTRAINT procedure_template_property_variables_asset_variable_kind CHECK (asset_variable_kind_id IN ('asset', 'asset_model')),
+    CONSTRAINT procedure_template_property_variables_asset_variable_fkey FOREIGN KEY (resource_namespace_id, resource_id, asset_variable_namespace_id, asset_variable_id, organization_namespace_id, organization_id, asset_variable_kind_id)
+        REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id, organization_namespace_id, organization_id, value_kind_id) DEFERRABLE INITIALLY DEFERRED,
     property_model_namespace_id UUID NOT NULL,
     property_model_id UUID NOT NULL,
     property_namespace_id UUID NOT NULL,
     property_id UUID NOT NULL,
-    CONSTRAINT procedure_template_property_variables_property_fkey FOREIGN KEY (property_model_namespace_id, property_model_id, property_namespace_id, property_id)
+    CONSTRAINT procedure_template_property_variables_property_fkey FOREIGN KEY (property_model_namespace_id, property_model_id, property_namespace_id, property_id, value_kind_id, unit_text)
+        REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id, value_kind_id, unit_text) DEFERRABLE INITIALLY DEFERRED,
+    CONSTRAINT procedure_template_property_variables_property_declaration_fkey FOREIGN KEY (property_model_namespace_id, property_model_id, property_namespace_id, property_id)
         REFERENCES model_property_declarations (model_namespace_id, model_id, namespace_id, id) DEFERRABLE INITIALLY DEFERRED,
-    writes BOOLEAN NOT NULL DEFAULT FALSE
+    writes BOOLEAN NOT NULL DEFAULT FALSE,
+    reading_direction_id TEXT GENERATED ALWAYS AS (CASE WHEN NOT writes THEN 'local' END) STORED,
+    CONSTRAINT procedure_template_property_variables_reading_direction_fkey FOREIGN KEY (variable_namespace_id, variable_id, resource_namespace_id, resource_id, organization_namespace_id, organization_id, reading_direction_id)
+        REFERENCES procedure_template_variables (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id, direction_id) DEFERRABLE INITIALLY DEFERRED
 );
 COMMENT ON TABLE procedure_template_property_variables IS 'A variable of a template that reads or writes a property of the model or the asset another variable of that template holds.';
 COMMENT ON COLUMN procedure_template_property_variables.root_kind IS 'Resource kind of the template copy holding this row, `ownable` for a live template.';
@@ -760,6 +772,10 @@ COMMENT ON COLUMN procedure_template_property_variables.property_model_id IS 'Mo
 COMMENT ON COLUMN procedure_template_property_variables.property_namespace_id IS 'Namespace of `property_id`.';
 COMMENT ON COLUMN procedure_template_property_variables.property_id IS 'Property declaration the variable reads or writes.';
 COMMENT ON COLUMN procedure_template_property_variables.writes IS 'Whether the run writes the property of its asset.';
+COMMENT ON COLUMN procedure_template_property_variables.value_kind_id IS 'Kind of the variable and of the property.';
+COMMENT ON COLUMN procedure_template_property_variables.unit_text IS 'Unit of the variable and of the property, empty where they name none.';
+COMMENT ON COLUMN procedure_template_property_variables.asset_variable_kind_id IS 'Kind of `asset_variable_id`, copied from it.';
+COMMENT ON COLUMN procedure_template_property_variables.reading_direction_id IS 'Constant `local` where the variable reads the property.';
 -- Supports lookups by `asset_variable_id` and its foreign key check.
 CREATE INDEX ON procedure_template_property_variables (asset_variable_namespace_id, asset_variable_id, resource_namespace_id, resource_id);
 -- Supports lookups by `property_id` and the foreign key check from `model_property_declarations`.
@@ -991,12 +1007,18 @@ CREATE TABLE procedure_template_derived_variables (
     CONSTRAINT procedure_template_derived_variables_variable_fkey FOREIGN KEY (resource_namespace_id, resource_id, variable_namespace_id, variable_id, organization_namespace_id, organization_id)
         REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id, organization_namespace_id, organization_id)
         ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    catalog_function_id TEXT NOT NULL REFERENCES catalog_functions (id),
+    catalog_function_id TEXT NOT NULL,
+    result_kind_id TEXT NOT NULL,
+    CONSTRAINT procedure_template_derived_variables_result_kind_fkey FOREIGN KEY (catalog_function_id, result_kind_id)
+        REFERENCES catalog_functions (id, result_kind_id),
     instructs_variable_namespace_id UUID,
     instructs_variable_id UUID,
     CHECK ((instructs_variable_namespace_id IS NULL) = (instructs_variable_id IS NULL)),
-    CONSTRAINT procedure_template_derived_variables_instructs_variable_fkey FOREIGN KEY (resource_namespace_id, resource_id, instructs_variable_namespace_id, instructs_variable_id, organization_namespace_id, organization_id)
-        REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
+    instructs_direction_id TEXT GENERATED ALWAYS AS (CASE WHEN instructs_variable_id IS NOT NULL THEN 'input' END) STORED,
+    CONSTRAINT procedure_template_derived_variables_instructs_variable_fkey FOREIGN KEY (instructs_variable_namespace_id, instructs_variable_id, resource_namespace_id, resource_id, organization_namespace_id, organization_id, instructs_direction_id)
+        REFERENCES procedure_template_variables (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id, direction_id) DEFERRABLE INITIALLY DEFERRED,
+    CONSTRAINT procedure_template_derived_variables_instructs_kind_fkey FOREIGN KEY (resource_namespace_id, resource_id, instructs_variable_namespace_id, instructs_variable_id, organization_namespace_id, organization_id, result_kind_id)
+        REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id, organization_namespace_id, organization_id, value_kind_id) DEFERRABLE INITIALLY DEFERRED,
     CONSTRAINT procedure_template_derived_variables_instructs_variable_key UNIQUE (instructs_variable_namespace_id, instructs_variable_id, resource_namespace_id, resource_id,
         organization_namespace_id, organization_id),
     UNIQUE (resource_namespace_id, resource_id, variable_namespace_id, variable_id, organization_namespace_id, organization_id)
@@ -1010,6 +1032,8 @@ COMMENT ON COLUMN procedure_template_derived_variables.resource_id IS 'Template 
 COMMENT ON COLUMN procedure_template_derived_variables.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN procedure_template_derived_variables.organization_id IS 'connetto organization owning the template.';
 COMMENT ON COLUMN procedure_template_derived_variables.catalog_function_id IS 'Function computing the value.';
+COMMENT ON COLUMN procedure_template_derived_variables.result_kind_id IS 'Kind the function computes, copied from it.';
+COMMENT ON COLUMN procedure_template_derived_variables.instructs_direction_id IS 'Constant `input` where `instructs_variable_id` is present, its direction.';
 COMMENT ON COLUMN procedure_template_derived_variables.instructs_variable_namespace_id IS 'Namespace of `instructs_variable_id`.';
 COMMENT ON COLUMN procedure_template_derived_variables.instructs_variable_id IS 'Input of the template whose instructed value the computed value is.';
 -- Supports the foreign key check from `catalog_functions`.
@@ -1207,24 +1231,36 @@ CREATE TABLE procedure_template_origin_requirements (
         REFERENCES procedure_templates (namespace_id, id, kind, organization_namespace_id, organization_id) ON DELETE CASCADE,
     input_variable_namespace_id UUID NOT NULL,
     input_variable_id UUID NOT NULL,
-    CONSTRAINT procedure_template_origin_requirements_input_variable_fkey FOREIGN KEY (procedure_template_namespace_id, procedure_template_id, input_variable_namespace_id, input_variable_id, organization_namespace_id, organization_id)
-        REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
+    input_value_kind_id TEXT NOT NULL,
+    CONSTRAINT procedure_template_origin_requirements_no_collection CHECK (input_value_kind_id <> 'asset_collection'),
+    CONSTRAINT procedure_template_origin_requirements_input_variable_fkey FOREIGN KEY (procedure_template_namespace_id, procedure_template_id, input_variable_namespace_id, input_variable_id, organization_namespace_id, organization_id, input_value_kind_id)
+        REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id, organization_namespace_id, organization_id, value_kind_id) DEFERRABLE INITIALLY DEFERRED,
+    input_direction_id TEXT NOT NULL GENERATED ALWAYS AS ('input') STORED,
+    CONSTRAINT procedure_template_origin_requirements_input_direction_fkey FOREIGN KEY (input_variable_namespace_id, input_variable_id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id, input_direction_id)
+        REFERENCES procedure_template_variables (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id, direction_id) DEFERRABLE INITIALLY DEFERRED,
     required_template_namespace_id UUID NOT NULL,
     required_template_id UUID NOT NULL,
+    required_template_organization_namespace_id UUID NOT NULL,
+    required_template_organization_id UUID NOT NULL,
     required_variable_namespace_id UUID NOT NULL,
     required_variable_id UUID NOT NULL,
-    CONSTRAINT procedure_template_origin_requirements_required_variable_fkey FOREIGN KEY (required_template_namespace_id, required_template_id, required_variable_namespace_id, required_variable_id)
-        REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id) DEFERRABLE INITIALLY DEFERRED,
+    CONSTRAINT procedure_template_origin_requirements_required_variable_fkey FOREIGN KEY (required_template_namespace_id, required_template_id, required_variable_namespace_id, required_variable_id, required_template_organization_namespace_id, required_template_organization_id)
+        REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
     presence_id TEXT NOT NULL REFERENCES origin_presences (id),
     through_sources BOOLEAN NOT NULL DEFAULT FALSE,
+    CONSTRAINT procedure_template_origin_requirements_asset_only CHECK (
+        input_value_kind_id = 'asset' OR (presence_id <> 'forbidden' AND NOT through_sources)),
     maximum_age INTEGER,
+    CONSTRAINT procedure_template_origin_requirements_maximum_age CHECK (maximum_age IS NULL OR (maximum_age > 0 AND presence_id = 'required')),
     range_enforcement_id TEXT NOT NULL REFERENCES range_enforcements (id),
     hidden_variable_namespace_id UUID,
     hidden_variable_id UUID,
+    CONSTRAINT procedure_template_origin_requirements_hidden_variable CHECK ((presence_id = 'hidden') = (hidden_variable_id IS NOT NULL)),
     CHECK ((hidden_variable_namespace_id IS NULL) = (hidden_variable_id IS NULL)),
     CONSTRAINT procedure_template_origin_requirements_hidden_variable_fkey FOREIGN KEY (required_template_namespace_id, required_template_id, hidden_variable_namespace_id, hidden_variable_id)
         REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id) DEFERRABLE INITIALLY DEFERRED,
-    UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id, required_template_id, organization_namespace_id, organization_id)
+    UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id, required_template_id,
+        required_template_organization_namespace_id, required_template_organization_id, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_template_origin_requirements IS 'Where an input of a template must or must not come from, a variable of another template, or for `hidden` the run whose value its recorders must not read.';
 COMMENT ON COLUMN procedure_template_origin_requirements.root_kind IS 'Resource kind of the template copy holding this row, `ownable` for a live template.';
@@ -1236,8 +1272,12 @@ COMMENT ON COLUMN procedure_template_origin_requirements.procedure_template_name
 COMMENT ON COLUMN procedure_template_origin_requirements.procedure_template_id IS 'Template whose input the requirement constrains.';
 COMMENT ON COLUMN procedure_template_origin_requirements.input_variable_namespace_id IS 'Namespace of `input_variable_id`.';
 COMMENT ON COLUMN procedure_template_origin_requirements.input_variable_id IS 'Input the requirement constrains.';
+COMMENT ON COLUMN procedure_template_origin_requirements.input_value_kind_id IS 'Kind of `input_variable_id`, copied from it.';
+COMMENT ON COLUMN procedure_template_origin_requirements.input_direction_id IS 'Constant `input`, the direction of `input_variable_id`.';
 COMMENT ON COLUMN procedure_template_origin_requirements.required_template_namespace_id IS 'Namespace of `required_template_id`.';
 COMMENT ON COLUMN procedure_template_origin_requirements.required_template_id IS 'Template of the required variable, standing for every version sharing its first version.';
+COMMENT ON COLUMN procedure_template_origin_requirements.required_template_organization_namespace_id IS 'Namespace of `required_template_organization_id`.';
+COMMENT ON COLUMN procedure_template_origin_requirements.required_template_organization_id IS 'connetto organization owning `required_template_id`, copied from it.';
 COMMENT ON COLUMN procedure_template_origin_requirements.required_variable_namespace_id IS 'Namespace of `required_variable_id`.';
 COMMENT ON COLUMN procedure_template_origin_requirements.required_variable_id IS 'Variable of the origin run.';
 COMMENT ON COLUMN procedure_template_origin_requirements.presence_id IS 'Whether the origin is required, forbidden or hidden.';
@@ -1274,12 +1314,15 @@ CREATE TABLE procedure_template_origin_conditions (
         REFERENCES procedure_templates (namespace_id, id, kind, organization_namespace_id, organization_id) ON DELETE CASCADE,
     required_template_namespace_id UUID NOT NULL,
     required_template_id UUID NOT NULL,
+    required_template_organization_namespace_id UUID NOT NULL,
+    required_template_organization_id UUID NOT NULL,
     FOREIGN KEY (requirement_namespace_id, requirement_id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id, required_template_id,
-        organization_namespace_id, organization_id)
+        required_template_organization_namespace_id, required_template_organization_id, organization_namespace_id, organization_id)
         REFERENCES procedure_template_origin_requirements (namespace_id, id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id,
-            required_template_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
+            required_template_id, required_template_organization_namespace_id, required_template_organization_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     catalog_function_id TEXT NOT NULL REFERENCES catalog_functions (id),
-    UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id, required_template_id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id, required_template_id,
+        required_template_organization_namespace_id, required_template_organization_id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, catalog_function_id, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_template_origin_conditions IS 'A constraint catalog function the origin run of a requirement meets.';
@@ -1294,6 +1337,8 @@ COMMENT ON COLUMN procedure_template_origin_conditions.procedure_template_namesp
 COMMENT ON COLUMN procedure_template_origin_conditions.procedure_template_id IS 'Requiring template.';
 COMMENT ON COLUMN procedure_template_origin_conditions.required_template_namespace_id IS 'Namespace of `required_template_id`.';
 COMMENT ON COLUMN procedure_template_origin_conditions.required_template_id IS 'Template of the required variable.';
+COMMENT ON COLUMN procedure_template_origin_conditions.required_template_organization_namespace_id IS 'Namespace of `required_template_organization_id`.';
+COMMENT ON COLUMN procedure_template_origin_conditions.required_template_organization_id IS 'connetto organization owning `required_template_id`, copied from it.';
 COMMENT ON COLUMN procedure_template_origin_conditions.catalog_function_id IS 'Function the origin run meets.';
 -- Supports lookups by `requirement_id` and the cascade from `procedure_template_origin_requirements`.
 CREATE INDEX ON procedure_template_origin_conditions (requirement_namespace_id, requirement_id, procedure_template_namespace_id, procedure_template_id);
@@ -1317,10 +1362,12 @@ CREATE TABLE procedure_template_origin_condition_arguments (
     UNIQUE (condition_namespace_id, condition_id, procedure_template_namespace_id, procedure_template_id, position, organization_namespace_id, organization_id),
     required_template_namespace_id UUID NOT NULL,
     required_template_id UUID NOT NULL,
+    required_template_organization_namespace_id UUID NOT NULL,
+    required_template_organization_id UUID NOT NULL,
     FOREIGN KEY (condition_namespace_id, condition_id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id, required_template_id,
-        organization_namespace_id, organization_id)
+        required_template_organization_namespace_id, required_template_organization_id, organization_namespace_id, organization_id)
         REFERENCES procedure_template_origin_conditions (namespace_id, id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id,
-            required_template_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
+            required_template_id, required_template_organization_namespace_id, required_template_organization_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     origin_variable_namespace_id UUID,
     origin_variable_id UUID,
     CHECK ((origin_variable_namespace_id IS NULL) = (origin_variable_id IS NULL)),
@@ -1349,6 +1396,8 @@ COMMENT ON COLUMN procedure_template_origin_condition_arguments.procedure_templa
 COMMENT ON COLUMN procedure_template_origin_condition_arguments.procedure_template_id IS 'Requiring template.';
 COMMENT ON COLUMN procedure_template_origin_condition_arguments.required_template_namespace_id IS 'Namespace of `required_template_id`.';
 COMMENT ON COLUMN procedure_template_origin_condition_arguments.required_template_id IS 'Template of the required variable.';
+COMMENT ON COLUMN procedure_template_origin_condition_arguments.required_template_organization_namespace_id IS 'Namespace of `required_template_organization_id`.';
+COMMENT ON COLUMN procedure_template_origin_condition_arguments.required_template_organization_id IS 'connetto organization owning `required_template_id`, copied from it.';
 COMMENT ON COLUMN procedure_template_origin_condition_arguments.origin_variable_namespace_id IS 'Namespace of `origin_variable_id`.';
 COMMENT ON COLUMN procedure_template_origin_condition_arguments.origin_variable_id IS 'Variable of the origin run passed as the argument.';
 COMMENT ON COLUMN procedure_template_origin_condition_arguments.requiring_variable_namespace_id IS 'Namespace of `requiring_variable_id`.';
@@ -1949,6 +1998,15 @@ BEGIN
             RAISE EXCEPTION 'procedure template % follows a version that is not published', NEW.id
                 USING ERRCODE = 'check_violation';
         END IF;
+        IF NEW.previous_version_id IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM public.procedure_templates previous
+            WHERE (previous.namespace_id, previous.id) = (NEW.previous_version_namespace_id, NEW.previous_version_id)
+              AND (previous.first_version_namespace_id, previous.first_version_id) = (NEW.first_version_namespace_id, NEW.first_version_id)
+              AND (previous.organization_namespace_id, previous.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+        ) THEN
+            RAISE EXCEPTION 'procedure template % does not keep the first version of the version it follows', NEW.id
+                USING ERRCODE = 'check_violation';
+        END IF;
         RETURN NEW;
     END IF;
     IF NOT ((OLD.state_id = NEW.state_id)
@@ -2317,6 +2375,199 @@ REVOKE EXECUTE ON FUNCTION guard_procedure_template_call_binding() FROM PUBLIC;
 -- Rejects a call binding outside its step, its frames, its kinds, its units, its roles or its one writer per path.
 CREATE TRIGGER procedure_template_call_bindings_guard BEFORE INSERT ON procedure_template_call_bindings
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_call_binding();
+
+GRANT SELECT ON catalog_functions, catalog_function_parameters, model_property_declarations, procedure_template_origin_conditions TO aps_writer;
+
+-- Keeps a property variable reading into a local and writing a property of assets.
+CREATE FUNCTION guard_procedure_template_property_variable() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NOT NEW.writes AND EXISTS (
+        SELECT 1 FROM public.procedure_template_variables variable
+        WHERE (variable.namespace_id, variable.id) = (NEW.variable_namespace_id, NEW.variable_id)
+          AND (variable.procedure_template_namespace_id, variable.procedure_template_id) = (NEW.resource_namespace_id, NEW.resource_id)
+          AND (variable.organization_namespace_id, variable.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+          AND variable.direction_id <> 'local'
+    ) THEN
+        RAISE EXCEPTION 'property variable is no local' USING ERRCODE = 'check_violation';
+    END IF;
+    IF NEW.writes AND (NEW.asset_variable_kind_id <> 'asset' OR EXISTS (
+        SELECT 1 FROM public.model_property_declarations property
+        WHERE (property.model_namespace_id, property.model_id) = (NEW.property_model_namespace_id, NEW.property_model_id)
+          AND (property.namespace_id, property.id) = (NEW.property_namespace_id, NEW.property_id)
+          AND NOT property.applies_to_assets
+    )) THEN
+        RAISE EXCEPTION 'property variable writes a property of the model' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION guard_procedure_template_property_variable() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_procedure_template_property_variable() FROM PUBLIC;
+-- Rejects a property variable reading outside a local or writing a property of the model, once its writer may read what it names.
+CREATE TRIGGER procedure_template_property_variables_guard AFTER INSERT ON procedure_template_property_variables
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_property_variable();
+
+-- Keeps a property variable to a property of the model its asset variable declares or takes from its typing variable.
+CREATE FUNCTION guard_procedure_template_property_variable_model() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.value_declarations asset_variable
+        WHERE (asset_variable.owner_namespace_id, asset_variable.owner_id) = (NEW.resource_namespace_id, NEW.resource_id)
+          AND (asset_variable.namespace_id, asset_variable.id) = (NEW.asset_variable_namespace_id, NEW.asset_variable_id)
+          AND (asset_variable.organization_namespace_id, asset_variable.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+          AND asset_variable.value_kind_id IN ('asset', 'asset_model')
+    ) AND NOT EXISTS (
+        SELECT 1 FROM public.value_declarations asset_variable
+        JOIN public.value_declarations modelled
+          ON (modelled.owner_namespace_id, modelled.owner_id) = (NEW.resource_namespace_id, NEW.resource_id)
+          AND (modelled.organization_namespace_id, modelled.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+          AND ((modelled.namespace_id, modelled.id) = (asset_variable.namespace_id, asset_variable.id)
+              OR (modelled.namespace_id, modelled.id) = (asset_variable.typing_declaration_namespace_id, asset_variable.typing_declaration_id))
+        JOIN public.asset_model_ancestors ancestor
+          ON (ancestor.descendant_model_namespace_id, ancestor.descendant_model_id) = (modelled.asset_model_namespace_id, modelled.asset_model_id)
+        WHERE (asset_variable.owner_namespace_id, asset_variable.owner_id) = (NEW.resource_namespace_id, NEW.resource_id)
+          AND (asset_variable.namespace_id, asset_variable.id) = (NEW.asset_variable_namespace_id, NEW.asset_variable_id)
+          AND (asset_variable.organization_namespace_id, asset_variable.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+          AND (ancestor.ancestor_model_namespace_id, ancestor.ancestor_model_id) = (NEW.property_model_namespace_id, NEW.property_model_id)
+    ) THEN
+        RAISE EXCEPTION 'property is not declared for the model of its variable' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION guard_procedure_template_property_variable_model() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_procedure_template_property_variable_model() FROM PUBLIC;
+-- Rejects a property variable of another model, once its writer may read what it names.
+CREATE TRIGGER procedure_template_property_variables_model_guard AFTER INSERT ON procedure_template_property_variables
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_property_variable_model();
+
+-- Keeps an origin requirement between an input of its template and a variable of another template,
+-- an asset variable for an asset and an output of the kind of the input for a value.
+CREATE FUNCTION guard_procedure_template_origin_requirement() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM public.procedure_template_variables input
+        WHERE (input.namespace_id, input.id) = (NEW.input_variable_namespace_id, NEW.input_variable_id)
+          AND (input.procedure_template_namespace_id, input.procedure_template_id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id)
+          AND (input.organization_namespace_id, input.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+          AND input.direction_id = 'input'
+    ) THEN
+        RAISE EXCEPTION 'origin requirement names a variable that is no input' USING ERRCODE = 'check_violation';
+    END IF;
+    IF (NEW.required_template_namespace_id, NEW.required_template_id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id) THEN
+        RAISE EXCEPTION 'origin requirement names a variable of its own template' USING ERRCODE = 'check_violation';
+    END IF;
+    IF NEW.input_value_kind_id = 'asset' AND NOT EXISTS (
+        SELECT 1 FROM public.value_declarations required
+        WHERE (required.owner_namespace_id, required.owner_id) = (NEW.required_template_namespace_id, NEW.required_template_id)
+          AND (required.organization_namespace_id, required.organization_id) = (NEW.required_template_organization_namespace_id, NEW.required_template_organization_id)
+          AND (required.namespace_id, required.id) = (NEW.required_variable_namespace_id, NEW.required_variable_id)
+          AND required.value_kind_id = 'asset'
+    ) THEN
+        RAISE EXCEPTION 'origin requirement on an asset names a variable that is no asset' USING ERRCODE = 'check_violation';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.value_declarations required
+        WHERE (required.owner_namespace_id, required.owner_id) = (NEW.required_template_namespace_id, NEW.required_template_id)
+          AND (required.organization_namespace_id, required.organization_id) = (NEW.required_template_organization_namespace_id, NEW.required_template_organization_id)
+          AND (required.namespace_id, required.id) = (NEW.required_variable_namespace_id, NEW.required_variable_id)
+          AND required.value_kind_id = NEW.input_value_kind_id
+    ) THEN
+        RAISE EXCEPTION 'origin requirement kinds differ' USING ERRCODE = 'check_violation';
+    END IF;
+    IF NEW.input_value_kind_id <> 'asset' AND NOT EXISTS (
+        SELECT 1 FROM public.procedure_template_variables required
+        WHERE (required.namespace_id, required.id) = (NEW.required_variable_namespace_id, NEW.required_variable_id)
+          AND (required.procedure_template_namespace_id, required.procedure_template_id) = (NEW.required_template_namespace_id, NEW.required_template_id)
+          AND (required.organization_namespace_id, required.organization_id) = (NEW.required_template_organization_namespace_id, NEW.required_template_organization_id)
+          AND required.direction_id = 'output'
+    ) THEN
+        RAISE EXCEPTION 'origin requirement on a value names a variable that is no output' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION guard_procedure_template_origin_requirement() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_procedure_template_origin_requirement() FROM PUBLIC;
+-- Rejects an origin requirement outside an input and a fitting variable of another template, once its writer may read what it names.
+CREATE TRIGGER procedure_template_origin_requirements_guard AFTER INSERT ON procedure_template_origin_requirements
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_origin_requirement();
+
+-- Keeps an origin condition to a boolean function used as a constraint.
+CREATE FUNCTION guard_procedure_template_origin_condition() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.catalog_functions function
+        WHERE function.id = NEW.catalog_function_id AND (function.use_id <> 'constraint' OR function.result_kind_id <> 'boolean')
+    ) THEN
+        RAISE EXCEPTION 'function has incompatible result or use' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION guard_procedure_template_origin_condition() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_procedure_template_origin_condition() FROM PUBLIC;
+-- Rejects an origin condition whose function is no constraint.
+CREATE TRIGGER procedure_template_origin_conditions_guard AFTER INSERT ON procedure_template_origin_conditions
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_origin_condition();
+
+-- Keeps the variable of an origin condition argument to the template of its side and to the kind of the parameter at its position.
+CREATE FUNCTION guard_procedure_template_origin_condition_argument() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NEW.origin_variable_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM public.value_declarations variable
+        WHERE (variable.owner_namespace_id, variable.owner_id) = (NEW.required_template_namespace_id, NEW.required_template_id)
+          AND (variable.namespace_id, variable.id) = (NEW.origin_variable_namespace_id, NEW.origin_variable_id)
+          AND (variable.organization_namespace_id, variable.organization_id) = (NEW.required_template_organization_namespace_id, NEW.required_template_organization_id)
+    ) THEN
+        RAISE EXCEPTION 'origin condition argument is outside the template of the required variable' USING ERRCODE = 'check_violation';
+    END IF;
+    IF NEW.requiring_variable_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM public.value_declarations variable
+        JOIN public.procedure_templates template ON (template.namespace_id, template.id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id)
+          AND (template.organization_namespace_id, template.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+        WHERE (variable.owner_namespace_id, variable.owner_id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id)
+          AND (variable.namespace_id, variable.id) = (NEW.requiring_variable_namespace_id, NEW.requiring_variable_id)
+          AND (variable.organization_namespace_id, variable.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+    ) THEN
+        RAISE EXCEPTION 'origin condition argument is outside the requiring template' USING ERRCODE = 'check_violation';
+    END IF;
+    IF NEW.origin_variable_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM public.value_declarations variable
+        JOIN public.procedure_template_origin_conditions condition ON (condition.namespace_id, condition.id) = (NEW.condition_namespace_id, NEW.condition_id)
+          AND (condition.procedure_template_namespace_id, condition.procedure_template_id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id)
+          AND (condition.organization_namespace_id, condition.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+        JOIN public.catalog_function_parameters parameter
+          ON parameter.catalog_function_id = condition.catalog_function_id AND parameter.position = NEW.position AND parameter.value_kind_id = variable.value_kind_id
+        WHERE (variable.owner_namespace_id, variable.owner_id) = (NEW.required_template_namespace_id, NEW.required_template_id)
+          AND (variable.namespace_id, variable.id) = (NEW.origin_variable_namespace_id, NEW.origin_variable_id)
+          AND (variable.organization_namespace_id, variable.organization_id) = (NEW.required_template_organization_namespace_id, NEW.required_template_organization_id)
+    ) THEN
+        RAISE EXCEPTION 'function argument is incompatible' USING ERRCODE = 'check_violation';
+    END IF;
+    IF NEW.requiring_variable_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM public.value_declarations variable
+        JOIN public.procedure_templates template ON (template.namespace_id, template.id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id)
+          AND (template.organization_namespace_id, template.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+        JOIN public.procedure_template_origin_conditions condition ON (condition.namespace_id, condition.id) = (NEW.condition_namespace_id, NEW.condition_id)
+          AND (condition.procedure_template_namespace_id, condition.procedure_template_id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id)
+          AND (condition.organization_namespace_id, condition.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+        JOIN public.catalog_function_parameters parameter
+          ON parameter.catalog_function_id = condition.catalog_function_id AND parameter.position = NEW.position AND parameter.value_kind_id = variable.value_kind_id
+        WHERE (variable.owner_namespace_id, variable.owner_id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id)
+          AND (variable.namespace_id, variable.id) = (NEW.requiring_variable_namespace_id, NEW.requiring_variable_id)
+          AND (variable.organization_namespace_id, variable.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+    ) THEN
+        RAISE EXCEPTION 'function argument is incompatible' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION guard_procedure_template_origin_condition_argument() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_procedure_template_origin_condition_argument() FROM PUBLIC;
+-- Rejects an origin condition argument outside its templates or of another kind than its parameter, once its writer may read what it names.
+CREATE TRIGGER procedure_template_origin_condition_arguments_guard AFTER INSERT ON procedure_template_origin_condition_arguments
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_origin_condition_argument();
 
 -- Lists the templates the caller reads, which are those connetto grants the
 -- caller and, transitively, the templates their steps run, through steps
@@ -2688,13 +2939,6 @@ CREATE POLICY procedure_template_property_variables_select ON procedure_template
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
             OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
         OR (resource_namespace_id, resource_id) IN (SELECT * FROM public.readable_templates()));
-CREATE POLICY procedure_template_property_variables_insert ON procedure_template_property_variables FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-        OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
-        AND (resource_namespace_id, resource_id, organization_namespace_id, organization_id)
-            IN (SELECT template.namespace_id, template.id, template.organization_namespace_id, template.organization_id FROM public.procedure_templates template)
-        AND (property_model_namespace_id, property_model_id, property_namespace_id, property_id)
-            IN (SELECT property.model_namespace_id, property.model_id, property.namespace_id, property.id FROM public.model_property_declarations property));
 CREATE POLICY procedure_template_property_variables_delete ON procedure_template_property_variables FOR DELETE TO authenticated, bot_installation, delegated
     USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
         OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)));
@@ -2788,21 +3032,14 @@ CREATE POLICY procedure_template_origin_requirements_select ON procedure_templat
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
             OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
         OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM public.readable_templates()));
-CREATE POLICY procedure_template_origin_requirements_insert ON procedure_template_origin_requirements FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
-        AND (required_template_namespace_id, required_template_id, required_variable_namespace_id, required_variable_id)
-            IN (SELECT declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id FROM public.value_declarations declaration)
-        AND (hidden_variable_id IS NULL
-            OR (required_template_namespace_id, required_template_id, hidden_variable_namespace_id, hidden_variable_id)
-                IN (SELECT declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id FROM public.value_declarations declaration)));
 CREATE POLICY procedure_template_origin_requirements_delete ON procedure_template_origin_requirements FOR DELETE TO authenticated, bot_installation, delegated
     USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
         OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)));
 CREATE POLICY procedure_template_origin_requirements_blocked ON procedure_template_origin_requirements AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY procedure_template_origin_requirements_blocked_required ON procedure_template_origin_requirements AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (NOT ((required_template_organization_namespace_id, required_template_organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 GRANT SELECT, INSERT, DELETE ON procedure_template_origin_conditions TO authenticated, bot_installation, delegated;
 CREATE POLICY procedure_template_origin_conditions_select ON procedure_template_origin_conditions FOR SELECT TO authenticated, bot_installation, delegated
@@ -2825,19 +3062,14 @@ CREATE POLICY procedure_template_origin_condition_arguments_select ON procedure_
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
             OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
         OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM public.readable_templates()));
-CREATE POLICY procedure_template_origin_condition_arguments_insert ON procedure_template_origin_condition_arguments FOR INSERT TO authenticated, bot_installation, delegated
-    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
-        AND (origin_variable_id IS NULL
-            OR (required_template_namespace_id, required_template_id, origin_variable_namespace_id, origin_variable_id)
-                IN (SELECT declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id FROM public.value_declarations declaration)));
 CREATE POLICY procedure_template_origin_condition_arguments_delete ON procedure_template_origin_condition_arguments FOR DELETE TO authenticated, bot_installation, delegated
     USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
         OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)));
 CREATE POLICY procedure_template_origin_condition_arguments_blocked ON procedure_template_origin_condition_arguments AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY procedure_template_origin_condition_arguments_blocked_required ON procedure_template_origin_condition_arguments AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (NOT ((required_template_organization_namespace_id, required_template_organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Records every change in connetto's `audit_events`.
 CREATE TRIGGER procedure_templates_audit AFTER INSERT OR DELETE ON procedure_templates

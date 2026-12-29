@@ -8,11 +8,13 @@ use aps::{
     TableKind, agent_consents, asset_models, catalog_function_parameters, catalog_functions,
     installation_optional_tables, model_property_declarations, model_property_values,
     origin_presences, procedure_template_argument_values, procedure_template_call_bindings,
-    procedure_template_parameters, procedure_template_rule_number_pairs,
-    procedure_template_rule_reads, procedure_template_rules, procedure_template_statements,
-    procedure_template_step_alternatives, procedure_template_step_edges, procedure_template_steps,
-    procedure_template_variables, procedure_templates, resources, unit_rules, value_declarations,
-    value_kinds, values,
+    procedure_template_derived_variables, procedure_template_origin_condition_arguments,
+    procedure_template_origin_conditions, procedure_template_origin_requirements,
+    procedure_template_parameters, procedure_template_property_variables,
+    procedure_template_rule_number_pairs, procedure_template_rule_reads, procedure_template_rules,
+    procedure_template_statements, procedure_template_step_alternatives,
+    procedure_template_step_edges, procedure_template_steps, procedure_template_variables,
+    procedure_templates, resources, unit_rules, value_declarations, value_kinds, values,
 };
 use aps_authz_resource_kind::ResourceKind;
 use aps_public_value_storage::ValueStorage;
@@ -40,7 +42,14 @@ fn insert_user(connection: &mut diesel::SqliteConnection, id: Uuid) -> diesel::Q
 
 #[test]
 fn the_template_guards_stay_on_the_replica_for_every_caller_kind() {
-    for trigger in ["procedure_templates_publication", "procedure_template_call_bindings_guard"] {
+    for trigger in [
+        "procedure_templates_publication",
+        "procedure_template_call_bindings_guard",
+        "procedure_template_property_variables_guard",
+        "procedure_template_origin_requirements_guard",
+        "procedure_template_origin_conditions_guard",
+        "procedure_template_origin_condition_arguments_guard",
+    ] {
         let prefix = format!("left TRIGGER {trigger} ");
         for kind in [CallerKind::Authenticated, CallerKind::BotInstallation, CallerKind::Delegated]
         {
@@ -873,7 +882,10 @@ fn insert_parameter(connection: &mut SqliteConnection) -> QueryResult<(Uuid, Uui
             catalog_function_parameters::name.eq("count"),
             catalog_function_parameters::label.eq("Count"),
             catalog_function_parameters::description.eq("A positive count."),
+            catalog_function_parameters::value_kind_id.eq("number"),
+            catalog_function_parameters::unit_text.eq(""),
             catalog_function_parameters::unit_rule_id.eq("any"),
+            catalog_function_parameters::ratio_scale.eq(false),
         ))
         .execute(connection)?;
     Ok((namespace, owner, namespace, identifier))
@@ -2988,7 +3000,10 @@ fn t609_parameter_declarations_have_no_owner_and_are_readable() {
                 .set(value_declarations::unit.eq("mg"))
                 .execute(connection)?;
             update(catalog_function_parameters::table.find(key))
-                .set(catalog_function_parameters::unit_rule_id.eq("unit"))
+                .set((
+                    catalog_function_parameters::unit_text.eq("mg"),
+                    catalog_function_parameters::unit_rule_id.eq("unit"),
+                ))
                 .execute(connection)?;
             Ok(key)
         })
@@ -3899,5 +3914,1078 @@ fn t607_unit_rules_are_declared_lookup_rows() {
             })
             .expect_err("undeclared unit rule"),
         "violates foreign key constraint \"catalog_function_parameters_unit_rule_id_fkey\"",
+    );
+}
+
+/// A number parameter of a catalog function, or a boolean one without unit
+/// rule and ratio scale.
+struct Parameter<'a> {
+    position: i32,
+    unit: Option<&'a str>,
+    unit_rule: Option<&'a str>,
+    unit_position: Option<i32>,
+    ratio_scale: Option<bool>,
+}
+
+impl Parameter<'_> {
+    /// A number in any unit at `position`.
+    fn number(position: i32) -> Self {
+        Self {
+            position,
+            unit: None,
+            unit_rule: Some("any"),
+            unit_position: None,
+            ratio_scale: Some(false),
+        }
+    }
+}
+
+/// Inserts the catalog function `name` with `parameters`, whose result has the
+/// kind, unit rule and unit position of `result`.
+fn insert_function(
+    connection: &mut SqliteConnection,
+    name: &str,
+    usage: &str,
+    (kind, unit_rule, unit_position): (&str, Option<&str>, Option<i32>),
+    parameters: &[Parameter<'_>],
+) -> QueryResult<()> {
+    let (namespace, owner) = (Uuid::new_v4(), Uuid::new_v4());
+    insert_into(catalog_functions::table)
+        .values((
+            catalog_functions::id.eq(name),
+            catalog_functions::owner_namespace_id.eq(namespace),
+            catalog_functions::owner_id.eq(owner),
+            catalog_functions::result_kind_id.eq(kind),
+            catalog_functions::result_unit_rule_id.eq(unit_rule),
+            catalog_functions::result_unit_position.eq(unit_position),
+            catalog_functions::use_id.eq(usage),
+            catalog_functions::label.eq(name),
+            catalog_functions::description.eq(name),
+        ))
+        .execute(connection)?;
+    for parameter in parameters {
+        let identifier = Uuid::new_v4();
+        let number = parameter.unit_rule.is_some();
+        let kind = if number { "number" } else { "boolean" };
+        let storage = if number { ValueStorage::Float } else { ValueStorage::Boolean };
+        insert_into(value_declarations::table)
+            .values((
+                value_declarations::owner_namespace_id.eq(namespace),
+                value_declarations::owner_id.eq(owner),
+                value_declarations::namespace_id.eq(namespace),
+                value_declarations::id.eq(identifier),
+                value_declarations::table_name_id.eq(TableKind::CatalogFunctionParameters),
+                value_declarations::value_kind_id.eq(kind),
+                value_declarations::storage_id.eq(storage),
+                value_declarations::minimum_float.eq(number.then_some(f64::NEG_INFINITY)),
+                value_declarations::maximum_float.eq(number.then_some(f64::INFINITY)),
+                value_declarations::unit.eq(parameter.unit),
+            ))
+            .execute(connection)?;
+        insert_into(catalog_function_parameters::table)
+            .values((
+                catalog_function_parameters::owner_namespace_id.eq(namespace),
+                catalog_function_parameters::owner_id.eq(owner),
+                catalog_function_parameters::namespace_id.eq(namespace),
+                catalog_function_parameters::id.eq(identifier),
+                catalog_function_parameters::catalog_function_id.eq(name),
+                catalog_function_parameters::position.eq(parameter.position),
+                catalog_function_parameters::name.eq(format!("parameter {}", parameter.position)),
+                catalog_function_parameters::label.eq("Parameter"),
+                catalog_function_parameters::description.eq("An argument."),
+                catalog_function_parameters::value_kind_id.eq(kind),
+                catalog_function_parameters::unit_text.eq(parameter.unit.unwrap_or_default()),
+                catalog_function_parameters::unit_rule_id.eq(parameter.unit_rule),
+                catalog_function_parameters::unit_position.eq(parameter.unit_position),
+                catalog_function_parameters::ratio_scale.eq(parameter.ratio_scale),
+            ))
+            .execute(connection)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn t614_t615_t616_t639_functions_state_units_for_numbers_alone() {
+    let mut replica = Replica::new();
+    replica
+        .deliver(|connection| {
+            insert_function(
+                connection,
+                "scale",
+                "derived",
+                ("number", Some("parameter"), Some(1)),
+                &[
+                    Parameter { ratio_scale: Some(true), ..Parameter::number(1) },
+                    Parameter { unit: Some("1"), unit_rule: Some("unit"), ..Parameter::number(2) },
+                    Parameter {
+                        unit_rule: Some("parameter"),
+                        unit_position: Some(1),
+                        ..Parameter::number(3)
+                    },
+                    Parameter { unit_rule: None, ratio_scale: None, ..Parameter::number(4) },
+                ],
+            )
+        })
+        .expect("function of numbers and a flag");
+    for (position, change, constraint) in [
+        (4, "unit_rule_id = 'any'", "catalog_function_parameters_unit_rule"),
+        (1, "unit_rule_id = NULL", "catalog_function_parameters_unit_rule"),
+        (1, "unit_rule_id = 'product'", "catalog_function_parameters_unit_rule"),
+        (1, "unit_rule_id = 'unit'", "catalog_function_parameters_unit_rule"),
+        (2, "unit_rule_id = 'any'", "catalog_function_parameters_unit_rule"),
+        (1, "unit_position = 2", "catalog_function_parameters_unit_position"),
+        (3, "unit_position = NULL", "catalog_function_parameters_unit_position"),
+        (3, "unit_position = 3", "catalog_function_parameters_unit_position"),
+        (4, "ratio_scale = FALSE", "catalog_function_parameters_ratio_scale"),
+        (1, "ratio_scale = NULL", "catalog_function_parameters_ratio_scale"),
+    ] {
+        assert_message(
+            replica
+                .deliver(|connection| {
+                    sql_query(format!(
+                        "UPDATE catalog_function_parameters SET {change} WHERE catalog_function_id = 'scale' AND position = {position}"
+                    ))
+                    .execute(connection)
+                })
+                .expect_err(change),
+            constraint,
+        );
+    }
+    for change in [
+        "result_kind_id = 'boolean'",
+        "result_unit_rule_id = NULL, result_unit_position = NULL",
+        "result_unit_rule_id = 'unit', result_unit_position = NULL",
+        "result_unit_rule_id = 'product'",
+        "result_unit_position = NULL",
+    ] {
+        assert_message(
+            replica
+                .deliver(|connection| {
+                    sql_query(format!("UPDATE catalog_functions SET {change} WHERE id = 'scale'"))
+                        .execute(connection)
+                })
+                .expect_err(change),
+            "catalog_functions_result_unit_rule",
+        );
+    }
+    replica
+        .deliver(|connection| {
+            update(catalog_functions::table.find("scale"))
+                .set((
+                    catalog_functions::result_unit_rule_id.eq("product"),
+                    catalog_functions::result_unit_position.eq(None::<i32>),
+                ))
+                .execute(connection)
+        })
+        .expect("result in the product of the units");
+}
+
+#[test]
+fn t324_clients_read_the_function_catalog_and_never_write_it() {
+    let (mut replica, _, _) = lookup_replica();
+    let insert = |connection: &mut SqliteConnection| {
+        insert_function(connection, "added", "constraint", ("boolean", None, None), &[])
+    };
+    assert_message(
+        replica.write(insert).expect_err("function written by a client"),
+        "not authorized",
+    );
+    replica.deliver(insert).expect("function added by a migration");
+    assert_eq!(
+        catalog_functions::table
+            .filter(catalog_functions::id.eq("added"))
+            .count()
+            .get_result::<i64>(replica.connection())
+            .expect("catalog functions"),
+        1
+    );
+}
+
+#[test]
+fn t474_the_replica_agrees_with_the_server_on_units() {
+    let mut replica = Replica::new();
+    for (expression, expected) in [
+        ("ucum_is_strict('mg')", true),
+        ("ucum_is_strict('no-such-unit')", false),
+        ("ucum_is_commensurable('mg', 'kg')", true),
+        ("ucum_is_commensurable('mg', 'mL')", false),
+        ("ucum_is_same_unit('km', '1000.m')", true),
+        ("ucum_is_same_unit('mg', 'g')", false),
+    ] {
+        assert_eq!(
+            diesel::select(diesel::dsl::sql::<diesel::sql_types::Bool>(expression))
+                .get_result::<bool>(replica.connection())
+                .expect(expression),
+            expected,
+            "{expression}"
+        );
+    }
+}
+
+fn set_direction(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    template: Uuid,
+    variable: Uuid,
+    direction: &str,
+) -> QueryResult<usize> {
+    update(procedure_template_variables::table.find((
+        tenant.namespace(),
+        template,
+        tenant.namespace(),
+        variable,
+    )))
+    .set(procedure_template_variables::direction_id.eq(direction))
+    .execute(connection)
+}
+
+fn insert_model(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    name: &str,
+    parent: Option<Uuid>,
+) -> QueryResult<Uuid> {
+    let model = Uuid::new_v4();
+    let organization = tenant.organization();
+    let project = tenant.project();
+    insert_resource(connection, tenant, model)?;
+    insert_into(asset_models::table)
+        .values((
+            asset_models::namespace_id.eq(tenant.namespace()),
+            asset_models::id.eq(model),
+            asset_models::organization_namespace_id.eq(organization.namespace_id),
+            asset_models::organization_id.eq(organization.id),
+            asset_models::project_namespace_id.eq(project.namespace_id),
+            asset_models::project_id.eq(project.id),
+            asset_models::table_name_id.eq(TableKind::AssetModels),
+            asset_models::name.eq(name),
+            asset_models::parent_model_namespace_id.eq(parent.map(|_| tenant.namespace())),
+            asset_models::parent_model_id.eq(parent),
+            asset_models::parent_model_organization_namespace_id
+                .eq(parent.map(|_| organization.namespace_id)),
+            asset_models::parent_model_organization_id.eq(parent.map(|_| organization.id)),
+        ))
+        .execute(connection)?;
+    Ok(model)
+}
+
+/// A variable reading or writing a property through an asset variable, each
+/// with the kind and unit the row copies.
+#[derive(Clone, Copy)]
+struct PropertyVariable<'a> {
+    variable: (Uuid, &'a str, &'a str),
+    asset: (Uuid, &'a str),
+    property: (Uuid, Uuid),
+    writes: bool,
+}
+
+fn insert_property_variable(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    template: Uuid,
+    row: PropertyVariable<'_>,
+) -> QueryResult<usize> {
+    let organization = tenant.organization();
+    insert_into(procedure_template_property_variables::table)
+        .values((
+            procedure_template_property_variables::variable_namespace_id.eq(tenant.namespace()),
+            procedure_template_property_variables::variable_id.eq(row.variable.0),
+            procedure_template_property_variables::resource_namespace_id.eq(tenant.namespace()),
+            procedure_template_property_variables::resource_id.eq(template),
+            procedure_template_property_variables::organization_namespace_id
+                .eq(organization.namespace_id),
+            procedure_template_property_variables::organization_id.eq(organization.id),
+            procedure_template_property_variables::value_kind_id.eq(row.variable.1),
+            procedure_template_property_variables::unit_text.eq(row.variable.2),
+            procedure_template_property_variables::asset_variable_namespace_id
+                .eq(tenant.namespace()),
+            procedure_template_property_variables::asset_variable_id.eq(row.asset.0),
+            procedure_template_property_variables::asset_variable_kind_id.eq(row.asset.1),
+            procedure_template_property_variables::property_model_namespace_id
+                .eq(tenant.namespace()),
+            procedure_template_property_variables::property_model_id.eq(row.property.0),
+            procedure_template_property_variables::property_namespace_id.eq(tenant.namespace()),
+            procedure_template_property_variables::property_id.eq(row.property.1),
+            procedure_template_property_variables::writes.eq(row.writes),
+        ))
+        .execute(connection)
+}
+
+#[test]
+fn t507_t510_t511_property_variables_read_into_locals_and_write_assets() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let insert_number = |connection: &mut SqliteConnection, template, name: &str, direction| {
+        let variable =
+            insert_variable(connection, &tenant, template, name, "number", ValueStorage::Float)?;
+        set_direction(connection, &tenant, template, variable, direction)?;
+        QueryResult::Ok(variable)
+    };
+    let (template, [local, input, output, spare], [sample, typing, typed]) = replica
+        .deliver(|connection| {
+            let template = insert_template(connection, &tenant, "reads properties")?;
+            let numbers = [
+                insert_number(connection, template, "local", "local")?,
+                insert_number(connection, template, "input", "input")?,
+                insert_number(connection, template, "output", "output")?,
+                insert_number(connection, template, "spare", "local")?,
+            ];
+            let descendant = insert_model(connection, &tenant, "descendant", Some(model))?;
+            let sample =
+                insert_asset_variable(connection, &tenant, template, descendant, "sample", false)?;
+            let typing = insert_declaration(
+                connection,
+                &tenant,
+                template,
+                TableKind::ProcedureTemplateVariables,
+                "asset_model",
+                ValueStorage::AssetModel,
+                Some((&tenant, descendant)),
+            )?;
+            insert_variable_row(connection, &tenant, template, typing, "model")?;
+            let typed =
+                insert_asset_variable(connection, &tenant, template, descendant, "typed", false)?;
+            update(value_declarations::table.find((
+                tenant.namespace(),
+                template,
+                tenant.namespace(),
+                typed,
+            )))
+            .set((
+                value_declarations::asset_model_namespace_id.eq(None::<Uuid>),
+                value_declarations::asset_model_id.eq(None::<Uuid>),
+                value_declarations::asset_model_organization_namespace_id.eq(None::<Uuid>),
+                value_declarations::asset_model_organization_id.eq(None::<Uuid>),
+                value_declarations::typing_declaration_namespace_id.eq(tenant.namespace()),
+                value_declarations::typing_declaration_id.eq(typing),
+            ))
+            .execute(connection)?;
+            Ok((template, numbers, [sample, typing, typed]))
+        })
+        .expect("template reading properties");
+    let (of_model, of_assets, descendant) = replica
+        .deliver(|connection| {
+            let descendant = asset_models::table
+                .filter(asset_models::name.eq("descendant"))
+                .select(asset_models::id)
+                .first::<Uuid>(connection)?;
+            let of_model =
+                insert_property(connection, &tenant, model, "number", ValueStorage::Float)?;
+            let of_assets = insert_declaration(
+                connection,
+                &tenant,
+                descendant,
+                TableKind::ModelPropertyDeclarations,
+                "number",
+                ValueStorage::Float,
+                None,
+            )?;
+            insert_into(model_property_declarations::table)
+                .values((
+                    model_property_declarations::namespace_id.eq(tenant.namespace()),
+                    model_property_declarations::id.eq(of_assets),
+                    model_property_declarations::model_namespace_id.eq(tenant.namespace()),
+                    model_property_declarations::model_id.eq(descendant),
+                    model_property_declarations::name.eq("of assets"),
+                    model_property_declarations::applies_to_assets.eq(true),
+                    model_property_declarations::organization_namespace_id
+                        .eq(tenant.organization().namespace_id),
+                    model_property_declarations::organization_id.eq(tenant.organization().id),
+                ))
+                .execute(connection)?;
+            Ok((of_model, of_assets, descendant))
+        })
+        .expect("properties along the model line");
+    let row = PropertyVariable {
+        variable: (local, "number", ""),
+        asset: (sample, "asset"),
+        property: (model, of_model),
+        writes: false,
+    };
+    for (refused, expected) in [
+        (
+            PropertyVariable { asset: (spare, "number"), ..row },
+            "procedure_template_property_variables_asset_variable_kind",
+        ),
+        (
+            PropertyVariable { variable: (input, "number", ""), ..row },
+            "property variable is no local",
+        ),
+        (
+            PropertyVariable { variable: (output, "number", ""), ..row },
+            "property variable is no local",
+        ),
+        (
+            PropertyVariable { variable: (output, "number", ""), writes: true, ..row },
+            "property variable writes a property of the model",
+        ),
+        (
+            PropertyVariable {
+                variable: (output, "number", ""),
+                asset: (typing, "asset_model"),
+                property: (descendant, of_assets),
+                writes: true,
+            },
+            "property variable writes a property of the model",
+        ),
+    ] {
+        assert_message(
+            replica
+                .write(|connection| {
+                    insert_property_variable(connection, &tenant, template, refused)
+                })
+                .expect_err(expected),
+            expected,
+        );
+    }
+    replica
+        .write(|connection| {
+            insert_property_variable(connection, &tenant, template, row)?;
+            insert_property_variable(
+                connection,
+                &tenant,
+                template,
+                PropertyVariable {
+                    variable: (spare, "number", ""),
+                    asset: (typing, "asset_model"),
+                    ..row
+                },
+            )?;
+            insert_property_variable(
+                connection,
+                &tenant,
+                template,
+                PropertyVariable {
+                    variable: (output, "number", ""),
+                    asset: (typed, "asset"),
+                    property: (descendant, of_assets),
+                    writes: true,
+                },
+            )
+        })
+        .expect("two locals reading a property and an output writing one of its assets");
+}
+
+/// Computes `variable` with `function` as the instruction for `instructs`.
+fn insert_derived_variable(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    template: Uuid,
+    variable: Uuid,
+    (function, result_kind): (&str, &str),
+    instructs: Uuid,
+) -> QueryResult<usize> {
+    let organization = tenant.organization();
+    insert_into(procedure_template_derived_variables::table)
+        .values((
+            procedure_template_derived_variables::variable_namespace_id.eq(tenant.namespace()),
+            procedure_template_derived_variables::variable_id.eq(variable),
+            procedure_template_derived_variables::resource_namespace_id.eq(tenant.namespace()),
+            procedure_template_derived_variables::resource_id.eq(template),
+            procedure_template_derived_variables::organization_namespace_id
+                .eq(organization.namespace_id),
+            procedure_template_derived_variables::organization_id.eq(organization.id),
+            procedure_template_derived_variables::catalog_function_id.eq(function),
+            procedure_template_derived_variables::result_kind_id.eq(result_kind),
+            procedure_template_derived_variables::instructs_variable_namespace_id
+                .eq(tenant.namespace()),
+            procedure_template_derived_variables::instructs_variable_id.eq(instructs),
+        ))
+        .execute(connection)
+}
+
+#[test]
+fn t617_an_input_has_one_instruction() {
+    let (mut replica, tenant, _) = lookup_replica();
+    let (template, [first, second, target]) = replica
+        .deliver(|connection| {
+            insert_function(
+                connection,
+                "example_derived",
+                "derived",
+                ("number", Some("any"), None),
+                &[],
+            )?;
+            let template = insert_template(connection, &tenant, "instructed")?;
+            let mut numbers = [Uuid::new_v4(); 3];
+            for (number, (name, direction)) in numbers.iter_mut().zip([
+                ("first", "local"),
+                ("second", "local"),
+                ("target", "input"),
+            ]) {
+                *number = insert_number_variable(
+                    connection, &tenant, template, name, direction, MILLIGRAMS,
+                )?;
+            }
+            Ok((template, numbers))
+        })
+        .expect("template with an instruction");
+    let mut instruct = |variable| {
+        replica.write(|connection| {
+            insert_derived_variable(
+                connection,
+                &tenant,
+                template,
+                variable,
+                ("example_derived", "number"),
+                target,
+            )
+        })
+    };
+    instruct(first).expect("instruction for an input");
+    assert_message(
+        instruct(second).expect_err("second instruction for one input"),
+        "procedure_template_derived_variables_rls.instructs_variable_id",
+    );
+}
+
+/// The template `weigh` with the asset `animal`, the output `weight` and the
+/// local `scratch`, and the template `surgery` requiring runs of it.
+struct Origin {
+    required: Uuid,
+    animal: Uuid,
+    weight: Uuid,
+    scratch: Uuid,
+    requiring: Uuid,
+    patient: Uuid,
+    load: Uuid,
+    corrected: Uuid,
+    last: Uuid,
+    animals: Uuid,
+}
+
+fn insert_origin(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    model: Uuid,
+) -> QueryResult<Origin> {
+    let required = insert_template(connection, tenant, "weigh")?;
+    let requiring = insert_template(connection, tenant, "surgery")?;
+    let mut number = |template, name, direction| {
+        insert_number_variable(connection, tenant, template, name, direction, MILLIGRAMS)
+    };
+    let weight = number(required, "weight", "output")?;
+    let scratch = number(required, "scratch", "local")?;
+    let load = number(requiring, "load", "input")?;
+    let corrected = number(requiring, "corrected", "local")?;
+    let last = number(requiring, "last", "output")?;
+    let mut asset = |template, name, collection| {
+        insert_asset_variable(connection, tenant, template, model, name, collection)
+    };
+    Ok(Origin {
+        required,
+        animal: asset(required, "animal", false)?,
+        weight,
+        scratch,
+        requiring,
+        patient: asset(requiring, "patient", false)?,
+        load,
+        corrected,
+        last,
+        animals: asset(requiring, "animals", true)?,
+    })
+}
+
+/// A requirement of `template` on the origin of an input, whose kind the row
+/// copies.
+#[derive(Clone, Copy)]
+struct Requirement<'a> {
+    template: Uuid,
+    input: (Uuid, &'a str),
+    owner: &'a Tenant,
+    required: (Uuid, Uuid),
+    presence: &'a str,
+    through_sources: bool,
+    maximum_age: Option<i32>,
+    hidden: Option<Uuid>,
+}
+
+fn insert_requirement(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    row: Requirement<'_>,
+) -> QueryResult<Uuid> {
+    let requirement = Uuid::new_v4();
+    let organization = tenant.organization();
+    insert_into(procedure_template_origin_requirements::table)
+        .values((
+            procedure_template_origin_requirements::namespace_id.eq(tenant.namespace()),
+            procedure_template_origin_requirements::id.eq(requirement),
+            procedure_template_origin_requirements::organization_namespace_id
+                .eq(organization.namespace_id),
+            procedure_template_origin_requirements::organization_id.eq(organization.id),
+            procedure_template_origin_requirements::procedure_template_namespace_id
+                .eq(tenant.namespace()),
+            procedure_template_origin_requirements::procedure_template_id.eq(row.template),
+            procedure_template_origin_requirements::input_variable_namespace_id
+                .eq(tenant.namespace()),
+            procedure_template_origin_requirements::input_variable_id.eq(row.input.0),
+            procedure_template_origin_requirements::input_value_kind_id.eq(row.input.1),
+            procedure_template_origin_requirements::required_template_namespace_id
+                .eq(row.owner.namespace()),
+            procedure_template_origin_requirements::required_template_id.eq(row.required.0),
+            procedure_template_origin_requirements::required_template_organization_namespace_id
+                .eq(row.owner.organization().namespace_id),
+            procedure_template_origin_requirements::required_template_organization_id
+                .eq(row.owner.organization().id),
+            procedure_template_origin_requirements::required_variable_namespace_id
+                .eq(row.owner.namespace()),
+            procedure_template_origin_requirements::required_variable_id.eq(row.required.1),
+            procedure_template_origin_requirements::presence_id.eq(row.presence),
+            procedure_template_origin_requirements::through_sources.eq(row.through_sources),
+            procedure_template_origin_requirements::maximum_age.eq(row.maximum_age),
+            procedure_template_origin_requirements::range_enforcement_id.eq("strict"),
+            procedure_template_origin_requirements::hidden_variable_namespace_id
+                .eq(row.hidden.map(|_| row.owner.namespace())),
+            procedure_template_origin_requirements::hidden_variable_id.eq(row.hidden),
+        ))
+        .execute(connection)?;
+    Ok(requirement)
+}
+
+/// The requirement of `origin` that its load is a weight of a `weigh` run.
+fn weight_requirement<'a>(tenant: &'a Tenant, origin: &Origin) -> Requirement<'a> {
+    Requirement {
+        template: origin.requiring,
+        input: (origin.load, "number"),
+        owner: tenant,
+        required: (origin.required, origin.weight),
+        presence: "required",
+        through_sources: false,
+        maximum_age: None,
+        hidden: None,
+    }
+}
+
+#[test]
+fn t336_to_t343_t496_t498_origin_requirements_fit_the_variables_they_name() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let origin =
+        replica.deliver(|connection| insert_origin(connection, &tenant, model)).expect("templates");
+    let weight = weight_requirement(&tenant, &origin);
+    let animal = Requirement {
+        input: (origin.patient, "asset"),
+        required: (origin.required, origin.animal),
+        ..weight
+    };
+    for (refused, expected) in [
+        (
+            Requirement { input: (origin.corrected, "number"), ..weight },
+            "origin requirement names a variable that is no input",
+        ),
+        (
+            Requirement { input: (origin.last, "number"), ..weight },
+            "origin requirement names a variable that is no input",
+        ),
+        (
+            Requirement { required: (origin.required, origin.animal), ..weight },
+            "origin requirement kinds differ",
+        ),
+        (
+            Requirement { required: (origin.required, origin.scratch), ..weight },
+            "origin requirement on a value names a variable that is no output",
+        ),
+        (
+            Requirement { required: (origin.required, origin.weight), ..animal },
+            "origin requirement on an asset names a variable that is no asset",
+        ),
+        (
+            Requirement { required: (origin.requiring, origin.last), ..weight },
+            "origin requirement names a variable of its own template",
+        ),
+        (Requirement { presence: "forbidden", ..weight }, "origin_requirements_asset_only"),
+        (Requirement { through_sources: true, ..weight }, "origin_requirements_asset_only"),
+        (Requirement { maximum_age: Some(0), ..weight }, "origin_requirements_maximum_age"),
+        (Requirement { maximum_age: Some(-1), ..weight }, "origin_requirements_maximum_age"),
+        (
+            Requirement { presence: "forbidden", maximum_age: Some(60), ..animal },
+            "origin_requirements_maximum_age",
+        ),
+        (
+            Requirement {
+                presence: "hidden",
+                maximum_age: Some(60),
+                hidden: Some(origin.animal),
+                ..animal
+            },
+            "origin_requirements_maximum_age",
+        ),
+        (
+            Requirement { hidden: Some(origin.animal), ..animal },
+            "origin_requirements_hidden_variable",
+        ),
+        (
+            Requirement { presence: "forbidden", hidden: Some(origin.animal), ..animal },
+            "origin_requirements_hidden_variable",
+        ),
+        (Requirement { presence: "hidden", ..animal }, "origin_requirements_hidden_variable"),
+        (
+            Requirement { input: (origin.animals, "asset_collection"), ..animal },
+            "origin_requirements_no_collection",
+        ),
+    ] {
+        assert_message(
+            replica
+                .write(|connection| insert_requirement(connection, &tenant, refused))
+                .expect_err(expected),
+            expected,
+        );
+    }
+    replica
+        .write(|connection| {
+            insert_requirement(
+                connection,
+                &tenant,
+                Requirement { maximum_age: Some(60), ..weight },
+            )?;
+            insert_requirement(
+                connection,
+                &tenant,
+                Requirement { presence: "forbidden", through_sources: true, ..animal },
+            )?;
+            insert_requirement(
+                connection,
+                &tenant,
+                Requirement { presence: "hidden", hidden: Some(origin.weight), ..animal },
+            )
+        })
+        .expect("a required value, a forbidden and a hidden history");
+}
+
+#[test]
+fn t375_t480_authors_require_templates_they_read() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (origin, other, other_weight, stranger, unread, unread_weight) = replica
+        .deliver(|connection| {
+            let origin = insert_origin(connection, &tenant, model)?;
+            let other = insert_template(connection, &tenant, "weigh again")?;
+            let other_weight =
+                insert_number_variable(connection, &tenant, other, "weight", "output", MILLIGRAMS)?;
+            let stranger = Tenant::insert(connection);
+            let unread = insert_template(connection, &stranger, "unread")?;
+            let unread_weight = insert_number_variable(
+                connection, &stranger, unread, "weight", "output", MILLIGRAMS,
+            )?;
+            Ok((origin, other, other_weight, stranger, unread, unread_weight))
+        })
+        .expect("producers of a weight");
+    let weight = weight_requirement(&tenant, &origin);
+    replica
+        .write(|connection| {
+            insert_requirement(connection, &tenant, weight)?;
+            insert_requirement(
+                connection,
+                &tenant,
+                Requirement { required: (other, other_weight), ..weight },
+            )
+        })
+        .expect("two producers of one input");
+    assert_message(
+        replica
+            .write(|connection| {
+                insert_requirement(
+                    connection,
+                    &tenant,
+                    Requirement { owner: &stranger, required: (unread, unread_weight), ..weight },
+                )
+            })
+            .expect_err("unreadable template"),
+        "new row violates row-level security policy",
+    );
+}
+
+fn insert_condition(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    origin: &Origin,
+    requirement: Uuid,
+    function: &str,
+) -> QueryResult<Uuid> {
+    let condition = Uuid::new_v4();
+    let organization = tenant.organization();
+    insert_into(procedure_template_origin_conditions::table)
+        .values((
+            procedure_template_origin_conditions::namespace_id.eq(tenant.namespace()),
+            procedure_template_origin_conditions::id.eq(condition),
+            procedure_template_origin_conditions::organization_namespace_id
+                .eq(organization.namespace_id),
+            procedure_template_origin_conditions::organization_id.eq(organization.id),
+            procedure_template_origin_conditions::requirement_namespace_id.eq(tenant.namespace()),
+            procedure_template_origin_conditions::requirement_id.eq(requirement),
+            procedure_template_origin_conditions::procedure_template_namespace_id
+                .eq(tenant.namespace()),
+            procedure_template_origin_conditions::procedure_template_id.eq(origin.requiring),
+            procedure_template_origin_conditions::required_template_namespace_id
+                .eq(tenant.namespace()),
+            procedure_template_origin_conditions::required_template_id.eq(origin.required),
+            procedure_template_origin_conditions::required_template_organization_namespace_id
+                .eq(organization.namespace_id),
+            procedure_template_origin_conditions::required_template_organization_id
+                .eq(organization.id),
+            procedure_template_origin_conditions::catalog_function_id.eq(function),
+        ))
+        .execute(connection)?;
+    Ok(condition)
+}
+
+/// Adds to `condition` the argument at `position` naming one of the two
+/// variables.
+fn insert_condition_argument(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    origin: &Origin,
+    condition: Uuid,
+    position: i32,
+    (of_origin, of_requiring): (Option<Uuid>, Option<Uuid>),
+) -> QueryResult<usize> {
+    let organization = tenant.organization();
+    insert_into(procedure_template_origin_condition_arguments::table)
+        .values((
+            procedure_template_origin_condition_arguments::namespace_id.eq(tenant.namespace()),
+            procedure_template_origin_condition_arguments::id.eq(Uuid::new_v4()),
+            procedure_template_origin_condition_arguments::condition_namespace_id
+                .eq(tenant.namespace()),
+            procedure_template_origin_condition_arguments::condition_id.eq(condition),
+            procedure_template_origin_condition_arguments::position.eq(position),
+            procedure_template_origin_condition_arguments::organization_namespace_id
+                .eq(organization.namespace_id),
+            procedure_template_origin_condition_arguments::organization_id.eq(organization.id),
+            procedure_template_origin_condition_arguments::procedure_template_namespace_id
+                .eq(tenant.namespace()),
+            procedure_template_origin_condition_arguments::procedure_template_id
+                .eq(origin.requiring),
+            procedure_template_origin_condition_arguments::required_template_namespace_id
+                .eq(tenant.namespace()),
+            procedure_template_origin_condition_arguments::required_template_id.eq(origin.required),
+            procedure_template_origin_condition_arguments::required_template_organization_namespace_id.eq(organization.namespace_id),
+            procedure_template_origin_condition_arguments::required_template_organization_id.eq(organization.id),
+            procedure_template_origin_condition_arguments::origin_variable_namespace_id
+                .eq(of_origin.map(|_| tenant.namespace())),
+            procedure_template_origin_condition_arguments::origin_variable_id.eq(of_origin),
+            procedure_template_origin_condition_arguments::requiring_variable_namespace_id
+                .eq(of_requiring.map(|_| tenant.namespace())),
+            procedure_template_origin_condition_arguments::requiring_variable_id.eq(of_requiring),
+            procedure_template_origin_condition_arguments::fixed.eq(false),
+        ))
+        .execute(connection)
+}
+
+#[test]
+fn t344_t346_t347_t348_origin_conditions_compare_the_two_runs() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (origin, foreign, requirement) = replica
+        .deliver(|connection| {
+            insert_function(
+                connection,
+                "at_least",
+                "constraint",
+                ("boolean", None, None),
+                &[Parameter::number(1), Parameter::number(2)],
+            )?;
+            insert_function(
+                connection,
+                "example_derived",
+                "derived",
+                ("number", Some("any"), None),
+                &[],
+            )?;
+            let origin = insert_origin(connection, &tenant, model)?;
+            let other = insert_template(connection, &tenant, "other")?;
+            let foreign =
+                insert_number_variable(connection, &tenant, other, "mass", "output", MILLIGRAMS)?;
+            let requirement =
+                insert_requirement(connection, &tenant, weight_requirement(&tenant, &origin))?;
+            Ok((origin, foreign, requirement))
+        })
+        .expect("requirement on a weight");
+    assert_message(
+        replica
+            .write(|connection| {
+                insert_condition(connection, &tenant, &origin, requirement, "example_derived")
+            })
+            .expect_err("derived function as a condition"),
+        "function has incompatible result or use",
+    );
+    let condition = replica
+        .write(|connection| insert_condition(connection, &tenant, &origin, requirement, "at_least"))
+        .expect("condition");
+    for (position, sources, expected) in [
+        (1, (Some(foreign), None), "new row violates row-level security policy"),
+        (
+            2,
+            (None, Some(origin.weight)),
+            "origin condition argument is outside the requiring template",
+        ),
+        (1, (Some(origin.animal), None), "function argument is incompatible"),
+        (2, (None, Some(origin.patient)), "function argument is incompatible"),
+        (3, (Some(origin.weight), None), "function argument is incompatible"),
+    ] {
+        assert_message(
+            replica
+                .write(|connection| {
+                    insert_condition_argument(
+                        connection, &tenant, &origin, condition, position, sources,
+                    )
+                })
+                .expect_err(expected),
+            expected,
+        );
+    }
+    replica
+        .write(|connection| {
+            insert_condition_argument(
+                connection,
+                &tenant,
+                &origin,
+                condition,
+                1,
+                (Some(origin.weight), None),
+            )?;
+            insert_condition_argument(
+                connection,
+                &tenant,
+                &origin,
+                condition,
+                2,
+                (None, Some(origin.load)),
+            )
+        })
+        .expect("the origin weight compared with the load");
+}
+
+#[test]
+fn t349_fixed_origin_arguments_are_finite() {
+    let (mut replica, tenant, _) = lookup_replica();
+    assert_message(
+        replica
+            .deliver(|connection| {
+                let template = insert_template(connection, &tenant, "fixed argument")?;
+                let (owner_namespace, owner, namespace, parameter) = insert_parameter(connection)?;
+                let organization = tenant.organization();
+                insert_into(values::table)
+                    .values((
+                        values::namespace_id.eq(tenant.namespace()),
+                        values::id.eq(Uuid::new_v4()),
+                        values::organization_namespace_id.eq(organization.namespace_id),
+                        values::organization_id.eq(organization.id),
+                        values::resource_namespace_id.eq(tenant.namespace()),
+                        values::resource_id.eq(template),
+                        values::table_name_id.eq(TableKind::ProcedureTemplateOriginConditionValues),
+                        values::declaration_namespace_id.eq(namespace),
+                        values::declaration_id.eq(parameter),
+                        values::declaration_owner_namespace_id.eq(owner_namespace),
+                        values::declaration_owner_id.eq(owner),
+                        values::value_kind_id.eq("number"),
+                        values::storage_id.eq(ValueStorage::Float),
+                        values::float_value.eq(f64::INFINITY),
+                    ))
+                    .execute(connection)
+            })
+            .expect_err("infinite argument"),
+        "values_float_finite",
+    );
+}
+
+#[test]
+fn t350_versions_keep_the_first_version_of_their_chain() {
+    let (mut replica, tenant, _) = lookup_replica();
+    let (first, unrelated) = replica
+        .deliver(|connection| {
+            let first = insert_template(connection, &tenant, "protocol")?;
+            insert_variable(connection, &tenant, first, "label", "text", ValueStorage::Text)?;
+            publish_template(connection, &tenant, first)?;
+            Ok((first, insert_template(connection, &tenant, "unrelated")?))
+        })
+        .expect("first versions");
+    let insert_version =
+        |connection: &mut SqliteConnection, previous: Option<Uuid>, first_version| {
+            let version = Uuid::new_v4();
+            let organization = tenant.organization();
+            let project = tenant.project();
+            insert_resource(connection, &tenant, version)?;
+            insert_into(procedure_templates::table)
+                .values((
+                    procedure_templates::namespace_id.eq(tenant.namespace()),
+                    procedure_templates::id.eq(version),
+                    procedure_templates::organization_namespace_id.eq(organization.namespace_id),
+                    procedure_templates::organization_id.eq(organization.id),
+                    procedure_templates::project_namespace_id.eq(project.namespace_id),
+                    procedure_templates::project_id.eq(project.id),
+                    procedure_templates::table_name_id.eq(TableKind::ProcedureTemplates),
+                    procedure_templates::name.eq(if previous.is_some() {
+                        "protocol"
+                    } else {
+                        "other protocol"
+                    }),
+                    procedure_templates::version.eq(if previous.is_some() { 2 } else { 1 }),
+                    procedure_templates::previous_version_namespace_id
+                        .eq(previous.map(|_| tenant.namespace())),
+                    procedure_templates::previous_version_id.eq(previous),
+                    procedure_templates::previous_version.eq(previous.map(|_| 1)),
+                    procedure_templates::first_version_namespace_id.eq(tenant.namespace()),
+                    procedure_templates::first_version_id.eq(first_version),
+                    procedure_templates::live_namespace_id.eq(tenant.namespace()),
+                    procedure_templates::live_id.eq(version),
+                ))
+                .execute(connection)
+        };
+    assert_message(
+        replica
+            .deliver(|connection| insert_version(connection, Some(first), unrelated))
+            .expect_err("version of another chain"),
+        "does not keep the first version of the version it follows",
+    );
+    assert_message(
+        replica
+            .deliver(|connection| insert_version(connection, None, unrelated))
+            .expect_err("first version naming another template"),
+        "procedure_templates_first_version_itself",
+    );
+    replica
+        .deliver(|connection| insert_version(connection, Some(first), first))
+        .expect("second version");
+}
+
+#[test]
+fn t372_rules_do_not_read_the_origin_run() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let body = replica
+        .deliver(|connection| {
+            let body = insert_body(connection, &tenant, model)?;
+            let load = insert_number_variable(
+                connection,
+                &tenant,
+                body.parent,
+                "load",
+                "input",
+                MILLIGRAMS,
+            )?;
+            let origin = insert_template(connection, &tenant, "origin")?;
+            let weight = insert_number_variable(
+                connection, &tenant, origin, "weight", "output", MILLIGRAMS,
+            )?;
+            insert_requirement(
+                connection,
+                &tenant,
+                Requirement {
+                    template: body.parent,
+                    input: (load, "number"),
+                    owner: &tenant,
+                    required: (origin, weight),
+                    presence: "required",
+                    through_sources: false,
+                    maximum_age: None,
+                    hidden: None,
+                },
+            )?;
+            let rule = insert_rule(connection, &tenant, body.parent, &["weight"])?;
+            set_failure_rule(connection, &tenant, body.parent, body.steps[1], Some(rule))?;
+            Ok(body)
+        })
+        .expect("rule reading the origin weight");
+    assert_message(
+        replica
+            .write(|connection| publish_template(connection, &tenant, body.parent))
+            .expect_err("weight of the origin run"),
+        "Failure rule of step step 1 of procedure template protocol reads weight, which the template does not declare",
     );
 }
