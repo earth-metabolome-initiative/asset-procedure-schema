@@ -3,19 +3,24 @@
 use std::collections::BTreeMap;
 
 use aps_app_installations::{
-    ProcedureTemplateParameterKey, ProcedureTemplateSlotBinding, ProcedureTemplateStep,
-    ProcedureTemplateStepAlternative, ProcedureTemplateStepEdge, ProcedureTemplateStepKey,
+    ProcedureTemplateParameterKey, ProcedureTemplateSlotBinding, ProcedureTemplateStepAlternative,
     ProcedureTemplateStepParameter, procedure_template_slot_bindings,
-    procedure_template_step_alternatives, procedure_template_step_edges,
-    procedure_template_step_parameters, procedure_template_steps,
+    procedure_template_step_alternatives, procedure_template_step_parameters,
 };
-use aps_physical_asset_models::ProcedureTemplateSlotKey;
-use aps_value_declarations::ProcedureTemplateKey;
+use aps_procedure_templates::{
+    ProcedureTemplateKey, ProcedureTemplateSlotKey, ProcedureTemplateStep,
+    ProcedureTemplateStepEdge, ProcedureTemplateStepKey, procedure_template_step_edges,
+    procedure_template_steps,
+};
 use diesel_builders::GetColumnExt;
 
 /// The slot of the template a step runs that `binding` fills.
 pub(crate) fn child_slot(binding: &ProcedureTemplateSlotBinding) -> ProcedureTemplateSlotKey {
     ProcedureTemplateSlotKey {
+        procedure_template_namespace_id:
+            binding.get_column::<procedure_template_slot_bindings::child_template_namespace_id>(),
+        procedure_template_id: binding
+            .get_column::<procedure_template_slot_bindings::child_template_id>(),
         namespace_id: binding
             .get_column::<procedure_template_slot_bindings::child_slot_namespace_id>(),
         id: binding.get_column::<procedure_template_slot_bindings::child_slot_id>(),
@@ -36,6 +41,10 @@ pub(crate) fn alternative_child_template(
 /// The slot of the step's parent template whose assets `binding` hands down.
 pub(crate) fn parent_slot(binding: &ProcedureTemplateSlotBinding) -> ProcedureTemplateSlotKey {
     ProcedureTemplateSlotKey {
+        procedure_template_namespace_id:
+            binding.get_column::<procedure_template_slot_bindings::parent_template_namespace_id>(),
+        procedure_template_id: binding
+            .get_column::<procedure_template_slot_bindings::parent_template_id>(),
         namespace_id: binding
             .get_column::<procedure_template_slot_bindings::parent_slot_namespace_id>(),
         id: binding.get_column::<procedure_template_slot_bindings::parent_slot_id>(),
@@ -106,7 +115,17 @@ impl StepNode {
         ) else {
             return None;
         };
-        Some(ProcedureTemplateSlotKey { namespace_id, id })
+        Some(ProcedureTemplateSlotKey {
+            procedure_template_namespace_id: self
+                .step
+                .get_column::<procedure_template_steps::parent_template_namespace_id>(
+            ),
+            procedure_template_id: self
+                .step
+                .get_column::<procedure_template_steps::parent_template_id>(),
+            namespace_id,
+            id,
+        })
     }
 
     /// The binding filling `slot`, a slot of the template the step runs, if
@@ -176,6 +195,10 @@ impl TaskGraph {
             .collect();
         for alternative in alternatives {
             let step = index[&ProcedureTemplateStepKey {
+                parent_template_namespace_id: alternative
+                    .get_column::<procedure_template_step_alternatives::parent_template_namespace_id>(),
+                parent_template_id: alternative
+                    .get_column::<procedure_template_step_alternatives::parent_template_id>(),
                 namespace_id: alternative
                     .get_column::<procedure_template_step_alternatives::step_namespace_id>(),
                 id: alternative.get_column::<procedure_template_step_alternatives::step_id>(),
@@ -184,11 +207,19 @@ impl TaskGraph {
         }
         for edge in edges {
             let predecessor = index[&ProcedureTemplateStepKey {
+                parent_template_namespace_id:
+                    edge.get_column::<procedure_template_step_edges::parent_template_namespace_id>(),
+                parent_template_id: edge
+                    .get_column::<procedure_template_step_edges::parent_template_id>(),
                 namespace_id: edge
                     .get_column::<procedure_template_step_edges::predecessor_step_namespace_id>(),
                 id: edge.get_column::<procedure_template_step_edges::predecessor_step_id>(),
             }];
             let successor = index[&ProcedureTemplateStepKey {
+                parent_template_namespace_id:
+                    edge.get_column::<procedure_template_step_edges::parent_template_namespace_id>(),
+                parent_template_id: edge
+                    .get_column::<procedure_template_step_edges::parent_template_id>(),
                 namespace_id: edge
                     .get_column::<procedure_template_step_edges::successor_step_namespace_id>(),
                 id: edge.get_column::<procedure_template_step_edges::successor_step_id>(),
@@ -198,6 +229,10 @@ impl TaskGraph {
         }
         for binding in bindings {
             let step = index[&ProcedureTemplateStepKey {
+                parent_template_namespace_id: binding
+                    .get_column::<procedure_template_slot_bindings::parent_template_namespace_id>(),
+                parent_template_id: binding
+                    .get_column::<procedure_template_slot_bindings::parent_template_id>(),
                 namespace_id: binding
                     .get_column::<procedure_template_slot_bindings::step_namespace_id>(),
                 id: binding.get_column::<procedure_template_slot_bindings::step_id>(),
@@ -206,6 +241,10 @@ impl TaskGraph {
         }
         for parameter in parameters {
             let step = index[&ProcedureTemplateStepKey {
+                parent_template_namespace_id: parameter
+                    .get_column::<procedure_template_step_parameters::parent_template_namespace_id>(),
+                parent_template_id: parameter
+                    .get_column::<procedure_template_step_parameters::parent_template_id>(),
                 namespace_id: parameter
                     .get_column::<procedure_template_step_parameters::step_namespace_id>(),
                 id: parameter.get_column::<procedure_template_step_parameters::step_id>(),
@@ -224,6 +263,10 @@ impl TaskGraph {
             step.bindings.sort_unstable_by_key(child_slot);
             step.parameters.sort_unstable_by_key(|parameter| {
                 ProcedureTemplateParameterKey {
+                    procedure_template_namespace_id: parameter
+                        .get_column::<procedure_template_step_parameters::child_template_namespace_id>(),
+                    procedure_template_id: parameter
+                        .get_column::<procedure_template_step_parameters::child_template_id>(),
                     namespace_id: parameter
                         .get_column::<procedure_template_step_parameters::parameter_namespace_id>(
                     ),

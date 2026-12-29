@@ -125,15 +125,17 @@ pub use aps_commercial_products;
 #[doc(no_inline)]
 pub use aps_commercial_products::FreezeDryingProcedure;
 #[doc(no_inline)]
-pub use aps_commercial_products::FreezingProcedure;
-#[doc(no_inline)]
 pub use aps_commercial_products::GeopositioningProcedure;
 #[doc(no_inline)]
 pub use aps_commercial_products::freeze_drying_procedures;
 #[doc(no_inline)]
-pub use aps_commercial_products::freezing_procedures;
-#[doc(no_inline)]
 pub use aps_commercial_products::geopositioning_procedures;
+#[doc(no_inline)]
+pub use aps_freezer_models;
+#[doc(no_inline)]
+pub use aps_freezer_models::FreezingProcedure;
+#[doc(no_inline)]
+pub use aps_freezer_models::freezing_procedures;
 #[doc(no_inline)]
 pub use aps_model_property_declarations;
 #[doc(no_inline)]
@@ -189,6 +191,10 @@ pub use aps_users::Membership;
 #[doc(no_inline)]
 pub use aps_users::PlatformOperator;
 #[doc(no_inline)]
+pub use aps_users::ProcedureOriginDeviation;
+#[doc(no_inline)]
+pub use aps_users::ProcedureOriginFlag;
+#[doc(no_inline)]
 pub use aps_users::TeamMember;
 #[doc(no_inline)]
 pub use aps_users::User;
@@ -209,18 +215,12 @@ pub use aps_users::memberships;
 #[doc(no_inline)]
 pub use aps_users::platform_operators;
 #[doc(no_inline)]
+pub use aps_users::procedure_origin_deviations;
+#[doc(no_inline)]
+pub use aps_users::procedure_origin_flags;
+#[doc(no_inline)]
 pub use aps_users::team_members;
 #[doc(no_inline)]
 pub use aps_users::user_grants;
 #[doc(no_inline)]
 pub use aps_users::users;
-#[doc(no_inline)]
-pub use aps_value_declarations;
-#[doc(no_inline)]
-pub use aps_value_declarations::ProcedureOriginDeviation;
-#[doc(no_inline)]
-pub use aps_value_declarations::ProcedureOriginFlag;
-#[doc(no_inline)]
-pub use aps_value_declarations::procedure_origin_deviations;
-#[doc(no_inline)]
-pub use aps_value_declarations::procedure_origin_flags;

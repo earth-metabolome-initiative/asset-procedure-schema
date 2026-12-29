@@ -2,7 +2,7 @@
 SET search_path = public, postgis, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(23);
+SELECT plan(27);
 RESET ROLE;
 -- The SQLSTATE a statement fails with, or `accepted`.
 CREATE FUNCTION pg_temp.refusal(statement TEXT) RETURNS TEXT LANGUAGE plpgsql AS $$
@@ -16,7 +16,7 @@ $$;
 GRANT EXECUTE ON FUNCTION pg_temp.refusal(TEXT) TO authenticated, bot_installation, delegated;
 -- A text variable of `template`, keyed in the caller's namespace and owned by the template's organization.
 CREATE FUNCTION pg_temp.text_variable(variable UUID, template UUID) RETURNS VOID LANGUAGE sql AS $$
-  INSERT INTO public.value_declarations (namespace_id, id, organization_namespace_id, organization_id, resource_namespace_id, resource_id,
+  INSERT INTO public.value_declarations (namespace_id, id, organization_namespace_id, organization_id, owner_namespace_id, owner_id,
       table_name_id, value_kind_id, storage_id, maximum_length)
     VALUES ((SELECT authz.caller_namespace()), variable, pg_temp.organization_ns(template), pg_temp.organization(template), pg_temp.ns(template),
       template, 'procedure_template_variables', 'text', 'text', 64);
@@ -43,8 +43,8 @@ SELECT '30000000-0000-7000-8000-000000000002', identifier, '30000000-0000-7000-8
 INSERT INTO asset_models (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name)
 VALUES ('30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', '50000000-0000-7000-8000-000000000002', 'physical_asset_models', 'hidden model');
 INSERT INTO physical_asset_models (namespace_id, id, organization_namespace_id, organization_id) VALUES ('30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002');
-INSERT INTO procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name, first_version_namespace_id, first_version_id)
-VALUES ('30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', '50000000-0000-7000-8000-000000000002', 'procedure_templates', 'hidden template', '30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000002');
+INSERT INTO procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name, first_version_namespace_id, first_version_id, live_namespace_id, live_id)
+VALUES ('30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', '50000000-0000-7000-8000-000000000002', 'procedure_templates', 'hidden template', '30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000002');
 INSERT INTO procedure_template_slots (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id, name, asset_model_namespace_id, asset_model_id, asset_model_organization_namespace_id, asset_model_organization_id, role_id, minimum_count, maximum_count)
 VALUES ('30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000006', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000002', 'input', '30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', 'input', 0, 1);
 INSERT INTO procedure_template_parameters (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id, name, value_kind_id)
@@ -52,8 +52,8 @@ VALUES ('30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-0000000
 SELECT pg_temp.text_variable('0e000000-0000-7000-8000-000000000009', '0e000000-0000-7000-8000-000000000002');
 UPDATE procedure_templates SET state_id = 'published' WHERE namespace_id = '30000000-0000-7000-8000-000000000002' AND id = '0e000000-0000-7000-8000-000000000002';
 -- A hidden parent template whose only step runs the hidden template.
-INSERT INTO procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name, first_version_namespace_id, first_version_id)
-VALUES ('30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', '50000000-0000-7000-8000-000000000002', 'procedure_templates', 'hidden parent template', '30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000003');
+INSERT INTO procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name, first_version_namespace_id, first_version_id, live_namespace_id, live_id)
+VALUES ('30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', '50000000-0000-7000-8000-000000000002', 'procedure_templates', 'hidden parent template', '30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000003');
 INSERT INTO procedure_template_steps (namespace_id, id, organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id, name, position)
 VALUES ('30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000004', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000003', 'hidden step', 0);
 INSERT INTO procedure_template_step_alternatives (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, child_template_organization_namespace_id, child_template_organization_id, organization_namespace_id, organization_id, position)
@@ -62,8 +62,8 @@ VALUES ('30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-0000000
 -- A published template of the second organization with a variable, which the founder of the first reads and calls.
 INSERT INTO resources (namespace_id, id, organization_namespace_id, organization_id, parent_namespace_id, parent_id, created_by_id, kind, parent_kind)
 VALUES ('30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000007', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', '50000000-0000-7000-8000-000000000002', authz.caller_id(), 'ownable', 'project');
-INSERT INTO procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name, first_version_namespace_id, first_version_id)
-VALUES ('30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000007', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', '50000000-0000-7000-8000-000000000002', 'procedure_templates', 'shared callee', '30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000007');
+INSERT INTO procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name, first_version_namespace_id, first_version_id, live_namespace_id, live_id)
+VALUES ('30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000007', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', '50000000-0000-7000-8000-000000000002', 'procedure_templates', 'shared callee', '30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000007', '30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000007');
 SELECT pg_temp.text_variable('0e000000-0000-7000-8000-000000000008', '0e000000-0000-7000-8000-000000000007');
 UPDATE procedure_templates SET state_id = 'published' WHERE namespace_id = '30000000-0000-7000-8000-000000000002' AND id = '0e000000-0000-7000-8000-000000000007';
 RESET ROLE;
@@ -130,6 +130,11 @@ SELECT is(pg_temp.refusal($$INSERT INTO procedure_template_steps (namespace_id, 
 SELECT is(pg_temp.refusal($$INSERT INTO procedure_template_steps (namespace_id, id, organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id, name, position)
   VALUES ('30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000099', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000003', 'probe step', 1)$$),
   '42501', 'G15 a step cannot name a parent template its writer cannot read, where no step holds its key');
+SELECT is(pg_temp.refusal($$INSERT INTO procedure_template_derived_variables (variable_namespace_id, variable_id, resource_namespace_id, resource_id,
+      organization_namespace_id, organization_id, catalog_function_id)
+  VALUES ('30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000009', '30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000002',
+    '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', 'sample_minimum')$$),
+  '42501', 'a derived variable cannot be keyed under a template its writer cannot read, before its key meets a hidden row');
 SELECT is(pg_temp.refusal($$INSERT INTO procedure_template_step_alternatives (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, child_template_organization_namespace_id, child_template_organization_id, organization_namespace_id, organization_id, position)
   VALUES ('30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000004', '30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', 1)$$),
   '42501', 'G15 an alternative cannot name a parent template its writer cannot read, where a hidden alternative holds its key');
@@ -188,10 +193,11 @@ $$;
 GRANT EXECUTE ON FUNCTION pg_temp.require_origin(UUID) TO authenticated;
 CREATE FUNCTION pg_temp.value_of(declaration UUID) RETURNS TEXT LANGUAGE sql AS $$
   SELECT pg_temp.refusal(format($statement$INSERT INTO public.values (namespace_id, id, organization_namespace_id, organization_id, resource_namespace_id, resource_id,
-      table_name_id, declaration_namespace_id, declaration_id, value_kind_id, storage_id, text_value)
+      table_name_id, declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id, value_kind_id, storage_id, text_value)
     VALUES ('30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000076', '30000000-0000-7000-8000-000000000001',
       '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000070',
-      'procedure_template_argument_values', '30000000-0000-7000-8000-000000000002', %L, 'text', 'text', 'probe'); SET CONSTRAINTS ALL IMMEDIATE$statement$, declaration))
+      'procedure_template_argument_values', '30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000002',
+      '30000000-0000-7000-8000-000000000002', %L, 'text', 'text', 'probe'); SET CONSTRAINTS ALL IMMEDIATE$statement$, declaration))
 $$;
 GRANT EXECUTE ON FUNCTION pg_temp.value_of(UUID) TO authenticated;
 SELECT is(pg_temp.require_origin('0e000000-0000-7000-8000-000000000009'), '42501',
@@ -204,12 +210,47 @@ SELECT is(pg_temp.value_of('0e000000-0000-7000-8000-000000000099'), '42501',
   'T664 a value naming a declaration no row holds fails as one naming a hidden declaration');
 SELECT pg_temp.create_ownable('0e000000-0000-7000-8000-000000000074');
 SELECT is(pg_temp.refusal($$INSERT INTO procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id,
-      table_name_id, name, version, previous_version_namespace_id, previous_version_id, previous_version, first_version_namespace_id, first_version_id)
+      table_name_id, name, version, previous_version_namespace_id, previous_version_id, previous_version, first_version_namespace_id, first_version_id, live_namespace_id, live_id)
     VALUES ('30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000074', '30000000-0000-7000-8000-000000000001',
       '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'procedure_templates',
       'hidden template', 2, '30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000002', 1, '30000000-0000-7000-8000-000000000002',
-      '0e000000-0000-7000-8000-000000000002'); SET CONSTRAINTS ALL IMMEDIATE$$),
+      '0e000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000074'); SET CONSTRAINTS ALL IMMEDIATE$$),
   '23503', 'a new version cannot follow a version of another organization, which its key to the previous version refuses');
 SET CONSTRAINTS ALL DEFERRED;
+RESET ROLE;
+-- A fork of the founder's child template, whose template row each probe below writes.
+INSERT INTO resources (namespace_id, id, organization_namespace_id, organization_id, parent_namespace_id, parent_id, created_by_id, kind, parent_kind)
+  VALUES ('30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000077', '30000000-0000-7000-8000-000000000001',
+    '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000030',
+    '10000000-0000-7000-8000-000000000001', 'fork', 'ownable');
+-- A fork of the same template the second user made, which the founder holds no grant on.
+INSERT INTO resources (namespace_id, id, organization_namespace_id, organization_id, parent_namespace_id, parent_id, created_by_id, kind, parent_kind)
+  VALUES ('30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000078', '30000000-0000-7000-8000-000000000001',
+    '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000030',
+    '10000000-0000-7000-8000-000000000002', 'fork', 'ownable');
+-- The SQLSTATE a fork naming `live` in project `project` fails with before its deferred keys run, or `accepted`, undoing the fork either way.
+CREATE FUNCTION pg_temp.fork_of(live_namespace UUID, live UUID, project_namespace UUID, project UUID) RETURNS TEXT LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO public.procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id,
+      table_name_id, name, first_version_namespace_id, first_version_id, live_namespace_id, live_id, kind)
+    VALUES ('30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000077', '30000000-0000-7000-8000-000000000001',
+      '20000000-0000-7000-8000-000000000001', project_namespace, project, 'procedure_templates', 'fork probe',
+      '30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000077', live_namespace, live, 'fork');
+  RAISE EXCEPTION USING ERRCODE = 'P0001';
+EXCEPTION WHEN OTHERS THEN
+  RETURN CASE SQLSTATE WHEN 'P0001' THEN 'accepted' ELSE SQLSTATE END;
+END
+$$;
+GRANT EXECUTE ON FUNCTION pg_temp.fork_of(UUID, UUID, UUID, UUID) TO authenticated;
+SET ROLE authenticated;
+SELECT is(pg_temp.fork_of('30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002',
+  '50000000-0000-7000-8000-000000000002'), '42501',
+  'a fork cannot name a live template of another organization in that template''s project, before its deferred key to the live template runs');
+SELECT is(pg_temp.fork_of('30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000099', '30000000-0000-7000-8000-000000000002',
+  '50000000-0000-7000-8000-000000000002'), '42501',
+  'a fork naming a live template no row holds fails as one naming a hidden live template');
+SELECT is(pg_temp.fork_of('30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000078', '30000000-0000-7000-8000-000000000001',
+  '0e000000-0000-7000-8000-000000000030'), '42501',
+  'a fork cannot name, as its live template, a hidden fork of its own organization with that fork''s template as project');
 SELECT * FROM finish();
 ROLLBACK;

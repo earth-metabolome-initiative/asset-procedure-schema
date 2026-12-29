@@ -1179,6 +1179,55 @@ pub mod memberships_model {
     ::diesel::allow_tables_to_appear_in_same_query!(memberships, ::aps_users::users);
 }
 pub use memberships_model::*;
+pub mod origin_presences_model {
+    #[derive(
+        Clone,
+        Default,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+        ::diesel::Queryable,
+        ::diesel::Selectable,
+        ::diesel::Identifiable,
+        ::diesel_builders::prelude::TableModel,
+    )]
+    /// Presence an origin requirement states for the origin of an asset.
+    #[table_model(error = ::validation_errors::ValidationError)]
+    #[diesel(table_name = origin_presences)]
+    pub struct OriginPresence {
+        /// Presence name.
+        id: String,
+    }
+    impl ::diesel_builders::ValidateColumn<origin_presences::id>
+        for <origin_presences::table as ::diesel_builders::TableExt>::NewValues
+    {
+        type Error = ::validation_errors::ValidationError;
+        #[inline]
+        fn validate_column(id: &String) -> Result<(), Self::Error> {
+            use diesel::Column;
+            if id.is_empty() {
+                return Err(::validation_errors::ValidationError::empty(
+                    <crate::origin_presences::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::origin_presences::id::NAME,
+                ));
+            }
+            if id.chars().count() > 63usize {
+                return Err(::validation_errors::ValidationError::exceeds_max_length(
+                    <crate::origin_presences::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::origin_presences::id::NAME,
+                    63usize,
+                ));
+            }
+            Ok(())
+        }
+    }
+}
+pub use origin_presences_model::*;
 pub mod platform_operators_model {
     #[derive(
         Copy,
@@ -1219,6 +1268,1444 @@ pub mod platform_operators_model {
     ::diesel::allow_tables_to_appear_in_same_query!(platform_operators, ::aps_users::users);
 }
 pub use platform_operators_model::*;
+pub mod procedure_origin_deviations_model {
+    #[derive(
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+        ::diesel::Queryable,
+        ::diesel::Selectable,
+        ::diesel::Identifiable,
+        ::diesel::Associations,
+        ::diesel_builders::prelude::TableModel,
+    )]
+    /// Why a run goes without an origin its template requires, for every
+    /// recorder or, under `hidden`, for one person.
+    #[table_model(error = ::validation_errors::ValidationError)]
+    #[diesel(belongs_to(aps_users::User, foreign_key = person_id))]
+    #[diesel(primary_key(namespace_id, id))]
+    #[table_model(
+        foreign_key(
+            (
+                organization_namespace_id,
+                organization_id,
+                procedure_namespace_id,
+                procedure_id
+            ),
+            (
+                ::aps_resources::resources::organization_namespace_id,
+                ::aps_resources::resources::organization_id,
+                ::aps_resources::resources::namespace_id,
+                ::aps_resources::resources::id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                requirement_template_namespace_id,
+                requirement_template_id,
+                requirement_namespace_id,
+                requirement_id
+            ),
+            (
+                ::aps_users::procedure_template_origin_requirements::procedure_template_namespace_id,
+                ::aps_users::procedure_template_origin_requirements::procedure_template_id,
+                ::aps_users::procedure_template_origin_requirements::namespace_id,
+                ::aps_users::procedure_template_origin_requirements::id
+            )
+        )
+    )]
+    #[table_model(foreign_key((person_id), (::aps_users::users::id)))]
+    #[diesel(table_name = procedure_origin_deviations)]
+    pub struct ProcedureOriginDeviation {
+        /// Namespace this row's identifier lives in.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        namespace_id: ::rosetta_uuid::Uuid,
+        /// Identifier of the deviation.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        id: ::rosetta_uuid::Uuid,
+        /// Namespace of `organization_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// connetto organization owning the run.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `procedure_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        procedure_namespace_id: ::rosetta_uuid::Uuid,
+        /// Run deviating.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        procedure_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `requirement_template_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        requirement_template_namespace_id: ::rosetta_uuid::Uuid,
+        /// Template owning `requirement_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        requirement_template_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `requirement_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        requirement_namespace_id: ::rosetta_uuid::Uuid,
+        /// Origin requirement the run deviates from.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        requirement_id: ::rosetta_uuid::Uuid,
+        /// connetto user the deviation is for under `hidden`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        person_id: Option<::rosetta_uuid::Uuid>,
+        /// Why the run deviates, absent for a guideline blinding.
+        reason: Option<String>,
+    }
+    ::diesel_builders::prelude::unique_index!(
+        procedure_origin_deviations::procedure_namespace_id,
+        procedure_origin_deviations::procedure_id,
+        procedure_origin_deviations::requirement_template_namespace_id,
+        procedure_origin_deviations::requirement_template_id,
+        procedure_origin_deviations::requirement_namespace_id,
+        procedure_origin_deviations::requirement_id,
+        procedure_origin_deviations::person_id
+    );
+    impl ::diesel_builders::ValidateColumn<procedure_origin_deviations::reason>
+        for <procedure_origin_deviations::table as ::diesel_builders::TableExt>::NewValues
+    {
+        type Error = ::validation_errors::ValidationError;
+        #[inline]
+        fn validate_column(reason: &String) -> Result<(), Self::Error> {
+            use diesel::Column;
+            if reason.is_empty() {
+                return Err(
+                    ::validation_errors::ValidationError::empty(
+                        <crate::procedure_origin_deviations::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        crate::procedure_origin_deviations::reason::NAME,
+                    ),
+                );
+            }
+            if reason.chars().count() > 8192usize {
+                return Err(
+                    ::validation_errors::ValidationError::exceeds_max_length(
+                        <crate::procedure_origin_deviations::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        crate::procedure_origin_deviations::reason::NAME,
+                        8192usize,
+                    ),
+                );
+            }
+            Ok(())
+        }
+    }
+    impl ProcedureOriginDeviation {
+        /// Returns the primary key of this row.
+        #[inline]
+        #[must_use]
+        pub fn key(&self) -> ProcedureOriginDeviationKey {
+            ProcedureOriginDeviationKey { namespace_id: self.namespace_id, id: self.id }
+        }
+        /// Returns the key of the `procedure_template_origin_requirements` row
+        /// that foreign key `procedure_origin_deviations
+        /// (requirement_template_namespace_id, requirement_template_id,
+        /// requirement_namespace_id, requirement_id) REFERENCES
+        /// procedure_template_origin_requirements
+        /// (procedure_template_namespace_id, procedure_template_id,
+        /// namespace_id, id)` references.
+        #[inline]
+        #[must_use]
+        pub fn requirement_key(&self) -> ::aps_users::ProcedureTemplateOriginRequirementKey {
+            ::aps_users::ProcedureTemplateOriginRequirementKey {
+                procedure_template_namespace_id: self.requirement_template_namespace_id,
+                procedure_template_id: self.requirement_template_id,
+                namespace_id: self.requirement_namespace_id,
+                id: self.requirement_id,
+            }
+        }
+    }
+    /// The primary key of a row of `procedure_origin_deviations`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
+    pub struct ProcedureOriginDeviationKey {
+        /// The `namespace_id` column of the key.
+        pub namespace_id: ::rosetta_uuid::Uuid,
+        /// The `id` column of the key.
+        pub id: ::rosetta_uuid::Uuid,
+    }
+    /// Sets the primary key of a `procedure_origin_deviations` row from one key
+    /// on its builder.
+    pub trait SetProcedureOriginDeviationKey: Sized {
+        /// Sets every column of the primary key from `key`.
+        fn key_ref(&mut self, key: ProcedureOriginDeviationKey) -> &mut Self;
+        /// Sets every column of the primary key from `key`.
+        #[inline]
+        #[must_use]
+        fn key(mut self, key: ProcedureOriginDeviationKey) -> Self {
+            self.key_ref(key);
+            self
+        }
+    }
+    impl<T> SetProcedureOriginDeviationKey for T
+    where
+        T: ::diesel::associations::HasTable<Table = procedure_origin_deviations::table>
+            + ::diesel_builders::SetColumn<procedure_origin_deviations::namespace_id>
+            + ::diesel_builders::SetColumn<procedure_origin_deviations::id>,
+    {
+        #[inline]
+        fn key_ref(&mut self, key: ProcedureOriginDeviationKey) -> &mut Self {
+            ::diesel_builders::SetColumn::<procedure_origin_deviations::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<procedure_origin_deviations::id>::set_column(
+                self, key.id,
+            );
+            self
+        }
+    }
+    /// Checks and sets the primary key of a `procedure_origin_deviations` row
+    /// from one key on its builder.
+    pub trait TrySetProcedureOriginDeviationKey: Sized {
+        /// Checks and sets every column of the primary key from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        fn try_key_ref(
+            &mut self,
+            key: ProcedureOriginDeviationKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
+        /// Checks and sets every column of the primary key from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        #[inline]
+        fn try_key(
+            mut self,
+            key: ProcedureOriginDeviationKey,
+        ) -> Result<Self, ::validation_errors::ValidationError> {
+            self.try_key_ref(key)?;
+            Ok(self)
+        }
+    }
+    impl<T> TrySetProcedureOriginDeviationKey for T
+    where
+        T: ::diesel::associations::HasTable<Table = procedure_origin_deviations::table>
+            + ::diesel_builders::TrySetColumn<procedure_origin_deviations::namespace_id>
+            + ::diesel_builders::TrySetColumn<procedure_origin_deviations::id>,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    procedure_origin_deviations::namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<procedure_origin_deviations::id>>::Error>,
+    {
+        #[inline]
+        fn try_key_ref(
+            &mut self,
+            key: ProcedureOriginDeviationKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
+            ::diesel_builders::TrySetColumn::<
+                procedure_origin_deviations::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<procedure_origin_deviations::id>::try_set_column(
+                self, key.id,
+            )?;
+            Ok(self)
+        }
+    }
+    impl ::diesel::expression_methods::EqAll<ProcedureOriginDeviationKey>
+        for (procedure_origin_deviations::namespace_id, procedure_origin_deviations::id)
+    {
+        type Output = <(
+            procedure_origin_deviations::namespace_id,
+            procedure_origin_deviations::id,
+        ) as ::diesel::expression_methods::EqAll<
+            (::rosetta_uuid::Uuid, ::rosetta_uuid::Uuid),
+        >>::Output;
+        #[inline]
+        fn eq_all(self, key: ProcedureOriginDeviationKey) -> Self::Output {
+            ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
+        }
+    }
+    /// Sets the `requirement_template_namespace_id, requirement_template_id,
+    /// requirement_namespace_id, requirement_id` columns of a
+    /// `procedure_origin_deviations` row from one key on its builder.
+    pub trait SetProcedureOriginDeviationRequirementKey: Sized {
+        /// Sets `requirement_template_namespace_id`, `requirement_template_id`,
+        /// `requirement_namespace_id`, `requirement_id` from `key`.
+        fn requirement_key_ref(
+            &mut self,
+            key: ::aps_users::ProcedureTemplateOriginRequirementKey,
+        ) -> &mut Self;
+        /// Sets `requirement_template_namespace_id`, `requirement_template_id`,
+        /// `requirement_namespace_id`, `requirement_id` from `key`.
+        #[inline]
+        #[must_use]
+        fn requirement_key(
+            mut self,
+            key: ::aps_users::ProcedureTemplateOriginRequirementKey,
+        ) -> Self {
+            self.requirement_key_ref(key);
+            self
+        }
+    }
+    impl<T> SetProcedureOriginDeviationRequirementKey for T
+    where
+        T: ::diesel_builders::SetColumn<
+                procedure_origin_deviations::requirement_template_namespace_id,
+            > + ::diesel_builders::SetColumn<procedure_origin_deviations::requirement_template_id>
+            + ::diesel_builders::SetColumn<procedure_origin_deviations::requirement_namespace_id>
+            + ::diesel_builders::SetColumn<procedure_origin_deviations::requirement_id>,
+    {
+        #[inline]
+        fn requirement_key_ref(
+            &mut self,
+            key: ::aps_users::ProcedureTemplateOriginRequirementKey,
+        ) -> &mut Self {
+            ::diesel_builders::SetColumn::<
+                procedure_origin_deviations::requirement_template_namespace_id,
+            >::set_column(self, key.procedure_template_namespace_id);
+            ::diesel_builders::SetColumn::<
+                procedure_origin_deviations::requirement_template_id,
+            >::set_column(self, key.procedure_template_id);
+            ::diesel_builders::SetColumn::<
+                procedure_origin_deviations::requirement_namespace_id,
+            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<procedure_origin_deviations::requirement_id>::set_column(
+                self, key.id,
+            );
+            self
+        }
+    }
+    /// Checks and sets the `requirement_template_namespace_id,
+    /// requirement_template_id, requirement_namespace_id, requirement_id`
+    /// columns of a `procedure_origin_deviations` row from one key on its
+    /// builder.
+    pub trait TrySetProcedureOriginDeviationRequirementKey: Sized {
+        /// Checks and sets `requirement_template_namespace_id`,
+        /// `requirement_template_id`, `requirement_namespace_id`,
+        /// `requirement_id` from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        fn try_requirement_key_ref(
+            &mut self,
+            key: ::aps_users::ProcedureTemplateOriginRequirementKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
+        /// Checks and sets `requirement_template_namespace_id`,
+        /// `requirement_template_id`, `requirement_namespace_id`,
+        /// `requirement_id` from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        #[inline]
+        fn try_requirement_key(
+            mut self,
+            key: ::aps_users::ProcedureTemplateOriginRequirementKey,
+        ) -> Result<Self, ::validation_errors::ValidationError> {
+            self.try_requirement_key_ref(key)?;
+            Ok(self)
+        }
+    }
+    impl<T> TrySetProcedureOriginDeviationRequirementKey for T
+    where
+        T: ::diesel_builders::TrySetColumn<
+                procedure_origin_deviations::requirement_template_namespace_id,
+            > + ::diesel_builders::TrySetColumn<procedure_origin_deviations::requirement_template_id>
+            + ::diesel_builders::TrySetColumn<procedure_origin_deviations::requirement_namespace_id>
+            + ::diesel_builders::TrySetColumn<procedure_origin_deviations::requirement_id>,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_origin_deviations::requirement_template_namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_origin_deviations::requirement_template_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_origin_deviations::requirement_namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    procedure_origin_deviations::requirement_id,
+                >>::Error,
+            >,
+    {
+        #[inline]
+        fn try_requirement_key_ref(
+            &mut self,
+            key: ::aps_users::ProcedureTemplateOriginRequirementKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
+            ::diesel_builders::TrySetColumn::<
+                procedure_origin_deviations::requirement_template_namespace_id,
+            >::try_set_column(self, key.procedure_template_namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                procedure_origin_deviations::requirement_template_id,
+            >::try_set_column(self, key.procedure_template_id)?;
+            ::diesel_builders::TrySetColumn::<
+                procedure_origin_deviations::requirement_namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                procedure_origin_deviations::requirement_id,
+            >::try_set_column(self, key.id)?;
+            Ok(self)
+        }
+    }
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        procedure_origin_deviations,
+        ::aps_users::procedure_template_origin_requirements
+    );
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        procedure_origin_deviations,
+        ::aps_resources::resources
+    );
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        procedure_origin_deviations,
+        ::aps_users::users
+    );
+}
+pub use procedure_origin_deviations_model::*;
+pub mod procedure_origin_flags_model {
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+        ::diesel::Queryable,
+        ::diesel::Selectable,
+        ::diesel::Identifiable,
+        ::diesel::Associations,
+        ::diesel_builders::prelude::TableModel,
+    )]
+    /// A run flagged by the server for an origin requirement it misses, for
+    /// every recorder or, under `hidden`, for one person.
+    #[diesel(belongs_to(aps_users::User, foreign_key = person_id))]
+    #[diesel(primary_key(namespace_id, id))]
+    #[table_model(
+        foreign_key(
+            (
+                organization_namespace_id,
+                organization_id,
+                procedure_namespace_id,
+                procedure_id
+            ),
+            (
+                ::aps_resources::resources::organization_namespace_id,
+                ::aps_resources::resources::organization_id,
+                ::aps_resources::resources::namespace_id,
+                ::aps_resources::resources::id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                requirement_template_namespace_id,
+                requirement_template_id,
+                requirement_namespace_id,
+                requirement_id
+            ),
+            (
+                ::aps_users::procedure_template_origin_requirements::procedure_template_namespace_id,
+                ::aps_users::procedure_template_origin_requirements::procedure_template_id,
+                ::aps_users::procedure_template_origin_requirements::namespace_id,
+                ::aps_users::procedure_template_origin_requirements::id
+            )
+        )
+    )]
+    #[table_model(foreign_key((person_id), (::aps_users::users::id)))]
+    #[diesel(table_name = procedure_origin_flags)]
+    pub struct ProcedureOriginFlag {
+        /// Namespace this row's identifier lives in.
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        namespace_id: ::rosetta_uuid::Uuid,
+        /// Identifier of the flag.
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        id: ::rosetta_uuid::Uuid,
+        /// Namespace of `organization_id`.
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// connetto organization owning the run.
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `procedure_id`.
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        procedure_namespace_id: ::rosetta_uuid::Uuid,
+        /// Run flagged.
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        procedure_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `requirement_template_id`.
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        requirement_template_namespace_id: ::rosetta_uuid::Uuid,
+        /// Template owning `requirement_id`.
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        requirement_template_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `requirement_id`.
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        requirement_namespace_id: ::rosetta_uuid::Uuid,
+        /// Origin requirement the run misses.
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        requirement_id: ::rosetta_uuid::Uuid,
+        /// connetto user the flag is for under `hidden`.
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        person_id: Option<::rosetta_uuid::Uuid>,
+        /// When the server flagged the run.
+        #[table_model(generated)]
+        #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
+        flagged_at: ::rosetta_utc::TimestampUTC,
+    }
+    ::diesel_builders::prelude::unique_index!(
+        procedure_origin_flags::procedure_namespace_id,
+        procedure_origin_flags::procedure_id,
+        procedure_origin_flags::requirement_template_namespace_id,
+        procedure_origin_flags::requirement_template_id,
+        procedure_origin_flags::requirement_namespace_id,
+        procedure_origin_flags::requirement_id,
+        procedure_origin_flags::person_id
+    );
+    impl ProcedureOriginFlag {
+        /// Returns the primary key of this row.
+        #[inline]
+        #[must_use]
+        pub fn key(&self) -> ProcedureOriginFlagKey {
+            ProcedureOriginFlagKey { namespace_id: self.namespace_id, id: self.id }
+        }
+        /// Returns the key of the `procedure_template_origin_requirements` row
+        /// that foreign key `procedure_origin_flags
+        /// (requirement_template_namespace_id, requirement_template_id,
+        /// requirement_namespace_id, requirement_id) REFERENCES
+        /// procedure_template_origin_requirements
+        /// (procedure_template_namespace_id, procedure_template_id,
+        /// namespace_id, id)` references.
+        #[inline]
+        #[must_use]
+        pub fn requirement_key(&self) -> ::aps_users::ProcedureTemplateOriginRequirementKey {
+            ::aps_users::ProcedureTemplateOriginRequirementKey {
+                procedure_template_namespace_id: self.requirement_template_namespace_id,
+                procedure_template_id: self.requirement_template_id,
+                namespace_id: self.requirement_namespace_id,
+                id: self.requirement_id,
+            }
+        }
+    }
+    /// The primary key of a row of `procedure_origin_flags`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
+    pub struct ProcedureOriginFlagKey {
+        /// The `namespace_id` column of the key.
+        pub namespace_id: ::rosetta_uuid::Uuid,
+        /// The `id` column of the key.
+        pub id: ::rosetta_uuid::Uuid,
+    }
+    /// Sets the primary key of a `procedure_origin_flags` row from one key on
+    /// its builder.
+    pub trait SetProcedureOriginFlagKey: Sized {
+        /// Sets every column of the primary key from `key`.
+        fn key_ref(&mut self, key: ProcedureOriginFlagKey) -> &mut Self;
+        /// Sets every column of the primary key from `key`.
+        #[inline]
+        #[must_use]
+        fn key(mut self, key: ProcedureOriginFlagKey) -> Self {
+            self.key_ref(key);
+            self
+        }
+    }
+    impl<T> SetProcedureOriginFlagKey for T
+    where
+        T: ::diesel::associations::HasTable<Table = procedure_origin_flags::table>
+            + ::diesel_builders::SetColumn<procedure_origin_flags::namespace_id>
+            + ::diesel_builders::SetColumn<procedure_origin_flags::id>,
+    {
+        #[inline]
+        fn key_ref(&mut self, key: ProcedureOriginFlagKey) -> &mut Self {
+            ::diesel_builders::SetColumn::<procedure_origin_flags::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<procedure_origin_flags::id>::set_column(self, key.id);
+            self
+        }
+    }
+    impl ::diesel::expression_methods::EqAll<ProcedureOriginFlagKey>
+        for (procedure_origin_flags::namespace_id, procedure_origin_flags::id)
+    {
+        type Output = <(
+            procedure_origin_flags::namespace_id,
+            procedure_origin_flags::id,
+        ) as ::diesel::expression_methods::EqAll<
+            (::rosetta_uuid::Uuid, ::rosetta_uuid::Uuid),
+        >>::Output;
+        #[inline]
+        fn eq_all(self, key: ProcedureOriginFlagKey) -> Self::Output {
+            ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
+        }
+    }
+    /// Sets the `requirement_template_namespace_id, requirement_template_id,
+    /// requirement_namespace_id, requirement_id` columns of a
+    /// `procedure_origin_flags` row from one key on its builder.
+    pub trait SetProcedureOriginFlagRequirementKey: Sized {
+        /// Sets `requirement_template_namespace_id`, `requirement_template_id`,
+        /// `requirement_namespace_id`, `requirement_id` from `key`.
+        fn requirement_key_ref(
+            &mut self,
+            key: ::aps_users::ProcedureTemplateOriginRequirementKey,
+        ) -> &mut Self;
+        /// Sets `requirement_template_namespace_id`, `requirement_template_id`,
+        /// `requirement_namespace_id`, `requirement_id` from `key`.
+        #[inline]
+        #[must_use]
+        fn requirement_key(
+            mut self,
+            key: ::aps_users::ProcedureTemplateOriginRequirementKey,
+        ) -> Self {
+            self.requirement_key_ref(key);
+            self
+        }
+    }
+    impl<T> SetProcedureOriginFlagRequirementKey for T
+    where
+        T: ::diesel_builders::SetColumn<procedure_origin_flags::requirement_template_namespace_id>
+            + ::diesel_builders::SetColumn<procedure_origin_flags::requirement_template_id>
+            + ::diesel_builders::SetColumn<procedure_origin_flags::requirement_namespace_id>
+            + ::diesel_builders::SetColumn<procedure_origin_flags::requirement_id>,
+    {
+        #[inline]
+        fn requirement_key_ref(
+            &mut self,
+            key: ::aps_users::ProcedureTemplateOriginRequirementKey,
+        ) -> &mut Self {
+            ::diesel_builders::SetColumn::<
+                procedure_origin_flags::requirement_template_namespace_id,
+            >::set_column(self, key.procedure_template_namespace_id);
+            ::diesel_builders::SetColumn::<
+                procedure_origin_flags::requirement_template_id,
+            >::set_column(self, key.procedure_template_id);
+            ::diesel_builders::SetColumn::<
+                procedure_origin_flags::requirement_namespace_id,
+            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<procedure_origin_flags::requirement_id>::set_column(
+                self, key.id,
+            );
+            self
+        }
+    }
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        procedure_origin_flags,
+        ::aps_users::procedure_template_origin_requirements
+    );
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        procedure_origin_flags,
+        ::aps_resources::resources
+    );
+    ::diesel::allow_tables_to_appear_in_same_query!(procedure_origin_flags, ::aps_users::users);
+}
+pub use procedure_origin_flags_model::*;
+pub mod procedure_template_origin_requirements_model {
+    #[derive(
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+        ::diesel::Queryable,
+        ::diesel::Selectable,
+        ::diesel::Identifiable,
+        ::diesel::Associations,
+        ::diesel_builders::prelude::TableModel,
+    )]
+    /// Where an input of a template must or must not come from, a variable of
+    /// another template, or for `hidden` the run whose value its recorders must
+    /// not read.
+    #[table_model(error = ::validation_errors::ValidationError)]
+    #[table_model(record_error = ::validation_errors::ValidationError)]
+    #[diesel(belongs_to(aps_users::OriginPresence, foreign_key = presence_id))]
+    #[diesel(
+        belongs_to(
+            aps_procedure_templates::RangeEnforcement,
+            foreign_key = range_enforcement_id
+        )
+    )]
+    #[diesel(primary_key(
+        procedure_template_namespace_id,
+        procedure_template_id,
+        namespace_id,
+        id
+    ))]
+    #[table_model(
+        foreign_key(
+            (
+                procedure_template_namespace_id,
+                procedure_template_id,
+                root_kind,
+                organization_namespace_id,
+                organization_id
+            ),
+            (
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::kind,
+                ::aps_procedure_templates::procedure_templates::organization_namespace_id,
+                ::aps_procedure_templates::procedure_templates::organization_id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                procedure_template_namespace_id,
+                procedure_template_id,
+                input_variable_namespace_id,
+                input_variable_id,
+                organization_namespace_id,
+                organization_id
+            ),
+            (
+                ::aps_procedure_templates::value_declarations::owner_namespace_id,
+                ::aps_procedure_templates::value_declarations::owner_id,
+                ::aps_procedure_templates::value_declarations::namespace_id,
+                ::aps_procedure_templates::value_declarations::id,
+                ::aps_procedure_templates::value_declarations::organization_namespace_id,
+                ::aps_procedure_templates::value_declarations::organization_id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                required_template_namespace_id,
+                required_template_id,
+                required_variable_namespace_id,
+                required_variable_id
+            ),
+            (
+                ::aps_procedure_templates::value_declarations::owner_namespace_id,
+                ::aps_procedure_templates::value_declarations::owner_id,
+                ::aps_procedure_templates::value_declarations::namespace_id,
+                ::aps_procedure_templates::value_declarations::id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                required_template_namespace_id,
+                required_template_id,
+                hidden_variable_namespace_id,
+                hidden_variable_id
+            ),
+            (
+                ::aps_procedure_templates::value_declarations::owner_namespace_id,
+                ::aps_procedure_templates::value_declarations::owner_id,
+                ::aps_procedure_templates::value_declarations::namespace_id,
+                ::aps_procedure_templates::value_declarations::id
+            )
+        )
+    )]
+    #[table_model(foreign_key((presence_id), (::aps_users::origin_presences::id)))]
+    #[table_model(
+        foreign_key(
+            (range_enforcement_id),
+            (::aps_procedure_templates::range_enforcements::id)
+        )
+    )]
+    #[diesel(table_name = procedure_template_origin_requirements)]
+    pub struct ProcedureTemplateOriginRequirement {
+        /// Namespace this row's identifier lives in.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        namespace_id: ::rosetta_uuid::Uuid,
+        /// Identifier of the requirement.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        id: ::rosetta_uuid::Uuid,
+        /// Namespace of `organization_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// connetto organization owning the requiring template.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `procedure_template_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        procedure_template_namespace_id: ::rosetta_uuid::Uuid,
+        /// Template whose input the requirement constrains.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        procedure_template_id: ::rosetta_uuid::Uuid,
+        /// Resource kind of the template copy holding this row, `ownable` for a
+        /// live template.
+        #[table_model(database_default)]
+        #[infallible]
+        #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
+        root_kind: ::aps_authz_resource_kind::ResourceKind,
+        /// Namespace of `input_variable_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        input_variable_namespace_id: ::rosetta_uuid::Uuid,
+        /// Input the requirement constrains.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        input_variable_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `required_template_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        required_template_namespace_id: ::rosetta_uuid::Uuid,
+        /// Template of the required variable, standing for every version
+        /// sharing its first version.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        required_template_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `required_variable_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        required_variable_namespace_id: ::rosetta_uuid::Uuid,
+        /// Variable of the origin run.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        required_variable_id: ::rosetta_uuid::Uuid,
+        /// Whether the origin is required, forbidden or hidden.
+        #[infallible]
+        presence_id: String,
+        /// Whether the history reaches the assets the asset was made from.
+        #[table_model(database_default)]
+        #[infallible]
+        through_sources: bool,
+        /// Longest time in seconds from the end of the origin run to the start
+        /// of the requiring run.
+        #[infallible]
+        maximum_age: Option<i32>,
+        /// Whether a run not meeting the requirement needs a reason or is a
+        /// deviation.
+        #[infallible]
+        range_enforcement_id: String,
+        /// Namespace of `hidden_variable_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        hidden_variable_namespace_id: Option<::rosetta_uuid::Uuid>,
+        /// Variable of the origin run its recorders must not read, under
+        /// `hidden`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        hidden_variable_id: Option<::rosetta_uuid::Uuid>,
+    }
+    ::diesel_builders::prelude::unique_index!(
+        procedure_template_origin_requirements::namespace_id,
+        procedure_template_origin_requirements::id,
+        procedure_template_origin_requirements::procedure_template_namespace_id,
+        procedure_template_origin_requirements::procedure_template_id,
+        procedure_template_origin_requirements::required_template_namespace_id,
+        procedure_template_origin_requirements::required_template_id,
+        procedure_template_origin_requirements::organization_namespace_id,
+        procedure_template_origin_requirements::organization_id
+    );
+    impl ::diesel_builders::ValidateRecord<procedure_template_origin_requirements::table>
+    for <procedure_template_origin_requirements::table as ::diesel_builders::TableExt>::NewValues {
+        #[inline]
+        fn validate_record(&self) -> Result<(), ::validation_errors::ValidationError> {
+            use diesel::Column;
+            if let (Some(hidden_variable_namespace_id), Some(hidden_variable_id)) = (
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_template_origin_requirements::hidden_variable_namespace_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_template_origin_requirements::hidden_variable_id,
+                >>::may_get_column_ref(self),
+            )
+                && (*hidden_variable_namespace_id).is_none()
+                    != (*hidden_variable_id).is_none()
+            {
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::procedure_template_origin_requirements::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[
+                            crate::procedure_template_origin_requirements::hidden_variable_namespace_id::NAME,
+                            crate::procedure_template_origin_requirements::hidden_variable_id::NAME,
+                        ],
+                        "(hidden_variable_namespace_id IS NULL) = (hidden_variable_id IS NULL)",
+                    ),
+                );
+            }
+            Ok(())
+        }
+    }
+    impl ProcedureTemplateOriginRequirement {
+        /// Returns the primary key of this row.
+        #[inline]
+        #[must_use]
+        pub fn key(&self) -> ProcedureTemplateOriginRequirementKey {
+            ProcedureTemplateOriginRequirementKey {
+                procedure_template_namespace_id: self.procedure_template_namespace_id,
+                procedure_template_id: self.procedure_template_id,
+                namespace_id: self.namespace_id,
+                id: self.id,
+            }
+        }
+        /// Returns the key of the `value_declarations` row that foreign key
+        /// `procedure_template_origin_requirements
+        /// (required_template_namespace_id, required_template_id,
+        /// required_variable_namespace_id, required_variable_id) REFERENCES
+        /// value_declarations (owner_namespace_id, owner_id, namespace_id, id)`
+        /// references.
+        #[inline]
+        #[must_use]
+        pub fn required_variable_key(&self) -> ::aps_procedure_templates::ValueDeclarationKey {
+            ::aps_procedure_templates::ValueDeclarationKey {
+                owner_namespace_id: self.required_template_namespace_id,
+                owner_id: self.required_template_id,
+                namespace_id: self.required_variable_namespace_id,
+                id: self.required_variable_id,
+            }
+        }
+        /// Returns the key of the `value_declarations` row that foreign key
+        /// `procedure_template_origin_requirements
+        /// (required_template_namespace_id, required_template_id,
+        /// hidden_variable_namespace_id, hidden_variable_id) REFERENCES
+        /// value_declarations (owner_namespace_id, owner_id, namespace_id, id)`
+        /// references, or `None` while one of its columns is null.
+        #[inline]
+        #[must_use]
+        pub fn hidden_variable_key(
+            &self,
+        ) -> Option<::aps_procedure_templates::ValueDeclarationKey> {
+            Some(::aps_procedure_templates::ValueDeclarationKey {
+                owner_namespace_id: self.required_template_namespace_id,
+                owner_id: self.required_template_id,
+                namespace_id: self.hidden_variable_namespace_id?,
+                id: self.hidden_variable_id?,
+            })
+        }
+    }
+    /// The primary key of a row of `procedure_template_origin_requirements`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
+    pub struct ProcedureTemplateOriginRequirementKey {
+        /// The `procedure_template_namespace_id` column of the key.
+        pub procedure_template_namespace_id: ::rosetta_uuid::Uuid,
+        /// The `procedure_template_id` column of the key.
+        pub procedure_template_id: ::rosetta_uuid::Uuid,
+        /// The `namespace_id` column of the key.
+        pub namespace_id: ::rosetta_uuid::Uuid,
+        /// The `id` column of the key.
+        pub id: ::rosetta_uuid::Uuid,
+    }
+    /// Sets the primary key of a `procedure_template_origin_requirements` row
+    /// from one key on its builder.
+    pub trait SetProcedureTemplateOriginRequirementKey: Sized {
+        /// Sets every column of the primary key from `key`.
+        fn key_ref(&mut self, key: ProcedureTemplateOriginRequirementKey) -> &mut Self;
+        /// Sets every column of the primary key from `key`.
+        #[inline]
+        #[must_use]
+        fn key(mut self, key: ProcedureTemplateOriginRequirementKey) -> Self {
+            self.key_ref(key);
+            self
+        }
+    }
+    impl<T> SetProcedureTemplateOriginRequirementKey for T
+    where
+        T: ::diesel::associations::HasTable<Table = procedure_template_origin_requirements::table>
+            + ::diesel_builders::SetColumn<
+                procedure_template_origin_requirements::procedure_template_namespace_id,
+            > + ::diesel_builders::SetColumn<
+                procedure_template_origin_requirements::procedure_template_id,
+            > + ::diesel_builders::SetColumn<procedure_template_origin_requirements::namespace_id>
+            + ::diesel_builders::SetColumn<procedure_template_origin_requirements::id>,
+    {
+        #[inline]
+        fn key_ref(&mut self, key: ProcedureTemplateOriginRequirementKey) -> &mut Self {
+            ::diesel_builders::SetColumn::<
+                procedure_template_origin_requirements::procedure_template_namespace_id,
+            >::set_column(self, key.procedure_template_namespace_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_origin_requirements::procedure_template_id,
+            >::set_column(self, key.procedure_template_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_origin_requirements::namespace_id,
+            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<procedure_template_origin_requirements::id>::set_column(
+                self, key.id,
+            );
+            self
+        }
+    }
+    /// Checks and sets the primary key of a
+    /// `procedure_template_origin_requirements` row from one key on its
+    /// builder.
+    pub trait TrySetProcedureTemplateOriginRequirementKey: Sized {
+        /// Checks and sets every column of the primary key from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        fn try_key_ref(
+            &mut self,
+            key: ProcedureTemplateOriginRequirementKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
+        /// Checks and sets every column of the primary key from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        #[inline]
+        fn try_key(
+            mut self,
+            key: ProcedureTemplateOriginRequirementKey,
+        ) -> Result<Self, ::validation_errors::ValidationError> {
+            self.try_key_ref(key)?;
+            Ok(self)
+        }
+    }
+    impl<T> TrySetProcedureTemplateOriginRequirementKey for T
+    where
+        T: ::diesel::associations::HasTable<Table = procedure_template_origin_requirements::table>
+            + ::diesel_builders::TrySetColumn<
+                procedure_template_origin_requirements::procedure_template_namespace_id,
+            > + ::diesel_builders::TrySetColumn<
+                procedure_template_origin_requirements::procedure_template_id,
+            > + ::diesel_builders::TrySetColumn<procedure_template_origin_requirements::namespace_id>
+            + ::diesel_builders::TrySetColumn<procedure_template_origin_requirements::id>,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_template_origin_requirements::procedure_template_namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_template_origin_requirements::procedure_template_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_template_origin_requirements::namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    procedure_template_origin_requirements::id,
+                >>::Error,
+            >,
+    {
+        #[inline]
+        fn try_key_ref(
+            &mut self,
+            key: ProcedureTemplateOriginRequirementKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
+            ::diesel_builders::TrySetColumn::<
+                procedure_template_origin_requirements::procedure_template_namespace_id,
+            >::try_set_column(self, key.procedure_template_namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                procedure_template_origin_requirements::procedure_template_id,
+            >::try_set_column(self, key.procedure_template_id)?;
+            ::diesel_builders::TrySetColumn::<
+                procedure_template_origin_requirements::namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                procedure_template_origin_requirements::id,
+            >::try_set_column(self, key.id)?;
+            Ok(self)
+        }
+    }
+    impl ::diesel::expression_methods::EqAll<ProcedureTemplateOriginRequirementKey>
+        for (
+            procedure_template_origin_requirements::procedure_template_namespace_id,
+            procedure_template_origin_requirements::procedure_template_id,
+            procedure_template_origin_requirements::namespace_id,
+            procedure_template_origin_requirements::id,
+        )
+    {
+        type Output = <(
+            procedure_template_origin_requirements::procedure_template_namespace_id,
+            procedure_template_origin_requirements::procedure_template_id,
+            procedure_template_origin_requirements::namespace_id,
+            procedure_template_origin_requirements::id,
+        ) as ::diesel::expression_methods::EqAll<(
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+        )>>::Output;
+        #[inline]
+        fn eq_all(self, key: ProcedureTemplateOriginRequirementKey) -> Self::Output {
+            ::diesel::expression_methods::EqAll::eq_all(
+                self,
+                (
+                    key.procedure_template_namespace_id,
+                    key.procedure_template_id,
+                    key.namespace_id,
+                    key.id,
+                ),
+            )
+        }
+    }
+    /// Sets the `required_template_namespace_id, required_template_id,
+    /// required_variable_namespace_id, required_variable_id` columns of a
+    /// `procedure_template_origin_requirements` row from one key on its
+    /// builder.
+    pub trait SetProcedureTemplateOriginRequirementRequiredVariableKey: Sized {
+        /// Sets `required_template_namespace_id`, `required_template_id`,
+        /// `required_variable_namespace_id`, `required_variable_id` from `key`.
+        fn required_variable_key_ref(
+            &mut self,
+            key: ::aps_procedure_templates::ValueDeclarationKey,
+        ) -> &mut Self;
+        /// Sets `required_template_namespace_id`, `required_template_id`,
+        /// `required_variable_namespace_id`, `required_variable_id` from `key`.
+        #[inline]
+        #[must_use]
+        fn required_variable_key(
+            mut self,
+            key: ::aps_procedure_templates::ValueDeclarationKey,
+        ) -> Self {
+            self.required_variable_key_ref(key);
+            self
+        }
+    }
+    impl<T> SetProcedureTemplateOriginRequirementRequiredVariableKey for T
+    where
+        T: ::diesel_builders::SetColumn<
+                procedure_template_origin_requirements::required_template_namespace_id,
+            > + ::diesel_builders::SetColumn<
+                procedure_template_origin_requirements::required_template_id,
+            > + ::diesel_builders::SetColumn<
+                procedure_template_origin_requirements::required_variable_namespace_id,
+            > + ::diesel_builders::SetColumn<
+                procedure_template_origin_requirements::required_variable_id,
+            >,
+    {
+        #[inline]
+        fn required_variable_key_ref(
+            &mut self,
+            key: ::aps_procedure_templates::ValueDeclarationKey,
+        ) -> &mut Self {
+            ::diesel_builders::SetColumn::<
+                procedure_template_origin_requirements::required_template_namespace_id,
+            >::set_column(self, key.owner_namespace_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_origin_requirements::required_template_id,
+            >::set_column(self, key.owner_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_origin_requirements::required_variable_namespace_id,
+            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_origin_requirements::required_variable_id,
+            >::set_column(self, key.id);
+            self
+        }
+    }
+    /// Checks and sets the `required_template_namespace_id,
+    /// required_template_id, required_variable_namespace_id,
+    /// required_variable_id` columns of a
+    /// `procedure_template_origin_requirements` row from one key on its
+    /// builder.
+    pub trait TrySetProcedureTemplateOriginRequirementRequiredVariableKey: Sized {
+        /// Checks and sets `required_template_namespace_id`,
+        /// `required_template_id`, `required_variable_namespace_id`,
+        /// `required_variable_id` from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        fn try_required_variable_key_ref(
+            &mut self,
+            key: ::aps_procedure_templates::ValueDeclarationKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
+        /// Checks and sets `required_template_namespace_id`,
+        /// `required_template_id`, `required_variable_namespace_id`,
+        /// `required_variable_id` from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        #[inline]
+        fn try_required_variable_key(
+            mut self,
+            key: ::aps_procedure_templates::ValueDeclarationKey,
+        ) -> Result<Self, ::validation_errors::ValidationError> {
+            self.try_required_variable_key_ref(key)?;
+            Ok(self)
+        }
+    }
+    impl<T> TrySetProcedureTemplateOriginRequirementRequiredVariableKey for T
+    where
+        T: ::diesel_builders::TrySetColumn<
+                procedure_template_origin_requirements::required_template_namespace_id,
+            > + ::diesel_builders::TrySetColumn<
+                procedure_template_origin_requirements::required_template_id,
+            > + ::diesel_builders::TrySetColumn<
+                procedure_template_origin_requirements::required_variable_namespace_id,
+            > + ::diesel_builders::TrySetColumn<
+                procedure_template_origin_requirements::required_variable_id,
+            >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_template_origin_requirements::required_template_namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_template_origin_requirements::required_template_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_template_origin_requirements::required_variable_namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_template_origin_requirements::required_variable_id,
+            >>::Error,
+        >,
+    {
+        #[inline]
+        fn try_required_variable_key_ref(
+            &mut self,
+            key: ::aps_procedure_templates::ValueDeclarationKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
+            ::diesel_builders::TrySetColumn::<
+                procedure_template_origin_requirements::required_template_namespace_id,
+            >::try_set_column(self, key.owner_namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                procedure_template_origin_requirements::required_template_id,
+            >::try_set_column(self, key.owner_id)?;
+            ::diesel_builders::TrySetColumn::<
+                procedure_template_origin_requirements::required_variable_namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                procedure_template_origin_requirements::required_variable_id,
+            >::try_set_column(self, key.id)?;
+            Ok(self)
+        }
+    }
+    /// Sets the `required_template_namespace_id, required_template_id,
+    /// hidden_variable_namespace_id, hidden_variable_id` columns of a
+    /// `procedure_template_origin_requirements` row from one key on its
+    /// builder.
+    pub trait SetProcedureTemplateOriginRequirementHiddenVariableKey: Sized {
+        /// Sets `required_template_namespace_id`, `required_template_id`,
+        /// `hidden_variable_namespace_id`, `hidden_variable_id` from `key`.
+        fn hidden_variable_key_ref(
+            &mut self,
+            key: ::aps_procedure_templates::ValueDeclarationKey,
+        ) -> &mut Self;
+        /// Sets `required_template_namespace_id`, `required_template_id`,
+        /// `hidden_variable_namespace_id`, `hidden_variable_id` from `key`.
+        #[inline]
+        #[must_use]
+        fn hidden_variable_key(
+            mut self,
+            key: ::aps_procedure_templates::ValueDeclarationKey,
+        ) -> Self {
+            self.hidden_variable_key_ref(key);
+            self
+        }
+    }
+    impl<T> SetProcedureTemplateOriginRequirementHiddenVariableKey for T
+    where
+        T: ::diesel_builders::SetColumn<
+                procedure_template_origin_requirements::required_template_namespace_id,
+            > + ::diesel_builders::SetColumn<
+                procedure_template_origin_requirements::required_template_id,
+            > + ::diesel_builders::SetColumn<
+                procedure_template_origin_requirements::hidden_variable_namespace_id,
+            > + ::diesel_builders::SetColumn<procedure_template_origin_requirements::hidden_variable_id>,
+    {
+        #[inline]
+        fn hidden_variable_key_ref(
+            &mut self,
+            key: ::aps_procedure_templates::ValueDeclarationKey,
+        ) -> &mut Self {
+            ::diesel_builders::SetColumn::<
+                procedure_template_origin_requirements::required_template_namespace_id,
+            >::set_column(self, key.owner_namespace_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_origin_requirements::required_template_id,
+            >::set_column(self, key.owner_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_origin_requirements::hidden_variable_namespace_id,
+            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_origin_requirements::hidden_variable_id,
+            >::set_column(self, key.id);
+            self
+        }
+    }
+    /// Checks and sets the `required_template_namespace_id,
+    /// required_template_id, hidden_variable_namespace_id, hidden_variable_id`
+    /// columns of a `procedure_template_origin_requirements` row from one key
+    /// on its builder.
+    pub trait TrySetProcedureTemplateOriginRequirementHiddenVariableKey: Sized {
+        /// Checks and sets `required_template_namespace_id`,
+        /// `required_template_id`, `hidden_variable_namespace_id`,
+        /// `hidden_variable_id` from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        fn try_hidden_variable_key_ref(
+            &mut self,
+            key: ::aps_procedure_templates::ValueDeclarationKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
+        /// Checks and sets `required_template_namespace_id`,
+        /// `required_template_id`, `hidden_variable_namespace_id`,
+        /// `hidden_variable_id` from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        #[inline]
+        fn try_hidden_variable_key(
+            mut self,
+            key: ::aps_procedure_templates::ValueDeclarationKey,
+        ) -> Result<Self, ::validation_errors::ValidationError> {
+            self.try_hidden_variable_key_ref(key)?;
+            Ok(self)
+        }
+    }
+    impl<T> TrySetProcedureTemplateOriginRequirementHiddenVariableKey for T
+    where
+        T: ::diesel_builders::TrySetColumn<
+                procedure_template_origin_requirements::required_template_namespace_id,
+            > + ::diesel_builders::TrySetColumn<
+                procedure_template_origin_requirements::required_template_id,
+            > + ::diesel_builders::TrySetColumn<
+                procedure_template_origin_requirements::hidden_variable_namespace_id,
+            > + ::diesel_builders::TrySetColumn<
+                procedure_template_origin_requirements::hidden_variable_id,
+            >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_template_origin_requirements::required_template_namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_template_origin_requirements::required_template_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_template_origin_requirements::hidden_variable_namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_template_origin_requirements::hidden_variable_id,
+            >>::Error,
+        >,
+    {
+        #[inline]
+        fn try_hidden_variable_key_ref(
+            &mut self,
+            key: ::aps_procedure_templates::ValueDeclarationKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
+            ::diesel_builders::TrySetColumn::<
+                procedure_template_origin_requirements::required_template_namespace_id,
+            >::try_set_column(self, key.owner_namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                procedure_template_origin_requirements::required_template_id,
+            >::try_set_column(self, key.owner_id)?;
+            ::diesel_builders::TrySetColumn::<
+                procedure_template_origin_requirements::hidden_variable_namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                procedure_template_origin_requirements::hidden_variable_id,
+            >::try_set_column(self, key.id)?;
+            Ok(self)
+        }
+    }
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        procedure_template_origin_requirements,
+        ::aps_users::origin_presences
+    );
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        procedure_template_origin_requirements,
+        ::aps_procedure_templates::procedure_templates
+    );
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        procedure_template_origin_requirements,
+        ::aps_procedure_templates::range_enforcements
+    );
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        procedure_template_origin_requirements,
+        ::aps_procedure_templates::value_declarations
+    );
+}
+pub use procedure_template_origin_requirements_model::*;
 pub mod team_members_model {
     #[derive(
         Copy,

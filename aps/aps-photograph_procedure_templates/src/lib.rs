@@ -19,7 +19,7 @@ pub mod photograph_procedure_templates_model {
     /// Typed slots and parameters for photograph.
     #[table_model(ancestors(
         aps_resources::resources,
-        aps_value_declarations::procedure_templates
+        aps_procedure_templates::procedure_templates
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
@@ -28,8 +28,8 @@ pub mod photograph_procedure_templates_model {
         foreign_key(
             (namespace_id, id),
             (
-                ::aps_value_declarations::procedure_templates::namespace_id,
-                ::aps_value_declarations::procedure_templates::id
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::id
             )
         )
     )]
@@ -47,15 +47,15 @@ pub mod photograph_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -107,15 +107,15 @@ pub mod photograph_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -128,10 +128,10 @@ pub mod photograph_procedure_templates_model {
                 photographed_asset_model_organization_id
             ),
             (
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-                ::aps_physical_asset_models::physical_asset_models::id,
-                ::aps_physical_asset_models::physical_asset_models::organization_namespace_id,
-                ::aps_physical_asset_models::physical_asset_models::organization_id
+                ::aps_resources::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::id,
+                ::aps_resources::physical_asset_models::organization_namespace_id,
+                ::aps_resources::physical_asset_models::organization_id
             )
         )
     )]
@@ -145,11 +145,11 @@ pub mod photograph_procedure_templates_model {
                 photographed_asset_model_organization_id
             ),
             (
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-                ::aps_physical_asset_models::physical_asset_models::id,
-                ::aps_physical_asset_models::physical_asset_models::archived,
-                ::aps_physical_asset_models::physical_asset_models::organization_namespace_id,
-                ::aps_physical_asset_models::physical_asset_models::organization_id
+                ::aps_resources::physical_asset_models::namespace_id,
+                ::aps_resources::physical_asset_models::id,
+                ::aps_resources::physical_asset_models::archived,
+                ::aps_resources::physical_asset_models::organization_namespace_id,
+                ::aps_resources::physical_asset_models::organization_id
             )
         )
     )]
@@ -167,15 +167,15 @@ pub mod photograph_procedure_templates_model {
                 organization_id
             ),
             (
-                ::aps_physical_asset_models::procedure_template_slots::namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::procedure_template_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::asset_model_id,
-                ::aps_physical_asset_models::procedure_template_slots::role_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_namespace_id,
-                ::aps_physical_asset_models::procedure_template_slots::organization_id
+                ::aps_procedure_templates::procedure_template_slots::namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::procedure_template_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::asset_model_id,
+                ::aps_procedure_templates::procedure_template_slots::role_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_namespace_id,
+                ::aps_procedure_templates::procedure_template_slots::organization_id
             )
         )
     )]
@@ -213,10 +213,6 @@ pub mod photograph_procedure_templates_model {
             )
         )
     )]
-    #[table_model(default(
-        aps_resources::resources::kind,
-        ::aps_authz_resource_kind::ResourceKind::Ownable
-    ))]
     #[diesel(table_name = photograph_procedure_templates)]
     pub struct PhotographProcedureTemplate {
         /// Namespace this row's identifier lives in.
@@ -228,12 +224,12 @@ pub mod photograph_procedure_templates_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
-        #[same_as(aps_value_declarations::procedure_templates::organization_namespace_id)]
+        #[same_as(aps_procedure_templates::procedure_templates::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing the parent resource.
-        #[same_as(aps_value_declarations::procedure_templates::organization_id)]
+        #[same_as(aps_procedure_templates::procedure_templates::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
@@ -323,7 +319,7 @@ pub mod photograph_procedure_templates_model {
         #[table_model(generated)]
         photograph_slot_role_id: String,
         /// Archive state inherited from this resource.
-        #[same_as(aps_value_declarations::procedure_templates::archived)]
+        #[same_as(aps_procedure_templates::procedure_templates::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -473,7 +469,7 @@ pub mod photograph_procedure_templates_model {
             Ok(())
         }
     }
-    impl ::diesel_builders::GetColumn<aps_value_declarations::procedure_templates::namespace_id>
+    impl ::diesel_builders::GetColumn<aps_procedure_templates::procedure_templates::namespace_id>
         for PhotographProcedureTemplate
     {
         fn get_column_ref(
@@ -482,7 +478,7 @@ pub mod photograph_procedure_templates_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_value_declarations::procedure_templates::id>
+    impl ::diesel_builders::GetColumn<aps_procedure_templates::procedure_templates::id>
         for PhotographProcedureTemplate
     {
         fn get_column_ref(
@@ -555,8 +551,8 @@ pub mod photograph_procedure_templates_model {
             + ::diesel_builders::SetColumn<photograph_procedure_templates::namespace_id>
             + ::diesel_builders::SetColumn<photograph_procedure_templates::id>
             + ::diesel_builders::SetColumn<
-                ::aps_value_declarations::procedure_templates::namespace_id,
-            > + ::diesel_builders::SetColumn<::aps_value_declarations::procedure_templates::id>
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+            > + ::diesel_builders::SetColumn<::aps_procedure_templates::procedure_templates::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
@@ -569,10 +565,10 @@ pub mod photograph_procedure_templates_model {
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<
-                ::aps_value_declarations::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::namespace_id,
             >::set_column(self, key.namespace_id);
             ::diesel_builders::SetColumn::<
-                ::aps_value_declarations::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::id,
             >::set_column(self, key.id);
             ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
                 self,
@@ -618,8 +614,8 @@ pub mod photograph_procedure_templates_model {
             + ::diesel_builders::TrySetColumn<photograph_procedure_templates::namespace_id>
             + ::diesel_builders::TrySetColumn<photograph_procedure_templates::id>
             + ::diesel_builders::TrySetColumn<
-                ::aps_value_declarations::procedure_templates::namespace_id,
-            > + ::diesel_builders::TrySetColumn<::aps_value_declarations::procedure_templates::id>
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+            > + ::diesel_builders::TrySetColumn<::aps_procedure_templates::procedure_templates::id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_resources::resources::id>,
         ::validation_errors::ValidationError: From<
@@ -632,12 +628,12 @@ pub mod photograph_procedure_templates_model {
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_value_declarations::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::namespace_id,
             >>::Error,
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_value_declarations::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::id,
             >>::Error,
         >,
         ::validation_errors::ValidationError:
@@ -661,10 +657,10 @@ pub mod photograph_procedure_templates_model {
                 self, key.id,
             )?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_value_declarations::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_value_declarations::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::id,
             >::try_set_column(self, key.id)?;
             ::diesel_builders::TrySetColumn::<
                 ::aps_resources::resources::namespace_id,
@@ -675,7 +671,7 @@ pub mod photograph_procedure_templates_model {
             Ok(self)
         }
     }
-    impl From<PhotographProcedureTemplateKey> for ::aps_value_declarations::ProcedureTemplateKey {
+    impl From<PhotographProcedureTemplateKey> for ::aps_procedure_templates::ProcedureTemplateKey {
         #[inline]
         fn from(key: PhotographProcedureTemplateKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -746,15 +742,15 @@ pub mod photograph_procedure_templates_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         photograph_procedure_templates,
-        ::aps_physical_asset_models::physical_asset_models
+        ::aps_resources::physical_asset_models
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         photograph_procedure_templates,
-        ::aps_physical_asset_models::procedure_template_slots
+        ::aps_procedure_templates::procedure_template_slots
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         photograph_procedure_templates,
-        ::aps_value_declarations::procedure_templates
+        ::aps_procedure_templates::procedure_templates
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         photograph_procedure_templates,

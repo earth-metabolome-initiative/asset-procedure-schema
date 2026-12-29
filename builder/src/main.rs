@@ -29,6 +29,8 @@ const DIESEL_GIT: &str = "https://github.com/diesel-rs/diesel";
 const DIESEL_TABLE_FUNCTIONS: &str = "upstream/sqlite-table-function-registration";
 /// The repository of the `libsqlite3-sys` crate.
 const LIBSQLITE3_SYS_GIT: &str = "https://github.com/rusqlite/rusqlite";
+/// The repository of the `diesel-builders` crates.
+const DIESEL_BUILDERS_GIT: &str = "https://github.com/connetto-rs/diesel-builders";
 /// The `libsqlite3-sys` revision bundling SQLCipher 4.22.0 on SQLite 3.55.0.
 const LIBSQLITE3_SYS_SQLCIPHER_4_22: &str = "5a5d73110a0401b0146915bb86ec780c929e0176";
 
@@ -359,6 +361,18 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
                 TomlDependency::new("libsqlite3-sys")
                     .git(LIBSQLITE3_SYS_GIT, None::<&str>)?
                     .rev(LIBSQLITE3_SYS_SQLCIPHER_4_22)?,
+            )
+            // Descendants of `value_declarations` name its key columns
+            // otherwise, which needs `diesel-builders` past 0.3.1.
+            .crates_io_patch(
+                TomlDependency::new("diesel-builders").git(DIESEL_BUILDERS_GIT, Some("main"))?,
+            )
+            .crates_io_patch(
+                TomlDependency::new("diesel-builders-derive")
+                    .git(DIESEL_BUILDERS_GIT, Some("main"))?,
+            )
+            .crates_io_patch(
+                TomlDependency::new("validation-errors").git(DIESEL_BUILDERS_GIT, Some("main"))?,
             )
             .sink_crate("aps")
             .dag_sink_crate_prefix("aps-dag-")

@@ -7,11 +7,12 @@ static ALLOCATOR: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 
 use aps::{
     AssetColumns, ProcedureColumns, TypedRows,
-    aps_app_installations::{ProcedureKey, ProcedureTemplateStepKey},
+    aps_app_installations::ProcedureKey,
     aps_assets::AssetKey,
-    aps_physical_asset_models::ProcedureTemplateSlotKey,
+    aps_procedure_templates::{
+        ProcedureTemplateKey, ProcedureTemplateSlotKey, ProcedureTemplateStepKey,
+    },
     aps_resources::AssetModelKey,
-    aps_value_declarations::ProcedureTemplateKey,
     asset_models, containers, procedures, resources, storage_procedures,
 };
 use aps_test_utils::{Replica, Tenant};
@@ -88,8 +89,8 @@ fn template(
             VALUES ({id}, 'ownable', {organization}, {project}, 'project', {user});
         INSERT INTO procedure_templates
             (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id,
-            table_name_id, name, first_version_namespace_id, first_version_id)
-            VALUES ({id}, {organization}, {project}, '{table}', '{name}', {id});
+            table_name_id, name, first_version_namespace_id, first_version_id, live_namespace_id, live_id)
+            VALUES ({id}, {organization}, {project}, '{table}', '{name}', {id}, {id});
         INSERT INTO procedure_template_slots
             (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id,
             procedure_template_id, name, asset_model_namespace_id, asset_model_id, asset_model_organization_namespace_id,
@@ -213,10 +214,25 @@ fn storage() -> (Replica, Tenant, Storage) {
         template: template_key,
         fridge,
         vial,
-        fridge_slot: ProcedureTemplateSlotKey { namespace_id: namespace, id: fridge_slot },
-        vial_slot: ProcedureTemplateSlotKey { namespace_id: namespace, id: vial_slot },
+        fridge_slot: ProcedureTemplateSlotKey {
+            procedure_template_namespace_id: namespace,
+            procedure_template_id: template_id,
+            namespace_id: namespace,
+            id: fridge_slot,
+        },
+        vial_slot: ProcedureTemplateSlotKey {
+            procedure_template_namespace_id: namespace,
+            procedure_template_id: template_id,
+            namespace_id: namespace,
+            id: vial_slot,
+        },
         root: root_key,
-        step: ProcedureTemplateStepKey { namespace_id: namespace, id: step },
+        step: ProcedureTemplateStepKey {
+            parent_template_namespace_id: namespace,
+            parent_template_id: root,
+            namespace_id: namespace,
+            id: step,
+        },
     };
     (replica, tenant, storage)
 }

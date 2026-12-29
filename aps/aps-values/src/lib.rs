@@ -38,20 +38,20 @@ pub mod asset_value_inheritances_model {
     #[table_model(
         foreign_key(
             (
+                resource_namespace_id,
+                resource_id,
                 value_namespace_id,
                 value_id,
                 storage_id,
-                resource_namespace_id,
-                resource_id,
                 organization_namespace_id,
                 organization_id
             ),
             (
+                ::aps_values::values::resource_namespace_id,
+                ::aps_values::values::resource_id,
                 ::aps_values::values::namespace_id,
                 ::aps_values::values::id,
                 ::aps_values::values::storage_id,
-                ::aps_values::values::resource_namespace_id,
-                ::aps_values::values::resource_id,
                 ::aps_values::values::organization_namespace_id,
                 ::aps_values::values::organization_id
             )
@@ -60,20 +60,20 @@ pub mod asset_value_inheritances_model {
     #[table_model(
         foreign_key(
             (
+                parent_resource_namespace_id,
+                parent_resource_id,
                 parent_value_namespace_id,
                 parent_value_id,
                 parent_storage_id,
-                parent_resource_namespace_id,
-                parent_resource_id,
                 organization_namespace_id,
                 organization_id
             ),
             (
+                ::aps_values::values::resource_namespace_id,
+                ::aps_values::values::resource_id,
                 ::aps_values::values::namespace_id,
                 ::aps_values::values::id,
                 ::aps_values::values::storage_id,
-                ::aps_values::values::resource_namespace_id,
-                ::aps_values::values::resource_id,
                 ::aps_values::values::organization_namespace_id,
                 ::aps_values::values::organization_id
             )
@@ -128,6 +128,8 @@ pub mod asset_value_inheritances_model {
         parent_storage_id: ::aps_public_value_storage::ValueStorage,
     }
     ::diesel_builders::prelude::unique_index!(
+        asset_value_inheritances::resource_namespace_id,
+        asset_value_inheritances::resource_id,
         asset_value_inheritances::value_namespace_id,
         asset_value_inheritances::value_id
     );
@@ -227,20 +229,18 @@ pub mod catalog_function_parameters_model {
     )]
     /// A parameter of a catalog function, keyed in the reserved namespace of
     /// catalog parameters.
-    #[table_model(ancestors(aps_value_declarations::value_declarations))]
+    #[table_model(ancestors(aps_procedure_templates::value_declarations))]
     #[table_model(error = ::validation_errors::ValidationError)]
-    #[diesel(
-        belongs_to(
-            aps_value_declarations::CatalogFunction,
-            foreign_key = catalog_function_id
-        )
-    )]
-    #[diesel(belongs_to(aps_value_declarations::UnitRule, foreign_key = unit_rule_id))]
-    #[diesel(primary_key(namespace_id, id))]
+    #[diesel(belongs_to(aps_procedure_templates::UnitRule, foreign_key = unit_rule_id))]
+    #[diesel(primary_key(owner_namespace_id, owner_id, namespace_id, id))]
     #[table_model(
         foreign_key(
-            (catalog_function_id),
-            (::aps_value_declarations::catalog_functions::id)
+            (catalog_function_id, owner_namespace_id, owner_id),
+            (
+                ::aps_procedure_templates::catalog_functions::id,
+                ::aps_procedure_templates::catalog_functions::owner_namespace_id,
+                ::aps_procedure_templates::catalog_functions::owner_id
+            )
         )
     )]
     #[table_model(
@@ -253,14 +253,23 @@ pub mod catalog_function_parameters_model {
         )
     )]
     #[table_model(
-        foreign_key((unit_rule_id), (::aps_value_declarations::unit_rules::id))
+        foreign_key((unit_rule_id), (::aps_procedure_templates::unit_rules::id))
     )]
     #[table_model(default(
-        aps_value_declarations::value_declarations::table_name_id,
+        aps_procedure_templates::value_declarations::table_name_id,
         ::aps_public_table_kind::TableKind::CatalogFunctionParameters
     ))]
     #[diesel(table_name = catalog_function_parameters)]
     pub struct CatalogFunctionParameter {
+        /// Namespace of `owner_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        owner_namespace_id: ::rosetta_uuid::Uuid,
+        /// Identifier of `catalog_function_id` as the owner of its parameter
+        /// declarations.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        owner_id: ::rosetta_uuid::Uuid,
         /// Namespace this row's identifier lives in.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
@@ -305,6 +314,8 @@ pub mod catalog_function_parameters_model {
         catalog_function_parameters::position
     );
     ::diesel_builders::prelude::unique_index!(
+        catalog_function_parameters::owner_namespace_id,
+        catalog_function_parameters::owner_id,
         catalog_function_parameters::namespace_id,
         catalog_function_parameters::id,
         catalog_function_parameters::catalog_function_id,
@@ -391,7 +402,28 @@ pub mod catalog_function_parameters_model {
             Ok(())
         }
     }
-    impl ::diesel_builders::GetColumn<aps_value_declarations::value_declarations::namespace_id>
+    impl
+        ::diesel_builders::GetColumn<
+            aps_procedure_templates::value_declarations::owner_namespace_id,
+        > for CatalogFunctionParameter
+    {
+        fn get_column_ref(
+            &self,
+        ) -> &<catalog_function_parameters::owner_namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
+            &self.owner_namespace_id
+        }
+    }
+    impl ::diesel_builders::GetColumn<aps_procedure_templates::value_declarations::owner_id>
+        for CatalogFunctionParameter
+    {
+        fn get_column_ref(
+            &self,
+        ) -> &<catalog_function_parameters::owner_id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
+            &self.owner_id
+        }
+    }
+    impl ::diesel_builders::GetColumn<aps_procedure_templates::value_declarations::namespace_id>
         for CatalogFunctionParameter
     {
         fn get_column_ref(
@@ -400,7 +432,7 @@ pub mod catalog_function_parameters_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_value_declarations::value_declarations::id>
+    impl ::diesel_builders::GetColumn<aps_procedure_templates::value_declarations::id>
         for CatalogFunctionParameter
     {
         fn get_column_ref(
@@ -415,7 +447,12 @@ pub mod catalog_function_parameters_model {
         #[inline]
         #[must_use]
         pub fn key(&self) -> CatalogFunctionParameterKey {
-            CatalogFunctionParameterKey { namespace_id: self.namespace_id, id: self.id }
+            CatalogFunctionParameterKey {
+                owner_namespace_id: self.owner_namespace_id,
+                owner_id: self.owner_id,
+                namespace_id: self.namespace_id,
+                id: self.id,
+            }
         }
     }
     /// The primary key of a row of `catalog_function_parameters`.
@@ -432,6 +469,10 @@ pub mod catalog_function_parameters_model {
         ::serde::Deserialize,
     )]
     pub struct CatalogFunctionParameterKey {
+        /// The `owner_namespace_id` column of the key.
+        pub owner_namespace_id: ::rosetta_uuid::Uuid,
+        /// The `owner_id` column of the key.
+        pub owner_id: ::rosetta_uuid::Uuid,
         /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
         /// The `id` column of the key.
@@ -453,13 +494,26 @@ pub mod catalog_function_parameters_model {
     impl<T> SetCatalogFunctionParameterKey for T
     where
         T: ::diesel::associations::HasTable<Table = catalog_function_parameters::table>
+            + ::diesel_builders::SetColumn<catalog_function_parameters::owner_namespace_id>
+            + ::diesel_builders::SetColumn<catalog_function_parameters::owner_id>
             + ::diesel_builders::SetColumn<catalog_function_parameters::namespace_id>
             + ::diesel_builders::SetColumn<catalog_function_parameters::id>
-            + ::diesel_builders::SetColumn<::aps_value_declarations::value_declarations::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_value_declarations::value_declarations::id>,
+            + ::diesel_builders::SetColumn<
+                ::aps_procedure_templates::value_declarations::owner_namespace_id,
+            > + ::diesel_builders::SetColumn<::aps_procedure_templates::value_declarations::owner_id>
+            + ::diesel_builders::SetColumn<
+                ::aps_procedure_templates::value_declarations::namespace_id,
+            > + ::diesel_builders::SetColumn<::aps_procedure_templates::value_declarations::id>,
     {
         #[inline]
         fn key_ref(&mut self, key: CatalogFunctionParameterKey) -> &mut Self {
+            ::diesel_builders::SetColumn::<
+                catalog_function_parameters::owner_namespace_id,
+            >::set_column(self, key.owner_namespace_id);
+            ::diesel_builders::SetColumn::<catalog_function_parameters::owner_id>::set_column(
+                self,
+                key.owner_id,
+            );
             ::diesel_builders::SetColumn::<catalog_function_parameters::namespace_id>::set_column(
                 self,
                 key.namespace_id,
@@ -468,10 +522,16 @@ pub mod catalog_function_parameters_model {
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<
-                ::aps_value_declarations::value_declarations::namespace_id,
+                ::aps_procedure_templates::value_declarations::owner_namespace_id,
+            >::set_column(self, key.owner_namespace_id);
+            ::diesel_builders::SetColumn::<
+                ::aps_procedure_templates::value_declarations::owner_id,
+            >::set_column(self, key.owner_id);
+            ::diesel_builders::SetColumn::<
+                ::aps_procedure_templates::value_declarations::namespace_id,
             >::set_column(self, key.namespace_id);
             ::diesel_builders::SetColumn::<
-                ::aps_value_declarations::value_declarations::id,
+                ::aps_procedure_templates::value_declarations::id,
             >::set_column(self, key.id);
             self
         }
@@ -507,11 +567,24 @@ pub mod catalog_function_parameters_model {
     impl<T> TrySetCatalogFunctionParameterKey for T
     where
         T: ::diesel::associations::HasTable<Table = catalog_function_parameters::table>
+            + ::diesel_builders::TrySetColumn<catalog_function_parameters::owner_namespace_id>
+            + ::diesel_builders::TrySetColumn<catalog_function_parameters::owner_id>
             + ::diesel_builders::TrySetColumn<catalog_function_parameters::namespace_id>
             + ::diesel_builders::TrySetColumn<catalog_function_parameters::id>
             + ::diesel_builders::TrySetColumn<
-                ::aps_value_declarations::value_declarations::namespace_id,
-            > + ::diesel_builders::TrySetColumn<::aps_value_declarations::value_declarations::id>,
+                ::aps_procedure_templates::value_declarations::owner_namespace_id,
+            > + ::diesel_builders::TrySetColumn<::aps_procedure_templates::value_declarations::owner_id>
+            + ::diesel_builders::TrySetColumn<
+                ::aps_procedure_templates::value_declarations::namespace_id,
+            > + ::diesel_builders::TrySetColumn<::aps_procedure_templates::value_declarations::id>,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                catalog_function_parameters::owner_namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<catalog_function_parameters::owner_id>>::Error,
+        >,
         ::validation_errors::ValidationError:
             From<
                 <T as ::diesel_builders::ValidateColumn<
@@ -522,12 +595,22 @@ pub mod catalog_function_parameters_model {
             From<<T as ::diesel_builders::ValidateColumn<catalog_function_parameters::id>>::Error>,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_value_declarations::value_declarations::namespace_id,
+                ::aps_procedure_templates::value_declarations::owner_namespace_id,
             >>::Error,
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
-                ::aps_value_declarations::value_declarations::id,
+                ::aps_procedure_templates::value_declarations::owner_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ::aps_procedure_templates::value_declarations::namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                ::aps_procedure_templates::value_declarations::id,
             >>::Error,
         >,
     {
@@ -537,51 +620,81 @@ pub mod catalog_function_parameters_model {
             key: CatalogFunctionParameterKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError> {
             ::diesel_builders::TrySetColumn::<
+                catalog_function_parameters::owner_namespace_id,
+            >::try_set_column(self, key.owner_namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                catalog_function_parameters::owner_id,
+            >::try_set_column(self, key.owner_id)?;
+            ::diesel_builders::TrySetColumn::<
                 catalog_function_parameters::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<catalog_function_parameters::id>::try_set_column(
                 self, key.id,
             )?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_value_declarations::value_declarations::namespace_id,
+                ::aps_procedure_templates::value_declarations::owner_namespace_id,
+            >::try_set_column(self, key.owner_namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_procedure_templates::value_declarations::owner_id,
+            >::try_set_column(self, key.owner_id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_procedure_templates::value_declarations::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
-                ::aps_value_declarations::value_declarations::id,
+                ::aps_procedure_templates::value_declarations::id,
             >::try_set_column(self, key.id)?;
             Ok(self)
         }
     }
-    impl From<CatalogFunctionParameterKey> for ::aps_value_declarations::ValueDeclarationKey {
+    impl From<CatalogFunctionParameterKey> for ::aps_procedure_templates::ValueDeclarationKey {
         #[inline]
         fn from(key: CatalogFunctionParameterKey) -> Self {
-            Self { namespace_id: key.namespace_id, id: key.id }
+            Self {
+                owner_namespace_id: key.owner_namespace_id,
+                owner_id: key.owner_id,
+                namespace_id: key.namespace_id,
+                id: key.id,
+            }
         }
     }
     impl ::diesel::expression_methods::EqAll<CatalogFunctionParameterKey>
-        for (catalog_function_parameters::namespace_id, catalog_function_parameters::id)
-    {
-        type Output = <(
+        for (
+            catalog_function_parameters::owner_namespace_id,
+            catalog_function_parameters::owner_id,
             catalog_function_parameters::namespace_id,
             catalog_function_parameters::id,
-        ) as ::diesel::expression_methods::EqAll<
-            (::rosetta_uuid::Uuid, ::rosetta_uuid::Uuid),
-        >>::Output;
+        )
+    {
+        type Output = <(
+            catalog_function_parameters::owner_namespace_id,
+            catalog_function_parameters::owner_id,
+            catalog_function_parameters::namespace_id,
+            catalog_function_parameters::id,
+        ) as ::diesel::expression_methods::EqAll<(
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+        )>>::Output;
         #[inline]
         fn eq_all(self, key: CatalogFunctionParameterKey) -> Self::Output {
-            ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
+            ::diesel::expression_methods::EqAll::eq_all(
+                self,
+                (key.owner_namespace_id, key.owner_id, key.namespace_id, key.id),
+            )
         }
     }
     ::diesel::allow_tables_to_appear_in_same_query!(
         catalog_function_parameters,
-        ::aps_value_declarations::catalog_functions
+        ::aps_procedure_templates::catalog_functions
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         catalog_function_parameters,
-        ::aps_value_declarations::unit_rules
+        ::aps_procedure_templates::unit_rules
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         catalog_function_parameters,
-        ::aps_value_declarations::value_declarations
+        ::aps_procedure_templates::value_declarations
     );
 }
 pub use catalog_function_parameters_model::*;
@@ -605,20 +718,27 @@ pub mod procedure_template_constraint_argument_values_model {
     /// parameter of its function there.
     #[table_model(ancestors(aps_values::values))]
     #[table_model(error = ::validation_errors::ValidationError)]
-    #[diesel(primary_key(namespace_id, id))]
+    #[diesel(primary_key(
+        procedure_template_namespace_id,
+        procedure_template_id,
+        namespace_id,
+        id
+    ))]
     #[table_model(
         foreign_key(
             (
                 procedure_template_namespace_id,
                 procedure_template_id,
+                root_kind,
                 organization_namespace_id,
                 organization_id
             ),
             (
-                ::aps_value_declarations::procedure_templates::namespace_id,
-                ::aps_value_declarations::procedure_templates::id,
-                ::aps_value_declarations::procedure_templates::organization_namespace_id,
-                ::aps_value_declarations::procedure_templates::organization_id
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::kind,
+                ::aps_procedure_templates::procedure_templates::organization_namespace_id,
+                ::aps_procedure_templates::procedure_templates::organization_id
             )
         )
     )]
@@ -649,20 +769,20 @@ pub mod procedure_template_constraint_argument_values_model {
             (
                 constraint_namespace_id,
                 constraint_id,
-                position,
-                fixed,
                 procedure_template_namespace_id,
                 procedure_template_id,
+                position,
+                fixed,
                 organization_namespace_id,
                 organization_id
             ),
             (
                 ::aps_values::procedure_template_constraint_arguments::constraint_namespace_id,
                 ::aps_values::procedure_template_constraint_arguments::constraint_id,
-                ::aps_values::procedure_template_constraint_arguments::position,
-                ::aps_values::procedure_template_constraint_arguments::fixed,
                 ::aps_values::procedure_template_constraint_arguments::procedure_template_namespace_id,
                 ::aps_values::procedure_template_constraint_arguments::procedure_template_id,
+                ::aps_values::procedure_template_constraint_arguments::position,
+                ::aps_values::procedure_template_constraint_arguments::fixed,
                 ::aps_values::procedure_template_constraint_arguments::organization_namespace_id,
                 ::aps_values::procedure_template_constraint_arguments::organization_id
             )
@@ -670,8 +790,17 @@ pub mod procedure_template_constraint_argument_values_model {
     )]
     #[table_model(
         foreign_key(
-            (declaration_namespace_id, declaration_id, catalog_function_id, position),
             (
+                declaration_owner_namespace_id,
+                declaration_owner_id,
+                declaration_namespace_id,
+                declaration_id,
+                catalog_function_id,
+                position
+            ),
+            (
+                ::aps_values::catalog_function_parameters::owner_namespace_id,
+                ::aps_values::catalog_function_parameters::owner_id,
                 ::aps_values::catalog_function_parameters::namespace_id,
                 ::aps_values::catalog_function_parameters::id,
                 ::aps_values::catalog_function_parameters::catalog_function_id,
@@ -709,15 +838,19 @@ pub mod procedure_template_constraint_argument_values_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
         /// Namespace of `procedure_template_id`.
-        #[same_as(aps_values::values::resource_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         procedure_template_namespace_id: ::rosetta_uuid::Uuid,
         /// Template of the constraint, which owns the value.
-        #[same_as(aps_values::values::resource_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         procedure_template_id: ::rosetta_uuid::Uuid,
+        /// Resource kind of the template copy holding this row, `ownable` for a
+        /// live template.
+        #[table_model(database_default)]
+        #[infallible]
+        #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
+        root_kind: ::aps_authz_resource_kind::ResourceKind,
         /// Namespace of `constraint_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
@@ -735,6 +868,16 @@ pub mod procedure_template_constraint_argument_values_model {
         /// Always true, keeping the value to an argument that is a fixed value.
         #[table_model(generated)]
         fixed: bool,
+        /// Namespace of `declaration_owner_id`.
+        #[same_as(aps_values::values::declaration_owner_namespace_id)]
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        declaration_owner_namespace_id: ::rosetta_uuid::Uuid,
+        /// Catalog function owning the parameter `declaration_id`.
+        #[same_as(aps_values::values::declaration_owner_id)]
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        declaration_owner_id: ::rosetta_uuid::Uuid,
         /// Namespace of `declaration_id`.
         #[same_as(aps_values::values::declaration_namespace_id)]
         #[infallible]
@@ -749,12 +892,30 @@ pub mod procedure_template_constraint_argument_values_model {
     ::diesel_builders::prelude::unique_index!(
         procedure_template_constraint_argument_values::constraint_namespace_id,
         procedure_template_constraint_argument_values::constraint_id,
-        procedure_template_constraint_argument_values::position,
         procedure_template_constraint_argument_values::procedure_template_namespace_id,
         procedure_template_constraint_argument_values::procedure_template_id,
+        procedure_template_constraint_argument_values::position,
         procedure_template_constraint_argument_values::organization_namespace_id,
         procedure_template_constraint_argument_values::organization_id
     );
+    impl ::diesel_builders::GetColumn<aps_values::values::resource_namespace_id>
+        for ProcedureTemplateConstraintArgumentValue
+    {
+        fn get_column_ref(
+            &self,
+        ) -> &<procedure_template_constraint_argument_values::procedure_template_namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
+            &self.procedure_template_namespace_id
+        }
+    }
+    impl ::diesel_builders::GetColumn<aps_values::values::resource_id>
+        for ProcedureTemplateConstraintArgumentValue
+    {
+        fn get_column_ref(
+            &self,
+        ) -> &<procedure_template_constraint_argument_values::procedure_template_id as ::diesel_builders::ColumnTyped>::ColumnType{
+            &self.procedure_template_id
+        }
+    }
     impl ::diesel_builders::GetColumn<aps_values::values::namespace_id>
         for ProcedureTemplateConstraintArgumentValue
     {
@@ -779,6 +940,8 @@ pub mod procedure_template_constraint_argument_values_model {
         #[must_use]
         pub fn key(&self) -> ProcedureTemplateConstraintArgumentValueKey {
             ProcedureTemplateConstraintArgumentValueKey {
+                procedure_template_namespace_id: self.procedure_template_namespace_id,
+                procedure_template_id: self.procedure_template_id,
                 namespace_id: self.namespace_id,
                 id: self.id,
             }
@@ -799,6 +962,10 @@ pub mod procedure_template_constraint_argument_values_model {
         ::serde::Deserialize,
     )]
     pub struct ProcedureTemplateConstraintArgumentValueKey {
+        /// The `procedure_template_namespace_id` column of the key.
+        pub procedure_template_namespace_id: ::rosetta_uuid::Uuid,
+        /// The `procedure_template_id` column of the key.
+        pub procedure_template_id: ::rosetta_uuid::Uuid,
         /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
         /// The `id` column of the key.
@@ -823,19 +990,39 @@ pub mod procedure_template_constraint_argument_values_model {
         T: ::diesel::associations::HasTable<
                 Table = procedure_template_constraint_argument_values::table,
             > + ::diesel_builders::SetColumn<
+                procedure_template_constraint_argument_values::procedure_template_namespace_id,
+            > + ::diesel_builders::SetColumn<
+                procedure_template_constraint_argument_values::procedure_template_id,
+            > + ::diesel_builders::SetColumn<
                 procedure_template_constraint_argument_values::namespace_id,
             > + ::diesel_builders::SetColumn<procedure_template_constraint_argument_values::id>
+            + ::diesel_builders::SetColumn<::aps_values::values::resource_namespace_id>
+            + ::diesel_builders::SetColumn<::aps_values::values::resource_id>
             + ::diesel_builders::SetColumn<::aps_values::values::namespace_id>
             + ::diesel_builders::SetColumn<::aps_values::values::id>,
     {
         #[inline]
         fn key_ref(&mut self, key: ProcedureTemplateConstraintArgumentValueKey) -> &mut Self {
             ::diesel_builders::SetColumn::<
+                procedure_template_constraint_argument_values::procedure_template_namespace_id,
+            >::set_column(self, key.procedure_template_namespace_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_constraint_argument_values::procedure_template_id,
+            >::set_column(self, key.procedure_template_id);
+            ::diesel_builders::SetColumn::<
                 procedure_template_constraint_argument_values::namespace_id,
             >::set_column(self, key.namespace_id);
             ::diesel_builders::SetColumn::<
                 procedure_template_constraint_argument_values::id,
             >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_values::values::resource_namespace_id>::set_column(
+                self,
+                key.procedure_template_namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_values::values::resource_id>::set_column(
+                self,
+                key.procedure_template_id,
+            );
             ::diesel_builders::SetColumn::<::aps_values::values::namespace_id>::set_column(
                 self,
                 key.namespace_id,
@@ -878,10 +1065,26 @@ pub mod procedure_template_constraint_argument_values_model {
         T: ::diesel::associations::HasTable<
                 Table = procedure_template_constraint_argument_values::table,
             > + ::diesel_builders::TrySetColumn<
+                procedure_template_constraint_argument_values::procedure_template_namespace_id,
+            > + ::diesel_builders::TrySetColumn<
+                procedure_template_constraint_argument_values::procedure_template_id,
+            > + ::diesel_builders::TrySetColumn<
                 procedure_template_constraint_argument_values::namespace_id,
             > + ::diesel_builders::TrySetColumn<procedure_template_constraint_argument_values::id>
+            + ::diesel_builders::TrySetColumn<::aps_values::values::resource_namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_values::values::resource_id>
             + ::diesel_builders::TrySetColumn<::aps_values::values::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_values::values::id>,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_template_constraint_argument_values::procedure_template_namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_template_constraint_argument_values::procedure_template_id,
+            >>::Error,
+        >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 procedure_template_constraint_argument_values::namespace_id,
@@ -891,6 +1094,15 @@ pub mod procedure_template_constraint_argument_values_model {
             <T as ::diesel_builders::ValidateColumn<
                 procedure_template_constraint_argument_values::id,
             >>::Error,
+        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_values::values::resource_namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<::aps_values::values::resource_id>>::Error,
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<::aps_values::values::namespace_id>>::Error,
@@ -904,11 +1116,24 @@ pub mod procedure_template_constraint_argument_values_model {
             key: ProcedureTemplateConstraintArgumentValueKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError> {
             ::diesel_builders::TrySetColumn::<
+                procedure_template_constraint_argument_values::procedure_template_namespace_id,
+            >::try_set_column(self, key.procedure_template_namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                procedure_template_constraint_argument_values::procedure_template_id,
+            >::try_set_column(self, key.procedure_template_id)?;
+            ::diesel_builders::TrySetColumn::<
                 procedure_template_constraint_argument_values::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
                 procedure_template_constraint_argument_values::id,
             >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_values::values::resource_namespace_id,
+            >::try_set_column(self, key.procedure_template_namespace_id)?;
+            ::diesel_builders::TrySetColumn::<::aps_values::values::resource_id>::try_set_column(
+                self,
+                key.procedure_template_id,
+            )?;
             ::diesel_builders::TrySetColumn::<::aps_values::values::namespace_id>::try_set_column(
                 self,
                 key.namespace_id,
@@ -922,26 +1147,44 @@ pub mod procedure_template_constraint_argument_values_model {
     impl From<ProcedureTemplateConstraintArgumentValueKey> for ::aps_values::ValueKey {
         #[inline]
         fn from(key: ProcedureTemplateConstraintArgumentValueKey) -> Self {
-            Self { namespace_id: key.namespace_id, id: key.id }
+            Self {
+                resource_namespace_id: key.procedure_template_namespace_id,
+                resource_id: key.procedure_template_id,
+                namespace_id: key.namespace_id,
+                id: key.id,
+            }
         }
     }
     impl ::diesel::expression_methods::EqAll<ProcedureTemplateConstraintArgumentValueKey>
         for (
+            procedure_template_constraint_argument_values::procedure_template_namespace_id,
+            procedure_template_constraint_argument_values::procedure_template_id,
             procedure_template_constraint_argument_values::namespace_id,
             procedure_template_constraint_argument_values::id,
         )
     {
-        type Output =
-            <(
-                procedure_template_constraint_argument_values::namespace_id,
-                procedure_template_constraint_argument_values::id,
-            ) as ::diesel::expression_methods::EqAll<(
-                ::rosetta_uuid::Uuid,
-                ::rosetta_uuid::Uuid,
-            )>>::Output;
+        type Output = <(
+            procedure_template_constraint_argument_values::procedure_template_namespace_id,
+            procedure_template_constraint_argument_values::procedure_template_id,
+            procedure_template_constraint_argument_values::namespace_id,
+            procedure_template_constraint_argument_values::id,
+        ) as ::diesel::expression_methods::EqAll<(
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+        )>>::Output;
         #[inline]
         fn eq_all(self, key: ProcedureTemplateConstraintArgumentValueKey) -> Self::Output {
-            ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
+            ::diesel::expression_methods::EqAll::eq_all(
+                self,
+                (
+                    key.procedure_template_namespace_id,
+                    key.procedure_template_id,
+                    key.namespace_id,
+                    key.id,
+                ),
+            )
         }
     }
     ::diesel::allow_tables_to_appear_in_same_query!(
@@ -958,7 +1201,7 @@ pub mod procedure_template_constraint_argument_values_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_constraint_argument_values,
-        ::aps_value_declarations::procedure_templates
+        ::aps_procedure_templates::procedure_templates
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_constraint_argument_values,
@@ -988,7 +1231,12 @@ pub mod procedure_template_constraint_arguments_model {
     /// `procedure_template_constraint_argument_values` holds.
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
-    #[diesel(primary_key(namespace_id, id))]
+    #[diesel(primary_key(
+        procedure_template_namespace_id,
+        procedure_template_id,
+        namespace_id,
+        id
+    ))]
     #[table_model(
         foreign_key(
             (
@@ -1012,20 +1260,38 @@ pub mod procedure_template_constraint_arguments_model {
     #[table_model(
         foreign_key(
             (
-                variable_namespace_id,
-                variable_id,
                 procedure_template_namespace_id,
                 procedure_template_id,
+                root_kind,
                 organization_namespace_id,
                 organization_id
             ),
             (
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id,
-                ::aps_value_declarations::value_declarations::resource_namespace_id,
-                ::aps_value_declarations::value_declarations::resource_id,
-                ::aps_value_declarations::value_declarations::organization_namespace_id,
-                ::aps_value_declarations::value_declarations::organization_id
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::kind,
+                ::aps_procedure_templates::procedure_templates::organization_namespace_id,
+                ::aps_procedure_templates::procedure_templates::organization_id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                procedure_template_namespace_id,
+                procedure_template_id,
+                variable_namespace_id,
+                variable_id,
+                organization_namespace_id,
+                organization_id
+            ),
+            (
+                ::aps_procedure_templates::value_declarations::owner_namespace_id,
+                ::aps_procedure_templates::value_declarations::owner_id,
+                ::aps_procedure_templates::value_declarations::namespace_id,
+                ::aps_procedure_templates::value_declarations::id,
+                ::aps_procedure_templates::value_declarations::organization_namespace_id,
+                ::aps_procedure_templates::value_declarations::organization_id
             )
         )
     )]
@@ -1066,6 +1332,12 @@ pub mod procedure_template_constraint_arguments_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         procedure_template_id: ::rosetta_uuid::Uuid,
+        /// Resource kind of the template copy holding this row, `ownable` for a
+        /// live template.
+        #[table_model(database_default)]
+        #[infallible]
+        #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
+        root_kind: ::aps_authz_resource_kind::ResourceKind,
         /// Namespace of `variable_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
@@ -1082,19 +1354,19 @@ pub mod procedure_template_constraint_arguments_model {
     ::diesel_builders::prelude::unique_index!(
         procedure_template_constraint_arguments::constraint_namespace_id,
         procedure_template_constraint_arguments::constraint_id,
-        procedure_template_constraint_arguments::position,
         procedure_template_constraint_arguments::procedure_template_namespace_id,
         procedure_template_constraint_arguments::procedure_template_id,
+        procedure_template_constraint_arguments::position,
         procedure_template_constraint_arguments::organization_namespace_id,
         procedure_template_constraint_arguments::organization_id
     );
     ::diesel_builders::prelude::unique_index!(
         procedure_template_constraint_arguments::constraint_namespace_id,
         procedure_template_constraint_arguments::constraint_id,
-        procedure_template_constraint_arguments::position,
-        procedure_template_constraint_arguments::fixed,
         procedure_template_constraint_arguments::procedure_template_namespace_id,
         procedure_template_constraint_arguments::procedure_template_id,
+        procedure_template_constraint_arguments::position,
+        procedure_template_constraint_arguments::fixed,
         procedure_template_constraint_arguments::organization_namespace_id,
         procedure_template_constraint_arguments::organization_id
     );
@@ -1153,7 +1425,12 @@ pub mod procedure_template_constraint_arguments_model {
         #[inline]
         #[must_use]
         pub fn key(&self) -> ProcedureTemplateConstraintArgumentKey {
-            ProcedureTemplateConstraintArgumentKey { namespace_id: self.namespace_id, id: self.id }
+            ProcedureTemplateConstraintArgumentKey {
+                procedure_template_namespace_id: self.procedure_template_namespace_id,
+                procedure_template_id: self.procedure_template_id,
+                namespace_id: self.namespace_id,
+                id: self.id,
+            }
         }
     }
     /// The primary key of a row of `procedure_template_constraint_arguments`.
@@ -1170,6 +1447,10 @@ pub mod procedure_template_constraint_arguments_model {
         ::serde::Deserialize,
     )]
     pub struct ProcedureTemplateConstraintArgumentKey {
+        /// The `procedure_template_namespace_id` column of the key.
+        pub procedure_template_namespace_id: ::rosetta_uuid::Uuid,
+        /// The `procedure_template_id` column of the key.
+        pub procedure_template_id: ::rosetta_uuid::Uuid,
         /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
         /// The `id` column of the key.
@@ -1191,11 +1472,21 @@ pub mod procedure_template_constraint_arguments_model {
     impl<T> SetProcedureTemplateConstraintArgumentKey for T
     where
         T: ::diesel::associations::HasTable<Table = procedure_template_constraint_arguments::table>
-            + ::diesel_builders::SetColumn<procedure_template_constraint_arguments::namespace_id>
+            + ::diesel_builders::SetColumn<
+                procedure_template_constraint_arguments::procedure_template_namespace_id,
+            > + ::diesel_builders::SetColumn<
+                procedure_template_constraint_arguments::procedure_template_id,
+            > + ::diesel_builders::SetColumn<procedure_template_constraint_arguments::namespace_id>
             + ::diesel_builders::SetColumn<procedure_template_constraint_arguments::id>,
     {
         #[inline]
         fn key_ref(&mut self, key: ProcedureTemplateConstraintArgumentKey) -> &mut Self {
+            ::diesel_builders::SetColumn::<
+                procedure_template_constraint_arguments::procedure_template_namespace_id,
+            >::set_column(self, key.procedure_template_namespace_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_constraint_arguments::procedure_template_id,
+            >::set_column(self, key.procedure_template_id);
             ::diesel_builders::SetColumn::<
                 procedure_template_constraint_arguments::namespace_id,
             >::set_column(self, key.namespace_id);
@@ -1237,8 +1528,22 @@ pub mod procedure_template_constraint_arguments_model {
     impl<T> TrySetProcedureTemplateConstraintArgumentKey for T
     where
         T: ::diesel::associations::HasTable<Table = procedure_template_constraint_arguments::table>
-            + ::diesel_builders::TrySetColumn<procedure_template_constraint_arguments::namespace_id>
+            + ::diesel_builders::TrySetColumn<
+                procedure_template_constraint_arguments::procedure_template_namespace_id,
+            > + ::diesel_builders::TrySetColumn<
+                procedure_template_constraint_arguments::procedure_template_id,
+            > + ::diesel_builders::TrySetColumn<procedure_template_constraint_arguments::namespace_id>
             + ::diesel_builders::TrySetColumn<procedure_template_constraint_arguments::id>,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_template_constraint_arguments::procedure_template_namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_template_constraint_arguments::procedure_template_id,
+            >>::Error,
+        >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 procedure_template_constraint_arguments::namespace_id,
@@ -1257,6 +1562,12 @@ pub mod procedure_template_constraint_arguments_model {
             key: ProcedureTemplateConstraintArgumentKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError> {
             ::diesel_builders::TrySetColumn::<
+                procedure_template_constraint_arguments::procedure_template_namespace_id,
+            >::try_set_column(self, key.procedure_template_namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                procedure_template_constraint_arguments::procedure_template_id,
+            >::try_set_column(self, key.procedure_template_id)?;
+            ::diesel_builders::TrySetColumn::<
                 procedure_template_constraint_arguments::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
@@ -1267,21 +1578,34 @@ pub mod procedure_template_constraint_arguments_model {
     }
     impl ::diesel::expression_methods::EqAll<ProcedureTemplateConstraintArgumentKey>
         for (
+            procedure_template_constraint_arguments::procedure_template_namespace_id,
+            procedure_template_constraint_arguments::procedure_template_id,
             procedure_template_constraint_arguments::namespace_id,
             procedure_template_constraint_arguments::id,
         )
     {
-        type Output =
-            <(
-                procedure_template_constraint_arguments::namespace_id,
-                procedure_template_constraint_arguments::id,
-            ) as ::diesel::expression_methods::EqAll<(
-                ::rosetta_uuid::Uuid,
-                ::rosetta_uuid::Uuid,
-            )>>::Output;
+        type Output = <(
+            procedure_template_constraint_arguments::procedure_template_namespace_id,
+            procedure_template_constraint_arguments::procedure_template_id,
+            procedure_template_constraint_arguments::namespace_id,
+            procedure_template_constraint_arguments::id,
+        ) as ::diesel::expression_methods::EqAll<(
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+        )>>::Output;
         #[inline]
         fn eq_all(self, key: ProcedureTemplateConstraintArgumentKey) -> Self::Output {
-            ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
+            ::diesel::expression_methods::EqAll::eq_all(
+                self,
+                (
+                    key.procedure_template_namespace_id,
+                    key.procedure_template_id,
+                    key.namespace_id,
+                    key.id,
+                ),
+            )
         }
     }
     ::diesel::allow_tables_to_appear_in_same_query!(
@@ -1290,7 +1614,11 @@ pub mod procedure_template_constraint_arguments_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_constraint_arguments,
-        ::aps_value_declarations::value_declarations
+        ::aps_procedure_templates::procedure_templates
+    );
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        procedure_template_constraint_arguments,
+        ::aps_procedure_templates::value_declarations
     );
 }
 pub use procedure_template_constraint_arguments_model::*;
@@ -1314,31 +1642,38 @@ pub mod procedure_template_constraints_model {
     /// A constraint catalog function a run of the template meets at completion.
     #[diesel(
         belongs_to(
-            aps_value_declarations::CatalogFunction,
+            aps_procedure_templates::CatalogFunction,
             foreign_key = catalog_function_id
         )
     )]
-    #[diesel(primary_key(namespace_id, id))]
+    #[diesel(primary_key(
+        procedure_template_namespace_id,
+        procedure_template_id,
+        namespace_id,
+        id
+    ))]
     #[table_model(
         foreign_key(
             (
                 procedure_template_namespace_id,
                 procedure_template_id,
+                root_kind,
                 organization_namespace_id,
                 organization_id
             ),
             (
-                ::aps_value_declarations::procedure_templates::namespace_id,
-                ::aps_value_declarations::procedure_templates::id,
-                ::aps_value_declarations::procedure_templates::organization_namespace_id,
-                ::aps_value_declarations::procedure_templates::organization_id
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::kind,
+                ::aps_procedure_templates::procedure_templates::organization_namespace_id,
+                ::aps_procedure_templates::procedure_templates::organization_id
             )
         )
     )]
     #[table_model(
         foreign_key(
             (catalog_function_id),
-            (::aps_value_declarations::catalog_functions::id)
+            (::aps_procedure_templates::catalog_functions::id)
         )
     )]
     #[diesel(table_name = procedure_template_constraints)]
@@ -1361,6 +1696,11 @@ pub mod procedure_template_constraints_model {
         /// Template whose runs meet the constraint.
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         procedure_template_id: ::rosetta_uuid::Uuid,
+        /// Resource kind of the template copy holding this row, `ownable` for a
+        /// live template.
+        #[table_model(database_default)]
+        #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
+        root_kind: ::aps_authz_resource_kind::ResourceKind,
         /// Function the runs meet.
         catalog_function_id: String,
     }
@@ -1386,7 +1726,12 @@ pub mod procedure_template_constraints_model {
         #[inline]
         #[must_use]
         pub fn key(&self) -> ProcedureTemplateConstraintKey {
-            ProcedureTemplateConstraintKey { namespace_id: self.namespace_id, id: self.id }
+            ProcedureTemplateConstraintKey {
+                procedure_template_namespace_id: self.procedure_template_namespace_id,
+                procedure_template_id: self.procedure_template_id,
+                namespace_id: self.namespace_id,
+                id: self.id,
+            }
         }
     }
     /// The primary key of a row of `procedure_template_constraints`.
@@ -1403,6 +1748,10 @@ pub mod procedure_template_constraints_model {
         ::serde::Deserialize,
     )]
     pub struct ProcedureTemplateConstraintKey {
+        /// The `procedure_template_namespace_id` column of the key.
+        pub procedure_template_namespace_id: ::rosetta_uuid::Uuid,
+        /// The `procedure_template_id` column of the key.
+        pub procedure_template_id: ::rosetta_uuid::Uuid,
         /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
         /// The `id` column of the key.
@@ -1424,11 +1773,20 @@ pub mod procedure_template_constraints_model {
     impl<T> SetProcedureTemplateConstraintKey for T
     where
         T: ::diesel::associations::HasTable<Table = procedure_template_constraints::table>
+            + ::diesel_builders::SetColumn<
+                procedure_template_constraints::procedure_template_namespace_id,
+            > + ::diesel_builders::SetColumn<procedure_template_constraints::procedure_template_id>
             + ::diesel_builders::SetColumn<procedure_template_constraints::namespace_id>
             + ::diesel_builders::SetColumn<procedure_template_constraints::id>,
     {
         #[inline]
         fn key_ref(&mut self, key: ProcedureTemplateConstraintKey) -> &mut Self {
+            ::diesel_builders::SetColumn::<
+                procedure_template_constraints::procedure_template_namespace_id,
+            >::set_column(self, key.procedure_template_namespace_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_constraints::procedure_template_id,
+            >::set_column(self, key.procedure_template_id);
             ::diesel_builders::SetColumn::<
                 procedure_template_constraints::namespace_id,
             >::set_column(self, key.namespace_id);
@@ -1439,26 +1797,44 @@ pub mod procedure_template_constraints_model {
         }
     }
     impl ::diesel::expression_methods::EqAll<ProcedureTemplateConstraintKey>
-        for (procedure_template_constraints::namespace_id, procedure_template_constraints::id)
-    {
-        type Output = <(
+        for (
+            procedure_template_constraints::procedure_template_namespace_id,
+            procedure_template_constraints::procedure_template_id,
             procedure_template_constraints::namespace_id,
             procedure_template_constraints::id,
-        ) as ::diesel::expression_methods::EqAll<
-            (::rosetta_uuid::Uuid, ::rosetta_uuid::Uuid),
-        >>::Output;
+        )
+    {
+        type Output = <(
+            procedure_template_constraints::procedure_template_namespace_id,
+            procedure_template_constraints::procedure_template_id,
+            procedure_template_constraints::namespace_id,
+            procedure_template_constraints::id,
+        ) as ::diesel::expression_methods::EqAll<(
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+        )>>::Output;
         #[inline]
         fn eq_all(self, key: ProcedureTemplateConstraintKey) -> Self::Output {
-            ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
+            ::diesel::expression_methods::EqAll::eq_all(
+                self,
+                (
+                    key.procedure_template_namespace_id,
+                    key.procedure_template_id,
+                    key.namespace_id,
+                    key.id,
+                ),
+            )
         }
     }
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_constraints,
-        ::aps_value_declarations::catalog_functions
+        ::aps_procedure_templates::catalog_functions
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_constraints,
-        ::aps_value_declarations::procedure_templates
+        ::aps_procedure_templates::procedure_templates
     );
 }
 pub use procedure_template_constraints_model::*;
@@ -1484,7 +1860,12 @@ pub mod procedure_template_origin_condition_arguments_model {
     /// `procedure_template_origin_condition_values` holds.
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
-    #[diesel(primary_key(namespace_id, id))]
+    #[diesel(primary_key(
+        procedure_template_namespace_id,
+        procedure_template_id,
+        namespace_id,
+        id
+    ))]
     #[table_model(
         foreign_key(
             (
@@ -1512,36 +1893,54 @@ pub mod procedure_template_origin_condition_arguments_model {
     #[table_model(
         foreign_key(
             (
-                origin_variable_namespace_id,
-                origin_variable_id,
-                required_template_namespace_id,
-                required_template_id
+                procedure_template_namespace_id,
+                procedure_template_id,
+                root_kind,
+                organization_namespace_id,
+                organization_id
             ),
             (
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id,
-                ::aps_value_declarations::value_declarations::resource_namespace_id,
-                ::aps_value_declarations::value_declarations::resource_id
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::kind,
+                ::aps_procedure_templates::procedure_templates::organization_namespace_id,
+                ::aps_procedure_templates::procedure_templates::organization_id
             )
         )
     )]
     #[table_model(
         foreign_key(
             (
-                requiring_variable_namespace_id,
-                requiring_variable_id,
                 procedure_template_namespace_id,
                 procedure_template_id,
+                requiring_variable_namespace_id,
+                requiring_variable_id,
                 organization_namespace_id,
                 organization_id
             ),
             (
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id,
-                ::aps_value_declarations::value_declarations::resource_namespace_id,
-                ::aps_value_declarations::value_declarations::resource_id,
-                ::aps_value_declarations::value_declarations::organization_namespace_id,
-                ::aps_value_declarations::value_declarations::organization_id
+                ::aps_procedure_templates::value_declarations::owner_namespace_id,
+                ::aps_procedure_templates::value_declarations::owner_id,
+                ::aps_procedure_templates::value_declarations::namespace_id,
+                ::aps_procedure_templates::value_declarations::id,
+                ::aps_procedure_templates::value_declarations::organization_namespace_id,
+                ::aps_procedure_templates::value_declarations::organization_id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                required_template_namespace_id,
+                required_template_id,
+                origin_variable_namespace_id,
+                origin_variable_id
+            ),
+            (
+                ::aps_procedure_templates::value_declarations::owner_namespace_id,
+                ::aps_procedure_templates::value_declarations::owner_id,
+                ::aps_procedure_templates::value_declarations::namespace_id,
+                ::aps_procedure_templates::value_declarations::id
             )
         )
     )]
@@ -1582,6 +1981,12 @@ pub mod procedure_template_origin_condition_arguments_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         procedure_template_id: ::rosetta_uuid::Uuid,
+        /// Resource kind of the template copy holding this row, `ownable` for a
+        /// live template.
+        #[table_model(database_default)]
+        #[infallible]
+        #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
+        root_kind: ::aps_authz_resource_kind::ResourceKind,
         /// Namespace of `required_template_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
@@ -1614,19 +2019,19 @@ pub mod procedure_template_origin_condition_arguments_model {
     ::diesel_builders::prelude::unique_index!(
         procedure_template_origin_condition_arguments::condition_namespace_id,
         procedure_template_origin_condition_arguments::condition_id,
-        procedure_template_origin_condition_arguments::position,
         procedure_template_origin_condition_arguments::procedure_template_namespace_id,
         procedure_template_origin_condition_arguments::procedure_template_id,
+        procedure_template_origin_condition_arguments::position,
         procedure_template_origin_condition_arguments::organization_namespace_id,
         procedure_template_origin_condition_arguments::organization_id
     );
     ::diesel_builders::prelude::unique_index!(
         procedure_template_origin_condition_arguments::condition_namespace_id,
         procedure_template_origin_condition_arguments::condition_id,
-        procedure_template_origin_condition_arguments::position,
-        procedure_template_origin_condition_arguments::fixed,
         procedure_template_origin_condition_arguments::procedure_template_namespace_id,
         procedure_template_origin_condition_arguments::procedure_template_id,
+        procedure_template_origin_condition_arguments::position,
+        procedure_template_origin_condition_arguments::fixed,
         procedure_template_origin_condition_arguments::organization_namespace_id,
         procedure_template_origin_condition_arguments::organization_id
     );
@@ -1739,9 +2144,29 @@ pub mod procedure_template_origin_condition_arguments_model {
         #[must_use]
         pub fn key(&self) -> ProcedureTemplateOriginConditionArgumentKey {
             ProcedureTemplateOriginConditionArgumentKey {
+                procedure_template_namespace_id: self.procedure_template_namespace_id,
+                procedure_template_id: self.procedure_template_id,
                 namespace_id: self.namespace_id,
                 id: self.id,
             }
+        }
+        /// Returns the key of the `value_declarations` row that foreign key
+        /// `procedure_template_origin_condition_arguments
+        /// (required_template_namespace_id, required_template_id,
+        /// origin_variable_namespace_id, origin_variable_id) REFERENCES
+        /// value_declarations (owner_namespace_id, owner_id, namespace_id, id)`
+        /// references, or `None` while one of its columns is null.
+        #[inline]
+        #[must_use]
+        pub fn origin_variable_key(
+            &self,
+        ) -> Option<::aps_procedure_templates::ValueDeclarationKey> {
+            Some(::aps_procedure_templates::ValueDeclarationKey {
+                owner_namespace_id: self.required_template_namespace_id,
+                owner_id: self.required_template_id,
+                namespace_id: self.origin_variable_namespace_id?,
+                id: self.origin_variable_id?,
+            })
         }
     }
     /// The primary key of a row of
@@ -1759,6 +2184,10 @@ pub mod procedure_template_origin_condition_arguments_model {
         ::serde::Deserialize,
     )]
     pub struct ProcedureTemplateOriginConditionArgumentKey {
+        /// The `procedure_template_namespace_id` column of the key.
+        pub procedure_template_namespace_id: ::rosetta_uuid::Uuid,
+        /// The `procedure_template_id` column of the key.
+        pub procedure_template_id: ::rosetta_uuid::Uuid,
         /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
         /// The `id` column of the key.
@@ -1783,11 +2212,21 @@ pub mod procedure_template_origin_condition_arguments_model {
         T: ::diesel::associations::HasTable<
                 Table = procedure_template_origin_condition_arguments::table,
             > + ::diesel_builders::SetColumn<
+                procedure_template_origin_condition_arguments::procedure_template_namespace_id,
+            > + ::diesel_builders::SetColumn<
+                procedure_template_origin_condition_arguments::procedure_template_id,
+            > + ::diesel_builders::SetColumn<
                 procedure_template_origin_condition_arguments::namespace_id,
             > + ::diesel_builders::SetColumn<procedure_template_origin_condition_arguments::id>,
     {
         #[inline]
         fn key_ref(&mut self, key: ProcedureTemplateOriginConditionArgumentKey) -> &mut Self {
+            ::diesel_builders::SetColumn::<
+                procedure_template_origin_condition_arguments::procedure_template_namespace_id,
+            >::set_column(self, key.procedure_template_namespace_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_origin_condition_arguments::procedure_template_id,
+            >::set_column(self, key.procedure_template_id);
             ::diesel_builders::SetColumn::<
                 procedure_template_origin_condition_arguments::namespace_id,
             >::set_column(self, key.namespace_id);
@@ -1831,8 +2270,22 @@ pub mod procedure_template_origin_condition_arguments_model {
         T: ::diesel::associations::HasTable<
                 Table = procedure_template_origin_condition_arguments::table,
             > + ::diesel_builders::TrySetColumn<
+                procedure_template_origin_condition_arguments::procedure_template_namespace_id,
+            > + ::diesel_builders::TrySetColumn<
+                procedure_template_origin_condition_arguments::procedure_template_id,
+            > + ::diesel_builders::TrySetColumn<
                 procedure_template_origin_condition_arguments::namespace_id,
             > + ::diesel_builders::TrySetColumn<procedure_template_origin_condition_arguments::id>,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_template_origin_condition_arguments::procedure_template_namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_template_origin_condition_arguments::procedure_template_id,
+            >>::Error,
+        >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 procedure_template_origin_condition_arguments::namespace_id,
@@ -1850,6 +2303,12 @@ pub mod procedure_template_origin_condition_arguments_model {
             key: ProcedureTemplateOriginConditionArgumentKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError> {
             ::diesel_builders::TrySetColumn::<
+                procedure_template_origin_condition_arguments::procedure_template_namespace_id,
+            >::try_set_column(self, key.procedure_template_namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                procedure_template_origin_condition_arguments::procedure_template_id,
+            >::try_set_column(self, key.procedure_template_id)?;
+            ::diesel_builders::TrySetColumn::<
                 procedure_template_origin_condition_arguments::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
@@ -1860,21 +2319,175 @@ pub mod procedure_template_origin_condition_arguments_model {
     }
     impl ::diesel::expression_methods::EqAll<ProcedureTemplateOriginConditionArgumentKey>
         for (
+            procedure_template_origin_condition_arguments::procedure_template_namespace_id,
+            procedure_template_origin_condition_arguments::procedure_template_id,
             procedure_template_origin_condition_arguments::namespace_id,
             procedure_template_origin_condition_arguments::id,
         )
     {
-        type Output =
-            <(
-                procedure_template_origin_condition_arguments::namespace_id,
-                procedure_template_origin_condition_arguments::id,
-            ) as ::diesel::expression_methods::EqAll<(
-                ::rosetta_uuid::Uuid,
-                ::rosetta_uuid::Uuid,
-            )>>::Output;
+        type Output = <(
+            procedure_template_origin_condition_arguments::procedure_template_namespace_id,
+            procedure_template_origin_condition_arguments::procedure_template_id,
+            procedure_template_origin_condition_arguments::namespace_id,
+            procedure_template_origin_condition_arguments::id,
+        ) as ::diesel::expression_methods::EqAll<(
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+        )>>::Output;
         #[inline]
         fn eq_all(self, key: ProcedureTemplateOriginConditionArgumentKey) -> Self::Output {
-            ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
+            ::diesel::expression_methods::EqAll::eq_all(
+                self,
+                (
+                    key.procedure_template_namespace_id,
+                    key.procedure_template_id,
+                    key.namespace_id,
+                    key.id,
+                ),
+            )
+        }
+    }
+    /// Sets the `required_template_namespace_id, required_template_id,
+    /// origin_variable_namespace_id, origin_variable_id` columns of a
+    /// `procedure_template_origin_condition_arguments` row from one key on its
+    /// builder.
+    pub trait SetProcedureTemplateOriginConditionArgumentOriginVariableKey: Sized {
+        /// Sets `required_template_namespace_id`, `required_template_id`,
+        /// `origin_variable_namespace_id`, `origin_variable_id` from `key`.
+        fn origin_variable_key_ref(
+            &mut self,
+            key: ::aps_procedure_templates::ValueDeclarationKey,
+        ) -> &mut Self;
+        /// Sets `required_template_namespace_id`, `required_template_id`,
+        /// `origin_variable_namespace_id`, `origin_variable_id` from `key`.
+        #[inline]
+        #[must_use]
+        fn origin_variable_key(
+            mut self,
+            key: ::aps_procedure_templates::ValueDeclarationKey,
+        ) -> Self {
+            self.origin_variable_key_ref(key);
+            self
+        }
+    }
+    impl<T> SetProcedureTemplateOriginConditionArgumentOriginVariableKey for T
+    where
+        T: ::diesel_builders::SetColumn<
+                procedure_template_origin_condition_arguments::required_template_namespace_id,
+            > + ::diesel_builders::SetColumn<
+                procedure_template_origin_condition_arguments::required_template_id,
+            > + ::diesel_builders::SetColumn<
+                procedure_template_origin_condition_arguments::origin_variable_namespace_id,
+            > + ::diesel_builders::SetColumn<
+                procedure_template_origin_condition_arguments::origin_variable_id,
+            >,
+    {
+        #[inline]
+        fn origin_variable_key_ref(
+            &mut self,
+            key: ::aps_procedure_templates::ValueDeclarationKey,
+        ) -> &mut Self {
+            ::diesel_builders::SetColumn::<
+                procedure_template_origin_condition_arguments::required_template_namespace_id,
+            >::set_column(self, key.owner_namespace_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_origin_condition_arguments::required_template_id,
+            >::set_column(self, key.owner_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_origin_condition_arguments::origin_variable_namespace_id,
+            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_origin_condition_arguments::origin_variable_id,
+            >::set_column(self, key.id);
+            self
+        }
+    }
+    /// Checks and sets the `required_template_namespace_id,
+    /// required_template_id, origin_variable_namespace_id, origin_variable_id`
+    /// columns of a `procedure_template_origin_condition_arguments` row from
+    /// one key on its builder.
+    pub trait TrySetProcedureTemplateOriginConditionArgumentOriginVariableKey: Sized {
+        /// Checks and sets `required_template_namespace_id`,
+        /// `required_template_id`, `origin_variable_namespace_id`,
+        /// `origin_variable_id` from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        fn try_origin_variable_key_ref(
+            &mut self,
+            key: ::aps_procedure_templates::ValueDeclarationKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
+        /// Checks and sets `required_template_namespace_id`,
+        /// `required_template_id`, `origin_variable_namespace_id`,
+        /// `origin_variable_id` from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        #[inline]
+        fn try_origin_variable_key(
+            mut self,
+            key: ::aps_procedure_templates::ValueDeclarationKey,
+        ) -> Result<Self, ::validation_errors::ValidationError> {
+            self.try_origin_variable_key_ref(key)?;
+            Ok(self)
+        }
+    }
+    impl<T> TrySetProcedureTemplateOriginConditionArgumentOriginVariableKey for T
+    where
+        T: ::diesel_builders::TrySetColumn<
+                procedure_template_origin_condition_arguments::required_template_namespace_id,
+            > + ::diesel_builders::TrySetColumn<
+                procedure_template_origin_condition_arguments::required_template_id,
+            > + ::diesel_builders::TrySetColumn<
+                procedure_template_origin_condition_arguments::origin_variable_namespace_id,
+            > + ::diesel_builders::TrySetColumn<
+                procedure_template_origin_condition_arguments::origin_variable_id,
+            >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_template_origin_condition_arguments::required_template_namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_template_origin_condition_arguments::required_template_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_template_origin_condition_arguments::origin_variable_namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_template_origin_condition_arguments::origin_variable_id,
+            >>::Error,
+        >,
+    {
+        #[inline]
+        fn try_origin_variable_key_ref(
+            &mut self,
+            key: ::aps_procedure_templates::ValueDeclarationKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
+            ::diesel_builders::TrySetColumn::<
+                procedure_template_origin_condition_arguments::required_template_namespace_id,
+            >::try_set_column(self, key.owner_namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                procedure_template_origin_condition_arguments::required_template_id,
+            >::try_set_column(self, key.owner_id)?;
+            ::diesel_builders::TrySetColumn::<
+                procedure_template_origin_condition_arguments::origin_variable_namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                procedure_template_origin_condition_arguments::origin_variable_id,
+            >::try_set_column(self, key.id)?;
+            Ok(self)
         }
     }
     ::diesel::allow_tables_to_appear_in_same_query!(
@@ -1883,7 +2496,11 @@ pub mod procedure_template_origin_condition_arguments_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_origin_condition_arguments,
-        ::aps_value_declarations::value_declarations
+        ::aps_procedure_templates::procedure_templates
+    );
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        procedure_template_origin_condition_arguments,
+        ::aps_procedure_templates::value_declarations
     );
 }
 pub use procedure_template_origin_condition_arguments_model::*;
@@ -1907,20 +2524,27 @@ pub mod procedure_template_origin_condition_values_model {
     /// parameter of its function there.
     #[table_model(ancestors(aps_values::values))]
     #[table_model(error = ::validation_errors::ValidationError)]
-    #[diesel(primary_key(namespace_id, id))]
+    #[diesel(primary_key(
+        procedure_template_namespace_id,
+        procedure_template_id,
+        namespace_id,
+        id
+    ))]
     #[table_model(
         foreign_key(
             (
                 procedure_template_namespace_id,
                 procedure_template_id,
+                root_kind,
                 organization_namespace_id,
                 organization_id
             ),
             (
-                ::aps_value_declarations::procedure_templates::namespace_id,
-                ::aps_value_declarations::procedure_templates::id,
-                ::aps_value_declarations::procedure_templates::organization_namespace_id,
-                ::aps_value_declarations::procedure_templates::organization_id
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::kind,
+                ::aps_procedure_templates::procedure_templates::organization_namespace_id,
+                ::aps_procedure_templates::procedure_templates::organization_id
             )
         )
     )]
@@ -1951,20 +2575,20 @@ pub mod procedure_template_origin_condition_values_model {
             (
                 condition_namespace_id,
                 condition_id,
-                position,
-                fixed,
                 procedure_template_namespace_id,
                 procedure_template_id,
+                position,
+                fixed,
                 organization_namespace_id,
                 organization_id
             ),
             (
                 ::aps_values::procedure_template_origin_condition_arguments::condition_namespace_id,
                 ::aps_values::procedure_template_origin_condition_arguments::condition_id,
-                ::aps_values::procedure_template_origin_condition_arguments::position,
-                ::aps_values::procedure_template_origin_condition_arguments::fixed,
                 ::aps_values::procedure_template_origin_condition_arguments::procedure_template_namespace_id,
                 ::aps_values::procedure_template_origin_condition_arguments::procedure_template_id,
+                ::aps_values::procedure_template_origin_condition_arguments::position,
+                ::aps_values::procedure_template_origin_condition_arguments::fixed,
                 ::aps_values::procedure_template_origin_condition_arguments::organization_namespace_id,
                 ::aps_values::procedure_template_origin_condition_arguments::organization_id
             )
@@ -1972,8 +2596,17 @@ pub mod procedure_template_origin_condition_values_model {
     )]
     #[table_model(
         foreign_key(
-            (declaration_namespace_id, declaration_id, catalog_function_id, position),
             (
+                declaration_owner_namespace_id,
+                declaration_owner_id,
+                declaration_namespace_id,
+                declaration_id,
+                catalog_function_id,
+                position
+            ),
+            (
+                ::aps_values::catalog_function_parameters::owner_namespace_id,
+                ::aps_values::catalog_function_parameters::owner_id,
                 ::aps_values::catalog_function_parameters::namespace_id,
                 ::aps_values::catalog_function_parameters::id,
                 ::aps_values::catalog_function_parameters::catalog_function_id,
@@ -2011,15 +2644,19 @@ pub mod procedure_template_origin_condition_values_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
         /// Namespace of `procedure_template_id`.
-        #[same_as(aps_values::values::resource_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         procedure_template_namespace_id: ::rosetta_uuid::Uuid,
         /// Requiring template of the condition, which owns the value.
-        #[same_as(aps_values::values::resource_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         procedure_template_id: ::rosetta_uuid::Uuid,
+        /// Resource kind of the template copy holding this row, `ownable` for a
+        /// live template.
+        #[table_model(database_default)]
+        #[infallible]
+        #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
+        root_kind: ::aps_authz_resource_kind::ResourceKind,
         /// Namespace of `condition_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
@@ -2037,6 +2674,16 @@ pub mod procedure_template_origin_condition_values_model {
         /// Always true, keeping the value to an argument that is a fixed value.
         #[table_model(generated)]
         fixed: bool,
+        /// Namespace of `declaration_owner_id`.
+        #[same_as(aps_values::values::declaration_owner_namespace_id)]
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        declaration_owner_namespace_id: ::rosetta_uuid::Uuid,
+        /// Catalog function owning the parameter `declaration_id`.
+        #[same_as(aps_values::values::declaration_owner_id)]
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        declaration_owner_id: ::rosetta_uuid::Uuid,
         /// Namespace of `declaration_id`.
         #[same_as(aps_values::values::declaration_namespace_id)]
         #[infallible]
@@ -2051,12 +2698,30 @@ pub mod procedure_template_origin_condition_values_model {
     ::diesel_builders::prelude::unique_index!(
         procedure_template_origin_condition_values::condition_namespace_id,
         procedure_template_origin_condition_values::condition_id,
-        procedure_template_origin_condition_values::position,
         procedure_template_origin_condition_values::procedure_template_namespace_id,
         procedure_template_origin_condition_values::procedure_template_id,
+        procedure_template_origin_condition_values::position,
         procedure_template_origin_condition_values::organization_namespace_id,
         procedure_template_origin_condition_values::organization_id
     );
+    impl ::diesel_builders::GetColumn<aps_values::values::resource_namespace_id>
+        for ProcedureTemplateOriginConditionValue
+    {
+        fn get_column_ref(
+            &self,
+        ) -> &<procedure_template_origin_condition_values::procedure_template_namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
+            &self.procedure_template_namespace_id
+        }
+    }
+    impl ::diesel_builders::GetColumn<aps_values::values::resource_id>
+        for ProcedureTemplateOriginConditionValue
+    {
+        fn get_column_ref(
+            &self,
+        ) -> &<procedure_template_origin_condition_values::procedure_template_id as ::diesel_builders::ColumnTyped>::ColumnType{
+            &self.procedure_template_id
+        }
+    }
     impl ::diesel_builders::GetColumn<aps_values::values::namespace_id>
         for ProcedureTemplateOriginConditionValue
     {
@@ -2081,6 +2746,8 @@ pub mod procedure_template_origin_condition_values_model {
         #[must_use]
         pub fn key(&self) -> ProcedureTemplateOriginConditionValueKey {
             ProcedureTemplateOriginConditionValueKey {
+                procedure_template_namespace_id: self.procedure_template_namespace_id,
+                procedure_template_id: self.procedure_template_id,
                 namespace_id: self.namespace_id,
                 id: self.id,
             }
@@ -2101,6 +2768,10 @@ pub mod procedure_template_origin_condition_values_model {
         ::serde::Deserialize,
     )]
     pub struct ProcedureTemplateOriginConditionValueKey {
+        /// The `procedure_template_namespace_id` column of the key.
+        pub procedure_template_namespace_id: ::rosetta_uuid::Uuid,
+        /// The `procedure_template_id` column of the key.
+        pub procedure_template_id: ::rosetta_uuid::Uuid,
         /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
         /// The `id` column of the key.
@@ -2123,19 +2794,39 @@ pub mod procedure_template_origin_condition_values_model {
     where
         T: ::diesel::associations::HasTable<
                 Table = procedure_template_origin_condition_values::table,
+            > + ::diesel_builders::SetColumn<
+                procedure_template_origin_condition_values::procedure_template_namespace_id,
+            > + ::diesel_builders::SetColumn<
+                procedure_template_origin_condition_values::procedure_template_id,
             > + ::diesel_builders::SetColumn<procedure_template_origin_condition_values::namespace_id>
             + ::diesel_builders::SetColumn<procedure_template_origin_condition_values::id>
+            + ::diesel_builders::SetColumn<::aps_values::values::resource_namespace_id>
+            + ::diesel_builders::SetColumn<::aps_values::values::resource_id>
             + ::diesel_builders::SetColumn<::aps_values::values::namespace_id>
             + ::diesel_builders::SetColumn<::aps_values::values::id>,
     {
         #[inline]
         fn key_ref(&mut self, key: ProcedureTemplateOriginConditionValueKey) -> &mut Self {
             ::diesel_builders::SetColumn::<
+                procedure_template_origin_condition_values::procedure_template_namespace_id,
+            >::set_column(self, key.procedure_template_namespace_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_origin_condition_values::procedure_template_id,
+            >::set_column(self, key.procedure_template_id);
+            ::diesel_builders::SetColumn::<
                 procedure_template_origin_condition_values::namespace_id,
             >::set_column(self, key.namespace_id);
             ::diesel_builders::SetColumn::<
                 procedure_template_origin_condition_values::id,
             >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_values::values::resource_namespace_id>::set_column(
+                self,
+                key.procedure_template_namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_values::values::resource_id>::set_column(
+                self,
+                key.procedure_template_id,
+            );
             ::diesel_builders::SetColumn::<::aps_values::values::namespace_id>::set_column(
                 self,
                 key.namespace_id,
@@ -2178,10 +2869,26 @@ pub mod procedure_template_origin_condition_values_model {
         T: ::diesel::associations::HasTable<
                 Table = procedure_template_origin_condition_values::table,
             > + ::diesel_builders::TrySetColumn<
+                procedure_template_origin_condition_values::procedure_template_namespace_id,
+            > + ::diesel_builders::TrySetColumn<
+                procedure_template_origin_condition_values::procedure_template_id,
+            > + ::diesel_builders::TrySetColumn<
                 procedure_template_origin_condition_values::namespace_id,
             > + ::diesel_builders::TrySetColumn<procedure_template_origin_condition_values::id>
+            + ::diesel_builders::TrySetColumn<::aps_values::values::resource_namespace_id>
+            + ::diesel_builders::TrySetColumn<::aps_values::values::resource_id>
             + ::diesel_builders::TrySetColumn<::aps_values::values::namespace_id>
             + ::diesel_builders::TrySetColumn<::aps_values::values::id>,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_template_origin_condition_values::procedure_template_namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                procedure_template_origin_condition_values::procedure_template_id,
+            >>::Error,
+        >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<
                 procedure_template_origin_condition_values::namespace_id,
@@ -2191,6 +2898,15 @@ pub mod procedure_template_origin_condition_values_model {
             <T as ::diesel_builders::ValidateColumn<
                 procedure_template_origin_condition_values::id,
             >>::Error,
+        >,
+        ::validation_errors::ValidationError:
+            From<
+                <T as ::diesel_builders::ValidateColumn<
+                    ::aps_values::values::resource_namespace_id,
+                >>::Error,
+            >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<::aps_values::values::resource_id>>::Error,
         >,
         ::validation_errors::ValidationError: From<
             <T as ::diesel_builders::ValidateColumn<::aps_values::values::namespace_id>>::Error,
@@ -2204,11 +2920,24 @@ pub mod procedure_template_origin_condition_values_model {
             key: ProcedureTemplateOriginConditionValueKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError> {
             ::diesel_builders::TrySetColumn::<
+                procedure_template_origin_condition_values::procedure_template_namespace_id,
+            >::try_set_column(self, key.procedure_template_namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                procedure_template_origin_condition_values::procedure_template_id,
+            >::try_set_column(self, key.procedure_template_id)?;
+            ::diesel_builders::TrySetColumn::<
                 procedure_template_origin_condition_values::namespace_id,
             >::try_set_column(self, key.namespace_id)?;
             ::diesel_builders::TrySetColumn::<
                 procedure_template_origin_condition_values::id,
             >::try_set_column(self, key.id)?;
+            ::diesel_builders::TrySetColumn::<
+                ::aps_values::values::resource_namespace_id,
+            >::try_set_column(self, key.procedure_template_namespace_id)?;
+            ::diesel_builders::TrySetColumn::<::aps_values::values::resource_id>::try_set_column(
+                self,
+                key.procedure_template_id,
+            )?;
             ::diesel_builders::TrySetColumn::<::aps_values::values::namespace_id>::try_set_column(
                 self,
                 key.namespace_id,
@@ -2222,26 +2951,44 @@ pub mod procedure_template_origin_condition_values_model {
     impl From<ProcedureTemplateOriginConditionValueKey> for ::aps_values::ValueKey {
         #[inline]
         fn from(key: ProcedureTemplateOriginConditionValueKey) -> Self {
-            Self { namespace_id: key.namespace_id, id: key.id }
+            Self {
+                resource_namespace_id: key.procedure_template_namespace_id,
+                resource_id: key.procedure_template_id,
+                namespace_id: key.namespace_id,
+                id: key.id,
+            }
         }
     }
     impl ::diesel::expression_methods::EqAll<ProcedureTemplateOriginConditionValueKey>
         for (
+            procedure_template_origin_condition_values::procedure_template_namespace_id,
+            procedure_template_origin_condition_values::procedure_template_id,
             procedure_template_origin_condition_values::namespace_id,
             procedure_template_origin_condition_values::id,
         )
     {
-        type Output =
-            <(
-                procedure_template_origin_condition_values::namespace_id,
-                procedure_template_origin_condition_values::id,
-            ) as ::diesel::expression_methods::EqAll<(
-                ::rosetta_uuid::Uuid,
-                ::rosetta_uuid::Uuid,
-            )>>::Output;
+        type Output = <(
+            procedure_template_origin_condition_values::procedure_template_namespace_id,
+            procedure_template_origin_condition_values::procedure_template_id,
+            procedure_template_origin_condition_values::namespace_id,
+            procedure_template_origin_condition_values::id,
+        ) as ::diesel::expression_methods::EqAll<(
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+        )>>::Output;
         #[inline]
         fn eq_all(self, key: ProcedureTemplateOriginConditionValueKey) -> Self::Output {
-            ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
+            ::diesel::expression_methods::EqAll::eq_all(
+                self,
+                (
+                    key.procedure_template_namespace_id,
+                    key.procedure_template_id,
+                    key.namespace_id,
+                    key.id,
+                ),
+            )
         }
     }
     ::diesel::allow_tables_to_appear_in_same_query!(
@@ -2258,7 +3005,7 @@ pub mod procedure_template_origin_condition_values_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_origin_condition_values,
-        ::aps_value_declarations::procedure_templates
+        ::aps_procedure_templates::procedure_templates
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_origin_condition_values,
@@ -2286,11 +3033,16 @@ pub mod procedure_template_origin_conditions_model {
     /// A constraint catalog function the origin run of a requirement meets.
     #[diesel(
         belongs_to(
-            aps_value_declarations::CatalogFunction,
+            aps_procedure_templates::CatalogFunction,
             foreign_key = catalog_function_id
         )
     )]
-    #[diesel(primary_key(namespace_id, id))]
+    #[diesel(primary_key(
+        procedure_template_namespace_id,
+        procedure_template_id,
+        namespace_id,
+        id
+    ))]
     #[table_model(
         foreign_key(
             (
@@ -2304,21 +3056,39 @@ pub mod procedure_template_origin_conditions_model {
                 organization_id
             ),
             (
-                ::aps_value_declarations::procedure_template_origin_requirements::namespace_id,
-                ::aps_value_declarations::procedure_template_origin_requirements::id,
-                ::aps_value_declarations::procedure_template_origin_requirements::procedure_template_namespace_id,
-                ::aps_value_declarations::procedure_template_origin_requirements::procedure_template_id,
-                ::aps_value_declarations::procedure_template_origin_requirements::required_template_namespace_id,
-                ::aps_value_declarations::procedure_template_origin_requirements::required_template_id,
-                ::aps_value_declarations::procedure_template_origin_requirements::organization_namespace_id,
-                ::aps_value_declarations::procedure_template_origin_requirements::organization_id
+                ::aps_users::procedure_template_origin_requirements::namespace_id,
+                ::aps_users::procedure_template_origin_requirements::id,
+                ::aps_users::procedure_template_origin_requirements::procedure_template_namespace_id,
+                ::aps_users::procedure_template_origin_requirements::procedure_template_id,
+                ::aps_users::procedure_template_origin_requirements::required_template_namespace_id,
+                ::aps_users::procedure_template_origin_requirements::required_template_id,
+                ::aps_users::procedure_template_origin_requirements::organization_namespace_id,
+                ::aps_users::procedure_template_origin_requirements::organization_id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                procedure_template_namespace_id,
+                procedure_template_id,
+                root_kind,
+                organization_namespace_id,
+                organization_id
+            ),
+            (
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::kind,
+                ::aps_procedure_templates::procedure_templates::organization_namespace_id,
+                ::aps_procedure_templates::procedure_templates::organization_id
             )
         )
     )]
     #[table_model(
         foreign_key(
             (catalog_function_id),
-            (::aps_value_declarations::catalog_functions::id)
+            (::aps_procedure_templates::catalog_functions::id)
         )
     )]
     #[diesel(table_name = procedure_template_origin_conditions)]
@@ -2347,6 +3117,11 @@ pub mod procedure_template_origin_conditions_model {
         /// Requiring template.
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         procedure_template_id: ::rosetta_uuid::Uuid,
+        /// Resource kind of the template copy holding this row, `ownable` for a
+        /// live template.
+        #[table_model(database_default)]
+        #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
+        root_kind: ::aps_authz_resource_kind::ResourceKind,
         /// Namespace of `required_template_id`.
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         required_template_namespace_id: ::rosetta_uuid::Uuid,
@@ -2380,7 +3155,12 @@ pub mod procedure_template_origin_conditions_model {
         #[inline]
         #[must_use]
         pub fn key(&self) -> ProcedureTemplateOriginConditionKey {
-            ProcedureTemplateOriginConditionKey { namespace_id: self.namespace_id, id: self.id }
+            ProcedureTemplateOriginConditionKey {
+                procedure_template_namespace_id: self.procedure_template_namespace_id,
+                procedure_template_id: self.procedure_template_id,
+                namespace_id: self.namespace_id,
+                id: self.id,
+            }
         }
     }
     /// The primary key of a row of `procedure_template_origin_conditions`.
@@ -2397,6 +3177,10 @@ pub mod procedure_template_origin_conditions_model {
         ::serde::Deserialize,
     )]
     pub struct ProcedureTemplateOriginConditionKey {
+        /// The `procedure_template_namespace_id` column of the key.
+        pub procedure_template_namespace_id: ::rosetta_uuid::Uuid,
+        /// The `procedure_template_id` column of the key.
+        pub procedure_template_id: ::rosetta_uuid::Uuid,
         /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
         /// The `id` column of the key.
@@ -2418,11 +3202,21 @@ pub mod procedure_template_origin_conditions_model {
     impl<T> SetProcedureTemplateOriginConditionKey for T
     where
         T: ::diesel::associations::HasTable<Table = procedure_template_origin_conditions::table>
-            + ::diesel_builders::SetColumn<procedure_template_origin_conditions::namespace_id>
+            + ::diesel_builders::SetColumn<
+                procedure_template_origin_conditions::procedure_template_namespace_id,
+            > + ::diesel_builders::SetColumn<
+                procedure_template_origin_conditions::procedure_template_id,
+            > + ::diesel_builders::SetColumn<procedure_template_origin_conditions::namespace_id>
             + ::diesel_builders::SetColumn<procedure_template_origin_conditions::id>,
     {
         #[inline]
         fn key_ref(&mut self, key: ProcedureTemplateOriginConditionKey) -> &mut Self {
+            ::diesel_builders::SetColumn::<
+                procedure_template_origin_conditions::procedure_template_namespace_id,
+            >::set_column(self, key.procedure_template_namespace_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_origin_conditions::procedure_template_id,
+            >::set_column(self, key.procedure_template_id);
             ::diesel_builders::SetColumn::<
                 procedure_template_origin_conditions::namespace_id,
             >::set_column(self, key.namespace_id);
@@ -2434,30 +3228,47 @@ pub mod procedure_template_origin_conditions_model {
     }
     impl ::diesel::expression_methods::EqAll<ProcedureTemplateOriginConditionKey>
         for (
+            procedure_template_origin_conditions::procedure_template_namespace_id,
+            procedure_template_origin_conditions::procedure_template_id,
             procedure_template_origin_conditions::namespace_id,
             procedure_template_origin_conditions::id,
         )
     {
-        type Output =
-            <(
-                procedure_template_origin_conditions::namespace_id,
-                procedure_template_origin_conditions::id,
-            ) as ::diesel::expression_methods::EqAll<(
-                ::rosetta_uuid::Uuid,
-                ::rosetta_uuid::Uuid,
-            )>>::Output;
+        type Output = <(
+            procedure_template_origin_conditions::procedure_template_namespace_id,
+            procedure_template_origin_conditions::procedure_template_id,
+            procedure_template_origin_conditions::namespace_id,
+            procedure_template_origin_conditions::id,
+        ) as ::diesel::expression_methods::EqAll<(
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+        )>>::Output;
         #[inline]
         fn eq_all(self, key: ProcedureTemplateOriginConditionKey) -> Self::Output {
-            ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
+            ::diesel::expression_methods::EqAll::eq_all(
+                self,
+                (
+                    key.procedure_template_namespace_id,
+                    key.procedure_template_id,
+                    key.namespace_id,
+                    key.id,
+                ),
+            )
         }
     }
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_origin_conditions,
-        ::aps_value_declarations::catalog_functions
+        ::aps_procedure_templates::catalog_functions
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_origin_conditions,
-        ::aps_value_declarations::procedure_template_origin_requirements
+        ::aps_users::procedure_template_origin_requirements
+    );
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        procedure_template_origin_conditions,
+        ::aps_procedure_templates::procedure_templates
     );
 }
 pub use procedure_template_origin_conditions_model::*;
@@ -2498,12 +3309,12 @@ pub mod value_deviations_model {
     )]
     #[table_model(
         foreign_key(
-            (value_namespace_id, value_id, resource_namespace_id, resource_id),
+            (resource_namespace_id, resource_id, value_namespace_id, value_id),
             (
-                ::aps_values::values::namespace_id,
-                ::aps_values::values::id,
                 ::aps_values::values::resource_namespace_id,
-                ::aps_values::values::resource_id
+                ::aps_values::values::resource_id,
+                ::aps_values::values::namespace_id,
+                ::aps_values::values::id
             )
         )
     )]
@@ -2545,6 +3356,8 @@ pub mod value_deviations_model {
         reason: String,
     }
     ::diesel_builders::prelude::unique_index!(
+        value_deviations::resource_namespace_id,
+        value_deviations::resource_id,
         value_deviations::value_namespace_id,
         value_deviations::value_id
     );
@@ -2577,6 +3390,20 @@ pub mod value_deviations_model {
         #[must_use]
         pub fn key(&self) -> ValueDeviationKey {
             ValueDeviationKey { namespace_id: self.namespace_id, id: self.id }
+        }
+        /// Returns the key of the `values` row that foreign key
+        /// `value_deviations (resource_namespace_id, resource_id,
+        /// value_namespace_id, value_id) REFERENCES values
+        /// (resource_namespace_id, resource_id, namespace_id, id)` references.
+        #[inline]
+        #[must_use]
+        pub fn value_key(&self) -> ::aps_values::ValueKey {
+            ::aps_values::ValueKey {
+                resource_namespace_id: self.resource_namespace_id,
+                resource_id: self.resource_id,
+                namespace_id: self.value_namespace_id,
+                id: self.value_id,
+            }
         }
     }
     /// The primary key of a row of `value_deviations`.
@@ -2692,6 +3519,123 @@ pub mod value_deviations_model {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
         }
     }
+    /// Sets the `resource_namespace_id, resource_id, value_namespace_id,
+    /// value_id` columns of a `value_deviations` row from one key on its
+    /// builder.
+    pub trait SetValueDeviationValueKey: Sized {
+        /// Sets `resource_namespace_id`, `resource_id`, `value_namespace_id`,
+        /// `value_id` from `key`.
+        fn value_key_ref(&mut self, key: ::aps_values::ValueKey) -> &mut Self;
+        /// Sets `resource_namespace_id`, `resource_id`, `value_namespace_id`,
+        /// `value_id` from `key`.
+        #[inline]
+        #[must_use]
+        fn value_key(mut self, key: ::aps_values::ValueKey) -> Self {
+            self.value_key_ref(key);
+            self
+        }
+    }
+    impl<T> SetValueDeviationValueKey for T
+    where
+        T: ::diesel_builders::SetColumn<value_deviations::resource_namespace_id>
+            + ::diesel_builders::SetColumn<value_deviations::resource_id>
+            + ::diesel_builders::SetColumn<value_deviations::value_namespace_id>
+            + ::diesel_builders::SetColumn<value_deviations::value_id>,
+    {
+        #[inline]
+        fn value_key_ref(&mut self, key: ::aps_values::ValueKey) -> &mut Self {
+            ::diesel_builders::SetColumn::<value_deviations::resource_namespace_id>::set_column(
+                self,
+                key.resource_namespace_id,
+            );
+            ::diesel_builders::SetColumn::<value_deviations::resource_id>::set_column(
+                self,
+                key.resource_id,
+            );
+            ::diesel_builders::SetColumn::<value_deviations::value_namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<value_deviations::value_id>::set_column(self, key.id);
+            self
+        }
+    }
+    /// Checks and sets the `resource_namespace_id, resource_id,
+    /// value_namespace_id, value_id` columns of a `value_deviations` row from
+    /// one key on its builder.
+    pub trait TrySetValueDeviationValueKey: Sized {
+        /// Checks and sets `resource_namespace_id`, `resource_id`,
+        /// `value_namespace_id`, `value_id` from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        fn try_value_key_ref(
+            &mut self,
+            key: ::aps_values::ValueKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
+        /// Checks and sets `resource_namespace_id`, `resource_id`,
+        /// `value_namespace_id`, `value_id` from `key`.
+        ///
+        /// # Errors
+        ///
+        /// Returns a validation error if a column or a propagated value is
+        /// rejected.
+        #[inline]
+        fn try_value_key(
+            mut self,
+            key: ::aps_values::ValueKey,
+        ) -> Result<Self, ::validation_errors::ValidationError> {
+            self.try_value_key_ref(key)?;
+            Ok(self)
+        }
+    }
+    impl<T> TrySetValueDeviationValueKey for T
+    where
+        T: ::diesel_builders::TrySetColumn<value_deviations::resource_namespace_id>
+            + ::diesel_builders::TrySetColumn<value_deviations::resource_id>
+            + ::diesel_builders::TrySetColumn<value_deviations::value_namespace_id>
+            + ::diesel_builders::TrySetColumn<value_deviations::value_id>,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                value_deviations::resource_namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                value_deviations::resource_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<
+                value_deviations::value_namespace_id,
+            >>::Error,
+        >,
+        ::validation_errors::ValidationError: From<
+            <T as ::diesel_builders::ValidateColumn<value_deviations::value_id>>::Error,
+        >,
+    {
+        #[inline]
+        fn try_value_key_ref(
+            &mut self,
+            key: ::aps_values::ValueKey,
+        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
+            ::diesel_builders::TrySetColumn::<
+                value_deviations::resource_namespace_id,
+            >::try_set_column(self, key.resource_namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                value_deviations::resource_id,
+            >::try_set_column(self, key.resource_id)?;
+            ::diesel_builders::TrySetColumn::<
+                value_deviations::value_namespace_id,
+            >::try_set_column(self, key.namespace_id)?;
+            ::diesel_builders::TrySetColumn::<
+                value_deviations::value_id,
+            >::try_set_column(self, key.id)?;
+            Ok(self)
+        }
+    }
     ::diesel::allow_tables_to_appear_in_same_query!(value_deviations, ::aps_resources::resources);
     ::diesel::allow_tables_to_appear_in_same_query!(value_deviations, ::aps_values::values);
 }
@@ -2714,7 +3658,7 @@ pub mod values_model {
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
     #[diesel(belongs_to(aps_resources::TableName, foreign_key = table_name_id))]
-    #[diesel(primary_key(namespace_id, id))]
+    #[diesel(primary_key(resource_namespace_id, resource_id, namespace_id, id))]
     #[table_model(
         foreign_key(
             (
@@ -2736,62 +3680,75 @@ pub mod values_model {
     #[table_model(foreign_key((table_name_id), (::aps_resources::table_names::id)))]
     #[table_model(
         foreign_key(
-            (declaration_namespace_id, declaration_id, value_kind_id, storage_id),
             (
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id,
-                ::aps_value_declarations::value_declarations::value_kind_id,
-                ::aps_value_declarations::value_declarations::storage_id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
-            (
+                declaration_owner_namespace_id,
+                declaration_owner_id,
                 declaration_namespace_id,
                 declaration_id,
                 value_kind_id,
-                storage_id,
-                declaration_resource_namespace_id,
-                declaration_resource_id
+                storage_id
             ),
             (
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id,
-                ::aps_value_declarations::value_declarations::value_kind_id,
-                ::aps_value_declarations::value_declarations::storage_id,
-                ::aps_value_declarations::value_declarations::resource_namespace_id,
-                ::aps_value_declarations::value_declarations::resource_id
+                ::aps_procedure_templates::value_declarations::owner_namespace_id,
+                ::aps_procedure_templates::value_declarations::owner_id,
+                ::aps_procedure_templates::value_declarations::namespace_id,
+                ::aps_procedure_templates::value_declarations::id,
+                ::aps_procedure_templates::value_declarations::value_kind_id,
+                ::aps_procedure_templates::value_declarations::storage_id
             )
         )
     )]
     #[table_model(
         foreign_key(
-            (declaration_namespace_id, declaration_id, role_id),
             (
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id,
-                ::aps_value_declarations::value_declarations::role_id
+                declaration_owner_namespace_id,
+                declaration_owner_id,
+                declaration_namespace_id,
+                declaration_id,
+                role_id
+            ),
+            (
+                ::aps_procedure_templates::value_declarations::owner_namespace_id,
+                ::aps_procedure_templates::value_declarations::owner_id,
+                ::aps_procedure_templates::value_declarations::namespace_id,
+                ::aps_procedure_templates::value_declarations::id,
+                ::aps_procedure_templates::value_declarations::role_id
             )
         )
     )]
     #[table_model(
         foreign_key(
-            (declaration_namespace_id, declaration_id, maximum_length),
             (
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id,
-                ::aps_value_declarations::value_declarations::maximum_length
+                declaration_owner_namespace_id,
+                declaration_owner_id,
+                declaration_namespace_id,
+                declaration_id,
+                maximum_length
+            ),
+            (
+                ::aps_procedure_templates::value_declarations::owner_namespace_id,
+                ::aps_procedure_templates::value_declarations::owner_id,
+                ::aps_procedure_templates::value_declarations::namespace_id,
+                ::aps_procedure_templates::value_declarations::id,
+                ::aps_procedure_templates::value_declarations::maximum_length
             )
         )
     )]
     #[table_model(
         foreign_key(
-            (declaration_namespace_id, declaration_id, clock_checked),
             (
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id,
-                ::aps_value_declarations::value_declarations::clock_checked
+                declaration_owner_namespace_id,
+                declaration_owner_id,
+                declaration_namespace_id,
+                declaration_id,
+                clock_checked
+            ),
+            (
+                ::aps_procedure_templates::value_declarations::owner_namespace_id,
+                ::aps_procedure_templates::value_declarations::owner_id,
+                ::aps_procedure_templates::value_declarations::namespace_id,
+                ::aps_procedure_templates::value_declarations::id,
+                ::aps_procedure_templates::value_declarations::clock_checked
             )
         )
     )]
@@ -2799,8 +3756,8 @@ pub mod values_model {
         foreign_key(
             (value_kind_id, storage_id),
             (
-                ::aps_value_declarations::value_kinds::id,
-                ::aps_value_declarations::value_kinds::storage_id
+                ::aps_procedure_templates::value_kinds::id,
+                ::aps_procedure_templates::value_kinds::storage_id
             )
         )
     )]
@@ -2871,15 +3828,15 @@ pub mod values_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         declaration_id: ::rosetta_uuid::Uuid,
-        /// Namespace of `declaration_resource_id`.
+        /// Namespace of `declaration_owner_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        declaration_resource_namespace_id: Option<::rosetta_uuid::Uuid>,
-        /// Resource owning the declaration, absent for a parameter of a catalog
+        declaration_owner_namespace_id: ::rosetta_uuid::Uuid,
+        /// Owner of the declaration, a resource or, for a parameter, a catalog
         /// function.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        declaration_resource_id: Option<::rosetta_uuid::Uuid>,
+        declaration_owner_id: ::rosetta_uuid::Uuid,
         /// Kind of the value.
         #[infallible]
         value_kind_id: String,
@@ -2945,43 +3902,47 @@ pub mod values_model {
         clock_checked: Option<bool>,
     }
     ::diesel_builders::prelude::unique_index!(
+        values::resource_namespace_id,
+        values::resource_id,
         values::namespace_id,
         values::id,
         values::table_name_id
     );
-    ::diesel_builders::prelude::unique_index!(values::namespace_id, values::id, values::storage_id);
     ::diesel_builders::prelude::unique_index!(
-        values::namespace_id,
-        values::id,
-        values::resource_namespace_id,
-        values::resource_id
-    );
-    ::diesel_builders::prelude::unique_index!(
-        values::namespace_id,
-        values::id,
         values::resource_namespace_id,
         values::resource_id,
+        values::namespace_id,
+        values::id,
+        values::storage_id
+    );
+    ::diesel_builders::prelude::unique_index!(
+        values::resource_namespace_id,
+        values::resource_id,
+        values::namespace_id,
+        values::id,
         values::organization_namespace_id,
         values::organization_id
     );
     ::diesel_builders::prelude::unique_index!(
+        values::resource_namespace_id,
+        values::resource_id,
         values::namespace_id,
         values::id,
         values::storage_id,
-        values::resource_namespace_id,
-        values::resource_id,
         values::organization_namespace_id,
         values::organization_id
     );
     ::diesel_builders::prelude::unique_index!(
+        values::resource_namespace_id,
+        values::resource_id,
         values::namespace_id,
         values::id,
         values::organization_namespace_id,
         values::organization_id,
+        values::declaration_owner_namespace_id,
+        values::declaration_owner_id,
         values::declaration_namespace_id,
-        values::declaration_id,
-        values::resource_namespace_id,
-        values::resource_id
+        values::declaration_id
     );
     impl ::diesel_builders::ValidateColumn<values::owner_kind>
         for <values::table as ::diesel_builders::TableExt>::NewValues
@@ -3059,31 +4020,6 @@ pub mod values_model {
         #[inline]
         fn validate_record(&self) -> Result<(), ::validation_errors::ValidationError> {
             use diesel::Column;
-            if let (
-                Some(declaration_resource_namespace_id),
-                Some(declaration_resource_id),
-            ) = (
-                <Self as diesel_builders::MayGetColumn<
-                    values::declaration_resource_namespace_id,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    values::declaration_resource_id,
-                >>::may_get_column_ref(self),
-            )
-                && (*declaration_resource_namespace_id).is_none()
-                    != (*declaration_resource_id).is_none()
-            {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::values::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[
-                            crate::values::declaration_resource_namespace_id::NAME,
-                            crate::values::declaration_resource_id::NAME,
-                        ],
-                        "(declaration_resource_namespace_id IS NULL) = (declaration_resource_id IS NULL)",
-                    ),
-                );
-            }
             if let (Some(bound_asset_model_namespace_id), Some(bound_asset_model_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     values::bound_asset_model_namespace_id,
@@ -3134,7 +4070,12 @@ pub mod values_model {
         #[inline]
         #[must_use]
         pub fn key(&self) -> ValueKey {
-            ValueKey { namespace_id: self.namespace_id, id: self.id }
+            ValueKey {
+                resource_namespace_id: self.resource_namespace_id,
+                resource_id: self.resource_id,
+                namespace_id: self.namespace_id,
+                id: self.id,
+            }
         }
         /// Returns the key of the `asset_models` row that foreign key `values
         /// (bound_asset_model_namespace_id, bound_asset_model_id) REFERENCES
@@ -3163,6 +4104,10 @@ pub mod values_model {
         ::serde::Deserialize,
     )]
     pub struct ValueKey {
+        /// The `resource_namespace_id` column of the key.
+        pub resource_namespace_id: ::rosetta_uuid::Uuid,
+        /// The `resource_id` column of the key.
+        pub resource_id: ::rosetta_uuid::Uuid,
         /// The `namespace_id` column of the key.
         pub namespace_id: ::rosetta_uuid::Uuid,
         /// The `id` column of the key.
@@ -3183,11 +4128,18 @@ pub mod values_model {
     impl<T> SetValueKey for T
     where
         T: ::diesel::associations::HasTable<Table = values::table>
+            + ::diesel_builders::SetColumn<values::resource_namespace_id>
+            + ::diesel_builders::SetColumn<values::resource_id>
             + ::diesel_builders::SetColumn<values::namespace_id>
             + ::diesel_builders::SetColumn<values::id>,
     {
         #[inline]
         fn key_ref(&mut self, key: ValueKey) -> &mut Self {
+            ::diesel_builders::SetColumn::<values::resource_namespace_id>::set_column(
+                self,
+                key.resource_namespace_id,
+            );
+            ::diesel_builders::SetColumn::<values::resource_id>::set_column(self, key.resource_id);
             ::diesel_builders::SetColumn::<values::namespace_id>::set_column(
                 self,
                 key.namespace_id,
@@ -3224,8 +4176,14 @@ pub mod values_model {
     impl<T> TrySetValueKey for T
     where
         T: ::diesel::associations::HasTable<Table = values::table>
+            + ::diesel_builders::TrySetColumn<values::resource_namespace_id>
+            + ::diesel_builders::TrySetColumn<values::resource_id>
             + ::diesel_builders::TrySetColumn<values::namespace_id>
             + ::diesel_builders::TrySetColumn<values::id>,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<values::resource_namespace_id>>::Error>,
+        ::validation_errors::ValidationError:
+            From<<T as ::diesel_builders::ValidateColumn<values::resource_id>>::Error>,
         ::validation_errors::ValidationError:
             From<<T as ::diesel_builders::ValidateColumn<values::namespace_id>>::Error>,
         ::validation_errors::ValidationError:
@@ -3236,6 +4194,14 @@ pub mod values_model {
             &mut self,
             key: ValueKey,
         ) -> Result<&mut Self, ::validation_errors::ValidationError> {
+            ::diesel_builders::TrySetColumn::<values::resource_namespace_id>::try_set_column(
+                self,
+                key.resource_namespace_id,
+            )?;
+            ::diesel_builders::TrySetColumn::<values::resource_id>::try_set_column(
+                self,
+                key.resource_id,
+            )?;
             ::diesel_builders::TrySetColumn::<values::namespace_id>::try_set_column(
                 self,
                 key.namespace_id,
@@ -3244,13 +4210,26 @@ pub mod values_model {
             Ok(self)
         }
     }
-    impl ::diesel::expression_methods::EqAll<ValueKey> for (values::namespace_id, values::id) {
-        type Output = <(values::namespace_id, values::id) as ::diesel::expression_methods::EqAll<
-            (::rosetta_uuid::Uuid, ::rosetta_uuid::Uuid),
-        >>::Output;
+    impl ::diesel::expression_methods::EqAll<ValueKey>
+        for (values::resource_namespace_id, values::resource_id, values::namespace_id, values::id)
+    {
+        type Output = <(
+            values::resource_namespace_id,
+            values::resource_id,
+            values::namespace_id,
+            values::id,
+        ) as ::diesel::expression_methods::EqAll<(
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+        )>>::Output;
         #[inline]
         fn eq_all(self, key: ValueKey) -> Self::Output {
-            ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
+            ::diesel::expression_methods::EqAll::eq_all(
+                self,
+                (key.resource_namespace_id, key.resource_id, key.namespace_id, key.id),
+            )
         }
     }
     /// Sets the `bound_asset_model_namespace_id, bound_asset_model_id` columns
@@ -3344,8 +4323,8 @@ pub mod values_model {
     ::diesel::allow_tables_to_appear_in_same_query!(values, ::aps_resources::table_names);
     ::diesel::allow_tables_to_appear_in_same_query!(
         values,
-        ::aps_value_declarations::value_declarations
+        ::aps_procedure_templates::value_declarations
     );
-    ::diesel::allow_tables_to_appear_in_same_query!(values, ::aps_value_declarations::value_kinds);
+    ::diesel::allow_tables_to_appear_in_same_query!(values, ::aps_procedure_templates::value_kinds);
 }
 pub use values_model::*;

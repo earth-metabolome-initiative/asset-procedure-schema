@@ -1,7 +1,7 @@
 //! The order of the steps of a procedure template and the slots they bind.
 
 use aps_app_installations::*;
-use aps_physical_asset_models::*;
+use aps_procedure_templates::*;
 use diesel_builders::{BuildableTable, BuilderResult, Insert, TableBuilder};
 use validation_errors::ValidationError;
 
@@ -69,9 +69,9 @@ impl ProcedureTemplateStepNode for ProcedureTemplateStep {
                     parent_template_id: *self.parent_template_id(),
                     successor_step_namespace_id: successor_key.namespace_id,
                     successor_step_id: successor_key.id,
-                    organization_namespace_id: *self.organization_namespace_id(),
-                    organization_id: *self.organization_id(),
                 })
+                .organization_namespace_id(*self.organization_namespace_id())
+                .organization_id(*self.organization_id())
                 .predecessor_position(*self.position())
                 .successor_position(*successor.position())
                 .insert(conn),
@@ -100,9 +100,9 @@ impl ProcedureTemplateStepNode for ProcedureTemplateStep {
                     parent_template_id: *self.parent_template_id(),
                     child_slot_namespace_id: child_slot_key.namespace_id,
                     child_slot_id: child_slot_key.id,
-                    organization_namespace_id: *self.organization_namespace_id(),
-                    organization_id: *self.organization_id(),
                 })
+                .organization_namespace_id(*self.organization_namespace_id())
+                .organization_id(*self.organization_id())
                 .child_template_namespace_id(*child_slot.procedure_template_namespace_id())
                 .child_template_id(*child_slot.procedure_template_id())
                 .child_template_organization_namespace_id(*child_slot.organization_namespace_id())

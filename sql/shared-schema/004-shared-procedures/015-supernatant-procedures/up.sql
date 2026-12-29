@@ -417,7 +417,7 @@ BEGIN
     SELECT template.supernatant_destination_slot_namespace_id, template.supernatant_destination_slot_id INTO supernatant_destination_slot_namespace, supernatant_destination_slot
     FROM public.supernatant_procedure_templates template
     WHERE (template.namespace_id, template.id) = (NEW.namespace_id, NEW.id);
-    PERFORM public.require_single_typed_slot(supernatant_destination_slot_namespace, supernatant_destination_slot);
+    PERFORM public.require_single_typed_slot(NEW.namespace_id, NEW.id, supernatant_destination_slot_namespace, supernatant_destination_slot);
     RETURN NULL;
 END;
 $$;
@@ -434,7 +434,7 @@ BEGIN
     SELECT template.supernatant_destination_slot_namespace_id, template.supernatant_destination_slot_id INTO supernatant_destination_slot_namespace, supernatant_destination_slot
     FROM public.supernatant_procedure_templates template
     WHERE (template.namespace_id, template.id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id) AND (template.supernatant_destination_slot_namespace_id, template.supernatant_destination_slot_id) = (NEW.namespace_id, NEW.id);
-    PERFORM public.require_single_typed_slot(supernatant_destination_slot_namespace, supernatant_destination_slot);
+    PERFORM public.require_single_typed_slot(NEW.procedure_template_namespace_id, NEW.procedure_template_id, supernatant_destination_slot_namespace, supernatant_destination_slot);
     RETURN NULL;
 END;
 $$;

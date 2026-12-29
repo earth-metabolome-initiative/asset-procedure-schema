@@ -161,13 +161,35 @@ impl Schema {
                 "archived",
             );
         }
-        // `value_declarations_model_columns` and
-        // `value_declarations_owner_presence` make every row naming a typing
-        // declaration name an owner.
+        // `value_declarations_model_columns` with
+        // `value_declarations_owner_presence`, and
+        // `value_declarations_placed_into_owner` and
+        // `value_declarations_retrieved_from_owner`, make every row naming a
+        // typing, placing or retrieving declaration name an owner.
+        for foreign_key in [
+            "value_declarations_typing_declaration_fkey",
+            "value_declarations_placed_into_declaration_fkey",
+            "value_declarations_retrieved_from_declaration_fkey",
+        ] {
+            constrainer.allow_foreign_key(
+                "nullable_composite_foreign_key",
+                TargetName::new("value_declarations", false),
+                foreign_key,
+            );
+        }
+        // Both columns are generated from one `CASE` over `organization_id`, so
+        // they are `NULL` together.
         constrainer.allow_foreign_key(
             "nullable_composite_foreign_key",
             TargetName::new("value_declarations", false),
-            "value_declarations_typing_declaration_fkey",
+            "value_declarations_catalog_function_fkey",
+        );
+        // Decision K1 keys the live template of a copy through this constant
+        // kind, so the foreign key reaches only live rows.
+        constrainer.allow_column(
+            "homogeneous_column",
+            TargetName::new("procedure_templates", false),
+            "live_kind",
         );
         for &(table, foreign_key, event, _reason) in ALLOWED_CASCADES {
             constrainer.allow_referential_action(
@@ -435,7 +457,7 @@ const RESIDUAL_KEYS: &[(&str, &str, &str)] = &[
     ("storage_procedures", "namespace_id", "id"),
     ("supernatant_procedure_templates", "namespace_id", "id"),
     ("supernatant_procedures", "namespace_id", "id"),
-    ("value_declarations", "resource_namespace_id", "resource_id"),
+    ("value_declarations", "owner_namespace_id", "owner_id"),
     ("values", "resource_namespace_id", "resource_id"),
     ("volume_measuring_device_models", "namespace_id", "id"),
     ("volume_measuring_devices", "namespace_id", "id"),
@@ -472,19 +494,19 @@ const ALLOWED_CASCADES: &[(&str, &str, ReferentialEvent, &str)] = &[
     ),
     (
         "model_property_declarations",
-        "model_property_declarations_namespace_id_id_archived_fkey",
+        "model_property_declarations_declaration_archived_fkey",
         ReferentialEvent::Delete,
         "A property row specialises its declaration",
     ),
     (
         "model_property_declarations",
-        "model_property_declarations_namespace_id_id_table_name_id_fkey",
+        "model_property_declarations_declaration_table_fkey",
         ReferentialEvent::Delete,
         "A property row specialises its declaration",
     ),
     (
         "model_property_values",
-        "model_property_values_namespace_id_id_table_name_id_fkey",
+        "model_property_values_asset_model_namespace_id_asset_model_fkey",
         ReferentialEvent::Delete,
         "A property value row specialises its value",
     ),
@@ -496,13 +518,13 @@ const ALLOWED_CASCADES: &[(&str, &str, ReferentialEvent, &str)] = &[
     ),
     (
         "procedure_template_argument_values",
-        "procedure_template_argument_v_namespace_id_id_table_name_i_fkey",
+        "procedure_template_argument_v_parent_template_namespace_id_fkey",
         ReferentialEvent::Delete,
         "An argument value row specialises its value",
     ),
     (
         "procedure_template_constraint_argument_values",
-        "procedure_template_constraint_namespace_id_id_table_name_i_fkey",
+        "procedure_template_constrain_procedure_template_namespace_fkey2",
         ReferentialEvent::Delete,
         "A constraint argument value row specialises its value",
     ),
@@ -532,7 +554,7 @@ const ALLOWED_CASCADES: &[(&str, &str, ReferentialEvent, &str)] = &[
     ),
     (
         "procedure_template_origin_condition_values",
-        "procedure_template_origin_con_namespace_id_id_table_name_i_fkey",
+        "procedure_template_origin_co_procedure_template_namespace_fkey2",
         ReferentialEvent::Delete,
         "A condition argument value row specialises its value",
     ),
@@ -562,7 +584,7 @@ const ALLOWED_CASCADES: &[(&str, &str, ReferentialEvent, &str)] = &[
     ),
     (
         "procedure_template_rule_reads",
-        "procedure_template_rule_reads_rule_namespace_id_rule_id_or_fkey",
+        "procedure_template_rule_reads_rule_fkey",
         ReferentialEvent::Delete,
         "A read records a name its rule reads",
     ),
@@ -586,13 +608,13 @@ const ALLOWED_CASCADES: &[(&str, &str, ReferentialEvent, &str)] = &[
     ),
     (
         "procedure_template_variables",
-        "procedure_template_variables_namespace_id_id_archived_fkey",
+        "procedure_template_variables_declaration_archived_fkey",
         ReferentialEvent::Delete,
         "A variable row specialises its declaration",
     ),
     (
         "procedure_template_variables",
-        "procedure_template_variables_namespace_id_id_table_name_id_fkey",
+        "procedure_template_variables_declaration_table_fkey",
         ReferentialEvent::Delete,
         "A variable row specialises its declaration",
     ),

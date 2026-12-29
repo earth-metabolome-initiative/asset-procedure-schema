@@ -302,7 +302,7 @@ BEGIN
         SELECT template.retrieved_from_slot_namespace_id, template.retrieved_from_slot_id FROM public.retrieval_procedure_templates template
         WHERE (template.namespace_id, template.id) = (NEW.namespace_id, NEW.id)
     LOOP
-        PERFORM public.require_single_typed_slot(retrieved_from_slot_namespace, retrieved_from_slot);
+        PERFORM public.require_single_typed_slot(NEW.namespace_id, NEW.id, retrieved_from_slot_namespace, retrieved_from_slot);
     END LOOP;
     RETURN NULL;
 END;
@@ -321,7 +321,7 @@ BEGIN
         SELECT template.retrieved_from_slot_namespace_id, template.retrieved_from_slot_id FROM public.retrieval_procedure_templates template
         WHERE (template.namespace_id, template.id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id) AND (template.retrieved_from_slot_namespace_id, template.retrieved_from_slot_id) = (NEW.namespace_id, NEW.id)
     LOOP
-        PERFORM public.require_single_typed_slot(retrieved_from_slot_namespace, retrieved_from_slot);
+        PERFORM public.require_single_typed_slot(NEW.procedure_template_namespace_id, NEW.procedure_template_id, retrieved_from_slot_namespace, retrieved_from_slot);
     END LOOP;
     RETURN NULL;
 END;

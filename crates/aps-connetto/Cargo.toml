@@ -5,22 +5,31 @@ edition.workspace = true
 
 [dependencies]
 aps-users.workspace = true
-aps-value_declarations.workspace = true
-aps-physical_asset_models.workspace = true
+aps-procedure_templates.workspace = true
 aps-app_installations.workspace = true
 aps-assets.workspace = true
 aps-resources.workspace = true
-connetto-core = { git = "https://github.com/connetto-rs/connetto-rs", branch = "pgcat/c-shippedopts", default-features = false }
+connetto-core = { git = "https://github.com/connetto-rs/connetto-rs", rev = "c8feac787697cba214d703204eddf60a0905e8c9", default-features = false }
 diesel = { workspace = true, features = ["sqlite"] }
 diesel-builders.workspace = true
 serde.workspace = true
 
 # The browser build injects its own transport, so it leaves the native one off.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-connetto-client = { git = "https://github.com/connetto-rs/connetto-rs", branch = "pgcat/c-shippedopts", default-features = false }
+connetto-client = { git = "https://github.com/connetto-rs/connetto-rs", rev = "c8feac787697cba214d703204eddf60a0905e8c9", default-features = false }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-connetto-client = { git = "https://github.com/connetto-rs/connetto-rs", branch = "pgcat/c-shippedopts" }
+connetto-client = { git = "https://github.com/connetto-rs/connetto-rs", rev = "c8feac787697cba214d703204eddf60a0905e8c9" }
+
+[dev-dependencies]
+aps-test-utils.workspace = true
+aps-traits.workspace = true
+procedure-template-visitor.workspace = true
+rosetta-utc.workspace = true
+rosetta-uuid.workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+tikv-jemallocator = "0.6"
 
 [lints]
 workspace = true

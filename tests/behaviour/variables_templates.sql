@@ -29,30 +29,30 @@ SELECT pg_temp.new_model('a1000000-0000-7000-8000-000000000002', 'tall flask', '
 -- Catalog functions are written by migrations, and the declarations have no grant until their rules arrive, so the
 -- rows from here on are written by the owner of the schema.
 RESET ROLE;
-SELECT lives_ok($$INSERT INTO catalog_functions (id, result_kind_id, use_id, label, description) VALUES
-    ('example_constraint', 'boolean', 'constraint', 'Example constraint', 'Holds when its arguments meet the example.')$$,
+SELECT lives_ok($$INSERT INTO catalog_functions (id, result_kind_id, use_id, label, description, owner_namespace_id, owner_id) VALUES
+    ('example_constraint', 'boolean', 'constraint', 'Example constraint', 'Holds when its arguments meet the example.', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000001')$$,
   'a function used as a constraint holds its label and description');
-SELECT lives_ok($$INSERT INTO catalog_functions (id, result_kind_id, use_id, label, description) VALUES
-    ('example_derived', 'number', 'derived', 'Example derived value', 'Computes the example from its arguments.')$$,
+SELECT lives_ok($$INSERT INTO catalog_functions (id, result_kind_id, use_id, label, description, owner_namespace_id, owner_id) VALUES
+    ('example_derived', 'number', 'derived', 'Example derived value', 'Computes the example from its arguments.', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000002')$$,
   'a function used as a derived value holds its label and description');
-SELECT lives_ok($$INSERT INTO catalog_functions (id, result_kind_id, use_id, label, description) VALUES
-    ('example_recipe_condition', 'boolean', 'recipe_condition', 'Minimum share of a family of ingredients', 'Holds when the family makes up at least the share.')$$,
+SELECT lives_ok($$INSERT INTO catalog_functions (id, result_kind_id, use_id, label, description, owner_namespace_id, owner_id) VALUES
+    ('example_recipe_condition', 'boolean', 'recipe_condition', 'Minimum share of a family of ingredients', 'Holds when the family makes up at least the share.', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000003')$$,
   'a function used as a recipe condition holds its label and description');
-SELECT lives_ok($$INSERT INTO catalog_functions (id, result_kind_id, use_id, label, description) VALUES
-    ('example_containment_condition', 'boolean', 'containment_condition', 'Holds at most', 'Holds when the container holds at most the amount.')$$,
+SELECT lives_ok($$INSERT INTO catalog_functions (id, result_kind_id, use_id, label, description, owner_namespace_id, owner_id) VALUES
+    ('example_containment_condition', 'boolean', 'containment_condition', 'Holds at most', 'Holds when the container holds at most the amount.', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000004')$$,
   'a function used as a containment condition holds its label and description');
 
 -- One declaration with the limits of its storage, keyed in the founder's namespace and owned by its model.
 CREATE FUNCTION pg_temp.declare(declaration JSONB) RETURNS VOID LANGUAGE sql AS $$
-  INSERT INTO public.value_declarations (namespace_id, id, organization_namespace_id, organization_id, resource_namespace_id, resource_id,
+  INSERT INTO public.value_declarations (namespace_id, id, organization_namespace_id, organization_id, owner_namespace_id, owner_id,
       table_name_id, value_kind_id, storage_id, quantity_kind_id, ucum_code, unit, minimum_float, maximum_float, tolerance_percentage,
       range_enforcement_id, default_float, minimum_integer, maximum_integer, default_integer, default_boolean, maximum_length,
       default_text, clock_checked, nullable, asset_model_namespace_id, asset_model_id,
       asset_model_organization_namespace_id, asset_model_organization_id, typing_declaration_namespace_id, typing_declaration_id,
       role_id, requires_asset, placed_into_declaration_namespace_id, placed_into_declaration_id, retrieved_from_declaration_namespace_id,
       retrieved_from_declaration_id, minimum_count, maximum_count, shortfall_fails)
-    SELECT declared.namespace_id, declared.id, declared.organization_namespace_id, declared.organization_id, declared.resource_namespace_id,
-      declared.resource_id, declared.table_name_id, declared.value_kind_id, declared.storage_id, declared.quantity_kind_id,
+    SELECT declared.namespace_id, declared.id, declared.organization_namespace_id, declared.organization_id, declared.owner_namespace_id,
+      declared.owner_id, declared.table_name_id, declared.value_kind_id, declared.storage_id, declared.quantity_kind_id,
       (SELECT ucum_code FROM quantity_kinds WHERE id = declared.quantity_kind_id), declared.unit,
       declared.minimum_float, declared.maximum_float, declared.tolerance_percentage, declared.range_enforcement_id, declared.default_float,
       declared.minimum_integer, declared.maximum_integer, declared.default_integer, declared.default_boolean, declared.maximum_length,
@@ -68,7 +68,7 @@ $$;
 CREATE FUNCTION pg_temp.property(property UUID, model UUID, property_name TEXT, limits JSONB) RETURNS VOID LANGUAGE sql AS $$
   SELECT pg_temp.declare(jsonb_build_object('namespace_id', '30000000-0000-7000-8000-000000000001', 'id', property,
       'organization_namespace_id', '30000000-0000-7000-8000-000000000001', 'organization_id', '20000000-0000-7000-8000-000000000001',
-      'resource_namespace_id', '30000000-0000-7000-8000-000000000001', 'resource_id', model, 'table_name_id', 'model_property_declarations') || limits);
+      'owner_namespace_id', '30000000-0000-7000-8000-000000000001', 'owner_id', model, 'table_name_id', 'model_property_declarations') || limits);
   INSERT INTO public.model_property_declarations (namespace_id, id, model_namespace_id, model_id, name, organization_namespace_id, organization_id)
     VALUES ('30000000-0000-7000-8000-000000000001', property, '30000000-0000-7000-8000-000000000001', model, property_name,
       '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001');
@@ -78,7 +78,7 @@ SELECT lives_ok($$SELECT pg_temp.property('a2000000-0000-7000-8000-000000000001'
     '{"value_kind_id": "number", "storage_id": "float", "quantity_kind_id": "volume", "unit": "mL", "minimum_float": 0,
       "maximum_float": "Infinity", "tolerance_percentage": 5, "range_enforcement_id": "guideline", "default_float": 0.0005}')$$,
   'T8 T10 T11 T12 T413 T414 a property holds number limits, a finite default and a positive tolerance');
-SELECT is((SELECT (resource_namespace_id, resource_id)::text FROM value_declarations WHERE id = 'a2000000-0000-7000-8000-000000000001'),
+SELECT is((SELECT (owner_namespace_id, owner_id)::text FROM value_declarations WHERE id = 'a2000000-0000-7000-8000-000000000001'),
   '(30000000-0000-7000-8000-000000000001,a1000000-0000-7000-8000-000000000001)', 'T415 a property declaration names its model as its owner');
 SELECT lives_ok($$SELECT pg_temp.property('a2000000-0000-7000-8000-000000000002', 'a1000000-0000-7000-8000-000000000001', 'storage temperature',
     '{"value_kind_id": "number", "storage_id": "float", "quantity_kind_id": "temperature", "unit": "K", "minimum_float": 193.15,
@@ -142,22 +142,23 @@ SELECT lives_ok($$SELECT pg_temp.property('a2000000-0000-7000-8000-000000000015'
 SELECT is((SELECT count(DISTINCT name) = count(*) FROM model_property_declarations WHERE model_id = 'a1000000-0000-7000-8000-000000000001'),
   true, 'the properties of one model have distinct names');
 SELECT lives_ok($$
-  INSERT INTO catalog_functions (id, result_kind_id, use_id, label, description) VALUES
-    ('at_least', 'boolean', 'constraint', 'At least', 'Holds when the value is at least the bound.');
+  INSERT INTO catalog_functions (id, result_kind_id, use_id, label, description, owner_namespace_id, owner_id) VALUES
+    ('at_least', 'boolean', 'constraint', 'At least', 'Holds when the value is at least the bound.', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000005');
   SELECT pg_temp.declare(jsonb_build_object('namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'id', declared.id,
+      'owner_namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'owner_id', 'a4f00000-0000-7000-8000-000000000005',
       'table_name_id', 'catalog_function_parameters', 'value_kind_id', 'number', 'storage_id', 'float',
       'minimum_float', '-Infinity', 'maximum_float', 'Infinity'))
     FROM (VALUES ('a4000000-0000-7000-8000-000000000001'::uuid), ('a4000000-0000-7000-8000-000000000002')) declared (id);
-  INSERT INTO catalog_function_parameters (namespace_id, id, catalog_function_id, position, name, label, description, names_property,
+  INSERT INTO catalog_function_parameters (owner_namespace_id, owner_id, namespace_id, id, catalog_function_id, position, name, label, description, names_property,
       unit_rule_id, unit_position, ratio_scale) VALUES
-    ('bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4000000-0000-7000-8000-000000000001', 'at_least', 1, 'value', 'Value',
+    ('bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000005', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4000000-0000-7000-8000-000000000001', 'at_least', 1, 'value', 'Value',
       'The value compared with the bound.', false, 'any', NULL, false),
-    ('bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4000000-0000-7000-8000-000000000002', 'at_least', 2, 'bound', 'Bound',
+    ('bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000005', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4000000-0000-7000-8000-000000000002', 'at_least', 2, 'bound', 'Bound',
       'The least admissible value, in the unit of the value.', false, 'parameter', 1, false)$$,
   'a parameter of a catalog function is a declaration holding its kind and both bounds');
 SELECT is((SELECT count(*) FROM value_declarations WHERE table_name_id = 'catalog_function_parameters'
-    AND organization_id IS NULL AND resource_id IS NULL), 2::BIGINT,
-  'a parameter declaration names no owner and belongs to no organization');
+    AND organization_id IS NULL), 2::BIGINT,
+  'a parameter declaration has no owning resource and belongs to no organization');
 
 -- Names a row of the template cases by its kind prefix and number.
 CREATE FUNCTION pg_temp.u(prefix TEXT, number INTEGER) RETURNS UUID LANGUAGE sql IMMUTABLE AS $$
@@ -167,7 +168,7 @@ $$;
 CREATE FUNCTION pg_temp.variable(variable UUID, template UUID, variable_name TEXT, direction TEXT, limits JSONB) RETURNS VOID LANGUAGE sql AS $$
   SELECT pg_temp.declare(jsonb_build_object('namespace_id', '30000000-0000-7000-8000-000000000001', 'id', variable,
       'organization_namespace_id', '30000000-0000-7000-8000-000000000001', 'organization_id', '20000000-0000-7000-8000-000000000001',
-      'resource_namespace_id', '30000000-0000-7000-8000-000000000001', 'resource_id', template, 'table_name_id', 'procedure_template_variables')
+      'owner_namespace_id', '30000000-0000-7000-8000-000000000001', 'owner_id', template, 'table_name_id', 'procedure_template_variables')
     || limits);
   INSERT INTO public.procedure_template_variables (namespace_id, id, procedure_template_namespace_id, procedure_template_id, name, direction_id,
       organization_namespace_id, organization_id)
@@ -204,9 +205,10 @@ $$;
 -- A rule of `template` reading each of `names`.
 CREATE FUNCTION pg_temp.rule(rule UUID, template UUID, rule_expression TEXT, names TEXT[]) RETURNS VOID LANGUAGE sql AS $$
   SELECT pg_temp.new_rule(rule, template, rule_expression);
-  INSERT INTO public.procedure_template_rule_reads (namespace_id, id, organization_namespace_id, organization_id, rule_namespace_id, rule_id, name)
+  INSERT INTO public.procedure_template_rule_reads (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id,
+      procedure_template_id, rule_namespace_id, rule_id, name)
     SELECT '30000000-0000-7000-8000-000000000001', gen_random_uuid(), '30000000-0000-7000-8000-000000000001',
-      '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', rule, read_name
+      '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', template, '30000000-0000-7000-8000-000000000001', rule, read_name
     FROM unnest(names) read_name;
 $$;
 -- A requirement of `template` on its input `input_variable`, naming `required_variable` of `required_template`.
@@ -228,16 +230,17 @@ CREATE FUNCTION pg_temp.fixed_value(identifier UUID, template UUID, owner_table 
 RETURNS VOID LANGUAGE plpgsql AS $$
 BEGIN
   INSERT INTO public.values (namespace_id, id, organization_namespace_id, organization_id, resource_namespace_id, resource_id, table_name_id,
-      declaration_namespace_id, declaration_id, value_kind_id, storage_id, float_value)
+      declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id, value_kind_id, storage_id, float_value)
     VALUES ('30000000-0000-7000-8000-000000000001', identifier, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
       '30000000-0000-7000-8000-000000000001', template, owner_table::public.table_kind, 'bc3cf2e2-768c-4af9-bf86-65f23378a212',
+      'a4f00000-0000-7000-8000-000000000005', 'bc3cf2e2-768c-4af9-bf86-65f23378a212',
       ('a4000000-0000-7000-8000-00000000000' || argument_position)::uuid, 'number', 'float', 5);
   EXECUTE format('INSERT INTO %I (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id,
-      %I, %I, catalog_function_id, position, declaration_namespace_id, declaration_id)
-    VALUES (%L, %L, %L, %L, %L, %L, %L, %L, %L, %s, %L, %L)', owner_table, owner_kind || '_namespace_id', owner_kind || '_id',
+      %I, %I, catalog_function_id, position, declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id)
+    VALUES (%L, %L, %L, %L, %L, %L, %L, %L, %L, %s, %L, %L, %L, %L)', owner_table, owner_kind || '_namespace_id', owner_kind || '_id',
     '30000000-0000-7000-8000-000000000001', identifier, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
     '30000000-0000-7000-8000-000000000001', template, '30000000-0000-7000-8000-000000000001', owner, 'at_least', argument_position,
-    'bc3cf2e2-768c-4af9-bf86-65f23378a212', ('a4000000-0000-7000-8000-00000000000' || argument_position)::uuid);
+    'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000005', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', ('a4000000-0000-7000-8000-00000000000' || argument_position)::uuid);
 END
 $$;
 CREATE FUNCTION pg_temp.publish(template UUID) RETURNS VOID LANGUAGE sql AS $$
@@ -338,10 +341,11 @@ SELECT lives_ok($$
   SELECT pg_temp.variable(pg_temp.u('b1', 33), pg_temp.u('cb', 10), 'rotor volume', 'local',
     '{"value_kind_id": "number", "storage_id": "float", "quantity_kind_id": "volume", "unit": "mL", "minimum_float": 0, "maximum_float": "Infinity"}');
   INSERT INTO procedure_template_property_variables (variable_namespace_id, variable_id, resource_namespace_id, resource_id, organization_namespace_id,
-      organization_id, asset_variable_namespace_id, asset_variable_id, property_namespace_id, property_id)
+      organization_id, asset_variable_namespace_id, asset_variable_id, property_model_namespace_id, property_model_id, property_namespace_id, property_id)
     VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 33), '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10),
       '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
-      '30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 32), '30000000-0000-7000-8000-000000000001', 'a2000000-0000-7000-8000-000000000001');
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 32), '30000000-0000-7000-8000-000000000001', 'a1000000-0000-7000-8000-000000000001',
+      '30000000-0000-7000-8000-000000000001', 'a2000000-0000-7000-8000-000000000001');
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'a local reads a property declared on an ancestor of the model of an asset variable of its template, with its kind and unit');
 SELECT lives_ok($$
@@ -389,10 +393,10 @@ SELECT lives_ok($$
   'an output of a callee binds to a local the rules of the caller read');
 SELECT lives_ok($$
   SELECT pg_temp.rule(pg_temp.u('b2', 1), pg_temp.u('cb', 10), 'tissue_mass < buffer_mass', ARRAY['tissue_mass', 'buffer_mass']);
-  INSERT INTO procedure_template_rule_number_pairs (namespace_id, id, organization_namespace_id, organization_id, rule_namespace_id, rule_id,
+  INSERT INTO procedure_template_rule_number_pairs (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id, rule_namespace_id, rule_id,
       left_name, right_name)
     VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('b5', 1), '30000000-0000-7000-8000-000000000001',
-      '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', pg_temp.u('b2', 1), 'buffer_mass', 'tissue_mass');
+      '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10), '30000000-0000-7000-8000-000000000001', pg_temp.u('b2', 1), 'buffer_mass', 'tissue_mass');
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'a rule reads each local once by name and lists the pair of numbers it compares');
 SELECT lives_ok($$
@@ -909,9 +913,9 @@ SELECT throws_ok($$UPDATE procedure_template_steps SET decision_rule_id = pg_tem
   'T53 refuses a rule of another template');
 SET CONSTRAINTS ALL DEFERRED;
 ROLLBACK TO body_checks;
-SELECT throws_ok($$INSERT INTO procedure_template_rule_reads (namespace_id, id, organization_namespace_id, organization_id, rule_namespace_id, rule_id, name)
+SELECT throws_ok($$INSERT INTO procedure_template_rule_reads (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id, rule_namespace_id, rule_id, name)
     VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('e2', 54), '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
-      '30000000-0000-7000-8000-000000000001', pg_temp.u('b2', 1), 'tissue_mass')$$, '23505',
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10), '30000000-0000-7000-8000-000000000001', pg_temp.u('b2', 1), 'tissue_mass')$$, '23505',
   'duplicate key value violates unique constraint "procedure_template_rule_reads_rule_name_key"', 'T54 refuses a duplicate read name');
 ROLLBACK TO body_checks;
 SELECT is_empty($$SELECT table_name, column_name FROM information_schema.columns
@@ -932,17 +936,17 @@ SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10))$$, '23514',
   'procedure template cb000000-0000-7000-8000-000000000010 has an alternative or repeated step without a collection',
   'T422 refuses a repeated step naming no collection');
 ROLLBACK TO body_checks;
-SELECT throws_ok($$INSERT INTO procedure_template_rule_number_pairs (namespace_id, id, organization_namespace_id, organization_id, rule_namespace_id, rule_id,
+SELECT throws_ok($$INSERT INTO procedure_template_rule_number_pairs (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id, rule_namespace_id, rule_id,
       left_name, right_name)
     VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('b5', 425), '30000000-0000-7000-8000-000000000001',
-      '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', pg_temp.u('b2', 1), 'amount', 'tissue_mass')$$, '23503',
+      '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10), '30000000-0000-7000-8000-000000000001', pg_temp.u('b2', 1), 'amount', 'tissue_mass')$$, '23503',
   'insert or update on table "procedure_template_rule_number_pairs" violates foreign key constraint "procedure_template_rule_number_pairs_left_name_fkey"',
   'T425 refuses a pair naming a name the rule does not read');
 ROLLBACK TO body_checks;
-SELECT throws_ok($$INSERT INTO procedure_template_rule_number_pairs (namespace_id, id, organization_namespace_id, organization_id, rule_namespace_id, rule_id,
+SELECT throws_ok($$INSERT INTO procedure_template_rule_number_pairs (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id, rule_namespace_id, rule_id,
       left_name, right_name)
     VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('b5', 426), '30000000-0000-7000-8000-000000000001',
-      '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', pg_temp.u('b2', 1), 'buffer_mass', 'tissue_mass')$$, '23505',
+      '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10), '30000000-0000-7000-8000-000000000001', pg_temp.u('b2', 1), 'buffer_mass', 'tissue_mass')$$, '23505',
   'duplicate key value violates unique constraint "procedure_template_rule_number_pairs_rule_names_key"',
   'T425 refuses a pair stored twice');
 ROLLBACK TO body_checks;
@@ -1013,10 +1017,10 @@ SET CONSTRAINTS ALL DEFERRED;
 SELECT pg_temp.create_ownable(pg_temp.u('cb', 11));
 SELECT lives_ok($$
   INSERT INTO procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name,
-      version, previous_version_namespace_id, previous_version_id, previous_version, first_version_namespace_id, first_version_id)
+      version, previous_version_namespace_id, previous_version_id, previous_version, first_version_namespace_id, first_version_id, live_namespace_id, live_id)
     VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 11), '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
       '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'procedure_templates', 'protocol', 2,
-      '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10), 1, '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10));
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10), 1, '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10), '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 11));
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'a later version names the first version of its predecessor');
 SELECT is((SELECT (first_version_id = id) FROM procedure_templates WHERE id = pg_temp.u('cb', 10)), true, 'a first version names itself');
@@ -1031,18 +1035,18 @@ ROLLBACK TO kind_storage;
 
 CREATE FUNCTION pg_temp.store_property(value_id UUID, declaration UUID, payload JSONB) RETURNS VOID LANGUAGE sql AS $$
   INSERT INTO public.values (namespace_id, id, organization_namespace_id, organization_id, resource_namespace_id, resource_id, table_name_id,
-      declaration_namespace_id, declaration_id, declaration_resource_namespace_id, declaration_resource_id, value_kind_id, storage_id,
+      declaration_namespace_id, declaration_id, declaration_owner_namespace_id, declaration_owner_id, value_kind_id, storage_id,
       maximum_length, text_value, uuid_value, point_value, bound_asset_model_namespace_id, bound_asset_model_id, bound_asset_namespace_id, bound_asset_id)
-    SELECT declared.namespace_id, value_id, declared.organization_namespace_id, declared.organization_id, declared.resource_namespace_id,
-      declared.resource_id, 'model_property_values', declared.namespace_id, declared.id, declared.resource_namespace_id, declared.resource_id,
+    SELECT declared.namespace_id, value_id, declared.organization_namespace_id, declared.organization_id, declared.owner_namespace_id,
+      declared.owner_id, 'model_property_values', declared.namespace_id, declared.id, declared.owner_namespace_id, declared.owner_id,
       declared.value_kind_id, declared.storage_id, declared.maximum_length, payload ->> 'text', (payload ->> 'uuid')::uuid,
       postgis.ST_GeogFromText(payload ->> 'point'), (payload ->> 'model_namespace')::uuid, (payload ->> 'model')::uuid,
       (payload ->> 'asset_namespace')::uuid, (payload ->> 'asset')::uuid
     FROM value_declarations declared WHERE declared.id = declaration;
   INSERT INTO model_property_values (namespace_id, id, organization_namespace_id, organization_id, asset_model_namespace_id, asset_model_id,
       declaration_namespace_id, declaration_id, declaration_model_namespace_id, declaration_model_id)
-    SELECT namespace_id, value_id, organization_namespace_id, organization_id, resource_namespace_id, resource_id,
-      namespace_id, id, resource_namespace_id, resource_id FROM value_declarations WHERE id = declaration;
+    SELECT namespace_id, value_id, organization_namespace_id, organization_id, owner_namespace_id, owner_id,
+      namespace_id, id, owner_namespace_id, owner_id FROM value_declarations WHERE id = declaration;
 $$;
 
 SELECT lives_ok($$
@@ -1141,7 +1145,7 @@ RESET ROLE;
 
 SELECT lives_ok($$
   INSERT INTO public.values (namespace_id, id, organization_namespace_id, organization_id, resource_namespace_id, resource_id, table_name_id,
-      declaration_namespace_id, declaration_id, declaration_resource_namespace_id, declaration_resource_id, value_kind_id, storage_id,
+      declaration_namespace_id, declaration_id, declaration_owner_namespace_id, declaration_owner_id, value_kind_id, storage_id,
       maximum_length, text_value)
     VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('e2', 402), '30000000-0000-7000-8000-000000000001',
       '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', pg_temp.u('ec', 401),
@@ -1231,8 +1235,8 @@ FROM (VALUES
     ('T608', 'a2000000-0000-7000-8000-000000000002', 'maximum_float = NULL', 'value_declarations_number_columns', 'an absent number maximum'),
     ('T608', 'a2000000-0000-7000-8000-000000000003', 'minimum_integer = NULL', 'value_declarations_integer_columns', 'an absent integer minimum'),
     ('T608', 'a2000000-0000-7000-8000-000000000003', 'maximum_integer = NULL', 'value_declarations_integer_columns', 'an absent integer maximum'),
-    ('T609', 'a4000000-0000-7000-8000-000000000001', 'resource_namespace_id = ''30000000-0000-7000-8000-000000000001'', resource_id = ''a1000000-0000-7000-8000-000000000001'', organization_namespace_id = ''30000000-0000-7000-8000-000000000001'', organization_id = ''20000000-0000-7000-8000-000000000001''', 'value_declarations_owner_presence', 'a parameter with an owner'),
-    ('T609', 'a2000000-0000-7000-8000-000000000005', 'resource_namespace_id = NULL, resource_id = NULL, organization_namespace_id = NULL, organization_id = NULL', 'value_declarations_owner_presence', 'a property without an owner')
+    ('T609', 'a4000000-0000-7000-8000-000000000001', 'organization_namespace_id = ''30000000-0000-7000-8000-000000000001'', organization_id = ''20000000-0000-7000-8000-000000000001''', 'value_declarations_owner_presence', 'a parameter with an owner'),
+    ('T609', 'a2000000-0000-7000-8000-000000000005', 'organization_namespace_id = NULL, organization_id = NULL', 'value_declarations_owner_presence', 'a property without an owner')
 ) cases(row_id, declaration, assignment, constraint_name, refusal);
 ROLLBACK TO declaration_limits;
 
@@ -1368,7 +1372,7 @@ SELECT throws_ok(format($$SELECT pg_temp.variable(pg_temp.u('f2', 425), pg_temp.
     format('T418 refuses a declaration naming an unreadable %s', holder))
     FROM unnest(ARRAY['placed_into_declaration', 'retrieved_from_declaration']) holder;
 SELECT lives_ok($$DO $check$ BEGIN
-    IF (SELECT count(*) FROM value_declarations WHERE resource_id = 'a1000000-0000-7000-8000-000000000001') = 0
+    IF (SELECT count(*) FROM value_declarations WHERE owner_id = 'a1000000-0000-7000-8000-000000000001') = 0
         OR (SELECT count(*) FROM model_property_declarations WHERE model_id = 'a1000000-0000-7000-8000-000000000001') = 0 THEN
         RAISE EXCEPTION 'ancestor property declarations are hidden';
     END IF;
@@ -1386,7 +1390,7 @@ SELECT lives_ok($$DO $check$ BEGIN
     END IF;
 END $check$;$$, 'T609 catalog parameter declarations are readable without an owner grant');
 SELECT lives_ok($$DO $check$ BEGIN
-    IF EXISTS (SELECT 1 FROM value_declarations WHERE resource_id = pg_temp.u('cb', 1))
+    IF EXISTS (SELECT 1 FROM value_declarations WHERE owner_id = pg_temp.u('cb', 1))
         OR EXISTS (SELECT 1 FROM procedure_template_variables WHERE procedure_template_id = pg_temp.u('cb', 1)) THEN
         RAISE EXCEPTION 'unshared template declarations are visible';
     END IF;
@@ -1403,7 +1407,7 @@ VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-0000000
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
 SELECT lives_ok($$DO $check$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM procedures WHERE id = pg_temp.u('f3', 419))
-        OR EXISTS (SELECT 1 FROM value_declarations WHERE resource_id = pg_temp.u('cb', 1))
+        OR EXISTS (SELECT 1 FROM value_declarations WHERE owner_id = pg_temp.u('cb', 1))
         OR EXISTS (SELECT 1 FROM procedure_template_variables WHERE procedure_template_id = pg_temp.u('cb', 1)) THEN
         RAISE EXCEPTION 'run-only declaration visibility differs';
     END IF;

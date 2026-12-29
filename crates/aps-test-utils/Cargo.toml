@@ -4,14 +4,13 @@ version = "0.1.0"
 edition.workspace = true
 
 [dependencies]
-aps-physical_asset_models.workspace = true
+aps-procedure_templates.workspace = true
 aps-test-image = { path = "../aps-test-image" }
-aps-value_declarations.workspace = true
 aps-app_installations.workspace = true
-connetto-core = { git = "https://github.com/connetto-rs/connetto-rs", branch = "pgcat/c-shippedopts", default-features = false, features = [
+connetto-core = { git = "https://github.com/connetto-rs/connetto-rs", rev = "c8feac787697cba214d703204eddf60a0905e8c9", default-features = false, features = [
   "sqlite-functions",
 ] }
-connetto-translate = { git = "https://github.com/connetto-rs/connetto-rs", branch = "pgcat/c-shippedopts" }
+connetto-translate = { git = "https://github.com/connetto-rs/connetto-rs", rev = "c8feac787697cba214d703204eddf60a0905e8c9" }
 pg2sqlite = { git = "https://github.com/connetto-rs/pg2sqlite", branch = "main", default-features = false, features = [
   "std",
   "diesel",

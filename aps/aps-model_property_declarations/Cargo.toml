@@ -12,9 +12,10 @@ validation-errors.workspace = true
 aps-public-table_kind.workspace = true
 rosetta-utc.workspace = true
 rosetta-uuid.workspace = true
+aps-authz-resource_kind.workspace = true
 aps-assets.workspace = true
 aps-app_installations.workspace = true
-aps-value_declarations.workspace = true
+aps-procedure_templates.workspace = true
 aps-values.workspace = true
 aps-resources.workspace = true
 
