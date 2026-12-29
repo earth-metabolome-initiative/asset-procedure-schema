@@ -113,6 +113,33 @@ jobs:
           mkdir -p target/coverage
           cargo llvm-cov --release --workspace --all-targets --no-report
           cargo llvm-cov --release --workspace --doc --no-clean --lcov --output-path target/coverage/coverage.lcov
+      - name: Name the functions with mismatched data
+        run: |
+          bin="$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin"
+          invocation=$(cargo llvm-cov report --release --summary-only -v 2>&1 >/dev/null | grep -oE 'Running `[^`]*llvm-cov report[^`]*`' | head -1)
+          profile=$(grep -oE -- '-instr-profile=[^ `]+' <<<"$invocation" | cut -d= -f2)
+          grep -oE -- '-object [^ `]+' <<<"$invocation" | awk '{print $2}' > objects.txt
+          echo "profile $profile, $(wc -l < objects.txt) objects"
+          echo 'fn main() { println!("{}", std::env::args().count()); }' > empty.rs
+          rustc -C instrument-coverage empty.rs -o empty
+          LLVM_PROFILE_FILE=empty.profraw ./empty > /dev/null
+          "$bin/llvm-profdata" merge -o empty.profdata empty.profraw
+          names() { "$bin/llvm-cov" export -format=text -skip-expansions -instr-profile="$1" "$2" 2>/dev/null | jq -r '.data[0].functions[] | "\(.name)\t\(.filenames[0])"' | sort; }
+          : > mismatched.txt
+          while read -r object; do
+            count=$("$bin/llvm-cov" export -format=text -summary-only -instr-profile="$profile" "$object" 2>&1 >/dev/null | sed -n 's/.*warning: \([0-9]*\) functions have mismatched data.*/\1/p')
+            [ -z "$count" ] && continue
+            echo "$count in $object"
+            comm -23 <(names empty.profdata "$object") <(names "$profile" "$object") | sed "s|^|$(basename "$object")\t|" >> mismatched.txt
+          done < objects.txt
+          cut -f2,3 mismatched.txt | sort | uniq -c | sort -rn | head -200
+          for name in $(cut -f2 mismatched.txt | sort -u | head -5); do
+            "$bin/llvm-profdata" show -all-functions -function="$name" "$profile" | head -20
+            for object in $(awk -F'\t' -v name="$name" '$2 == name {print $1}' mismatched.txt | sort -u | head -2); do
+              echo "mapping in $object"
+              "$bin/llvm-cov" export -format=text -skip-expansions -instr-profile=empty.profdata "$(grep "/$object\$" objects.txt | head -1)" 2>/dev/null | jq -c --arg name "$name" '.data[0].functions[] | select(.name == $name) | {count, regions: (.regions | length)}'
+            done
+          done
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
