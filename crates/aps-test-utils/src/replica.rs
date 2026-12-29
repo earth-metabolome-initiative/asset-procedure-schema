@@ -12,97 +12,45 @@ use std::{
 };
 
 use aps_test_image::connetto_schema_lint::{self, SCHEMAS, pg_diesel::test_support::MAJOR};
+use connetto_core::{
+    auth::DEFAULT_USER_SETTING,
+    schema::{
+        APP_NAMESPACE_SETTING, APP_SETTING, BOT_LIST_FUNCTION, BOT_LIST_SETTING, CALLER_FUNCTION,
+        DELIVERY_FUNCTION, DERIVED_WRITE_FUNCTION, INSTALLATION_NAMESPACE_SETTING,
+        INSTALLATION_SETTING, LINK_IDS_SETTING, UNBOUND_SETTINGS, UUID_FUNCTION,
+        VERIFIED_EMAIL_SETTING, WRITE_EXEMPTION_FUNCTION, case_fold_functions, jsonb_functions,
+        register_acting_role,
+    },
+};
 use diesel::{
     Connection, QueryResult, SqliteConnection,
     connection::SimpleConnection,
     sql_types::{Binary, Bool, Integer, Nullable, Text},
+    sqlite::SqliteFunctionBehavior,
 };
 use pg2sqlite::{
     postgres::Server,
     prelude::{
-        ArrayRepresentation, CaseFoldFunctions, HelperFunction, JsonbFunctions, Pg2Sqlite,
-        Pg2SqliteOptions, SessionVariableMapping, TranslationReport, UuidRepresentation,
+        HelperFunction, Pg2Sqlite, Pg2SqliteOptions, SessionVariableMapping, TranslationReport,
     },
     programs::unprepared_programs,
 };
 use pg2sqlite_runtime::statement_refusals::Authorizer;
 use serde::{Deserialize, Serialize};
 
-const SETTINGS: [&str; 8] = [
-    "app.user_id",
-    "app.installation_namespace_id",
-    "app.installation_id",
-    "app.app_namespace_id",
-    "app.app_id",
-    "app.bot_list",
-    "app.link_ids",
-    "app.verified_email",
-];
-
-diesel::define_sql_function! {
-    /// Answers the PostgreSQL role the connection acts as.
-    fn acting_role() -> Text;
-}
-diesel::define_sql_function! {
-    /// Answers `app.user_id` in its stored form.
-    fn app_user_id() -> Nullable<Binary>;
-}
-diesel::define_sql_function! {
-    /// Answers `app.installation_namespace_id` in its stored form.
-    fn app_installation_namespace_id() -> Nullable<Binary>;
-}
-diesel::define_sql_function! {
-    /// Answers `app.installation_id` in its stored form.
-    fn app_installation_id() -> Nullable<Binary>;
-}
-diesel::define_sql_function! {
-    /// Answers `app.link_ids`.
-    fn app_link_ids() -> Nullable<Text>;
-}
-diesel::define_sql_function! {
-    /// Answers `app.verified_email`.
-    fn app_verified_email() -> Nullable<Text>;
-}
-diesel::define_sql_function! {
-    /// Answers `app.app_namespace_id` in its stored form.
-    fn app_app_namespace_id() -> Nullable<Binary>;
-}
-diesel::define_sql_function! {
-    /// Answers `app.app_id` in its stored form.
-    fn app_app_id() -> Nullable<Binary>;
-}
-diesel::define_sql_function! {
-    fn app_bot_list() -> Nullable<Text>;
-}
-diesel::define_sql_function! {
-    /// Answers whether the running write is a delivery from the server.
-    fn connetto_write_exempt() -> Bool;
-}
-diesel::define_sql_function! {
-    /// Marks the start (`1`) and end (`-1`) of the writes a trigger derives.
-    fn server_derived_write(step: Integer) -> Integer;
-}
-diesel::define_sql_function! {
-    /// Answers a random version 4 UUID as its 16 bytes.
-    fn uuidv4() -> Binary;
-}
-diesel::define_sql_function! {
-    /// PostgreSQL's Unicode `lower`.
-    fn pg_lower(text: Nullable<Text>) -> Nullable<Text>;
-}
-diesel::define_sql_function! {
-    /// PostgreSQL's Unicode `upper`.
-    fn pg_upper(text: Nullable<Text>) -> Nullable<Text>;
+/// Every session setting the policies read, with the SQLite function
+/// connetto answers it by.
+fn settings() -> impl Iterator<Item = (&'static str, &'static str)> {
+    [(DEFAULT_USER_SETTING, CALLER_FUNCTION), (BOT_LIST_SETTING, BOT_LIST_FUNCTION)]
+        .into_iter()
+        .chain(UNBOUND_SETTINGS)
 }
 
 /// The SQLite function answering `setting`.
-fn setting_function(setting: &str) -> String {
-    setting.replace('.', "_")
-}
-
-/// The functions and collation the replica's `jsonb` columns use.
-fn jsonb_functions() -> JsonbFunctions {
-    JsonbFunctions::new("pg_jsonb", "pg_jsonb_text", "pg_jsonb_order")
+fn setting_function(setting: &str) -> &'static str {
+    settings()
+        .find_map(|(name, function)| (name == setting).then_some(function))
+        .unwrap_or_else(|| panic!("connetto names no function for {setting}"))
 }
 
 /// The functions of `pg_ucumber` the schema calls, which `ucumber` registers.
@@ -112,14 +60,10 @@ const TEMPLATE_WRITERS: &str = "(namespace_id, id) IN (SELECT * FROM authz.resid
 const TEMPLATE_READERS: &str = "(organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role)) \
      OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))";
 
-/// The options the replica translates under.
+/// The options the replica translates under, the ones connetto ships with the
+/// APS deployment, settings and extensions.
 fn options() -> Pg2SqliteOptions {
-    let mut options = Pg2SqliteOptions::default()
-        .with_uuid_representation(UuidRepresentation::Blob)
-        .with_uuid_function_name("uuidv4")
-        .with_rls_audit_table_name("rls_audit")
-        .with_rls_exemption_function("connetto_write_exempt")
-        .with_runtime_role_function("acting_role")
+    let options = connetto_translate::replica_options()
         .with_deployment(
             connetto_schema_lint::requests()
                 .with_row_implication(
@@ -130,18 +74,12 @@ fn options() -> Pg2SqliteOptions {
                 )
                 .expect("the procedure_templates row implication"),
         )
-        .with_server_derived_write_function("server_derived_write")
-        .with_jsonb_functions(jsonb_functions())
-        .with_array_representation(ArrayRepresentation::Json)
         .with_sqlitegis_enabled()
         .with_user_defined_functions(UCUM_FUNCTIONS)
-        .with_case_fold_functions(CaseFoldFunctions::new("pg_lower", "pg_upper"))
         .with_postgres_major(u16::try_from(MAJOR).expect("the major fits u16"));
-    for setting in SETTINGS {
-        options = options
-            .with_session_variable(SessionVariableMapping::new(setting, setting_function(setting)));
-    }
-    options
+    settings().fold(options, |options, (setting, function)| {
+        options.with_session_variable(SessionVariableMapping::new(setting, function))
+    })
 }
 
 /// The repository root, two levels above this crate.
@@ -246,8 +184,8 @@ fn external_packages() -> Vec<String> {
 /// The key the translation of `schema` is cached under, which also hashes
 /// the PostgreSQL major, `image`, the text of `tests/Dockerfile` pinning the
 /// server and its extensions, the external packages of `Cargo.lock`, which
-/// pin pg2sqlite, and this file, which holds the translation options and the
-/// cached form.
+/// pin pg2sqlite and connetto-translate, and this file, which holds the
+/// options APS adds and the cached form.
 fn cache_key(schema: &[String], image: &str) -> u64 {
     let mut hasher = DefaultHasher::new();
     schema.hash(&mut hasher);
@@ -338,17 +276,54 @@ pub struct ReplicaSettings {
     pub verified_email: Option<String>,
 }
 
-fn setting_answer<T: 'static>(
+/// Registers the function of `setting`, answering the `uuid` that `select`
+/// reads as the 16 bytes the replica stores.
+fn register_uuid_setting(
+    connection: &mut SqliteConnection,
     settings: &Arc<Mutex<ReplicaSettings>>,
-    select: fn(&ReplicaSettings) -> Option<T>,
-) -> impl Fn() -> Option<T> + Send + 'static {
+    setting: &str,
+    select: fn(&ReplicaSettings) -> Option<rosetta_uuid::Uuid>,
+) {
     let settings = Arc::clone(settings);
-    move || select(&settings.lock().expect("replica settings lock"))
+    connection
+        .register_noarg_sql_function::<Nullable<Binary>, _, _>(
+            setting_function(setting),
+            SqliteFunctionBehavior::INNOCUOUS,
+            move || {
+                select(&settings.lock().expect("replica settings lock"))
+                    .map(|uuid| uuid.as_bytes().to_vec())
+            },
+        )
+        .unwrap_or_else(|error| panic!("SQLite refuses the function of {setting}: {error}"));
 }
 
-/// The 16 bytes the replica stores for `uuid`.
-fn stored_uuid(uuid: rosetta_uuid::Uuid) -> Vec<u8> {
-    uuid.as_bytes().to_vec()
+/// Registers the function of `setting`, answering the text `select` reads.
+fn register_text_setting(
+    connection: &mut SqliteConnection,
+    settings: &Arc<Mutex<ReplicaSettings>>,
+    setting: &str,
+    select: fn(&ReplicaSettings) -> Option<String>,
+) {
+    let settings = Arc::clone(settings);
+    connection
+        .register_noarg_sql_function::<Nullable<Text>, _, _>(
+            setting_function(setting),
+            SqliteFunctionBehavior::INNOCUOUS,
+            move || select(&settings.lock().expect("replica settings lock")),
+        )
+        .unwrap_or_else(|error| panic!("SQLite refuses the function of {setting}: {error}"));
+}
+
+/// Registers `function`, answering whether `flag` is raised.
+fn register_flag(connection: &mut SqliteConnection, function: &str, flag: &Arc<AtomicBool>) {
+    let flag = Arc::clone(flag);
+    connection
+        .register_noarg_sql_function::<Bool, _, _>(
+            function,
+            SqliteFunctionBehavior::INNOCUOUS,
+            move || flag.load(Ordering::Relaxed),
+        )
+        .unwrap_or_else(|error| panic!("SQLite refuses {function}: {error}"));
 }
 
 /// An in-memory SQLite replica acting as one caller kind.
@@ -356,6 +331,7 @@ pub struct Replica {
     connection: SqliteConnection,
     authorizer: Authorizer,
     exempt: Arc<AtomicBool>,
+    delivering: Arc<AtomicBool>,
     settings: Arc<Mutex<ReplicaSettings>>,
 }
 
@@ -385,79 +361,56 @@ impl Replica {
             SqliteConnection::establish(":memory:").expect("in-memory SQLite database");
         ucumber::sqlite::register(&mut connection).expect("UCUM functions");
         jsonb_functions().register(&mut connection).expect("jsonb functions");
-        pg_lower_utils::register_impl(&mut connection, |text: Option<String>| {
-            text.map(|text| text.to_lowercase())
-        })
-        .expect("pg_lower");
-        pg_upper_utils::register_impl(&mut connection, |text: Option<String>| {
-            text.map(|text| text.to_uppercase())
-        })
-        .expect("pg_upper");
-        uuidv4_utils::register_nondeterministic_impl(&mut connection, || {
-            rosetta_uuid::Uuid::new_v4().as_bytes().to_vec()
-        })
-        .expect("uuidv4");
-        acting_role_utils::register_nondeterministic_impl(&mut connection, move || kind.role())
-            .expect("acting_role");
+        case_fold_functions().register(&mut connection).expect("case folds");
+        connection
+            .register_noarg_sql_function::<Binary, _, _>(
+                UUID_FUNCTION,
+                SqliteFunctionBehavior::INNOCUOUS,
+                || rosetta_uuid::Uuid::new_v4().as_bytes().to_vec(),
+            )
+            .expect("UUID function");
+        register_acting_role(&mut connection, Some(kind.role())).expect("acting role");
         let settings = Arc::new(Mutex::new(ReplicaSettings::default()));
-        app_user_id_utils::register_nondeterministic_impl(
+        register_uuid_setting(&mut connection, &settings, DEFAULT_USER_SETTING, |settings| {
+            settings.user_id
+        });
+        register_uuid_setting(
             &mut connection,
-            setting_answer(&settings, |settings| settings.user_id.map(stored_uuid)),
-        )
-        .expect("app_user_id");
-        app_installation_namespace_id_utils::register_nondeterministic_impl(
-            &mut connection,
-            setting_answer(&settings, |settings| {
-                settings.installation.map(|(namespace, _)| stored_uuid(namespace))
-            }),
-        )
-        .expect("app_installation_namespace_id");
-        app_installation_id_utils::register_nondeterministic_impl(
-            &mut connection,
-            setting_answer(&settings, |settings| {
-                settings.installation.map(|(_, installation)| stored_uuid(installation))
-            }),
-        )
-        .expect("app_installation_id");
-        app_app_namespace_id_utils::register_nondeterministic_impl(
-            &mut connection,
-            setting_answer(&settings, |settings| {
-                settings.app.map(|(namespace, _)| stored_uuid(namespace))
-            }),
-        )
-        .expect("app_app_namespace_id");
-        app_app_id_utils::register_nondeterministic_impl(
-            &mut connection,
-            setting_answer(&settings, |settings| settings.app.map(|(_, app)| stored_uuid(app))),
-        )
-        .expect("app_app_id");
-        app_bot_list_utils::register_nondeterministic_impl(
-            &mut connection,
-            setting_answer(&settings, |settings| settings.bot_list.clone()),
-        )
-        .expect("app_bot_list");
-        app_link_ids_utils::register_nondeterministic_impl(
-            &mut connection,
-            setting_answer(&settings, |settings| settings.link_ids.clone()),
-        )
-        .expect("app_link_ids");
-        app_verified_email_utils::register_nondeterministic_impl(
-            &mut connection,
-            setting_answer(&settings, |settings| settings.verified_email.clone()),
-        )
-        .expect("app_verified_email");
+            &settings,
+            INSTALLATION_NAMESPACE_SETTING,
+            |settings| settings.installation.map(|(namespace, _)| namespace),
+        );
+        register_uuid_setting(&mut connection, &settings, INSTALLATION_SETTING, |settings| {
+            settings.installation.map(|(_, installation)| installation)
+        });
+        register_uuid_setting(&mut connection, &settings, APP_NAMESPACE_SETTING, |settings| {
+            settings.app.map(|(namespace, _)| namespace)
+        });
+        register_uuid_setting(&mut connection, &settings, APP_SETTING, |settings| {
+            settings.app.map(|(_, app)| app)
+        });
+        register_text_setting(&mut connection, &settings, BOT_LIST_SETTING, |settings| {
+            settings.bot_list.clone()
+        });
+        register_text_setting(&mut connection, &settings, LINK_IDS_SETTING, |settings| {
+            settings.link_ids.clone()
+        });
+        register_text_setting(&mut connection, &settings, VERIFIED_EMAIL_SETTING, |settings| {
+            settings.verified_email.clone()
+        });
         // The schema's own seed rows are the server's writes, so the script
-        // runs exempt.
+        // runs exempt, with the triggers that derive rows from them.
         let exempt = Arc::new(AtomicBool::new(true));
-        let flag = Arc::clone(&exempt);
-        connetto_write_exempt_utils::register_nondeterministic_impl(&mut connection, move || {
-            flag.load(Ordering::Relaxed)
-        })
-        .expect("connetto_write_exempt");
-        server_derived_write_utils::register_nondeterministic_impl(&mut connection, |step: i32| {
-            step
-        })
-        .expect("server_derived_write");
+        register_flag(&mut connection, WRITE_EXEMPTION_FUNCTION, &exempt);
+        let delivering = Arc::new(AtomicBool::new(false));
+        register_flag(&mut connection, DELIVERY_FUNCTION, &delivering);
+        connection
+            .register_sql_function::<Integer, Integer, _, _, _>(
+                DERIVED_WRITE_FUNCTION,
+                SqliteFunctionBehavior::INNOCUOUS,
+                |step: i32| step,
+            )
+            .expect("derived write function");
         let helpers: Vec<HelperFunction<&str>> =
             script.functions.iter().map(ReplicaFunction::helper).collect();
         for helper in &helpers {
@@ -483,7 +436,7 @@ impl Replica {
         let authorizer =
             Authorizer::load(&mut connection, kind.role()).expect("the role's statement refusals");
         authorizer.install(&mut connection);
-        Self { connection, authorizer, exempt, settings }
+        Self { connection, authorizer, exempt, delivering, settings }
     }
 
     /// Makes `user` the caller `app.user_id` names, or no one.
@@ -529,8 +482,9 @@ impl Replica {
         })
     }
 
-    /// Runs `delivery` as rows the server sends, which the replica's write
-    /// guards and statement authorizer let through, in one transaction.
+    /// Runs `delivery` as rows the server sends, in one transaction. The
+    /// replica's write guards and statement authorizer let them through, and
+    /// no translated trigger fires, so each row is stored as sent.
     ///
     /// # Errors
     ///
@@ -540,9 +494,11 @@ impl Replica {
         delivery: impl FnOnce(&mut SqliteConnection) -> QueryResult<T>,
     ) -> QueryResult<T> {
         self.exempt.store(true, Ordering::Relaxed);
+        self.delivering.store(true, Ordering::Relaxed);
         self.connection.remove_authorizer();
         let outcome = self.write(delivery);
         self.authorizer.install(&mut self.connection);
+        self.delivering.store(false, Ordering::Relaxed);
         self.exempt.store(false, Ordering::Relaxed);
         outcome
     }

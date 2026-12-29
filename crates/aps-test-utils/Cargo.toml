@@ -8,6 +8,10 @@ aps-physical_asset_models.workspace = true
 aps-test-image = { path = "../aps-test-image" }
 aps-value_declarations.workspace = true
 aps-app_installations.workspace = true
+connetto-core = { git = "https://github.com/connetto-rs/connetto-rs", branch = "pgcat/c-shippedopts", default-features = false, features = [
+  "sqlite-functions",
+] }
+connetto-translate = { git = "https://github.com/connetto-rs/connetto-rs", branch = "pgcat/c-shippedopts" }
 pg2sqlite = { git = "https://github.com/connetto-rs/pg2sqlite", branch = "main", default-features = false, features = [
   "std",
   "diesel",
