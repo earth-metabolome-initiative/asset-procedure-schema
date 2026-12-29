@@ -7,17 +7,17 @@ edition.workspace = true
 aps-procedure_templates.workspace = true
 aps-test-image = { path = "../aps-test-image" }
 aps-app_installations.workspace = true
-connetto-core = { git = "https://github.com/connetto-rs/connetto-rs", rev = "c8feac787697cba214d703204eddf60a0905e8c9", default-features = false, features = [
+connetto-core = { git = "https://github.com/connetto-rs/connetto-rs", branch = "pgcat/c-nojsonbfns", default-features = false, features = [
   "sqlite-functions",
 ] }
-connetto-translate = { git = "https://github.com/connetto-rs/connetto-rs", rev = "c8feac787697cba214d703204eddf60a0905e8c9" }
-pg2sqlite = { git = "https://github.com/connetto-rs/pg2sqlite", branch = "main", default-features = false, features = [
+connetto-translate = { git = "https://github.com/connetto-rs/connetto-rs", branch = "pgcat/c-nojsonbfns" }
+pg2sqlite = { git = "https://github.com/connetto-rs/pg2sqlite", branch = "pgcat/p-jsonbtext", default-features = false, features = [
   "std",
   "diesel",
   "postgres",
   "sqlitegis",
 ] }
-pg2sqlite-runtime = { git = "https://github.com/connetto-rs/pg2sqlite", branch = "main", features = [
+pg2sqlite-runtime = { git = "https://github.com/connetto-rs/pg2sqlite", branch = "pgcat/p-jsonbtext", features = [
   "diesel",
 ] }
 sqlitegis = { workspace = true, features = ["diesel-sqlite", "bundled-sqlite"] }
