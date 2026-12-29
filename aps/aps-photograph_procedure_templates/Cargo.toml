@@ -14,7 +14,7 @@ aps-authz-resource_kind.workspace = true
 aps-commercial_products.workspace = true
 aps-resources.workspace = true
 aps-procedure_templates.workspace = true
-aps-app_installations.workspace = true
+aps-value_declarations.workspace = true
 procedure-like = { path = "../../crates/procedure-like" }
 
 [lints]

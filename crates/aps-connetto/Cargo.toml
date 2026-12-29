@@ -4,22 +4,21 @@ version = "0.1.0"
 edition.workspace = true
 
 [dependencies]
-aps-users.workspace = true
 aps-procedure_templates.workspace = true
-aps-app_installations.workspace = true
+aps-value_declarations.workspace = true
 aps-assets.workspace = true
 aps-resources.workspace = true
-connetto-core = { git = "https://github.com/connetto-rs/connetto-rs", branch = "pgcat/c-nojsonbfns", default-features = false }
+connetto-core = { git = "https://github.com/connetto-rs/connetto-rs", branch = "main", default-features = false }
 diesel = { workspace = true, features = ["sqlite"] }
 diesel-builders.workspace = true
 serde.workspace = true
 
 # The browser build injects its own transport, so it leaves the native one off.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-connetto-client = { git = "https://github.com/connetto-rs/connetto-rs", branch = "pgcat/c-nojsonbfns", default-features = false }
+connetto-client = { git = "https://github.com/connetto-rs/connetto-rs", branch = "main", default-features = false }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-connetto-client = { git = "https://github.com/connetto-rs/connetto-rs", branch = "pgcat/c-nojsonbfns" }
+connetto-client = { git = "https://github.com/connetto-rs/connetto-rs", branch = "main" }
 
 [dev-dependencies]
 aps-test-utils.workspace = true

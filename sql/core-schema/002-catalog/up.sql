@@ -404,9 +404,14 @@ CREATE TABLE catalog_functions (
     description TEXT NOT NULL CHECK (description <> '' AND length(description) <= 4096),
     result_unit_rule_id TEXT REFERENCES unit_rules (id),
     result_unit_position INTEGER,
+    CONSTRAINT catalog_functions_result_unit_rule CHECK (
+        (result_kind_id = 'number' AND result_unit_rule_id IS NOT NULL AND result_unit_rule_id <> 'unit'
+            AND (result_unit_rule_id = 'parameter') = (result_unit_position IS NOT NULL))
+        OR (result_kind_id <> 'number' AND result_unit_rule_id IS NULL AND result_unit_position IS NULL)),
     owner_namespace_id UUID NOT NULL,
     owner_id UUID NOT NULL,
     UNIQUE (owner_namespace_id, owner_id),
+    CONSTRAINT catalog_functions_result_kind_key UNIQUE (id, result_kind_id),
     UNIQUE (id, owner_namespace_id, owner_id)
 );
 COMMENT ON TABLE catalog_functions IS 'Function that templates and models call, written with its rows by the migration that adds it.';

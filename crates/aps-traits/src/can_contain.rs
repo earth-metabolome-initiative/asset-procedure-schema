@@ -1,6 +1,7 @@
 //! The containment rules of container models.
 
 use aps_organizations::*;
+use aps_procedure_templates::*;
 use aps_resources::{
     asset_models_model::{GetAssetModelOrganizationId, GetAssetModelOrganizationNamespaceId},
     *,
@@ -26,6 +27,7 @@ pub trait CanContain: GetModel<container_models::table> + GetModel<asset_models:
     /// # Example
     ///
     /// ```rust
+    /// use aps_procedure_templates::*;
     /// use aps_resources::*;
     /// use aps_test_utils::{Replica, Tenant};
     /// use aps_traits::CanContain;

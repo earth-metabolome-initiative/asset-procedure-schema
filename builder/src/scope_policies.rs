@@ -50,7 +50,7 @@ const CALL_BINDING_GUARD_READS: &[&str] = &[
     "value_declarations",
 ];
 
-const GUARD_READS: [GuardReads; 2] = [
+const GUARD_READS: [GuardReads; 6] = [
     GuardReads {
         table: "procedure_templates",
         insert: &["table_name_ancestors"],
@@ -83,6 +83,36 @@ const GUARD_READS: [GuardReads; 2] = [
         table: "procedure_template_call_bindings",
         insert: CALL_BINDING_GUARD_READS,
         update: CALL_BINDING_GUARD_READS,
+    },
+    GuardReads {
+        table: "procedure_template_property_variables",
+        insert: &[
+            "asset_model_ancestors",
+            "model_property_declarations",
+            "procedure_template_variables",
+            "value_declarations",
+        ],
+        update: &[],
+    },
+    GuardReads {
+        table: "procedure_template_origin_requirements",
+        insert: &["procedure_template_variables", "value_declarations"],
+        update: &[],
+    },
+    GuardReads {
+        table: "procedure_template_origin_conditions",
+        insert: &["catalog_functions"],
+        update: &[],
+    },
+    GuardReads {
+        table: "procedure_template_origin_condition_arguments",
+        insert: &[
+            "catalog_function_parameters",
+            "procedure_template_origin_conditions",
+            "procedure_templates",
+            "value_declarations",
+        ],
+        update: &[],
     },
 ];
 

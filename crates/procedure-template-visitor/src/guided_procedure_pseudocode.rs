@@ -4,8 +4,9 @@
 use core::fmt::Write;
 
 use aps_procedure_templates::{
-    ProcedureTemplateSlot, procedure_template_slots, procedure_template_steps, procedure_templates,
+    ProcedureTemplateSlot, procedure_template_slots, procedure_templates,
 };
+use aps_value_declarations::procedure_template_steps;
 use diesel_builders::GetColumnExt;
 
 use crate::{ProcedureTemplateGraph, StepNode, TemplateNode, Visitor, walk_template};

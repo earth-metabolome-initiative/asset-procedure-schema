@@ -1,11 +1,11 @@
 //! The slots and steps a procedure template declares.
 
-use aps_app_installations::*;
 use aps_procedure_templates::*;
 use aps_resources::{
     asset_models_model::{GetAssetModelOrganizationId, GetAssetModelOrganizationNamespaceId},
     *,
 };
+use aps_value_declarations::*;
 use diesel::{
     Connection, QueryDsl, RunQueryDsl,
     dsl::{Eq, Find, Update},
@@ -44,11 +44,11 @@ pub trait ProcedureTemplateNode: GetModel<procedure_templates::table> {
     /// # Example
     ///
     /// ```rust
-    /// use aps_app_installations::*;
     /// use aps_procedure_templates::*;
     /// use aps_resources::*;
     /// use aps_test_utils::{Replica, Tenant};
     /// use aps_traits::{ProcedureTemplateNode, SlotRole};
+    /// use aps_value_declarations::*;
     ///
     /// let mut replica = Replica::new();
     /// let tenant = replica.deliver(|conn| Ok(Tenant::insert(conn))).unwrap();
@@ -115,11 +115,11 @@ pub trait ProcedureTemplateNode: GetModel<procedure_templates::table> {
     /// # Example
     ///
     /// ```rust
-    /// use aps_app_installations::*;
     /// use aps_procedure_templates::*;
     /// use aps_resources::*;
     /// use aps_test_utils::{Replica, Tenant};
     /// use aps_traits::{ProcedureTemplateNode, SlotRole};
+    /// use aps_value_declarations::*;
     ///
     /// let mut replica = Replica::new();
     /// let tenant = replica.deliver(|conn| Ok(Tenant::insert(conn))).unwrap();

@@ -142,6 +142,32 @@ impl Schema {
         // Decision W1 rules out one table per value kind.
         constrainer
             .allow_table("nullable_attribute_group", TargetName::new("value_declarations", false));
+        // Decision F8 states the unit rule and the ratio scale of number
+        // parameters alone.
+        constrainer.allow_table(
+            "nullable_attribute_group",
+            TargetName::new("catalog_function_parameters", false),
+        );
+        // A foreign key skips a `NULL`, so a declaration without a unit is
+        // keyed by the empty text, which `unit` itself refuses.
+        for table in [
+            "value_declarations",
+            "catalog_function_parameters",
+            "procedure_template_property_variables",
+        ] {
+            constrainer.allow_column(
+                "empty_text_allowed",
+                TargetName::new(table, false),
+                "unit_text",
+            );
+        }
+        // The kinds are rows of `value_kinds`, and the foreign key into
+        // `value_declarations` compares this column with their text.
+        constrainer.allow_column(
+            "closed_set_as_text",
+            TargetName::new("procedure_template_property_variables", false),
+            "asset_variable_kind_id",
+        );
         // Without this column a project could own a declaration.
         constrainer.allow_column(
             "homogeneous_column",

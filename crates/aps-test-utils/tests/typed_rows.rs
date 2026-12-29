@@ -7,12 +7,10 @@ static ALLOCATOR: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 
 use aps::{
     AssetColumns, ProcedureColumns, TypedRows,
-    aps_app_installations::ProcedureKey,
     aps_assets::AssetKey,
-    aps_procedure_templates::{
-        ProcedureTemplateKey, ProcedureTemplateSlotKey, ProcedureTemplateStepKey,
-    },
+    aps_procedure_templates::{ProcedureTemplateKey, ProcedureTemplateSlotKey},
     aps_resources::AssetModelKey,
+    aps_value_declarations::{ProcedureKey, ProcedureTemplateStepKey},
     asset_models, containers, procedures, resources, storage_procedures,
 };
 use aps_test_utils::{Replica, Tenant};
