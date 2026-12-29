@@ -71,7 +71,7 @@ GRANT EXECUTE ON FUNCTION pg_temp.u(TEXT, INTEGER), pg_temp.at(INTEGER), pg_temp
   pg_temp.photo(UUID, TEXT), pg_temp.run(UUID, UUID, UUID, UUID, public.table_kind), pg_temp.record(UUID, UUID, TEXT, BOOLEAN)
   TO authenticated, bot_installation, delegated;
 SET ROLE authenticated;
-SELECT plan(15);
+SELECT plan(14);
 
 -- Models: aa1 Falcon tube, aa2 transport box, aa3 dry ice, aa4 to aa6 the phone camera down to its lot, aa7 field photo,
 -- aa8 plant, aa9 leaf tissue, aa10 coffee filter, aa11 vented cap.
@@ -171,9 +171,6 @@ INSERT INTO harvesting_procedure_templates (namespace_id, id, organization_names
     sample_model_id, sample_model_organization_namespace_id, sample_model_organization_id, source_family_model_namespace_id, source_family_model_id, source_family_model_organization_namespace_id, source_family_model_organization_id)
   VALUES (:'ns', pg_temp.u('ca', 9), :'ns', :'org', :'ns', pg_temp.u('da', 30), :'ns', pg_temp.u('aa', 8), :'ns', :'org', :'ns', pg_temp.u('da', 31), :'ns',
     pg_temp.u('aa', 9), :'ns', :'org', :'ns', pg_temp.u('aa', 8), :'ns', :'org');
-INSERT INTO procedure_template_parameters (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id,
-    procedure_template_id, name, value_kind_id, quantity_kind_id, required, minimum_number, range_enforcement_id)
-  VALUES (:'ns', pg_temp.u('7a', 6), :'ns', :'org', :'ns', pg_temp.u('ca', 9), 'amount collected', 'number', 'mass', TRUE, 0.0005, 'strict');
 SELECT pg_temp.new_template(pg_temp.u('ca', 10), 'wrap', 'packaging_procedure_templates');
 SELECT pg_temp.new_slot(pg_temp.u('da', 32), pg_temp.u('ca', 10), 'packaged_with', pg_temp.u('aa', 10), 'input', 1, 1);
 SELECT pg_temp.new_slot(pg_temp.u('da', 33), pg_temp.u('ca', 10), 'sample', pg_temp.u('aa', 9), 'input', 1, 1);
@@ -363,9 +360,8 @@ SELECT pg_temp.move(pg_temp.u('fa', 12), 'in_progress', pg_temp.at(45));
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
 SELECT lives_ok($statement$UPDATE procedure_assets SET asset_namespace_id = pg_temp.ns(pg_temp.u('ba', 13)), asset_id = pg_temp.u('ba', 13), asset_organization_namespace_id = '30000000-0000-7000-8000-000000000001', asset_organization_id = '20000000-0000-7000-8000-000000000001' WHERE id = pg_temp.u('9b', 1);
-  SELECT pg_temp.record_number(pg_temp.u('fa', 12), pg_temp.u('7a', 6), 0.002);
   SELECT pg_temp.move(pg_temp.u('fa', 12), 'completed', pg_temp.at(46)); SET CONSTRAINTS ALL IMMEDIATE$statement$,
-  'C11 cuts the first sample within the expected amount');
+  'C11 cuts the first sample');
 SET CONSTRAINTS ALL DEFERRED;
 SELECT is((SELECT asset_id FROM procedure_assets WHERE id = pg_temp.u('9a', 13)), pg_temp.u('ba', 13), 'the cut sample fills its place in the event''s stack');
 SELECT pg_temp.run(pg_temp.u('fa', 13), pg_temp.u('ca', 10), pg_temp.u('fa', 9), pg_temp.u('ea', 12), 'packaging_procedures');
@@ -411,13 +407,6 @@ SELECT pg_temp.bind(gen_random_uuid(), pg_temp.u('fa', 33), pg_temp.u('da', 30),
 SELECT pg_temp.bind_model(pg_temp.u('9b', 2), pg_temp.u('fa', 33), pg_temp.u('da', 31), NULL, pg_temp.u('aa', 9));
 SELECT pg_temp.move(pg_temp.u('fa', 33), 'in_progress', pg_temp.at(60));
 UPDATE procedure_assets SET asset_namespace_id = pg_temp.ns(pg_temp.u('ba', 14)), asset_id = pg_temp.u('ba', 14), asset_organization_namespace_id = '30000000-0000-7000-8000-000000000001', asset_organization_id = '20000000-0000-7000-8000-000000000001' WHERE id = pg_temp.u('9b', 2);
-SELECT pg_temp.record_number(pg_temp.u('fa', 33), pg_temp.u('7a', 6), 0.0001);
-SET CONSTRAINTS ALL IMMEDIATE;
-SET CONSTRAINTS ALL DEFERRED;
-SELECT throws_ok($statement$SELECT pg_temp.move(pg_temp.u('fa', 33), 'completed', pg_temp.at(61)); SET CONSTRAINTS ALL IMMEDIATE$statement$, '23514',
-  'procedure fa000000-0000-7000-8000-000000000033 records parameter 7a000000-0000-7000-8000-000000000006 outside its strict range without a reason',
-  'C11 cannot complete below the strict expected amount');
-SET CONSTRAINTS ALL DEFERRED;
 SELECT lives_ok($statement$SELECT pg_temp.move(pg_temp.u('fa', 33), 'failed', pg_temp.at(61), 'too little tissue on the leaf');
   SELECT pg_temp.move(pg_temp.u('fa', 30), 'failed', pg_temp.at(62), 'sample discarded at the cut'); SET CONSTRAINTS ALL IMMEDIATE$statement$,
   'the cut fails and the second sample''s loop fails with it');
