@@ -5,23 +5,35 @@
 static ALLOCATOR: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 
 use aps::{
-    TableKind, agent_consents, asset_models, catalog_function_parameters, catalog_functions,
-    installation_optional_tables, model_property_declarations, model_property_values,
-    origin_presences, procedure_template_argument_values, procedure_template_call_bindings,
-    procedure_template_parameters, procedure_template_rule_number_pairs,
-    procedure_template_rule_reads, procedure_template_rules, procedure_template_statements,
-    procedure_template_step_alternatives, procedure_template_step_edges, procedure_template_steps,
-    procedure_template_variables, procedure_templates, resources, unit_rules, value_declarations,
-    value_kinds, values,
+    TableKind, agent_consents, asset_model_ancestors, asset_models, catalog_function_parameters,
+    catalog_functions, installation_optional_tables, model_property_declarations,
+    model_property_values, origin_presences, procedure_template_argument_values,
+    procedure_template_call_bindings, procedure_template_parameters,
+    procedure_template_rule_number_pairs, procedure_template_rule_reads, procedure_template_rules,
+    procedure_template_statements, procedure_template_step_alternatives,
+    procedure_template_step_edges, procedure_template_steps, procedure_template_variables,
+    procedure_templates, resources, unit_rules, value_declarations, value_kinds, values,
 };
 use aps_authz_resource_kind::ResourceKind;
 use aps_public_value_storage::ValueStorage;
-use aps_test_utils::{CallerKind, Replica, Tenant, translation_warnings};
+use aps_test_utils::{CallerKind, Replica, ReplicaSettings, Tenant, translation_warnings};
+use connetto_core::{
+    auth::DEFAULT_USER_SETTING,
+    schema::{
+        APP_NAMESPACE_SETTING, APP_SETTING, BOT_LIST_FUNCTION, BOT_LIST_SETTING, CALLER_FUNCTION,
+        INSTALLATION_NAMESPACE_SETTING, INSTALLATION_SETTING, LINK_IDS_SETTING, UNBOUND_SETTINGS,
+        VERIFIED_EMAIL_SETTING,
+    },
+};
 use diesel::{
     BoolExpressionMethods, ExpressionMethods, JoinOnDsl, QueryDsl, QueryResult, RunQueryDsl,
-    SqliteConnection, insert_into,
+    SqliteConnection,
+    dsl::sql,
+    insert_into,
     result::{DatabaseErrorKind, Error},
-    sql_query, update,
+    sql_query,
+    sql_types::Binary,
+    update,
 };
 use rosetta_uuid::{Uuid, diesel_impls::Uuid as UuidSql};
 use sqlitegis::{
@@ -86,6 +98,42 @@ fn users_arrive_only_from_the_server() {
         replica.act_as(Some(user));
         assert!(replica.write(|connection| insert_user(connection, user)).is_err());
         replica.deliver(|connection| insert_user(connection, user)).expect("delivered user");
+    }
+}
+
+#[test]
+fn every_setting_answers_its_own_value() {
+    let [user, installation_namespace, installation, app_namespace, app] =
+        std::array::from_fn(|_| Uuid::new_v4());
+    let mut replica = Replica::new();
+    replica.set_settings(ReplicaSettings {
+        user_id: Some(user),
+        installation: Some((installation_namespace, installation)),
+        app: Some((app_namespace, app)),
+        bot_list: Some("assets:read".to_owned()),
+        link_ids: Some("[]".to_owned()),
+        verified_email: Some("user@example.org".to_owned()),
+    });
+    let functions =
+        [(DEFAULT_USER_SETTING, CALLER_FUNCTION), (BOT_LIST_SETTING, BOT_LIST_FUNCTION)]
+            .into_iter()
+            .chain(UNBOUND_SETTINGS);
+    for (setting, function) in functions {
+        let expected = match setting {
+            DEFAULT_USER_SETTING => user.as_bytes().to_vec(),
+            INSTALLATION_NAMESPACE_SETTING => installation_namespace.as_bytes().to_vec(),
+            INSTALLATION_SETTING => installation.as_bytes().to_vec(),
+            APP_NAMESPACE_SETTING => app_namespace.as_bytes().to_vec(),
+            APP_SETTING => app.as_bytes().to_vec(),
+            BOT_LIST_SETTING => b"assets:read".to_vec(),
+            LINK_IDS_SETTING => b"[]".to_vec(),
+            VERIFIED_EMAIL_SETTING => b"user@example.org".to_vec(),
+            other => panic!("no value for {other}"),
+        };
+        let answered = diesel::select(sql::<Binary>(&format!("CAST({function}() AS BLOB)")))
+            .get_result::<Vec<u8>>(replica.connection())
+            .expect(setting);
+        assert_eq!(answered, expected, "{setting}");
     }
 }
 
@@ -226,6 +274,30 @@ fn insert_property(
     Ok(declaration)
 }
 
+/// Inserts one row of the model closure, which the server derives from
+/// `parent_model_id`.
+fn insert_ancestor(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    descendant: Uuid,
+    ancestor: Uuid,
+    parent: Option<Uuid>,
+) -> QueryResult<usize> {
+    let organization = tenant.organization();
+    insert_into(asset_model_ancestors::table)
+        .values((
+            asset_model_ancestors::descendant_model_namespace_id.eq(tenant.namespace()),
+            asset_model_ancestors::descendant_model_id.eq(descendant),
+            asset_model_ancestors::ancestor_model_namespace_id.eq(tenant.namespace()),
+            asset_model_ancestors::ancestor_model_id.eq(ancestor),
+            asset_model_ancestors::organization_namespace_id.eq(organization.namespace_id),
+            asset_model_ancestors::organization_id.eq(organization.id),
+            asset_model_ancestors::parent_model_namespace_id.eq(parent.map(|_| tenant.namespace())),
+            asset_model_ancestors::parent_model_id.eq(parent),
+        ))
+        .execute(connection)
+}
+
 enum Payload<'a> {
     Text(&'a str),
     Identifier(Uuid),
@@ -294,7 +366,7 @@ fn store_property(
 
 #[test]
 fn t1_kinds_name_their_storage() {
-    let (mut replica, tenant, model) = lookup_replica();
+    let mut replica = Replica::new();
     let kinds = value_kinds::table
         .order(value_kinds::id)
         .select((value_kinds::id, value_kinds::storage_id))
@@ -316,14 +388,6 @@ fn t1_kinds_name_their_storage() {
         ("uuid", ValueStorage::Uuid),
     ];
     assert!(kinds.iter().map(|(kind, storage)| (kind.as_str(), *storage)).eq(expected));
-    assert_message(
-        replica
-            .deliver(|connection| {
-                insert_property(connection, &tenant, model, "uuid", ValueStorage::Text)
-            })
-            .expect_err("wrong storage"),
-        "violates foreign key constraint \"value_declarations_kind_storage_fkey\"",
-    );
 }
 
 #[test]
@@ -2561,10 +2625,15 @@ fn t377_model_property_names_are_unique() {
 #[test]
 fn t378_t417_property_names_are_free_along_the_model_line() {
     let (mut replica, tenant, model) = lookup_replica();
-    let descendant = Uuid::new_v4();
     replica
         .deliver(|connection| {
-            insert_property(connection, &tenant, model, "boolean", ValueStorage::Boolean)?;
+            insert_ancestor(connection, &tenant, model, model, None)?;
+            insert_property(connection, &tenant, model, "boolean", ValueStorage::Boolean)
+        })
+        .expect("a model with a property");
+    let descendant = Uuid::new_v4();
+    replica
+        .write(|connection| {
             insert_resource(connection, &tenant, descendant)?;
             let organization = tenant.organization();
             let project = tenant.project();
@@ -2590,7 +2659,7 @@ fn t378_t417_property_names_are_free_along_the_model_line() {
         .expect("descendant with a distinct property");
     assert_message(
         replica
-            .deliver(|connection| {
+            .write(|connection| {
                 insert_property(connection, &tenant, descendant, "boolean", ValueStorage::Boolean)
             })
             .expect_err("inherited property name"),
@@ -2598,7 +2667,7 @@ fn t378_t417_property_names_are_free_along_the_model_line() {
     );
     assert_message(
         replica
-            .deliver(|connection| {
+            .write(|connection| {
                 insert_property(connection, &tenant, model, "text", ValueStorage::Text)
             })
             .expect_err("descendant property name"),
@@ -2747,7 +2816,7 @@ fn t31_t33_previous_variables_keep_kind_and_direction() {
         .expect("local follows an output of its kind and template");
     assert_message(
         replica
-            .deliver(|connection| {
+            .write(|connection| {
                 update(procedure_template_variables::table.find((
                     tenant.namespace(),
                     template,
@@ -2762,7 +2831,7 @@ fn t31_t33_previous_variables_keep_kind_and_direction() {
     );
     assert_message(
         replica
-            .deliver(|connection| {
+            .write(|connection| {
                 update(procedure_template_variables::table.find((
                     tenant.namespace(),
                     template,
@@ -2777,7 +2846,7 @@ fn t31_t33_previous_variables_keep_kind_and_direction() {
     );
     assert_message(
         replica
-            .deliver(|connection| {
+            .write(|connection| {
                 update(procedure_template_variables::table.find((
                     tenant.namespace(),
                     template,
@@ -3053,56 +3122,22 @@ fn t609_parameter_declarations_have_no_owner_and_are_readable() {
 }
 
 #[test]
-fn t420_archiving_owners_archives_declarations() {
+fn deliveries_are_stored_as_sent() {
     let (mut replica, tenant, model) = lookup_replica();
-    let (template, variable, property) = replica
+    let ancestors = replica
         .deliver(|connection| {
-            let template = insert_template(connection, &tenant, "archive declarations")?;
-            let variable = insert_variable(
-                connection,
-                &tenant,
-                template,
-                "flag",
-                "boolean",
-                ValueStorage::Boolean,
-            )?;
-            let property =
-                insert_property(connection, &tenant, model, "boolean", ValueStorage::Boolean)?;
-            Ok((template, variable, property))
+            asset_model_ancestors::table
+                .filter(asset_model_ancestors::descendant_model_id.eq(model))
+                .count()
+                .get_result::<i64>(connection)
         })
-        .expect("unfrozen declarations");
-    for resource in [template, model] {
-        replica
-            .deliver(|connection| {
-                update(resources::table.find((tenant.namespace(), resource)))
-                    .set(resources::archived_at.eq(rosetta_utc::TimestampUTC::now()))
-                    .execute(connection)
-            })
-            .expect("archive owning resource");
-    }
-    for (owner, declaration) in [(template, variable), (model, property)] {
-        assert!(
-            value_declarations::table
-                .find((tenant.namespace(), owner, tenant.namespace(), declaration))
-                .select(value_declarations::archived)
-                .first::<bool>(replica.connection())
-                .expect("declaration archive")
-        );
-    }
-    assert!(
-        procedure_template_variables::table
-            .find((tenant.namespace(), template, tenant.namespace(), variable))
-            .select(procedure_template_variables::archived)
-            .first::<bool>(replica.connection())
-            .expect("variable archive")
-    );
-    assert!(
-        model_property_declarations::table
-            .find((tenant.namespace(), model, tenant.namespace(), property))
-            .select(model_property_declarations::archived)
-            .first::<bool>(replica.connection())
-            .expect("property archive")
-    );
+        .expect("model closure");
+    assert_eq!(ancestors, 0, "the server sends the rows its triggers derive");
+    replica
+        .deliver(|connection| {
+            insert_property(connection, &tenant, Uuid::new_v4(), "boolean", ValueStorage::Boolean)
+        })
+        .expect("a property delivered before its model");
 }
 
 #[test]
@@ -3189,22 +3224,6 @@ fn t659_declarations_are_deleted_through_value_declarations() {
             0
         );
     }
-    assert_eq!(
-        procedure_template_variables::table
-            .find((tenant.namespace(), draft, tenant.namespace(), draft_variable))
-            .count()
-            .get_result::<i64>(replica.connection())
-            .expect("variables"),
-        0
-    );
-    assert_eq!(
-        model_property_declarations::table
-            .find((tenant.namespace(), model, tenant.namespace(), property))
-            .count()
-            .get_result::<i64>(replica.connection())
-            .expect("properties"),
-        0
-    );
 }
 
 fn grant_reader(
@@ -3498,6 +3517,9 @@ fn t419_declarations_are_read_with_templates_and_models() {
                     asset_models::parent_model_organization_id.eq(organization.id),
                 ))
                 .execute(connection)?;
+            insert_ancestor(connection, &tenant, model, model, None)?;
+            insert_ancestor(connection, &tenant, descendant, descendant, None)?;
+            insert_ancestor(connection, &tenant, descendant, model, Some(model))?;
             let run = Uuid::new_v4();
             insert_resource(connection, &tenant, run)?;
             insert_into(aps::procedures::table)
@@ -3888,16 +3910,5 @@ fn t607_unit_rules_are_declared_lookup_rows() {
             .load::<String>(replica.connection())
             .expect("unit rules"),
         ["any", "parameter", "product", "unit"]
-    );
-    let key = replica.deliver(insert_parameter).expect("parameter with a declared rule");
-    assert_message(
-        replica
-            .deliver(|connection| {
-                update(catalog_function_parameters::table.find(key))
-                    .set(catalog_function_parameters::unit_rule_id.eq("undeclared"))
-                    .execute(connection)
-            })
-            .expect_err("undeclared unit rule"),
-        "violates foreign key constraint \"catalog_function_parameters_unit_rule_id_fkey\"",
     );
 }
