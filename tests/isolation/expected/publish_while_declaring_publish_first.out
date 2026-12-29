@@ -1,0 +1,17 @@
+Parsed test spec with 3 sessions
+
+starting permutation: second_begin second_write first_begin first_write second_finish first_finish invariant
+step second_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step second_write: UPDATE procedure_templates SET state_id = 'published' WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'c0000000-0000-7000-8000-000000000001'; SET CONSTRAINTS ALL IMMEDIATE;
+step first_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step first_write: INSERT INTO value_declarations (namespace_id, id, organization_namespace_id, organization_id, owner_namespace_id, owner_id, table_name_id, value_kind_id, storage_id) VALUES ('30000000-0000-7000-8000-000000000001', 'b1000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'c0000000-0000-7000-8000-000000000001', 'procedure_template_variables', 'boolean', 'boolean'); INSERT INTO procedure_template_variables (namespace_id, id, procedure_template_namespace_id, procedure_template_id, name, direction_id, organization_namespace_id, organization_id) VALUES ('30000000-0000-7000-8000-000000000001', 'b1000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000001', 'c0000000-0000-7000-8000-000000000001', 'weighed twice', 'input', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001'); <waiting ...>
+step second_finish: COMMIT;
+step first_write: <... completed>
+ERROR:  procedure template c0000000-0000-7000-8000-000000000001 is not a draft, so its definition cannot change
+step first_finish: COMMIT;
+step invariant: SELECT template.state_id, (SELECT count(*) FROM procedure_template_variables variable WHERE (variable.procedure_template_namespace_id, variable.procedure_template_id) = (template.namespace_id, template.id)) AS variables FROM procedure_templates template WHERE (template.namespace_id, template.id) = ('30000000-0000-7000-8000-000000000001', 'c0000000-0000-7000-8000-000000000001');
+state_id |variables
+---------+---------
+published|        0
+(1 row)
+

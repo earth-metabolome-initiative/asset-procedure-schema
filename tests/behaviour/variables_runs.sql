@@ -288,6 +288,8 @@ SELECT pg_temp.insert_row('procedure_template_call_bindings', pg_temp.entity(pg_
       WHERE declaration.id = pg_temp.u('b1', variable) AND parent_declaration.id = pg_temp.u('b1', 31)))
   FROM (VALUES (1, 1, 1, 11), (2, 1, 2, 21), (3, 2, 3, 41), (4, 3, 1, 11), (5, 4, 1, 11), (6, 5, 1, 11))
     bindings(binding, step, child, variable);
+SELECT pg_temp.insert_row('procedure_template_statements', pg_temp.entity(pg_temp.u('b6', 1)) || pg_temp.key('procedure_template', pg_temp.u('cb', 10))
+  || '{"case_id":"failure","action_id":"nothing"}');
 UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 10);
 SELECT pg_temp.start_run(pg_temp.u('cc', 10), pg_temp.u('cb', 10), 'in_progress', NULL, NULL);
 SELECT pg_temp.start_run(pg_temp.u('cc', 1), pg_temp.u('cb', 1), 'in_progress', NULL, NULL);

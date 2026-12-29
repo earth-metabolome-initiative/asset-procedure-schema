@@ -8,14 +8,14 @@ use aps::{
     TableKind, agent_consents, asset_model_ancestors, asset_models, catalog_function_parameters,
     catalog_functions, installation_optional_tables, model_property_declarations,
     model_property_values, origin_presences, procedure_template_argument_values,
-    procedure_template_call_bindings, procedure_template_derived_variables,
-    procedure_template_origin_condition_arguments, procedure_template_origin_conditions,
-    procedure_template_origin_requirements, procedure_template_parameters,
-    procedure_template_property_variables, procedure_template_rule_number_pairs,
-    procedure_template_rule_reads, procedure_template_rules, procedure_template_statements,
-    procedure_template_step_alternatives, procedure_template_step_edges, procedure_template_steps,
-    procedure_template_variables, procedure_templates, resources, unit_rules, value_declarations,
-    value_kinds, values,
+    procedure_template_call_bindings, procedure_template_derived_arguments,
+    procedure_template_derived_variables, procedure_template_origin_condition_arguments,
+    procedure_template_origin_conditions, procedure_template_origin_requirements,
+    procedure_template_parameters, procedure_template_property_variables,
+    procedure_template_rule_number_pairs, procedure_template_rule_reads, procedure_template_rules,
+    procedure_template_statements, procedure_template_step_alternatives,
+    procedure_template_step_edges, procedure_template_steps, procedure_template_variables,
+    procedure_templates, resources, unit_rules, value_declarations, value_kinds, values,
 };
 use aps_authz_resource_kind::ResourceKind;
 use aps_public_value_storage::ValueStorage;
@@ -57,7 +57,26 @@ fn insert_user(connection: &mut diesel::SqliteConnection, id: Uuid) -> diesel::Q
 fn the_template_guards_stay_on_the_replica_for_every_caller_kind() {
     for trigger in [
         "procedure_templates_publication",
+        "procedure_template_variables_freeze",
+        "declaration_choices_freeze",
+        "procedure_template_rules_freeze",
+        "procedure_template_rule_reads_freeze",
+        "procedure_template_rule_number_pairs_freeze",
+        "procedure_template_call_bindings_freeze",
+        "procedure_template_property_variables_freeze",
+        "procedure_template_derived_variables_freeze",
+        "procedure_template_derived_arguments_freeze",
+        "procedure_template_constraints_freeze",
+        "procedure_template_constraint_arguments_freeze",
+        "procedure_template_statements_freeze",
+        "procedure_template_origin_requirements_freeze",
+        "procedure_template_origin_conditions_freeze",
+        "procedure_template_origin_condition_arguments_freeze",
+        "procedure_template_argument_values_freeze",
+        "procedure_template_origin_condition_values_freeze",
+        "procedure_template_constraint_argument_values_freeze",
         "procedure_template_call_bindings_guard",
+        "procedure_template_call_bindings_empty_output_guard",
         "procedure_template_property_variables_guard",
         "procedure_template_origin_requirements_guard",
         "procedure_template_origin_conditions_guard",
@@ -668,6 +687,7 @@ fn insert_rule_read(
     .execute(connection)?;
     insert_alternative(connection, tenant, step, parent, child, 0)?;
     insert_call_binding(connection, tenant, step, parent, child, (child, input), (parent, batch))?;
+    insert_failure_default(connection, tenant, parent)?;
     Ok(RuleRead { parent, child, child_variable, step, rule })
 }
 
@@ -1038,6 +1058,8 @@ fn insert_call_binding(
         role_id,
         child_value_kind_id,
         child_direction_id,
+        child_name,
+        always_has_a_value,
     ) = value_declarations::table
         .find((tenant.namespace(), input_owner, tenant.namespace(), input))
         .inner_join(
@@ -1059,8 +1081,18 @@ fn insert_call_binding(
             value_declarations::role_id,
             value_declarations::value_kind_id,
             procedure_template_variables::direction_id,
+            procedure_template_variables::name,
+            diesel::dsl::not(value_declarations::nullable)
+                .or(value_declarations::default_float.is_not_null())
+                .or(value_declarations::default_integer.is_not_null())
+                .or(value_declarations::default_boolean.is_not_null())
+                .or(value_declarations::default_text.is_not_null()),
         ))
-        .first::<(Option<Uuid>, Option<Uuid>, Option<String>, String, String)>(connection)?;
+        .first::<(Option<Uuid>, Option<Uuid>, Option<String>, String, String, String, bool)>(
+            connection,
+        )?;
+    let child_empty_output_name =
+        (child_direction_id == "output" && !always_has_a_value).then_some(child_name);
     let (
         parent_value_kind_id,
         batch_asset_model_namespace_id,
@@ -1114,6 +1146,7 @@ fn insert_call_binding(
                 .eq(asset_model_namespace_id),
             procedure_template_call_bindings::child_asset_model_id.eq(asset_model_id),
             procedure_template_call_bindings::child_role_id.eq(role_id),
+            procedure_template_call_bindings::child_empty_output_name.eq(child_empty_output_name),
             procedure_template_call_bindings::parent_variable_namespace_id.eq(tenant.namespace()),
             procedure_template_call_bindings::parent_variable_id.eq(batch),
         ))
@@ -1191,12 +1224,25 @@ fn insert_statement(
     Ok(identifier)
 }
 
+/// States that `template` does nothing for a sample that fails a step.
+fn insert_failure_default(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    template: Uuid,
+) -> QueryResult<Uuid> {
+    insert_statement(connection, tenant, template, None, "failure", "nothing", None, None)
+}
+
 #[test]
 fn t150_collection_callees_bind_exactly_one_input() {
     for count in [0, 2] {
         let (mut replica, tenant, model) = lookup_replica();
         let fixture = replica
-            .deliver(|connection| insert_load_template(connection, &tenant, model))
+            .deliver(|connection| {
+                let fixture = insert_load_template(connection, &tenant, model)?;
+                insert_failure_default(connection, &tenant, fixture.parent)?;
+                Ok(fixture)
+            })
             .expect("load");
         replica
             .deliver(|connection| {
@@ -1262,7 +1308,11 @@ fn t150_collection_callees_bind_exactly_one_input() {
 fn t152_load_input_roles_are_compatible() {
     let (mut replica, tenant, model) = lookup_replica();
     let fixture = replica
-        .deliver(|connection| insert_load_template(connection, &tenant, model))
+        .deliver(|connection| {
+            let fixture = insert_load_template(connection, &tenant, model)?;
+            insert_failure_default(connection, &tenant, fixture.parent)?;
+            Ok(fixture)
+        })
         .expect("load");
     replica
         .deliver(|connection| {
@@ -1529,7 +1579,7 @@ fn insert_body(
     let parent = insert_template(connection, tenant, "protocol")?;
     let child = insert_template(connection, tenant, "weigh")?;
     let input = insert_asset_variable(connection, tenant, child, model, "input", true)?;
-    let mass = insert_number_variable(connection, tenant, child, "mass", "output", MILLIGRAMS)?;
+    let mass = insert_required_number(connection, tenant, child, "mass", "output")?;
     publish_template(connection, tenant, child)?;
     let batch = insert_asset_variable(connection, tenant, parent, model, "batch", true)?;
     let tissue = insert_number_variable(connection, tenant, parent, "tissue", "local", MILLIGRAMS)?;
@@ -1555,6 +1605,7 @@ fn insert_body(
             (parent, batch),
         )?;
     }
+    insert_failure_default(connection, tenant, parent)?;
     Ok(Body { parent, child, input, mass, batch, tissue, steps })
 }
 
@@ -1579,6 +1630,7 @@ fn t35_t36_t62_rules_read_names_written_before_them() {
     let (body, rule) = replica
         .deliver(|connection| {
             let body = insert_body(connection, &tenant, model)?;
+            insert_edge(connection, &tenant, body.parent, (body.steps[0], 0), (body.steps[1], 1))?;
             let rule = insert_rule(connection, &tenant, body.parent, &["tissue"])?;
             set_failure_rule(connection, &tenant, body.parent, body.steps[1], Some(rule))?;
             Ok((body, rule))
@@ -2370,6 +2422,7 @@ fn t71_statement_steps_iterate_the_covered_collection() {
         .deliver(|connection| {
             let fixture = insert_load_template(connection, &tenant, model)?;
             insert_failure_step(connection, &tenant, &fixture)?;
+            insert_failure_default(connection, &tenant, fixture.parent)?;
             let other = insert_asset_variable(
                 connection,
                 &tenant,
@@ -2431,6 +2484,7 @@ fn t72_statement_steps_have_no_edges() {
         .deliver(|connection| {
             let fixture = insert_load_template(connection, &tenant, model)?;
             insert_failure_step(connection, &tenant, &fixture)?;
+            insert_failure_default(connection, &tenant, fixture.parent)?;
             let organization = tenant.organization();
             insert_into(procedure_template_step_edges::table)
                 .values((
@@ -2480,6 +2534,7 @@ fn t73_statements_do_not_cover_their_action_step() {
         .deliver(|connection| {
             let fixture = insert_load_template(connection, &tenant, model)?;
             let statement = insert_failure_step(connection, &tenant, &fixture)?;
+            insert_failure_default(connection, &tenant, fixture.parent)?;
             update(procedure_template_statements::table.find((
                 tenant.namespace(),
                 fixture.parent,
@@ -4899,4 +4954,669 @@ fn t372_rules_do_not_read_the_origin_run() {
             .expect_err("weight of the origin run"),
         "Failure rule of step step 1 of procedure template protocol reads weight, which the template does not declare",
     );
+}
+
+/// Lets `variable` of `template` hold no value, and gives it a default.
+fn set_optional_value(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    template: Uuid,
+    variable: Uuid,
+    nullable: bool,
+    default: Option<f64>,
+) -> QueryResult<usize> {
+    update(value_declarations::table.find((
+        tenant.namespace(),
+        template,
+        tenant.namespace(),
+        variable,
+    )))
+    .set((value_declarations::nullable.eq(nullable), value_declarations::default_float.eq(default)))
+    .execute(connection)
+}
+
+/// Declares a number variable of `template` that always needs a value.
+fn insert_required_number(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    template: Uuid,
+    name: &str,
+    direction: &str,
+) -> QueryResult<Uuid> {
+    let variable =
+        insert_number_variable(connection, tenant, template, name, direction, MILLIGRAMS)?;
+    set_optional_value(connection, tenant, template, variable, false, None)?;
+    Ok(variable)
+}
+
+/// Computes `variable` of `template` with `function` over `arguments`.
+fn insert_derivation(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    template: Uuid,
+    variable: Uuid,
+    function: &str,
+    arguments: &[Uuid],
+) -> QueryResult<()> {
+    let organization = tenant.organization();
+    insert_into(procedure_template_derived_variables::table)
+        .values((
+            procedure_template_derived_variables::variable_namespace_id.eq(tenant.namespace()),
+            procedure_template_derived_variables::variable_id.eq(variable),
+            procedure_template_derived_variables::resource_namespace_id.eq(tenant.namespace()),
+            procedure_template_derived_variables::resource_id.eq(template),
+            procedure_template_derived_variables::organization_namespace_id
+                .eq(organization.namespace_id),
+            procedure_template_derived_variables::organization_id.eq(organization.id),
+            procedure_template_derived_variables::catalog_function_id.eq(function),
+            procedure_template_derived_variables::result_kind_id.eq("number"),
+        ))
+        .execute(connection)?;
+    for (position, argument) in (1_i32..).zip(arguments) {
+        insert_into(procedure_template_derived_arguments::table)
+            .values((
+                procedure_template_derived_arguments::namespace_id.eq(tenant.namespace()),
+                procedure_template_derived_arguments::id.eq(Uuid::new_v4()),
+                procedure_template_derived_arguments::derived_variable_namespace_id
+                    .eq(tenant.namespace()),
+                procedure_template_derived_arguments::derived_variable_id.eq(variable),
+                procedure_template_derived_arguments::position.eq(position),
+                procedure_template_derived_arguments::resource_namespace_id.eq(tenant.namespace()),
+                procedure_template_derived_arguments::resource_id.eq(template),
+                procedure_template_derived_arguments::organization_namespace_id
+                    .eq(organization.namespace_id),
+                procedure_template_derived_arguments::organization_id.eq(organization.id),
+                procedure_template_derived_arguments::argument_variable_namespace_id
+                    .eq(tenant.namespace()),
+                procedure_template_derived_arguments::argument_variable_id.eq(*argument),
+            ))
+            .execute(connection)?;
+    }
+    Ok(())
+}
+
+/// Inserts the functions `walk_mean`, over the values of a loop, and
+/// `walk_sum`, over two values.
+fn insert_walk_functions(connection: &mut SqliteConnection) -> QueryResult<()> {
+    let result = ("number", Some("any"), None);
+    insert_function(connection, "walk_mean", "derived", result, &[Parameter::number(1)])?;
+    insert_function(
+        connection,
+        "walk_sum",
+        "derived",
+        result,
+        &[Parameter::number(1), Parameter::number(2)],
+    )?;
+    update(
+        catalog_function_parameters::table
+            .filter(catalog_function_parameters::catalog_function_id.eq("walk_mean")),
+    )
+    .set(catalog_function_parameters::over_for_each.eq(true))
+    .execute(connection)?;
+    Ok(())
+}
+
+/// Inserts the step `position` of `parent` calling `child`, once per element
+/// of `collection` when one is given, with each child variable of `bindings`
+/// bound to a parent variable.
+fn insert_call(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    parent: Uuid,
+    child: Uuid,
+    position: i32,
+    collection: Option<Uuid>,
+    bindings: &[(Uuid, Uuid)],
+) -> QueryResult<Uuid> {
+    let step = Uuid::new_v4();
+    insert_step(connection, tenant, parent, step, position, collection)?;
+    insert_alternative(connection, tenant, step, parent, child, 0)?;
+    for (output, variable) in bindings {
+        insert_call_binding(
+            connection,
+            tenant,
+            step,
+            parent,
+            child,
+            (child, *output),
+            (parent, *variable),
+        )?;
+    }
+    Ok(step)
+}
+
+/// The published template `name` with one sample `tube` and the output `mass`,
+/// which may hold no value when `nullable`.
+struct Weighing {
+    template: Uuid,
+    tube: Uuid,
+    mass: Uuid,
+}
+
+fn insert_weighing(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    model: Uuid,
+    name: &str,
+    nullable: bool,
+) -> QueryResult<Weighing> {
+    let template = insert_template(connection, tenant, name)?;
+    let tube = insert_asset_variable(connection, tenant, template, model, "tube", false)?;
+    let mass = insert_required_number(connection, tenant, template, "mass", "output")?;
+    set_optional_value(connection, tenant, template, mass, nullable, None)?;
+    publish_template(connection, tenant, template)?;
+    Ok(Weighing { template, tube, mass })
+}
+
+/// The draft `walk`. Step 0 writes `mass`, the first branch of step 1
+/// `branch_value`, step 2 `each_value` per sample of `batch`, the optional
+/// step 3 `maybe_value`, the non-blocking step 4 `aside_value`, step 5, run
+/// for the samples failing step 2, `repair_value`, and step 6 `loose_value`
+/// from an output that may hold no value. The failure rules of step 7, over
+/// `batch`, and of step 8, over `others`, read `mass`.
+struct Walk {
+    template: Uuid,
+    steps: [Uuid; 9],
+    /// Failure rules of steps 7 and 8.
+    rules: [Uuid; 2],
+    second_branch: Weighing,
+}
+
+fn insert_walk(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    model: Uuid,
+) -> QueryResult<Walk> {
+    insert_walk_functions(connection)?;
+    let weigh = insert_weighing(connection, tenant, model, "weigh", false)?;
+    let second_branch = insert_weighing(connection, tenant, model, "weigh again", false)?;
+    let loose = insert_weighing(connection, tenant, model, "weigh loosely", true)?;
+    let template = insert_template(connection, tenant, "walk")?;
+    let batch = insert_asset_variable(connection, tenant, template, model, "batch", true)?;
+    let others = insert_asset_variable(connection, tenant, template, model, "others", true)?;
+    let mut local =
+        |name: &str| insert_required_number(connection, tenant, template, name, "local");
+    let [mass, branch, each, maybe, aside, repair, loose_value, mean, total] = [
+        local("mass")?,
+        local("branch_value")?,
+        local("each_value")?,
+        local("maybe_value")?,
+        local("aside_value")?,
+        local("repair_value")?,
+        local("loose_value")?,
+        local("mean_value")?,
+        local("total_mass")?,
+    ];
+    let second = insert_required_number(connection, tenant, template, "second_mass", "input")?;
+    insert_derivation(connection, tenant, template, mean, "walk_mean", &[each])?;
+    insert_derivation(connection, tenant, template, total, "walk_sum", &[mass, second])?;
+    let mut call = |child: &Weighing, position, collection: Option<Uuid>, written: Option<Uuid>| {
+        let bindings = collection
+            .map(|samples| (child.tube, samples))
+            .into_iter()
+            .chain(written.map(|variable| (child.mass, variable)))
+            .collect::<Vec<_>>();
+        insert_call(connection, tenant, template, child.template, position, collection, &bindings)
+    };
+    let steps = [
+        call(&weigh, 0, None, Some(mass))?,
+        call(&weigh, 1, Some(batch), Some(branch))?,
+        call(&weigh, 2, Some(batch), Some(each))?,
+        call(&weigh, 3, None, Some(maybe))?,
+        call(&weigh, 4, None, Some(aside))?,
+        call(&weigh, 5, Some(batch), Some(repair))?,
+        call(&loose, 6, None, Some(loose_value))?,
+        call(&weigh, 7, Some(batch), None)?,
+        call(&weigh, 8, Some(others), None)?,
+    ];
+    let again = second_branch.template;
+    insert_alternative(connection, tenant, steps[1], template, again, 1)?;
+    insert_call_binding(
+        connection,
+        tenant,
+        steps[1],
+        template,
+        again,
+        (again, second_branch.tube),
+        (template, batch),
+    )?;
+    let condition = insert_rule(connection, tenant, template, &["mass"])?;
+    set_alternative_rule(connection, tenant, steps[1], 0, Some(condition))?;
+    for (step, (optional, blocking)) in [(steps[3], (true, true)), (steps[4], (false, false))] {
+        update(procedure_template_steps::table.find((
+            tenant.namespace(),
+            template,
+            tenant.namespace(),
+            step,
+        )))
+        .set((
+            procedure_template_steps::optional.eq(optional),
+            procedure_template_steps::blocking.eq(blocking),
+        ))
+        .execute(connection)?;
+    }
+    for (predecessor, successor) in [(0_u8, 1_u8), (1, 2), (2, 3), (3, 4), (4, 6), (6, 7), (7, 8)] {
+        insert_edge(
+            connection,
+            tenant,
+            template,
+            (steps[usize::from(predecessor)], predecessor.into()),
+            (steps[usize::from(successor)], successor.into()),
+        )?;
+    }
+    let rules = [
+        insert_rule(connection, tenant, template, &["mass"])?,
+        insert_rule(connection, tenant, template, &["mass"])?,
+    ];
+    set_failure_rule(connection, tenant, template, steps[7], Some(rules[0]))?;
+    set_failure_rule(connection, tenant, template, steps[8], Some(rules[1]))?;
+    insert_failure_default(connection, tenant, template)?;
+    insert_statement(
+        connection,
+        tenant,
+        template,
+        Some(steps[2]),
+        "failure",
+        "step",
+        None,
+        Some(steps[5]),
+    )?;
+    Ok(Walk { template, steps, rules, second_branch })
+}
+
+/// One change to the draft `walk` before a client publishes it.
+#[derive(Clone, Copy, Debug)]
+enum Change {
+    /// The failure rule of step 7 or 8 reads this name.
+    Read(usize, &'static str),
+    Nullable(&'static str),
+    Default(&'static str),
+    Output(&'static str),
+    /// The second branch of step 1 writes this variable.
+    SecondBranchWrites(&'static str),
+}
+
+impl Change {
+    fn apply(
+        self,
+        connection: &mut SqliteConnection,
+        tenant: &Tenant,
+        walk: &Walk,
+    ) -> QueryResult<usize> {
+        let mut named = |name: &str| {
+            procedure_template_variables::table
+                .filter(procedure_template_variables::procedure_template_id.eq(walk.template))
+                .filter(procedure_template_variables::name.eq(name))
+                .select(procedure_template_variables::id)
+                .first::<Uuid>(connection)
+        };
+        match self {
+            Self::Read(rule, name) => {
+                update(
+                    procedure_template_rule_reads::table
+                        .filter(procedure_template_rule_reads::rule_id.eq(walk.rules[rule])),
+                )
+                .set(procedure_template_rule_reads::name.eq(name))
+                .execute(connection)
+            }
+            Self::Nullable(name) => {
+                let variable = named(name)?;
+                set_optional_value(connection, tenant, walk.template, variable, true, None)
+            }
+            Self::Default(name) => {
+                let variable = named(name)?;
+                set_optional_value(connection, tenant, walk.template, variable, false, Some(5.0))
+            }
+            Self::Output(name) => {
+                let variable = named(name)?;
+                set_direction(connection, tenant, walk.template, variable, "output")
+            }
+            Self::SecondBranchWrites(name) => {
+                let variable = named(name)?;
+                insert_call_binding(
+                    connection,
+                    tenant,
+                    walk.steps[1],
+                    walk.template,
+                    walk.second_branch.template,
+                    (walk.second_branch.template, walk.second_branch.mass),
+                    (walk.template, variable),
+                )
+            }
+        }
+    }
+}
+
+/// Publishes the draft `walk` as a client once `changes` are made to it.
+fn publish_walk(changes: &[Change]) -> QueryResult<usize> {
+    let (mut replica, tenant, model) = lookup_replica();
+    let walk = replica
+        .deliver(|connection| {
+            let walk = insert_walk(connection, &tenant, model)?;
+            for change in changes {
+                change.apply(connection, &tenant, &walk)?;
+            }
+            Ok(walk)
+        })
+        .expect("draft walk");
+    replica.write(|connection| publish_template(connection, &tenant, walk.template))
+}
+
+fn assert_walks_published(accepted: &[&[Change]]) {
+    for changes in accepted {
+        if let Err(error) = publish_walk(changes) {
+            panic!("{changes:?}: {error}");
+        }
+    }
+}
+
+/// Each of `refused` leaves the last name it lists without a value on a path,
+/// read by the failure rule of the step at the given position.
+fn assert_walks_refused(refused: &[(&[Change], u8, &str, &str)]) {
+    for (changes, step, name, path) in refused {
+        let advice = if matches!(*name, "mean_value" | "total_mass") {
+            "or move the rule."
+        } else {
+            "bind it on that path, or move the rule."
+        };
+        assert_message(
+            publish_walk(changes).expect_err(name),
+            &format!(
+                "Failure rule of step step {step} of procedure template walk reads {name}, which no step writes on the path {path}. Give {name} a default or a nullable type, {advice}"
+            ),
+        );
+    }
+}
+
+#[test]
+fn t76_reads_name_what_the_template_declares() {
+    assert_walks_published(&[&[Change::Read(0, "iteration")], &[Change::Read(0, "now")]]);
+    assert_message(
+        publish_walk(&[Change::Read(0, "absent")]).expect_err("undeclared name"),
+        "Failure rule of step step 7 of procedure template walk reads absent, which the template does not declare",
+    );
+}
+
+#[test]
+fn t77_to_t81_t432_to_t434_rules_read_what_every_path_writes() {
+    use Change::{Default, Nullable, Read, SecondBranchWrites};
+    assert_walks_published(&[
+        &[],
+        &[Read(0, "maybe_value"), Default("maybe_value")],
+        &[Read(0, "maybe_value"), Nullable("maybe_value")],
+        &[Read(0, "branch_value"), Default("branch_value")],
+        &[Read(0, "branch_value"), SecondBranchWrites("branch_value")],
+        &[Read(0, "each_value")],
+        &[Read(1, "each_value"), Default("each_value")],
+        &[Read(0, "aside_value"), Default("aside_value")],
+        &[Read(0, "repair_value"), Nullable("repair_value")],
+        &[Read(0, "loose_value"), Nullable("loose_value")],
+    ]);
+    assert_walks_refused(&[
+        (&[Read(0, "branch_value")], 7, "branch_value", "that takes branch 1 of step step 1"),
+        (&[Read(1, "each_value")], 8, "each_value", "where the for each of step step 2 is empty"),
+        (&[Read(0, "maybe_value")], 7, "maybe_value", "that skips optional step step 3"),
+        (&[Read(0, "aside_value")], 7, "aside_value", "that leaves non-blocking step step 4 open"),
+        (
+            &[Read(0, "repair_value")],
+            7,
+            "repair_value",
+            "that never meets the case of statement step step 5",
+        ),
+        (
+            &[Read(0, "loose_value")],
+            7,
+            "loose_value",
+            "where output mass of step step 6 has no value",
+        ),
+    ]);
+}
+
+#[test]
+fn t82_outputs_are_written_on_every_path() {
+    use Change::{Default, Nullable, Output};
+    assert_walks_published(&[
+        &[Output("mass")],
+        &[Output("maybe_value"), Default("maybe_value")],
+        &[Output("maybe_value"), Nullable("maybe_value")],
+    ]);
+    assert_message(
+        publish_walk(&[Output("maybe_value")]).expect_err("output of an optional step"),
+        "procedure template walk leaves output maybe_value unwritten on the path that skips optional step step 3. Give maybe_value a default or a nullable type, or bind it on that path.",
+    );
+    assert_message(
+        publish_walk(&[Output("total_mass"), Nullable("second_mass")])
+            .expect_err("derived output over a nullable argument"),
+        "procedure template walk leaves output total_mass unwritten on the path where its argument second_mass has no value. Give total_mass a default or a nullable type.",
+    );
+}
+
+#[test]
+fn t643_t644_derived_values_need_their_arguments() {
+    use Change::{Default, Nullable, Read};
+    assert_walks_published(&[
+        &[Read(0, "total_mass")],
+        &[Read(0, "total_mass"), Nullable("second_mass"), Nullable("total_mass")],
+        &[Read(0, "total_mass"), Nullable("second_mass"), Default("total_mass")],
+        &[Read(0, "mean_value"), Nullable("mean_value")],
+        &[Read(0, "mean_value"), Default("mean_value")],
+    ]);
+    assert_walks_refused(&[
+        (
+            &[Read(0, "total_mass"), Nullable("second_mass")],
+            7,
+            "total_mass",
+            "where its argument second_mass has no value",
+        ),
+        (
+            &[Read(0, "mean_value"), Default("each_value")],
+            7,
+            "mean_value",
+            "where the for each of step step 2 is empty",
+        ),
+    ]);
+}
+
+#[test]
+fn t88_steps_over_a_collection_state_their_failure() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let walk = replica
+        .deliver(|connection| {
+            let walk = insert_walk(connection, &tenant, model)?;
+            diesel::delete(
+                procedure_template_statements::table
+                    .filter(procedure_template_statements::procedure_template_id.eq(walk.template))
+                    .filter(procedure_template_statements::step_id.is_null()),
+            )
+            .execute(connection)?;
+            Ok(walk)
+        })
+        .expect("walk without a failure statement of its own");
+    assert_message(
+        replica
+            .write(|connection| publish_template(connection, &tenant, walk.template))
+            .expect_err("unstated failure"),
+        "procedure template walk leaves the failure case of step step 1 unstated",
+    );
+    replica
+        .deliver(|connection| {
+            for position in [1, 5, 7, 8] {
+                insert_statement(
+                    connection,
+                    &tenant,
+                    walk.template,
+                    Some(walk.steps[position]),
+                    "failure",
+                    "nothing",
+                    None,
+                    None,
+                )?;
+            }
+            Ok(())
+        })
+        .expect("a statement of each step");
+    replica
+        .write(|connection| publish_template(connection, &tenant, walk.template))
+        .expect("each step states its failure");
+}
+
+#[test]
+fn t90_a_published_definition_stays_as_published() {
+    type Write = fn(&mut SqliteConnection, &Tenant, &Walk) -> QueryResult<usize>;
+    let writes: [(&str, Write); 5] = [
+        ("deleting a read", |connection, _, walk| {
+            diesel::delete(
+                procedure_template_rule_reads::table
+                    .filter(procedure_template_rule_reads::rule_id.eq(walk.rules[0])),
+            )
+            .execute(connection)
+        }),
+        ("deleting a statement", |connection, _, walk| {
+            diesel::delete(
+                procedure_template_statements::table
+                    .filter(procedure_template_statements::step_id.eq(walk.steps[2])),
+            )
+            .execute(connection)
+        }),
+        ("deleting a binding", |connection, _, walk| {
+            diesel::delete(
+                procedure_template_call_bindings::table
+                    .filter(procedure_template_call_bindings::step_id.eq(walk.steps[6])),
+            )
+            .execute(connection)
+        }),
+        ("adding a rule", |connection, tenant, walk| {
+            insert_rule(connection, tenant, walk.template, &["mass"]).map(|_| 1)
+        }),
+        ("adding a variable", |connection, tenant, walk| {
+            insert_variable(
+                connection,
+                tenant,
+                walk.template,
+                "added",
+                "boolean",
+                ValueStorage::Boolean,
+            )
+            .map(|_| 1)
+        }),
+    ];
+    for published in [false, true] {
+        let (mut replica, tenant, model) = lookup_replica();
+        let walk = replica
+            .deliver(|connection| {
+                let walk = insert_walk(connection, &tenant, model)?;
+                if published {
+                    publish_template(connection, &tenant, walk.template)?;
+                }
+                Ok(walk)
+            })
+            .expect("walk");
+        for (description, write) in writes {
+            let outcome = replica.write(|connection| write(connection, &tenant, &walk));
+            if published {
+                assert_message(
+                    outcome.expect_err(description),
+                    "is not a draft, so its definition cannot change",
+                );
+            } else {
+                outcome.expect(description);
+            }
+        }
+    }
+}
+
+#[test]
+fn t653_a_run_of_one_sample_binds_one_value() {
+    for (output, refused) in [("mean", false), ("masses", true)] {
+        let (mut replica, tenant, model) = lookup_replica();
+        let tubes = replica
+            .deliver(|connection| {
+                insert_walk_functions(connection)?;
+                let weigh = insert_weighing(connection, &tenant, model, "weigh", false)?;
+                let replicates = insert_template(connection, &tenant, "weigh replicates")?;
+                let tube =
+                    insert_asset_variable(connection, &tenant, replicates, model, "tube", false)?;
+                let pieces =
+                    insert_asset_variable(connection, &tenant, replicates, model, "pieces", true)?;
+                let [masses, mean] = ["masses", "mean"].map(|name| {
+                    insert_number_variable(
+                        connection, &tenant, replicates, name, "output", MILLIGRAMS,
+                    )
+                });
+                let (masses, mean) = (masses?, mean?);
+                insert_derivation(connection, &tenant, replicates, mean, "walk_mean", &[masses])?;
+                insert_call(
+                    connection,
+                    &tenant,
+                    replicates,
+                    weigh.template,
+                    0,
+                    Some(pieces),
+                    &[(weigh.tube, pieces), (weigh.mass, masses)],
+                )?;
+                insert_failure_default(connection, &tenant, replicates)?;
+                publish_template(connection, &tenant, replicates)?;
+                let tubes = insert_template(connection, &tenant, "tubes")?;
+                let batch =
+                    insert_asset_variable(connection, &tenant, tubes, model, "batch", true)?;
+                let tube_mass = insert_number_variable(
+                    connection,
+                    &tenant,
+                    tubes,
+                    "tube_mass",
+                    "local",
+                    MILLIGRAMS,
+                )?;
+                let bound = if output == "mean" { mean } else { masses };
+                insert_call(
+                    connection,
+                    &tenant,
+                    tubes,
+                    replicates,
+                    0,
+                    Some(batch),
+                    &[(tube, batch), (bound, tube_mass)],
+                )?;
+                insert_failure_default(connection, &tenant, tubes)?;
+                Ok(tubes)
+            })
+            .expect(output);
+        let outcome = replica.write(|connection| publish_template(connection, &tenant, tubes));
+        if refused {
+            assert_message(
+                outcome.expect_err(output),
+                "procedure template tubes binds output masses of a callee of step step 0, which holds one value per element of an inner for each",
+            );
+        } else {
+            outcome.expect(output);
+        }
+    }
+}
+
+#[test]
+fn t657_templates_call_at_most_four_deep() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let mut callee = replica
+        .deliver(|connection| insert_weighing(connection, &tenant, model, "weigh", false))
+        .expect("weigh")
+        .template;
+    for depth in 1..=5 {
+        let caller = replica
+            .deliver(|connection| {
+                let caller = insert_template(connection, &tenant, &format!("chain {depth}"))?;
+                insert_call(connection, &tenant, caller, callee, 0, None, &[])?;
+                Ok(caller)
+            })
+            .expect("caller");
+        let outcome = replica.write(|connection| publish_template(connection, &tenant, caller));
+        if depth < 5 {
+            outcome.expect("chain of four calls");
+        } else {
+            assert_message(
+                outcome.expect_err("chain of five calls"),
+                "Step step 0 of procedure template chain 5 starts a chain of five calls, and a template calls at most four deep",
+            );
+        }
+        callee = caller;
+    }
 }

@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(348);
+SELECT plan(412);
 
 SELECT set_eq($$SELECT id, storage_id::text FROM value_kinds$$,
   $$VALUES ('number', 'float'), ('integer', 'integer'), ('boolean', 'boolean'), ('text', 'text'), ('choice', 'text'), ('molecular_formula', 'text'),
@@ -175,13 +175,13 @@ CREATE FUNCTION pg_temp.variable(variable UUID, template UUID, variable_name TEX
     VALUES (coalesce((limits->>'namespace_id')::uuid, '30000000-0000-7000-8000-000000000001'), variable, '30000000-0000-7000-8000-000000000001', template, variable_name, direction,
       '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001');
 $$;
--- Binds `child_variable` of the alternative `child` of `step` to `parent_variable`.
-CREATE FUNCTION pg_temp.call_binding(binding UUID, step UUID, child UUID, child_variable UUID, parent_variable UUID) RETURNS VOID LANGUAGE sql AS $$
+-- Binds `child_variable` of the alternative `child` of `step` to `parent_variable`, copying the name of an output that may be empty unless `misstated`.
+CREATE FUNCTION pg_temp.call_binding(binding UUID, step UUID, child UUID, child_variable UUID, parent_variable UUID, misstated BOOLEAN DEFAULT false) RETURNS VOID LANGUAGE sql AS $$
   INSERT INTO public.procedure_template_call_bindings (namespace_id, id, organization_namespace_id, organization_id, step_namespace_id, step_id,
       parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id, child_template_organization_namespace_id,
       child_template_organization_id, child_variable_namespace_id, child_variable_id, child_direction_id, parent_variable_namespace_id, parent_variable_id,
       child_has_asset_model, child_has_role, child_asset_model_namespace_id, child_asset_model_id, child_role_id,
-      child_value_kind_id, parent_value_kind_id, batch_asset_model_namespace_id, batch_asset_model_id,
+      child_value_kind_id, parent_value_kind_id, child_empty_output_name, batch_asset_model_namespace_id, batch_asset_model_id,
       batch_asset_model_organization_namespace_id, batch_asset_model_organization_id)
     SELECT '30000000-0000-7000-8000-000000000001', binding, step_row.organization_namespace_id, step_row.organization_id, step_row.namespace_id,
       step_row.id, step_row.parent_template_namespace_id, step_row.parent_template_id, '30000000-0000-7000-8000-000000000001', child,
@@ -191,6 +191,10 @@ CREATE FUNCTION pg_temp.call_binding(binding UUID, step UUID, child UUID, child_
       declaration.asset_model_id IS NOT NULL, declaration.role_id IS NOT NULL,
       declaration.asset_model_namespace_id, declaration.asset_model_id, declaration.role_id,
       declaration.value_kind_id, parent_declaration.value_kind_id,
+      (SELECT variable.name FROM public.procedure_template_variables variable WHERE variable.id = child_variable
+          AND (variable.direction_id = 'output' AND declaration.nullable
+            AND num_nonnulls(declaration.default_float, declaration.default_integer, declaration.default_boolean, declaration.default_text) = 0
+            AND NOT EXISTS (SELECT 1 FROM public.declaration_choices choice WHERE choice.declaration_id = child_variable AND choice.is_default)) <> misstated),
       CASE WHEN declaration.value_kind_id = 'asset' AND parent_declaration.value_kind_id = 'asset_collection' THEN parent_declaration.asset_model_namespace_id END,
       CASE WHEN declaration.value_kind_id = 'asset' AND parent_declaration.value_kind_id = 'asset_collection' THEN parent_declaration.asset_model_id END,
       CASE WHEN declaration.value_kind_id = 'asset' AND parent_declaration.value_kind_id = 'asset_collection' THEN parent_declaration.asset_model_organization_namespace_id END,
@@ -305,6 +309,19 @@ SELECT lives_ok($$
     '{"value_kind_id": "number", "storage_id": "float", "quantity_kind_id": "mass", "unit": "g", "minimum_float": 0, "maximum_float": "Infinity"}');
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'the leaf templates declare their inputs and outputs');
+SELECT throws_ok($$UPDATE procedure_template_variables SET previous_of_variable_id = pg_temp.u('b1', 1)
+    WHERE id = pg_temp.u('b1', 3); SET CONSTRAINTS ALL IMMEDIATE$$,
+    '23514', 'previous variable kind differs', 'T31 refuses a previous variable of another kind');
+SELECT throws_ok($$UPDATE procedure_template_variables SET previous_of_variable_id = pg_temp.u('b1', 12)
+    WHERE id = pg_temp.u('b1', 3); SET CONSTRAINTS ALL IMMEDIATE$$,
+    '23503', 'insert or update on table "procedure_template_variables" violates foreign key constraint "procedure_template_variables_previous_of_variable_fkey"',
+    'T32 refuses a previous variable of another template');
+SELECT throws_ok($$UPDATE procedure_template_variables SET direction_id = 'input' WHERE id = pg_temp.u('b1', 2); SET CONSTRAINTS ALL IMMEDIATE$$,
+    '23514', 'previous variable is an input or itself', 'T33 refuses following an input');
+SELECT throws_ok($$UPDATE procedure_template_variables SET previous_of_variable_id = id
+    WHERE id = pg_temp.u('b1', 3); SET CONSTRAINTS ALL IMMEDIATE$$,
+    '23514', 'previous variable is an input or itself', 'T33 refuses following itself');
+SET CONSTRAINTS ALL DEFERRED;
 SET ROLE authenticated;
 SELECT lives_ok($$SELECT pg_temp.publish(pg_temp.u('cb', n)) FROM unnest(ARRAY[1, 2, 3, 20]) n; SET CONSTRAINTS ALL IMMEDIATE$$,
   'the leaf templates holding variables publish');
@@ -765,10 +782,18 @@ SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10))$$, '23514',
   'procedure template cb000000-0000-7000-8000-000000000010 has a callee of step b3000000-0000-7000-8000-000000000001 that does not bind exactly one input to its collection',
   'T150 refuses zero flow inputs');
 ROLLBACK TO load_publication;
-SELECT pg_temp.variable(pg_temp.u('e1', 150), pg_temp.u('cb', 1), 'second sample', 'input',
+SET ROLE authenticated;
+SELECT pg_temp.new_template(pg_temp.u('cb', 150), 'weigh two samples');
+RESET ROLE;
+SELECT pg_temp.parameter(pg_temp.u('7b', 150), pg_temp.u('cb', 150));
+SELECT pg_temp.variable(pg_temp.u('e1', n), pg_temp.u('cb', 150), 'sample ' || n, 'input',
   '{"value_kind_id":"asset","storage_id":"asset","asset_model_namespace_id":"30000000-0000-7000-8000-000000000001",
-    "asset_model_id":"a1000000-0000-7000-8000-000000000001","role_id":"input","requires_asset":false}');
-SELECT pg_temp.call_binding(pg_temp.u('e4', 150), pg_temp.u('b3', 1), pg_temp.u('cb', 1), pg_temp.u('e1', 150), pg_temp.u('b1', 31));
+    "asset_model_id":"a1000000-0000-7000-8000-000000000001","role_id":"input","requires_asset":false}')
+  FROM unnest(ARRAY[150, 151]) n;
+SELECT pg_temp.publish(pg_temp.u('cb', 150));
+SELECT pg_temp.new_alternative(pg_temp.u('b3', 1), pg_temp.u('cb', 150), 2);
+SELECT pg_temp.call_binding(pg_temp.u('e4', n), pg_temp.u('b3', 1), pg_temp.u('cb', 150), pg_temp.u('e1', n), pg_temp.u('b1', 31))
+  FROM unnest(ARRAY[150, 151]) n;
 SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10))$$, '23514',
   'procedure template cb000000-0000-7000-8000-000000000010 has a callee of step b3000000-0000-7000-8000-000000000001 that does not bind exactly one input to its collection',
   'T150 refuses two flow inputs');
@@ -1063,7 +1088,10 @@ SELECT throws_ok($$UPDATE procedure_template_steps SET for_each_variable_namespa
   'new row for relation "procedure_template_steps" violates check constraint "procedure_template_steps_failure_rule_for_each"',
   'T52 refuses a failure rule on a step without an iterated collection');
 ROLLBACK TO body_checks;
-SELECT pg_temp.new_rule(pg_temp.u('e5', 53), pg_temp.u('cb', 3), 'moisture > 10');
+SET ROLE authenticated;
+SELECT pg_temp.new_template(pg_temp.u('cb', 53), 'dry elsewhere');
+RESET ROLE;
+SELECT pg_temp.new_rule(pg_temp.u('e5', 53), pg_temp.u('cb', 53), 'moisture > 10');
 SELECT throws_ok($$UPDATE procedure_template_steps SET decision_rule_id = pg_temp.u('e5', 53) WHERE id = pg_temp.u('b3', 2);
     SET CONSTRAINTS ALL IMMEDIATE$$, '23503',
   'insert or update on table "procedure_template_steps" violates foreign key constraint "procedure_template_steps_decision_rule_fkey"',
@@ -1400,6 +1428,11 @@ SELECT pg_temp.call_binding(pg_temp.u('e4', number), pg_temp.u('e3', number), pg
   FROM unnest(ARRAY[5, 6, 401]) number;
 SELECT pg_temp.call_binding(pg_temp.u('e4', 402), pg_temp.u('e3', 401), pg_temp.u('cb', 1), pg_temp.u('b1', 1), pg_temp.u('e6', 401));
 
+INSERT INTO procedure_template_statements (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id,
+    procedure_template_id, case_id, action_id)
+  SELECT '30000000-0000-7000-8000-000000000001', pg_temp.u('e4', number), '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
+    '30000000-0000-7000-8000-000000000001', pg_temp.u('ec', number), 'failure', 'nothing' FROM unnest(ARRAY[5, 6, 401]) number;
+
 SAVEPOINT unreadable_rule;
 SELECT throws_ok(format('SELECT pg_temp.publish(%L)', pg_temp.u('ec', number)), '23514',
     label || ' of step inspect of procedure template stored ' || kind || ' reads stored, whose kind no rule reads',
@@ -1530,19 +1563,6 @@ SELECT throws_ok($$UPDATE value_declarations SET asset_model_namespace_id = NULL
     WHERE id = pg_temp.u('b1', 53); SET CONSTRAINTS ALL IMMEDIATE$$,
     '23503', 'insert or update on table "value_declarations" violates foreign key constraint "value_declarations_typing_declaration_fkey"',
     'T26 refuses a typing declaration of another template');
-SELECT throws_ok($$UPDATE procedure_template_variables SET previous_of_variable_id = pg_temp.u('b1', 1)
-    WHERE id = pg_temp.u('b1', 3); SET CONSTRAINTS ALL IMMEDIATE$$,
-    '23514', 'previous variable kind differs', 'T31 refuses a previous variable of another kind');
-SELECT throws_ok($$UPDATE procedure_template_variables SET previous_of_variable_id = pg_temp.u('b1', 12)
-    WHERE id = pg_temp.u('b1', 3); SET CONSTRAINTS ALL IMMEDIATE$$,
-    '23503', 'insert or update on table "procedure_template_variables" violates foreign key constraint "procedure_template_variables_previous_of_variable_fkey"',
-    'T32 refuses a previous variable of another template');
-SELECT throws_ok($$DELETE FROM procedure_template_call_bindings WHERE child_variable_id = pg_temp.u('b1', 2);
-    UPDATE procedure_template_variables SET direction_id = 'input' WHERE id = pg_temp.u('b1', 2); SET CONSTRAINTS ALL IMMEDIATE$$,
-    '23514', 'previous variable is an input or itself', 'T33 refuses following an input');
-SELECT throws_ok($$UPDATE procedure_template_variables SET previous_of_variable_id = id
-    WHERE id = pg_temp.u('b1', 3); SET CONSTRAINTS ALL IMMEDIATE$$,
-    '23514', 'previous variable is an input or itself', 'T33 refuses following itself');
 SELECT throws_ok($$UPDATE procedure_template_variables SET procedure_template_id = pg_temp.u('cb', 2)
     WHERE id = pg_temp.u('b1', 3); SET CONSTRAINTS ALL IMMEDIATE$$,
     '23503', 'insert or update on table "procedure_template_variables" violates foreign key constraint "procedure_template_variables_declaration_owner_fkey"',
@@ -1754,6 +1774,288 @@ SELECT throws_ok($$DELETE FROM model_property_declarations WHERE id = 'a2000000-
 SELECT throws_ok($$DELETE FROM declaration_choices WHERE id = 'a3000000-0000-7000-8000-000000000003'$$, '42501',
     'permission denied for table declaration_choices', 'T659 a client deletes no choice row');
 RESET ROLE;
+
+-- The walk of publication, each case changing one draft, publishing it and rolling both back.
+SET CONSTRAINTS ALL DEFERRED;
+-- Applies `change`, publishes `template` and raises `published`, so no case keeps what it wrote.
+CREATE FUNCTION pg_temp.publication(change TEXT, template UUID) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  EXECUTE change;
+  PERFORM pg_temp.publish(template);
+  RAISE EXCEPTION 'published' USING ERRCODE = 'P0001';
+END
+$$;
+CREATE FUNCTION pg_temp.reads(rule INTEGER, read_name TEXT) RETURNS VOID LANGUAGE sql AS $$
+  UPDATE public.procedure_template_rule_reads SET name = read_name WHERE rule_id = pg_temp.u('c2', rule);
+$$;
+CREATE FUNCTION pg_temp.defaulted(variable INTEGER) RETURNS VOID LANGUAGE sql AS $$
+  UPDATE public.value_declarations SET default_float = 0 WHERE id = pg_temp.u('c1', variable);
+$$;
+CREATE FUNCTION pg_temp.nullable(variable INTEGER) RETURNS VOID LANGUAGE sql AS $$
+  UPDATE public.value_declarations SET nullable = true WHERE id = pg_temp.u('c1', variable);
+$$;
+CREATE FUNCTION pg_temp.mass(variable INTEGER, template UUID, variable_name TEXT, direction TEXT, may_be_null BOOLEAN DEFAULT false) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.variable(pg_temp.u('c1', variable), template, variable_name, direction, jsonb_build_object('value_kind_id', 'number', 'storage_id', 'float',
+    'quantity_kind_id', 'mass', 'unit', 'mg', 'minimum_float', 0, 'maximum_float', 'Infinity', 'nullable', may_be_null));
+$$;
+CREATE FUNCTION pg_temp.samples(variable INTEGER, template UUID, variable_name TEXT) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.variable(pg_temp.u('c1', variable), template, variable_name, 'input', '{"value_kind_id": "asset_collection", "storage_id": "asset_collection",
+    "asset_model_namespace_id": "30000000-0000-7000-8000-000000000001", "asset_model_id": "a1000000-0000-7000-8000-000000000001", "role_id": "input",
+    "minimum_count": 1, "maximum_count": 8, "shortfall_fails": false}');
+$$;
+CREATE FUNCTION pg_temp.sample(variable INTEGER, template UUID, variable_name TEXT) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.variable(pg_temp.u('c1', variable), template, variable_name, 'input', '{"value_kind_id": "asset", "storage_id": "asset",
+    "asset_model_namespace_id": "30000000-0000-7000-8000-000000000001", "asset_model_id": "a1000000-0000-7000-8000-000000000001", "role_id": "input",
+    "requires_asset": false}');
+$$;
+CREATE FUNCTION pg_temp.iterates(step INTEGER, variable INTEGER) RETURNS VOID LANGUAGE sql AS $$
+  UPDATE public.procedure_template_steps SET for_each_variable_namespace_id = namespace_id, for_each_variable_id = pg_temp.u('c1', variable)
+    WHERE id = pg_temp.u('c3', step);
+$$;
+CREATE FUNCTION pg_temp.binds(step INTEGER, child UUID, child_variable UUID, variable INTEGER) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.call_binding(gen_random_uuid(), pg_temp.u('c3', step), child, child_variable, pg_temp.u('c1', variable));
+$$;
+-- Computes `variable` by `function_id` over `arguments`, in order.
+CREATE FUNCTION pg_temp.derives(variable INTEGER, template UUID, function_id TEXT, arguments INTEGER[]) RETURNS VOID LANGUAGE sql AS $$
+  INSERT INTO public.procedure_template_derived_variables (variable_namespace_id, variable_id, resource_namespace_id, resource_id, organization_namespace_id,
+      organization_id, catalog_function_id, result_kind_id)
+    VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('c1', variable), '30000000-0000-7000-8000-000000000001', template,
+      '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', function_id, 'number');
+  INSERT INTO public.procedure_template_derived_arguments (namespace_id, id, derived_variable_namespace_id, derived_variable_id, position, resource_namespace_id,
+      resource_id, organization_namespace_id, organization_id, argument_variable_namespace_id, argument_variable_id)
+    SELECT '30000000-0000-7000-8000-000000000001', gen_random_uuid(), '30000000-0000-7000-8000-000000000001', pg_temp.u('c1', variable), position,
+      '30000000-0000-7000-8000-000000000001', template, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('c1', argument)
+    FROM unnest(arguments) WITH ORDINALITY AS listed (argument, position);
+$$;
+-- States the failure of `covered_step`, or of every step, by running `statement_step`, or by nothing.
+CREATE FUNCTION pg_temp.failure(template UUID, covered_step INTEGER DEFAULT NULL, statement_step INTEGER DEFAULT NULL) RETURNS VOID LANGUAGE sql AS $$
+  INSERT INTO public.procedure_template_statements (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id,
+      procedure_template_id, step_namespace_id, step_id, case_id, action_id, statement_step_namespace_id, statement_step_id)
+    VALUES ('30000000-0000-7000-8000-000000000001', gen_random_uuid(), '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
+      '30000000-0000-7000-8000-000000000001', template, CASE WHEN covered_step IS NOT NULL THEN '30000000-0000-7000-8000-000000000001'::uuid END,
+      pg_temp.u('c3', covered_step), 'failure', CASE WHEN statement_step IS NULL THEN 'nothing' ELSE 'step' END,
+      CASE WHEN statement_step IS NOT NULL THEN '30000000-0000-7000-8000-000000000001'::uuid END, pg_temp.u('c3', statement_step));
+$$;
+INSERT INTO catalog_functions (id, result_kind_id, use_id, label, description, result_unit_rule_id, owner_namespace_id, owner_id) VALUES
+  ('walk_mean', 'number', 'derived', 'Mean', 'Mean of the values of a loop.', 'any', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', pg_temp.u('c5', 1)),
+  ('walk_sum', 'number', 'derived', 'Sum', 'Sum of two values.', 'any', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', pg_temp.u('c5', 2));
+SELECT pg_temp.declare(jsonb_build_object('namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'id', pg_temp.u('c5', parameter),
+    'owner_namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'owner_id', pg_temp.u('c5', function), 'table_name_id', 'catalog_function_parameters',
+    'value_kind_id', 'number', 'storage_id', 'float', 'minimum_float', '-Infinity', 'maximum_float', 'Infinity'))
+  FROM (VALUES (11, 1), (21, 2), (22, 2)) declared (parameter, function);
+INSERT INTO catalog_function_parameters (owner_namespace_id, owner_id, namespace_id, id, catalog_function_id, position, name, label, description, value_kind_id,
+    unit_rule_id, ratio_scale, over_for_each)
+  SELECT 'bc3cf2e2-768c-4af9-bf86-65f23378a212', pg_temp.u('c5', function), 'bc3cf2e2-768c-4af9-bf86-65f23378a212', pg_temp.u('c5', parameter), function_id, position,
+    'value', 'Value', 'A value taken.', 'number', 'any', false, over_for_each
+  FROM (VALUES (11, 1, 'walk_mean', 1, true), (21, 2, 'walk_sum', 1, false), (22, 2, 'walk_sum', 2, false))
+    listed (parameter, function, function_id, position, over_for_each);
+
+SET ROLE authenticated;
+SELECT pg_temp.new_template(pg_temp.u('c7', number), template_name)
+  FROM (VALUES (1, 'walk'), (2, 'weigh loosely')) template (number, template_name);
+RESET ROLE;
+SELECT pg_temp.mass(20, pg_temp.u('c7', 2), 'mass', 'output', true);
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.publish(pg_temp.u('c7', 2));
+SET ROLE authenticated;
+SELECT pg_temp.new_step(pg_temp.u('c3', number), pg_temp.u('c7', 1), CASE step_name WHEN 'loose' THEN pg_temp.u('c7', 2) ELSE pg_temp.u('cb', 1) END, step_name, number - 1)
+  FROM (VALUES (1, 'weigh'), (2, 'branch'), (3, 'each'), (4, 'maybe'), (5, 'aside'), (6, 'dry'), (7, 'loose'), (8, 'read'), (9, 'report'), (10, 'repair'))
+    step (number, step_name);
+SELECT pg_temp.new_alternative(pg_temp.u('c3', 2), pg_temp.u('cb', 2), 1);
+SELECT pg_temp.new_edge(pg_temp.u('c3', number), pg_temp.u('c3', number + 1)) FROM generate_series(1, 8) number;
+RESET ROLE;
+SELECT pg_temp.samples(1, pg_temp.u('c7', 1), 'samples'), pg_temp.samples(2, pg_temp.u('c7', 1), 'others');
+SELECT pg_temp.mass(number, pg_temp.u('c7', 1), variable_name, direction)
+  FROM (VALUES (3, 'mass', 'local'), (4, 'branch_value', 'local'), (5, 'each_value', 'local'), (6, 'maybe_value', 'local'), (7, 'aside_value', 'local'),
+    (8, 'repair_value', 'local'), (9, 'dry_mass', 'local'), (10, 'mean_value', 'local'), (11, 'second_mass', 'input'), (12, 'total_mass', 'local'),
+    (13, 'late_total', 'local'), (14, 'loose_value', 'local'), (15, 'recorded', 'output'), (16, 'nested_total', 'local')) variable (number, variable_name, direction);
+SELECT pg_temp.derives(10, pg_temp.u('c7', 1), 'walk_mean', ARRAY[5]), pg_temp.derives(12, pg_temp.u('c7', 1), 'walk_sum', ARRAY[3, 11]),
+  pg_temp.derives(13, pg_temp.u('c7', 1), 'walk_sum', ARRAY[3, 6]), pg_temp.derives(16, pg_temp.u('c7', 1), 'walk_sum', ARRAY[3, 12]);
+UPDATE procedure_template_steps SET optional = id = pg_temp.u('c3', 4), blocking = id <> pg_temp.u('c3', 5), repeated = id = pg_temp.u('c3', 6)
+  WHERE parent_template_id = pg_temp.u('c7', 1);
+SELECT pg_temp.iterates(number, CASE number WHEN 9 THEN 2 ELSE 1 END) FROM unnest(ARRAY[2, 3, 6, 8, 9, 10]) number;
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.binds(number, pg_temp.u('cb', 1), pg_temp.u('b1', 1), CASE number WHEN 9 THEN 2 ELSE 1 END) FROM unnest(ARRAY[2, 3, 6, 8, 9, 10]) number;
+SELECT pg_temp.binds(2, pg_temp.u('cb', 2), pg_temp.u('b1', 11), 1);
+SELECT pg_temp.binds(step, pg_temp.u('cb', 1), pg_temp.u('b1', 2), variable)
+  FROM (VALUES (1, 3), (2, 4), (3, 5), (4, 6), (5, 7), (10, 8), (6, 9)) written (step, variable);
+SELECT pg_temp.binds(7, pg_temp.u('c7', 2), pg_temp.u('c1', 20), 14);
+SELECT pg_temp.rule(pg_temp.u('c2', number), pg_temp.u('c7', 1), read_name || ' > 1', ARRAY[read_name])
+  FROM (VALUES (1, 'mass'), (2, 'mass'), (3, 'dry_mass'), (4, 'mass')) rule (number, read_name);
+UPDATE procedure_template_steps SET failure_rule_namespace_id = namespace_id, failure_rule_id = pg_temp.u('c2', CASE id WHEN pg_temp.u('c3', 8) THEN 1 ELSE 2 END)
+  WHERE id IN (pg_temp.u('c3', 8), pg_temp.u('c3', 9));
+UPDATE procedure_template_steps SET decision_rule_namespace_id = namespace_id, decision_rule_id = pg_temp.u('c2', 3) WHERE id = pg_temp.u('c3', 6);
+SELECT pg_temp.alternative_rule(pg_temp.u('c3', 2), 0, pg_temp.u('c2', 4));
+SELECT pg_temp.failure(pg_temp.u('c7', 1)), pg_temp.failure(pg_temp.u('c7', 1), 3, 10);
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+
+SELECT throws_ok(format('DELETE FROM procedure_template_call_bindings WHERE child_variable_id = %1$L AND step_id = %2$L;
+    SELECT pg_temp.call_binding(gen_random_uuid(), %2$L, %3$L, %1$L, %4$L, true)', child_variable, pg_temp.u('c3', step), child, pg_temp.u('c1', variable)), '23514',
+    'binding misstates whether its output may end without a value', description)
+  FROM (VALUES (pg_temp.u('c1', 20), 7, pg_temp.u('c7', 2), 14, 'V1h refuses a binding silent on a nullable output of a callee'),
+    (pg_temp.u('b1', 2), 1, pg_temp.u('cb', 1), 3, 'V1h refuses a binding calling an output that always has a value empty'))
+    misstated (child_variable, step, child, variable, description);
+SELECT throws_ok(format('SELECT pg_temp.publication(%L, %L)', change, pg_temp.u('c7', 1)), 'P0001', 'published', description)
+  FROM (VALUES
+    ('SELECT 1', 'T434 T643 publishes rules reading what required steps write, and derived values no rule reads'),
+    ('SELECT pg_temp.reads(1, ''maybe_value''), pg_temp.defaulted(6)', 'T77 T81 a default covers a skipped optional step'),
+    ('SELECT pg_temp.reads(1, ''maybe_value''), pg_temp.nullable(6)', 'T78 T81 a nullable type covers a skipped optional step'),
+    ('SELECT pg_temp.reads(1, ''branch_value''), pg_temp.defaulted(4)', 'T79 a default covers a branch that omits the variable'),
+    ('SELECT pg_temp.binds(2, pg_temp.u(''cb'', 2), pg_temp.u(''b1'', 12), 4); SELECT pg_temp.reads(1, ''branch_value'')', 'T79 every branch binds the variable'),
+    ('SELECT pg_temp.reads(1, ''each_value'')', 'T80 a later step of the same loop reads the value of its own sample'),
+    ('SELECT pg_temp.reads(2, ''each_value''), pg_temp.defaulted(5)', 'T80 a default covers an empty loop'),
+    ('SELECT pg_temp.reads(1, ''mean_value''), pg_temp.defaulted(10)', 'T644 a defaulted derived value over a loop is read after it'),
+    ('SELECT pg_temp.reads(1, ''mean_value''), pg_temp.nullable(10)', 'T644 a nullable derived value over a loop is read after it'),
+    ('SELECT pg_temp.reads(1, ''aside_value''), pg_temp.defaulted(7)', 'T432 a default covers a non-blocking step'),
+    ('SELECT pg_temp.reads(1, ''repair_value''), pg_temp.nullable(8)', 'T433 a nullable type covers a statement step'),
+    ('SELECT pg_temp.reads(1, ''loose_value''), pg_temp.nullable(14)', 'V1h a nullable type covers a nullable output of a callee'),
+    ('SELECT pg_temp.reads(1, ''total_mass'')', 'T643 a derived value over written and not nullable arguments is read'),
+    ('SELECT pg_temp.reads(1, ''total_mass''), pg_temp.nullable(11), pg_temp.nullable(12)', 'T643 a nullable derived value takes a nullable argument'),
+    ('SELECT pg_temp.reads(1, ''total_mass''), pg_temp.nullable(11), pg_temp.defaulted(12)', 'T643 a defaulted derived value takes a nullable argument'),
+    ('SELECT pg_temp.reads(1, ''total_mass''), pg_temp.nullable(11), pg_temp.defaulted(11)', 'T643 a default gives a nullable argument its value'),
+    ('UPDATE procedure_template_steps SET optional = true, blocking = false WHERE id = pg_temp.u(''c3'', 6)',
+      'a decision rule reads what its own optional step wrote'),
+    ('SELECT pg_temp.mass(17, pg_temp.u(''c7'', 1), ''result'', ''output''), pg_temp.defaulted(17); SELECT pg_temp.derives(17, pg_temp.u(''c7'', 1), ''walk_mean'', ARRAY[5])',
+      'T82 T644 a default covers a derived output over a loop')) accepted (change, description);
+SELECT throws_ok(format('SELECT pg_temp.publication(%L, %L)', change, pg_temp.u('c7', 1)), '23514',
+    CASE WHEN rule IS NULL THEN 'procedure template walk leaves output ' || read_name || ' unwritten on the path ' || path || '. Give ' || read_name
+        || ' a default or a nullable type' || CASE WHEN derived THEN '.' ELSE ', or bind it on that path.' END
+      ELSE rule || ' of procedure template walk reads ' || read_name || ', which no step writes on the path ' || path || '. Give ' || read_name
+        || ' a default or a nullable type, ' || CASE WHEN derived THEN '' ELSE 'bind it on that path, ' END || 'or move the rule.' END, description)
+  FROM (VALUES
+    ('SELECT pg_temp.reads(1, ''branch_value'')', 'Failure rule of step read', 'branch_value', false, 'that takes branch 1 of step branch',
+      'T77 T78 T79 refuses a read a branch leaves unwritten'),
+    ('SELECT pg_temp.reads(2, ''each_value'')', 'Failure rule of step report', 'each_value', false, 'where the for each of step each is empty',
+      'T80 refuses a read outside the loop of the value of a sample'),
+    ('SELECT pg_temp.reads(1, ''mean_value''), pg_temp.defaulted(5)', 'Failure rule of step read', 'mean_value', true, 'where the for each of step each is empty',
+      'T644 refuses a read of a derived value over a loop though its argument holds a default'),
+    ('SELECT pg_temp.reads(1, ''maybe_value'')', 'Failure rule of step read', 'maybe_value', false, 'that skips optional step maybe',
+      'T81 refuses a read of what an optional step writes'),
+    ('SELECT pg_temp.reads(1, ''aside_value'')', 'Failure rule of step read', 'aside_value', false, 'that leaves non-blocking step aside open',
+      'T432 refuses a read of what a non-blocking step writes'),
+    ('SELECT pg_temp.reads(1, ''repair_value'')', 'Failure rule of step read', 'repair_value', false, 'that never meets the case of statement step repair',
+      'T433 refuses a read of what a statement step writes'),
+    ('SELECT pg_temp.reads(1, ''loose_value'')', 'Failure rule of step read', 'loose_value', false, 'where output mass of step loose has no value',
+      'V1h refuses a read of a nullable output of a callee'),
+    ('SELECT pg_temp.reads(1, ''recorded'')', 'Failure rule of step read', 'recorded', false, 'from the start of the template',
+      'T77 refuses a read of an output the run records'),
+    ('DELETE FROM procedure_template_step_edges WHERE predecessor_step_id = pg_temp.u(''c3'', 7)', 'Failure rule of step read', 'mass', false,
+      'that reaches the rule before step weigh', 'T93 refuses a read no edge orders after its write'),
+    ('SELECT pg_temp.reads(4, ''maybe_value'')', 'Condition of branch 0 of step branch', 'maybe_value', false, 'that reaches the rule before step maybe',
+      'T93 refuses a condition reading what a later step writes'),
+    ('SELECT pg_temp.reads(3, ''maybe_value'')', 'Decision rule of step dry', 'maybe_value', false, 'that skips optional step maybe',
+      'T81 refuses a decision rule reading what an optional step writes'),
+    ('SELECT pg_temp.reads(1, ''total_mass''), pg_temp.nullable(11)', 'Failure rule of step read', 'total_mass', true,
+      'where its argument second_mass has no value', 'T643 refuses a read of a derived value over a nullable argument'),
+    ('SELECT pg_temp.reads(1, ''nested_total''), pg_temp.nullable(11)', 'Failure rule of step read', 'nested_total', true,
+      'where its argument second_mass has no value', 'T643 refuses a nullable argument below another derived value'),
+    ('SELECT pg_temp.reads(1, ''late_total'')', 'Failure rule of step read', 'late_total', true, 'that skips optional step maybe',
+      'T643 refuses a read of a derived value over an unwritten argument'),
+    ('SELECT pg_temp.mass(17, pg_temp.u(''c7'', 1), ''result'', ''output''); UPDATE procedure_template_call_bindings SET parent_variable_id = pg_temp.u(''c1'', 17) WHERE parent_variable_id = pg_temp.u(''c1'', 6)',
+      NULL, 'result', false, 'that skips optional step maybe', 'T82 refuses an output an optional step writes'),
+    ('SELECT pg_temp.mass(17, pg_temp.u(''c7'', 1), ''result'', ''output''); UPDATE procedure_template_call_bindings SET parent_variable_id = pg_temp.u(''c1'', 17) WHERE parent_variable_id = pg_temp.u(''c1'', 5)',
+      NULL, 'result', false, 'where the for each of step each is empty', 'T82 refuses an output a loop writes'),
+    ('SELECT pg_temp.mass(17, pg_temp.u(''c7'', 1), ''result'', ''output''); SELECT pg_temp.derives(17, pg_temp.u(''c7'', 1), ''walk_sum'', ARRAY[3, 11]), pg_temp.nullable(11)',
+      NULL, 'result', true, 'where its argument second_mass has no value', 'T643 refuses a derived output over a nullable argument'))
+    refused (change, rule, read_name, derived, path, description);
+SELECT throws_ok(format('SELECT pg_temp.publication(%L, %L)', change, pg_temp.u('c7', 1)), '23514',
+    'procedure template walk leaves the failure case of step ' || step_name || ' unstated', description)
+  FROM (VALUES ('DELETE FROM procedure_template_statements WHERE procedure_template_id = pg_temp.u(''c7'', 1)', 'branch',
+      'T88 refuses a step over a collection without a failure statement'),
+    ('DELETE FROM procedure_template_statements WHERE procedure_template_id = pg_temp.u(''c7'', 1) AND step_id IS NULL; SELECT pg_temp.failure(pg_temp.u(''c7'', 1), number) FROM unnest(ARRAY[2, 6, 8, 9]) number',
+      'repair', 'T88 refuses a statement step without a failure statement')) unstated (change, step_name, description);
+SELECT throws_ok(format('SELECT pg_temp.publication(%L, %L)', 'DELETE FROM procedure_template_statements WHERE procedure_template_id = pg_temp.u(''c7'', 1) AND step_id IS NULL;
+    SELECT pg_temp.failure(pg_temp.u(''c7'', 1), number) FROM unnest(ARRAY[2, 6, 8, 9, 10]) number', pg_temp.u('c7', 1)), 'P0001', 'published',
+  'T88 a statement of each step stands for the statement of the template');
+
+-- A tube is split into pieces and each piece weighed, in one call and through a load.
+SET ROLE authenticated;
+SELECT pg_temp.new_template(pg_temp.u('c7', number), template_name)
+  FROM (VALUES (10, 'weigh replicates'), (11, 'tubes'), (12, 'weigh batch'), (13, 'batches'), (14, 'weigh pieces'), (15, 'pieces of tubes')) template (number, template_name);
+RESET ROLE;
+SELECT pg_temp.samples(variable, pg_temp.u('c7', template), variable_name)
+  FROM (VALUES (101, 10, 'pieces'), (110, 11, 'tubes'), (120, 12, 'batch'), (130, 13, 'tubes'), (141, 14, 'pieces'), (150, 15, 'tubes')) held (variable, template, variable_name);
+SELECT pg_temp.sample(100, pg_temp.u('c7', 10), 'tube'), pg_temp.sample(140, pg_temp.u('c7', 14), 'tube');
+SELECT pg_temp.mass(variable, pg_temp.u('c7', template), variable_name, direction, true)
+  FROM (VALUES (102, 10, 'masses', 'output'), (103, 10, 'mean', 'output'), (111, 11, 'tube_mass', 'local'), (121, 12, 'masses', 'output'), (131, 13, 'tube_mass', 'local'),
+    (142, 14, 'masses', 'output'), (151, 15, 'tube_mass', 'local')) held (variable, template, variable_name, direction);
+SELECT pg_temp.derives(103, pg_temp.u('c7', 10), 'walk_mean', ARRAY[102]);
+SELECT pg_temp.failure(pg_temp.u('c7', number)) FROM unnest(ARRAY[10, 11, 12, 13, 15]) number;
+-- A step of `template` calling `child`, over the collection `collection` when named.
+CREATE FUNCTION pg_temp.call(step INTEGER, template INTEGER, child UUID, step_name TEXT, collection INTEGER) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  SET LOCAL ROLE authenticated;
+  PERFORM pg_temp.new_step(pg_temp.u('c3', step), pg_temp.u('c7', template), child, step_name, 0);
+  RESET ROLE;
+  IF collection IS NOT NULL THEN PERFORM pg_temp.iterates(step, collection); END IF;
+END
+$$;
+SELECT pg_temp.call(20, 10, pg_temp.u('cb', 1), 'weigh each piece', 101), pg_temp.call(22, 12, pg_temp.u('cb', 1), 'weigh each', 120);
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.binds(20, pg_temp.u('cb', 1), pg_temp.u('b1', 1), 101), pg_temp.binds(20, pg_temp.u('cb', 1), pg_temp.u('b1', 2), 102),
+  pg_temp.binds(22, pg_temp.u('cb', 1), pg_temp.u('b1', 1), 120), pg_temp.binds(22, pg_temp.u('cb', 1), pg_temp.u('b1', 2), 121);
+SELECT pg_temp.publish(pg_temp.u('c7', 10)), pg_temp.publish(pg_temp.u('c7', 12));
+SELECT pg_temp.call(24, 14, pg_temp.u('c7', 12), 'weigh the pieces', NULL);
+SELECT pg_temp.binds(24, pg_temp.u('c7', 12), pg_temp.u('c1', 120), 141), pg_temp.binds(24, pg_temp.u('c7', 12), pg_temp.u('c1', 121), 142);
+SELECT pg_temp.publish(pg_temp.u('c7', 14));
+SELECT pg_temp.call(21, 11, pg_temp.u('c7', 10), 'weigh each tube', 110), pg_temp.call(23, 13, pg_temp.u('c7', 12), 'weigh a batch', 130),
+  pg_temp.call(25, 15, pg_temp.u('c7', 14), 'weigh each tube', 150);
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.binds(21, pg_temp.u('c7', 10), pg_temp.u('c1', 100), 110), pg_temp.binds(23, pg_temp.u('c7', 12), pg_temp.u('c1', 120), 130),
+  pg_temp.binds(25, pg_temp.u('c7', 14), pg_temp.u('c1', 140), 150);
+SELECT throws_ok(format('SELECT pg_temp.publication(%L, %L)', format('SELECT pg_temp.binds(%s, pg_temp.u(''c7'', %s), pg_temp.u(''c1'', %s), %s)', step, child, output, variable),
+    pg_temp.u('c7', template)), CASE message WHEN 'published' THEN 'P0001' ELSE '23514' END, message, description)
+  FROM (VALUES
+    (21, 10, 103, 111, 11, 'published', 'T653 the mean of the pieces of a tube leaves its run'),
+    (23, 12, 121, 131, 13, 'published', 'T653 a load binds one mass per sample'),
+    (21, 10, 102, 111, 11, 'procedure template tubes binds output masses of a callee of step weigh each tube, which holds one value per element of an inner for each',
+      'T653 refuses one mass per piece of a tube'),
+    (25, 14, 142, 151, 15, 'procedure template pieces of tubes binds output masses of a callee of step weigh each tube, which holds one value per element of an inner for each',
+      'T653 refuses one mass per piece through a call below')) bound (step, child, output, variable, template, message, description);
+
+-- Each template calls the one before it, the first calling a leaf.
+SET ROLE authenticated;
+SELECT pg_temp.new_template(pg_temp.u('c7', 20 + number), 'chain ' || number) FROM generate_series(1, 5) number;
+RESET ROLE;
+DO $$ BEGIN
+  FOR number IN 1..5 LOOP
+    PERFORM pg_temp.call(30 + number, 20 + number, CASE number WHEN 1 THEN pg_temp.u('cb', 1) ELSE pg_temp.u('c7', 19 + number) END, 'call', NULL);
+    IF number < 5 THEN PERFORM pg_temp.publish(pg_temp.u('c7', 20 + number)); END IF;
+  END LOOP;
+END $$;
+SELECT is((SELECT state_id FROM procedure_templates WHERE id = pg_temp.u('c7', 24)), 'published', 'T657 a chain of four calls is published');
+SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('c7', 25))$$, '23514',
+  'Step call of procedure template chain 5 starts a chain of five calls, and a template calls at most four deep', 'T657 refuses a chain of five calls');
+
+-- Every part of a published definition stays as published, for a client that may write its drafts.
+SET ROLE authenticated;
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
+SELECT throws_ok(format('DELETE FROM %I WHERE %I = pg_temp.u(''cb'', 10)', relation, owner), '23514',
+    'procedure template cb000000-0000-7000-8000-000000000010 is not a draft, so its definition cannot change', 'T90 refuses deleting from ' || relation || ' once published')
+  FROM (VALUES ('value_declarations', 'owner_id'), ('procedure_template_step_alternatives', 'parent_template_id'), ('procedure_template_call_bindings', 'parent_template_id'),
+    ('procedure_template_rules', 'procedure_template_id'), ('procedure_template_rule_reads', 'procedure_template_id'),
+    ('procedure_template_rule_number_pairs', 'procedure_template_id'), ('procedure_template_statements', 'procedure_template_id'),
+    ('procedure_template_derived_variables', 'resource_id'), ('procedure_template_derived_arguments', 'resource_id'),
+    ('procedure_template_property_variables', 'resource_id'), ('procedure_template_constraints', 'procedure_template_id'),
+    ('procedure_template_constraint_arguments', 'procedure_template_id'), ('procedure_template_constraint_argument_values', 'procedure_template_id'))
+    frozen (relation, owner);
+SELECT throws_ok($$UPDATE procedure_template_variables SET name = 'renamed' WHERE id = pg_temp.u('b1', 34)$$, '23514',
+  'procedure template cb000000-0000-7000-8000-000000000010 is not a draft, so its definition cannot change', 'T90 refuses renaming a variable once published');
+RESET ROLE;
+SELECT throws_ok(change, '23514', 'procedure template cb000000-0000-7000-8000-000000000010 is not a draft, so its definition cannot change', 'T90 refuses adding ' || added || ' once published')
+  FROM (VALUES ('SELECT pg_temp.new_rule(pg_temp.u(''c2'', 90), pg_temp.u(''cb'', 10), ''iteration > 1'')', 'a rule'),
+    ('SELECT pg_temp.mass(90, pg_temp.u(''cb'', 10), ''added'', ''local'')', 'a variable'),
+    ('SELECT pg_temp.requirement(pg_temp.u(''c8'', 90), pg_temp.u(''cb'', 10), pg_temp.u(''b1'', 37), pg_temp.u(''cb'', 20), pg_temp.u(''b1'', 52), ''required'', ''{}'')', 'an origin requirement'),
+    ('INSERT INTO declaration_choices (namespace_id, id, declaration_namespace_id, declaration_id, resource_namespace_id, resource_id, choice, position,
+        organization_namespace_id, organization_id) VALUES (''30000000-0000-7000-8000-000000000001'', pg_temp.u(''c9'', 90), ''30000000-0000-7000-8000-000000000001'',
+        pg_temp.u(''b1'', 34), ''30000000-0000-7000-8000-000000000001'', pg_temp.u(''cb'', 10), ''red'', 1, ''30000000-0000-7000-8000-000000000001'',
+        ''20000000-0000-7000-8000-000000000001'')', 'a choice')) addition (change, added);
 
 SELECT * FROM finish();
 ROLLBACK;

@@ -868,6 +868,7 @@ CREATE TABLE procedure_template_call_bindings (
         child_template_organization_namespace_id, child_template_organization_id, child_direction_id)
         REFERENCES procedure_template_variables (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id,
             direction_id) DEFERRABLE INITIALLY DEFERRED,
+    child_empty_output_name TEXT CHECK (child_empty_output_name <> '' AND length(child_empty_output_name) <= 255),
     parent_variable_namespace_id UUID NOT NULL,
     parent_variable_id UUID NOT NULL,
     CONSTRAINT procedure_template_call_bindings_child_variable_key UNIQUE (step_namespace_id, step_id, child_variable_namespace_id, child_variable_id, parent_template_namespace_id,
@@ -888,6 +889,7 @@ COMMENT ON COLUMN procedure_template_call_bindings.child_template_id IS 'Templat
 COMMENT ON COLUMN procedure_template_call_bindings.child_variable_namespace_id IS 'Namespace of `child_variable_id`.';
 COMMENT ON COLUMN procedure_template_call_bindings.child_variable_id IS 'Variable of the called template.';
 COMMENT ON COLUMN procedure_template_call_bindings.child_direction_id IS 'Direction of `child_variable_id`, copied from it.';
+COMMENT ON COLUMN procedure_template_call_bindings.child_empty_output_name IS 'Name of `child_variable_id` when it is an output that may end without a value, copied from the callee.';
 COMMENT ON COLUMN procedure_template_call_bindings.child_value_kind_id IS 'Kind of the callee declaration.';
 COMMENT ON COLUMN procedure_template_call_bindings.parent_value_kind_id IS 'Kind of the caller declaration.';
 COMMENT ON COLUMN procedure_template_call_bindings.binds_element IS 'Whether this binding passes one collection element.';
@@ -1452,6 +1454,7 @@ DECLARE
     has_steps BOOLEAN := EXISTS (SELECT 1 FROM public.procedure_template_steps step WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
         AND (step.organization_namespace_id, step.organization_id) = (template_organization_namespace_id, template_organization_id));
     refusal TEXT;
+    refused_count BIGINT;
     invalid_step UUID;
     covered_step_namespace_id UUID;
     covered_step_id UUID;
@@ -1462,57 +1465,51 @@ DECLARE
     statement_collection_namespace_id UUID;
     statement_collection_id UUID;
 BEGIN
-    WITH rule_uses AS (
+    -- Each rule a step reads, and whether that step has run by then.
+    WITH RECURSIVE rule_uses AS (
         SELECT step.namespace_id AS step_namespace_id, step.id AS step_id, step.failure_rule_namespace_id AS rule_namespace_id,
-            step.failure_rule_id AS rule_id, 'Failure rule' AS label
+            step.failure_rule_id AS rule_id, 'Failure rule' AS label, FALSE AS after_step
         FROM public.procedure_template_steps step
         WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
             AND (step.organization_namespace_id, step.organization_id) = (template_organization_namespace_id, template_organization_id)
             AND step.failure_rule_id IS NOT NULL
         UNION ALL
-        SELECT step.namespace_id, step.id, step.decision_rule_namespace_id, step.decision_rule_id, 'Decision rule'
+        SELECT step.namespace_id, step.id, step.decision_rule_namespace_id, step.decision_rule_id, 'Decision rule', TRUE
         FROM public.procedure_template_steps step
         WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
             AND (step.organization_namespace_id, step.organization_id) = (template_organization_namespace_id, template_organization_id)
             AND step.decision_rule_id IS NOT NULL
         UNION ALL
         SELECT alternative.step_namespace_id, alternative.step_id, alternative.rule_namespace_id, alternative.rule_id,
-            'Condition of branch ' || alternative.position::TEXT
+            'Condition of branch ' || alternative.position::TEXT, FALSE
         FROM public.procedure_template_step_alternatives alternative
         WHERE (alternative.parent_template_namespace_id, alternative.parent_template_id) = (template_namespace_id, template_id)
             AND (alternative.organization_namespace_id, alternative.organization_id) = (template_organization_namespace_id, template_organization_id)
             AND alternative.rule_id IS NOT NULL
     ),
-    -- Each variable of the template with its declaration, and whether a read of it on a path without a write takes no value.
+    -- Each variable of the template with its declaration, and what gives it a value besides a step.
     frame AS (
-        SELECT variable.name, variable.organization_namespace_id, variable.organization_id, declaration.value_kind_id, declaration.storage_id,
-            declaration.quantity_kind_id, declaration.unit,
-            variable.direction_id <> 'input' AND NOT declaration.nullable
-                AND declaration.default_float IS NULL AND declaration.default_integer IS NULL
-                AND declaration.default_boolean IS NULL AND declaration.default_text IS NULL
-                AND NOT EXISTS (
+        SELECT variable.namespace_id, variable.id, variable.name, variable.direction_id, variable.organization_namespace_id, variable.organization_id,
+            declaration.value_kind_id, declaration.storage_id, declaration.quantity_kind_id, declaration.unit, declaration.nullable,
+            declaration.default_float IS NOT NULL OR declaration.default_integer IS NOT NULL
+                OR declaration.default_boolean IS NOT NULL OR declaration.default_text IS NOT NULL
+                OR EXISTS (
                     SELECT 1 FROM public.declaration_choices choice
                     JOIN public.procedure_templates template ON (template.namespace_id, template.id) = (template_namespace_id, template_id)
                       AND (template.organization_namespace_id, template.organization_id) = (template_organization_namespace_id, template_organization_id)
                     WHERE (choice.declaration_namespace_id, choice.declaration_id) = (declaration.namespace_id, declaration.id) AND choice.is_default
                       AND (choice.organization_namespace_id, choice.organization_id) = (template_organization_namespace_id, template_organization_id)
-                      AND (choice.resource_namespace_id, choice.resource_id) = (template_namespace_id, template_id))
-                AND NOT EXISTS (
-                    SELECT 1 FROM public.procedure_template_derived_variables derived
-                    WHERE (derived.variable_namespace_id, derived.variable_id) = (variable.namespace_id, variable.id)
-                      AND (derived.organization_namespace_id, derived.organization_id) = (template_organization_namespace_id, template_organization_id)
-                      AND (derived.resource_namespace_id, derived.resource_id) = (template_namespace_id, template_id))
-                AND NOT EXISTS (
-                    SELECT 1 FROM public.procedure_template_property_variables property
-                    WHERE (property.variable_namespace_id, property.variable_id) = (variable.namespace_id, variable.id)
-                      AND (property.organization_namespace_id, property.organization_id) = (template_organization_namespace_id, template_organization_id)
-                      AND (property.resource_namespace_id, property.resource_id) = (template_namespace_id, template_id))
-                AND NOT EXISTS (
-                    SELECT 1 FROM public.procedure_template_call_bindings binding
-                    WHERE (binding.parent_variable_namespace_id, binding.parent_variable_id) = (variable.namespace_id, variable.id)
-                      AND (binding.organization_namespace_id, binding.organization_id) = (template_organization_namespace_id, template_organization_id)
-                      AND (binding.parent_template_namespace_id, binding.parent_template_id) = (template_namespace_id, template_id)
-                      AND binding.child_direction_id = 'output') AS unwritten
+                      AND (choice.resource_namespace_id, choice.resource_id) = (template_namespace_id, template_id)) AS defaulted,
+            EXISTS (
+                SELECT 1 FROM public.procedure_template_derived_variables derived
+                WHERE (derived.variable_namespace_id, derived.variable_id) = (variable.namespace_id, variable.id)
+                  AND (derived.organization_namespace_id, derived.organization_id) = (template_organization_namespace_id, template_organization_id)
+                  AND (derived.resource_namespace_id, derived.resource_id) = (template_namespace_id, template_id)) AS derived,
+            EXISTS (
+                SELECT 1 FROM public.procedure_template_property_variables property
+                WHERE (property.variable_namespace_id, property.variable_id) = (variable.namespace_id, variable.id) AND NOT property.writes
+                  AND (property.organization_namespace_id, property.organization_id) = (template_organization_namespace_id, template_organization_id)
+                  AND (property.resource_namespace_id, property.resource_id) = (template_namespace_id, template_id)) AS reads_property
         FROM public.procedure_template_variables variable
         JOIN public.value_declarations declaration ON (declaration.namespace_id, declaration.id) = (variable.namespace_id, variable.id)
           AND (declaration.organization_namespace_id, declaration.organization_id) = (template_organization_namespace_id, template_organization_id)
@@ -1523,7 +1520,8 @@ BEGIN
           AND (variable.organization_namespace_id, variable.organization_id) = (template_organization_namespace_id, template_organization_id)
     ),
     uses AS (
-        SELECT rule_use.rule_namespace_id, rule_use.rule_id,
+        SELECT rule_use.rule_namespace_id, rule_use.rule_id, rule_use.step_namespace_id, rule_use.step_id, rule_use.after_step,
+            step.for_each_variable_namespace_id, step.for_each_variable_id,
             rule_use.label || ' of step ' || step.name || ' of procedure template ' || template.name AS opening, step.name AS step_name, rule_use.label
         FROM rule_uses rule_use
         JOIN public.procedure_template_steps step ON (step.namespace_id, step.id) = (rule_use.step_namespace_id, rule_use.step_id)
@@ -1532,14 +1530,150 @@ BEGIN
         JOIN public.procedure_templates template ON (template.namespace_id, template.id) = (template_namespace_id, template_id)
           AND (template.organization_namespace_id, template.organization_id) = (template_organization_namespace_id, template_organization_id)
     ),
+    -- Each pair of steps whose first has closed when the second starts.
+    precedences AS (
+        SELECT edge.predecessor_step_namespace_id, edge.predecessor_step_id, edge.successor_step_namespace_id, edge.successor_step_id
+        FROM public.procedure_template_step_edges edge
+        WHERE (edge.parent_template_namespace_id, edge.parent_template_id) = (template_namespace_id, template_id)
+          AND (edge.organization_namespace_id, edge.organization_id) = (template_organization_namespace_id, template_organization_id)
+        UNION
+        SELECT edge.predecessor_step_namespace_id, edge.predecessor_step_id, precedence.successor_step_namespace_id, precedence.successor_step_id
+        FROM precedences precedence
+        JOIN public.procedure_template_step_edges edge ON (edge.successor_step_namespace_id, edge.successor_step_id)
+            = (precedence.predecessor_step_namespace_id, precedence.predecessor_step_id)
+        WHERE (edge.parent_template_namespace_id, edge.parent_template_id) = (template_namespace_id, template_id)
+          AND (edge.organization_namespace_id, edge.organization_id) = (template_organization_namespace_id, template_organization_id)
+    ),
+    -- Each argument of a derived variable, with whether its parameter takes the values of a whole `for each`.
+    arguments AS (
+        SELECT derived.variable_namespace_id, derived.variable_id, argument.argument_variable_namespace_id, argument.argument_variable_id,
+            coalesce((SELECT parameter.over_for_each FROM public.catalog_function_parameters parameter
+                WHERE (parameter.catalog_function_id, parameter.position) = (derived.catalog_function_id, argument.position)), FALSE) AS over_for_each
+        FROM public.procedure_template_derived_variables derived
+        JOIN public.procedure_template_derived_arguments argument ON (argument.derived_variable_namespace_id, argument.derived_variable_id)
+            = (derived.variable_namespace_id, derived.variable_id)
+          AND (argument.organization_namespace_id, argument.organization_id) = (template_organization_namespace_id, template_organization_id)
+          AND (argument.resource_namespace_id, argument.resource_id) = (template_namespace_id, template_id)
+        WHERE (derived.organization_namespace_id, derived.organization_id) = (template_organization_namespace_id, template_organization_id)
+          AND (derived.resource_namespace_id, derived.resource_id) = (template_namespace_id, template_id)
+    ),
+    -- Each variable that needs a value, read by a rule or, with no step, as an output where the template ends.
+    needs AS (
+        SELECT use_row.step_name, use_row.label, use_row.opening, use_row.step_namespace_id, use_row.step_id, use_row.after_step,
+            use_row.for_each_variable_namespace_id, use_row.for_each_variable_id, variable.name AS read_name, variable.derived AS read_derived,
+            variable.namespace_id AS variable_namespace_id, variable.id AS variable_id, FALSE AS over_for_each, FALSE AS without_value
+        FROM uses use_row
+        JOIN public.procedure_template_rule_reads reading ON (reading.rule_namespace_id, reading.rule_id) = (use_row.rule_namespace_id, use_row.rule_id)
+          AND (reading.organization_namespace_id, reading.organization_id) = (template_organization_namespace_id, template_organization_id)
+          AND (reading.procedure_template_namespace_id, reading.procedure_template_id) = (template_namespace_id, template_id)
+        JOIN public.procedure_template_rules rule ON (rule.namespace_id, rule.id) = (reading.rule_namespace_id, reading.rule_id)
+          AND (rule.procedure_template_namespace_id, rule.procedure_template_id) = (template_namespace_id, template_id)
+          AND (rule.organization_namespace_id, rule.organization_id) = (template_organization_namespace_id, template_organization_id)
+        JOIN frame variable ON (variable.name, variable.organization_namespace_id, variable.organization_id)
+            = (reading.name, reading.organization_namespace_id, reading.organization_id)
+        WHERE NOT variable.nullable AND NOT variable.defaulted
+          AND variable.storage_id NOT IN ('point'::public.value_storage, 'uuid'::public.value_storage) AND variable.value_kind_id <> 'json'
+        UNION
+        SELECT NULL, NULL, 'procedure template ' || template.name, NULL, NULL, TRUE, NULL, NULL, variable.name, variable.derived,
+            variable.namespace_id, variable.id, FALSE, FALSE
+        FROM frame variable
+        JOIN public.procedure_templates template ON (template.namespace_id, template.id) = (template_namespace_id, template_id)
+          AND (template.organization_namespace_id, template.organization_id) = (template_organization_namespace_id, template_organization_id)
+        WHERE variable.direction_id = 'output' AND NOT variable.nullable AND NOT variable.defaulted
+        UNION
+        -- A derived value needs its arguments. One over a `for each` is never sure, and a nullable one may have no value.
+        SELECT need.step_name, need.label, need.opening, need.step_namespace_id, need.step_id, need.after_step, need.for_each_variable_namespace_id,
+            need.for_each_variable_id, need.read_name, need.read_derived, argument_variable.namespace_id, argument_variable.id,
+            argument.over_for_each, argument_variable.nullable AND NOT argument.over_for_each
+        FROM needs need
+        JOIN arguments argument ON (argument.variable_namespace_id, argument.variable_id) = (need.variable_namespace_id, need.variable_id)
+        JOIN frame argument_variable ON (argument_variable.namespace_id, argument_variable.id)
+            = (argument.argument_variable_namespace_id, argument.argument_variable_id)
+        WHERE NOT need.over_for_each AND NOT need.without_value AND (argument.over_for_each OR NOT argument_variable.defaulted)
+    ),
+    -- The one step writing each variable, the first of its branches that leaves the variable unbound, and an output bound to it that may have no value.
+    writers AS (
+        SELECT written.parent_variable_namespace_id, written.parent_variable_id, step.namespace_id AS step_namespace_id, step.id AS step_id, step.name,
+            step.optional, step.blocking, step.for_each_variable_namespace_id, step.for_each_variable_id,
+            EXISTS (
+                SELECT 1 FROM public.procedure_template_statements statement
+                WHERE (statement.statement_step_namespace_id, statement.statement_step_id) = (step.namespace_id, step.id)
+                  AND (statement.organization_namespace_id, statement.organization_id) = (template_organization_namespace_id, template_organization_id)
+                  AND (statement.procedure_template_namespace_id, statement.procedure_template_id) = (template_namespace_id, template_id)) AS runs_in_case,
+            (SELECT min(alternative.position) FROM public.procedure_template_step_alternatives alternative
+             WHERE (alternative.step_namespace_id, alternative.step_id) = (step.namespace_id, step.id)
+               AND (alternative.organization_namespace_id, alternative.organization_id) = (template_organization_namespace_id, template_organization_id)
+               AND (alternative.parent_template_namespace_id, alternative.parent_template_id) = (template_namespace_id, template_id)
+               AND NOT EXISTS (
+                   SELECT 1 FROM public.procedure_template_call_bindings bound
+                   WHERE (bound.step_namespace_id, bound.step_id) = (step.namespace_id, step.id)
+                     AND (bound.child_template_namespace_id, bound.child_template_id) = (alternative.child_template_namespace_id, alternative.child_template_id)
+                     AND (bound.parent_variable_namespace_id, bound.parent_variable_id) = (written.parent_variable_namespace_id, written.parent_variable_id)
+                     AND (bound.organization_namespace_id, bound.organization_id) = (template_organization_namespace_id, template_organization_id)
+                     AND (bound.parent_template_namespace_id, bound.parent_template_id) = (template_namespace_id, template_id)
+                     AND bound.child_direction_id = 'output')) AS unbound_position,
+            (SELECT min(bound.child_empty_output_name) FROM public.procedure_template_call_bindings bound
+             WHERE (bound.step_namespace_id, bound.step_id) = (step.namespace_id, step.id)
+               AND (bound.parent_variable_namespace_id, bound.parent_variable_id) = (written.parent_variable_namespace_id, written.parent_variable_id)
+               AND (bound.organization_namespace_id, bound.organization_id) = (template_organization_namespace_id, template_organization_id)
+               AND (bound.parent_template_namespace_id, bound.parent_template_id) = (template_namespace_id, template_id)) AS nullable_output
+        FROM (SELECT DISTINCT binding.parent_variable_namespace_id, binding.parent_variable_id, binding.step_namespace_id, binding.step_id
+              FROM public.procedure_template_call_bindings binding
+              WHERE (binding.organization_namespace_id, binding.organization_id) = (template_organization_namespace_id, template_organization_id)
+                AND (binding.parent_template_namespace_id, binding.parent_template_id) = (template_namespace_id, template_id)
+                AND binding.child_direction_id = 'output') written
+        JOIN public.procedure_template_steps step ON (step.namespace_id, step.id) = (written.step_namespace_id, written.step_id)
+          AND (step.organization_namespace_id, step.organization_id) = (template_organization_namespace_id, template_organization_id)
+          AND (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
+    ),
+    -- The path on which each needed variable has no value, `NULL` when it has one on every path.
+    verdicts AS (
+        SELECT need.step_name, need.label, need.opening, need.step_id, need.read_name, need.read_derived, variable.name AS needed_name, CASE
+                WHEN need.without_value THEN 'where its argument ' || variable.name || ' has no value'
+                WHEN need.over_for_each THEN coalesce('where the for each of step ' || writer.name || ' is empty', 'from the start of the template')
+                WHEN variable.direction_id = 'input' OR variable.derived OR variable.reads_property THEN NULL
+                -- The run itself records an output no step writes, by the time it ends.
+                WHEN writer.step_id IS NULL THEN CASE WHEN need.step_id IS NOT NULL OR variable.direction_id <> 'output' THEN 'from the start of the template' END
+                WHEN writer.unbound_position IS NOT NULL AND need.after_step
+                    AND (writer.step_namespace_id, writer.step_id) IS NOT DISTINCT FROM (need.step_namespace_id, need.step_id)
+                    THEN 'that takes branch ' || writer.unbound_position::TEXT || ' of step ' || writer.name
+                WHEN need.after_step AND (writer.step_namespace_id, writer.step_id) IS NOT DISTINCT FROM (need.step_namespace_id, need.step_id)
+                    THEN 'where output ' || writer.nullable_output || ' of step ' || writer.name || ' has no value'
+                WHEN writer.runs_in_case THEN 'that never meets the case of statement step ' || writer.name
+                WHEN need.step_id IS NOT NULL AND NOT EXISTS (
+                        SELECT 1 FROM precedences precedence
+                        WHERE (precedence.predecessor_step_namespace_id, precedence.predecessor_step_id) = (writer.step_namespace_id, writer.step_id)
+                          AND (precedence.successor_step_namespace_id, precedence.successor_step_id) = (need.step_namespace_id, need.step_id))
+                    THEN 'that reaches the rule before step ' || writer.name
+                WHEN writer.optional THEN 'that skips optional step ' || writer.name
+                WHEN NOT writer.blocking THEN 'that leaves non-blocking step ' || writer.name || ' open'
+                WHEN writer.unbound_position IS NOT NULL THEN 'that takes branch ' || writer.unbound_position::TEXT || ' of step ' || writer.name
+                WHEN writer.for_each_variable_id IS NOT NULL AND (writer.for_each_variable_namespace_id, writer.for_each_variable_id)
+                    IS DISTINCT FROM (need.for_each_variable_namespace_id, need.for_each_variable_id)
+                    THEN 'where the for each of step ' || writer.name || ' is empty'
+                ELSE 'where output ' || writer.nullable_output || ' of step ' || writer.name || ' has no value'
+            END AS path
+        FROM needs need
+        JOIN frame variable ON (variable.namespace_id, variable.id) = (need.variable_namespace_id, need.variable_id)
+        LEFT JOIN writers writer ON (writer.parent_variable_namespace_id, writer.parent_variable_id) = (variable.namespace_id, variable.id)
+    ),
     refusals AS (
-        SELECT use_row.step_name, use_row.label, reading.name AS read_name, use_row.opening || ' reads ' || reading.name || CASE
-                WHEN variable.name IS NULL THEN ', which the template does not declare'
-                WHEN variable.storage_id IN ('point'::public.value_storage, 'uuid'::public.value_storage) OR variable.value_kind_id = 'json'
-                    THEN ', whose kind no rule reads'
-                ELSE ', which no step writes on the path from the start of the template. Give ' || reading.name
-                    || ' a default or a nullable type, bind it on that path, or move the rule.'
+        SELECT verdict.step_id IS NULL AS at_end, verdict.step_name, verdict.label, verdict.read_name, verdict.needed_name, verdict.opening || CASE
+                WHEN verdict.step_id IS NULL THEN ' leaves output ' || verdict.read_name || ' unwritten on the path '
+                ELSE ' reads ' || verdict.read_name || ', which no step writes on the path '
+            END || verdict.path || '. Give ' || verdict.read_name || ' a default or a nullable type' || CASE
+                WHEN verdict.step_id IS NULL AND verdict.read_derived THEN '.'
+                WHEN verdict.step_id IS NULL THEN ', or bind it on that path.'
+                WHEN verdict.read_derived THEN ', or move the rule.'
+                ELSE ', bind it on that path, or move the rule.'
             END AS message
+        FROM verdicts verdict
+        WHERE verdict.path IS NOT NULL
+        UNION ALL
+        SELECT FALSE, use_row.step_name, use_row.label, reading.name, reading.name, use_row.opening || ' reads ' || reading.name || CASE
+                WHEN variable.name IS NULL THEN ', which the template does not declare'
+                ELSE ', whose kind no rule reads'
+            END
         FROM uses use_row
         JOIN public.procedure_template_rule_reads reading ON (reading.rule_namespace_id, reading.rule_id) = (use_row.rule_namespace_id, use_row.rule_id)
           AND (reading.organization_namespace_id, reading.organization_id) = (template_organization_namespace_id, template_organization_id)
@@ -1551,9 +1685,8 @@ BEGIN
             = (reading.name, reading.organization_namespace_id, reading.organization_id)
         WHERE (variable.name IS NULL AND reading.name NOT IN ('iteration', 'now'))
             OR variable.storage_id IN ('point'::public.value_storage, 'uuid'::public.value_storage) OR variable.value_kind_id = 'json'
-            OR variable.unwritten
         UNION ALL
-        SELECT use_row.step_name, use_row.label, pair.left_name, use_row.opening || ' compares ' || pair.left_name || ' in '
+        SELECT FALSE, use_row.step_name, use_row.label, pair.left_name, pair.right_name, use_row.opening || ' compares ' || pair.left_name || ' in '
                 || coalesce(left_variable.unit, CASE WHEN left_variable.value_kind_id = 'number' THEN '1' ELSE left_variable.value_kind_id END)
                 || ' with ' || pair.right_name || ' in '
                 || coalesce(right_variable.unit, CASE WHEN right_variable.value_kind_id = 'number' THEN '1' ELSE right_variable.value_kind_id END)
@@ -1574,7 +1707,7 @@ BEGIN
     )
     SELECT refused.message INTO refusal
     FROM refusals refused
-    ORDER BY refused.step_name, refused.label, refused.read_name
+    ORDER BY refused.at_end, refused.step_name, refused.label, refused.read_name, refused.needed_name
     LIMIT 1;
     IF refusal IS NOT NULL THEN
         RAISE EXCEPTION '%', refusal USING ERRCODE = 'check_violation';
@@ -1708,6 +1841,94 @@ BEGIN
                 template_id, statement_action_id USING ERRCODE = '23514';
         END IF;
     END LOOP;
+    SELECT 'procedure template ' || template.name || ' leaves the ' || step_case.id || ' case of step ' || step.name || ' unstated' INTO refusal
+    FROM public.procedure_template_steps step
+    CROSS JOIN public.step_cases step_case
+    JOIN public.procedure_templates template ON (template.namespace_id, template.id) = (template_namespace_id, template_id)
+      AND (template.organization_namespace_id, template.organization_id) = (template_organization_namespace_id, template_organization_id)
+    WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
+      AND (step.organization_namespace_id, step.organization_id) = (template_organization_namespace_id, template_organization_id)
+      AND step.for_each_variable_id IS NOT NULL
+      AND NOT EXISTS (
+          SELECT 1 FROM public.procedure_template_statements statement
+          WHERE (statement.procedure_template_namespace_id, statement.procedure_template_id) = (template_namespace_id, template_id)
+            AND (statement.organization_namespace_id, statement.organization_id) = (template_organization_namespace_id, template_organization_id)
+            AND statement.case_id = step_case.id
+            AND (statement.step_id IS NULL OR (statement.step_namespace_id, statement.step_id) = (step.namespace_id, step.id)))
+    ORDER BY step.position, step.name, step_case.id
+    LIMIT 1;
+    IF refusal IS NOT NULL THEN
+        RAISE EXCEPTION '%', refusal USING ERRCODE = 'check_violation';
+    END IF;
+    -- An output a callee holding one sample writes once per element of its own `for each`, itself or through a call below.
+    WITH RECURSIVE element_calls AS (
+        SELECT element.step_namespace_id, element.step_id, element.child_template_namespace_id, element.child_template_id
+        FROM public.procedure_template_call_bindings element
+        WHERE (element.parent_template_namespace_id, element.parent_template_id) = (template_namespace_id, template_id)
+          AND (element.organization_namespace_id, element.organization_id) = (template_organization_namespace_id, template_organization_id)
+          AND element.binds_element
+    ),
+    bound_outputs AS (
+        SELECT step.name AS step_name, child.name AS output_name, binding.child_template_namespace_id AS callee_namespace_id,
+            binding.child_template_id AS callee_id, binding.child_variable_namespace_id AS variable_namespace_id,
+            binding.child_variable_id AS variable_id, FALSE AS per_element
+        FROM public.procedure_template_call_bindings binding
+        JOIN public.procedure_template_steps step ON (step.namespace_id, step.id) = (binding.step_namespace_id, binding.step_id)
+          AND (step.organization_namespace_id, step.organization_id) = (template_organization_namespace_id, template_organization_id)
+          AND (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
+        JOIN public.procedure_template_variables child ON (child.namespace_id, child.id) = (binding.child_variable_namespace_id, binding.child_variable_id)
+          AND (child.procedure_template_namespace_id, child.procedure_template_id) = (binding.child_template_namespace_id, binding.child_template_id)
+        JOIN element_calls element ON (element.step_namespace_id, element.step_id) = (step.namespace_id, step.id)
+          AND (element.child_template_namespace_id, element.child_template_id) = (binding.child_template_namespace_id, binding.child_template_id)
+        WHERE (binding.parent_template_namespace_id, binding.parent_template_id) = (template_namespace_id, template_id)
+          AND (binding.organization_namespace_id, binding.organization_id) = (template_organization_namespace_id, template_organization_id)
+          AND binding.child_direction_id = 'output' AND step.for_each_variable_id IS NOT NULL
+        UNION
+        SELECT bound.step_name, bound.output_name, inner_binding.child_template_namespace_id, inner_binding.child_template_id,
+            inner_binding.child_variable_namespace_id, inner_binding.child_variable_id, inner_step.for_each_variable_id IS NOT NULL
+        FROM bound_outputs bound
+        JOIN public.procedure_template_call_bindings inner_binding
+          ON (inner_binding.parent_template_namespace_id, inner_binding.parent_template_id) = (bound.callee_namespace_id, bound.callee_id)
+         AND (inner_binding.parent_variable_namespace_id, inner_binding.parent_variable_id) = (bound.variable_namespace_id, bound.variable_id)
+        JOIN public.procedure_template_steps inner_step
+          ON (inner_step.namespace_id, inner_step.id) = (inner_binding.step_namespace_id, inner_binding.step_id)
+         AND (inner_step.parent_template_namespace_id, inner_step.parent_template_id)
+            = (inner_binding.parent_template_namespace_id, inner_binding.parent_template_id)
+        WHERE inner_binding.child_direction_id = 'output'
+    )
+    SELECT count(*), max('procedure template ' || template.name || ' binds output ' || bound.output_name || ' of a callee of step ' || bound.step_name
+        || ', which holds one value per element of an inner for each') INTO refused_count, refusal
+    FROM bound_outputs bound
+    JOIN public.procedure_templates template ON (template.namespace_id, template.id) = (template_namespace_id, template_id)
+      AND (template.organization_namespace_id, template.organization_id) = (template_organization_namespace_id, template_organization_id)
+    WHERE bound.per_element;
+    IF refused_count > 0 THEN
+        RAISE EXCEPTION '%', refusal USING ERRCODE = 'check_violation';
+    END IF;
+    WITH RECURSIVE calls AS (
+        SELECT step.name AS step_name, alternative.child_template_namespace_id, alternative.child_template_id, 1 AS depth
+        FROM public.procedure_template_steps step
+        JOIN public.procedure_template_step_alternatives alternative ON (alternative.step_namespace_id, alternative.step_id) = (step.namespace_id, step.id)
+          AND (alternative.parent_template_namespace_id, alternative.parent_template_id) = (template_namespace_id, template_id)
+          AND (alternative.organization_namespace_id, alternative.organization_id) = (template_organization_namespace_id, template_organization_id)
+        WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
+          AND (step.organization_namespace_id, step.organization_id) = (template_organization_namespace_id, template_organization_id)
+        UNION
+        SELECT caller.step_name, alternative.child_template_namespace_id, alternative.child_template_id, caller.depth + 1
+        FROM calls caller
+        JOIN public.procedure_template_step_alternatives alternative ON (alternative.parent_template_namespace_id, alternative.parent_template_id)
+            = (caller.child_template_namespace_id, caller.child_template_id)
+        WHERE caller.depth < 5
+    )
+    SELECT count(*), max('Step ' || caller.step_name || ' of procedure template ' || template.name
+        || ' starts a chain of five calls, and a template calls at most four deep') INTO refused_count, refusal
+    FROM calls caller
+    JOIN public.procedure_templates template ON (template.namespace_id, template.id) = (template_namespace_id, template_id)
+      AND (template.organization_namespace_id, template.organization_id) = (template_organization_namespace_id, template_organization_id)
+    WHERE caller.depth = 5;
+    IF refused_count > 0 THEN
+        RAISE EXCEPTION '%', refusal USING ERRCODE = 'check_violation';
+    END IF;
     IF NOT has_steps
         AND NOT EXISTS (SELECT 1 FROM public.procedure_template_variables variable WHERE (variable.procedure_template_namespace_id, variable.procedure_template_id) = (template_namespace_id, template_id)
             AND (variable.organization_namespace_id, variable.organization_id) = (template_organization_namespace_id, template_organization_id))
@@ -1948,7 +2169,8 @@ END;
 $$;
 ALTER FUNCTION require_publishable_procedure_template(UUID, UUID, UUID, UUID) OWNER TO aps_writer;
 GRANT SELECT ON value_declarations, procedure_template_variables, procedure_template_rule_reads, procedure_template_call_bindings, procedure_template_statements, slot_role_pairs,
-    declaration_choices, procedure_template_derived_variables, procedure_template_property_variables, procedure_template_rule_number_pairs, procedure_template_rules,
+    declaration_choices, procedure_template_derived_variables, procedure_template_derived_arguments, procedure_template_property_variables, procedure_template_rule_number_pairs,
+    procedure_template_rules, step_cases, catalog_function_parameters,
     procedure_template_constraint_arguments, procedure_template_origin_condition_arguments TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_publishable_procedure_template(UUID, UUID, UUID, UUID) FROM PUBLIC;
 
@@ -2242,6 +2464,72 @@ CREATE TRIGGER procedure_template_step_parameters_guard_update AFTER UPDATE OF s
         OR OLD.text_value IS DISTINCT FROM NEW.text_value
         OR OLD.boolean_value IS DISTINCT FROM NEW.boolean_value) EXECUTE FUNCTION guard_procedure_template_step_relation();
 
+-- Guards a row whose `resource_id` names the template it belongs to. A row of
+-- another resource finds no template and passes.
+CREATE FUNCTION guard_procedure_template_resource_member() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        PERFORM public.require_draft_procedure_template(OLD.resource_namespace_id, OLD.resource_id);
+        RETURN OLD;
+    END IF;
+    PERFORM public.require_draft_procedure_template(NEW.resource_namespace_id, NEW.resource_id);
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION guard_procedure_template_resource_member() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_procedure_template_resource_member() FROM PUBLIC;
+-- Rejects a variable added to or removed from a template that is not a draft.
+CREATE TRIGGER procedure_template_variables_freeze AFTER INSERT OR DELETE ON procedure_template_variables
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_member();
+-- Rejects a changed variable of a template that is not a draft.
+CREATE TRIGGER procedure_template_variables_freeze_update AFTER UPDATE OF name, description, direction_id, fillable_after_close, previous_of_variable_namespace_id, previous_of_variable_id ON procedure_template_variables
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_member();
+-- Rejects a choice added to or removed from a template that is not a draft.
+CREATE TRIGGER declaration_choices_freeze AFTER INSERT OR DELETE ON declaration_choices
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_resource_member();
+-- Rejects a changed choice of a template that is not a draft.
+CREATE TRIGGER declaration_choices_freeze_update AFTER UPDATE OF choice, position, is_default ON declaration_choices
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_resource_member();
+-- Rejects a rule added to or removed from a template that is not a draft.
+CREATE TRIGGER procedure_template_rules_freeze AFTER INSERT OR DELETE ON procedure_template_rules
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_member();
+-- Rejects a read of a rule added to or removed from a template that is not a draft.
+CREATE TRIGGER procedure_template_rule_reads_freeze AFTER INSERT OR DELETE ON procedure_template_rule_reads
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_member();
+-- Rejects a compared pair added to or removed from a template that is not a draft.
+CREATE TRIGGER procedure_template_rule_number_pairs_freeze AFTER INSERT OR DELETE ON procedure_template_rule_number_pairs
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_member();
+-- Rejects a call binding added to or removed from a template that is not a draft.
+CREATE TRIGGER procedure_template_call_bindings_freeze AFTER INSERT OR DELETE ON procedure_template_call_bindings
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_step_relation();
+-- Rejects a property variable added to or removed from a template that is not a draft.
+CREATE TRIGGER procedure_template_property_variables_freeze AFTER INSERT OR DELETE ON procedure_template_property_variables
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_resource_member();
+-- Rejects a derived variable added to or removed from a template that is not a draft.
+CREATE TRIGGER procedure_template_derived_variables_freeze AFTER INSERT OR DELETE ON procedure_template_derived_variables
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_resource_member();
+-- Rejects an argument of a derived variable added to or removed from a template that is not a draft.
+CREATE TRIGGER procedure_template_derived_arguments_freeze AFTER INSERT OR DELETE ON procedure_template_derived_arguments
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_resource_member();
+-- Rejects a constraint added to or removed from a template that is not a draft.
+CREATE TRIGGER procedure_template_constraints_freeze AFTER INSERT OR DELETE ON procedure_template_constraints
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_member();
+-- Rejects an argument of a constraint added to or removed from a template that is not a draft.
+CREATE TRIGGER procedure_template_constraint_arguments_freeze AFTER INSERT OR DELETE ON procedure_template_constraint_arguments
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_member();
+-- Rejects a statement added to or removed from a template that is not a draft.
+CREATE TRIGGER procedure_template_statements_freeze AFTER INSERT OR DELETE ON procedure_template_statements
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_member();
+-- Rejects an origin requirement added to or removed from a template that is not a draft.
+CREATE TRIGGER procedure_template_origin_requirements_freeze AFTER INSERT OR DELETE ON procedure_template_origin_requirements
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_member();
+-- Rejects an origin condition added to or removed from a template that is not a draft.
+CREATE TRIGGER procedure_template_origin_conditions_freeze AFTER INSERT OR DELETE ON procedure_template_origin_conditions
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_member();
+-- Rejects an argument of an origin condition added to or removed from a template that is not a draft.
+CREATE TRIGGER procedure_template_origin_condition_arguments_freeze AFTER INSERT OR DELETE ON procedure_template_origin_condition_arguments
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_member();
+
 -- Keeps a call binding to an alternative of its step, between a variable of the
 -- callee and one of the step's template of one kind, of commensurable units and
 -- compatible roles, passing an element only of the collection the step iterates,
@@ -2347,6 +2635,37 @@ REVOKE EXECUTE ON FUNCTION guard_procedure_template_call_binding() FROM PUBLIC;
 -- Rejects a call binding outside its step, its frames, its kinds, its units, its roles or its one writer per path.
 CREATE TRIGGER procedure_template_call_bindings_guard BEFORE INSERT ON procedure_template_call_bindings
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_call_binding();
+
+-- Keeps the name of a callee output that may end without a value equal to the callee's own, published and so unchanging.
+CREATE FUNCTION guard_procedure_template_call_binding_empty_output() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NEW.child_empty_output_name IS DISTINCT FROM (
+        SELECT child.name FROM public.procedure_template_variables child
+        JOIN public.value_declarations declaration ON (declaration.namespace_id, declaration.id) = (child.namespace_id, child.id)
+          AND (declaration.owner_namespace_id, declaration.owner_id) = (NEW.child_template_namespace_id, NEW.child_template_id)
+          AND (declaration.organization_namespace_id, declaration.organization_id) = (NEW.child_template_organization_namespace_id, NEW.child_template_organization_id)
+        WHERE (child.namespace_id, child.id) = (NEW.child_variable_namespace_id, NEW.child_variable_id)
+          AND (child.procedure_template_namespace_id, child.procedure_template_id) = (NEW.child_template_namespace_id, NEW.child_template_id)
+          AND (child.organization_namespace_id, child.organization_id) = (NEW.child_template_organization_namespace_id, NEW.child_template_organization_id)
+          AND child.direction_id = 'output' AND declaration.nullable
+          AND declaration.default_float IS NULL AND declaration.default_integer IS NULL
+          AND declaration.default_boolean IS NULL AND declaration.default_text IS NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM public.declaration_choices choice
+              WHERE (choice.declaration_namespace_id, choice.declaration_id) = (NEW.child_variable_namespace_id, NEW.child_variable_id) AND choice.is_default
+                AND (choice.resource_namespace_id, choice.resource_id) = (NEW.child_template_namespace_id, NEW.child_template_id)
+                AND (choice.organization_namespace_id, choice.organization_id)
+                  = (NEW.child_template_organization_namespace_id, NEW.child_template_organization_id))) THEN
+        RAISE EXCEPTION 'binding misstates whether its output may end without a value' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION guard_procedure_template_call_binding_empty_output() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_procedure_template_call_binding_empty_output() FROM PUBLIC;
+-- Rejects a call binding misstating whether the output it binds may end without a value.
+CREATE TRIGGER procedure_template_call_bindings_empty_output_guard AFTER INSERT ON procedure_template_call_bindings
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_call_binding_empty_output();
 
 GRANT SELECT ON catalog_functions, catalog_function_parameters, model_property_declarations, procedure_template_origin_conditions TO aps_writer;
 

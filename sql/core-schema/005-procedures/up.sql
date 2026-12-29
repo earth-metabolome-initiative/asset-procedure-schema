@@ -1693,6 +1693,15 @@ ALTER TABLE procedure_template_origin_condition_values FORCE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_constraint_argument_values ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_constraint_argument_values FORCE ROW LEVEL SECURITY;
 GRANT SELECT ON procedure_template_origin_condition_values, procedure_template_constraint_argument_values TO aps_writer;
+-- Rejects a fixed argument added to or removed from a template that is not a draft.
+CREATE TRIGGER procedure_template_argument_values_freeze AFTER INSERT OR DELETE ON procedure_template_argument_values
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_step_relation();
+-- Rejects a fixed value of an origin condition added to or removed from a template that is not a draft.
+CREATE TRIGGER procedure_template_origin_condition_values_freeze AFTER INSERT OR DELETE ON procedure_template_origin_condition_values
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_member();
+-- Rejects a fixed value of a constraint added to or removed from a template that is not a draft.
+CREATE TRIGGER procedure_template_constraint_argument_values_freeze AFTER INSERT OR DELETE ON procedure_template_constraint_argument_values
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_member();
 ALTER TABLE asset_value_inheritances ENABLE ROW LEVEL SECURITY;
 ALTER TABLE asset_value_inheritances FORCE ROW LEVEL SECURITY;
 ALTER TABLE procedure_value_corrections ENABLE ROW LEVEL SECURITY;

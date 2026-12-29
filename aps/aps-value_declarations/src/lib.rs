@@ -4029,6 +4029,10 @@ pub mod catalog_function_parameters_model {
         #[table_model(database_default)]
         #[infallible]
         names_property: bool,
+        /// Whether the function takes every value a `for each` produced.
+        #[table_model(database_default)]
+        #[infallible]
+        over_for_each: bool,
         /// Kind of the declaration.
         #[same_as(aps_value_declarations::value_declarations::value_kind_id)]
         #[infallible]
@@ -19147,6 +19151,9 @@ pub mod procedure_template_call_bindings_model {
         /// Direction of `child_variable_id`, copied from it.
         #[infallible]
         child_direction_id: String,
+        /// Name of `child_variable_id` when it is an output that may end
+        /// without a value, copied from the callee.
+        child_empty_output_name: Option<String>,
         /// Namespace of `parent_variable_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
@@ -19166,6 +19173,34 @@ pub mod procedure_template_call_bindings_model {
         procedure_template_call_bindings::organization_namespace_id,
         procedure_template_call_bindings::organization_id
     );
+    impl
+        ::diesel_builders::ValidateColumn<procedure_template_call_bindings::child_empty_output_name>
+        for <procedure_template_call_bindings::table as ::diesel_builders::TableExt>::NewValues
+    {
+        type Error = ::validation_errors::ValidationError;
+        #[inline]
+        fn validate_column(child_empty_output_name: &String) -> Result<(), Self::Error> {
+            use diesel::Column;
+            if child_empty_output_name.is_empty() {
+                return Err(
+                    ::validation_errors::ValidationError::empty(
+                        <crate::procedure_template_call_bindings::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        crate::procedure_template_call_bindings::child_empty_output_name::NAME,
+                    ),
+                );
+            }
+            if child_empty_output_name.chars().count() > 255usize {
+                return Err(
+                    ::validation_errors::ValidationError::exceeds_max_length(
+                        <crate::procedure_template_call_bindings::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        crate::procedure_template_call_bindings::child_empty_output_name::NAME,
+                        255usize,
+                    ),
+                );
+            }
+            Ok(())
+        }
+    }
     impl ::diesel_builders::ValidateRecord<procedure_template_call_bindings::table>
         for <procedure_template_call_bindings::table as ::diesel_builders::TableExt>::NewValues
     {
