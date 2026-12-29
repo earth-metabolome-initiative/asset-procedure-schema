@@ -1394,7 +1394,7 @@ CREATE TABLE procedure_step_stops (
     recorded_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (namespace_id, id, stop_kind_id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id)
 );
-COMMENT ON TABLE procedure_step_stops IS 'A pause or an end of a step of a parent run for some of its samples.';
+COMMENT ON TABLE procedure_step_stops IS 'An end of a step of a parent run for some of its samples.';
 COMMENT ON COLUMN procedure_step_stops.namespace_id IS 'Namespace this row''s identifier lives in.';
 COMMENT ON COLUMN procedure_step_stops.id IS 'Identifier of the stop.';
 COMMENT ON COLUMN procedure_step_stops.organization_namespace_id IS 'Namespace of `organization_id`.';
@@ -1405,7 +1405,7 @@ COMMENT ON COLUMN procedure_step_stops.parent_template_namespace_id IS 'Namespac
 COMMENT ON COLUMN procedure_step_stops.parent_template_id IS 'Template of the parent run.';
 COMMENT ON COLUMN procedure_step_stops.step_namespace_id IS 'Namespace of `step_id`.';
 COMMENT ON COLUMN procedure_step_stops.step_id IS 'Step that stops.';
-COMMENT ON COLUMN procedure_step_stops.stop_kind_id IS '`paused` or `ended`.';
+COMMENT ON COLUMN procedure_step_stops.stop_kind_id IS 'Kind of the stop, `ended`.';
 COMMENT ON COLUMN procedure_step_stops.reason IS 'Why the step stops.';
 COMMENT ON COLUMN procedure_step_stops.stopped_by_id IS 'connetto user who stopped the step.';
 COMMENT ON COLUMN procedure_step_stops.stopped_by_installation_namespace_id IS 'Namespace of `stopped_by_installation_id`.';

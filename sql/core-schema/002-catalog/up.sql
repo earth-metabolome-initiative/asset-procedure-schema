@@ -359,21 +359,21 @@ CREATE TABLE step_cases (
 );
 COMMENT ON TABLE step_cases IS 'Case of a step that a statement of its template answers.';
 COMMENT ON COLUMN step_cases.id IS 'Case name.';
-INSERT INTO step_cases (id) VALUES ('pause'), ('failure'), ('resume');
+INSERT INTO step_cases (id) VALUES ('failure');
 
 CREATE TABLE statement_actions (
     id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63)
 );
 COMMENT ON TABLE statement_actions IS 'What a statement does when its case arises.';
 COMMENT ON COLUMN statement_actions.id IS 'Action name.';
-INSERT INTO statement_actions (id) VALUES ('nothing'), ('instruction'), ('step'), ('lost');
+INSERT INTO statement_actions (id) VALUES ('nothing'), ('instruction'), ('step');
 
 CREATE TABLE stop_kinds (
     id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63)
 );
 COMMENT ON TABLE stop_kinds IS 'How a run stops.';
 COMMENT ON COLUMN stop_kinds.id IS 'Kind name.';
-INSERT INTO stop_kinds (id) VALUES ('paused'), ('ended');
+INSERT INTO stop_kinds (id) VALUES ('ended');
 
 CREATE TABLE origin_presences (
     id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63)

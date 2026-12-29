@@ -17394,7 +17394,7 @@ pub mod procedure_step_stops_model {
         ::diesel::Associations,
         ::diesel_builders::prelude::TableModel,
     )]
-    /// A pause or an end of a step of a parent run for some of its samples.
+    /// An end of a step of a parent run for some of its samples.
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
     #[diesel(belongs_to(aps_value_declarations::StopKind, foreign_key = stop_kind_id))]
@@ -17498,7 +17498,7 @@ pub mod procedure_step_stops_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         step_id: ::rosetta_uuid::Uuid,
-        /// `paused` or `ended`.
+        /// Kind of the stop, `ended`.
         #[infallible]
         stop_kind_id: String,
         /// Why the step stops.
@@ -25387,9 +25387,8 @@ pub mod procedure_template_statements_model {
         ::diesel::Associations,
         ::diesel_builders::prelude::TableModel,
     )]
-    /// What a template does for the samples of a step on a pause, a failure or
-    /// a resume, stated for one step or, without a step, for every step of the
-    /// template.
+    /// What a template does for the samples that fail a step, stated for one
+    /// step or, without a step, for every step of the template.
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
     #[diesel(belongs_to(aps_value_declarations::StepCase, foreign_key = case_id))]
@@ -25614,28 +25613,6 @@ pub mod procedure_template_statements_model {
                         ),
                     );
                 }
-            }
-            if let (Some(case_id), Some(action_id)) =
-                (
-                    <Self as diesel_builders::MayGetColumn<
-                        procedure_template_statements::case_id,
-                    >>::may_get_column_ref(self),
-                    <Self as diesel_builders::MayGetColumn<
-                        procedure_template_statements::action_id,
-                    >>::may_get_column_ref(self),
-                )
-                && !((action_id.as_str() != "lost") || (case_id.as_str() == "pause"))
-            {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::procedure_template_statements::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[
-                            crate::procedure_template_statements::action_id::NAME,
-                            crate::procedure_template_statements::case_id::NAME,
-                        ],
-                        "(action_id <> 'lost'::TEXT) OR (case_id = 'pause'::TEXT)",
-                    ),
-                );
             }
             if let (Some(statement_step_namespace_id), Some(statement_step_id)) = (
                 <Self as diesel_builders::MayGetColumn<

@@ -2202,32 +2202,22 @@ fn t385_holders_are_asset_variables_of_one_template() {
         .expect("own holder");
 }
 
-fn insert_pause_resume(
+/// Runs the second step of `fixture` for the samples that fail its first one.
+fn insert_failure_step(
     connection: &mut SqliteConnection,
     tenant: &Tenant,
     fixture: &LoadTemplate,
-) -> QueryResult<(Uuid, Uuid)> {
-    let pause = insert_statement(
+) -> QueryResult<Uuid> {
+    insert_statement(
         connection,
         tenant,
         fixture.parent,
         Some(fixture.steps[0]),
-        "pause",
+        "failure",
         "step",
         None,
         Some(fixture.steps[1]),
-    )?;
-    let resume = insert_statement(
-        connection,
-        tenant,
-        fixture.parent,
-        Some(fixture.steps[0]),
-        "resume",
-        "step",
-        None,
-        Some(fixture.steps[2]),
-    )?;
-    Ok((pause, resume))
+    )
 }
 
 #[test]
@@ -2250,7 +2240,7 @@ fn t64_statement_payload_matches_its_action() {
                         &tenant,
                         fixture.parent,
                         None,
-                        "pause",
+                        "failure",
                         action,
                         instruction,
                         step,
@@ -2267,55 +2257,23 @@ fn t64_statement_payload_matches_its_action() {
                 &tenant,
                 fixture.parent,
                 None,
-                "pause",
+                "failure",
                 "instruction",
-                Some("Store samples"),
+                Some("Discard samples"),
                 None,
             )?;
             insert_statement(
                 connection,
                 &tenant,
                 fixture.parent,
-                None,
-                "resume",
+                Some(fixture.steps[0]),
+                "failure",
                 "step",
                 None,
                 Some(fixture.steps[1]),
             )
         })
         .expect("instruction and step payloads");
-}
-
-#[test]
-fn t65_only_pause_declares_loss() {
-    let (mut replica, tenant, model) = lookup_replica();
-    let fixture = replica
-        .deliver(|connection| insert_load_template(connection, &tenant, model))
-        .expect("load");
-    for case in ["failure", "resume"] {
-        assert_message(
-            replica
-                .deliver(|connection| {
-                    insert_statement(
-                        connection,
-                        &tenant,
-                        fixture.parent,
-                        None,
-                        case,
-                        "lost",
-                        None,
-                        None,
-                    )
-                })
-                .expect_err("lost outside pause"),
-            "procedure_template_statements_lost_pause",
-        );
-    }
-    replica
-        .deliver(|connection| {
-            insert_statement(connection, &tenant, fixture.parent, None, "pause", "lost", None, None)
-        })
-        .expect("lost pause");
 }
 
 fn assert_unique_statement(covered_step: bool) {
@@ -2332,27 +2290,25 @@ fn assert_unique_statement(covered_step: bool) {
                     &tenant,
                     fixture.parent,
                     None,
-                    "pause",
+                    "failure",
                     "nothing",
                     None,
                     None,
                 )?;
             }
-            for case in ["pause", "failure", "resume"] {
-                insert_statement(
-                    connection,
-                    &tenant,
-                    fixture.parent,
-                    covered,
-                    case,
-                    "nothing",
-                    None,
-                    None,
-                )?;
-            }
+            insert_statement(
+                connection,
+                &tenant,
+                fixture.parent,
+                covered,
+                "failure",
+                "nothing",
+                None,
+                None,
+            )?;
             Ok(())
         })
-        .expect("distinct cases");
+        .expect("distinct coverage");
     let error = replica
         .deliver(|connection| {
             insert_statement(
@@ -2360,7 +2316,7 @@ fn assert_unique_statement(covered_step: bool) {
                 &tenant,
                 fixture.parent,
                 covered,
-                "pause",
+                "failure",
                 "nothing",
                 None,
                 None,
@@ -2389,24 +2345,22 @@ fn t70_explicit_no_action_satisfies_a_case() {
     let fixture = replica
         .deliver(|connection| {
             let fixture = insert_load_template(connection, &tenant, model)?;
-            for case in ["pause", "failure", "resume"] {
-                insert_statement(
-                    connection,
-                    &tenant,
-                    fixture.parent,
-                    None,
-                    case,
-                    "nothing",
-                    None,
-                    None,
-                )?;
-            }
+            insert_statement(
+                connection,
+                &tenant,
+                fixture.parent,
+                None,
+                "failure",
+                "nothing",
+                None,
+                None,
+            )?;
             Ok(fixture)
         })
         .expect("explicit no action");
     replica
         .write(|connection| publish_template(connection, &tenant, fixture.parent))
-        .expect("stated cases");
+        .expect("stated case");
 }
 
 #[test]
@@ -2415,7 +2369,7 @@ fn t71_statement_steps_iterate_the_covered_collection() {
     let fixture = replica
         .deliver(|connection| {
             let fixture = insert_load_template(connection, &tenant, model)?;
-            insert_pause_resume(connection, &tenant, &fixture)?;
+            insert_failure_step(connection, &tenant, &fixture)?;
             let other = insert_asset_variable(
                 connection,
                 &tenant,
@@ -2476,7 +2430,7 @@ fn t72_statement_steps_have_no_edges() {
     let fixture = replica
         .deliver(|connection| {
             let fixture = insert_load_template(connection, &tenant, model)?;
-            insert_pause_resume(connection, &tenant, &fixture)?;
+            insert_failure_step(connection, &tenant, &fixture)?;
             let organization = tenant.organization();
             insert_into(procedure_template_step_edges::table)
                 .values((
@@ -2522,19 +2476,19 @@ fn t72_statement_steps_have_no_edges() {
 #[test]
 fn t73_statements_do_not_cover_their_action_step() {
     let (mut replica, tenant, model) = lookup_replica();
-    let (fixture, pause) = replica
+    let (fixture, statement) = replica
         .deliver(|connection| {
             let fixture = insert_load_template(connection, &tenant, model)?;
-            let (pause, _) = insert_pause_resume(connection, &tenant, &fixture)?;
+            let statement = insert_failure_step(connection, &tenant, &fixture)?;
             update(procedure_template_statements::table.find((
                 tenant.namespace(),
                 fixture.parent,
                 tenant.namespace(),
-                pause,
+                statement,
             )))
             .set(procedure_template_statements::step_id.eq(fixture.steps[1]))
             .execute(connection)?;
-            Ok((fixture, pause))
+            Ok((fixture, statement))
         })
         .expect("self coverage");
     assert_message(
@@ -2549,7 +2503,7 @@ fn t73_statements_do_not_cover_their_action_step() {
                 tenant.namespace(),
                 fixture.parent,
                 tenant.namespace(),
-                pause,
+                statement,
             )))
             .set(procedure_template_statements::step_id.eq(fixture.steps[0]))
             .execute(connection)
@@ -2558,61 +2512,6 @@ fn t73_statements_do_not_cover_their_action_step() {
     replica
         .write(|connection| publish_template(connection, &tenant, fixture.parent))
         .expect("action outside coverage");
-}
-
-#[test]
-fn t431_stored_samples_are_taken_out_by_a_step() {
-    for action in ["instruction", "nothing"] {
-        let (mut replica, tenant, model) = lookup_replica();
-        let (fixture, resume) = replica
-            .deliver(|connection| {
-                let fixture = insert_load_template(connection, &tenant, model)?;
-                let (_, resume) = insert_pause_resume(connection, &tenant, &fixture)?;
-                update(procedure_template_statements::table.find((
-                    tenant.namespace(),
-                    fixture.parent,
-                    tenant.namespace(),
-                    resume,
-                )))
-                .set((
-                    procedure_template_statements::action_id.eq(action),
-                    procedure_template_statements::instruction
-                        .eq((action == "instruction").then_some("Take out samples")),
-                    procedure_template_statements::statement_step_namespace_id.eq(None::<Uuid>),
-                    procedure_template_statements::statement_step_id.eq(None::<Uuid>),
-                ))
-                .execute(connection)?;
-                Ok((fixture, resume))
-            })
-            .expect("resume without a step");
-        assert_message(
-            replica
-                .write(|connection| publish_template(connection, &tenant, fixture.parent))
-                .expect_err("resume without a step"),
-            "and names no step to take them out",
-        );
-        replica
-            .deliver(|connection| {
-                update(procedure_template_statements::table.find((
-                    tenant.namespace(),
-                    fixture.parent,
-                    tenant.namespace(),
-                    resume,
-                )))
-                .set((
-                    procedure_template_statements::action_id.eq("step"),
-                    procedure_template_statements::instruction.eq(None::<String>),
-                    procedure_template_statements::statement_step_namespace_id
-                        .eq(tenant.namespace()),
-                    procedure_template_statements::statement_step_id.eq(fixture.steps[2]),
-                ))
-                .execute(connection)
-            })
-            .expect("resume step");
-        replica
-            .write(|connection| publish_template(connection, &tenant, fixture.parent))
-            .expect("step takes samples out");
-    }
 }
 
 #[test]
