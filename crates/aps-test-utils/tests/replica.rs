@@ -5697,7 +5697,7 @@ fn t657_templates_call_at_most_four_deep() {
 }
 
 /// A run of `template`.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 struct Run {
     id: Uuid,
     template: Uuid,
@@ -5710,6 +5710,20 @@ fn insert_run(
     tenant: &Tenant,
     template: Uuid,
     caller: Option<(Run, Uuid)>,
+) -> QueryResult<Run> {
+    insert_run_over(connection, tenant, template, caller, None, 1, "in_progress")
+}
+
+/// Inserts a run of `template` at `pass` and `status`, over the asset of a
+/// batch value when `sample` gives both.
+fn insert_run_over(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    template: Uuid,
+    caller: Option<(Run, Uuid)>,
+    sample: Option<(Uuid, Uuid)>,
+    pass: i64,
+    status: &str,
 ) -> QueryResult<Run> {
     let run = Run { id: Uuid::new_v4(), template };
     let namespace = tenant.namespace();
@@ -5745,8 +5759,13 @@ fn insert_run(
             aps::procedures::step_id.eq(step),
             aps::procedures::root_procedure_namespace_id.eq(namespace),
             aps::procedures::root_procedure_id.eq(root),
-            aps::procedures::status_id.eq("in_progress"),
-            aps::procedures::started_at.eq(TimestampUTC::now()),
+            aps::procedures::iteration.eq(pass),
+            aps::procedures::for_each_value_namespace_id.eq(sample.map(|_| namespace)),
+            aps::procedures::for_each_value_id.eq(sample.map(|(batch, _)| batch)),
+            aps::procedures::for_each_asset_namespace_id.eq(sample.map(|_| namespace)),
+            aps::procedures::for_each_asset_id.eq(sample.map(|(_, asset)| asset)),
+            aps::procedures::status_id.eq(status),
+            aps::procedures::started_at.eq((status == "in_progress").then(TimestampUTC::now)),
             aps::procedures::performed_by_id.eq(tenant.user()),
         ))
         .execute(connection)?;
@@ -6814,36 +6833,48 @@ fn record_load(
 ) -> QueryResult<Uuid> {
     let new = new_value(connection, tenant, run.template, load, Reading::default())?;
     let value = record_value(connection, tenant, run, load, 1, &new)?;
-    let namespace = tenant.namespace();
-    let organization = tenant.organization();
     for (sample, pass) in samples {
-        insert_into(aps::procedure_load_samples::table)
-            .values((
-                aps::procedure_load_samples::namespace_id.eq(namespace),
-                aps::procedure_load_samples::id.eq(Uuid::new_v4()),
-                aps::procedure_load_samples::organization_namespace_id
-                    .eq(organization.namespace_id),
-                aps::procedure_load_samples::organization_id.eq(organization.id),
-                aps::procedure_load_samples::load_namespace_id.eq(namespace),
-                aps::procedure_load_samples::load_id.eq(value),
-                aps::procedure_load_samples::load_resource_namespace_id.eq(namespace),
-                aps::procedure_load_samples::load_resource_id.eq(run.id),
-                aps::procedure_load_samples::asset_namespace_id.eq(namespace),
-                aps::procedure_load_samples::asset_id.eq(sample),
-                aps::procedure_load_samples::batch_namespace_id.eq(namespace),
-                aps::procedure_load_samples::batch_id.eq(batch),
-                aps::procedure_load_samples::batch_resource_namespace_id.eq(namespace),
-                aps::procedure_load_samples::batch_resource_id.eq(caller.id),
-                aps::procedure_load_samples::iteration.eq(pass),
-            ))
-            .execute(connection)?;
+        load_sample(connection, tenant, (run, value), (caller, batch), *sample, *pass)?;
     }
     Ok(value)
 }
 
+/// Lists `sample` of the `batch` of the run `caller` in the load `value` of
+/// `run`, at `pass`.
+fn load_sample(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    (run, value): (Run, Uuid),
+    (caller, batch): (Run, Uuid),
+    sample: Uuid,
+    pass: i64,
+) -> QueryResult<usize> {
+    let namespace = tenant.namespace();
+    let organization = tenant.organization();
+    insert_into(aps::procedure_load_samples::table)
+        .values((
+            aps::procedure_load_samples::namespace_id.eq(namespace),
+            aps::procedure_load_samples::id.eq(Uuid::new_v4()),
+            aps::procedure_load_samples::organization_namespace_id.eq(organization.namespace_id),
+            aps::procedure_load_samples::organization_id.eq(organization.id),
+            aps::procedure_load_samples::load_namespace_id.eq(namespace),
+            aps::procedure_load_samples::load_id.eq(value),
+            aps::procedure_load_samples::load_resource_namespace_id.eq(namespace),
+            aps::procedure_load_samples::load_resource_id.eq(run.id),
+            aps::procedure_load_samples::asset_namespace_id.eq(namespace),
+            aps::procedure_load_samples::asset_id.eq(sample),
+            aps::procedure_load_samples::batch_namespace_id.eq(namespace),
+            aps::procedure_load_samples::batch_id.eq(batch),
+            aps::procedure_load_samples::batch_resource_namespace_id.eq(namespace),
+            aps::procedure_load_samples::batch_resource_id.eq(caller.id),
+            aps::procedure_load_samples::iteration.eq(pass),
+        ))
+        .execute(connection)
+}
+
 /// One load is aborted, and its samples dry in a second one that weighs each.
 #[test]
-fn t441_t442_an_output_of_a_load_holds_one_value_per_sample() {
+fn t160_t161_t441_t442_an_output_of_a_load_holds_one_value_per_sample() {
     let (mut replica, tenant, model) = lookup_replica();
     let samples = [(Uuid::new_v4(), 1), (Uuid::new_v4(), 1), (Uuid::new_v4(), 2)];
     let (batch, dry_mass, speed) = replica
@@ -6958,6 +6989,375 @@ fn t441_t442_an_output_of_a_load_holds_one_value_per_sample() {
         read(speed),
         expected(true, [900.0; 3]).chain(expected(false, [1200.0; 3])).collect::<Vec<_>>()
     );
+}
+
+diesel::table! {
+    /// The columns of the view `sample_step_states` the tests read.
+    sample_step_states (parent_procedure_id, step_id, asset_id) {
+        parent_procedure_id -> rosetta_uuid::diesel_impls::Uuid,
+        step_id -> rosetta_uuid::diesel_impls::Uuid,
+        asset_id -> rosetta_uuid::diesel_impls::Uuid,
+        situation_id -> Text,
+        iteration -> BigInt,
+    }
+}
+
+/// A step over the tubes of a batch, with the variable of its callee that
+/// takes them.
+#[derive(Clone, Copy)]
+struct BatchStep {
+    step: Uuid,
+    template: Uuid,
+    variable: Uuid,
+}
+
+/// A run that weighs each tube of a batch, dries them in loads of three or
+/// four over repeated passes, and reads them on plates of three to five once
+/// all are dry.
+struct BatchRun {
+    replica: Replica,
+    tenant: Tenant,
+    run: Run,
+    batch: Uuid,
+    tubes: Vec<Uuid>,
+    blanks: [Uuid; 3],
+    weigh: BatchStep,
+    dry: BatchStep,
+    read: BatchStep,
+}
+
+impl BatchRun {
+    fn new(size: i32) -> Self {
+        let (mut replica, tenant, model) = lookup_replica();
+        let (run, batch, tubes, blanks, [weigh, dry, read]) = replica
+            .deliver(|connection| {
+                let weighing = insert_weighing(connection, &tenant, model, "weigh", true)?;
+                let parent = insert_template(connection, &tenant, "batch")?;
+                let all = insert_asset_variable(connection, &tenant, parent, model, "tubes", true)?;
+                let mut callees = vec![(weighing.template, weighing.tube)];
+                for (name, maximum, strict) in [("dry", 4, false), ("read", 5, true)] {
+                    let template = insert_template(connection, &tenant, name)?;
+                    let variable =
+                        insert_asset_variable(connection, &tenant, template, model, "held", true)?;
+                    update(value_declarations::table.filter(value_declarations::id.eq(variable)))
+                        .set((
+                            value_declarations::minimum_count.eq(3),
+                            value_declarations::maximum_count.eq(maximum),
+                            value_declarations::shortfall_fails.eq(strict),
+                        ))
+                        .execute(connection)?;
+                    publish_template(connection, &tenant, template)?;
+                    callees.push((template, variable));
+                }
+                let mut steps = Vec::new();
+                for ((template, variable), position) in callees.into_iter().zip(0..) {
+                    let bindings = [(variable, all)];
+                    let step = insert_call(
+                        connection,
+                        &tenant,
+                        parent,
+                        template,
+                        position,
+                        Some(all),
+                        &bindings,
+                    )?;
+                    if position > 0 {
+                        let before: BatchStep = steps[steps.len() - 1];
+                        let edge = (before.step, position - 1);
+                        insert_edge(connection, &tenant, parent, edge, (step, position))?;
+                    }
+                    update(
+                        procedure_template_steps::table
+                            .filter(procedure_template_steps::id.eq(step)),
+                    )
+                    .set((
+                        procedure_template_steps::repeated.eq(position == 1),
+                        procedure_template_steps::waits_for_batch.eq(position == 2),
+                    ))
+                    .execute(connection)?;
+                    steps.push(BatchStep { step, template, variable });
+                }
+                insert_failure_default(connection, &tenant, parent)?;
+                publish_template(connection, &tenant, parent)?;
+                let run = insert_run(connection, &tenant, parent, None)?;
+                let new = new_value(connection, &tenant, parent, all, Reading::default())?;
+                let batch = record_value(connection, &tenant, run, all, 1, &new)?;
+                let mut tubes = Vec::new();
+                for position in 1..=size {
+                    let name = format!("tube {position}");
+                    let tube = insert_asset(connection, &tenant, model, &name)?;
+                    insert_element(connection, &tenant, (run, batch), Some(tube), position)?;
+                    tubes.push(tube);
+                }
+                let mut blanks = [Uuid::new_v4(); 3];
+                for (blank, name) in blanks.iter_mut().zip(["blank 1", "blank 2", "blank 3"]) {
+                    *blank = insert_asset(connection, &tenant, model, name)?;
+                }
+                Ok((run, batch, tubes, blanks, [steps[0], steps[1], steps[2]]))
+            })
+            .expect("run over a batch");
+        Self { replica, tenant, run, batch, tubes, blanks, weigh, dry, read }
+    }
+
+    /// Inserts a run of `called` over `asset` alone.
+    fn sample(&mut self, called: BatchStep, asset: Option<Uuid>) -> QueryResult<Run> {
+        let Self { replica, tenant, run, batch, .. } = self;
+        replica.write(|connection| {
+            insert_run_over(
+                connection,
+                tenant,
+                called.template,
+                Some((*run, called.step)),
+                asset.map(|asset| (*batch, asset)),
+                1,
+                "in_progress",
+            )
+        })
+    }
+
+    /// Inserts a run of `called` that holds `samples`, each a tube with its
+    /// pass, and then `added`.
+    fn load(
+        &mut self,
+        called: BatchStep,
+        status: &str,
+        samples: &[(usize, i64)],
+        added: &[Uuid],
+    ) -> QueryResult<(Run, Uuid)> {
+        let Self { replica, tenant, run, batch, tubes, .. } = self;
+        let samples = samples.iter().map(|(tube, pass)| (tubes[*tube], *pass)).collect::<Vec<_>>();
+        replica.write(|connection| {
+            let caller = Some((*run, called.step));
+            let load =
+                insert_run_over(connection, tenant, called.template, caller, None, 1, status)?;
+            let held =
+                record_load(connection, tenant, (load, called.variable), (*run, *batch), &samples)?;
+            let assets = samples.iter().map(|(tube, _)| tube).chain(added);
+            for (asset, position) in assets.zip(1..) {
+                insert_element(connection, tenant, (load, held), Some(*asset), position)?;
+            }
+            Ok((load, held))
+        })
+    }
+
+    fn start(&mut self, run: Run) -> QueryResult<usize> {
+        let namespace = self.tenant.namespace();
+        self.replica.write(|connection| {
+            update(aps::procedures::table.find((namespace, run.id)))
+                .set((
+                    aps::procedures::status_id.eq("in_progress"),
+                    aps::procedures::started_at.eq(TimestampUTC::now()),
+                ))
+                .execute(connection)
+        })
+    }
+
+    fn abort(&mut self, run: Run) -> QueryResult<usize> {
+        let namespace = self.tenant.namespace();
+        self.replica.write(|connection| {
+            update(aps::procedures::table.find((namespace, run.id)))
+                .set((
+                    aps::procedures::status_id.eq("aborted"),
+                    aps::procedures::ended_at.eq(TimestampUTC::now()),
+                    aps::procedures::note.eq("The oven lost power."),
+                ))
+                .execute(connection)
+        })
+    }
+
+    fn complete(&mut self, run: Run) -> QueryResult<usize> {
+        let Self { replica, tenant, .. } = self;
+        replica.write(|connection| complete_run(connection, tenant, run))
+    }
+
+    fn weigh(&mut self, tubes: impl IntoIterator<Item = usize>) {
+        for tube in tubes {
+            let weighing = self.sample(self.weigh, Some(self.tubes[tube])).expect("weighing");
+            self.complete(weighing).expect("weighed tube");
+        }
+    }
+
+    /// Delivers a decision for `tube` at `pass`, the outcome of a loop when one
+    /// is given and a failure otherwise.
+    fn decide(&mut self, called: BatchStep, tube: usize, pass: i64, outcome: Option<&str>) {
+        let Self { replica, tenant, run, batch, tubes, .. } = self;
+        let decision = Uuid::new_v4();
+        let namespace = tenant.namespace();
+        let organization = tenant.organization();
+        replica
+            .deliver(|connection| {
+                insert_into(aps::procedure_decisions::table)
+                    .values((
+                        aps::procedure_decisions::namespace_id.eq(namespace),
+                        aps::procedure_decisions::id.eq(decision),
+                        aps::procedure_decisions::organization_namespace_id
+                            .eq(organization.namespace_id),
+                        aps::procedure_decisions::organization_id.eq(organization.id),
+                        aps::procedure_decisions::parent_procedure_namespace_id.eq(namespace),
+                        aps::procedure_decisions::parent_procedure_id.eq(run.id),
+                        aps::procedure_decisions::parent_template_namespace_id.eq(namespace),
+                        aps::procedure_decisions::parent_template_id.eq(run.template),
+                        aps::procedure_decisions::step_namespace_id.eq(namespace),
+                        aps::procedure_decisions::step_id.eq(called.step),
+                        aps::procedure_decisions::iteration.eq(pass),
+                        aps::procedure_decisions::for_each_value_namespace_id.eq(namespace),
+                        aps::procedure_decisions::for_each_value_id.eq(*batch),
+                        aps::procedure_decisions::for_each_asset_namespace_id.eq(namespace),
+                        aps::procedure_decisions::for_each_asset_id.eq(tubes[tube]),
+                        aps::procedure_decisions::decision_kind_id
+                            .eq(outcome.map_or("failure", |_| "loop")),
+                        aps::procedure_decisions::attempt.eq(1),
+                        aps::procedure_decisions::decided_by_id.eq(tenant.user()),
+                        aps::procedure_decisions::decided_at.eq(TimestampUTC::now()),
+                    ))
+                    .execute(connection)?;
+                if let Some(outcome) = outcome {
+                    insert_into(aps::procedure_loop_decisions::table)
+                        .values((
+                            aps::procedure_loop_decisions::namespace_id.eq(namespace),
+                            aps::procedure_loop_decisions::id.eq(decision),
+                            aps::procedure_loop_decisions::organization_namespace_id
+                                .eq(organization.namespace_id),
+                            aps::procedure_loop_decisions::organization_id.eq(organization.id),
+                            aps::procedure_loop_decisions::outcome_id.eq(outcome),
+                            aps::procedure_loop_decisions::note
+                                .eq((outcome == "failed").then_some("The tube broke.")),
+                        ))
+                        .execute(connection)
+                } else {
+                    insert_into(aps::procedure_failure_decisions::table)
+                        .values((
+                            aps::procedure_failure_decisions::namespace_id.eq(namespace),
+                            aps::procedure_failure_decisions::id.eq(decision),
+                            aps::procedure_failure_decisions::organization_namespace_id
+                                .eq(organization.namespace_id),
+                            aps::procedure_failure_decisions::organization_id.eq(organization.id),
+                            aps::procedure_failure_decisions::failed.eq(true),
+                            aps::procedure_failure_decisions::note.eq("The well leaked."),
+                        ))
+                        .execute(connection)
+                }
+            })
+            .expect("decision");
+    }
+
+    /// Asserts where each tube stands at `called`, as its situation and pass.
+    fn assert_states(&mut self, called: BatchStep, expected: &str) {
+        let states = sample_step_states::table
+            .filter(sample_step_states::parent_procedure_id.eq(self.run.id))
+            .filter(sample_step_states::step_id.eq(called.step))
+            .select((
+                sample_step_states::asset_id,
+                sample_step_states::situation_id,
+                sample_step_states::iteration,
+            ))
+            .load::<(Uuid, String, i64)>(self.replica.connection())
+            .expect("states");
+        assert_eq!(states.len(), self.tubes.len());
+        let found = self
+            .tubes
+            .iter()
+            .map(|tube| {
+                let (_, situation, pass) =
+                    states.iter().find(|(asset, _, _)| asset == tube).expect("state of a tube");
+                format!("{situation}.{pass}")
+            })
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert_eq!(found, expected);
+    }
+}
+
+#[test]
+fn t149_t168_t231_t234_each_tube_moves_on_as_its_run_completes() {
+    let mut batch = BatchRun::new(3);
+    let (weigh, dry) = (batch.weigh, batch.dry);
+    batch.assert_states(weigh, "S1.1 S1.1 S1.1");
+    batch.assert_states(dry, "S0.1 S0.1 S0.1");
+    let blank = batch.blanks[0];
+    assert_message(
+        batch.sample(weigh, Some(blank)).expect_err("asset out of the batch"),
+        "new row violates row-level security policy",
+    );
+    assert_message(
+        batch.sample(weigh, None).expect_err("run without a tube"),
+        "For each run requires its parent collection element",
+    );
+    let weighing = batch.sample(weigh, Some(batch.tubes[0])).expect("weighing");
+    batch.assert_states(weigh, "S2.1 S1.1 S1.1");
+    batch.complete(weighing).expect("weighed tube");
+    batch.assert_states(weigh, "S5.1 S1.1 S1.1");
+    batch.assert_states(dry, "S1.1 S0.1 S0.1");
+}
+
+#[test]
+fn t666_a_planned_load_changes_nothing_until_it_starts() {
+    let mut batch = BatchRun::new(5);
+    let dry = batch.dry;
+    let (first, _) =
+        batch.load(dry, "planned", &[(0, 1), (1, 1), (2, 1)], &[]).expect("first plan");
+    let (second, _) =
+        batch.load(dry, "planned", &[(0, 1), (3, 1), (4, 1)], &[]).expect("second plan");
+    batch.assert_states(dry, "S0.1 S0.1 S0.1 S0.1 S0.1");
+    batch.weigh(0..5);
+    batch.assert_states(dry, "S1.1 S1.1 S1.1 S1.1 S1.1");
+    batch.start(first).expect("first load");
+    batch.assert_states(dry, "S2.1 S2.1 S2.1 S1.1 S1.1");
+    batch.abort(second).expect("dropped plan");
+    batch.assert_states(dry, "S2.1 S2.1 S2.1 S1.1 S1.1");
+}
+
+#[test]
+fn t153_t156_t158_t166_t170_tubes_of_an_aborted_load_enter_a_new_one() {
+    let mut batch = BatchRun::new(7);
+    let dry = batch.dry;
+    batch.weigh(0..6);
+    batch.load(dry, "in_progress", &[(0, 1), (1, 1), (2, 1)], &[]).expect("first load");
+    let blank = batch.blanks[0];
+    let (second, _) = batch
+        .load(dry, "in_progress", &[(3, 1), (4, 1), (5, 1)], &[blank])
+        .expect("second load with a blank");
+    batch.assert_states(dry, "S2.1 S2.1 S2.1 S2.1 S2.1 S2.1 S0.1");
+    batch.abort(second).expect("aborted load");
+    batch.assert_states(dry, "S2.1 S2.1 S2.1 S6.1 S6.1 S6.1 S0.1");
+    batch
+        .load(dry, "in_progress", &[(5, 1), (3, 1), (4, 1)], &[])
+        .expect("new attempt in another order");
+    batch.assert_states(dry, "S2.1 S2.1 S2.1 S2.1 S2.1 S2.1 S0.1");
+}
+
+#[test]
+fn t159_t162_t163_t167_t169_t232_t237_t448_a_batch_dries_and_is_read() {
+    let mut batch = BatchRun::new(7);
+    let (dry, read) = (batch.dry, batch.read);
+    batch.weigh(0..7);
+    for samples in [&[(0, 1), (1, 1), (2, 1)], &[(3, 1), (4, 1), (5, 1)]] {
+        let (load, _) = batch.load(dry, "in_progress", samples, &[]).expect("load");
+        batch.complete(load).expect("dried load");
+    }
+    batch.assert_states(dry, "S3.1 S3.1 S3.1 S3.1 S3.1 S3.1 S1.1");
+    for (tube, outcome) in ["again", "again", "done", "done", "done", "failed"].iter().enumerate() {
+        batch.decide(dry, tube, 1, Some(outcome));
+    }
+    batch.assert_states(dry, "S4.1 S4.1 S5.1 S5.1 S5.1 S8.1 S1.1");
+    batch.assert_states(read, "S0.1 S0.1 S1.1 S1.1 S1.1 S0.1 S0.1");
+    let blank = batch.blanks[0];
+    let (mixed, _) = batch
+        .load(dry, "in_progress", &[(0, 2), (6, 1)], &[blank])
+        .expect("two passes beside a blank");
+    batch.assert_states(dry, "S2.2 S4.1 S5.1 S5.1 S5.1 S8.1 S2.1");
+    batch.complete(mixed).expect("load filled by a blank");
+    batch.decide(dry, 0, 2, Some("done"));
+    batch.decide(dry, 6, 1, Some("done"));
+    batch.decide(dry, 1, 1, None);
+    batch.assert_states(dry, "S5.2 S8.1 S5.1 S5.1 S5.1 S8.1 S5.1");
+    batch.assert_states(read, "S1.1 S0.1 S1.1 S1.1 S1.1 S0.1 S1.1");
+    for samples in [&[(0, 1), (2, 1), (3, 1)][..], &[(4, 1), (6, 1)]] {
+        let (plate, _) = batch.load(read, "in_progress", samples, &[blank]).expect("plate");
+        batch.complete(plate).expect("read plate");
+    }
+    batch.assert_states(read, "S5.1 S0.1 S5.1 S5.1 S5.1 S0.1 S5.1");
+    batch.complete(batch.run).expect("batch");
 }
 
 diesel::table! {

@@ -2033,7 +2033,9 @@ CREATE POLICY procedure_load_samples_scope_read ON procedure_load_samples AS RES
 
 CREATE POLICY procedure_load_samples_scope_insert ON procedure_load_samples AS RESTRICTIVE FOR INSERT TO bot_installation, delegated
   WITH CHECK ((SELECT authz.scope_allows('procedure_load_samples', 'insert'::authz.list_verb))
-    AND (SELECT authz.scope_allows('procedure_load_samples', 'read'::authz.list_verb)));
+    AND (SELECT authz.scope_allows('procedure_load_samples', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('asset_collection_elements', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('resources', 'read'::authz.list_verb)));
 
 CREATE POLICY procedure_load_samples_scope_update ON procedure_load_samples AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('procedure_load_samples', 'update'::authz.list_verb))

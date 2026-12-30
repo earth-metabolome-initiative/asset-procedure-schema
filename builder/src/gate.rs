@@ -251,7 +251,8 @@ impl Schema {
         // A run reads every version of every output its calls hand up, so each
         // run is paired with all the bindings of its call. It also reads every
         // property its template names, from the asset it holds or a model
-        // above, and holds its sample under every role its call binds.
+        // above, and holds its sample under every role its call binds. The
+        // batches of a run are the collections of every step of its template.
         for view in [
             "frame_values_depth_1",
             "frame_values_depth_2",
@@ -259,6 +260,8 @@ impl Schema {
             "frame_values_depth_4",
             "frame_values_read",
             "held_assets",
+            "sample_step_batch_values",
+            "sample_step_batches",
         ] {
             constrainer.allow_view("join_on_non_key_columns", TargetName::new(view, false));
         }

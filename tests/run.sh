@@ -27,8 +27,9 @@ mapfile -t slices < <(
 )
 
 image=$(bash "$root/tests/image.sh")
+# Each test file is one transaction. A vacuum during it counts no committed rows, and the planner then joins the run views as if each table held one row.
 container=$(docker run -d --tmpfs /var/lib/postgresql -e POSTGRES_HOST_AUTH_METHOD=trust \
-  -p 127.0.0.1::5432 -v "$root:/schema:ro" "$image")
+  -p 127.0.0.1::5432 -v "$root:/schema:ro" "$image" postgres -c autovacuum=off)
 
 ready=
 for _ in $(seq 60); do

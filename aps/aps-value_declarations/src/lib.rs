@@ -15360,8 +15360,12 @@ pub mod procedure_load_samples_model {
     ::diesel_builders::prelude::unique_index!(
         procedure_load_samples::load_namespace_id,
         procedure_load_samples::load_id,
+        procedure_load_samples::load_resource_namespace_id,
+        procedure_load_samples::load_resource_id,
         procedure_load_samples::asset_namespace_id,
-        procedure_load_samples::asset_id
+        procedure_load_samples::asset_id,
+        procedure_load_samples::organization_namespace_id,
+        procedure_load_samples::organization_id
     );
     impl ProcedureLoadSample {
         /// Returns the primary key of this row.

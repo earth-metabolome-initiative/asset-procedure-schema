@@ -37,3 +37,7 @@ All notable changes to this project will be documented in this file.
 * A recorded asset may be known by its model alone and named once while the run is open, which names it in the runs sharing it too.
 * An asset is produced by one run, and `asset_sources` lists what each product was made from.
 * A recorded collection changes by a new version, which keeps every sample already worked on.
+* A run of a step over a collection takes one asset of it, or a load of several listed in `procedure_load_samples`, each at its own pass. `sample_step_states` tells where each asset stands at each step.
+* A run starts only on assets that closed the steps before, are in no other run of that step and follow their passes in order. A step can wait for its whole batch.
+* A load holds at most the maximum of its variable, and completes below the minimum only with a deviation, or not at all where a shortfall fails the run.
+* A parent run completes once every asset of its batches closed or failed at each required step.
