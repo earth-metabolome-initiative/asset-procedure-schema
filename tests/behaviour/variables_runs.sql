@@ -540,12 +540,12 @@ CREATE FUNCTION pg_temp.stop_sample(number INTEGER, stop INTEGER, kind TEXT, sam
     || jsonb_build_object('stop_kind_id', kind, 'iteration', pass))
 $$;
 SELECT lives_ok($$
-  SELECT pg_temp.stop(1, 'paused', 'The shift ended and the tubes were stored.');
-  SELECT pg_temp.stop_sample(number, 1, 'paused', number, 2) FROM generate_series(1, 6) number;
+  SELECT pg_temp.stop(1, 'ended', 'The tubes cracked in the oven.');
+  SELECT pg_temp.stop_sample(number, 1, 'ended', number, 2) FROM generate_series(1, 6) number;
   SELECT pg_temp.stop(2, 'ended', 'The drying oven is unavailable.');
   SELECT pg_temp.stop_sample(number + 10, 2, 'ended', number, 2) FROM generate_series(1, 6) number;
   SET CONSTRAINTS ALL IMMEDIATE$$,
-  'an active parent records a pause and an end with six distinct sample passes each');
+  'an active parent records two ends with six distinct sample passes each');
 SELECT is((SELECT recorded_at FROM procedure_step_stops WHERE id = pg_temp.u('e3', 2)), now(),
   'the server stamps the receipt of the stop separately from the device instant');
 SELECT lives_ok($$
@@ -723,8 +723,8 @@ SELECT lives_ok($$
   'a manual branch choice stores a reason with no proposed alternative');
 
 SELECT lives_ok($$
-  SELECT pg_temp.stop(3, 'paused', 'A second shift ended.');
-  SELECT pg_temp.stop_sample(31, 3, 'paused', 1, 3);
+  SELECT pg_temp.stop(3, 'ended', 'The tube was dropped.');
+  SELECT pg_temp.stop_sample(31, 3, 'ended', 1, 3);
   SELECT pg_temp.sample_run(601, 1, 3, 1);
   SELECT pg_temp.complete(601);
   SELECT pg_temp.sample_run(602, 1, 4, 1);
@@ -732,7 +732,7 @@ SELECT lives_ok($$
   SELECT pg_temp.sample_run(603, 3, 5, 1);
   SELECT pg_temp.complete(603);
   SET CONSTRAINTS ALL IMMEDIATE$$,
-  'a second pause and the storage, retrieval and disposal runs remain separate records');
+  'a third end and the storage, retrieval and disposal runs remain separate records');
 
 SELECT lives_ok($$
   SELECT pg_temp.start_run(pg_temp.u('cc', 604), pg_temp.u('cb', 3), 'in_progress', pg_temp.u('cc', 10), pg_temp.u('b3', 2), 7);

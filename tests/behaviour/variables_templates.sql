@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(353);
+SELECT plan(348);
 
 SELECT set_eq($$SELECT id, storage_id::text FROM value_kinds$$,
   $$VALUES ('number', 'float'), ('integer', 'integer'), ('boolean', 'boolean'), ('text', 'text'), ('choice', 'text'), ('molecular_formula', 'text'),
@@ -14,9 +14,9 @@ SELECT is(enum_range(NULL::value_storage)::text[],
   'the storages are the closed set, with no storage for `json`');
 SELECT set_eq($$SELECT id FROM variable_directions$$, ARRAY['input', 'output', 'local'], 'a variable is an input, an output or local');
 SELECT set_eq($$SELECT id FROM decision_kinds$$, ARRAY['branch', 'loop', 'failure', 'skip'], 'a decision is a branch, a loop, a failure or a skip');
-SELECT set_eq($$SELECT id FROM step_cases$$, ARRAY['pause', 'failure', 'resume'], 'a statement answers a pause, a failure or a resume');
-SELECT set_eq($$SELECT id FROM statement_actions$$, ARRAY['nothing', 'instruction', 'step', 'lost'], 'a statement does nothing, instructs, runs a step or declares the sample lost');
-SELECT set_eq($$SELECT id FROM stop_kinds$$, ARRAY['paused', 'ended'], 'a run is paused or ended');
+SELECT set_eq($$SELECT id FROM step_cases$$, ARRAY['failure'], 'a statement answers a failure');
+SELECT set_eq($$SELECT id FROM statement_actions$$, ARRAY['nothing', 'instruction', 'step'], 'a statement does nothing, instructs or runs a step');
+SELECT set_eq($$SELECT id FROM stop_kinds$$, ARRAY['ended'], 'a step is ended');
 SELECT set_eq($$SELECT id FROM origin_presences$$, ARRAY['required', 'forbidden', 'hidden'], 'an origin is required, forbidden or hidden');
 SELECT set_eq($$SELECT id FROM unit_rules$$, ARRAY['any', 'unit', 'parameter', 'product'], 'a unit rule is one of the four forms');
 SELECT set_eq($$SELECT id FROM catalog_function_uses$$, ARRAY['constraint', 'derived', 'recipe_condition', 'containment_condition'],
@@ -497,7 +497,7 @@ SELECT lives_ok($$
 SELECT is((SELECT rule_id FROM procedure_template_step_alternatives WHERE step_id = pg_temp.u('b3', 3)), NULL,
   'a plain call has one alternative and no rule');
 
--- What the protocol does for the samples of a step on a pause, a failure and a resume.
+-- What the protocol does for the samples that fail a step.
 CREATE FUNCTION pg_temp.statement(statement UUID, covered_step UUID, step_case TEXT, action TEXT, instruction_text TEXT, statement_step UUID)
 RETURNS VOID LANGUAGE sql AS $$
   INSERT INTO public.procedure_template_statements (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id,
@@ -508,20 +508,14 @@ RETURNS VOID LANGUAGE sql AS $$
       statement_step);
 $$;
 SELECT lives_ok($$
-  SELECT pg_temp.statement(pg_temp.u('b6', 1), NULL, 'pause', 'nothing', NULL, NULL);
   SELECT pg_temp.statement(pg_temp.u('b6', 2), NULL, 'failure', 'instruction', 'Discard the sample.', NULL);
-  SELECT pg_temp.statement(pg_temp.u('b6', 3), NULL, 'resume', 'nothing', NULL, NULL);
   SET CONSTRAINTS ALL IMMEDIATE$$,
-  'T64 T66 T70 the template states each case with an instruction or explicit no action');
+  'T64 T66 the template states its failure case with an instruction');
 SELECT lives_ok($$
-  SELECT pg_temp.statement(pg_temp.u('b6', 4), pg_temp.u('b3', 1), 'pause', 'step', NULL, pg_temp.u('b3', 3));
-  SELECT pg_temp.statement(pg_temp.u('b6', 5), pg_temp.u('b3', 1), 'resume', 'step', NULL, pg_temp.u('b3', 4));
+  SELECT pg_temp.statement(pg_temp.u('b6', 4), pg_temp.u('b3', 1), 'failure', 'step', NULL, pg_temp.u('b3', 3));
+  SELECT pg_temp.statement(pg_temp.u('b6', 1), pg_temp.u('b3', 2), 'failure', 'nothing', NULL, NULL);
   SET CONSTRAINTS ALL IMMEDIATE$$,
-  'T64 T67 T68 T71 T73 T431 a step overrides pause and resume with steps outside its coverage over its collection');
-SELECT lives_ok($$
-  SELECT pg_temp.statement(pg_temp.u('b6', 6), pg_temp.u('b3', 2), 'pause', 'lost', NULL, NULL);
-  SET CONSTRAINTS ALL IMMEDIATE$$,
-  'T65 a pause statement declares the samples lost');
+  'T64 T67 T68 T70 T71 T73 a step overrides the failure of its template with a step outside its coverage over its collection, another with no action');
 SELECT is((SELECT count(*) FROM procedure_template_step_edges WHERE successor_step_id IN (pg_temp.u('b3', 3), pg_temp.u('b3', 4))
     OR predecessor_step_id IN (pg_temp.u('b3', 3), pg_temp.u('b3', 4))), 0::BIGINT, 'T72 the statement steps have no edge');
 
@@ -869,14 +863,10 @@ SELECT throws_ok($$UPDATE procedure_template_statements SET action_id = 'nothing
   'new row for relation "procedure_template_statements" violates check constraint "procedure_template_statements_action_payload"',
   'T64 refuses a step on another action');
 ROLLBACK TO statement_checks;
-SELECT throws_ok(format('UPDATE procedure_template_statements SET case_id = %L WHERE id = %L', step_case, pg_temp.u('b6', 6)), '23514',
-  'new row for relation "procedure_template_statements" violates check constraint "procedure_template_statements_lost_pause"',
-  'T65 refuses lost on ' || step_case) FROM unnest(ARRAY['failure', 'resume']) step_case;
-ROLLBACK TO statement_checks;
-SELECT throws_ok($$SELECT pg_temp.statement(pg_temp.u('e6', 66), NULL, 'pause', 'nothing', NULL, NULL)$$, '23505',
+SELECT throws_ok($$SELECT pg_temp.statement(pg_temp.u('e6', 66), NULL, 'failure', 'nothing', NULL, NULL)$$, '23505',
   'duplicate key value violates unique constraint "procedure_template_statements_template_case_key"',
   'T66 refuses two template statements for one case');
-SELECT throws_ok($$SELECT pg_temp.statement(pg_temp.u('e6', 67), pg_temp.u('b3', 1), 'pause', 'nothing', NULL, NULL)$$, '23505',
+SELECT throws_ok($$SELECT pg_temp.statement(pg_temp.u('e6', 67), pg_temp.u('b3', 1), 'failure', 'nothing', NULL, NULL)$$, '23505',
   'duplicate key value violates unique constraint "procedure_template_statements_step_case_key"',
   'T67 refuses two step statements for one case');
 SET ROLE authenticated;
@@ -912,17 +902,6 @@ UPDATE procedure_template_statements SET step_id = pg_temp.u('b3', 3) WHERE id =
 SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10))$$, '23514',
   'procedure template cb000000-0000-7000-8000-000000000010 has statement step b3000000-0000-7000-8000-000000000003 covered by its own statement',
   'T73 refuses a statement covering its action step');
-ROLLBACK TO statement_checks;
-UPDATE procedure_template_statements SET action_id = 'nothing', statement_step_namespace_id = NULL, statement_step_id = NULL
-  WHERE id = pg_temp.u('b6', 5);
-SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10))$$, '23514',
-  'procedure template cb000000-0000-7000-8000-000000000010 stores samples at step b3000000-0000-7000-8000-000000000001 and names no step to take them out',
-  'T431 refuses a no-action resume beside a pause step');
-UPDATE procedure_template_statements SET action_id = 'instruction', instruction = 'Take out samples.'
-  WHERE id = pg_temp.u('b6', 5);
-SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10))$$, '23514',
-  'procedure template cb000000-0000-7000-8000-000000000010 stores samples at step b3000000-0000-7000-8000-000000000001 and names no step to take them out',
-  'T431 refuses an instruction resume beside a pause step');
 ROLLBACK TO statement_checks;
 
 -- The template body of the protocol, each refused case rolled back.

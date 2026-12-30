@@ -220,7 +220,7 @@ pub mod procedure_step_stops_model {
         ::diesel::Associations,
         ::diesel_builders::prelude::TableModel,
     )]
-    /// A pause or an end of a step of a parent run for some of its samples.
+    /// An end of a step of a parent run for some of its samples.
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
     #[diesel(belongs_to(aps_stop_kinds::StopKind, foreign_key = stop_kind_id))]
@@ -322,7 +322,7 @@ pub mod procedure_step_stops_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         step_id: ::rosetta_uuid::Uuid,
-        /// `paused` or `ended`.
+        /// Kind of the stop, `ended`.
         #[infallible]
         stop_kind_id: String,
         /// Why the step stops.

@@ -1177,7 +1177,6 @@ CREATE TABLE procedure_template_statements (
     CONSTRAINT procedure_template_statements_action_payload CHECK (
         (action_id = 'instruction') = (instruction IS NOT NULL)
         AND (action_id = 'step') = (statement_step_id IS NOT NULL)),
-    CONSTRAINT procedure_template_statements_lost_pause CHECK (action_id <> 'lost' OR case_id = 'pause'),
     instruction TEXT CHECK (instruction <> '' AND length(instruction) <= 65536),
     statement_step_namespace_id UUID,
     statement_step_id UUID,
@@ -1186,7 +1185,7 @@ CREATE TABLE procedure_template_statements (
         organization_namespace_id, organization_id)
         REFERENCES procedure_template_steps (namespace_id, id, parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED
 );
-COMMENT ON TABLE procedure_template_statements IS 'What a template does for the samples of a step on a pause, a failure or a resume, stated for one step or, without a step, for every step of the template.';
+COMMENT ON TABLE procedure_template_statements IS 'What a template does for the samples that fail a step, stated for one step or, without a step, for every step of the template.';
 COMMENT ON COLUMN procedure_template_statements.root_kind IS 'Resource kind of the template copy holding this row, `ownable` for a live template.';
 COMMENT ON COLUMN procedure_template_statements.namespace_id IS 'Namespace this row''s identifier lives in.';
 COMMENT ON COLUMN procedure_template_statements.id IS 'Identifier of the statement.';
@@ -1709,33 +1708,6 @@ BEGIN
                 template_id, statement_action_id USING ERRCODE = '23514';
         END IF;
     END LOOP;
-    SELECT step.id INTO invalid_step
-    FROM public.procedure_template_steps step
-    LEFT JOIN public.procedure_template_statements own_pause
-      ON (own_pause.step_namespace_id, own_pause.step_id) = (step.namespace_id, step.id) AND own_pause.case_id = 'pause'
-     AND (own_pause.organization_namespace_id, own_pause.organization_id) = (template_organization_namespace_id, template_organization_id)
-     AND (own_pause.procedure_template_namespace_id, own_pause.procedure_template_id) = (template_namespace_id, template_id)
-    LEFT JOIN public.procedure_template_statements template_pause
-      ON (template_pause.procedure_template_namespace_id, template_pause.procedure_template_id) = (template_namespace_id, template_id)
-     AND (template_pause.organization_namespace_id, template_pause.organization_id) = (template_organization_namespace_id, template_organization_id)
-     AND template_pause.step_id IS NULL AND template_pause.case_id = 'pause'
-    LEFT JOIN public.procedure_template_statements own_resume
-      ON (own_resume.step_namespace_id, own_resume.step_id) = (step.namespace_id, step.id) AND own_resume.case_id = 'resume'
-     AND (own_resume.organization_namespace_id, own_resume.organization_id) = (template_organization_namespace_id, template_organization_id)
-     AND (own_resume.procedure_template_namespace_id, own_resume.procedure_template_id) = (template_namespace_id, template_id)
-    LEFT JOIN public.procedure_template_statements template_resume
-      ON (template_resume.procedure_template_namespace_id, template_resume.procedure_template_id) = (template_namespace_id, template_id)
-     AND (template_resume.organization_namespace_id, template_resume.organization_id) = (template_organization_namespace_id, template_organization_id)
-     AND template_resume.step_id IS NULL AND template_resume.case_id = 'resume'
-    WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
-      AND (step.organization_namespace_id, step.organization_id) = (template_organization_namespace_id, template_organization_id)
-      AND coalesce(own_pause.action_id, template_pause.action_id) = 'step'
-      AND coalesce(own_resume.action_id, template_resume.action_id) IN ('instruction', 'nothing')
-    ORDER BY step.id LIMIT 1;
-    IF invalid_step IS NOT NULL THEN
-        RAISE EXCEPTION 'procedure template % stores samples at step % and names no step to take them out',
-            template_id, invalid_step USING ERRCODE = '23514';
-    END IF;
     IF NOT has_steps
         AND NOT EXISTS (SELECT 1 FROM public.procedure_template_variables variable WHERE (variable.procedure_template_namespace_id, variable.procedure_template_id) = (template_namespace_id, template_id)
             AND (variable.organization_namespace_id, variable.organization_id) = (template_organization_namespace_id, template_organization_id))

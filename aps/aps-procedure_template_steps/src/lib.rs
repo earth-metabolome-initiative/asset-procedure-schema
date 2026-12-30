@@ -17,9 +17,8 @@ pub mod procedure_template_statements_model {
         ::diesel::Associations,
         ::diesel_builders::prelude::TableModel,
     )]
-    /// What a template does for the samples of a step on a pause, a failure or
-    /// a resume, stated for one step or, without a step, for every step of the
-    /// template.
+    /// What a template does for the samples that fail a step, stated for one
+    /// step or, without a step, for every step of the template.
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
     #[diesel(belongs_to(aps_procedure_template_steps::StepCase, foreign_key = case_id))]
@@ -249,28 +248,6 @@ pub mod procedure_template_statements_model {
                         ),
                     );
                 }
-            }
-            if let (Some(case_id), Some(action_id)) =
-                (
-                    <Self as diesel_builders::MayGetColumn<
-                        procedure_template_statements::case_id,
-                    >>::may_get_column_ref(self),
-                    <Self as diesel_builders::MayGetColumn<
-                        procedure_template_statements::action_id,
-                    >>::may_get_column_ref(self),
-                )
-                && !((action_id.as_str() != "lost") || (case_id.as_str() == "pause"))
-            {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::procedure_template_statements::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[
-                            crate::procedure_template_statements::action_id::NAME,
-                            crate::procedure_template_statements::case_id::NAME,
-                        ],
-                        "(action_id <> 'lost'::TEXT) OR (case_id = 'pause'::TEXT)",
-                    ),
-                );
             }
             if let (Some(statement_step_namespace_id), Some(statement_step_id)) = (
                 <Self as diesel_builders::MayGetColumn<
