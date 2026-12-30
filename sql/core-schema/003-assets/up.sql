@@ -73,6 +73,7 @@ CREATE TABLE asset_models (
     kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (kind = 'ownable'::authz.resource_kind),
     parent_model_archived BOOLEAN NOT NULL DEFAULT FALSE,
     drawing_archived BOOLEAN NOT NULL DEFAULT FALSE,
+    properties_frozen BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (namespace_id, id, archived, organization_namespace_id, organization_id),
     FOREIGN KEY (parent_model_namespace_id, parent_model_id, parent_model_archived, parent_model_organization_namespace_id, parent_model_organization_id) REFERENCES asset_models (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     FOREIGN KEY (drawing_namespace_id, drawing_id, drawing_archived) REFERENCES drawings (namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
@@ -99,6 +100,7 @@ COMMENT ON COLUMN asset_models.archived IS 'Archive state inherited from this re
 COMMENT ON COLUMN asset_models.kind IS 'Resource kind fixed to `''ownable''`.';
 COMMENT ON COLUMN asset_models.parent_model_archived IS 'Archive state of the row named by `parent_model_id`.';
 COMMENT ON COLUMN asset_models.drawing_archived IS 'Archive state of the row named by `drawing_id`.';
+COMMENT ON COLUMN asset_models.properties_frozen IS 'Whether a published template named or a run bound the model or one below it, which freezes its property values.';
 -- Supports lookups by `parent_model_id` and the foreign key check from `asset_models`.
 CREATE INDEX ON asset_models (parent_model_namespace_id, parent_model_id);
 -- Supports lookups by `drawing_id` and the foreign key check from `drawings`.
@@ -469,7 +471,8 @@ GRANT USAGE ON SCHEMA authz TO aps_writer;
 GRANT EXECUTE ON FUNCTION authz.organization_kinds_with(authz.role), authz.residual_read_resources(authz.role, BOOLEAN), authz.caller_id(), authz.blocking_organizations(), authz.scope_allows(TEXT, authz.list_verb) TO aps_writer;
 REVOKE ALL ON asset_model_ancestors FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 REVOKE ALL ON asset_models FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
-GRANT SELECT ON asset_models, asset_model_ancestors TO aps_writer;
+GRANT SELECT, UPDATE (properties_frozen) ON asset_models TO aps_writer;
+GRANT SELECT ON asset_model_ancestors TO aps_writer;
 GRANT INSERT ON asset_model_ancestors TO aps_writer;
 REVOKE ALL ON assets FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 GRANT SELECT, UPDATE (id) ON assets TO aps_writer;
@@ -558,7 +561,7 @@ CREATE TABLE digital_assets (
     FOREIGN KEY (namespace_id, id, digital_asset_model_namespace_id, digital_asset_model_id, organization_namespace_id, organization_id) REFERENCES assets (namespace_id, id, model_namespace_id, model_id, organization_namespace_id, organization_id),
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (organization_namespace_id, organization_id, namespace_id, id, archived) REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, archived) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
-    file_id BYTEA NOT NULL,
+    file_id BYTEA NOT NULL CONSTRAINT digital_assets_file_id_length CHECK (octet_length(file_id) = 32),
     CONSTRAINT digital_assets_file_id_fkey FOREIGN KEY (namespace_id, id, file_id) REFERENCES connetto_file_attachments (resource_namespace_id, resource_id, file_id) ON DELETE RESTRICT
 );
 COMMENT ON TABLE digital_assets IS 'Assets that are digital files, each instantiating a digital asset model.';
@@ -1046,7 +1049,7 @@ ALTER TABLE catalog_function_parameters ENABLE ROW LEVEL SECURITY;
 ALTER TABLE catalog_function_parameters FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON value_declarations, declaration_choices, model_property_declarations, catalog_function_parameters FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 
-GRANT SELECT, INSERT, UPDATE (name, description, drawing_namespace_id, drawing_id, drawing_part) ON asset_models TO authenticated, bot_installation, delegated;
+GRANT SELECT, INSERT (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name, description, drawing_namespace_id, drawing_id, drawing_part, parent_model_namespace_id, parent_model_id, parent_model_organization_namespace_id, parent_model_organization_id, archived, kind, parent_model_archived, drawing_archived), UPDATE (name, description, drawing_namespace_id, drawing_id, drawing_part) ON asset_models TO authenticated, bot_installation, delegated;
 ALTER TABLE asset_models ENABLE ROW LEVEL SECURITY;
 ALTER TABLE asset_models FORCE ROW LEVEL SECURITY;
 -- A writer names only a drawing it reads, which holds for a drawing the

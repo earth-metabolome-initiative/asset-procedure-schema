@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(87);
+SELECT plan(277);
 
 -- A scan model and one scan, whose file the founder attaches before the scan names it.
 SELECT pg_temp.new_model('d1000000-0000-7000-8000-000000000001', 'scan model', NULL, 'digital_asset_models');
@@ -24,6 +24,29 @@ SELECT lives_ok($$
 SELECT is((SELECT octet_length(file_id) FROM digital_assets WHERE id = 'd1000000-0000-7000-8000-000000000002'), 32,
   'a file identity of 32 bytes is stored');
 RESET ROLE;
+-- A digital asset names a file attached to it.
+SAVEPOINT digital_files;
+SET ROLE authenticated;
+SELECT pg_temp.new_asset('d1000000-0000-7000-8000-000000000003', 'second scan', 'd1000000-0000-7000-8000-000000000001', 'digital_assets');
+RESET ROLE;
+SELECT throws_ok($$
+  INSERT INTO digital_assets (namespace_id, id, organization_namespace_id, organization_id, digital_asset_model_namespace_id, digital_asset_model_id,
+      digital_asset_model_organization_namespace_id, digital_asset_model_organization_id, file_id)
+    VALUES ('30000000-0000-7000-8000-000000000001', 'd1000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'd1000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', decode(repeat('ab', 32), 'hex'))$$, '23503',
+  'insert or update on table "digital_assets" violates foreign key constraint "digital_assets_file_id_fkey"', 'T654 refuses a file attached to another asset alone');
+SELECT throws_ok($$
+  INSERT INTO digital_assets (namespace_id, id, organization_namespace_id, organization_id, digital_asset_model_namespace_id, digital_asset_model_id,
+      digital_asset_model_organization_namespace_id, digital_asset_model_organization_id, file_id)
+    VALUES ('30000000-0000-7000-8000-000000000001', 'd1000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'd1000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', decode(repeat('cd', 32), 'hex'))$$, '23503',
+  'insert or update on table "digital_assets" violates foreign key constraint "digital_assets_file_id_fkey"', 'T654 refuses a file attached nowhere');
+SELECT throws_ok($$
+  INSERT INTO digital_assets (namespace_id, id, organization_namespace_id, organization_id, digital_asset_model_namespace_id, digital_asset_model_id,
+      digital_asset_model_organization_namespace_id, digital_asset_model_organization_id, file_id)
+    VALUES ('30000000-0000-7000-8000-000000000001', 'd1000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'd1000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', decode(repeat('ab', 31), 'hex'))$$, '23514',
+  'new row for relation "digital_assets" violates check constraint "digital_assets_file_id_length"', 'T655 refuses a file identity of 31 bytes');
+SELECT throws_like($$DELETE FROM connetto_file_attachments WHERE resource_id = 'd1000000-0000-7000-8000-000000000002'$$, '%foreign key constraint "digital_assets_file_id_fkey"%',
+  'T656 keeps an attachment a digital asset names');
+ROLLBACK TO digital_files;
 
 CREATE FUNCTION pg_temp.u(prefix TEXT, number INTEGER) RETURNS UUID LANGUAGE sql IMMUTABLE AS $$
   SELECT (prefix || '000000-0000-7000-8000-' || lpad(number::text, 12, '0'))::uuid
@@ -59,6 +82,7 @@ CREATE FUNCTION pg_temp.variable(number INTEGER, template INTEGER, variable_name
     || pg_temp.key('procedure_template', pg_temp.u('cb', template)) || jsonb_build_object('name', variable_name, 'direction_id', direction))
 $$;
 CREATE FUNCTION pg_temp.value(identifier UUID, declaration UUID, resource UUID, owner_table TEXT, payload JSONB) RETURNS VOID LANGUAGE sql AS $$
+  SET CONSTRAINTS public.values_owner_row DEFERRED;
   SELECT pg_temp.insert_row('public.values', pg_temp.entity(identifier) || pg_temp.key('resource', resource)
     || jsonb_build_object('table_name_id', owner_table, 'declaration_namespace_id', declared.namespace_id, 'declaration_id', declared.id,
       'declaration_owner_namespace_id', declared.owner_namespace_id, 'declaration_owner_id', declared.owner_id,
@@ -177,6 +201,23 @@ SELECT lives_ok($$
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'the protocol declares its readings, samples, loads and instructions');
 SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$
+  SELECT pg_temp.declare(pg_temp.u('b6', 1), pg_temp.u('d2', 1), 'model_property_declarations',
+    '{"value_kind_id":"number","storage_id":"float","unit":"mL","quantity_kind_id":"volume","minimum_float":0,"maximum_float":100}');
+  SELECT pg_temp.insert_row('model_property_declarations',
+    (pg_temp.entity(pg_temp.u('b6', 1)))
+    || pg_temp.key('model', pg_temp.u('d2', 1)) || '{"name":"capacity"}');
+  SELECT pg_temp.value(pg_temp.u('a1', 401), pg_temp.u('b6', 1), pg_temp.u('d2', 1), 'model_property_values', '{"float_value":10}');
+  SELECT pg_temp.value(pg_temp.u('a1', 402), pg_temp.u('b6', 1), pg_temp.u('d2', 2), 'model_property_values', '{"float_value":15}');
+  SELECT pg_temp.insert_row('model_property_values', pg_temp.entity(pg_temp.u('a1', 400 + number))
+    || pg_temp.key('asset_model', pg_temp.u('d2', number)) || pg_temp.key('declaration', pg_temp.u('b6', 1))
+    || pg_temp.key('declaration_model', pg_temp.u('d2', 1))) FROM generate_series(1, 2) number;
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'a model and its descendant each store a positive capacity under the ancestor declaration');
+SET CONSTRAINTS ALL DEFERRED;
+-- The runs below record only the outputs their case is about.
+UPDATE value_declarations SET nullable = TRUE WHERE (namespace_id, id) IN (SELECT namespace_id, id FROM procedure_template_variables
+  WHERE direction_id = 'output' AND procedure_template_id IN (pg_temp.u('cb', 1), pg_temp.u('cb', 3)));
 
 INSERT INTO procedure_template_parameters (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id,
     procedure_template_id, name, value_kind_id, quantity_kind_id, required)
@@ -325,6 +366,99 @@ SELECT is((SELECT text_value FROM public.values WHERE id = pg_temp.u('a1', 9)), 
 SELECT is((SELECT text_value FROM public.values WHERE id = pg_temp.u('a1', 10)),
   '[{"time":0,"B":5},{"time":1,"B":20},{"time":2,"B":80},{"time":3,"B":5}]', 'the four gradient rows retain their written text');
 SELECT is((SELECT recorded_at FROM procedure_values WHERE id = pg_temp.u('a1', 1)), now(), 'the server stamps the receipt time instead of the supplied time');
+SET CONSTRAINTS ALL DEFERRED;
+-- What a value row refuses, each write built from the declaration of its variable with the fields the case changes.
+CREATE FUNCTION pg_temp.refused_value(variable INTEGER, payload JSONB, refusing_constraint TEXT, description TEXT, owner_table TEXT DEFAULT 'procedure_values')
+RETURNS TEXT LANGUAGE sql AS $$
+  SELECT throws_like(format('SELECT pg_temp.value(gen_random_uuid(), pg_temp.u(''b1'', %s), pg_temp.u(''cc'', 1), %L, %L); SET CONSTRAINTS ALL IMMEDIATE',
+    variable, owner_table, payload), '%constraint "' || refusing_constraint || '"%', description)
+$$;
+SELECT pg_temp.refused_value(1, '{}', 'values_exact_storage', 'a number without its payload is refused');
+SELECT pg_temp.refused_value(1, '{"text_value":"12"}', 'values_exact_storage', 'a number held as a text is refused');
+SELECT pg_temp.refused_value(1, '{"float_value":1,"integer_value":1}', 'values_exact_storage', 'a number with a second payload is refused');
+SELECT pg_temp.refused_value(2, '{"float_value":1}', 'values_exact_storage', 'an integer held as a number is refused');
+SELECT pg_temp.refused_value(3, '{"text_value":"true"}', 'values_exact_storage', 'a boolean held as a text is refused');
+SELECT pg_temp.refused_value(5, '{"text_value":"2026-01-01"}', 'values_exact_storage', 'an instant held as a text is refused');
+SELECT pg_temp.refused_value(6, '{"text_value":"POINT(9 45)"}', 'values_exact_storage', 'a point held as a text is refused');
+SELECT pg_temp.refused_value(7, '{"text_value":"d2000000-0000-7000-8000-000000000001"}', 'values_exact_storage', 'an identifier held as a text is refused');
+SELECT pg_temp.refused_value(11, '{}', 'values_exact_storage', 'an asset value without a model is refused');
+SELECT pg_temp.refused_value(12, pg_temp.key('bound_asset_model', pg_temp.u('d2', 2)) || pg_temp.key('bound_asset', pg_temp.u('da', 1)), 'values_exact_storage',
+  'a model value naming an asset is refused');
+SELECT pg_temp.refused_value(13, pg_temp.key('bound_asset_model', pg_temp.u('d2', 2)), 'values_exact_storage', 'a collection value with a payload is refused');
+SELECT pg_temp.refused_value(1, '{"float_value":"Infinity"}', 'values_float_finite', 'an infinite number is refused');
+SELECT pg_temp.refused_value(1, '{"float_value":"NaN"}', 'values_float_finite', 'a number that is not a number is refused');
+SELECT pg_temp.refused_value(4, '{"text_value":"tubes"}', 'values_text_length', 'a text longer than its declared maximum is refused');
+SELECT pg_temp.refused_value(10, '{"text_value":"[1, 2"}', 'values_json', 'a text that is no JSON is refused under the kind json');
+SELECT pg_temp.refused_value(4, '{"text_value":"tube","maximum_length":null}', 'values_kind_metadata', 'a text without the copied maximum length is refused');
+SELECT pg_temp.refused_value(1, '{"float_value":1,"maximum_length":4}', 'values_kind_metadata', 'a number with a maximum length is refused');
+SELECT pg_temp.refused_value(5, '{"instant_value":"2026-01-01T00:00:00Z","clock_checked":null}', 'values_kind_metadata', 'an instant without the copied clock flag is refused');
+SELECT pg_temp.refused_value(1, '{"float_value":1,"clock_checked":true}', 'values_kind_metadata', 'a number with a clock flag is refused');
+SELECT pg_temp.refused_value(14, pg_temp.key('bound_asset_model', pg_temp.u('d2', 3)) || '{"role_id":null}', 'values_kind_metadata',
+  'an asset value without the copied role is refused');
+SELECT pg_temp.refused_value(1, '{"float_value":1,"role_id":"input"}', 'values_kind_metadata', 'a number with a role is refused');
+SELECT pg_temp.refused_value(14, pg_temp.key('bound_asset_model', pg_temp.u('d2', 3)) || '{"role_id":"input"}', 'values_declaration_role_fkey',
+  'a role other than the declared one is refused');
+SELECT pg_temp.refused_value(4, '{"text_value":"tubes","maximum_length":5}', 'values_declaration_maximum_length_fkey', 'a maximum length larger than the declared one is refused');
+SELECT pg_temp.refused_value(5, '{"instant_value":"2026-01-01T00:00:00Z","clock_checked":false}', 'values_declaration_clock_checked_fkey',
+  'a clock flag other than the declared one is refused');
+SELECT pg_temp.refused_value(2, '{"float_value":1,"integer_value":null,"value_kind_id":"number","storage_id":"float"}', 'values_declaration_fkey',
+  'a value of another kind than its declaration is refused');
+-- An owner row differing from its value in one field.
+CREATE FUNCTION pg_temp.refused_owner(owner_table TEXT, changed JSONB, refusing_constraint TEXT, description TEXT) RETURNS TEXT LANGUAGE sql AS $$
+  SELECT throws_like(format($statement$
+    SELECT pg_temp.value(%L, pg_temp.u('b1', 2), pg_temp.u('cc', 1), %L, '{"integer_value":1}');
+    SELECT pg_temp.insert_row('procedure_values', pg_temp.entity(%L) || pg_temp.key('procedure', pg_temp.u('cc', 1))
+      || pg_temp.key('procedure_template', pg_temp.u('cb', 1)) || pg_temp.key('variable', pg_temp.u('b1', 2))
+      || '{"version":90,"recorded_by_id":"10000000-0000-7000-8000-000000000001"}' || %L::jsonb);
+    SET CONSTRAINTS ALL IMMEDIATE$statement$, identifier, owner_table, identifier, changed), '%constraint "' || refusing_constraint || '"%', description)
+    FROM gen_random_uuid() identifier
+$$;
+SELECT pg_temp.refused_owner('model_property_values', '{}', 'procedure_values_value_fkey', 'an owner row of another kind than the value names is refused');
+SELECT pg_temp.refused_owner('procedure_values', pg_temp.key('variable', pg_temp.u('b1', 1)), 'procedure_values_value_owner_fkey',
+  'an owner row naming another variable than its value is refused');
+SELECT pg_temp.refused_owner('procedure_values', '{"organization_id":"20000000-0000-7000-8000-000000000009"}', 'procedure_values_procedure_fkey',
+  'an owner row of another organization than its run is refused');
+SELECT pg_temp.refused_owner('procedure_values', pg_temp.key('procedure', pg_temp.u('cc', 99)), 'procedure_values_value_fkey',
+  'an owner row naming another run than its value is refused');
+SELECT pg_temp.refused_owner('procedure_values', pg_temp.key('variable', pg_temp.u('b1', 42)), 'procedure_values_variable_fkey',
+  'a value of a variable of another template than the run is refused');
+-- What a trigger refuses, naming the refusal in its message.
+CREATE FUNCTION pg_temp.refused_by_message(variable INTEGER, payload JSONB, message TEXT, description TEXT) RETURNS TEXT LANGUAGE sql AS $$
+  SELECT throws_ok(format('SELECT pg_temp.value(gen_random_uuid(), pg_temp.u(''b1'', %s), pg_temp.u(''cc'', 1), ''procedure_values'', %L)', variable, payload),
+    '23514', message, description)
+$$;
+SELECT pg_temp.refused_by_message(9, '{"text_value":"red"}', 'Undeclared choice', 'a colour outside the declared choices is refused');
+SELECT pg_temp.refused_by_message(5, jsonb_build_object('instant_value', now() + interval '5 minutes 1 second'), 'Instant exceeds clock tolerance',
+  'a checked instant past the tolerance of the server clock is refused');
+SAVEPOINT nested_json;
+SELECT lives_ok($$SELECT pg_temp.record(91, 1, 10, 2, jsonb_build_object('text_value', repeat('[', 1000) || repeat(']', 1000)))$$,
+  'a JSON value nested 1000 deep is stored');
+SELECT pg_temp.refused_by_message(10, jsonb_build_object('text_value', repeat('[', 1001) || repeat(']', 1001)), 'JSON value exceeds nesting bound',
+  'a JSON value nested 1001 deep is refused');
+SELECT lives_ok($$SELECT pg_temp.record(92, 1, 10, 3, jsonb_build_object('text_value', '["' || repeat('[\"', 1200) || '"]'))$$,
+  'brackets inside the strings of a JSON value do not count as nesting');
+ROLLBACK TO nested_json;
+SELECT throws_ok(format($$SELECT pg_temp.value(gen_random_uuid(), pg_temp.u('b1', 2), pg_temp.u('cc', 1), %L, '{"integer_value":1}'); SET CONSTRAINTS ALL IMMEDIATE$$,
+    owner_table), '23514', 'Value requires its owner row', 'a value naming ' || owner_table || ' without its row there is refused')
+  FROM unnest(ARRAY['procedure_values', 'model_property_values', 'asset_property_values', 'procedure_template_argument_values',
+    'procedure_template_origin_condition_values', 'procedure_template_constraint_argument_values']) owner_table;
+SELECT is((SELECT count(*) FROM unnest(ARRAY['procedure_values', 'model_property_values', 'asset_property_values', 'procedure_template_argument_values',
+    'procedure_template_origin_condition_values', 'procedure_template_constraint_argument_values']) owner_table,
+    unnest(ARRAY['authenticated', 'bot_installation', 'delegated']) client WHERE has_table_privilege(client, owner_table, 'DELETE')), 0::BIGINT,
+  'no client deletes an owner row apart from its value');
+SELECT lives_ok($$SET LOCAL ROLE authenticated; DELETE FROM public.values WHERE id = pg_temp.u('a1', 1); RESET ROLE$$,
+  'a client deleting a value of a run raises no error');
+RESET ROLE;
+SELECT is((SELECT count(*) FROM public.values WHERE id = pg_temp.u('a1', 1)), 1::BIGINT, 'the value of the run stays');
+-- A recorded value and its owner row take no other content.
+CREATE FUNCTION pg_temp.refused_change(statement TEXT, description TEXT) RETURNS TEXT LANGUAGE sql AS $$
+  SELECT throws_ok(statement, '23514', 'Recorded values require a new version', description)
+$$;
+SELECT pg_temp.refused_change($$UPDATE public.values SET float_value = 13 WHERE id = pg_temp.u('a1', 1)$$, 'a recorded payload is not changed');
+SELECT pg_temp.refused_change($$UPDATE public.values SET resource_id = pg_temp.u('cc', 2) WHERE id = pg_temp.u('a1', 1)$$, 'a recorded value keeps its owner');
+SELECT pg_temp.refused_change($$UPDATE public.values SET bound_asset_model_id = pg_temp.u('d2', 1) WHERE id = pg_temp.u('a1', 14)$$,
+  'a recorded asset value keeps its model');
+SELECT pg_temp.refused_change($$UPDATE procedure_values SET version = 7 WHERE id = pg_temp.u('a1', 1)$$, 'the owner row of a recorded value keeps its version');
 SELECT is((SELECT role_id FROM public.values WHERE id = pg_temp.u('a1', 14)), 'instrument', 'an unnamed instrument retains its declared role');
 SELECT is((SELECT bound_asset_model_copy_id FROM public.values WHERE id = pg_temp.u('a1', 15)), pg_temp.u('d2', 2),
   'the produced tube names the model chosen by the model input');
@@ -576,6 +710,8 @@ SELECT lives_ok($$
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'the completed weighing stores its fillable later reading');
 SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.record(304, 1, 18, 1, '{"float_value":20}')$$, '23514', 'Closed frame does not accept this variable',
+  'T121 refuses a first value of any other variable once the run completed');
 
 SELECT pg_temp.start_run(pg_temp.u('cc', 11), pg_temp.u('cb', 11), 'in_progress', NULL, NULL);
 SELECT lives_ok($$
@@ -620,19 +756,6 @@ SELECT lives_ok($$
   'a completed run stores the flagged recorder reason without changing its completion');
 SET CONSTRAINTS ALL DEFERRED;
 
-SELECT lives_ok($$
-  SELECT pg_temp.declare(pg_temp.u('b6', 1), pg_temp.u('d2', 1), 'model_property_declarations',
-    '{"value_kind_id":"number","storage_id":"float","unit":"mL","quantity_kind_id":"volume","minimum_float":0,"maximum_float":100}');
-  SELECT pg_temp.insert_row('model_property_declarations',
-    (pg_temp.entity(pg_temp.u('b6', 1)))
-    || pg_temp.key('model', pg_temp.u('d2', 1)) || '{"name":"capacity"}');
-  SELECT pg_temp.value(pg_temp.u('a1', 401), pg_temp.u('b6', 1), pg_temp.u('d2', 1), 'model_property_values', '{"float_value":10}');
-  SELECT pg_temp.value(pg_temp.u('a1', 402), pg_temp.u('b6', 1), pg_temp.u('d2', 2), 'model_property_values', '{"float_value":15}');
-  SELECT pg_temp.insert_row('model_property_values', pg_temp.entity(pg_temp.u('a1', 400 + number))
-    || pg_temp.key('asset_model', pg_temp.u('d2', number)) || pg_temp.key('declaration', pg_temp.u('b6', 1))
-    || pg_temp.key('declaration_model', pg_temp.u('d2', 1))) FROM generate_series(1, 2) number;
-  SET CONSTRAINTS ALL IMMEDIATE$$,
-  'a model and its descendant each store a positive capacity under the ancestor declaration');
 SELECT lives_ok($$
   SELECT pg_temp.declare(pg_temp.u('b6', 2), pg_temp.u('d2', 1), 'model_property_declarations',
     '{"value_kind_id":"number","storage_id":"float","unit":"mg","quantity_kind_id":"mass","minimum_float":0,"maximum_float":100}');
@@ -686,6 +809,7 @@ SELECT lives_ok($$
 SELECT is((SELECT recorded_by_id FROM procedure_values WHERE id = pg_temp.u('a1', 504)),
   '10000000-0000-7000-8000-000000000002'::UUID, 'the second recorder remains named on the reading');
 
+SET CONSTRAINTS ALL DEFERRED;
 SELECT lives_ok($$
   SELECT pg_temp.insert_row('public.values',
     (pg_temp.entity(pg_temp.u('a1', 505)) || '{"namespace_id":"30000000-0000-7000-8000-000000000002"}')
@@ -994,5 +1118,620 @@ SELECT lives_ok($$
   'deleting the scan resource removes its attached digital asset');
 SELECT is((SELECT count(*) FROM connetto_file_attachments WHERE resource_id = 'd1000000-0000-7000-8000-000000000002'), 0::BIGINT,
   'the deleted scan leaves no attachment');
+SET CONSTRAINTS ALL DEFERRED;
+-- A mass recorded by a weighing is handed up through four calls, named t1 at the weighing and t5 at the protocol.
+CREATE FUNCTION pg_temp.hand_up(level INTEGER) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  SET LOCAL ROLE authenticated;
+  PERFORM pg_temp.new_template(pg_temp.u('cb', 40 + level), 'hand up ' || level);
+  RESET ROLE;
+  PERFORM pg_temp.variable(140 + level, 40 + level, 'mass', 'output', '{"value_kind_id":"number","storage_id":"float","unit":"mg","minimum_float":0,"maximum_float":100}');
+  IF level = 1 THEN
+    PERFORM pg_temp.insert_row('procedure_template_parameters', pg_temp.entity(pg_temp.u('7b', 41)) || pg_temp.key('procedure_template', pg_temp.u('cb', 41))
+      || '{"name":"note","value_kind_id":"number","quantity_kind_id":"ratio","required":false}');
+  ELSE
+    SET LOCAL ROLE authenticated;
+    PERFORM pg_temp.new_step(pg_temp.u('b3', 40 + level), pg_temp.u('cb', 40 + level), pg_temp.u('cb', 39 + level), 'call', 0);
+    RESET ROLE;
+    PERFORM pg_temp.insert_row('procedure_template_call_bindings', pg_temp.entity(pg_temp.u('b4', 40 + level))
+      || pg_temp.key('parent_template', pg_temp.u('cb', 40 + level)) || pg_temp.key('step', pg_temp.u('b3', 40 + level))
+      || pg_temp.key('child_template', pg_temp.u('cb', 39 + level)) || pg_temp.key('child_variable', pg_temp.u('b1', 139 + level))
+      || pg_temp.key('child_template_organization', '20000000-0000-7000-8000-000000000001') || pg_temp.key('parent_variable', pg_temp.u('b1', 140 + level))
+      || '{"child_direction_id":"output","child_value_kind_id":"number","parent_value_kind_id":"number","child_has_asset_model":false,"child_has_role":false}');
+  END IF;
+  UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 40 + level);
+END
+$$;
+SELECT pg_temp.hand_up(level) FROM generate_series(1, 5) level;
+SELECT pg_temp.start_run(pg_temp.u('cc', 45), pg_temp.u('cb', 45), 'in_progress', NULL, NULL);
+SELECT pg_temp.start_run(pg_temp.u('cc', 40 + level), pg_temp.u('cb', 40 + level), 'in_progress', pg_temp.u('cc', 41 + level), pg_temp.u('b3', 41 + level))
+  FROM generate_series(4, 1, -1) level;
+SET CONSTRAINTS ALL IMMEDIATE;
+SELECT throws_ok($$SELECT pg_temp.complete(41)$$, '23514', 'Required output is missing', 'T122 refuses completing a weighing without its mass');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.record(141, 41, 141, 1, '{"float_value":12}');
+SELECT results_eq($$SELECT procedure_id, value_id, source_procedure_id, status_id FROM frame_values WHERE variable_id IN (SELECT pg_temp.u('b1', 140 + level) FROM generate_series(1, 5) level) ORDER BY procedure_id$$,
+  $$SELECT pg_temp.u('cc', 40 + level), pg_temp.u('a1', 141), pg_temp.u('cc', 41), 'in_progress' FROM generate_series(1, 5) level$$,
+  'T658 reads the mass in every frame up to four calls above the run that recorded it');
+SELECT lives_ok($$SELECT pg_temp.complete(40 + level) FROM generate_series(1, 5) level; SET CONSTRAINTS ALL IMMEDIATE$$,
+  'T122 completes each run whose output is recorded by itself or below');
+SET CONSTRAINTS ALL DEFERRED;
+-- Eight samples dry as one oven load and are weighed one by one inside it, under `dry mass` of the load and of the batch.
+CREATE FUNCTION pg_temp.bind(binding INTEGER, step INTEGER, child_variable INTEGER, parent_variable INTEGER) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.insert_row('procedure_template_call_bindings', pg_temp.entity(pg_temp.u('b4', binding))
+    || pg_temp.key('parent_template', parent.owner_id) || pg_temp.key('step', pg_temp.u('b3', step))
+    || pg_temp.key('child_template', child.owner_id) || pg_temp.key('child_variable', child.id)
+    || pg_temp.key('child_template_organization', child.organization_id) || pg_temp.key('parent_variable', parent.id)
+    || jsonb_build_object('child_empty_output_name', CASE WHEN named.direction_id = 'output' AND child.nullable THEN named.name END, 'child_direction_id', named.direction_id, 'child_value_kind_id', child.value_kind_id, 'parent_value_kind_id', parent.value_kind_id,
+      'child_has_asset_model', child.has_asset_model, 'child_has_role', child.has_role, 'child_role_id', child.role_id)
+    || pg_temp.key('child_asset_model', child.asset_model_id)
+    || pg_temp.key('batch_asset_model', batch.model) || CASE WHEN batch.model IS NOT NULL THEN jsonb_build_object(
+      'batch_asset_model_organization_namespace_id', parent.asset_model_organization_namespace_id,
+      'batch_asset_model_organization_id', parent.asset_model_organization_id) ELSE '{}' END)
+    FROM value_declarations child JOIN procedure_template_variables named ON named.id = child.id
+    CROSS JOIN value_declarations parent
+    CROSS JOIN LATERAL (SELECT CASE WHEN child.value_kind_id = 'asset' AND parent.value_kind_id = 'asset_collection' THEN parent.asset_model_id END) batch (model)
+    WHERE child.id = pg_temp.u('b1', child_variable) AND parent.id = pg_temp.u('b1', parent_variable)
+$$;
+CREATE FUNCTION pg_temp.collection(number INTEGER, template INTEGER, variable_name TEXT) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.variable(number, template, variable_name, 'input', '{"value_kind_id":"asset_collection","storage_id":"asset_collection","role_id":"input",
+    "minimum_count":1,"maximum_count":14,"shortfall_fails":false}' || pg_temp.key('asset_model', pg_temp.u('d2', 1)))
+$$;
+CREATE FUNCTION pg_temp.iterate(template INTEGER, step INTEGER, collection INTEGER) RETURNS VOID LANGUAGE sql AS $$
+  UPDATE procedure_template_steps SET for_each_variable_namespace_id = '30000000-0000-7000-8000-000000000001', for_each_variable_id = pg_temp.u('b1', collection)
+    WHERE id = pg_temp.u('b3', step);
+  SELECT pg_temp.insert_row('procedure_template_statements', pg_temp.entity(pg_temp.u('b6', step)) || pg_temp.key('procedure_template', pg_temp.u('cb', template))
+    || '{"case_id":"failure","action_id":"nothing"}')
+$$;
+SELECT lives_ok($$
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_template(pg_temp.u('cb', number), name) FROM (VALUES (51, 'weigh one piece'), (52, 'dry one load'), (53, 'dry a batch')) templates(number, name);
+  RESET ROLE;
+  SELECT pg_temp.variable(151, 51, 'sample', 'input',
+    '{"value_kind_id":"asset","storage_id":"asset","role_id":"input","requires_asset":true}' || pg_temp.key('asset_model', pg_temp.u('d2', 1)));
+  SELECT pg_temp.collection(153, 52, 'load'), pg_temp.collection(155, 53, 'batch');
+  SELECT pg_temp.variable(number, template, name, 'output', '{"value_kind_id":"number","storage_id":"float","unit":"mg","minimum_float":0,"maximum_float":100,"nullable":true}')
+    FROM (VALUES (152, 51, 'mass'), (154, 52, 'dry mass'), (156, 53, 'dry mass')) outputs(number, template, name);
+  SELECT pg_temp.variable(number, template, 'speed', 'output', '{"value_kind_id":"number","storage_id":"float","unit":"{rpm}","minimum_float":0,"maximum_float":10000,"nullable":true}')
+    FROM (VALUES (157, 52), (158, 53)) outputs(number, template);
+  SELECT pg_temp.insert_row('procedure_template_parameters', pg_temp.entity(pg_temp.u('7b', 51)) || pg_temp.key('procedure_template', pg_temp.u('cb', 51))
+    || '{"name":"note","value_kind_id":"number","quantity_kind_id":"ratio","required":false}');
+  UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 51);
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_step(pg_temp.u('b3', 52), pg_temp.u('cb', 52), pg_temp.u('cb', 51), 'weigh each', 0);
+  RESET ROLE;
+  SELECT pg_temp.iterate(52, 52, 153);
+  SELECT pg_temp.bind(51, 52, 151, 153), pg_temp.bind(52, 52, 152, 154);
+  UPDATE procedure_template_steps SET waits_for_batch = FALSE WHERE id = pg_temp.u('b3', 52);
+  UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 52);
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_step(pg_temp.u('b3', 53), pg_temp.u('cb', 53), pg_temp.u('cb', 52), 'dry loads', 0);
+  RESET ROLE;
+  SELECT pg_temp.iterate(53, 53, 155);
+  SELECT pg_temp.bind(53, 53, 153, 155), pg_temp.bind(54, 53, 154, 156), pg_temp.bind(55, 53, 157, 158);
+  UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 53);
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'a batch dries in loads whose samples are weighed one by one');
+SET CONSTRAINTS ALL DEFERRED;
+-- Holds the samples 1 to `last_sample` in the load `value` of `run`, the eighth at its second pass.
+CREATE FUNCTION pg_temp.hold_load(value INTEGER, run INTEGER, last_sample INTEGER, load_version INTEGER) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.record(value, run, 153, load_version, '{}');
+  SELECT pg_temp.element(value, number, number) FROM generate_series(1, last_sample) number;
+  SELECT pg_temp.insert_row('procedure_load_samples', pg_temp.entity(gen_random_uuid())
+    || pg_temp.key('load', pg_temp.u('a1', value)) || pg_temp.key('load_resource', pg_temp.u('cc', run))
+    || pg_temp.key('batch', pg_temp.u('a1', 153)) || pg_temp.key('batch_resource', pg_temp.u('cc', 153))
+    || pg_temp.key('asset', pg_temp.u('da', number)) || jsonb_build_object('iteration', CASE number WHEN 8 THEN 2 ELSE 1 END)) FROM generate_series(1, last_sample) number;
+$$;
+SELECT lives_ok($$
+  SELECT pg_temp.start_run(pg_temp.u('cc', 153), pg_temp.u('cb', 53), 'in_progress', NULL, NULL);
+  SELECT pg_temp.record(153, 153, 155, 1, '{}');
+  SELECT pg_temp.element(153, number, number) FROM generate_series(1, 9) number;
+  SELECT pg_temp.start_run(pg_temp.u('cc', 151), pg_temp.u('cb', 52), 'in_progress', pg_temp.u('cc', 153), pg_temp.u('b3', 53));
+  SELECT pg_temp.hold_load(151, 151, 8, 1);
+  SELECT pg_temp.record(156, 151, 157, 1, '{"float_value":900}');
+  SET LOCAL ROLE authenticated;
+  UPDATE procedures SET status_id = 'aborted', ended_at = now(), note = 'The oven lost power.' WHERE id = pg_temp.u('cc', 151);
+  RESET ROLE;
+  SELECT pg_temp.start_run(pg_temp.u('cc', 152), pg_temp.u('cb', 52), 'in_progress', pg_temp.u('cc', 153), pg_temp.u('b3', 53));
+  SELECT pg_temp.hold_load(152, 152, 8, 1);
+  SELECT pg_temp.record(157, 152, 157, 1, '{"float_value":1200}');
+  SELECT pg_temp.start_run(pg_temp.u('cc', 160 + number), pg_temp.u('cb', 51), 'in_progress', pg_temp.u('cc', 152), pg_temp.u('b3', 52)) FROM generate_series(1, 8) number;
+  UPDATE procedures SET for_each_value_namespace_id = '30000000-0000-7000-8000-000000000001', for_each_value_id = pg_temp.u('a1', 152),
+    for_each_asset_namespace_id = '30000000-0000-7000-8000-000000000001', for_each_asset_id = pg_temp.u('da', sample.number)
+    FROM generate_series(1, 8) sample(number) WHERE id = pg_temp.u('cc', 160 + sample.number);
+  SELECT pg_temp.record(160 + number, 160 + number, 152, 1, jsonb_build_object('float_value', number + 10)) FROM generate_series(1, 8) number;
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'a load is aborted, and its eight samples dry in a second load that weighs each');
+SET CONSTRAINTS ALL DEFERRED;
+CREATE FUNCTION pg_temp.read_in_batch(variable INTEGER) RETURNS TABLE (sample UUID, pass BIGINT, reading DOUBLE PRECISION, reading_version INTEGER, run_status TEXT, run_aborted BOOLEAN)
+LANGUAGE sql AS $$
+  SELECT frame.sample_asset_id, frame.iteration, stored.float_value, frame.version, frame.status_id::TEXT, frame.aborted
+    FROM frame_values frame JOIN public.values stored ON stored.id = frame.value_id
+    WHERE frame.procedure_id = pg_temp.u('cc', 153) AND frame.variable_id = pg_temp.u('b1', variable)
+$$;
+SELECT results_eq('SELECT sample, pass, reading FROM pg_temp.read_in_batch(156) ORDER BY reading',
+  $$SELECT pg_temp.u('da', number), CASE number WHEN 8 THEN 2 ELSE 1 END::BIGINT, (number + 10)::DOUBLE PRECISION FROM generate_series(1, 8) number$$,
+  'T441 reads one dry mass per sample of the load, each naming its asset and its pass');
+SELECT results_eq('SELECT sample, pass, reading FROM pg_temp.read_in_batch(158) WHERE NOT run_aborted ORDER BY sample',
+  $$SELECT pg_temp.u('da', number), CASE number WHEN 8 THEN 2 ELSE 1 END::BIGINT, 1200::DOUBLE PRECISION FROM generate_series(1, 8) number$$,
+  'T441 reads the one speed of the load for each of its samples');
+SELECT lives_ok($$
+  SELECT pg_temp.hold_load(154, 152, 9, 2);
+  SELECT pg_temp.record(158, 152, 157, 2, '{"float_value":1250}');
+  SELECT pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(pg_temp.u('ac', 150 + number)) || pg_temp.key('procedure', pg_temp.u('cc', 152))
+    || pg_temp.key('variable', pg_temp.u('b1', variable)) || '{"version":2,"reason":"The load was read again.","flips_decisions":false}')
+    FROM (VALUES (1, 153), (2, 157)) corrections(number, variable);
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'a correction adds a ninth sample to the load and changes its speed');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is((SELECT count(*) FROM pg_temp.read_in_batch(156)), 8::BIGINT, 'T441 still reads each dry mass once after the load was corrected');
+SELECT results_eq($$SELECT count(*), count(DISTINCT sample) FROM pg_temp.read_in_batch(158) WHERE reading_version = 2$$, 'VALUES (9::BIGINT, 9::BIGINT)',
+  'T441 reads the speed for the samples of the corrected load, each once');
+SELECT results_eq($$SELECT run_status, run_aborted, reading_version, reading FROM pg_temp.read_in_batch(158) WHERE sample = pg_temp.u('da', 1) ORDER BY reading$$,
+  $$VALUES ('aborted', TRUE, 1, 900::DOUBLE PRECISION), ('in_progress', FALSE, 1, 1200), ('in_progress', FALSE, 2, 1250)$$,
+  'T442 keeps the value of the aborted attempt with the status of its run beside both versions of the attempt that stands');
+
+-- Each row naming a value names the owner of that value.
+SELECT throws_like(format($$UPDATE %1$I SET %2$I = pg_temp.u('cc', 904) WHERE id = (SELECT id FROM %1$I WHERE %2$I IS NOT NULL LIMIT 1); SET CONSTRAINTS ALL IMMEDIATE$$,
+    referring_table, owner_column), '%constraint "' || refusing_constraint || '"%', 'T437 refuses a row of ' || referring_table || ' naming another owner than its value')
+  FROM (VALUES ('asset_collection_elements', 'collection_resource_id', 'asset_collection_elements_collection_resource_namespace_id_fkey'),
+    ('asset_value_inheritances', 'resource_id', 'asset_value_inheritances_value_fkey'),
+    ('procedure_load_samples', 'load_resource_id', 'procedure_load_samples_load_fkey'),
+    ('procedure_value_corrections', 'procedure_id', 'procedure_value_corrections_value_fkey'),
+    ('value_deviations', 'resource_id', 'value_deviations_value_fkey'),
+    ('procedure_decision_inputs', 'value_resource_id', 'procedure_decision_inputs_value_fkey'),
+    ('procedure_decision_evaluations', 'value_resource_id', 'procedure_decision_evaluations_value_fkey'),
+    ('procedure_decision_evaluation_inputs', 'value_resource_id', 'procedure_decision_evaluation_inputs_value_fkey')) referring(referring_table, owner_column, refusing_constraint);
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok(format('SET LOCAL ROLE authenticated; ' || statement, kept_table), '42501', 'permission denied for table ' || kept_table,
+    'T439 refuses a client ' || split_part(statement, ' ', 1) || ' on ' || kept_table)
+  FROM unnest(ARRAY['procedure_value_corrections', 'value_deviations', 'procedure_step_stops', 'procedure_step_stop_samples', 'procedure_stop_reversals',
+    'procedure_bound_values', 'procedure_decision_evaluations', 'procedure_origin_flags']) kept_table, unnest(ARRAY['UPDATE %I SET id = id', 'DELETE FROM %I']) statement;
+SELECT throws_ok(format($$SELECT pg_temp.value(gen_random_uuid(), %L, %L, %L, '{"float_value":101}')$$, declaration, owner, owner_table), '23514',
+    'Property or argument is outside its declared range', test || ' refuses a value above its declared range in ' || owner_table)
+  FROM (VALUES ('T46', pg_temp.u('b1', 16), pg_temp.u('cb', 10), 'procedure_template_argument_values'),
+    ('T613', pg_temp.u('b7', 1), pg_temp.u('cb', 10), 'procedure_template_constraint_argument_values'),
+    ('T613', pg_temp.u('b7', 1), pg_temp.u('cb', 11), 'procedure_template_origin_condition_values'),
+    ('T382', pg_temp.u('b6', 1), pg_temp.u('d2', 4), 'model_property_values'),
+    ('T382', pg_temp.u('b6', 2), pg_temp.u('da', 2), 'asset_property_values')) outside(test, declaration, owner, owner_table);
+
+-- A model or an asset holds the properties its line of models declares, until the model is in use.
+SAVEPOINT model_properties;
+SET ROLE authenticated;
+SELECT pg_temp.new_asset(pg_temp.u('da', 96), 'oven 1', pg_temp.u('d2', 3));
+RESET ROLE;
+SELECT throws_ok($$SELECT pg_temp.value(gen_random_uuid(), pg_temp.u('b1', 11), pg_temp.u('cc', 1), 'procedure_values', pg_temp.key('bound_asset_model', pg_temp.u('d2', 3)))$$,
+  '23514', 'Asset model does not satisfy its declaration', 'T376 and T124 refuse an oven where a tube is declared');
+SELECT throws_ok($$SELECT pg_temp.value(gen_random_uuid(), pg_temp.u('b1', 12), pg_temp.u('cc', 1), 'procedure_values', pg_temp.key('bound_asset_model', pg_temp.u('d2', 3)))$$,
+  '23514', 'Model does not descend from declared ancestor', 'T126 refuses an oven as the chosen model of a tube');
+SELECT throws_ok($$SELECT pg_temp.value(pg_temp.u('a1', 901), pg_temp.u('b6', 1), pg_temp.u('d2', 3), 'model_property_values', '{"float_value":20}');
+  SELECT pg_temp.insert_row('model_property_values', pg_temp.entity(pg_temp.u('a1', 901)) || pg_temp.key('asset_model', pg_temp.u('d2', 3))
+    || pg_temp.key('declaration', pg_temp.u('b6', 1)) || pg_temp.key('declaration_model', pg_temp.u('d2', 1)))$$,
+  '23514', 'Model property is not declared for this model', 'T379 refuses the capacity of a tube on an oven');
+SELECT throws_ok(format($$SELECT pg_temp.value(pg_temp.u('a1', 902), %1$L, %2$L, 'asset_property_values', '{"float_value":20}');
+  SELECT pg_temp.insert_row('asset_property_values', pg_temp.entity(pg_temp.u('a1', 902)) || pg_temp.key('asset', %2$L) || pg_temp.key('declaration', %1$L)
+    || pg_temp.key('declaration_model', pg_temp.u('d2', 1)) || jsonb_build_object('holds_from', now(), 'version', 1))$$, declaration, asset),
+  '23514', 'Asset property is not declared for this model', 'T380 refuses ' || refused)
+  FROM (VALUES (pg_temp.u('b6', 1), pg_temp.u('da', 1), 'a property of models alone on a tube'),
+    (pg_temp.u('b6', 2), pg_temp.u('da', 96), 'the tare of a tube on an oven')) undeclared(declaration, asset, refused);
+SELECT results_eq($$SELECT id, properties_frozen FROM asset_models WHERE id IN (pg_temp.u('d2', 1), pg_temp.u('d2', 2), pg_temp.u('d2', 3), pg_temp.u('d2', 4)) ORDER BY id$$,
+  $$VALUES (pg_temp.u('d2', 1), TRUE), (pg_temp.u('d2', 2), TRUE), (pg_temp.u('d2', 3), TRUE), (pg_temp.u('d2', 4), FALSE)$$,
+  'T381 marks the models published templates name and runs bind, and no model below them');
+SELECT throws_ok($$SET LOCAL ROLE authenticated; INSERT INTO asset_models (namespace_id, id, properties_frozen) VALUES (gen_random_uuid(), gen_random_uuid(), TRUE)$$,
+  '42501', 'permission denied for table asset_models', 'T381 refuses a model a client marks as frozen itself');
+SELECT throws_ok(format($$SET LOCAL ROLE authenticated; DELETE FROM public.values WHERE id = %L$$, value), '23514', 'Model property is in use',
+  'T381 refuses deleting a property of ' || model) FROM (VALUES (pg_temp.u('a1', 401), 'a model a template names'), (pg_temp.u('a1', 402), 'a model a run binds')) frozen(value, model);
+SELECT throws_ok($$SELECT pg_temp.value(pg_temp.u('a1', 903), pg_temp.u('b6', 2), pg_temp.u('d2', 1), 'model_property_values', '{"float_value":20}');
+  SELECT pg_temp.insert_row('model_property_values', pg_temp.entity(pg_temp.u('a1', 903)) || pg_temp.key('asset_model', pg_temp.u('d2', 1))
+    || pg_temp.key('declaration', pg_temp.u('b6', 2)) || pg_temp.key('declaration_model', pg_temp.u('d2', 1)))$$,
+  '23514', 'Model property is in use', 'T381 refuses a further property on a model in use');
+SELECT lives_ok($$
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_model(pg_temp.u('d2', number), 'tube line ' || number, pg_temp.u('d2', parent)) FROM (VALUES (11, 1), (12, 11), (13, 1), (14, 13)) line(number, parent) ORDER BY number;
+  SELECT pg_temp.new_asset(pg_temp.u('da', 94), 'tube of a used line', pg_temp.u('d2', 14));
+  SELECT pg_temp.new_template(pg_temp.u('cb', 91), 'draft naming a tube');
+  RESET ROLE;
+  SELECT pg_temp.variable(191, 91, 'tube', 'input', jsonb_build_object('value_kind_id', 'asset', 'storage_id', 'asset', 'role_id', 'input', 'requires_asset', false)
+    || pg_temp.key('asset_model', pg_temp.u('d2', 12)));
+  SELECT pg_temp.value(pg_temp.u('a1', 910 + number), pg_temp.u('b6', 1), pg_temp.u('d2', number), 'model_property_values', '{"float_value":20}') FROM generate_series(11, 14) number;
+  SELECT pg_temp.insert_row('model_property_values', pg_temp.entity(pg_temp.u('a1', 910 + number)) || pg_temp.key('asset_model', pg_temp.u('d2', number))
+    || pg_temp.key('declaration', pg_temp.u('b6', 1)) || pg_temp.key('declaration_model', pg_temp.u('d2', 1))) FROM generate_series(11, 14) number;
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED$$, 'T379 and T381 store an inherited property on a model that only a draft names');
+SELECT throws_ok($$SELECT pg_temp.value(pg_temp.u('a1', 904), pg_temp.u('b6', 1), pg_temp.u('d2', 11), 'model_property_values', '{"float_value":30}');
+  SELECT pg_temp.insert_row('model_property_values', pg_temp.entity(pg_temp.u('a1', 904)) || pg_temp.key('asset_model', pg_temp.u('d2', 11))
+    || pg_temp.key('declaration', pg_temp.u('b6', 1)) || pg_temp.key('declaration_model', pg_temp.u('d2', 1)))$$,
+  '23505', 'duplicate key value violates unique constraint "model_property_values_model_declaration_key"', 'T482 refuses a second capacity on one model');
+SELECT is((SELECT count(*) FROM asset_models WHERE properties_frozen AND id IN (pg_temp.u('d2', 11), pg_temp.u('d2', 12))), 0::BIGINT, 'T381 leaves the models of a draft unmarked');
+UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 91);
+SELECT is((SELECT count(*) FROM asset_models WHERE properties_frozen AND id IN (pg_temp.u('d2', 11), pg_temp.u('d2', 12))), 2::BIGINT,
+  'T381 marks a model and the one above it at the publication naming it');
+SELECT pg_temp.record(905, 1, 13, 2, '{}');
+SELECT pg_temp.element(905, 94, 1);
+SELECT is((SELECT count(*) FROM asset_models WHERE properties_frozen AND id IN (pg_temp.u('d2', 13), pg_temp.u('d2', 14))), 2::BIGINT,
+  'T381 marks a model and the one above it when a run holds an asset of it in a collection');
+SELECT throws_ok(format('SET LOCAL ROLE authenticated; DELETE FROM public.values WHERE id = %L', pg_temp.u('a1', number)), '23514', 'Model property is in use',
+  'T381 freezes the property of tube line ' || number - 910) FROM generate_series(921, 924) number;
+ROLLBACK TO model_properties;
+
+-- A run reads the properties of the model or the asset it holds, and writes one of the asset.
+SAVEPOINT property_variables;
+CREATE FUNCTION pg_temp.property_variable(variable INTEGER, asset_variable INTEGER, property INTEGER, writing BOOLEAN) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.insert_row('procedure_template_property_variables', pg_temp.key('variable', declared.id) || pg_temp.key('resource', declared.owner_id)
+    || pg_temp.key('organization', declared.organization_id) || pg_temp.key('asset_variable', held.id) || pg_temp.key('property_model', property.owner_id)
+    || pg_temp.key('property', property.id) || jsonb_build_object('value_kind_id', declared.value_kind_id, 'unit_text', declared.unit_text,
+      'asset_variable_kind_id', held.value_kind_id, 'writes', writing))
+    FROM value_declarations declared, value_declarations held, value_declarations property
+    WHERE declared.id = pg_temp.u('b1', variable) AND held.id = pg_temp.u('b1', asset_variable) AND property.id = pg_temp.u('b6', property_variable.property)
+$$;
+CREATE FUNCTION pg_temp.measure(number INTEGER, asset INTEGER, reading DOUBLE PRECISION, held_from TIMESTAMPTZ, value_version INTEGER, run INTEGER DEFAULT NULL) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.value(pg_temp.u('a1', number), pg_temp.u('b6', 2), pg_temp.u('da', asset), 'asset_property_values', jsonb_build_object('float_value', reading));
+  SELECT pg_temp.insert_row('asset_property_values', pg_temp.entity(pg_temp.u('a1', number)) || pg_temp.key('asset', pg_temp.u('da', asset))
+    || pg_temp.key('declaration', pg_temp.u('b6', 2)) || pg_temp.key('declaration_model', pg_temp.u('d2', 1)) || jsonb_build_object('holds_from', held_from, 'version', value_version)
+    || CASE WHEN run IS NOT NULL THEN pg_temp.key('writing_procedure', pg_temp.u('cc', run)) || pg_temp.key('writing_procedure_template', pg_temp.u('cb', 92))
+      || pg_temp.key('writing_variable', pg_temp.u('b1', 206)) ELSE '{}' END)
+$$;
+CREATE FUNCTION pg_temp.readings(run INTEGER) RETURNS TABLE (variable TEXT, reading DOUBLE PRECISION, source UUID) LANGUAGE sql AS $$
+  SELECT named.name, stored.float_value, frame.source_procedure_id FROM frame_values frame
+    JOIN public.values stored ON (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
+      = (frame.value_resource_namespace_id, frame.value_resource_id, frame.value_namespace_id, frame.value_id)
+    JOIN procedure_template_variables named ON (named.namespace_id, named.id) = (frame.variable_namespace_id, frame.variable_id)
+    WHERE frame.procedure_id = pg_temp.u('cc', run) AND stored.storage_id = 'float' ORDER BY named.name, stored.float_value
+$$;
+SELECT lives_ok($$
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_model(pg_temp.u('d2', 22), 'coated graduated tube', pg_temp.u('d2', 2));
+  SELECT pg_temp.new_asset(pg_temp.u('da', 97), 'coated tube', pg_temp.u('d2', 22));
+  SELECT pg_temp.new_template(pg_temp.u('cb', 92), 'weigh the empty tube'), pg_temp.new_template(pg_temp.u('cb', 93), 'prepare the tube');
+  RESET ROLE;
+  SELECT pg_temp.variable(201, 92, 'tube', 'local', '{"value_kind_id":"asset","storage_id":"asset","role_id":"input","requires_asset":false}' || pg_temp.key('asset_model', pg_temp.u('d2', 1)));
+  SELECT pg_temp.variable(202, 92, 'design', 'local', '{"value_kind_id":"asset_model","storage_id":"asset_model"}' || pg_temp.key('asset_model', pg_temp.u('d2', 1)));
+  SELECT pg_temp.variable(203, 92, 'capacity', 'local', '{"value_kind_id":"number","storage_id":"float","unit":"mL","quantity_kind_id":"volume","minimum_float":0,"maximum_float":100,"nullable":true}');
+  SELECT pg_temp.variable(204, 92, 'capacity of the design', 'local', '{"value_kind_id":"number","storage_id":"float","unit":"mL","quantity_kind_id":"volume","minimum_float":0,"maximum_float":100,"nullable":true}');
+  SELECT pg_temp.variable(205, 92, 'tare', 'local', '{"value_kind_id":"number","storage_id":"float","unit":"mg","quantity_kind_id":"mass","minimum_float":0,"maximum_float":100,"nullable":true}');
+  SELECT pg_temp.variable(206, 92, 'new tare', 'output', '{"value_kind_id":"number","storage_id":"float","unit":"mg","quantity_kind_id":"mass","minimum_float":0,"maximum_float":100}');
+  SELECT pg_temp.variable(211, 93, 'tare', 'output', '{"value_kind_id":"number","storage_id":"float","unit":"mg","quantity_kind_id":"mass","minimum_float":0,"maximum_float":100}');
+  SELECT pg_temp.property_variable(203, 201, 1, FALSE), pg_temp.property_variable(204, 202, 1, FALSE), pg_temp.property_variable(205, 201, 2, FALSE),
+    pg_temp.property_variable(206, 201, 2, TRUE);
+  UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 92);
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_step(pg_temp.u('b3', 93), pg_temp.u('cb', 93), pg_temp.u('cb', 92), 'weigh', 0);
+  RESET ROLE;
+  SELECT pg_temp.bind(93, 93, 206, 211);
+  UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 93);
+  SELECT pg_temp.start_run(pg_temp.u('cc', 93), pg_temp.u('cb', 93), 'in_progress', NULL, NULL);
+  SELECT pg_temp.start_run(pg_temp.u('cc', 92), pg_temp.u('cb', 92), 'in_progress', pg_temp.u('cc', 93), pg_temp.u('b3', 93));
+  SELECT pg_temp.record(931, 92, 201, 1, pg_temp.key('bound_asset_model', pg_temp.u('d2', 22)));
+  SELECT pg_temp.record(932, 92, 202, 1, pg_temp.key('bound_asset_model', pg_temp.u('d2', 4)));
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'a run holds the model of a tube and a chosen design');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT results_eq('SELECT * FROM pg_temp.readings(92)', $$VALUES ('capacity', 15::DOUBLE PRECISION, NULL::UUID), ('capacity of the design', 10, NULL)$$,
+  'T512 and T514 read the value of the nearest model above, and no tare while only the model is known');
+SELECT pg_temp.start_run(pg_temp.u('cc', 94), pg_temp.u('cb', 92), 'in_progress', NULL, NULL);
+SELECT pg_temp.record(933, 94, 201, 1, pg_temp.key('bound_asset_model', pg_temp.u('d2', 22)) || pg_temp.key('bound_asset', pg_temp.u('da', 97)));
+SELECT is((SELECT count(*) FROM pg_temp.readings(94) WHERE variable = 'tare'), 0::BIGINT, 'T514 reads no tare of a tube that has none');
+SELECT pg_temp.measure(941, 97, 1, now() - interval '3 days', 1), pg_temp.measure(942, 97, 2, now() - interval '1 day', 1),
+  pg_temp.measure(943, 97, 3, now() - interval '1 day', 2), pg_temp.measure(944, 97, 4, now() + interval '1 hour', 1);
+SELECT results_eq($$SELECT reading FROM pg_temp.readings(94) WHERE variable = 'tare'$$, $$VALUES (3::DOUBLE PRECISION)$$,
+  'T513 reads the last tare holding at the start of the run, in its latest version');
+SELECT pg_temp.measure(945, 97, 5, now() + interval '2 hours', 1);
+SELECT results_eq($$SELECT reading FROM pg_temp.readings(94) WHERE variable = 'tare'$$, $$VALUES (3::DOUBLE PRECISION)$$,
+  'T517 leaves the reading of a run alone when the tube is weighed again later');
+SELECT pg_temp.measure(946, 97, 6, now() - interval '1 day', 3);
+SELECT results_eq($$SELECT reading FROM pg_temp.readings(94) WHERE variable = 'tare'$$, $$VALUES (6::DOUBLE PRECISION)$$, 'T517 reads the correction of the tare the run read');
+SELECT throws_ok($$SELECT pg_temp.measure(947, 97, 7, now() - interval '1 day', 3)$$, '23505',
+  'duplicate key value violates unique constraint "asset_property_values_asset_declaration_holds_from_version_key"', 'T516 refuses a second value under one version of a measurement');
+SELECT throws_ok($$SELECT pg_temp.complete(94); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Required output is missing', 'T515 refuses completing a run that wrote no new tare');
+SELECT lives_ok($$
+  SELECT pg_temp.record(934, 92, 201, 2, pg_temp.key('bound_asset_model', pg_temp.u('d2', 2)) || pg_temp.key('bound_asset', pg_temp.u('da', 9)));
+  SELECT pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(pg_temp.u('ac', 934)) || pg_temp.key('procedure', pg_temp.u('cc', 92))
+    || pg_temp.key('variable', pg_temp.u('b1', 201)) || '{"version":2,"reason":"Another tube was weighed.","flips_decisions":false}');
+  SELECT pg_temp.measure(948, 9, 8, now(), 1, 92);
+  SELECT pg_temp.complete(92), pg_temp.complete(93);
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'T515 completes a run that wrote its output as a property of the tube, and the run above it');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT results_eq('SELECT * FROM pg_temp.readings(93)', $$VALUES ('tare', 8::DOUBLE PRECISION, pg_temp.u('cc', 92))$$, 'T515 hands the written tare up to the calling run');
+SELECT results_eq($$SELECT * FROM pg_temp.readings(92) WHERE variable = 'new tare'$$, $$VALUES ('new tare', 8::DOUBLE PRECISION, pg_temp.u('cc', 92))$$,
+  'T515 shows the written tare in the frame of its run');
+SELECT pg_temp.start_run(pg_temp.u('cc', 95), pg_temp.u('cb', 92), 'in_progress', NULL, NULL);
+SELECT pg_temp.record(935, 95, 201, 1, pg_temp.key('bound_asset_model', pg_temp.u('d2', 2)) || pg_temp.key('bound_asset', pg_temp.u('da', 9)));
+SELECT results_eq($$SELECT * FROM pg_temp.readings(95)$$, $$VALUES ('capacity', 15::DOUBLE PRECISION, NULL::UUID), ('tare', 8, pg_temp.u('cc', 92))$$,
+  'T515 lets a later run read the tare and name the run that wrote it');
+ROLLBACK TO property_variables;
+
+-- Runs share an asset with the runs they call, and a batch keeps its samples by versions.
+SAVEPOINT shared_assets;
+CREATE FUNCTION pg_temp.asset_variable(number INTEGER, template INTEGER, variable_name TEXT, direction TEXT, role TEXT, demanded BOOLEAN DEFAULT FALSE, chosen_by INTEGER DEFAULT NULL)
+RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.variable(number, template, variable_name, direction, jsonb_build_object('value_kind_id', 'asset', 'storage_id', 'asset', 'role_id', role, 'requires_asset', demanded, 'nullable', direction = 'output')
+    || CASE WHEN chosen_by IS NULL THEN pg_temp.key('asset_model', pg_temp.u('d2', 1)) ELSE pg_temp.key('typing_declaration', pg_temp.u('b1', chosen_by)) END)
+$$;
+-- Records an asset of the graduated tubes, or the model alone, as `value` of `variable` in `run`.
+CREATE FUNCTION pg_temp.hold(value INTEGER, run INTEGER, variable INTEGER, asset INTEGER DEFAULT NULL, value_version INTEGER DEFAULT 1) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.record(value, run, variable, value_version, pg_temp.key('bound_asset_model', pg_temp.u('d2', 2))
+    || CASE WHEN asset IS NOT NULL THEN pg_temp.key('bound_asset', pg_temp.u('da', asset)) ELSE '{}' END);
+  SELECT pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(gen_random_uuid()) || pg_temp.key('procedure', pg_temp.u('cc', run)) || pg_temp.key('variable', pg_temp.u('b1', variable))
+    || jsonb_build_object('version', value_version, 'reason', 'Another one was held.', 'flips_decisions', false)) WHERE value_version > 1;
+$$;
+CREATE FUNCTION pg_temp.inherit(value INTEGER, run INTEGER, parent_value INTEGER, parent_run INTEGER) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.insert_row('asset_value_inheritances', pg_temp.entity(gen_random_uuid()) || pg_temp.key('value', pg_temp.u('a1', value)) || pg_temp.key('resource', pg_temp.u('cc', run))
+    || pg_temp.key('parent_value', pg_temp.u('a1', parent_value)) || pg_temp.key('parent_resource', pg_temp.u('cc', parent_run)))
+$$;
+CREATE FUNCTION pg_temp.fill(value INTEGER, asset INTEGER) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  SET LOCAL ROLE authenticated;
+  UPDATE public.values SET bound_asset_namespace_id = '30000000-0000-7000-8000-000000000001', bound_asset_id = pg_temp.u('da', asset) WHERE id = pg_temp.u('a1', value);
+  RESET ROLE;
+END
+$$;
+CREATE FUNCTION pg_temp.held(VARIADIC numbers INTEGER[]) RETURNS TABLE (asset UUID) LANGUAGE sql AS $$
+  SELECT stored.bound_asset_id FROM unnest(numbers) WITH ORDINALITY listed(number, place) JOIN public.values stored ON stored.id = pg_temp.u('a1', listed.number) ORDER BY listed.place
+$$;
+-- Lists the samples `members` as `value_version` of the batch 305 of `run`.
+CREATE FUNCTION pg_temp.batch(value INTEGER, run INTEGER, value_version INTEGER, VARIADIC members INTEGER[]) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.record(value, run, 305, value_version, '{}');
+  SELECT pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(gen_random_uuid()) || pg_temp.key('procedure', pg_temp.u('cc', run)) || pg_temp.key('variable', pg_temp.u('b1', 305))
+    || jsonb_build_object('version', value_version, 'reason', 'The batch changed.', 'flips_decisions', false)) WHERE value_version > 1;
+  SELECT pg_temp.element(value, member, place::INTEGER) FROM unnest(members) WITH ORDINALITY listed(member, place);
+$$;
+CREATE FUNCTION pg_temp.run_for(run INTEGER, step INTEGER, template INTEGER, caller INTEGER, value INTEGER, sample INTEGER) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.start_run(pg_temp.u('cc', run), pg_temp.u('cb', template), 'in_progress', pg_temp.u('cc', caller), pg_temp.u('b3', step));
+  UPDATE procedures SET for_each_value_namespace_id = '30000000-0000-7000-8000-000000000001', for_each_value_id = pg_temp.u('a1', value),
+    for_each_asset_namespace_id = '30000000-0000-7000-8000-000000000001', for_each_asset_id = pg_temp.u('da', sample) WHERE id = pg_temp.u('cc', run)
+$$;
+SELECT lives_ok($$
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_asset(pg_temp.u('da', number), 'product ' || number, pg_temp.u('d2', 2)) FROM generate_series(301, 312) number;
+  SELECT pg_temp.new_asset(pg_temp.u('da', 313), 'oven 2', pg_temp.u('d2', 3)), pg_temp.new_asset(pg_temp.u('da', 314), 'plain tube', pg_temp.u('d2', 1));
+  SELECT pg_temp.new_template(pg_temp.u('cb', number), name) FROM (VALUES (301, 'prepare the samples'), (302, 'weigh the tube'), (303, 'spin one sample'), (304, 'pool samples'), (305, 'split a sample'), (306, 'check the balance')) templates(number, name);
+  RESET ROLE;
+  SELECT pg_temp.asset_variable(301, 301, 'tube', 'local', 'input'), pg_temp.asset_variable(302, 301, 'balance', 'local', 'instrument');
+  SELECT pg_temp.variable(303, 301, 'design', 'local', '{"value_kind_id":"asset_model","storage_id":"asset_model"}' || pg_temp.key('asset_model', pg_temp.u('d2', 1)));
+  SELECT pg_temp.asset_variable(304, 301, 'aliquot', 'local', 'produced', FALSE, 303);
+  SELECT pg_temp.asset_variable(351, 306, 'balance', 'local', 'instrument'), pg_temp.asset_variable(352, 306, 'sealed tube', 'local', 'input', TRUE);
+  SELECT pg_temp.collection(305, 301, 'samples');
+  SELECT pg_temp.asset_variable(311, 302, 'tube', 'local', 'input'), pg_temp.asset_variable(312, 302, 'second tube', 'local', 'input'), pg_temp.variable(313, 302, 'reading', 'local', '{"value_kind_id":"boolean","storage_id":"boolean"}');
+  SELECT pg_temp.asset_variable(321, 303, 'sample', 'input', 'input'), pg_temp.asset_variable(322, 303, 'supernatant', 'output', 'produced');
+  SELECT pg_temp.asset_variable(331, 304, 'sack', 'local', 'input'), pg_temp.asset_variable(332, 304, 'salt', 'local', 'consumed'), pg_temp.asset_variable(333, 304, 'mixer', 'local', 'instrument'),
+    pg_temp.asset_variable(334, 304, 'lot', 'local', 'produced');
+  SELECT pg_temp.variable(335, 304, 'pooled', 'local', '{"value_kind_id":"asset_collection","storage_id":"asset_collection","role_id":"consumed","minimum_count":1,"maximum_count":14,"shortfall_fails":false}'
+    || pg_temp.key('asset_model', pg_temp.u('d2', 1)));
+  SELECT pg_temp.asset_variable(341, 305, 'sample', 'local', 'consumed');
+  SELECT pg_temp.variable(342, 305, 'replicates', 'local', '{"value_kind_id":"asset_collection","storage_id":"asset_collection","role_id":"produced","minimum_count":3,"maximum_count":3,"shortfall_fails":false}'
+    || pg_temp.key('asset_model', pg_temp.u('d2', 1)));
+  UPDATE procedure_templates SET state_id = 'published' WHERE id IN (pg_temp.u('cb', 302), pg_temp.u('cb', 303), pg_temp.u('cb', 304), pg_temp.u('cb', 305), pg_temp.u('cb', 306));
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_step(pg_temp.u('b3', 301), pg_temp.u('cb', 301), pg_temp.u('cb', 302), 'weigh', 0), pg_temp.new_step(pg_temp.u('b3', 302), pg_temp.u('cb', 301), pg_temp.u('cb', 303), 'spin', 1),
+    pg_temp.new_step(pg_temp.u('b3', 303), pg_temp.u('cb', 301), pg_temp.u('cb', 302), 'weigh again', 2);
+  RESET ROLE;
+  SELECT pg_temp.iterate(301, 302, 305);
+  SELECT pg_temp.bind(302, 302, 321, 305);
+  UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 301);
+  SELECT pg_temp.start_run(pg_temp.u('cc', number), pg_temp.u('cb', 301), 'in_progress', NULL, NULL) FROM generate_series(301, 303) number;
+  SELECT pg_temp.start_run(pg_temp.u('cc', number), pg_temp.u('cb', 306), 'in_progress', NULL, NULL) FROM generate_series(341, 342) number;
+  SELECT pg_temp.start_run(pg_temp.u('cc', 311), pg_temp.u('cb', 302), 'in_progress', pg_temp.u('cc', 301), pg_temp.u('b3', 301));
+  SELECT pg_temp.start_run(pg_temp.u('cc', 312), pg_temp.u('cb', 302), 'in_progress', pg_temp.u('cc', 301), pg_temp.u('b3', 303));
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'a run prepares samples and calls a weighing');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.hold(1301, 301, 301), pg_temp.hold(1311, 311, 311), pg_temp.hold(1312, 312, 311);
+  SELECT pg_temp.inherit(1311, 311, 1301, 301), pg_temp.inherit(1312, 312, 1301, 301); SET CONSTRAINTS ALL IMMEDIATE$$, 'T131, T132 and T133 let two weighings inherit a tube known by its model');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.hold(1313, 311, 312); SELECT pg_temp.hold(1314, 302, 301); SELECT pg_temp.inherit(1313, 311, 1314, 302)$$,
+  '23514', 'Inherited value is outside the frame of the caller', 'T131 refuses a value of a run that is no caller');
+SELECT throws_ok($$SELECT pg_temp.record(1313, 311, 312, 1, pg_temp.key('bound_asset_model', pg_temp.u('d2', 1))); SELECT pg_temp.inherit(1313, 311, 1301, 301)$$,
+  '23514', 'Inherited value holds another model', 'T132 refuses another model than the one of the caller');
+SELECT throws_ok($$SELECT pg_temp.hold(1313, 311, 312, 1); SELECT pg_temp.inherit(1313, 311, 1301, 301)$$,
+  '23514', 'Inherited value holds another asset', 'T130 and T133 refuse another asset than the one of the caller');
+SELECT throws_ok($$SELECT pg_temp.hold(1302, 301, 302), pg_temp.hold(1313, 311, 312); SELECT pg_temp.inherit(1313, 311, 1302, 301)$$,
+  '23514', 'Inherited value has an incompatible role', 'T134 refuses an input that inherits an instrument');
+SELECT throws_ok($$SELECT pg_temp.batch(1305, 301, 1, 1); SELECT pg_temp.inherit(1305, 301, 1301, 301)$$,
+  '23514', 'Inherited value is outside the frame of the caller', 'T131 refuses an inheritance of a run without a caller');
+SELECT throws_ok($$SELECT pg_temp.batch(1305, 301, 1, 1); SELECT pg_temp.hold(1313, 311, 312); SELECT pg_temp.inherit(1313, 311, 1305, 301); SET CONSTRAINTS ALL IMMEDIATE$$,
+  '23503', 'insert or update on table "asset_value_inheritances" violates foreign key constraint "asset_value_inheritances_parent_value_fkey"', 'T136 refuses a collection inherited as an asset');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.record(1313, 311, 313, 1, '{"boolean_value":true}'); SELECT pg_temp.inherit(1313, 311, 1301, 301); SET CONSTRAINTS ALL IMMEDIATE$$,
+  '23503', 'insert or update on table "asset_value_inheritances" violates foreign key constraint "asset_value_inheritances_value_fkey"', 'T136 refuses a reading that inherits an asset');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.record(1305, 301, 305, 1, '{}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'T137 starts a batch empty');
+SET CONSTRAINTS ALL DEFERRED;
+SAVEPOINT named_by_a_step;
+SELECT lives_ok($$SELECT pg_temp.fill(1311, 1); SET CONSTRAINTS ALL IMMEDIATE$$, 'T129 lets a weighing name its tube once');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT results_eq('SELECT * FROM pg_temp.held(1301, 1311, 1312)', $$SELECT pg_temp.u('da', 1) FROM generate_series(1, 3)$$, 'T130 carries the name to the caller and to the other weighing');
+SELECT is((SELECT max(version) FROM procedure_values WHERE procedure_id = pg_temp.u('cc', 311)), 1, 'T129 names a tube without a new version');
+SELECT throws_ok($$SELECT pg_temp.fill(1311, 2)$$, '23514', 'Asset value already names its asset', 'T129 refuses a second name');
+SELECT throws_ok($$SELECT pg_temp.fill(1301, 2)$$, '23514', 'Asset value already names its asset', 'T129 refuses a second name given by the caller');
+ROLLBACK TO named_by_a_step;
+SELECT pg_temp.complete(311);
+SELECT throws_ok($$SELECT pg_temp.fill(1311, 1)$$, '23514', 'Asset is filled only while its run is open', 'T129 refuses a name given to a closed run');
+SELECT lives_ok($$SELECT pg_temp.fill(1301, 1); SET CONSTRAINTS ALL IMMEDIATE$$, 'T130 lets the open caller name the tube of a completed weighing');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT results_eq('SELECT * FROM pg_temp.held(1311, 1312)', $$SELECT pg_temp.u('da', 1) FROM generate_series(1, 2)$$, 'T130 carries the name of the caller to its weighings, the completed one included');
+SELECT throws_ok($$SELECT pg_temp.fill(1314, 314) FROM pg_temp.hold(1314, 302, 301); SET CONSTRAINTS ALL IMMEDIATE$$, '23503',
+  'insert or update on table "values" violates foreign key constraint "values_asset_fkey"', 'T127 refuses an asset of another model than its value');
+SET CONSTRAINTS ALL DEFERRED;
+
+SELECT lives_ok($$SELECT pg_temp.hold(1321, 341, 351); SELECT pg_temp.complete(341); SET CONSTRAINTS ALL IMMEDIATE$$, 'T128 completes a run whose balance is known by its model');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is((SELECT role_id FROM public.values WHERE id = pg_temp.u('a1', 1321)), 'instrument', 'T128 keeps the role of the balance');
+SELECT throws_ok($$SELECT pg_temp.hold(1322, 342, 352); SELECT pg_temp.complete(342); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Asset variable requires its asset',
+  'T128 refuses a completion that leaves a demanded tube unnamed');
+SET CONSTRAINTS ALL DEFERRED;
+
+SELECT throws_ok($$SELECT pg_temp.hold(1323, 303, 304, 301)$$, '23514', 'Asset model does not satisfy its declaration', 'T125 refuses an aliquot before its design is chosen');
+SELECT pg_temp.record(1324, 303, 303, 1, pg_temp.key('bound_asset_model', pg_temp.u('d2', 2)));
+SELECT throws_ok($$SELECT pg_temp.record(1323, 303, 304, 1, pg_temp.key('bound_asset_model', pg_temp.u('d2', 1)) || pg_temp.key('bound_asset', pg_temp.u('da', 314)))$$,
+  '23514', 'Asset model does not satisfy its declaration', 'T125 refuses an aliquot of another design than the chosen one');
+SELECT lives_ok($$SELECT pg_temp.hold(1323, 303, 304, 301); SET CONSTRAINTS ALL IMMEDIATE$$, 'T125 and T135 take an aliquot of the chosen design');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.start_run(pg_temp.u('cc', number), pg_temp.u('cb', 304), 'in_progress', NULL, NULL) FROM generate_series(304, 308) number;
+SELECT throws_ok($$SELECT pg_temp.hold(1331, 304, 334, 301); SET CONSTRAINTS ALL IMMEDIATE$$, '23505', 'Asset is produced by another value', 'T135 refuses an asset produced by two runs');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.hold(1331, 304, 334, 302); SELECT pg_temp.hold(1332, 304, 334, 303, 2); SELECT pg_temp.hold(1333, 304, 334, 302, 3); SET CONSTRAINTS ALL IMMEDIATE$$,
+  'T446 takes a correction from tube A to tube B and back to tube A');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.hold(1334, 305, 334, 303); SET CONSTRAINTS ALL IMMEDIATE$$, 'T446 lets another run produce the tube a correction gave up');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.hold(1335, 306, 334, 302); SET CONSTRAINTS ALL IMMEDIATE$$, '23505', 'Asset is produced by another value', 'T446 refuses a second current product');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok(format($$SELECT pg_temp.hold(%1$s, %2$s, 334, %3$s);
+  SET LOCAL ROLE authenticated;
+  UPDATE procedures SET status_id = %4$L, ended_at = now(), note = 'The tube broke.' WHERE id = pg_temp.u('cc', %2$s);
+  RESET ROLE;
+  SELECT pg_temp.start_run(pg_temp.u('cc', %5$s), pg_temp.u('cb', 304), 'in_progress', NULL, NULL);
+  SELECT pg_temp.hold(%1$s + 5, %5$s, 334, %3$s); SET CONSTRAINTS ALL IMMEDIATE; SET CONSTRAINTS ALL DEFERRED$$, value, run, asset, status, attempt), 'T446 lets a new attempt produce the tube of a run that ' || status)
+  FROM (VALUES (1341, 307, 304, 'aborted', 321), (1342, 308, 305, 'failed', 322)) ended(value, run, asset, status, attempt);
+
+SELECT lives_ok($$SELECT pg_temp.batch(1351, 303, 1, 1, 2, 3); SET CONSTRAINTS ALL IMMEDIATE$$, 'T137 and T141 record a batch and its samples');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.element(1351, 313, 4)$$, '23514', 'Collection element has incompatible model', 'T140 refuses an oven among the tubes');
+SELECT throws_ok($$SELECT pg_temp.element(1351, 3, 4)$$, '23505', 'duplicate key value violates unique constraint "asset_collection_elements_collection_asset_key"', 'T141 refuses a sample listed twice');
+SELECT throws_ok($$SELECT pg_temp.insert_row('asset_collection_elements', pg_temp.entity(gen_random_uuid()) || pg_temp.key('collection', pg_temp.u('a1', 1351)) || pg_temp.key('collection_resource', pg_temp.u('cc', 303)) || '{"position":4}')$$,
+  '23502', 'null value in column "asset_namespace_id" of relation "asset_collection_elements" violates not-null constraint', 'T139 refuses an element that names no asset');
+SELECT throws_ok($$SELECT pg_temp.element(1323, 1, 1); SET CONSTRAINTS ALL IMMEDIATE$$, '23503',
+  'insert or update on table "asset_collection_elements" violates foreign key constraint "asset_collection_elements_collection_resource_namespace_id_fkey"', 'T138 refuses an element of a value that is no collection');
+SET CONSTRAINTS ALL DEFERRED;
+SAVEPOINT recorded_earlier;
+SET LOCAL session_replication_role = replica;
+UPDATE procedure_values SET recorded_at = now() - interval '1 minute' WHERE id = pg_temp.u('a1', 1351);
+SET LOCAL session_replication_role = origin;
+SELECT throws_ok($$SELECT pg_temp.element(1351, 4, 4)$$, '23514', 'Recorded collections require a new version', 'T142 refuses a sample added to a recorded batch');
+SELECT throws_ok(format($$SET LOCAL ROLE authenticated; %s$$, change), '42501', 'permission denied for table asset_collection_elements', 'T142 lets no client ' || refused || ' a recorded sample')
+  FROM (VALUES ('UPDATE asset_collection_elements SET position = 9', 'move'), ('DELETE FROM asset_collection_elements', 'remove')) edits(change, refused);
+ROLLBACK TO recorded_earlier;
+SELECT lives_ok($$SELECT pg_temp.batch(1352, 303, 2, 1, 2, 3, 4); SET CONSTRAINTS ALL IMMEDIATE$$, 'T142 and T143 add a sample by a new version of the batch');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.batch(1353, 303, 3, 1, 2, 3); SET CONSTRAINTS ALL IMMEDIATE$$, 'T447 lets a version leave out a sample without a history');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.run_for(331, 302, 303, 303, 1353, 1);
+SELECT throws_ok($$SELECT pg_temp.batch(1354, 303, 4, 1, 2, 3, 5)$$, '23514', 'Batch step already started', 'T143 refuses a sample added once a step that waits for the batch started');
+SELECT throws_ok($$SELECT pg_temp.batch(1354, 303, 4, 2, 3); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample has a history in this run', 'T447 refuses a version without a sample that was spun');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.batch(1354, 303, 4, 1, 2); SET CONSTRAINTS ALL IMMEDIATE$$, 'T447 lets a version leave out a sample nobody worked on after a step started');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.batch(1355, 303, 5, 2); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample has a history in this run',
+  'T144 knows the history of a sample recorded under an earlier version of its batch');
+SET CONSTRAINTS ALL DEFERRED;
+
+CREATE FUNCTION pg_temp.sources(product INTEGER) RETURNS SETOF UUID LANGUAGE sql AS $$
+  SELECT source_asset_id FROM asset_sources WHERE asset_id = pg_temp.u('da', product) ORDER BY source_asset_id
+$$;
+SELECT lives_ok($$SELECT pg_temp.hold(1361, 331, 322, 306);
+  SELECT pg_temp.start_run(pg_temp.u('cc', 332), pg_temp.u('cb', 304), 'in_progress', NULL, NULL);
+  SELECT pg_temp.hold(1362, 332, 331, 7), pg_temp.hold(1363, 332, 332, 8), pg_temp.hold(1364, 332, 333, 9), pg_temp.hold(1365, 332, 334, 307);
+  SELECT pg_temp.record(1366, 332, 335, 1, '{}');
+  SELECT pg_temp.element(1366, number, number) FROM generate_series(10, 11) number;
+  SELECT pg_temp.start_run(pg_temp.u('cc', 333), pg_temp.u('cb', 305), 'in_progress', NULL, NULL);
+  SELECT pg_temp.hold(1367, 333, 341, 12); SELECT pg_temp.record(1368, 333, 342, 1, '{}');
+  SELECT pg_temp.element(1368, number, number) FROM generate_series(308, 310) number;
+  SELECT pg_temp.start_run(pg_temp.u('cc', 334), pg_temp.u('cb', 304), 'in_progress', NULL, NULL);
+  SELECT pg_temp.hold(1369, 334, 331, 307), pg_temp.hold(1370, 334, 334, 311);
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'T144 and T444 spin a sample, pool two into a lot, split one and take the lot into the next step');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT results_eq('SELECT * FROM pg_temp.sources(306)', $$VALUES (pg_temp.u('da', 1))$$, 'T145 traces a supernatant to the sample its run was for');
+SELECT results_eq('SELECT * FROM pg_temp.sources(307)', $$SELECT pg_temp.u('da', number) FROM (VALUES (7), (8), (10), (11)) held(number)$$,
+  'T145 and T445 trace a lot to what its run consumed or took as input, and leave the mixer out');
+SELECT results_eq($$SELECT pg_temp.sources(number) FROM generate_series(308, 310) number$$, $$SELECT pg_temp.u('da', 12) FROM generate_series(1, 3)$$, 'T146 traces each replicate to the sample it was split from');
+SELECT results_eq('SELECT * FROM pg_temp.sources(311)', $$VALUES (pg_temp.u('da', 307))$$, 'T444 lets the next step take the lot as one asset');
+UPDATE procedures SET status_id = 'aborted', ended_at = now(), note = 'The lot was dropped.' WHERE id = pg_temp.u('cc', 334);
+SELECT is_empty('SELECT * FROM pg_temp.sources(311)', 'T145 takes no source from an aborted run');
+ROLLBACK TO shared_assets;
+
+-- A value goes with its owner, and a client deletes the ones of a model or of a draft.
+SAVEPOINT deletions;
+SELECT lives_ok($$
+  SELECT pg_temp.value(pg_temp.u('a1', 407), pg_temp.u('b6', 1), pg_temp.u('d2', 4), 'model_property_values', '{"float_value":20}');
+  SELECT pg_temp.insert_row('model_property_values', pg_temp.entity(pg_temp.u('a1', 407)) || pg_temp.key('asset_model', pg_temp.u('d2', 4))
+    || pg_temp.key('declaration', pg_temp.u('b6', 1)) || pg_temp.key('declaration_model', pg_temp.u('d2', 1)));
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  SET LOCAL ROLE authenticated;
+  DELETE FROM public.values WHERE id IN (pg_temp.u('a1', 407), pg_temp.u('a1', 406));
+  RESET ROLE;
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'a writer deletes a value of a model and names one of an asset');
+SELECT results_eq($$SELECT id FROM public.values WHERE id IN (pg_temp.u('a1', 407), pg_temp.u('a1', 406))$$, $$SELECT pg_temp.u('a1', 406)$$,
+  'T438 deletes the value of the model and keeps the one of the asset');
+SELECT is((SELECT count(*) FROM model_property_values WHERE id = pg_temp.u('a1', 407)), 0::BIGINT, 'T438 deletes the owner row of a deleted value');
+SELECT lives_ok($$
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_template(pg_temp.u('cb', 54), 'abandoned draft');
+  RESET ROLE;
+  SELECT pg_temp.collection(159, 54, 'load');
+  SET CONSTRAINTS ALL IMMEDIATE;
+  DELETE FROM resources WHERE id IN (pg_temp.u('cc', 904), pg_temp.u('cb', 54))$$, 'a run and a draft template are deleted through their resources');
+SELECT is((SELECT count(*) FROM public.values WHERE resource_id = pg_temp.u('cc', 904)) + (SELECT count(*) FROM procedure_values WHERE procedure_id = pg_temp.u('cc', 904))
+    + (SELECT count(*) FROM value_declarations WHERE owner_id = pg_temp.u('cb', 54)), 0::BIGINT, 'T438 deletes the values of the run and the declarations of the template');
+ROLLBACK TO deletions;
+
+-- The writer of a reading is its caller.
+GRANT EXECUTE ON FUNCTION pg_temp.key(TEXT, UUID), pg_temp.entity(UUID), pg_temp.insert_row(REGCLASS, JSONB), pg_temp.value(UUID, UUID, UUID, TEXT, JSONB),
+  pg_temp.record(INTEGER, INTEGER, INTEGER, INTEGER, JSONB, UUID) TO authenticated;
+SELECT lives_ok($$
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.record(144, 152, 154, 1, '{"float_value":9}');
+  RESET ROLE;
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'T443 lets a person record under their own identity');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SET LOCAL ROLE authenticated; SELECT pg_temp.record(145, 152, 154, 2, '{"float_value":9}', '10000000-0000-7000-8000-000000000002')$$, '42501',
+  'new row violates row-level security policy "procedure_values_user_recorder_insert" for table "procedure_values"',
+  'T443 refuses a person recording under the identity of another');
+SAVEPOINT installation_records;
+INSERT INTO installation_permissions
+  SELECT '30000000-0000-7000-8000-000000000001', pg_temp.u('f2', 1), '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', kinds.kind, 'admin'
+    FROM (VALUES ('organization'::authz.resource_kind), ('folder'), ('project'), ('ownable')) AS kinds(kind);
+INSERT INTO grants (resource_namespace_id, resource_id, resource_kind, organization_namespace_id, organization_id, grantee_namespace_id, grantee_id, grantee_kind, role)
+  VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', 'organization', '30000000-0000-7000-8000-000000000001',
+    '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', pg_temp.u('f2', 1), 'installation', 'admin');
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT set_config('app.app_namespace_id', '30000000-0000-7000-8000-000000000001', true), set_config('app.app_id', pg_temp.u('f1', 1)::TEXT, true),
+  set_config('app.installation_namespace_id', '30000000-0000-7000-8000-000000000001', true), set_config('app.installation_id', pg_temp.u('f2', 1)::TEXT, true),
+  set_config('app.bot_list', string_agg(tablename || ':read', ',') || ',values:insert,procedure_values:insert', true) FROM pg_tables WHERE schemaname = 'public';
+-- Records a dry mass of the load as the acting installation, naming `recorder` as its writer.
+CREATE FUNCTION pg_temp.record_as_installation(number INTEGER, recorder JSONB) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  SET LOCAL ROLE bot_installation;
+  PERFORM pg_temp.value(pg_temp.u('a1', number), pg_temp.u('b1', 154), pg_temp.u('cc', 152), 'procedure_values',
+    '{"float_value":9,"namespace_id":"30000000-0000-7000-8000-000000000003"}');
+  PERFORM pg_temp.insert_row('procedure_values', pg_temp.entity(pg_temp.u('a1', number)) || pg_temp.key('procedure', pg_temp.u('cc', 152))
+    || pg_temp.key('procedure_template', pg_temp.u('cb', 52)) || pg_temp.key('variable', pg_temp.u('b1', 154))
+    || jsonb_build_object('namespace_id', '30000000-0000-7000-8000-000000000003', 'version', number - 143) || recorder);
+  RESET ROLE;
+END
+$$;
+GRANT EXECUTE ON FUNCTION pg_temp.u(TEXT, INTEGER), pg_temp.key(TEXT, UUID), pg_temp.entity(UUID), pg_temp.insert_row(REGCLASS, JSONB),
+  pg_temp.value(UUID, UUID, UUID, TEXT, JSONB) TO bot_installation;
+SELECT lives_ok($$SELECT pg_temp.record_as_installation(146, pg_temp.key('recorded_by_installation', pg_temp.u('f2', 1))); SET CONSTRAINTS ALL IMMEDIATE$$,
+  'T443 lets an installation record under its own identity');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.record_as_installation(147, '{"recorded_by_id":"10000000-0000-7000-8000-000000000001"}')$$, '42501',
+  'new row violates row-level security policy "procedure_values_installation_recorder_insert" for table "procedure_values"',
+  'T443 refuses an installation recording under the identity of a person');
+ROLLBACK TO installation_records;
+-- Archiving the topmost run and a model reaches their values, and leaves what was recorded as it was.
+SELECT lives_ok($$
+  UPDATE resources SET archived_at = now() WHERE id IN (pg_temp.u('cc', 41), pg_temp.u('d2', 1), pg_temp.u('da', 1), pg_temp.u('cb', 10), pg_temp.u('cb', 11));
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'T440 archives a run, a model, an asset and two templates that own values');
+SELECT is((SELECT count(*) FROM public.values WHERE resource_id IN (pg_temp.u('cc', 41), pg_temp.u('d2', 1), pg_temp.u('da', 1), pg_temp.u('cb', 10), pg_temp.u('cb', 11)) AND NOT archived),
+  0::BIGINT, 'T440 archives every value of an archived owner');
+SELECT is((SELECT bool_and(archived) FROM (SELECT archived FROM procedure_values WHERE procedure_id = pg_temp.u('cc', 41)
+    UNION ALL SELECT archived FROM model_property_values WHERE asset_model_id = pg_temp.u('d2', 1)
+    UNION ALL SELECT archived FROM asset_property_values WHERE asset_id = pg_temp.u('da', 1)
+    UNION ALL SELECT archived FROM procedure_template_argument_values WHERE parent_template_id = pg_temp.u('cb', 10)
+    UNION ALL SELECT archived FROM procedure_template_constraint_argument_values WHERE procedure_template_id = pg_temp.u('cb', 10)
+    UNION ALL SELECT archived FROM procedure_template_origin_condition_values WHERE procedure_template_id = pg_temp.u('cb', 11)) owned), TRUE,
+  'T440 archives the owner row of every such value');
+SELECT is((SELECT archived FROM public.values WHERE id = pg_temp.u('a1', 402)), FALSE, 'T440 leaves the value of a model below the archived one');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_like($$SELECT pg_temp.record(142, 501, 5, 1, jsonb_build_object('instant_value', now()), NULL); SET CONSTRAINTS ALL IMMEDIATE$$,
+  '%constraint "procedure_values_one_recorder"%', 'T443 refuses a reading that names nobody');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_like($$
+  SELECT pg_temp.value(pg_temp.u('a1', 143), pg_temp.u('b1', 5), pg_temp.u('cc', 501), 'procedure_values', jsonb_build_object('instant_value', now()));
+  SELECT pg_temp.insert_row('procedure_values', pg_temp.entity(pg_temp.u('a1', 143))
+    || pg_temp.key('procedure', pg_temp.u('cc', 501)) || pg_temp.key('procedure_template', pg_temp.u('cb', 1)) || pg_temp.key('variable', pg_temp.u('b1', 5))
+    || pg_temp.key('recorded_by_installation', pg_temp.u('f2', 1)) || '{"version":1,"recorded_by_id":"10000000-0000-7000-8000-000000000001"}')$$,
+  '%constraint "procedure_values_one_recorder"%', 'T443 refuses a reading that names a user and an installation');
+SET CONSTRAINTS ALL DEFERRED;
 SELECT * FROM finish();
 ROLLBACK;

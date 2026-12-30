@@ -4,18 +4,21 @@
 #[global_allocator]
 static ALLOCATOR: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 
+use std::collections::HashSet;
+
 use aps::{
-    TableKind, agent_consents, asset_model_ancestors, asset_models, catalog_function_parameters,
-    catalog_functions, installation_optional_tables, model_property_declarations,
-    model_property_values, origin_presences, procedure_template_argument_values,
-    procedure_template_call_bindings, procedure_template_derived_arguments,
-    procedure_template_derived_variables, procedure_template_origin_condition_arguments,
-    procedure_template_origin_conditions, procedure_template_origin_requirements,
-    procedure_template_parameters, procedure_template_property_variables,
-    procedure_template_rule_number_pairs, procedure_template_rule_reads, procedure_template_rules,
-    procedure_template_statements, procedure_template_step_alternatives,
-    procedure_template_step_edges, procedure_template_steps, procedure_template_variables,
-    procedure_templates, resources, unit_rules, value_declarations, value_kinds, values,
+    TableKind, agent_consents, asset_model_ancestors, asset_models, asset_property_values, assets,
+    catalog_function_parameters, catalog_functions, installation_optional_tables,
+    model_property_declarations, model_property_values, origin_presences,
+    procedure_template_argument_values, procedure_template_call_bindings,
+    procedure_template_derived_arguments, procedure_template_derived_variables,
+    procedure_template_origin_condition_arguments, procedure_template_origin_conditions,
+    procedure_template_origin_requirements, procedure_template_parameters,
+    procedure_template_property_variables, procedure_template_rule_number_pairs,
+    procedure_template_rule_reads, procedure_template_rules, procedure_template_statements,
+    procedure_template_step_alternatives, procedure_template_step_edges, procedure_template_steps,
+    procedure_template_variables, procedure_templates, procedure_values, resources, unit_rules,
+    value_declarations, value_kinds, values,
 };
 use aps_authz_resource_kind::ResourceKind;
 use aps_public_value_storage::ValueStorage;
@@ -29,8 +32,8 @@ use connetto_core::{
     },
 };
 use diesel::{
-    BoolExpressionMethods, ExpressionMethods, JoinOnDsl, QueryDsl, QueryResult, RunQueryDsl,
-    SqliteConnection,
+    BoolExpressionMethods, ExpressionMethods, JoinOnDsl, NullableExpressionMethods, QueryDsl,
+    QueryResult, RunQueryDsl, SqliteConnection, allow_tables_to_appear_in_same_query,
     dsl::sql,
     insert_into,
     result::{DatabaseErrorKind, Error},
@@ -38,6 +41,7 @@ use diesel::{
     sql_types::Binary,
     update,
 };
+use rosetta_utc::TimestampUTC;
 use rosetta_uuid::{Uuid, diesel_impls::Uuid as UuidSql};
 use sqlitegis::{
     diesel::GeographyValue,
@@ -5690,4 +5694,1512 @@ fn t657_templates_call_at_most_four_deep() {
         }
         callee = caller;
     }
+}
+
+/// A run of `template`.
+#[derive(Clone, Copy)]
+struct Run {
+    id: Uuid,
+    template: Uuid,
+}
+
+/// Starts a run of `template`, as the `step` of the run `parent` when one is
+/// given.
+fn insert_run(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    template: Uuid,
+    caller: Option<(Run, Uuid)>,
+) -> QueryResult<Run> {
+    let run = Run { id: Uuid::new_v4(), template };
+    let namespace = tenant.namespace();
+    let organization = tenant.organization();
+    let project = tenant.project();
+    let (parent, step) = caller.unzip();
+    let root = match parent {
+        Some(parent) => {
+            aps::procedures::table
+                .find((namespace, parent.id))
+                .select(aps::procedures::root_procedure_id)
+                .first(connection)?
+        }
+        None => run.id,
+    };
+    insert_resource(connection, tenant, run.id)?;
+    insert_into(aps::procedures::table)
+        .values((
+            aps::procedures::namespace_id.eq(namespace),
+            aps::procedures::id.eq(run.id),
+            aps::procedures::organization_namespace_id.eq(organization.namespace_id),
+            aps::procedures::organization_id.eq(organization.id),
+            aps::procedures::project_namespace_id.eq(project.namespace_id),
+            aps::procedures::project_id.eq(project.id),
+            aps::procedures::table_name_id.eq(TableKind::Procedures),
+            aps::procedures::procedure_template_namespace_id.eq(namespace),
+            aps::procedures::procedure_template_id.eq(template),
+            aps::procedures::parent_procedure_namespace_id.eq(parent.map(|_| namespace)),
+            aps::procedures::parent_procedure_id.eq(parent.map(|parent| parent.id)),
+            aps::procedures::parent_template_namespace_id.eq(parent.map(|_| namespace)),
+            aps::procedures::parent_template_id.eq(parent.map(|parent| parent.template)),
+            aps::procedures::step_namespace_id.eq(step.map(|_| namespace)),
+            aps::procedures::step_id.eq(step),
+            aps::procedures::root_procedure_namespace_id.eq(namespace),
+            aps::procedures::root_procedure_id.eq(root),
+            aps::procedures::status_id.eq("in_progress"),
+            aps::procedures::started_at.eq(TimestampUTC::now()),
+            aps::procedures::performed_by_id.eq(tenant.user()),
+        ))
+        .execute(connection)?;
+    Ok(run)
+}
+
+/// The payload of a recorded value, one column per storage.
+#[derive(Clone, Debug, Default, PartialEq, diesel::Queryable)]
+struct Reading {
+    float: Option<f64>,
+    integer: Option<i64>,
+    boolean: Option<bool>,
+    text: Option<String>,
+    instant: Option<TimestampUTC>,
+    point: Option<GeographyValue>,
+    uuid: Option<Uuid>,
+    model: Option<Uuid>,
+}
+
+/// A value as a device sends it, with what it copies from its declaration.
+struct NewValue {
+    kind: String,
+    storage: ValueStorage,
+    role: Option<String>,
+    maximum_length: Option<i32>,
+    clock_checked: Option<bool>,
+    reading: Reading,
+}
+
+fn new_value(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    template: Uuid,
+    variable: Uuid,
+    reading: Reading,
+) -> QueryResult<NewValue> {
+    let (kind, storage, role, maximum_length, clock_checked) = value_declarations::table
+        .find((tenant.namespace(), template, tenant.namespace(), variable))
+        .select((
+            value_declarations::value_kind_id,
+            value_declarations::storage_id,
+            value_declarations::role_id,
+            value_declarations::maximum_length,
+            value_declarations::clock_checked,
+        ))
+        .first(connection)?;
+    Ok(NewValue { kind, storage, role, maximum_length, clock_checked, reading })
+}
+
+fn insert_value(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    run: Run,
+    variable: Uuid,
+    new: &NewValue,
+) -> QueryResult<Uuid> {
+    let value = Uuid::new_v4();
+    let namespace = tenant.namespace();
+    let organization = tenant.organization();
+    insert_into(values::table)
+        .values((
+            values::namespace_id.eq(namespace),
+            values::id.eq(value),
+            values::organization_namespace_id.eq(organization.namespace_id),
+            values::organization_id.eq(organization.id),
+            values::resource_namespace_id.eq(namespace),
+            values::resource_id.eq(run.id),
+            values::table_name_id.eq(TableKind::ProcedureValues),
+            values::declaration_namespace_id.eq(namespace),
+            values::declaration_id.eq(variable),
+            values::declaration_owner_namespace_id.eq(namespace),
+            values::declaration_owner_id.eq(run.template),
+            values::value_kind_id.eq(&new.kind),
+            values::storage_id.eq(new.storage),
+            values::role_id.eq(new.role.as_deref()),
+            values::maximum_length.eq(new.maximum_length),
+            values::clock_checked.eq(new.clock_checked),
+            values::float_value.eq(new.reading.float),
+            values::integer_value.eq(new.reading.integer),
+            values::boolean_value.eq(new.reading.boolean),
+            values::text_value.eq(new.reading.text.as_deref()),
+            values::instant_value.eq(new.reading.instant),
+            values::point_value.eq(new.reading.point.as_ref()),
+            values::uuid_value.eq(new.reading.uuid),
+            values::bound_asset_model_namespace_id.eq(new.reading.model.map(|_| namespace)),
+            values::bound_asset_model_id.eq(new.reading.model),
+        ))
+        .execute(connection)?;
+    Ok(value)
+}
+
+/// Records `new` as the `version` of `variable` in `run`, as the tenant.
+fn record_value(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    run: Run,
+    variable: Uuid,
+    version: i32,
+    new: &NewValue,
+) -> QueryResult<Uuid> {
+    record_value_as(connection, tenant, run, variable, version, new, (tenant.user(), None))
+}
+
+/// Records `new` as the `version` of `variable` in `run`, naming the `user`
+/// and the `installation` as its recorders.
+fn record_value_as(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    run: Run,
+    variable: Uuid,
+    version: i32,
+    new: &NewValue,
+    (user, installation): (Uuid, Option<Uuid>),
+) -> QueryResult<Uuid> {
+    let value = insert_value(connection, tenant, run, variable, new)?;
+    let namespace = tenant.namespace();
+    let organization = tenant.organization();
+    insert_into(procedure_values::table)
+        .values((
+            procedure_values::namespace_id.eq(namespace),
+            procedure_values::id.eq(value),
+            procedure_values::organization_namespace_id.eq(organization.namespace_id),
+            procedure_values::organization_id.eq(organization.id),
+            procedure_values::procedure_namespace_id.eq(namespace),
+            procedure_values::procedure_id.eq(run.id),
+            procedure_values::procedure_template_namespace_id.eq(namespace),
+            procedure_values::procedure_template_id.eq(run.template),
+            procedure_values::variable_namespace_id.eq(namespace),
+            procedure_values::variable_id.eq(variable),
+            procedure_values::version.eq(version),
+            procedure_values::recorded_by_id.eq(user),
+            procedure_values::recorded_by_installation_namespace_id
+                .eq(installation.map(|_| namespace)),
+            procedure_values::recorded_by_installation_id.eq(installation),
+        ))
+        .execute(connection)?;
+    Ok(value)
+}
+
+/// Records the number `reading` as the `version` of `variable` in `run`.
+fn record_number(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    run: Run,
+    variable: Uuid,
+    version: i32,
+    reading: f64,
+) -> QueryResult<Uuid> {
+    let reading = Reading { float: Some(reading), ..Reading::default() };
+    let new = new_value(connection, tenant, run.template, variable, reading)?;
+    record_value(connection, tenant, run, variable, version, &new)
+}
+
+fn read_value(replica: &mut Replica, tenant: &Tenant, run: Run, value: Uuid) -> Reading {
+    values::table
+        .find((tenant.namespace(), run.id, tenant.namespace(), value))
+        .select((
+            values::float_value,
+            values::integer_value,
+            values::boolean_value,
+            values::text_value,
+            values::instant_value,
+            values::point_value,
+            values::uuid_value,
+            values::bound_asset_model_id,
+        ))
+        .first(replica.connection())
+        .expect("recorded value")
+}
+
+fn text(text: impl Into<String>) -> Reading {
+    Reading { text: Some(text.into()), ..Reading::default() }
+}
+
+/// Ends `run` as completed.
+fn complete_run(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    run: Run,
+) -> QueryResult<usize> {
+    update(aps::procedures::table.find((tenant.namespace(), run.id)))
+        .set((
+            aps::procedures::status_id.eq("completed"),
+            aps::procedures::ended_at.eq(TimestampUTC::now()),
+        ))
+        .execute(connection)
+}
+
+/// A replica holding a run of a template with one variable per name, each of
+/// the kind and storage given beside it.
+fn replica_with_run<const N: usize>(
+    variables: [(&str, ValueStorage); N],
+) -> (Replica, Tenant, Uuid, Run, [Uuid; N]) {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (run, variables) = replica
+        .deliver(|connection| {
+            let template = insert_template(connection, &tenant, "readings")?;
+            let mut declared = [template; N];
+            for (variable, (kind, storage)) in declared.iter_mut().zip(variables) {
+                *variable = if kind == "asset" {
+                    insert_asset_variable(connection, &tenant, template, model, kind, false)?
+                } else {
+                    insert_variable(connection, &tenant, template, kind, kind, storage)?
+                };
+            }
+            publish_template(connection, &tenant, template)?;
+            Ok((insert_run(connection, &tenant, template, None)?, declared))
+        })
+        .expect("run");
+    (replica, tenant, model, run, variables)
+}
+
+#[test]
+fn t94_to_t96_t101_to_t106_t435_t436_t642_values_hold_the_payload_of_their_kind() {
+    let kinds = [
+        ("number", ValueStorage::Float),
+        ("integer", ValueStorage::Integer),
+        ("boolean", ValueStorage::Boolean),
+        ("text", ValueStorage::Text),
+        ("json", ValueStorage::Text),
+        ("instant", ValueStorage::Instant),
+        ("point", ValueStorage::Point),
+        ("uuid", ValueStorage::Uuid),
+        ("asset", ValueStorage::Asset),
+    ];
+    let (mut replica, tenant, model, run, variables) = replica_with_run(kinds);
+    let variable = |kind: &str| {
+        variables[kinds.iter().position(|(name, _)| *name == kind).expect("declared kind")]
+    };
+    let nested = |depth: usize| text("[".repeat(depth) + &"]".repeat(depth));
+    let instant = "2126-01-01T00:00:00Z".parse::<TimestampUTC>().expect("instant");
+    let readings = [
+        ("number", Reading { float: Some(12.5), ..Reading::default() }),
+        ("integer", Reading { integer: Some(i64::MAX), ..Reading::default() }),
+        ("boolean", Reading { boolean: Some(false), ..Reading::default() }),
+        ("text", text("x".repeat(4096))),
+        ("json", text(r#"[{"minute":0,"b":5},{"minute":10,"b":95}]"#)),
+        ("json", text(r#"[ {"b":5, "minute":0}, {"b":95, "minute":10} ]"#)),
+        ("json", nested(1000)),
+        ("instant", Reading { instant: Some(instant), ..Reading::default() }),
+        (
+            "point",
+            Reading {
+                point: Some(GeographyValue(Geometry::Point(Point::new(9.0, 45.0)))),
+                ..Reading::default()
+            },
+        ),
+        ("uuid", Reading { uuid: Some(Uuid::new_v4()), ..Reading::default() }),
+        ("asset", Reading { model: Some(model), ..Reading::default() }),
+    ];
+    for (version, (kind, reading)) in (1..).zip(&readings) {
+        let value = replica
+            .write(|connection| {
+                let new =
+                    new_value(connection, &tenant, run.template, variable(kind), reading.clone())?;
+                record_value(connection, &tenant, run, variable(kind), version, &new)
+            })
+            .expect(kind);
+        assert_eq!(read_value(&mut replica, &tenant, run, value), *reading, "{kind}");
+    }
+
+    type Change = fn(&mut NewValue);
+    let refused: [(&str, Change, &str); 17] = [
+        ("number", |new| new.reading.float = None, "values_exact_storage"),
+        ("number", |new| new.reading.integer = Some(1), "values_exact_storage"),
+        ("number", |new| new.reading.float = Some(f64::INFINITY), "values_float_finite"),
+        ("number", |new| new.reading.float = Some(f64::NEG_INFINITY), "values_float_finite"),
+        ("number", |new| new.role = Some("input".to_owned()), "values_kind_metadata"),
+        ("integer", |new| new.reading = text("1"), "values_exact_storage"),
+        ("boolean", |new| new.reading = text("true"), "values_exact_storage"),
+        ("text", |new| new.reading = text("x".repeat(4097)), "values_text_length"),
+        ("text", |new| new.maximum_length = None, "values_kind_metadata"),
+        ("json", |new| new.reading = text("{\"minute\":"), "values_json"),
+        ("json", |new| new.reading = text("[".repeat(1001) + &"]".repeat(1001)), "values_json"),
+        ("instant", |new| new.reading = text("2126-01-01"), "values_exact_storage"),
+        ("instant", |new| new.clock_checked = None, "values_kind_metadata"),
+        ("point", |new| new.reading = text("POINT(9 45)"), "values_exact_storage"),
+        ("uuid", |new| new.reading = text("identifier"), "values_exact_storage"),
+        ("asset", |new| new.reading.model = None, "values_exact_storage"),
+        ("asset", |new| new.role = None, "values_kind_metadata"),
+    ];
+    for (kind, change, constraint) in refused {
+        let (_, reading) = readings.iter().find(|(name, _)| *name == kind).expect("reading");
+        assert_message(
+            replica
+                .write(|connection| {
+                    let mut new = new_value(
+                        connection,
+                        &tenant,
+                        run.template,
+                        variable(kind),
+                        reading.clone(),
+                    )?;
+                    change(&mut new);
+                    record_value(connection, &tenant, run, variable(kind), 100, &new)
+                })
+                .expect_err(constraint),
+            constraint,
+        );
+    }
+}
+
+/// The server alone judges the clock, so a device stores what its own says.
+#[test]
+fn t101_clock_checked_instants_are_stored_unjudged() {
+    let (mut replica, tenant, _) = lookup_replica();
+    let (run, variable) = replica
+        .deliver(|connection| {
+            let template = insert_template(connection, &tenant, "readings")?;
+            let variable = insert_variable(
+                connection,
+                &tenant,
+                template,
+                "opened_at",
+                "instant",
+                ValueStorage::Instant,
+            )?;
+            update(value_declarations::table.filter(value_declarations::id.eq(variable)))
+                .set(value_declarations::clock_checked.eq(true))
+                .execute(connection)?;
+            publish_template(connection, &tenant, template)?;
+            Ok((insert_run(connection, &tenant, template, None)?, variable))
+        })
+        .expect("run");
+    let instant = "2126-01-01T00:00:00Z".parse::<TimestampUTC>().expect("instant");
+    let reading = Reading { instant: Some(instant), ..Reading::default() };
+    let value = replica
+        .write(|connection| {
+            let new = new_value(connection, &tenant, run.template, variable, reading.clone())?;
+            assert_eq!(new.clock_checked, Some(true));
+            record_value(connection, &tenant, run, variable, 1, &new)
+        })
+        .expect("instant past the clock of the server");
+    assert_eq!(read_value(&mut replica, &tenant, run, value), reading);
+}
+
+#[test]
+fn t99_a_declared_choice_is_recorded() {
+    let (mut replica, tenant, _) = lookup_replica();
+    let (run, variable) = replica
+        .deliver(|connection| {
+            let template = insert_template(connection, &tenant, "readings")?;
+            let variable = insert_variable(
+                connection,
+                &tenant,
+                template,
+                "color",
+                "choice",
+                ValueStorage::Text,
+            )?;
+            insert_choice(connection, &tenant, template, variable, "red", 1, false)?;
+            publish_template(connection, &tenant, template)?;
+            Ok((insert_run(connection, &tenant, template, None)?, variable))
+        })
+        .expect("run");
+    let value = replica
+        .write(|connection| {
+            let new = new_value(connection, &tenant, run.template, variable, text("red"))?;
+            record_value(connection, &tenant, run, variable, 1, &new)
+        })
+        .expect("declared choice");
+    assert_eq!(read_value(&mut replica, &tenant, run, value), text("red"));
+}
+
+#[test]
+fn t120_a_correction_appends_a_version() {
+    let (mut replica, tenant, _, run, [variable]) =
+        replica_with_run([("number", ValueStorage::Float)]);
+    let [first, second] = [(1, 12.0), (2, 13.0)].map(|(version, reading)| {
+        replica
+            .write(|connection| record_number(connection, &tenant, run, variable, version, reading))
+            .expect("version")
+    });
+    assert_message(
+        replica
+            .write(|connection| {
+                update(values::table.filter(values::id.eq(first)))
+                    .set(values::float_value.eq(14.0))
+                    .execute(connection)
+            })
+            .expect_err("changed reading"),
+        "not authorized",
+    );
+    assert_message(
+        replica
+            .write(|connection| {
+                update(procedure_values::table.filter(procedure_values::id.eq(first)))
+                    .set(procedure_values::version.eq(3))
+                    .execute(connection)
+            })
+            .expect_err("changed version"),
+        "not authorized",
+    );
+    for (value, reading) in [(first, 12.0), (second, 13.0)] {
+        assert_eq!(read_value(&mut replica, &tenant, run, value).float, Some(reading));
+    }
+}
+
+#[test]
+fn t121_t122_a_run_completes_with_its_output_and_takes_a_late_value() {
+    let (mut replica, tenant, _) = lookup_replica();
+    let (run, mass, late) = replica
+        .deliver(|connection| {
+            let template = insert_template(connection, &tenant, "weighing")?;
+            let mass = insert_required_number(connection, &tenant, template, "mass", "output")?;
+            let late =
+                insert_number_variable(connection, &tenant, template, "late", "local", MILLIGRAMS)?;
+            update(
+                procedure_template_variables::table
+                    .filter(procedure_template_variables::id.eq(late)),
+            )
+            .set(procedure_template_variables::fillable_after_close.eq(true))
+            .execute(connection)?;
+            publish_template(connection, &tenant, template)?;
+            Ok((insert_run(connection, &tenant, template, None)?, mass, late))
+        })
+        .expect("run");
+    replica
+        .write(|connection| {
+            record_number(connection, &tenant, run, mass, 1, 12.0)?;
+            complete_run(connection, &tenant, run)
+        })
+        .expect("completion with the mass");
+    assert_eq!(
+        aps::procedures::table
+            .find((tenant.namespace(), run.id))
+            .select(aps::procedures::status_id)
+            .first::<String>(replica.connection())
+            .expect("status"),
+        "completed"
+    );
+    let value = replica
+        .write(|connection| record_number(connection, &tenant, run, late, 1, 5.0))
+        .expect("late value");
+    assert_eq!(read_value(&mut replica, &tenant, run, value).float, Some(5.0));
+}
+
+diesel::table! {
+    /// The columns of the view `frame_values` the tests read.
+    frame_values (procedure_id, variable_id, value_id) {
+        procedure_id -> rosetta_uuid::diesel_impls::Uuid,
+        variable_id -> rosetta_uuid::diesel_impls::Uuid,
+        value_id -> rosetta_uuid::diesel_impls::Uuid,
+        source_procedure_id -> Nullable<rosetta_uuid::diesel_impls::Uuid>,
+        status_id -> Text,
+        aborted -> Bool,
+        sample_asset_id -> Nullable<rosetta_uuid::diesel_impls::Uuid>,
+        iteration -> Nullable<BigInt>,
+    }
+}
+
+allow_tables_to_appear_in_same_query!(frame_values, values);
+
+#[test]
+fn t658_a_value_is_read_through_four_calls() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let runs = replica
+        .deliver(|connection| {
+            let weighing = insert_weighing(connection, &tenant, model, "level 0", false)?;
+            let mut levels = vec![(weighing.template, weighing.mass, None)];
+            for level in 1..=4 {
+                let (callee, output, _) = levels[level - 1];
+                let caller = insert_template(connection, &tenant, &format!("level {level}"))?;
+                let mass = insert_required_number(connection, &tenant, caller, "mass", "output")?;
+                let step =
+                    insert_call(connection, &tenant, caller, callee, 0, None, &[(output, mass)])?;
+                publish_template(connection, &tenant, caller)?;
+                levels.push((caller, mass, Some(step)));
+            }
+            let mut runs = Vec::new();
+            let mut caller = None;
+            for (template, mass, step) in levels.into_iter().rev() {
+                let run = insert_run(connection, &tenant, template, caller)?;
+                caller = step.map(|step| (run, step));
+                runs.push((run, mass));
+            }
+            Ok(runs)
+        })
+        .expect("chain of four calls");
+    let (weighing, mass) = *runs.last().expect("weighing");
+    let value = replica
+        .write(|connection| record_number(connection, &tenant, weighing, mass, 1, 12.0))
+        .expect("mass");
+    for (run, variable) in runs {
+        assert_eq!(
+            frame_values::table
+                .filter(frame_values::procedure_id.eq(run.id))
+                .select((
+                    frame_values::variable_id,
+                    frame_values::value_id,
+                    frame_values::source_procedure_id,
+                ))
+                .load::<(Uuid, Uuid, Option<Uuid>)>(replica.connection())
+                .expect("frame"),
+            [(variable, value, Some(weighing.id))]
+        );
+    }
+}
+
+/// Inserts the asset `name` of `model`.
+fn insert_asset(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    model: Uuid,
+    name: &str,
+) -> QueryResult<Uuid> {
+    let asset = Uuid::new_v4();
+    let organization = tenant.organization();
+    insert_resource(connection, tenant, asset)?;
+    insert_into(assets::table)
+        .values((
+            assets::namespace_id.eq(tenant.namespace()),
+            assets::id.eq(asset),
+            assets::organization_namespace_id.eq(organization.namespace_id),
+            assets::organization_id.eq(organization.id),
+            assets::project_namespace_id.eq(tenant.project().namespace_id),
+            assets::project_id.eq(tenant.project().id),
+            assets::table_name_id.eq(TableKind::Assets),
+            assets::model_namespace_id.eq(tenant.namespace()),
+            assets::model_id.eq(model),
+            assets::model_organization_namespace_id.eq(organization.namespace_id),
+            assets::model_organization_id.eq(organization.id),
+            assets::name.eq(name),
+        ))
+        .execute(connection)?;
+    Ok(asset)
+}
+
+/// Stores `reading` for `asset` as the `version` of the property `declaration`
+/// of `model` holding from `holds_from`, written by the run and variable of
+/// `writer` or by hand.
+fn measure(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    asset: Uuid,
+    (model, declaration): (Uuid, Uuid),
+    (holds_from, version): (TimestampUTC, i32),
+    reading: f64,
+    writer: Option<(Run, Uuid)>,
+) -> QueryResult<Uuid> {
+    let namespace = tenant.namespace();
+    let organization = tenant.organization();
+    let declared = (namespace, model, namespace, declaration);
+    let table = TableKind::AssetPropertyValues;
+    let value = insert_owned_number(connection, tenant, asset, table, declared, reading)?;
+    let written = writer.map(|_| namespace);
+    insert_into(asset_property_values::table)
+        .values((
+            asset_property_values::namespace_id.eq(namespace),
+            asset_property_values::id.eq(value),
+            asset_property_values::organization_namespace_id.eq(organization.namespace_id),
+            asset_property_values::organization_id.eq(organization.id),
+            asset_property_values::asset_namespace_id.eq(namespace),
+            asset_property_values::asset_id.eq(asset),
+            asset_property_values::declaration_namespace_id.eq(namespace),
+            asset_property_values::declaration_id.eq(declaration),
+            asset_property_values::declaration_model_namespace_id.eq(namespace),
+            asset_property_values::declaration_model_id.eq(model),
+            asset_property_values::holds_from.eq(holds_from),
+            asset_property_values::version.eq(version),
+            asset_property_values::writing_procedure_namespace_id.eq(written),
+            asset_property_values::writing_procedure_id.eq(writer.map(|(run, _)| run.id)),
+            asset_property_values::writing_procedure_template_namespace_id.eq(written),
+            asset_property_values::writing_procedure_template_id
+                .eq(writer.map(|(run, _)| run.template)),
+            asset_property_values::writing_variable_namespace_id.eq(written),
+            asset_property_values::writing_variable_id.eq(writer.map(|(_, variable)| variable)),
+        ))
+        .execute(connection)?;
+    Ok(value)
+}
+
+#[test]
+fn t512_to_t517_a_run_reads_the_properties_of_its_asset() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let namespace = tenant.namespace();
+    let organization = tenant.organization();
+    let (template, coated, asset, tare, [tube, capacity, empty, weighed]) = replica
+        .deliver(|connection| {
+            let coated = insert_model(connection, &tenant, "coated tube", Some(model))?;
+            insert_ancestor(connection, &tenant, model, model, None)?;
+            insert_ancestor(connection, &tenant, coated, coated, None)?;
+            insert_ancestor(connection, &tenant, coated, model, Some(model))?;
+            let tare = insert_property(connection, &tenant, model, "number", ValueStorage::Float)?;
+            update(
+                model_property_declarations::table.filter(model_property_declarations::id.eq(tare)),
+            )
+            .set((
+                model_property_declarations::name.eq("tare"),
+                model_property_declarations::applies_to_assets.eq(true),
+            ))
+            .execute(connection)?;
+            let volume =
+                insert_property(connection, &tenant, model, "number", ValueStorage::Float)?;
+            let template = insert_template(connection, &tenant, "weigh the empty tube")?;
+            let tube = insert_asset_variable(connection, &tenant, template, model, "tube", false)?;
+            let mut numbers = [template; 3];
+            for (number, (name, direction, property, writes)) in numbers.iter_mut().zip([
+                ("capacity", "local", volume, false),
+                ("empty", "local", tare, false),
+                ("weighed", "output", tare, true),
+            ]) {
+                *number = insert_variable(
+                    connection,
+                    &tenant,
+                    template,
+                    name,
+                    "number",
+                    ValueStorage::Float,
+                )?;
+                set_direction(connection, &tenant, template, *number, direction)?;
+                let row = PropertyVariable {
+                    variable: (*number, "number", ""),
+                    asset: (tube, "asset"),
+                    property: (model, property),
+                    writes,
+                };
+                insert_property_variable(connection, &tenant, template, row)?;
+            }
+            let declared = (namespace, model, namespace, volume);
+            let table = TableKind::ModelPropertyValues;
+            let value = insert_owned_number(connection, &tenant, model, table, declared, 15.0)?;
+            insert_into(model_property_values::table)
+                .values((
+                    model_property_values::namespace_id.eq(namespace),
+                    model_property_values::id.eq(value),
+                    model_property_values::organization_namespace_id.eq(organization.namespace_id),
+                    model_property_values::organization_id.eq(organization.id),
+                    model_property_values::asset_model_namespace_id.eq(namespace),
+                    model_property_values::asset_model_id.eq(model),
+                    model_property_values::declaration_namespace_id.eq(namespace),
+                    model_property_values::declaration_id.eq(volume),
+                    model_property_values::declaration_model_namespace_id.eq(namespace),
+                    model_property_values::declaration_model_id.eq(model),
+                ))
+                .execute(connection)?;
+            publish_template(connection, &tenant, template)?;
+            let asset = insert_asset(connection, &tenant, coated, "coated tube 1")?;
+            let [capacity, empty, weighed] = numbers;
+            Ok((template, coated, asset, tare, [tube, capacity, empty, weighed]))
+        })
+        .expect("template reading and writing properties");
+    let start = |replica: &mut Replica, held: Option<Uuid>| {
+        replica
+            .deliver(|connection| {
+                let run = insert_run(connection, &tenant, template, None)?;
+                let reading = Reading { model: Some(coated), ..Reading::default() };
+                let new = new_value(connection, &tenant, template, tube, reading)?;
+                let value = record_value(connection, &tenant, run, tube, 1, &new)?;
+                update(values::table.find((namespace, run.id, namespace, value)))
+                    .set((
+                        values::bound_asset_namespace_id.eq(held.map(|_| namespace)),
+                        values::bound_asset_id.eq(held),
+                    ))
+                    .execute(connection)?;
+                Ok(run)
+            })
+            .expect("run holding a tube")
+    };
+    let read = |replica: &mut Replica, run: Run, variable: Uuid| {
+        frame_values::table
+            .inner_join(values::table.on(values::id.eq(frame_values::value_id)))
+            .filter(frame_values::procedure_id.eq(run.id))
+            .filter(frame_values::variable_id.eq(variable))
+            .select((values::float_value, frame_values::source_procedure_id))
+            .load::<(Option<f64>, Option<Uuid>)>(replica.connection())
+            .expect("frame")
+    };
+
+    let of_a_model = start(&mut replica, None);
+    assert_eq!(read(&mut replica, of_a_model, capacity), [(Some(15.0), None)]);
+    assert_eq!(read(&mut replica, of_a_model, empty), []);
+
+    let weighing = start(&mut replica, Some(asset));
+    let mut weigh = |holds_from: TimestampUTC, version, reading, writer| {
+        replica.write(|connection| {
+            let property = (model, tare);
+            measure(connection, &tenant, asset, property, (holds_from, version), reading, writer)
+        })
+    };
+    let [january, february, later] =
+        ["2026-01-01T00:00:00Z", "2026-02-01T00:00:00Z", "2100-01-01T00:00:00Z"]
+            .map(|instant| instant.parse::<TimestampUTC>().expect("instant"));
+    for (holds_from, version, reading) in
+        [(january, 1, 2.0), (february, 1, 3.0), (february, 2, 4.0), (later, 1, 5.0)]
+    {
+        weigh(holds_from, version, reading, None).expect("measured tare");
+    }
+    let error = weigh(february, 2, 6.0, None).expect_err("second value of one version");
+    assert!(
+        matches!(error, Error::DatabaseError(DatabaseErrorKind::UniqueViolation, _)),
+        "{error}"
+    );
+    weigh(TimestampUTC::now(), 1, 7.0, Some((weighing, weighed))).expect("written tare");
+    assert_eq!(read(&mut replica, weighing, empty), [(Some(4.0), None)]);
+    assert_eq!(read(&mut replica, weighing, weighed), [(Some(7.0), Some(weighing.id))]);
+
+    let next = start(&mut replica, Some(asset));
+    assert_eq!(read(&mut replica, next, empty), [(Some(7.0), Some(weighing.id))]);
+    assert_eq!(read(&mut replica, next, capacity), [(Some(15.0), None)]);
+}
+
+#[test]
+fn t443_the_recorder_of_a_value_is_its_caller() {
+    let (mut replica, tenant, _, run, [variable]) =
+        replica_with_run([("boolean", ValueStorage::Boolean)]);
+    let (caller, other) = (tenant.user(), Uuid::new_v4());
+    replica.deliver(|connection| insert_user(connection, other)).expect("other user");
+    let mut record = |recorders| {
+        replica.write(|connection| {
+            let reading = Reading { boolean: Some(true), ..Reading::default() };
+            let new = new_value(connection, &tenant, run.template, variable, reading)?;
+            record_value_as(connection, &tenant, run, variable, 1, &new, recorders)
+        })
+    };
+    assert_message(
+        record((other, None)).expect_err("another person"),
+        "new row violates row-level security policy",
+    );
+    assert_message(
+        record((caller, Some(Uuid::new_v4()))).expect_err("a person and an installation"),
+        "procedure_values_one_recorder",
+    );
+    record((caller, None)).expect("the caller");
+}
+
+#[test]
+fn t438_a_client_deletes_values_of_a_model_and_none_of_a_run() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (run, recorded, property) = replica
+        .deliver(|connection| {
+            let template = insert_template(connection, &tenant, "readings")?;
+            let mass =
+                insert_number_variable(connection, &tenant, template, "mass", "local", MILLIGRAMS)?;
+            publish_template(connection, &tenant, template)?;
+            let run = insert_run(connection, &tenant, template, None)?;
+            let recorded = record_number(connection, &tenant, run, mass, 1, 12.0)?;
+            let declaration =
+                insert_property(connection, &tenant, model, "text", ValueStorage::Text)?;
+            let property =
+                store_property(connection, &tenant, model, declaration, Payload::Text("glass"))?;
+            Ok((run, recorded, property))
+        })
+        .expect("a value of a run and one of a model");
+    for (owner, value, kept) in [(run.id, recorded, 1), (model, property, 0)] {
+        let key = (tenant.namespace(), owner, tenant.namespace(), value);
+        replica
+            .write(|connection| diesel::delete(values::table.find(key)).execute(connection))
+            .expect("deletion");
+        assert_eq!(
+            values::table
+                .find(key)
+                .count()
+                .get_result::<i64>(replica.connection())
+                .expect("stored values"),
+            kept
+        );
+    }
+}
+
+#[test]
+fn t381_t482_t483_an_unused_model_takes_one_value_of_a_property() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let [declaration, later] = replica
+        .deliver(|connection| {
+            Ok([
+                insert_property(connection, &tenant, model, "text", ValueStorage::Text)?,
+                insert_property(connection, &tenant, model, "uuid", ValueStorage::Uuid)?,
+            ])
+        })
+        .expect("properties");
+    let store = |replica: &mut Replica, material: &str| {
+        replica.write(|connection| {
+            store_property(connection, &tenant, model, declaration, Payload::Text(material))
+        })
+    };
+    let count = |replica: &mut Replica| {
+        values::table
+            .filter(values::resource_id.eq(model))
+            .count()
+            .get_result::<i64>(replica.connection())
+            .expect("stored values")
+    };
+    let glass = store(&mut replica, "glass").expect("first value");
+    let error = store(&mut replica, "steel").expect_err("second value of one property");
+    assert!(
+        matches!(error, Error::DatabaseError(DatabaseErrorKind::UniqueViolation, _)),
+        "{error}"
+    );
+    let key = (tenant.namespace(), model, tenant.namespace(), glass);
+    replica
+        .write(|connection| diesel::delete(values::table.find(key)).execute(connection))
+        .expect("value of an unused model");
+    assert_eq!(count(&mut replica), 0);
+    // The cascade runs on the server, whose deletion of the owner row reaches
+    // the device.
+    replica
+        .deliver(|connection| {
+            diesel::delete(model_property_values::table.filter(model_property_values::id.eq(glass)))
+                .execute(connection)
+        })
+        .expect("cascade of the server");
+    let steel = store(&mut replica, "steel").expect("value after the deletion");
+
+    replica
+        .deliver(|connection| {
+            update(asset_models::table.find((tenant.namespace(), model)))
+                .set(asset_models::properties_frozen.eq(true))
+                .execute(connection)
+        })
+        .expect("first use");
+    assert_message(
+        replica
+            .write(|connection| {
+                let identifier = Payload::Identifier(Uuid::new_v4());
+                store_property(connection, &tenant, model, later, identifier)
+            })
+            .expect_err("further property of a used model"),
+        "Model property is in use",
+    );
+    let key = (tenant.namespace(), model, tenant.namespace(), steel);
+    assert_message(
+        replica
+            .write(|connection| diesel::delete(values::table.find(key)).execute(connection))
+            .expect_err("property of a used model"),
+        "Model property is in use",
+    );
+    assert_eq!(count(&mut replica), 1);
+}
+
+#[test]
+fn t654_t655_a_digital_asset_names_a_file_of_32_bytes() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let organization = tenant.organization();
+    let mut name_file = |length: usize| {
+        replica.deliver(|connection| {
+            let asset = Uuid::new_v4();
+            insert_resource(connection, &tenant, asset)?;
+            insert_into(aps::digital_assets::table)
+                .values((
+                    aps::digital_assets::namespace_id.eq(tenant.namespace()),
+                    aps::digital_assets::id.eq(asset),
+                    aps::digital_assets::organization_namespace_id.eq(organization.namespace_id),
+                    aps::digital_assets::organization_id.eq(organization.id),
+                    aps::digital_assets::digital_asset_model_namespace_id.eq(tenant.namespace()),
+                    aps::digital_assets::digital_asset_model_id.eq(model),
+                    aps::digital_assets::digital_asset_model_organization_namespace_id
+                        .eq(organization.namespace_id),
+                    aps::digital_assets::digital_asset_model_organization_id.eq(organization.id),
+                    aps::digital_assets::file_id.eq(vec![0xab; length]),
+                ))
+                .execute(connection)
+        })
+    };
+    name_file(32).expect("identity of a file attached nowhere");
+    for length in [0, 31, 33] {
+        assert_message(
+            name_file(length).expect_err("identity of another length"),
+            "digital_assets_file_id_length",
+        );
+    }
+}
+
+/// Refuses a change to `table`, which the replica holds read-only until a
+/// client may write some row of it.
+fn assert_unwritable(table: &str, outcome: QueryResult<usize>) {
+    let Error::DatabaseError(_, information) = outcome.expect_err(table) else {
+        panic!("{table} is refused by the database");
+    };
+    let message = information.message();
+    assert!(
+        message.contains("not authorized")
+            || message == format!("cannot modify {table} because it is a view"),
+        "{message}"
+    );
+}
+
+macro_rules! assert_kept {
+    ($replica:ident, $($table:ident),+ $(,)?) => {$(
+        assert_unwritable(stringify!($table), $replica.write(|connection| {
+            update(aps::$table::table)
+                .set(aps::$table::id.eq(aps::$table::id))
+                .execute(connection)
+        }));
+        assert_unwritable(stringify!($table), $replica.write(|connection| {
+            diesel::delete(aps::$table::table).execute(connection)
+        }));
+    )+};
+}
+
+#[test]
+fn t439_rows_that_stay_take_no_update_and_no_delete() {
+    let mut replica = Replica::new();
+    assert_kept!(
+        replica,
+        procedure_value_corrections,
+        value_deviations,
+        procedure_step_stops,
+        procedure_step_stop_samples,
+        procedure_stop_reversals,
+        procedure_bound_values,
+        procedure_decision_evaluations,
+        procedure_origin_flags,
+    );
+}
+
+/// Stores the number `reading` of the declaration `declared` as a value `table`
+/// holds for `owner`, without its owner row.
+fn insert_owned_number(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    owner: Uuid,
+    table: TableKind,
+    declared: (Uuid, Uuid, Uuid, Uuid),
+    reading: f64,
+) -> QueryResult<Uuid> {
+    let value = Uuid::new_v4();
+    let organization = tenant.organization();
+    let (declaration_owner_namespace, declaration_owner, declaration_namespace, declaration) =
+        declared;
+    insert_into(values::table)
+        .values((
+            values::namespace_id.eq(tenant.namespace()),
+            values::id.eq(value),
+            values::organization_namespace_id.eq(organization.namespace_id),
+            values::organization_id.eq(organization.id),
+            values::resource_namespace_id.eq(tenant.namespace()),
+            values::resource_id.eq(owner),
+            values::table_name_id.eq(table),
+            values::declaration_owner_namespace_id.eq(declaration_owner_namespace),
+            values::declaration_owner_id.eq(declaration_owner),
+            values::declaration_namespace_id.eq(declaration_namespace),
+            values::declaration_id.eq(declaration),
+            values::value_kind_id.eq("number"),
+            values::storage_id.eq(ValueStorage::Float),
+            values::float_value.eq(reading),
+        ))
+        .execute(connection)?;
+    Ok(value)
+}
+
+#[test]
+fn t46_t382_t613_properties_and_arguments_stay_in_their_range() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (template, asset, variable, property, parameter) = replica
+        .deliver(|connection| {
+            let child = insert_template(connection, &tenant, "child")?;
+            let variable =
+                insert_variable(connection, &tenant, child, "mass", "number", ValueStorage::Float)?;
+            let template = insert_template(connection, &tenant, "parent")?;
+            let property =
+                insert_property(connection, &tenant, model, "number", ValueStorage::Float)?;
+            let asset = Uuid::new_v4();
+            insert_resource(connection, &tenant, asset)?;
+            let namespace = tenant.namespace();
+            Ok((
+                template,
+                asset,
+                (namespace, child, namespace, variable),
+                (namespace, model, namespace, property),
+                insert_parameter(connection)?,
+            ))
+        })
+        .expect("declarations from 1 to 100");
+    for (owner, table, declared) in [
+        (template, TableKind::ProcedureTemplateArgumentValues, variable),
+        (template, TableKind::ProcedureTemplateOriginConditionValues, parameter),
+        (template, TableKind::ProcedureTemplateConstraintArgumentValues, parameter),
+        (model, TableKind::ModelPropertyValues, property),
+        (asset, TableKind::AssetPropertyValues, property),
+    ] {
+        for reading in [1.0, 100.0] {
+            replica
+                .write(|connection| {
+                    insert_owned_number(connection, &tenant, owner, table, declared, reading)
+                })
+                .expect("bound of the range");
+        }
+        for reading in [0.5, 100.5] {
+            assert_message(
+                replica
+                    .write(|connection| {
+                        insert_owned_number(connection, &tenant, owner, table, declared, reading)
+                    })
+                    .expect_err("value outside the range"),
+                "Property or argument is outside its declared range",
+            );
+        }
+    }
+}
+
+#[test]
+fn t612_fixed_constraint_arguments_freeze_at_publication() {
+    let (mut replica, tenant, _) = lookup_replica();
+    let (template, declared) = replica
+        .deliver(|connection| {
+            Ok((insert_template(connection, &tenant, "limits")?, insert_parameter(connection)?))
+        })
+        .expect("draft");
+    let fix = |replica: &mut Replica, position: i32| {
+        replica.write(|connection| {
+            let table = TableKind::ProcedureTemplateConstraintArgumentValues;
+            let value =
+                insert_owned_number(connection, &tenant, template, table, declared, 2.0)?;
+            let organization = tenant.organization();
+            insert_into(aps::procedure_template_constraint_argument_values::table)
+                .values((
+                    aps::procedure_template_constraint_argument_values::namespace_id
+                        .eq(tenant.namespace()),
+                    aps::procedure_template_constraint_argument_values::id.eq(value),
+                    aps::procedure_template_constraint_argument_values::organization_namespace_id
+                        .eq(organization.namespace_id),
+                    aps::procedure_template_constraint_argument_values::organization_id
+                        .eq(organization.id),
+                    aps::procedure_template_constraint_argument_values::procedure_template_namespace_id
+                        .eq(tenant.namespace()),
+                    aps::procedure_template_constraint_argument_values::procedure_template_id
+                        .eq(template),
+                    aps::procedure_template_constraint_argument_values::constraint_namespace_id
+                        .eq(tenant.namespace()),
+                    aps::procedure_template_constraint_argument_values::constraint_id
+                        .eq(Uuid::new_v4()),
+                    aps::procedure_template_constraint_argument_values::catalog_function_id
+                        .eq("bounded_count"),
+                    aps::procedure_template_constraint_argument_values::position.eq(position),
+                    aps::procedure_template_constraint_argument_values::declaration_owner_namespace_id
+                        .eq(declared.0),
+                    aps::procedure_template_constraint_argument_values::declaration_owner_id
+                        .eq(declared.1),
+                    aps::procedure_template_constraint_argument_values::declaration_namespace_id
+                        .eq(declared.2),
+                    aps::procedure_template_constraint_argument_values::declaration_id
+                        .eq(declared.3),
+                ))
+                .execute(connection)
+        })
+    };
+    fix(&mut replica, 1).expect("argument of a draft");
+    replica
+        .deliver(|connection| publish_template(connection, &tenant, template))
+        .expect("publication");
+    assert_message(
+        fix(&mut replica, 2).expect_err("argument of a published template"),
+        "is not a draft, so its definition cannot change",
+    );
+    assert_message(
+        replica
+            .write(|connection| {
+                diesel::delete(values::table.filter(values::resource_id.eq(template)))
+                    .execute(connection)
+            })
+            .expect_err("deleted argument of a published template"),
+        "is not a draft, so its definition cannot change",
+    );
+}
+
+/// Records the load `samples` of `run`, each at its pass over the `batch` of
+/// the run `caller`.
+fn record_load(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    (run, load): (Run, Uuid),
+    (caller, batch): (Run, Uuid),
+    samples: &[(Uuid, i64)],
+) -> QueryResult<Uuid> {
+    let new = new_value(connection, tenant, run.template, load, Reading::default())?;
+    let value = record_value(connection, tenant, run, load, 1, &new)?;
+    let namespace = tenant.namespace();
+    let organization = tenant.organization();
+    for (sample, pass) in samples {
+        insert_into(aps::procedure_load_samples::table)
+            .values((
+                aps::procedure_load_samples::namespace_id.eq(namespace),
+                aps::procedure_load_samples::id.eq(Uuid::new_v4()),
+                aps::procedure_load_samples::organization_namespace_id
+                    .eq(organization.namespace_id),
+                aps::procedure_load_samples::organization_id.eq(organization.id),
+                aps::procedure_load_samples::load_namespace_id.eq(namespace),
+                aps::procedure_load_samples::load_id.eq(value),
+                aps::procedure_load_samples::load_resource_namespace_id.eq(namespace),
+                aps::procedure_load_samples::load_resource_id.eq(run.id),
+                aps::procedure_load_samples::asset_namespace_id.eq(namespace),
+                aps::procedure_load_samples::asset_id.eq(sample),
+                aps::procedure_load_samples::batch_namespace_id.eq(namespace),
+                aps::procedure_load_samples::batch_id.eq(batch),
+                aps::procedure_load_samples::batch_resource_namespace_id.eq(namespace),
+                aps::procedure_load_samples::batch_resource_id.eq(caller.id),
+                aps::procedure_load_samples::iteration.eq(pass),
+            ))
+            .execute(connection)?;
+    }
+    Ok(value)
+}
+
+/// One load is aborted, and its samples dry in a second one that weighs each.
+#[test]
+fn t441_t442_an_output_of_a_load_holds_one_value_per_sample() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let samples = [(Uuid::new_v4(), 1), (Uuid::new_v4(), 1), (Uuid::new_v4(), 2)];
+    let (batch, dry_mass, speed) = replica
+        .deliver(|connection| {
+            let weigh = insert_weighing(connection, &tenant, model, "weigh", false)?;
+            let dry = insert_template(connection, &tenant, "dry")?;
+            let load = insert_asset_variable(connection, &tenant, dry, model, "load", true)?;
+            let batch = insert_template(connection, &tenant, "batch")?;
+            let tubes = insert_asset_variable(connection, &tenant, batch, model, "tubes", true)?;
+            let [mass_of_load, speed_of_load] = ["dry_mass", "speed"].map(|name| {
+                insert_number_variable(connection, &tenant, dry, name, "output", MILLIGRAMS)
+            });
+            let (mass_of_load, speed_of_load) = (mass_of_load?, speed_of_load?);
+            let [dry_mass, speed] = ["dry_mass", "speed"].map(|name| {
+                insert_number_variable(connection, &tenant, batch, name, "output", MILLIGRAMS)
+            });
+            let (dry_mass, speed) = (dry_mass?, speed?);
+            let weigh_each = insert_call(
+                connection,
+                &tenant,
+                dry,
+                weigh.template,
+                0,
+                Some(load),
+                &[(weigh.tube, load), (weigh.mass, mass_of_load)],
+            )?;
+            let dry_loads = insert_call(
+                connection,
+                &tenant,
+                batch,
+                dry,
+                0,
+                Some(tubes),
+                &[(load, tubes), (mass_of_load, dry_mass), (speed_of_load, speed)],
+            )?;
+            for template in [dry, batch] {
+                publish_template(connection, &tenant, template)?;
+            }
+            let run = insert_run(connection, &tenant, batch, None)?;
+            let new = new_value(connection, &tenant, batch, tubes, Reading::default())?;
+            let tubes = record_value(connection, &tenant, run, tubes, 1, &new)?;
+            for (aborted, reading) in [(true, 900.0), (false, 1200.0)] {
+                let drying = insert_run(connection, &tenant, dry, Some((run, dry_loads)))?;
+                let held =
+                    record_load(connection, &tenant, (drying, load), (run, tubes), &samples)?;
+                record_number(connection, &tenant, drying, speed_of_load, 1, reading)?;
+                if aborted {
+                    update(aps::procedures::table.find((tenant.namespace(), drying.id)))
+                        .set((
+                            aps::procedures::status_id.eq("aborted"),
+                            aps::procedures::ended_at.eq(TimestampUTC::now()),
+                            aps::procedures::note.eq("The oven lost power."),
+                        ))
+                        .execute(connection)?;
+                    continue;
+                }
+                for ((sample, _), reading) in samples.iter().zip([11.0, 12.0, 13.0]) {
+                    let weighing = insert_run(
+                        connection,
+                        &tenant,
+                        weigh.template,
+                        Some((drying, weigh_each)),
+                    )?;
+                    update(aps::procedures::table.find((tenant.namespace(), weighing.id)))
+                        .set((
+                            aps::procedures::for_each_value_namespace_id.eq(tenant.namespace()),
+                            aps::procedures::for_each_value_id.eq(held),
+                            aps::procedures::for_each_asset_namespace_id.eq(tenant.namespace()),
+                            aps::procedures::for_each_asset_id.eq(sample),
+                        ))
+                        .execute(connection)?;
+                    record_number(connection, &tenant, weighing, weigh.mass, 1, reading)?;
+                }
+            }
+            Ok((run, dry_mass, speed))
+        })
+        .expect("two loads of one batch");
+    let mut read = |variable: Uuid| {
+        let mut readings = frame_values::table
+            .filter(frame_values::procedure_id.eq(batch.id))
+            .filter(frame_values::variable_id.eq(variable))
+            .select((
+                frame_values::sample_asset_id.assume_not_null(),
+                frame_values::iteration.assume_not_null(),
+                frame_values::status_id,
+                frame_values::aborted,
+                frame_values::source_procedure_id.assume_not_null(),
+                frame_values::value_id,
+            ))
+            .load::<(Uuid, i64, String, bool, Uuid, Uuid)>(replica.connection())
+            .expect("readings of the batch")
+            .into_iter()
+            .map(|(sample, pass, status, aborted, source, value)| {
+                let source = Run { id: source, template: batch.template };
+                let reading = read_value(&mut replica, &tenant, source, value).float;
+                (sample, pass, status, aborted, reading.expect("number"))
+            })
+            .collect::<Vec<_>>();
+        readings.sort_by_key(|(sample, _, _, aborted, _)| {
+            (!aborted, samples.iter().position(|(held, _)| held == sample))
+        });
+        readings
+    };
+    let expected = |aborted: bool, readings: [f64; 3]| {
+        let status = if aborted { "aborted" } else { "in_progress" };
+        samples.into_iter().zip(readings).map(move |((sample, pass), reading)| {
+            (sample, pass, status.to_owned(), aborted, reading)
+        })
+    };
+    assert_eq!(read(dry_mass), expected(false, [11.0, 12.0, 13.0]).collect::<Vec<_>>());
+    assert_eq!(
+        read(speed),
+        expected(true, [900.0; 3]).chain(expected(false, [1200.0; 3])).collect::<Vec<_>>()
+    );
+}
+
+diesel::table! {
+    /// Each asset with an asset it was made from, as the view `asset_sources`
+    /// lists them.
+    asset_sources (asset_id, source_asset_id) {
+        asset_id -> rosetta_uuid::diesel_impls::Uuid,
+        source_asset_id -> rosetta_uuid::diesel_impls::Uuid,
+        procedure_id -> rosetta_uuid::diesel_impls::Uuid,
+    }
+}
+
+/// Names `asset` as the asset of `value`, which `run` holds.
+fn name_asset(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    run: Run,
+    value: Uuid,
+    asset: Uuid,
+) -> QueryResult<usize> {
+    let namespace = tenant.namespace();
+    update(values::table.find((namespace, run.id, namespace, value)))
+        .set((values::bound_asset_namespace_id.eq(namespace), values::bound_asset_id.eq(asset)))
+        .execute(connection)
+}
+
+/// Lists `asset` at `position` of the collection `value` of `run`.
+fn insert_element(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    (run, value): (Run, Uuid),
+    asset: Option<Uuid>,
+    position: i32,
+) -> QueryResult<usize> {
+    let namespace = tenant.namespace();
+    let organization = tenant.organization();
+    insert_into(aps::asset_collection_elements::table)
+        .values((
+            aps::asset_collection_elements::namespace_id.eq(namespace),
+            aps::asset_collection_elements::id.eq(Uuid::new_v4()),
+            aps::asset_collection_elements::organization_namespace_id.eq(organization.namespace_id),
+            aps::asset_collection_elements::organization_id.eq(organization.id),
+            aps::asset_collection_elements::collection_namespace_id.eq(namespace),
+            aps::asset_collection_elements::collection_id.eq(value),
+            aps::asset_collection_elements::collection_resource_namespace_id.eq(namespace),
+            aps::asset_collection_elements::collection_resource_id.eq(run.id),
+            asset.map(|_| aps::asset_collection_elements::asset_namespace_id.eq(namespace)),
+            asset.map(|asset| aps::asset_collection_elements::asset_id.eq(asset)),
+            aps::asset_collection_elements::position.eq(position),
+        ))
+        .execute(connection)
+}
+
+#[test]
+fn t129_a_device_names_the_asset_of_a_value_known_by_its_model() {
+    let (mut replica, tenant, model, run, [tube]) =
+        replica_with_run([("asset", ValueStorage::Asset)]);
+    let namespace = tenant.namespace();
+    let asset = replica
+        .deliver(|connection| insert_asset(connection, &tenant, model, "tube 1"))
+        .expect("asset");
+    let value = replica
+        .write(|connection| {
+            let reading = Reading { model: Some(model), ..Reading::default() };
+            let new = new_value(connection, &tenant, run.template, tube, reading)?;
+            record_value(connection, &tenant, run, tube, 1, &new)
+        })
+        .expect("tube known by its model");
+    let held = |replica: &mut Replica| {
+        values::table
+            .find((namespace, run.id, namespace, value))
+            .select(values::bound_asset_id)
+            .first::<Option<Uuid>>(replica.connection())
+            .expect("recorded value")
+    };
+    assert_eq!(held(&mut replica), None);
+    assert_message(
+        replica
+            .write(|connection| name_asset(connection, &tenant, run, value, Uuid::new_v4()))
+            .expect_err("asset the device does not hold"),
+        "new row violates row-level security policy",
+    );
+    replica
+        .write(|connection| name_asset(connection, &tenant, run, value, asset))
+        .expect("asset of the tube");
+    assert_eq!(held(&mut replica), Some(asset));
+    let versions = procedure_values::table
+        .filter(procedure_values::procedure_id.eq(run.id))
+        .count()
+        .get_result::<i64>(replica.connection())
+        .expect("versions");
+    assert_eq!(versions, 1);
+}
+
+#[test]
+fn t137_t139_t141_a_collection_starts_empty_and_lists_each_asset_once() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (run, tubes, [first, second]) = replica
+        .deliver(|connection| {
+            let template = insert_template(connection, &tenant, "batch")?;
+            let tubes = insert_asset_variable(connection, &tenant, template, model, "tubes", true)?;
+            publish_template(connection, &tenant, template)?;
+            let first = insert_asset(connection, &tenant, model, "tube 1")?;
+            let second = insert_asset(connection, &tenant, model, "tube 2")?;
+            Ok((insert_run(connection, &tenant, template, None)?, tubes, [first, second]))
+        })
+        .expect("run of a batch");
+    let record = |replica: &mut Replica, model: Option<Uuid>| {
+        replica.write(|connection| {
+            let reading = Reading { model, ..Reading::default() };
+            let new = new_value(connection, &tenant, run.template, tubes, reading)?;
+            record_value(connection, &tenant, run, tubes, 1, &new)
+        })
+    };
+    assert_message(
+        record(&mut replica, Some(model)).expect_err("collection with a payload"),
+        "values_exact_storage",
+    );
+    let batch = record(&mut replica, None).expect("empty batch");
+    let mut list = |asset, position| {
+        replica
+            .write(|connection| insert_element(connection, &tenant, (run, batch), asset, position))
+    };
+    list(Some(first), 1).expect("first tube");
+    list(Some(second), 2).expect("second tube");
+    for (asset, position) in [(first, 3), (first, 2)] {
+        let error = list(Some(asset), position).expect_err("a tube or a position listed twice");
+        assert!(
+            matches!(error, Error::DatabaseError(DatabaseErrorKind::UniqueViolation, _)),
+            "{error}"
+        );
+    }
+    list(None, 3).expect_err("element without an asset");
+}
+
+/// Adds the local variable `name` holding assets of `model` as `role`.
+fn insert_held_variable(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    template: Uuid,
+    model: Uuid,
+    (name, role, collection): (&str, &str, bool),
+) -> QueryResult<Uuid> {
+    let variable = insert_asset_variable(connection, tenant, template, model, name, collection)?;
+    let namespace = tenant.namespace();
+    update(value_declarations::table.find((namespace, template, namespace, variable)))
+        .set(value_declarations::role_id.eq(role))
+        .execute(connection)?;
+    set_direction(connection, tenant, template, variable, "local")?;
+    Ok(variable)
+}
+
+/// Records `asset` as the asset `variable` of `run` holds.
+fn hold_asset(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    run: Run,
+    variable: Uuid,
+    (model, asset): (Uuid, Uuid),
+) -> QueryResult<Uuid> {
+    let reading = Reading { model: Some(model), ..Reading::default() };
+    let new = new_value(connection, tenant, run.template, variable, reading)?;
+    let value = record_value(connection, tenant, run, variable, 1, &new)?;
+    name_asset(connection, tenant, run, value, asset)?;
+    Ok(value)
+}
+
+/// One run pools two tubes and a dosed salt on a mixer into a lot, and the
+/// next run takes that lot.
+#[test]
+fn t145_t444_t445_a_product_is_traced_to_what_its_run_consumed_or_took() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (runs, [tubes, salt, mixer, lot, taken, extract], assets) = replica
+        .deliver(|connection| {
+            let pool = insert_template(connection, &tenant, "pool the tubes")?;
+            let take = insert_template(connection, &tenant, "extract the lot")?;
+            let mut variables = [pool; 6];
+            for (variable, (template, held)) in variables.iter_mut().zip([
+                (pool, ("tubes", "consumed", true)),
+                (pool, ("salt", "input", false)),
+                (pool, ("mixer", "instrument", false)),
+                (pool, ("lot", "produced", false)),
+                (take, ("lot", "consumed", false)),
+                (take, ("extract", "produced", false)),
+            ]) {
+                *variable = insert_held_variable(connection, &tenant, template, model, held)?;
+            }
+            let mut assets = [pool; 6];
+            for (asset, name) in
+                assets.iter_mut().zip(["tube 1", "tube 2", "salt", "mixer", "lot", "extract"])
+            {
+                *asset = insert_asset(connection, &tenant, model, name)?;
+            }
+            let mut runs = Vec::new();
+            for template in [pool, take] {
+                publish_template(connection, &tenant, template)?;
+                runs.push(insert_run(connection, &tenant, template, None)?);
+            }
+            Ok((runs, variables, assets))
+        })
+        .expect("two runs");
+    let [tube_1, tube_2, salt_1, mixer_1, lot_1, extract_1] = assets;
+    replica
+        .write(|connection| {
+            let new = new_value(connection, &tenant, runs[0].template, tubes, Reading::default())?;
+            let batch = record_value(connection, &tenant, runs[0], tubes, 1, &new)?;
+            for (position, tube) in [(1, tube_1), (2, tube_2)] {
+                insert_element(connection, &tenant, (runs[0], batch), Some(tube), position)?;
+            }
+            for (run, variable, asset) in [
+                (runs[0], salt, salt_1),
+                (runs[0], mixer, mixer_1),
+                (runs[0], lot, lot_1),
+                (runs[1], taken, lot_1),
+                (runs[1], extract, extract_1),
+            ] {
+                hold_asset(connection, &tenant, run, variable, (model, asset))?;
+            }
+            Ok(())
+        })
+        .expect("a lot and its extract");
+    let sources = |replica: &mut Replica, product: Uuid| {
+        asset_sources::table
+            .filter(asset_sources::asset_id.eq(product))
+            .select(asset_sources::source_asset_id)
+            .load::<Uuid>(replica.connection())
+            .expect("sources")
+            .into_iter()
+            .collect::<HashSet<_>>()
+    };
+    assert_eq!(sources(&mut replica, lot_1), HashSet::from([tube_1, tube_2, salt_1]));
+    assert_eq!(sources(&mut replica, extract_1), HashSet::from([lot_1]));
+    replica
+        .deliver(|connection| {
+            update(aps::procedures::table.find((tenant.namespace(), runs[1].id)))
+                .set((
+                    aps::procedures::status_id.eq("aborted"),
+                    aps::procedures::ended_at.eq(TimestampUTC::now()),
+                    aps::procedures::note.eq("The extract was spilled."),
+                ))
+                .execute(connection)
+        })
+        .expect("aborted run");
+    assert_eq!(sources(&mut replica, extract_1), HashSet::new());
 }

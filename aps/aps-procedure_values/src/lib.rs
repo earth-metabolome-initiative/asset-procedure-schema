@@ -312,6 +312,11 @@ pub mod procedure_values_model {
         #[table_model(generated)]
         #[diesel(sql_type = ::aps_public_table_kind::sql_types::TableKind)]
         table_name_id: ::aps_public_table_kind::TableKind,
+        /// Archive state copied from the value this row specialises.
+        #[same_as(aps_values::values::archived)]
+        #[table_model(database_default)]
+        #[infallible]
+        archived: bool,
         /// Namespace of `organization_id`.
         #[same_as(aps_values::values::organization_namespace_id)]
         #[infallible]
@@ -376,13 +381,6 @@ pub mod procedure_values_model {
         procedure_values::procedure_id,
         procedure_values::variable_namespace_id,
         procedure_values::variable_id,
-        procedure_values::version
-    );
-    ::diesel_builders::prelude::unique_index!(
-        procedure_values::procedure_namespace_id,
-        procedure_values::procedure_id,
-        procedure_values::variable_namespace_id,
-        procedure_values::variable_id,
         procedure_values::version,
         procedure_values::organization_namespace_id,
         procedure_values::organization_id
@@ -411,6 +409,26 @@ pub mod procedure_values_model {
                     ],
                     "(recorded_by_installation_namespace_id IS NULL) = (recorded_by_installation_id IS NULL)",
                 ));
+            }
+            if let (Some(recorded_by_id), Some(recorded_by_installation_id)) = (
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_values::recorded_by_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_values::recorded_by_installation_id,
+                >>::may_get_column_ref(self),
+            ) && (*recorded_by_id).is_some() == (*recorded_by_installation_id).is_some()
+            {
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::procedure_values::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[
+                            crate::procedure_values::recorded_by_id::NAME,
+                            crate::procedure_values::recorded_by_installation_id::NAME,
+                        ],
+                        "(recorded_by_id IS NOT NULL) <> (recorded_by_installation_id IS NOT NULL)",
+                    ),
+                );
             }
             Ok(())
         }

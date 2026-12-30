@@ -583,8 +583,24 @@ pub mod digital_assets_model {
         archived: bool,
         /// Content identity of the file the asset is, attached to the asset
         /// before the asset names it.
-        #[infallible]
         file_id: Vec<u8>,
+    }
+    impl ::diesel_builders::ValidateColumn<digital_assets::file_id>
+        for <digital_assets::table as ::diesel_builders::TableExt>::NewValues
+    {
+        type Error = ::validation_errors::ValidationError;
+        #[inline]
+        fn validate_column(file_id: &Vec<u8>) -> Result<(), Self::Error> {
+            use diesel::Column;
+            if file_id.len() != 32usize {
+                return Err(::validation_errors::ValidationError::check_violated(
+                    <crate::digital_assets::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[crate::digital_assets::file_id::NAME],
+                    "octet_length(file_id) = 32",
+                ));
+            }
+            Ok(())
+        }
     }
     impl ::diesel_builders::GetColumn<aps_assets::assets::namespace_id> for DigitalAsset {
         fn get_column_ref(

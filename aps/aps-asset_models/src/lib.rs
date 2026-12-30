@@ -171,6 +171,11 @@ pub struct AssetModel {
     #[table_model(database_default)]
     #[infallible]
     drawing_archived: bool,
+    /// Whether a published template named or a run bound the model or one below
+    /// it, which freezes its property values.
+    #[table_model(database_default)]
+    #[infallible]
+    properties_frozen: bool,
 }
 ::diesel_builders::prelude::unique_index!(
     asset_models::project_namespace_id,

@@ -2,7 +2,7 @@
 SET search_path = public, postgis, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(60);
+SELECT plan(62);
 
 
 SELECT pg_temp.new_model('a0000000-0000-7000-8000-000000000001', 'tube', NULL);
@@ -136,6 +136,18 @@ SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
 SELECT results_eq($query$SELECT started_at FROM procedures WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'f0000000-0000-7000-8000-000000000027'$query$, $expected$SELECT now() - interval '3 hours'$expected$, 'start logged hours later is accepted');
 UPDATE procedures SET status_id = 'in_progress', started_at = now() WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = 'f0000000-0000-7000-8000-000000000001';
+SAVEPOINT slot_model;
+SELECT pg_temp.new_model('a0000000-0000-7000-8000-0000000000f1', 'narrow eppendorf', 'a0000000-0000-7000-8000-000000000002');
+SELECT pg_temp.new_asset('b0000000-0000-7000-8000-0000000000f1', 'narrow eppendorf 1', 'a0000000-0000-7000-8000-0000000000f1');
+SELECT pg_temp.bind('90000000-0000-7000-8000-0000000000f1', 'f0000000-0000-7000-8000-000000000001',
+  'd0000000-0000-7000-8000-000000000004', 'b0000000-0000-7000-8000-0000000000f1');
+SELECT is((SELECT properties_frozen FROM asset_models WHERE id = 'a0000000-0000-7000-8000-0000000000f1'), TRUE, 'T381 marks the model of an asset bound to a slot of a run');
+SELECT pg_temp.new_model('a0000000-0000-7000-8000-0000000000f2', 'wide eppendorf', 'a0000000-0000-7000-8000-000000000002');
+SELECT pg_temp.new_asset('b0000000-0000-7000-8000-0000000000f2', 'wide eppendorf 1', 'a0000000-0000-7000-8000-0000000000f2');
+UPDATE procedure_assets SET asset_id = 'b0000000-0000-7000-8000-0000000000f2', asset_model_id = 'a0000000-0000-7000-8000-0000000000f2'
+  WHERE id = '90000000-0000-7000-8000-0000000000f1';
+SELECT is((SELECT properties_frozen FROM asset_models WHERE id = 'a0000000-0000-7000-8000-0000000000f2'), TRUE, 'T381 marks the model that replaces the one of a slot');
+ROLLBACK TO slot_model;
 SELECT pg_temp.bind('90000000-0000-7000-8000-000000000001', 'f0000000-0000-7000-8000-000000000001',
   'd0000000-0000-7000-8000-000000000004', 'b0000000-0000-7000-8000-000000000001');
 SELECT pg_temp.bind('90000000-0000-7000-8000-000000000002', 'f0000000-0000-7000-8000-000000000001',

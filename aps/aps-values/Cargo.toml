@@ -14,6 +14,7 @@ rosetta-uuid.workspace = true
 aps-authz-resource_kind.workspace = true
 aps-public-table_kind.workspace = true
 rosetta-utc.workspace = true
+serde_json.workspace = true
 sql-values.workspace = true
 sqlitegis.workspace = true
 aps-assets.workspace = true

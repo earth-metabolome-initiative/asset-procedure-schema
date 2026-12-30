@@ -679,6 +679,11 @@ pub mod procedure_template_constraint_argument_values_model {
         #[table_model(generated)]
         #[diesel(sql_type = ::aps_public_table_kind::sql_types::TableKind)]
         table_name_id: ::aps_public_table_kind::TableKind,
+        /// Archive state copied from the value this row specialises.
+        #[same_as(aps_values::values::archived)]
+        #[table_model(database_default)]
+        #[infallible]
+        archived: bool,
         /// Namespace of `organization_id`.
         #[same_as(aps_values::values::organization_namespace_id)]
         #[infallible]
