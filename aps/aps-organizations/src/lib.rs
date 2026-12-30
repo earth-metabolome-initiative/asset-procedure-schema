@@ -172,80 +172,6 @@ pub mod app_list_entries_model {
             self
         }
     }
-    /// Checks and sets the primary key of a `app_list_entries` row from one key
-    /// on its builder.
-    pub trait TrySetAppListEntryKey: Sized {
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_key_ref(
-            &mut self,
-            key: AppListEntryKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_key(
-            mut self,
-            key: AppListEntryKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetAppListEntryKey for T
-    where
-        T: ::diesel::associations::HasTable<Table = app_list_entries::table>
-            + ::diesel_builders::TrySetColumn<app_list_entries::app_namespace_id>
-            + ::diesel_builders::TrySetColumn<app_list_entries::app_id>
-            + ::diesel_builders::TrySetColumn<app_list_entries::version>
-            + ::diesel_builders::TrySetColumn<app_list_entries::table_name>
-            + ::diesel_builders::TrySetColumn<app_list_entries::verb>,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<app_list_entries::app_namespace_id>>::Error,
-        >,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<app_list_entries::app_id>>::Error>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<app_list_entries::version>>::Error>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<app_list_entries::table_name>>::Error>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<app_list_entries::verb>>::Error>,
-    {
-        #[inline]
-        fn try_key_ref(
-            &mut self,
-            key: AppListEntryKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<app_list_entries::app_namespace_id>::try_set_column(
-                self,
-                key.app_namespace_id,
-            )?;
-            ::diesel_builders::TrySetColumn::<app_list_entries::app_id>::try_set_column(
-                self, key.app_id,
-            )?;
-            ::diesel_builders::TrySetColumn::<app_list_entries::version>::try_set_column(
-                self,
-                key.version,
-            )?;
-            ::diesel_builders::TrySetColumn::<app_list_entries::table_name>::try_set_column(
-                self,
-                key.table_name,
-            )?;
-            ::diesel_builders::TrySetColumn::<app_list_entries::verb>::try_set_column(
-                self, key.verb,
-            )?;
-            Ok(self)
-        }
-    }
     impl ::diesel::expression_methods::EqAll<AppListEntryKey>
         for (
             app_list_entries::app_namespace_id,
@@ -425,67 +351,6 @@ pub mod app_list_versions_model {
             self
         }
     }
-    /// Checks and sets the primary key of a `app_list_versions` row from one
-    /// key on its builder.
-    pub trait TrySetAppListVersionKey: Sized {
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_key_ref(
-            &mut self,
-            key: AppListVersionKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_key(
-            mut self,
-            key: AppListVersionKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetAppListVersionKey for T
-    where
-        T: ::diesel::associations::HasTable<Table = app_list_versions::table>
-            + ::diesel_builders::TrySetColumn<app_list_versions::app_namespace_id>
-            + ::diesel_builders::TrySetColumn<app_list_versions::app_id>
-            + ::diesel_builders::TrySetColumn<app_list_versions::version>,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<app_list_versions::app_namespace_id>>::Error,
-        >,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<app_list_versions::app_id>>::Error>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<app_list_versions::version>>::Error>,
-    {
-        #[inline]
-        fn try_key_ref(
-            &mut self,
-            key: AppListVersionKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<app_list_versions::app_namespace_id>::try_set_column(
-                self,
-                key.app_namespace_id,
-            )?;
-            ::diesel_builders::TrySetColumn::<app_list_versions::app_id>::try_set_column(
-                self, key.app_id,
-            )?;
-            ::diesel_builders::TrySetColumn::<app_list_versions::version>::try_set_column(
-                self,
-                key.version,
-            )?;
-            Ok(self)
-        }
-    }
     impl ::diesel::expression_methods::EqAll<AppListVersionKey>
         for (
             app_list_versions::app_namespace_id,
@@ -656,59 +521,6 @@ pub mod app_registration_codes_model {
             self
         }
     }
-    /// Checks and sets the primary key of a `app_registration_codes` row from
-    /// one key on its builder.
-    pub trait TrySetAppRegistrationCodeKey: Sized {
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_key_ref(
-            &mut self,
-            key: AppRegistrationCodeKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_key(
-            mut self,
-            key: AppRegistrationCodeKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetAppRegistrationCodeKey for T
-    where
-        T: ::diesel::associations::HasTable<Table = app_registration_codes::table>
-            + ::diesel_builders::TrySetColumn<app_registration_codes::namespace_id>
-            + ::diesel_builders::TrySetColumn<app_registration_codes::id>,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<app_registration_codes::namespace_id>>::Error,
-        >,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<app_registration_codes::id>>::Error>,
-    {
-        #[inline]
-        fn try_key_ref(
-            &mut self,
-            key: AppRegistrationCodeKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                app_registration_codes::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<app_registration_codes::id>::try_set_column(
-                self, key.id,
-            )?;
-            Ok(self)
-        }
-    }
     impl ::diesel::expression_methods::EqAll<AppRegistrationCodeKey>
         for (app_registration_codes::namespace_id, app_registration_codes::id)
     {
@@ -870,59 +682,6 @@ pub mod app_wake_endpoints_model {
                 self, key.app_id,
             );
             self
-        }
-    }
-    /// Checks and sets the primary key of a `app_wake_endpoints` row from one
-    /// key on its builder.
-    pub trait TrySetAppWakeEndpointKey: Sized {
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_key_ref(
-            &mut self,
-            key: AppWakeEndpointKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_key(
-            mut self,
-            key: AppWakeEndpointKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetAppWakeEndpointKey for T
-    where
-        T: ::diesel::associations::HasTable<Table = app_wake_endpoints::table>
-            + ::diesel_builders::TrySetColumn<app_wake_endpoints::app_namespace_id>
-            + ::diesel_builders::TrySetColumn<app_wake_endpoints::app_id>,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<app_wake_endpoints::app_namespace_id>>::Error,
-        >,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<app_wake_endpoints::app_id>>::Error>,
-    {
-        #[inline]
-        fn try_key_ref(
-            &mut self,
-            key: AppWakeEndpointKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                app_wake_endpoints::app_namespace_id,
-            >::try_set_column(self, key.app_namespace_id)?;
-            ::diesel_builders::TrySetColumn::<app_wake_endpoints::app_id>::try_set_column(
-                self, key.app_id,
-            )?;
-            Ok(self)
         }
     }
     impl ::diesel::expression_methods::EqAll<AppWakeEndpointKey>
@@ -1107,54 +866,6 @@ pub mod apps_model {
             self
         }
     }
-    /// Checks and sets the primary key of a `apps` row from one key on its
-    /// builder.
-    pub trait TrySetAppKey: Sized {
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_key_ref(
-            &mut self,
-            key: AppKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_key(mut self, key: AppKey) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetAppKey for T
-    where
-        T: ::diesel::associations::HasTable<Table = apps::table>
-            + ::diesel_builders::TrySetColumn<apps::namespace_id>
-            + ::diesel_builders::TrySetColumn<apps::id>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<apps::namespace_id>>::Error>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<apps::id>>::Error>,
-    {
-        #[inline]
-        fn try_key_ref(
-            &mut self,
-            key: AppKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<apps::namespace_id>::try_set_column(
-                self,
-                key.namespace_id,
-            )?;
-            ::diesel_builders::TrySetColumn::<apps::id>::try_set_column(self, key.id)?;
-            Ok(self)
-        }
-    }
     impl ::diesel::expression_methods::EqAll<AppKey> for (apps::namespace_id, apps::id) {
         type Output = <(apps::namespace_id, apps::id) as ::diesel::expression_methods::EqAll<(
             ::rosetta_uuid::Uuid,
@@ -1191,58 +902,6 @@ pub mod apps_model {
             );
             ::diesel_builders::SetColumn::<apps::organization_id>::set_column(self, key.id);
             self
-        }
-    }
-    /// Checks and sets the `organization_namespace_id, organization_id` columns
-    /// of a `apps` row from one key on its builder.
-    pub trait TrySetAppOrganizationKey: Sized {
-        /// Checks and sets `organization_namespace_id`, `organization_id` from
-        /// `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_organization_key_ref(
-            &mut self,
-            key: ::aps_organizations::OrganizationKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets `organization_namespace_id`, `organization_id` from
-        /// `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_organization_key(
-            mut self,
-            key: ::aps_organizations::OrganizationKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_organization_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetAppOrganizationKey for T
-    where
-        T: ::diesel_builders::TrySetColumn<apps::organization_namespace_id>
-            + ::diesel_builders::TrySetColumn<apps::organization_id>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<apps::organization_namespace_id>>::Error>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<apps::organization_id>>::Error>,
-    {
-        #[inline]
-        fn try_organization_key_ref(
-            &mut self,
-            key: ::aps_organizations::OrganizationKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<apps::organization_namespace_id>::try_set_column(
-                self,
-                key.namespace_id,
-            )?;
-            ::diesel_builders::TrySetColumn::<apps::organization_id>::try_set_column(self, key.id)?;
-            Ok(self)
         }
     }
     ::diesel::allow_tables_to_appear_in_same_query!(apps, ::aps_organizations::organizations);
@@ -1388,57 +1047,6 @@ pub mod grantees_model {
             );
             ::diesel_builders::SetColumn::<grantees::id>::set_column(self, key.id);
             self
-        }
-    }
-    /// Checks and sets the primary key of a `grantees` row from one key on its
-    /// builder.
-    pub trait TrySetGranteeKey: Sized {
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_key_ref(
-            &mut self,
-            key: GranteeKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_key(
-            mut self,
-            key: GranteeKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetGranteeKey for T
-    where
-        T: ::diesel::associations::HasTable<Table = grantees::table>
-            + ::diesel_builders::TrySetColumn<grantees::namespace_id>
-            + ::diesel_builders::TrySetColumn<grantees::id>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<grantees::namespace_id>>::Error>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<grantees::id>>::Error>,
-    {
-        #[inline]
-        fn try_key_ref(
-            &mut self,
-            key: GranteeKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<grantees::namespace_id>::try_set_column(
-                self,
-                key.namespace_id,
-            )?;
-            ::diesel_builders::TrySetColumn::<grantees::id>::try_set_column(self, key.id)?;
-            Ok(self)
         }
     }
     impl ::diesel::expression_methods::EqAll<GranteeKey> for (grantees::namespace_id, grantees::id) {
@@ -1636,57 +1244,6 @@ pub mod invitations_model {
             self
         }
     }
-    /// Checks and sets the primary key of a `invitations` row from one key on
-    /// its builder.
-    pub trait TrySetInvitationKey: Sized {
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_key_ref(
-            &mut self,
-            key: InvitationKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_key(
-            mut self,
-            key: InvitationKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetInvitationKey for T
-    where
-        T: ::diesel::associations::HasTable<Table = invitations::table>
-            + ::diesel_builders::TrySetColumn<invitations::namespace_id>
-            + ::diesel_builders::TrySetColumn<invitations::id>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<invitations::namespace_id>>::Error>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<invitations::id>>::Error>,
-    {
-        #[inline]
-        fn try_key_ref(
-            &mut self,
-            key: InvitationKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<invitations::namespace_id>::try_set_column(
-                self,
-                key.namespace_id,
-            )?;
-            ::diesel_builders::TrySetColumn::<invitations::id>::try_set_column(self, key.id)?;
-            Ok(self)
-        }
-    }
     impl ::diesel::expression_methods::EqAll<InvitationKey>
         for (invitations::namespace_id, invitations::id)
     {
@@ -1725,60 +1282,6 @@ pub mod invitations_model {
             );
             ::diesel_builders::SetColumn::<invitations::organization_id>::set_column(self, key.id);
             self
-        }
-    }
-    /// Checks and sets the `organization_namespace_id, organization_id` columns
-    /// of a `invitations` row from one key on its builder.
-    pub trait TrySetInvitationOrganizationKey: Sized {
-        /// Checks and sets `organization_namespace_id`, `organization_id` from
-        /// `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_organization_key_ref(
-            &mut self,
-            key: ::aps_organizations::OrganizationKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets `organization_namespace_id`, `organization_id` from
-        /// `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_organization_key(
-            mut self,
-            key: ::aps_organizations::OrganizationKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_organization_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetInvitationOrganizationKey for T
-    where
-        T: ::diesel_builders::TrySetColumn<invitations::organization_namespace_id>
-            + ::diesel_builders::TrySetColumn<invitations::organization_id>,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<invitations::organization_namespace_id>>::Error,
-        >,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<invitations::organization_id>>::Error>,
-    {
-        #[inline]
-        fn try_organization_key_ref(
-            &mut self,
-            key: ::aps_organizations::OrganizationKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                invitations::organization_namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<invitations::organization_id>::try_set_column(
-                self, key.id,
-            )?;
-            Ok(self)
         }
     }
     ::diesel::allow_tables_to_appear_in_same_query!(
@@ -1998,74 +1501,6 @@ pub mod organizations_model {
             self
         }
     }
-    /// Checks and sets the primary key of a `organizations` row from one key on
-    /// its builder.
-    pub trait TrySetOrganizationKey: Sized {
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_key_ref(
-            &mut self,
-            key: OrganizationKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_key(
-            mut self,
-            key: OrganizationKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetOrganizationKey for T
-    where
-        T: ::diesel::associations::HasTable<Table = organizations::table>
-            + ::diesel_builders::TrySetColumn<organizations::namespace_id>
-            + ::diesel_builders::TrySetColumn<organizations::id>
-            + ::diesel_builders::TrySetColumn<::aps_organizations::grantees::namespace_id>
-            + ::diesel_builders::TrySetColumn<::aps_organizations::grantees::id>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<organizations::namespace_id>>::Error>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<organizations::id>>::Error>,
-        ::validation_errors::ValidationError:
-            From<
-                <T as ::diesel_builders::ValidateColumn<
-                    ::aps_organizations::grantees::namespace_id,
-                >>::Error,
-            >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<::aps_organizations::grantees::id>>::Error,
-        >,
-    {
-        #[inline]
-        fn try_key_ref(
-            &mut self,
-            key: OrganizationKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<organizations::namespace_id>::try_set_column(
-                self,
-                key.namespace_id,
-            )?;
-            ::diesel_builders::TrySetColumn::<organizations::id>::try_set_column(self, key.id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_organizations::grantees::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<::aps_organizations::grantees::id>::try_set_column(
-                self, key.id,
-            )?;
-            Ok(self)
-        }
-    }
     impl From<OrganizationKey> for ::aps_organizations::GranteeKey {
         #[inline]
         fn from(key: OrganizationKey) -> Self {
@@ -2247,74 +1682,6 @@ pub mod share_links_model {
             self
         }
     }
-    /// Checks and sets the primary key of a `share_links` row from one key on
-    /// its builder.
-    pub trait TrySetShareLinkKey: Sized {
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_key_ref(
-            &mut self,
-            key: ShareLinkKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_key(
-            mut self,
-            key: ShareLinkKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetShareLinkKey for T
-    where
-        T: ::diesel::associations::HasTable<Table = share_links::table>
-            + ::diesel_builders::TrySetColumn<share_links::namespace_id>
-            + ::diesel_builders::TrySetColumn<share_links::id>
-            + ::diesel_builders::TrySetColumn<::aps_organizations::grantees::namespace_id>
-            + ::diesel_builders::TrySetColumn<::aps_organizations::grantees::id>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<share_links::namespace_id>>::Error>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<share_links::id>>::Error>,
-        ::validation_errors::ValidationError:
-            From<
-                <T as ::diesel_builders::ValidateColumn<
-                    ::aps_organizations::grantees::namespace_id,
-                >>::Error,
-            >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<::aps_organizations::grantees::id>>::Error,
-        >,
-    {
-        #[inline]
-        fn try_key_ref(
-            &mut self,
-            key: ShareLinkKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<share_links::namespace_id>::try_set_column(
-                self,
-                key.namespace_id,
-            )?;
-            ::diesel_builders::TrySetColumn::<share_links::id>::try_set_column(self, key.id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_organizations::grantees::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<::aps_organizations::grantees::id>::try_set_column(
-                self, key.id,
-            )?;
-            Ok(self)
-        }
-    }
     impl From<ShareLinkKey> for ::aps_organizations::GranteeKey {
         #[inline]
         fn from(key: ShareLinkKey) -> Self {
@@ -2359,60 +1726,6 @@ pub mod share_links_model {
             );
             ::diesel_builders::SetColumn::<share_links::organization_id>::set_column(self, key.id);
             self
-        }
-    }
-    /// Checks and sets the `organization_namespace_id, organization_id` columns
-    /// of a `share_links` row from one key on its builder.
-    pub trait TrySetShareLinkOrganizationKey: Sized {
-        /// Checks and sets `organization_namespace_id`, `organization_id` from
-        /// `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_organization_key_ref(
-            &mut self,
-            key: ::aps_organizations::OrganizationKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets `organization_namespace_id`, `organization_id` from
-        /// `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_organization_key(
-            mut self,
-            key: ::aps_organizations::OrganizationKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_organization_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetShareLinkOrganizationKey for T
-    where
-        T: ::diesel_builders::TrySetColumn<share_links::organization_namespace_id>
-            + ::diesel_builders::TrySetColumn<share_links::organization_id>,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<share_links::organization_namespace_id>>::Error,
-        >,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<share_links::organization_id>>::Error>,
-    {
-        #[inline]
-        fn try_organization_key_ref(
-            &mut self,
-            key: ::aps_organizations::OrganizationKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                share_links::organization_namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<share_links::organization_id>::try_set_column(
-                self, key.id,
-            )?;
-            Ok(self)
         }
     }
     ::diesel::allow_tables_to_appear_in_same_query!(share_links, ::aps_organizations::grantees);
@@ -2681,71 +1994,6 @@ pub mod teams_model {
             self
         }
     }
-    /// Checks and sets the primary key of a `teams` row from one key on its
-    /// builder.
-    pub trait TrySetTeamKey: Sized {
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_key_ref(
-            &mut self,
-            key: TeamKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_key(mut self, key: TeamKey) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetTeamKey for T
-    where
-        T: ::diesel::associations::HasTable<Table = teams::table>
-            + ::diesel_builders::TrySetColumn<teams::namespace_id>
-            + ::diesel_builders::TrySetColumn<teams::id>
-            + ::diesel_builders::TrySetColumn<::aps_organizations::grantees::namespace_id>
-            + ::diesel_builders::TrySetColumn<::aps_organizations::grantees::id>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<teams::namespace_id>>::Error>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<teams::id>>::Error>,
-        ::validation_errors::ValidationError:
-            From<
-                <T as ::diesel_builders::ValidateColumn<
-                    ::aps_organizations::grantees::namespace_id,
-                >>::Error,
-            >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<::aps_organizations::grantees::id>>::Error,
-        >,
-    {
-        #[inline]
-        fn try_key_ref(
-            &mut self,
-            key: TeamKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<teams::namespace_id>::try_set_column(
-                self,
-                key.namespace_id,
-            )?;
-            ::diesel_builders::TrySetColumn::<teams::id>::try_set_column(self, key.id)?;
-            ::diesel_builders::TrySetColumn::<
-                ::aps_organizations::grantees::namespace_id,
-            >::try_set_column(self, key.namespace_id)?;
-            ::diesel_builders::TrySetColumn::<::aps_organizations::grantees::id>::try_set_column(
-                self, key.id,
-            )?;
-            Ok(self)
-        }
-    }
     impl From<TeamKey> for ::aps_organizations::GranteeKey {
         #[inline]
         fn from(key: TeamKey) -> Self {
@@ -2787,60 +2035,6 @@ pub mod teams_model {
             );
             ::diesel_builders::SetColumn::<teams::organization_id>::set_column(self, key.id);
             self
-        }
-    }
-    /// Checks and sets the `organization_namespace_id, organization_id` columns
-    /// of a `teams` row from one key on its builder.
-    pub trait TrySetTeamOrganizationKey: Sized {
-        /// Checks and sets `organization_namespace_id`, `organization_id` from
-        /// `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_organization_key_ref(
-            &mut self,
-            key: ::aps_organizations::OrganizationKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets `organization_namespace_id`, `organization_id` from
-        /// `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_organization_key(
-            mut self,
-            key: ::aps_organizations::OrganizationKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_organization_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetTeamOrganizationKey for T
-    where
-        T: ::diesel_builders::TrySetColumn<teams::organization_namespace_id>
-            + ::diesel_builders::TrySetColumn<teams::organization_id>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<teams::organization_namespace_id>>::Error>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<teams::organization_id>>::Error>,
-    {
-        #[inline]
-        fn try_organization_key_ref(
-            &mut self,
-            key: ::aps_organizations::OrganizationKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<teams::organization_namespace_id>::try_set_column(
-                self,
-                key.namespace_id,
-            )?;
-            ::diesel_builders::TrySetColumn::<teams::organization_id>::try_set_column(
-                self, key.id,
-            )?;
-            Ok(self)
         }
     }
     ::diesel::allow_tables_to_appear_in_same_query!(teams, ::aps_organizations::grantees);

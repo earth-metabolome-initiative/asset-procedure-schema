@@ -1150,7 +1150,7 @@ checksum = "65036b2f761dc2d20b4634890f73bdbad811d5edb677f84fd652ae9256051fcb"
 [[package]]
 name = "connetto-client"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-rs?branch=main#a640556a6a1d2de80adecb1392c92c420c932054"
+source = "git+https://github.com/connetto-rs/connetto-rs?branch=main#955285d8a85267afe1e11336ca933f74890665bd"
 dependencies = [
  "base64",
  "connetto-core",
@@ -1187,7 +1187,7 @@ dependencies = [
 [[package]]
 name = "connetto-core"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-rs?branch=main#a640556a6a1d2de80adecb1392c92c420c932054"
+source = "git+https://github.com/connetto-rs/connetto-rs?branch=main#955285d8a85267afe1e11336ca933f74890665bd"
 dependencies = [
  "diesel",
  "futures-util",
@@ -1229,7 +1229,7 @@ source = "git+https://github.com/connetto-rs/connetto-schema?rev=62b81108a4b9edb
 [[package]]
 name = "connetto-translate"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-rs?branch=main#a640556a6a1d2de80adecb1392c92c420c932054"
+source = "git+https://github.com/connetto-rs/connetto-rs?branch=main#955285d8a85267afe1e11336ca933f74890665bd"
 dependencies = [
  "connetto-core",
  "diesel",
@@ -1412,8 +1412,9 @@ dependencies = [
 
 [[package]]
 name = "diesel-builders"
-version = "0.3.1"
-source = "git+https://github.com/connetto-rs/diesel-builders?branch=main#6e389b3f30fcf099b386dc6e356a8d2ef468042f"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2b0868f958b7db6b402dc5da795c633a97b9de5e1873fa1dd3ecc649c50f75ac"
 dependencies = [
  "diesel",
  "diesel-builders-derive",
@@ -1425,8 +1426,9 @@ dependencies = [
 
 [[package]]
 name = "diesel-builders-derive"
-version = "0.3.1"
-source = "git+https://github.com/connetto-rs/diesel-builders?branch=main#6e389b3f30fcf099b386dc6e356a8d2ef468042f"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "05a723713cc25019206a65d0e3bc50faf0cd20ca3bb0c0354990cba9c523229d"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1580,7 +1582,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3336,7 +3338,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3643,7 +3645,7 @@ dependencies = [
 [[package]]
 name = "sql_relations"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/synql?branch=main#9916496ec5bd0a0c3661333c60225f3e679bb5d0"
+source = "git+https://github.com/connetto-rs/synql?branch=main#1f4dfe50ef3d659eec6e333dba8c92dc9a7f1054"
 dependencies = [
  "sql-traits",
  "sqlparser",
@@ -3658,7 +3660,7 @@ checksum = "3bbd3cea1af3f188e6608fc3dee34d27b6b41758ffc2c1a4edea2ebbaebe2ca8"
 [[package]]
 name = "sqlippy"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/SQLippy?branch=main#6565a9ab12a38f9373d36a3ea239a28e44a525e2"
+source = "git+https://github.com/connetto-rs/SQLippy?branch=main#a6d9ff0931511a4bde49a7ae083b55d1f2b8dd9e"
 dependencies = [
  "heck",
  "inflection-rs",
@@ -3715,7 +3717,7 @@ dependencies = [
 [[package]]
 name = "sqlparser"
 version = "0.64.0"
-source = "git+https://github.com/apache/datafusion-sqlparser-rs?branch=main#8e29518f8601079d4e6e0f8dace182a53e720d34"
+source = "git+https://github.com/apache/datafusion-sqlparser-rs?branch=main#67dd7e6916636eb5686702f83655e23bb438f671"
 dependencies = [
  "log",
  "recursive",
@@ -3786,7 +3788,7 @@ dependencies = [
 [[package]]
 name = "sqlparser_derive"
 version = "0.7.0"
-source = "git+https://github.com/apache/datafusion-sqlparser-rs?branch=main#8e29518f8601079d4e6e0f8dace182a53e720d34"
+source = "git+https://github.com/apache/datafusion-sqlparser-rs?branch=main#67dd7e6916636eb5686702f83655e23bb438f671"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3881,7 +3883,7 @@ dependencies = [
 [[package]]
 name = "synql"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/synql?branch=main#9916496ec5bd0a0c3661333c60225f3e679bb5d0"
+source = "git+https://github.com/connetto-rs/synql?branch=main#1f4dfe50ef3d659eec6e333dba8c92dc9a7f1054"
 dependencies = [
  "enumflags2",
  "geometric-traits",
@@ -3949,10 +3951,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4279,7 +4281,8 @@ dependencies = [
 [[package]]
 name = "tuplities"
 version = "0.2.0"
-source = "git+https://github.com/connetto-rs/tuplities?branch=main#dfdca67a6df84e3eca241b3308d8729c66578f53"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "858331f5e5080803f141b9611438da74c75722175807425dc287e61910ea9e24"
 dependencies = [
  "typenum",
 ]
@@ -4393,8 +4396,9 @@ dependencies = [
 
 [[package]]
 name = "validation-errors"
-version = "0.3.1"
-source = "git+https://github.com/connetto-rs/diesel-builders?branch=main#6e389b3f30fcf099b386dc6e356a8d2ef468042f"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9312efd473081f4d1d7d0cbdba3318cbff925974512f1b216f2d0ae058ad9606"
 dependencies = [
  "diesel",
  "diesel-builders",
