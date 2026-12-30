@@ -2,6 +2,14 @@
 ignore:
   - "aps/**"
 
+# Release builds inline short functions, so the lines counted as run change between builds.
+coverage:
+  status:
+    project:
+      default:
+        target: auto
+        threshold: 1%
+
 # The coverage job and the gate job, which runs the builder, each upload once.
 codecov:
   notify:
