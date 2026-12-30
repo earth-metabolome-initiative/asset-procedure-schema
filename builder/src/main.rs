@@ -1,18 +1,13 @@
 //! Builder executable that validates the APS schema and generates the `aps/`
 //! crates.
-use std::{
-    collections::{HashMap, HashSet},
-    ffi::OsString,
-    path::Path,
-    process::Command,
-};
+use std::{ffi::OsString, path::Path, process::Command};
 
 use pg_diesel::{PgDieselDatabase, model_metadata::PgTable};
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
 use sql_traits::{
     prelude::{IdentifierCase, TargetName},
-    traits::{DatabaseLike, ForeignKeyLike, TableLike},
+    traits::{DatabaseLike, TableLike},
 };
 use synql::prelude::*;
 use time_requirements::{prelude::TimeTracker, task::Task};
@@ -99,80 +94,53 @@ fn generate_shape(
     Ok(shape::shape_const(table, db)?)
 }
 
-/// Pairs of tables that no foreign key relates but a query joins, each
-/// allowed in one query. `aps-connetto` joins `assets` to
-/// `asset_model_ancestors` to list the assets a slot's model accepts.
-const JOINED_WITHOUT_FOREIGN_KEY: &[(&str, &str)] = &[("assets", "asset_model_ancestors")];
+/// The table whose crate allows its join to [`JOINED_TABLE`]. No foreign key
+/// relates the two, and `aps-connetto` joins them to list the assets a slot's
+/// model accepts.
+const JOINING_TABLE: &str = "asset_model_ancestors";
+/// The table [`JOINING_TABLE`] is joined to.
+const JOINED_TABLE: &str = "assets";
+/// The crate of [`JOINED_TABLE`], which the crate of [`JOINING_TABLE`] depends
+/// on to name both tables.
+const JOINED_CRATE: &str = "aps-assets";
 
-/// Whether the crate of `from` depends on the crate of `to`, directly or
-/// through other crates, as the foreign keys of their tables make it.
-fn crate_reaches(
-    from: &PgTable,
-    to: &PgTable,
-    db: &PgDieselDatabase,
-    workspace: &Workspace,
-) -> Result<bool, synql::Error> {
-    let mut dependencies: HashMap<String, HashSet<String>> = HashMap::new();
-    for host in db.tables() {
-        let host_crate = host.crate_ident(workspace).to_string();
-        for foreign_key in host.foreign_keys(db)? {
-            let referenced_crate =
-                foreign_key.referenced_table(db)?.crate_ident(workspace).to_string();
-            if referenced_crate != host_crate {
-                dependencies.entry(host_crate.clone()).or_default().insert(referenced_crate);
-            }
-        }
-    }
-    let target = to.crate_ident(workspace).to_string();
-    let mut visited = HashSet::new();
-    let mut pending = vec![from.crate_ident(workspace).to_string()];
-    while let Some(current) = pending.pop() {
-        if current == target {
-            return Ok(true);
-        }
-        if visited.insert(current.clone()) {
-            pending.extend(dependencies.get(&current).into_iter().flatten().cloned());
-        }
-    }
-    Ok(false)
-}
-
-/// Callback allowing each pair of [`JOINED_WITHOUT_FOREIGN_KEY`] holding
-/// `host_table` in one query, emitted in the crate depending on the crate of
-/// the other table of the pair, which alone may name both.
+/// Callback allowing [`JOINING_TABLE`] and [`JOINED_TABLE`] in one query.
 ///
 /// # Panics
 ///
-/// Panics if a table of a pair is not found in the database.
-fn generate_join_allowances(
+/// Panics if [`JOINED_TABLE`] is not found in the database or
+/// [`JOINED_CRATE`] is not its crate.
+fn generate_join_allowance(
     host_table: &PgTable,
     db: &PgDieselDatabase,
     workspace: &Workspace,
 ) -> Result<Option<TokenStream>, synql::Error> {
-    let host_ident = host_table.table_snake_ident();
-    let mut allowances = Vec::new();
-    for &(first, second) in JOINED_WITHOUT_FOREIGN_KEY {
-        let other_name = match host_table.table_name() {
-            name if name == first => second,
-            name if name == second => first,
-            _ => continue,
-        };
-        let other_table = table(db, other_name)?;
-        let hosts_pair = if host_table.crate_ident(workspace) == other_table.crate_ident(workspace)
-        {
-            host_table.table_name() == first
-        } else {
-            crate_reaches(host_table, other_table, db, workspace)?
-        };
-        if hosts_pair {
-            let other_crate_ident = other_table.crate_ident(workspace);
-            let other_ident = other_table.table_snake_ident();
-            allowances.push(quote! {
-                ::diesel::allow_tables_to_appear_in_same_query!(#host_ident, #other_crate_ident::#other_ident);
-            });
-        }
+    if host_table.table_name() != JOINING_TABLE {
+        return Ok(None);
     }
-    Ok((!allowances.is_empty()).then(|| quote! { #(#allowances)* }))
+    let joined_table = table(db, JOINED_TABLE)?;
+    assert_eq!(
+        joined_table.crate_name(workspace),
+        JOINED_CRATE,
+        "`JOINED_CRATE` is not the crate of `{JOINED_TABLE}`"
+    );
+    let host_ident = host_table.table_snake_ident();
+    let joined_crate_ident = joined_table.crate_ident(workspace);
+    let joined_ident = joined_table.table_snake_ident();
+    Ok(Some(quote! {
+        ::diesel::allow_tables_to_appear_in_same_query!(#host_ident, #joined_crate_ident::#joined_ident);
+    }))
+}
+
+/// Callback making the crate of [`JOINING_TABLE`] depend on [`JOINED_CRATE`].
+fn generate_toml_join_allowance(
+    table: &PgTable,
+    _db: &PgDieselDatabase,
+) -> Result<Option<TomlDependency>, synql::Error> {
+    if table.table_name() != JOINING_TABLE {
+        return Ok(None);
+    }
+    Ok(Some(TomlDependency::new(JOINED_CRATE).workspace(true)?))
 }
 
 /// Callback adding `procedure-like` to the crates whose generated code names
@@ -368,8 +336,9 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
             .format_code()
             .callback(generate_procedure_like)
             .callback(generate_shape)
-            .callback(generate_join_allowances)
+            .callback(generate_join_allowance)
             .toml_callback(generate_toml_procedure_like)
+            .toml_callback(generate_toml_join_allowance)
             .sink_callback(generate_shape_lookups)
             .sink_callback(generate_typed_rows)
             .sink_callback(generate_table_kind_export)
@@ -446,28 +415,28 @@ mod tests {
 
     use synql::prelude::Workspace;
 
-    use super::{Mode, ModeError, generate_join_allowances, table};
+    use super::{JOINED_TABLE, JOINING_TABLE, Mode, ModeError, generate_join_allowance, table};
 
-    /// The allowances emitted beside `assets`, `middles` and
-    /// `asset_model_ancestors`, which `sql` creates, with the tables of
-    /// `grouped` generated into one crate.
-    fn join_allowances(sql: &str, grouped: &[&str]) -> [Option<String>; 3] {
-        let database = crate::gate::fixture(sql);
+    /// The allowance emitted beside `name` when the crate of each table of
+    /// `crates` is named after the table paired with it.
+    fn join_allowance(name: &str, crates: &[(&str, &str)]) -> Option<String> {
+        let database = crate::gate::fixture(
+            "CREATE TABLE assets (id INT PRIMARY KEY);
+             CREATE TABLE asset_model_ancestors (id INT PRIMARY KEY);",
+        );
         let workspace: Workspace = Workspace::new()
             .name("aps")
             .expect("a valid workspace name")
             .crate_tables(
-                grouped
+                crates
                     .iter()
-                    .map(|name| ((*name).to_owned(), "grouped".to_owned()))
+                    .map(|&(table, named_after)| (table.to_owned(), named_after.to_owned()))
                     .collect::<HashMap<_, _>>(),
             )
             .into();
-        ["assets", "middles", "asset_model_ancestors"].map(|name| {
-            generate_join_allowances(table(&database, name).unwrap(), &database, &workspace)
-                .unwrap()
-                .map(|allowances| allowances.to_string().replace(' ', ""))
-        })
+        generate_join_allowance(table(&database, name).unwrap(), &database, &workspace)
+            .unwrap()
+            .map(|allowance| allowance.to_string().replace(' ', ""))
     }
 
     /// The mode `arguments` select.
@@ -491,56 +460,19 @@ mod tests {
     }
 
     #[test]
-    fn a_join_is_allowed_in_the_crate_that_depends_on_the_other_table() {
-        // The search from `asset_model_ancestors` meets `bases` on two paths.
-        let ancestors_reached = join_allowances(
-            "CREATE TABLE bases (id INT PRIMARY KEY);
-             CREATE TABLE lefts (id INT PRIMARY KEY REFERENCES bases (id));
-             CREATE TABLE rights (id INT PRIMARY KEY REFERENCES bases (id));
-             CREATE TABLE asset_model_ancestors (id INT PRIMARY KEY REFERENCES lefts (id), right_id INT REFERENCES rights (id));
-             CREATE TABLE middles (id INT PRIMARY KEY REFERENCES asset_model_ancestors (id));
-             CREATE TABLE assets (id INT PRIMARY KEY REFERENCES middles (id));",
-            &[],
-        );
+    fn a_join_without_foreign_key_is_allowed_beside_one_table() {
+        assert_eq!(join_allowance(JOINED_TABLE, &[]), None);
         assert_eq!(
-            ancestors_reached,
-            [
-                Some("::diesel::allow_tables_to_appear_in_same_query!(assets,aps_asset_model_ancestors::asset_model_ancestors);".to_owned()),
-                None,
-                None,
-            ]
-        );
-        let assets_reached = join_allowances(
-            "CREATE TABLE assets (id INT PRIMARY KEY);
-             CREATE TABLE middles (id INT PRIMARY KEY REFERENCES assets (id));
-             CREATE TABLE asset_model_ancestors (id INT PRIMARY KEY REFERENCES middles (id));",
-            &[],
-        );
-        assert_eq!(
-            assets_reached,
-            [
-                None,
-                None,
-                Some("::diesel::allow_tables_to_appear_in_same_query!(asset_model_ancestors,aps_assets::assets);".to_owned()),
-            ]
+            join_allowance(JOINING_TABLE, &[]).as_deref(),
+            Some(
+                "::diesel::allow_tables_to_appear_in_same_query!(asset_model_ancestors,aps_assets::assets);"
+            )
         );
     }
 
     #[test]
-    fn a_join_of_two_tables_of_one_crate_is_allowed_once() {
-        let allowances = join_allowances(
-            "CREATE TABLE assets (id INT PRIMARY KEY);
-             CREATE TABLE middles (id INT PRIMARY KEY);
-             CREATE TABLE asset_model_ancestors (id INT PRIMARY KEY);",
-            &["assets", "asset_model_ancestors"],
-        );
-        assert_eq!(
-            allowances,
-            [
-                Some("::diesel::allow_tables_to_appear_in_same_query!(assets,aps_grouped::asset_model_ancestors);".to_owned()),
-                None,
-                None,
-            ]
-        );
+    #[should_panic(expected = "`JOINED_CRATE` is not the crate of `assets`")]
+    fn a_split_moving_the_joined_table_to_another_crate_is_refused() {
+        join_allowance(JOINING_TABLE, &[(JOINED_TABLE, "grouped")]);
     }
 }
