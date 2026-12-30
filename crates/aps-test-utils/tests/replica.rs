@@ -4911,6 +4911,77 @@ fn t350_versions_keep_the_first_version_of_their_chain() {
         .expect("second version");
 }
 
+/// The server alone judges origins, so a publication it refuses stands on the
+/// device until the server sends the draft back.
+#[test]
+fn t353_a_publication_the_server_refuses_returns_to_a_draft() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (study, dose) = replica
+        .deliver(|connection| {
+            let required = insert_weighing(connection, &tenant, model, "weigh", false)?;
+            let other = insert_weighing(connection, &tenant, model, "weigh elsewhere", false)?;
+            let dosing = insert_template(connection, &tenant, "dose")?;
+            let weight = insert_required_number(connection, &tenant, dosing, "weight", "input")?;
+            insert_requirement(
+                connection,
+                &tenant,
+                Requirement {
+                    template: dosing,
+                    input: (weight, "number"),
+                    owner: &tenant,
+                    required: (required.template, required.mass),
+                    presence: "required",
+                    through_sources: false,
+                    maximum_age: None,
+                    hidden: None,
+                },
+            )?;
+            publish_template(connection, &tenant, dosing)?;
+            let study = insert_template(connection, &tenant, "study")?;
+            let mass = insert_required_number(connection, &tenant, study, "mass", "local")?;
+            let weigh = insert_call(
+                connection,
+                &tenant,
+                study,
+                other.template,
+                0,
+                None,
+                &[(other.mass, mass)],
+            )?;
+            let dose = insert_call(connection, &tenant, study, dosing, 1, None, &[(weight, mass)])?;
+            insert_edge(connection, &tenant, study, (weigh, 0), (dose, 1))?;
+            Ok((study, dose))
+        })
+        .expect("draft whose dose takes the mass of another template");
+    let unbind = |connection: &mut SqliteConnection| {
+        diesel::delete(
+            procedure_template_call_bindings::table
+                .filter(procedure_template_call_bindings::step_id.eq(dose)),
+        )
+        .execute(connection)
+    };
+    replica
+        .write(|connection| publish_template(connection, &tenant, study))
+        .expect("publication left to the server");
+    replica.write(unbind).expect_err("published definition");
+    replica
+        .deliver(|connection| {
+            update(procedure_templates::table.find((tenant.namespace(), study)))
+                .set(procedure_templates::state_id.eq("draft"))
+                .execute(connection)
+        })
+        .expect("draft sent back");
+    let bindings = |connection: &mut SqliteConnection| {
+        procedure_template_call_bindings::table
+            .filter(procedure_template_call_bindings::step_id.eq(dose))
+            .count()
+            .get_result::<i64>(connection)
+    };
+    assert_eq!(replica.write(bindings).expect("bindings before the correction"), 1);
+    replica.write(unbind).expect("draft open to its correction");
+    assert_eq!(replica.write(bindings).expect("bindings after the correction"), 0);
+}
+
 #[test]
 fn t372_rules_do_not_read_the_origin_run() {
     let (mut replica, tenant, model) = lookup_replica();

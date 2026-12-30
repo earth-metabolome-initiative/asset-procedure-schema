@@ -28,3 +28,4 @@ All notable changes to this project will be documented in this file.
 * A call binding names the output it binds when that output may end without a value.
 * Publishing a procedure template refuses a step over a collection with no failure statement, an output holding one value per element of an inner loop, and a chain of more than four calls.
 * A published procedure template keeps its variables, choices, rules, bindings, statements, constraints and origin requirements.
+* Publishing a procedure template refuses a step that can never meet an origin requirement of its input, naming the step, the input and the cause.

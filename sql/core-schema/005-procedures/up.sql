@@ -1702,6 +1702,334 @@ CREATE TRIGGER procedure_template_origin_condition_values_freeze AFTER INSERT OR
 -- Rejects a fixed value of a constraint added to or removed from a template that is not a draft.
 CREATE TRIGGER procedure_template_constraint_argument_values_freeze AFTER INSERT OR DELETE ON procedure_template_constraint_argument_values
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_member();
+
+-- Refuses publishing a template with a step that can never meet an origin requirement of one of its inputs,
+-- its own or one it passes on to a call below. What only a run can tell is left to the run.
+CREATE FUNCTION guard_procedure_template_origins() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    refusal TEXT;
+BEGIN
+    -- Each variable of a call, at any depth, that holds what a step passes in or out, with the variable of the published template or the fixed value it holds.
+    WITH RECURSIVE reach AS (
+        SELECT binding.step_namespace_id, binding.step_id, binding.child_template_namespace_id AS callee_namespace_id, binding.child_template_id AS callee_id,
+            binding.child_variable_namespace_id AS callee_variable_namespace_id, binding.child_variable_id AS callee_variable_id,
+            binding.child_direction_id AS direction_id, binding.child_role_id AS role_id,
+            binding.parent_variable_namespace_id AS bound_namespace_id, binding.parent_variable_id AS bound_id,
+            NULL::UUID AS fixed_namespace_id, NULL::UUID AS fixed_id,
+            binding.child_template_namespace_id AS template_namespace_id, binding.child_template_id AS template_id,
+            binding.child_variable_namespace_id AS variable_namespace_id, binding.child_variable_id AS variable_id,
+            binding.child_direction_id = 'output' AS is_output, binding.step_namespace_id::TEXT || binding.step_id::TEXT || binding.child_template_namespace_id::TEXT || binding.child_template_id::TEXT AS call_path, 1 AS depth
+        FROM public.procedure_template_call_bindings binding
+        WHERE (binding.parent_template_namespace_id, binding.parent_template_id) = (NEW.namespace_id, NEW.id)
+          AND (binding.organization_namespace_id, binding.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+        UNION
+        SELECT argument.step_namespace_id, argument.step_id, argument.child_template_namespace_id, argument.child_template_id,
+            argument.child_variable_namespace_id, argument.child_variable_id, 'input', NULL, NULL, NULL, argument.namespace_id, argument.id,
+            argument.child_template_namespace_id, argument.child_template_id, argument.child_variable_namespace_id, argument.child_variable_id,
+            FALSE, argument.step_namespace_id::TEXT || argument.step_id::TEXT || argument.child_template_namespace_id::TEXT || argument.child_template_id::TEXT, 1
+        FROM public.procedure_template_argument_values argument
+        WHERE (argument.parent_template_namespace_id, argument.parent_template_id) = (NEW.namespace_id, NEW.id)
+          AND (argument.organization_namespace_id, argument.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+        UNION
+        SELECT reached.step_namespace_id, reached.step_id, reached.callee_namespace_id, reached.callee_id, reached.callee_variable_namespace_id,
+            reached.callee_variable_id, reached.direction_id, reached.role_id, reached.bound_namespace_id, reached.bound_id, reached.fixed_namespace_id, reached.fixed_id,
+            inner_binding.child_template_namespace_id, inner_binding.child_template_id, inner_binding.child_variable_namespace_id, inner_binding.child_variable_id,
+            reached.is_output AND inner_binding.child_direction_id = 'output',
+            reached.call_path || inner_binding.step_namespace_id::TEXT || inner_binding.step_id::TEXT || inner_binding.child_template_namespace_id::TEXT || inner_binding.child_template_id::TEXT, reached.depth + 1
+        FROM reach reached
+        JOIN public.procedure_template_call_bindings inner_binding
+          ON (inner_binding.parent_template_namespace_id, inner_binding.parent_template_id) = (reached.template_namespace_id, reached.template_id)
+         AND (inner_binding.parent_variable_namespace_id, inner_binding.parent_variable_id) = (reached.variable_namespace_id, reached.variable_id)
+        WHERE reached.depth < 4
+    ),
+    -- The same with the name each variable keeps across the versions of its template.
+    holdings AS (
+        SELECT reached.*, variable.name, template.first_version_namespace_id, template.first_version_id
+        FROM reach reached
+        JOIN public.procedure_template_variables variable ON (variable.namespace_id, variable.id) = (reached.variable_namespace_id, reached.variable_id)
+          AND (variable.procedure_template_namespace_id, variable.procedure_template_id) = (reached.template_namespace_id, reached.template_id)
+        JOIN public.procedure_templates template ON (template.namespace_id, template.id) = (reached.template_namespace_id, reached.template_id)
+    ),
+    steps AS (
+        SELECT step.namespace_id, step.id, step.name, step.optional, step.blocking, step.for_each_variable_namespace_id, step.for_each_variable_id
+        FROM public.procedure_template_steps step
+        WHERE (step.parent_template_namespace_id, step.parent_template_id) = (NEW.namespace_id, NEW.id)
+          AND (step.organization_namespace_id, step.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+    ),
+    -- Each pair of steps whose first has closed when the second starts.
+    precedences AS (
+        SELECT edge.predecessor_step_namespace_id, edge.predecessor_step_id, edge.successor_step_namespace_id, edge.successor_step_id
+        FROM public.procedure_template_step_edges edge
+        WHERE (edge.parent_template_namespace_id, edge.parent_template_id) = (NEW.namespace_id, NEW.id)
+          AND (edge.organization_namespace_id, edge.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+        UNION
+        SELECT edge.predecessor_step_namespace_id, edge.predecessor_step_id, precedence.successor_step_namespace_id, precedence.successor_step_id
+        FROM precedences precedence
+        JOIN public.procedure_template_step_edges edge ON (edge.successor_step_namespace_id, edge.successor_step_id)
+            = (precedence.predecessor_step_namespace_id, precedence.predecessor_step_id)
+        WHERE (edge.parent_template_namespace_id, edge.parent_template_id) = (NEW.namespace_id, NEW.id)
+          AND (edge.organization_namespace_id, edge.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+    ),
+    -- Each requirement a step answers for, on what it passes in.
+    asked AS (
+        SELECT requirement.namespace_id, requirement.id, requirement.procedure_template_namespace_id, requirement.procedure_template_id,
+            requirement.required_template_namespace_id, requirement.required_template_id, requirement.presence_id, requirement.through_sources,
+            requirement.input_value_kind_id, passed.step_namespace_id, passed.step_id, step.name AS step_name, callee_variable.name AS input_name,
+            step.for_each_variable_namespace_id, step.for_each_variable_id, passed.bound_namespace_id, passed.bound_id, passed.fixed_id, passed.call_path,
+            required.first_version_namespace_id, required.first_version_id, required_variable.name
+        FROM reach passed
+        JOIN public.procedure_template_origin_requirements requirement
+          ON (requirement.procedure_template_namespace_id, requirement.procedure_template_id) = (passed.template_namespace_id, passed.template_id)
+         AND (requirement.input_variable_namespace_id, requirement.input_variable_id) = (passed.variable_namespace_id, passed.variable_id)
+        JOIN public.procedure_templates required ON (required.namespace_id, required.id)
+            = (requirement.required_template_namespace_id, requirement.required_template_id)
+        JOIN public.procedure_template_variables required_variable ON (required_variable.namespace_id, required_variable.id)
+            = (requirement.required_variable_namespace_id, requirement.required_variable_id)
+          AND (required_variable.procedure_template_namespace_id, required_variable.procedure_template_id)
+            = (requirement.required_template_namespace_id, requirement.required_template_id)
+        JOIN steps step ON (step.namespace_id, step.id) = (passed.step_namespace_id, passed.step_id)
+        JOIN public.procedure_template_variables callee_variable ON (callee_variable.namespace_id, callee_variable.id)
+            = (passed.callee_variable_namespace_id, passed.callee_variable_id)
+          AND (callee_variable.procedure_template_namespace_id, callee_variable.procedure_template_id) = (passed.callee_namespace_id, passed.callee_id)
+        WHERE passed.direction_id = 'input' AND requirement.presence_id IN ('required', 'forbidden')
+    ),
+    -- Each call holding what a step passes in, in the variable a requirement of that step names, and whether its step comes before or after.
+    origins AS (
+        SELECT ask.namespace_id, ask.id, ask.procedure_template_namespace_id, ask.procedure_template_id, ask.required_template_namespace_id,
+            ask.required_template_id, ask.presence_id, ask.input_value_kind_id, ask.step_name, ask.input_name, ask.call_path,
+            held.step_namespace_id, held.step_id, held.template_namespace_id, held.template_id, held.name, held.call_path AS origin_path,
+            EXISTS (SELECT 1 FROM precedences precedence
+                WHERE (precedence.predecessor_step_namespace_id, precedence.predecessor_step_id) = (held.step_namespace_id, held.step_id)
+                  AND (precedence.successor_step_namespace_id, precedence.successor_step_id) = (ask.step_namespace_id, ask.step_id)) AS comes_before,
+            EXISTS (SELECT 1 FROM precedences precedence
+                WHERE (precedence.predecessor_step_namespace_id, precedence.predecessor_step_id) = (ask.step_namespace_id, ask.step_id)
+                  AND (precedence.successor_step_namespace_id, precedence.successor_step_id) = (held.step_namespace_id, held.step_id)) AS comes_after
+        FROM asked ask
+        JOIN holdings held ON (held.bound_namespace_id, held.bound_id) = (ask.bound_namespace_id, ask.bound_id)
+          AND (held.first_version_namespace_id, held.first_version_id, held.name) = (ask.first_version_namespace_id, ask.first_version_id, ask.name)
+        WHERE held.is_output OR ask.input_value_kind_id = 'asset'
+    ),
+    -- Each argument of each condition, a variable of the origin run by its name, a variable of the requiring template or a fixed value.
+    condition_arguments AS (
+        SELECT condition.namespace_id, condition.id, condition.requirement_namespace_id, condition.requirement_id, condition.procedure_template_namespace_id,
+            condition.procedure_template_id, condition.catalog_function_id, argument.position, named.name AS origin_name,
+            argument.requiring_variable_namespace_id, argument.requiring_variable_id, stored.namespace_id AS value_namespace_id, stored.id AS value_id
+        FROM public.procedure_template_origin_conditions condition
+        JOIN public.procedure_template_origin_condition_arguments argument ON (argument.condition_namespace_id, argument.condition_id) = (condition.namespace_id, condition.id)
+          AND (argument.procedure_template_namespace_id, argument.procedure_template_id) = (condition.procedure_template_namespace_id, condition.procedure_template_id)
+          AND (argument.required_template_namespace_id, argument.required_template_id) = (condition.required_template_namespace_id, condition.required_template_id)
+          AND (argument.required_template_organization_namespace_id, argument.required_template_organization_id)
+            = (condition.required_template_organization_namespace_id, condition.required_template_organization_id)
+          AND (argument.organization_namespace_id, argument.organization_id) = (condition.organization_namespace_id, condition.organization_id)
+        LEFT JOIN public.procedure_template_variables named ON (named.namespace_id, named.id) = (argument.origin_variable_namespace_id, argument.origin_variable_id)
+          AND (named.procedure_template_namespace_id, named.procedure_template_id) = (argument.required_template_namespace_id, argument.required_template_id)
+        LEFT JOIN public.procedure_template_origin_condition_values stored
+          ON (stored.condition_namespace_id, stored.condition_id, stored.position, stored.fixed)
+              = (argument.condition_namespace_id, argument.condition_id, argument.position, argument.fixed)
+         AND (stored.procedure_template_namespace_id, stored.procedure_template_id) = (argument.procedure_template_namespace_id, argument.procedure_template_id)
+         AND (stored.organization_namespace_id, stored.organization_id) = (argument.organization_namespace_id, argument.organization_id)
+    ),
+    -- Each argument with the call and the variable giving it, the one of its name in the version the origin runs.
+    arguments AS (
+        SELECT origin.id AS requirement_id, origin.call_path, origin.origin_path, argument.namespace_id AS condition_namespace_id, argument.id AS condition_id,
+            argument.catalog_function_id, argument.position, origin.origin_path AS holder_path, variable.procedure_template_namespace_id AS owner_namespace_id,
+            variable.procedure_template_id AS owner_id, variable.namespace_id AS variable_namespace_id, variable.id AS variable_id,
+            NULL::UUID AS value_namespace_id, NULL::UUID AS value_id
+        FROM origins origin
+        JOIN condition_arguments argument ON (argument.requirement_namespace_id, argument.requirement_id) = (origin.namespace_id, origin.id)
+          AND (argument.procedure_template_namespace_id, argument.procedure_template_id) = (origin.procedure_template_namespace_id, origin.procedure_template_id)
+        JOIN public.procedure_template_variables variable ON variable.name = argument.origin_name
+          AND (variable.procedure_template_namespace_id, variable.procedure_template_id) = (origin.template_namespace_id, origin.template_id)
+        UNION ALL
+        SELECT origin.id, origin.call_path, origin.origin_path, argument.namespace_id, argument.id, argument.catalog_function_id, argument.position, origin.call_path,
+            argument.procedure_template_namespace_id, argument.procedure_template_id, argument.requiring_variable_namespace_id, argument.requiring_variable_id,
+            argument.value_namespace_id, argument.value_id
+        FROM origins origin
+        JOIN condition_arguments argument ON (argument.requirement_namespace_id, argument.requirement_id) = (origin.namespace_id, origin.id)
+          AND (argument.procedure_template_namespace_id, argument.procedure_template_id) = (origin.procedure_template_namespace_id, origin.procedure_template_id)
+        WHERE argument.origin_name IS NULL
+    ),
+    -- What the templates fix of each argument, the variable of the published template it holds, the asset and the model.
+    known AS (
+        SELECT argument.requirement_id, argument.call_path, argument.origin_path, argument.condition_namespace_id, argument.condition_id, argument.catalog_function_id,
+            argument.position, argument.value_id IS NOT NULL AS is_fixed, held.bound_namespace_id, held.bound_id,
+            given.bound_asset_namespace_id AS asset_namespace_id, given.bound_asset_id AS asset_id,
+            coalesce(given.bound_asset_model_namespace_id, bound.asset_model_namespace_id, declaration.asset_model_namespace_id) AS model_namespace_id,
+            coalesce(given.bound_asset_model_id, bound.asset_model_id, declaration.asset_model_id) AS model_id
+        FROM arguments argument
+        LEFT JOIN public.value_declarations declaration ON (declaration.namespace_id, declaration.id) = (argument.variable_namespace_id, argument.variable_id)
+          AND (declaration.owner_namespace_id, declaration.owner_id) = (argument.owner_namespace_id, argument.owner_id)
+        LEFT JOIN reach held ON held.call_path = argument.holder_path
+          AND (held.variable_namespace_id, held.variable_id) = (argument.variable_namespace_id, argument.variable_id)
+        LEFT JOIN public.value_declarations bound ON (bound.namespace_id, bound.id) = (held.bound_namespace_id, held.bound_id)
+          AND (bound.owner_namespace_id, bound.owner_id) = (NEW.namespace_id, NEW.id)
+          AND (bound.organization_namespace_id, bound.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+        LEFT JOIN public.values given ON (given.resource_namespace_id, given.resource_id, given.namespace_id, given.id)
+            = (CASE WHEN argument.value_id IS NULL THEN NEW.namespace_id ELSE argument.owner_namespace_id END,
+              CASE WHEN argument.value_id IS NULL THEN NEW.id ELSE argument.owner_id END,
+              coalesce(argument.value_namespace_id, held.fixed_namespace_id), coalesce(argument.value_id, held.fixed_id))
+    ),
+    -- Whether each condition holds on each origin, `NULL` when only the run can tell.
+    verdicts AS (
+        SELECT asset.requirement_id, asset.call_path, asset.origin_path, asset.condition_namespace_id, asset.condition_id, asset.catalog_function_id, CASE
+                WHEN asset.catalog_function_id IN ('same_asset', 'is_asset') THEN CASE
+                    WHEN (asset.bound_namespace_id, asset.bound_id) = (other.bound_namespace_id, other.bound_id) THEN TRUE
+                    ELSE (asset.asset_namespace_id, asset.asset_id) = (other.asset_namespace_id, other.asset_id)
+                END
+                WHEN asset.catalog_function_id = 'descends_from' AND other.is_fixed AND asset.model_id IS NOT NULL THEN CASE
+                    WHEN EXISTS (SELECT 1 FROM public.asset_model_ancestors ancestry
+                        WHERE (ancestry.descendant_model_namespace_id, ancestry.descendant_model_id) = (asset.model_namespace_id, asset.model_id)
+                          AND (ancestry.ancestor_model_namespace_id, ancestry.ancestor_model_id) = (other.model_namespace_id, other.model_id)) THEN TRUE
+                    WHEN NOT EXISTS (SELECT 1 FROM public.asset_model_ancestors ancestry
+                        WHERE (ancestry.descendant_model_namespace_id, ancestry.descendant_model_id) = (other.model_namespace_id, other.model_id)
+                          AND (ancestry.ancestor_model_namespace_id, ancestry.ancestor_model_id) = (asset.model_namespace_id, asset.model_id)) THEN FALSE
+                END
+            END AS holds
+        FROM known asset
+        JOIN known other ON (other.requirement_id, other.call_path, other.origin_path, other.condition_namespace_id, other.condition_id)
+            = (asset.requirement_id, asset.call_path, asset.origin_path, asset.condition_namespace_id, asset.condition_id)
+        WHERE asset.position = 1 AND other.position = 2
+    ),
+    -- The step writing each variable with a default, the first of its branches that leaves the variable unbound, and an output that may have no value.
+    default_writers AS (
+        SELECT written.bound_namespace_id, written.bound_id, variable.name AS variable_name, step.namespace_id, step.id, step.name, step.optional, step.blocking,
+            step.for_each_variable_namespace_id, step.for_each_variable_id,
+            EXISTS (
+                SELECT 1 FROM public.procedure_template_statements statement
+                WHERE (statement.statement_step_namespace_id, statement.statement_step_id) = (step.namespace_id, step.id)
+                  AND (statement.procedure_template_namespace_id, statement.procedure_template_id) = (NEW.namespace_id, NEW.id)
+                  AND (statement.organization_namespace_id, statement.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)) AS runs_in_case,
+            (SELECT min(alternative.position) FROM public.procedure_template_step_alternatives alternative
+             WHERE (alternative.step_namespace_id, alternative.step_id) = (step.namespace_id, step.id)
+               AND (alternative.parent_template_namespace_id, alternative.parent_template_id) = (NEW.namespace_id, NEW.id)
+               AND (alternative.organization_namespace_id, alternative.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+               AND NOT EXISTS (
+                   SELECT 1 FROM reach bound
+                   WHERE (bound.step_namespace_id, bound.step_id) = (step.namespace_id, step.id) AND bound.direction_id = 'output'
+                     AND (bound.callee_namespace_id, bound.callee_id) = (alternative.child_template_namespace_id, alternative.child_template_id)
+                     AND (bound.bound_namespace_id, bound.bound_id) = (written.bound_namespace_id, written.bound_id))) AS unbound_position,
+            (SELECT min(binding.child_empty_output_name) FROM public.procedure_template_call_bindings binding
+             WHERE (binding.step_namespace_id, binding.step_id) = (step.namespace_id, step.id)
+               AND (binding.parent_variable_namespace_id, binding.parent_variable_id) = (written.bound_namespace_id, written.bound_id)
+               AND (binding.parent_template_namespace_id, binding.parent_template_id) = (NEW.namespace_id, NEW.id)
+               AND (binding.organization_namespace_id, binding.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)) AS nullable_output
+        FROM (SELECT DISTINCT passed.bound_namespace_id, passed.bound_id, passed.step_namespace_id, passed.step_id FROM reach passed WHERE passed.direction_id = 'output') written
+        JOIN steps step ON (step.namespace_id, step.id) = (written.step_namespace_id, written.step_id)
+        JOIN public.procedure_template_variables variable ON (variable.namespace_id, variable.id) = (written.bound_namespace_id, written.bound_id)
+          AND (variable.procedure_template_namespace_id, variable.procedure_template_id) = (NEW.namespace_id, NEW.id)
+          AND (variable.organization_namespace_id, variable.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+        JOIN public.value_declarations declaration ON (declaration.namespace_id, declaration.id) = (variable.namespace_id, variable.id)
+          AND (declaration.owner_namespace_id, declaration.owner_id) = (NEW.namespace_id, NEW.id)
+          AND (declaration.organization_namespace_id, declaration.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+        WHERE declaration.default_float IS NOT NULL OR declaration.default_integer IS NOT NULL OR declaration.default_boolean IS NOT NULL
+            OR declaration.default_text IS NOT NULL OR EXISTS (
+                SELECT 1 FROM public.declaration_choices choice
+                WHERE (choice.declaration_namespace_id, choice.declaration_id) = (declaration.namespace_id, declaration.id) AND choice.is_default
+                  AND (choice.resource_namespace_id, choice.resource_id) = (NEW.namespace_id, NEW.id)
+                  AND (choice.organization_namespace_id, choice.organization_id) = (NEW.organization_namespace_id, NEW.organization_id))
+    ),
+    -- The path on which each value asked for is a default, `NULL` when a step writes it on every path.
+    defaults AS (
+        SELECT ask.step_name, ask.input_name, writer.variable_name, CASE
+                WHEN writer.runs_in_case THEN 'that never meets the case of statement step ' || writer.name
+                WHEN NOT EXISTS (SELECT 1 FROM precedences precedence
+                    WHERE (precedence.predecessor_step_namespace_id, precedence.predecessor_step_id) = (writer.namespace_id, writer.id)
+                      AND (precedence.successor_step_namespace_id, precedence.successor_step_id) = (ask.step_namespace_id, ask.step_id))
+                    THEN 'that reaches the step before step ' || writer.name
+                WHEN writer.optional THEN 'that skips optional step ' || writer.name
+                WHEN NOT writer.blocking THEN 'that leaves non-blocking step ' || writer.name || ' open'
+                WHEN writer.unbound_position IS NOT NULL THEN 'that takes branch ' || writer.unbound_position::TEXT || ' of step ' || writer.name
+                WHEN writer.for_each_variable_id IS NOT NULL AND (writer.for_each_variable_namespace_id, writer.for_each_variable_id)
+                    IS DISTINCT FROM (ask.for_each_variable_namespace_id, ask.for_each_variable_id)
+                    THEN 'where the for each of step ' || writer.name || ' is empty'
+                ELSE 'where output ' || writer.nullable_output || ' of step ' || writer.name || ' has no value'
+            END AS path
+        FROM asked ask
+        JOIN default_writers writer ON (writer.bound_namespace_id, writer.bound_id) = (ask.bound_namespace_id, ask.bound_id)
+        WHERE ask.presence_id = 'required' AND ask.input_value_kind_id <> 'asset'
+    ),
+    refusals AS (
+        SELECT ask.step_name, ask.input_name, 'the step passes a fixed value' AS cause
+        FROM asked ask
+        WHERE ask.presence_id = 'required' AND ask.input_value_kind_id <> 'asset' AND ask.fixed_id IS NOT NULL
+        UNION ALL
+        SELECT ask.step_name, ask.input_name, variable.name || ' is derived'
+        FROM asked ask
+        JOIN public.procedure_template_derived_variables derived ON (derived.variable_namespace_id, derived.variable_id) = (ask.bound_namespace_id, ask.bound_id)
+          AND (derived.resource_namespace_id, derived.resource_id) = (NEW.namespace_id, NEW.id)
+          AND (derived.organization_namespace_id, derived.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+        JOIN public.procedure_template_variables variable ON (variable.namespace_id, variable.id) = (ask.bound_namespace_id, ask.bound_id)
+          AND (variable.procedure_template_namespace_id, variable.procedure_template_id) = (NEW.namespace_id, NEW.id)
+          AND (variable.organization_namespace_id, variable.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+        WHERE ask.presence_id = 'required' AND ask.input_value_kind_id <> 'asset'
+        UNION ALL
+        -- A value whose innermost writer is another output, and an asset the template produces that no step held as required.
+        SELECT ask.step_name, ask.input_name, 'output ' || callee_output.name || ' of step ' || writer.name || ' writes it'
+        FROM asked ask
+        JOIN reach written ON (written.bound_namespace_id, written.bound_id) = (ask.bound_namespace_id, ask.bound_id)
+        JOIN steps writer ON (writer.namespace_id, writer.id) = (written.step_namespace_id, written.step_id)
+        JOIN public.procedure_template_variables callee_output ON (callee_output.namespace_id, callee_output.id) = (written.callee_variable_namespace_id, written.callee_variable_id)
+          AND (callee_output.procedure_template_namespace_id, callee_output.procedure_template_id) = (written.callee_namespace_id, written.callee_id)
+        WHERE ask.presence_id = 'required' AND written.is_output AND CASE
+            WHEN ask.input_value_kind_id = 'asset' THEN written.role_id = 'produced' AND NOT ask.through_sources AND NOT EXISTS (
+                SELECT 1 FROM origins origin
+                WHERE (origin.namespace_id, origin.id, origin.call_path) = (ask.namespace_id, ask.id, ask.call_path) AND NOT origin.comes_after)
+            ELSE NOT EXISTS (
+                SELECT 1 FROM public.procedure_template_call_bindings below
+                WHERE (below.parent_template_namespace_id, below.parent_template_id) = (written.template_namespace_id, written.template_id)
+                  AND (below.parent_variable_namespace_id, below.parent_variable_id) = (written.variable_namespace_id, written.variable_id)
+                  AND below.child_direction_id = 'output')
+              AND NOT EXISTS (
+                SELECT 1 FROM origins origin
+                WHERE (origin.namespace_id, origin.id, origin.call_path) = (ask.namespace_id, ask.id, ask.call_path)
+                  AND substr(written.call_path, 1, length(origin.origin_path)) = origin.origin_path)
+        END
+        UNION ALL
+        SELECT defaulted.step_name, defaulted.input_name, defaulted.variable_name || ' takes its default on the path ' || defaulted.path
+        FROM defaults defaulted
+        WHERE defaulted.path IS NOT NULL
+        UNION ALL
+        -- The origin of an asset is the last call that held it, known when every other one comes before that call or after the step.
+        SELECT origin.step_name, origin.input_name, 'condition ' || verdict.catalog_function_id || ' cannot hold'
+        FROM origins origin
+        JOIN verdicts verdict ON (verdict.requirement_id, verdict.call_path, verdict.origin_path) = (origin.id, origin.call_path, origin.origin_path)
+        WHERE origin.presence_id = 'required' AND NOT verdict.holds AND (origin.input_value_kind_id <> 'asset' OR (origin.comes_before AND NOT EXISTS (
+            SELECT 1 FROM origins other
+            WHERE (other.namespace_id, other.id, other.call_path) = (origin.namespace_id, origin.id, origin.call_path)
+              AND other.origin_path <> origin.origin_path AND NOT other.comes_after
+              AND NOT EXISTS (SELECT 1 FROM precedences precedence
+                  WHERE (precedence.predecessor_step_namespace_id, precedence.predecessor_step_id) = (other.step_namespace_id, other.step_id)
+                    AND (precedence.successor_step_namespace_id, precedence.successor_step_id) = (origin.step_namespace_id, origin.step_id)))))
+        UNION ALL
+        SELECT origin.step_name, origin.input_name, 'step ' || holder.name || ' holds the asset in ' || origin.name
+        FROM origins origin
+        JOIN steps holder ON (holder.namespace_id, holder.id) = (origin.step_namespace_id, origin.step_id)
+        WHERE origin.presence_id = 'forbidden' AND origin.comes_before AND NOT EXISTS (
+            SELECT 1 FROM public.procedure_template_origin_conditions condition
+            WHERE (condition.requirement_namespace_id, condition.requirement_id) = (origin.namespace_id, origin.id)
+              AND (condition.procedure_template_namespace_id, condition.procedure_template_id) = (origin.procedure_template_namespace_id, origin.procedure_template_id)
+              AND NOT EXISTS (
+                  SELECT 1 FROM verdicts verdict
+                  WHERE (verdict.requirement_id, verdict.call_path, verdict.origin_path) = (origin.id, origin.call_path, origin.origin_path)
+                    AND (verdict.condition_namespace_id, verdict.condition_id) = (condition.namespace_id, condition.id) AND verdict.holds))
+    )
+    SELECT 'Step ' || refused.step_name || ' of procedure template ' || NEW.name || ' cannot meet the origin requirement of input ' || refused.input_name
+        || ', since ' || refused.cause INTO refusal
+    FROM refusals refused
+    ORDER BY refused.step_name, refused.input_name, refused.cause
+    LIMIT 1;
+    IF refusal IS NOT NULL THEN
+        RAISE EXCEPTION '%', refusal USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION guard_procedure_template_origins() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_procedure_template_origins() FROM PUBLIC;
+GRANT SELECT ON public.values, procedure_template_argument_values, procedure_template_origin_requirements TO aps_writer;
+-- Rejects publishing a template that can never meet an origin requirement.
+CREATE TRIGGER procedure_templates_publication_origins AFTER UPDATE OF state_id ON procedure_templates
+    FOR EACH ROW WHEN (OLD.state_id = 'draft' AND NEW.state_id = 'published') EXECUTE FUNCTION guard_procedure_template_origins();
 ALTER TABLE asset_value_inheritances ENABLE ROW LEVEL SECURITY;
 ALTER TABLE asset_value_inheritances FORCE ROW LEVEL SECURITY;
 ALTER TABLE procedure_value_corrections ENABLE ROW LEVEL SECURITY;
