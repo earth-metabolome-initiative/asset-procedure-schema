@@ -424,24 +424,6 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
     run_step(Command::new("cargo").arg("fmt").current_dir("../"), "cargo fmt");
     tracker.add_completed_task(task);
 
-    // Fix clippy warnings in the generated code where possible
-    let task = Task::new("Clippy Fixes");
-    run_step(
-        Command::new("cargo")
-            .arg("clippy")
-            .arg("--fix")
-            .arg("--allow-dirty")
-            .arg("--allow-staged")
-            .current_dir("../"),
-        "cargo clippy --fix",
-    );
-    tracker.add_completed_task(task);
-
-    // Formats the generated code
-    let task = Task::new("Code Formatting (2)");
-    run_step(Command::new("cargo").arg("fmt").current_dir("../"), "cargo fmt");
-    tracker.add_completed_task(task);
-
     // We visualize the workspace dependencies as an ERD
     let task = Task::new("Workspace Dependency Visualization");
     let erd = visualize_workspace::workspace_dependencies(&db)
