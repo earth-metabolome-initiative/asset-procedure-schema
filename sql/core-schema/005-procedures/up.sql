@@ -3697,13 +3697,15 @@ SELECT sample.parent_procedure_namespace_id, sample.parent_procedure_id, sample.
                   AND (NOT before.optional OR EXISTS (SELECT 1 FROM public.procedures run
                       WHERE (run.parent_procedure_namespace_id, run.parent_procedure_id, run.step_namespace_id, run.step_id) = (sample.parent_procedure_namespace_id, sample.parent_procedure_id, before.namespace_id, before.id)
                         AND run.status_id = 'in_progress'))
+              WHEN EXISTS (SELECT 1 FROM public.sample_step_batches shared
+                  WHERE (shared.parent_procedure_namespace_id, shared.parent_procedure_id, shared.step_namespace_id, shared.step_id, shared.asset_namespace_id, shared.asset_id)
+                      = (sample.parent_procedure_namespace_id, sample.parent_procedure_id, before.namespace_id, before.id, sample.asset_namespace_id, sample.asset_id)) THEN
+                  EXISTS (SELECT 1 FROM public.sample_step_outcomes earlier
+                      WHERE (earlier.parent_procedure_namespace_id, earlier.parent_procedure_id, earlier.step_namespace_id, earlier.step_id) = (sample.parent_procedure_namespace_id, sample.parent_procedure_id, before.namespace_id, before.id)
+                        AND (earlier.asset_namespace_id, earlier.asset_id) = (sample.asset_namespace_id, sample.asset_id) AND NOT earlier.lost AND NOT earlier.closed AND (NOT before.optional OR earlier.attempt % 4 = 3))
               ELSE EXISTS (SELECT 1 FROM public.sample_step_outcomes earlier
                   WHERE (earlier.parent_procedure_namespace_id, earlier.parent_procedure_id, earlier.step_namespace_id, earlier.step_id) = (sample.parent_procedure_namespace_id, sample.parent_procedure_id, before.namespace_id, before.id)
-                    AND NOT earlier.lost AND NOT earlier.closed AND (NOT before.optional OR earlier.attempt % 4 = 3)
-                    AND ((earlier.asset_namespace_id, earlier.asset_id) = (sample.asset_namespace_id, sample.asset_id)
-                        OR NOT EXISTS (SELECT 1 FROM public.sample_step_batches shared
-                            WHERE (shared.parent_procedure_namespace_id, shared.parent_procedure_id, shared.step_namespace_id, shared.step_id, shared.asset_namespace_id, shared.asset_id)
-                                = (sample.parent_procedure_namespace_id, sample.parent_procedure_id, before.namespace_id, before.id, sample.asset_namespace_id, sample.asset_id))))
+                    AND NOT earlier.lost AND NOT earlier.closed AND (NOT before.optional OR earlier.attempt % 4 = 3))
               END) THEN 'S0'
         ELSE 'S1'
     END AS situation_id,
