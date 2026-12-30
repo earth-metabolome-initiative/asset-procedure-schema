@@ -44,3 +44,7 @@ All notable changes to this project will be documented in this file.
 * A corrected value follows the version before it and states its reason. `procedure_decision_evaluations` records how a decision that read the old version comes out on the new one, and a changed outcome needs a reason and the confirmation of a writer.
 * `instructed_values` tells what a call instructed for each input its run recorded, and whether the recorded value deviates beyond the tolerance.
 * A completed run holds no current value outside a strict range without a reason in `value_deviations`.
+* A sample enters an alternative step by the branch its decision chose, and a skipped sample enters no run of the step.
+* A decision records the outcome its rule proposed and needs a reason where it differs. Without a proposal it needs a reason and a read left unwritten.
+* `procedure_decision_inputs` records what a rule read, and `procedure_decision_flags` lists the decisions a later value puts in question.
+* A failure is decided again by a following attempt, and a failure decided by hand states a note.

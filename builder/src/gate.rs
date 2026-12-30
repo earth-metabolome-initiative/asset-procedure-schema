@@ -254,7 +254,8 @@ impl Schema {
         // above, and holds its sample under every role its call binds. Every
         // input of a run is paired with the binding or the fixed argument of
         // its call. The batches of a run are the collections of every step of
-        // its template.
+        // its template. A decision is paired with the rule of every alternative
+        // of its step, and a value a rule read with the versions after it.
         for view in [
             "frame_values_depth_1",
             "frame_values_depth_2",
@@ -263,6 +264,8 @@ impl Schema {
             "frame_values_read",
             "held_assets",
             "instructed_values",
+            "procedure_decision_flags",
+            "procedure_decision_rules",
             "sample_step_batch_values",
             "sample_step_batches",
         ] {

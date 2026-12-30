@@ -7981,3 +7981,458 @@ fn t145_t444_t445_a_product_is_traced_to_what_its_run_consumed_or_took() {
         .expect("aborted run");
     assert_eq!(sources(&mut replica, extract_1), HashSet::new());
 }
+
+diesel::table! {
+    /// The decisions a later value puts in question, as the view
+    /// `procedure_decision_flags` tells.
+    procedure_decision_flags (decision_id, value_id) {
+        decision_id -> rosetta_uuid::diesel_impls::Uuid,
+        value_id -> rosetta_uuid::diesel_impls::Uuid,
+    }
+}
+
+/// A run over four tubes that weighs each, grinds it by one of two
+/// alternatives on a rule over `mass`, and dries it in passes on a rule over
+/// `moisture`.
+struct DecisionRun {
+    replica: Replica,
+    tenant: Tenant,
+    run: Run,
+    batch: Uuid,
+    tubes: [Uuid; 4],
+    weigh: Weighing,
+    hand: Weighing,
+    mill: Weighing,
+    dry: Weighing,
+    /// Weighing, grinding and drying.
+    steps: [Uuid; 3],
+    /// The variables `mass` and `moisture` of the protocol.
+    read: [Uuid; 2],
+}
+
+/// The outcome of a decision, with what its rule proposed.
+#[derive(Clone, Copy)]
+enum Outcome<'a> {
+    /// Takes a template.
+    Branch(Uuid, Option<Uuid>),
+    /// Repeats, ends or fails the pass, with a note.
+    Loop(&'a str, Option<&'a str>, Option<&'a str>),
+    /// Fails or keeps the tube, with a note.
+    Failure(bool, Option<bool>, Option<&'a str>),
+    Skip,
+}
+
+/// What a rule read under a name.
+#[derive(Clone, Copy)]
+enum Form {
+    Stored(Run, Uuid),
+    Now,
+    Unwritten(Uuid),
+}
+
+impl DecisionRun {
+    fn new() -> Self {
+        let (mut replica, tenant, model) = lookup_replica();
+        let (run, batch, tubes, [weigh, hand, mill, dry], steps, read) = replica
+            .deliver(|connection| {
+                let weigh = insert_weighing(connection, &tenant, model, "weigh", false)?;
+                let hand = insert_weighing(connection, &tenant, model, "grind by hand", true)?;
+                let mill = insert_weighing(connection, &tenant, model, "grind by mill", true)?;
+                let dry = insert_weighing(connection, &tenant, model, "dry", true)?;
+                let parent = insert_template(connection, &tenant, "prepare")?;
+                let all = insert_asset_variable(connection, &tenant, parent, model, "tubes", true)?;
+                let mass = insert_required_number(connection, &tenant, parent, "mass", "local")?;
+                let moisture =
+                    insert_required_number(connection, &tenant, parent, "moisture", "local")?;
+                set_optional_value(connection, &tenant, parent, moisture, true, None)?;
+                let mut steps = Vec::new();
+                for ((child, written), position) in
+                    [(&weigh, Some(mass)), (&hand, None), (&dry, Some(moisture))]
+                        .into_iter()
+                        .zip(0..)
+                {
+                    let bindings = std::iter::once((child.tube, all))
+                        .chain(written.map(|variable| (child.mass, variable)))
+                        .collect::<Vec<_>>();
+                    let step = insert_call(
+                        connection,
+                        &tenant,
+                        parent,
+                        child.template,
+                        position,
+                        Some(all),
+                        &bindings,
+                    )?;
+                    if let Some(before) = steps.last() {
+                        let edge = (*before, position - 1);
+                        insert_edge(connection, &tenant, parent, edge, (step, position))?;
+                    }
+                    steps.push(step);
+                }
+                insert_alternative(connection, &tenant, steps[1], parent, mill.template, 1)?;
+                insert_call_binding(
+                    connection,
+                    &tenant,
+                    steps[1],
+                    parent,
+                    mill.template,
+                    (mill.template, mill.tube),
+                    (parent, all),
+                )?;
+                let heavy = insert_rule(connection, &tenant, parent, &["mass"])?;
+                set_alternative_rule(connection, &tenant, steps[1], 0, Some(heavy))?;
+                let wet = insert_rule(connection, &tenant, parent, &["moisture"])?;
+                let late = insert_rule(connection, &tenant, parent, &["now"])?;
+                set_failure_rule(connection, &tenant, parent, steps[2], Some(late))?;
+                update(
+                    procedure_template_steps::table
+                        .filter(procedure_template_steps::parent_template_id.eq(parent)),
+                )
+                .set(procedure_template_steps::waits_for_batch.eq(false))
+                .execute(connection)?;
+                update(
+                    procedure_template_steps::table
+                        .filter(procedure_template_steps::id.eq(steps[2])),
+                )
+                .set((
+                    procedure_template_steps::repeated.eq(true),
+                    procedure_template_steps::decision_rule_namespace_id.eq(tenant.namespace()),
+                    procedure_template_steps::decision_rule_id.eq(wet),
+                ))
+                .execute(connection)?;
+                insert_failure_default(connection, &tenant, parent)?;
+                publish_template(connection, &tenant, parent)?;
+                let run = insert_run(connection, &tenant, parent, None)?;
+                let new = new_value(connection, &tenant, parent, all, Reading::default())?;
+                let batch = record_value(connection, &tenant, run, all, 1, &new)?;
+                let mut tubes = Vec::new();
+                for position in 1..=4 {
+                    let name = format!("tube {position}");
+                    let tube = insert_asset(connection, &tenant, model, &name)?;
+                    insert_element(connection, &tenant, (run, batch), Some(tube), position)?;
+                    tubes.push(tube);
+                }
+                let tubes = [tubes[0], tubes[1], tubes[2], tubes[3]];
+                let steps = [steps[0], steps[1], steps[2]];
+                Ok((run, batch, tubes, [weigh, hand, mill, dry], steps, [mass, moisture]))
+            })
+            .expect("protocol with decisions");
+        Self { replica, tenant, run, batch, tubes, weigh, hand, mill, dry, steps, read }
+    }
+
+    /// Runs `step` as `called` over `tube` at `pass`, completed with `reading`
+    /// when one is given. Returns the run and the value it recorded.
+    fn perform(
+        &mut self,
+        step: usize,
+        (template, output): (Uuid, Uuid),
+        (tube, pass): (usize, i64),
+        reading: Option<f64>,
+    ) -> QueryResult<(Run, Option<Uuid>)> {
+        let Self { replica, tenant, run, batch, tubes, steps, .. } = self;
+        replica.write(|connection| {
+            let caller = Some((*run, steps[step]));
+            let sample = Some((*batch, tubes[tube]));
+            let called =
+                insert_run_over(connection, tenant, template, caller, sample, pass, "in_progress")?;
+            let value = reading
+                .map(|reading| record_number(connection, tenant, called, output, 1, reading))
+                .transpose()?;
+            complete_run(connection, tenant, called)?;
+            Ok((called, value))
+        })
+    }
+
+    /// Decides on `tube` at `pass` of `step` as the client.
+    fn settle(
+        &mut self,
+        step: usize,
+        (tube, pass, attempt): (Uuid, i64, i32),
+        outcome: Outcome<'_>,
+        reason: Option<&str>,
+    ) -> QueryResult<Uuid> {
+        let Self { replica, tenant, run, batch, steps, .. } = self;
+        let decision = Uuid::new_v4();
+        let namespace = tenant.namespace();
+        let organization = tenant.organization();
+        let step = steps[step];
+        replica.write(|connection| {
+            insert_into(aps::procedure_decisions::table)
+                .values((
+                    aps::procedure_decisions::namespace_id.eq(namespace),
+                    aps::procedure_decisions::id.eq(decision),
+                    aps::procedure_decisions::organization_namespace_id
+                        .eq(organization.namespace_id),
+                    aps::procedure_decisions::organization_id.eq(organization.id),
+                    aps::procedure_decisions::parent_procedure_namespace_id.eq(namespace),
+                    aps::procedure_decisions::parent_procedure_id.eq(run.id),
+                    aps::procedure_decisions::parent_template_namespace_id.eq(namespace),
+                    aps::procedure_decisions::parent_template_id.eq(run.template),
+                    aps::procedure_decisions::step_namespace_id.eq(namespace),
+                    aps::procedure_decisions::step_id.eq(step),
+                    aps::procedure_decisions::iteration.eq(pass),
+                    aps::procedure_decisions::for_each_value_namespace_id.eq(namespace),
+                    aps::procedure_decisions::for_each_value_id.eq(*batch),
+                    aps::procedure_decisions::for_each_asset_namespace_id.eq(namespace),
+                    aps::procedure_decisions::for_each_asset_id.eq(tube),
+                    aps::procedure_decisions::decision_kind_id.eq(match outcome {
+                        Outcome::Branch(..) => "branch",
+                        Outcome::Loop(..) => "loop",
+                        Outcome::Failure(..) => "failure",
+                        Outcome::Skip => "skip",
+                    }),
+                    aps::procedure_decisions::attempt.eq(attempt),
+                    aps::procedure_decisions::override_reason.eq(reason),
+                    aps::procedure_decisions::decided_by_id.eq(tenant.user()),
+                    aps::procedure_decisions::decided_at.eq(TimestampUTC::now()),
+                ))
+                .execute(connection)?;
+            match outcome {
+                Outcome::Branch(chosen, proposed) => {
+                    insert_into(aps::procedure_branch_decisions::table)
+                        .values((
+                            aps::procedure_branch_decisions::namespace_id.eq(namespace),
+                            aps::procedure_branch_decisions::id.eq(decision),
+                            aps::procedure_branch_decisions::organization_namespace_id
+                                .eq(organization.namespace_id),
+                            aps::procedure_branch_decisions::organization_id.eq(organization.id),
+                            aps::procedure_branch_decisions::step_namespace_id.eq(namespace),
+                            aps::procedure_branch_decisions::step_id.eq(step),
+                            aps::procedure_branch_decisions::parent_template_namespace_id
+                                .eq(namespace),
+                            aps::procedure_branch_decisions::parent_template_id.eq(run.template),
+                            aps::procedure_branch_decisions::chosen_template_namespace_id
+                                .eq(namespace),
+                            aps::procedure_branch_decisions::chosen_template_id.eq(chosen),
+                            aps::procedure_branch_decisions::proposed_template_namespace_id
+                                .eq(proposed.map(|_| namespace)),
+                            aps::procedure_branch_decisions::proposed_template_id.eq(proposed),
+                        ))
+                        .execute(connection)
+                }
+                Outcome::Loop(outcome, proposed, note) => {
+                    insert_into(aps::procedure_loop_decisions::table)
+                        .values((
+                            aps::procedure_loop_decisions::namespace_id.eq(namespace),
+                            aps::procedure_loop_decisions::id.eq(decision),
+                            aps::procedure_loop_decisions::organization_namespace_id
+                                .eq(organization.namespace_id),
+                            aps::procedure_loop_decisions::organization_id.eq(organization.id),
+                            aps::procedure_loop_decisions::outcome_id.eq(outcome),
+                            aps::procedure_loop_decisions::proposed_outcome_id.eq(proposed),
+                            aps::procedure_loop_decisions::note.eq(note),
+                        ))
+                        .execute(connection)
+                }
+                Outcome::Failure(failed, proposed, note) => {
+                    insert_into(aps::procedure_failure_decisions::table)
+                        .values((
+                            aps::procedure_failure_decisions::namespace_id.eq(namespace),
+                            aps::procedure_failure_decisions::id.eq(decision),
+                            aps::procedure_failure_decisions::organization_namespace_id
+                                .eq(organization.namespace_id),
+                            aps::procedure_failure_decisions::organization_id.eq(organization.id),
+                            aps::procedure_failure_decisions::failed.eq(failed),
+                            aps::procedure_failure_decisions::proposed_failed.eq(proposed),
+                            aps::procedure_failure_decisions::note.eq(note),
+                        ))
+                        .execute(connection)
+                }
+                Outcome::Skip => {
+                    insert_into(aps::procedure_skip_decisions::table)
+                        .values((
+                            aps::procedure_skip_decisions::namespace_id.eq(namespace),
+                            aps::procedure_skip_decisions::id.eq(decision),
+                            aps::procedure_skip_decisions::organization_namespace_id
+                                .eq(organization.namespace_id),
+                            aps::procedure_skip_decisions::organization_id.eq(organization.id),
+                            aps::procedure_skip_decisions::note.eq("The balance broke."),
+                        ))
+                        .execute(connection)
+                }
+            }?;
+            Ok(decision)
+        })
+    }
+
+    /// Records that the rule of `decision` read `name` in `forms`.
+    fn read(&mut self, decision: Uuid, name: &str, forms: &[Form]) -> QueryResult<usize> {
+        let Self { replica, tenant, run, .. } = self;
+        let namespace = tenant.namespace();
+        let organization = tenant.organization();
+        let stored = forms.iter().find_map(|form| {
+            match form {
+                Form::Stored(run, value) => Some((run.id, *value)),
+                _ => None,
+            }
+        });
+        let unwritten = forms.iter().find_map(|form| {
+            match form {
+                Form::Unwritten(variable) => Some(*variable),
+                _ => None,
+            }
+        });
+        let now = forms.iter().any(|form| matches!(form, Form::Now)).then(TimestampUTC::now);
+        replica.write(|connection| {
+            insert_into(aps::procedure_decision_inputs::table)
+                .values((
+                    aps::procedure_decision_inputs::namespace_id.eq(namespace),
+                    aps::procedure_decision_inputs::id.eq(Uuid::new_v4()),
+                    aps::procedure_decision_inputs::organization_namespace_id
+                        .eq(organization.namespace_id),
+                    aps::procedure_decision_inputs::organization_id.eq(organization.id),
+                    aps::procedure_decision_inputs::decision_namespace_id.eq(namespace),
+                    aps::procedure_decision_inputs::decision_id.eq(decision),
+                    aps::procedure_decision_inputs::read_name.eq(name),
+                    aps::procedure_decision_inputs::value_resource_namespace_id
+                        .eq(stored.map(|_| namespace)),
+                    aps::procedure_decision_inputs::value_resource_id
+                        .eq(stored.map(|(resource, _)| resource)),
+                    aps::procedure_decision_inputs::value_namespace_id
+                        .eq(stored.map(|_| namespace)),
+                    aps::procedure_decision_inputs::value_id.eq(stored.map(|(_, value)| value)),
+                    aps::procedure_decision_inputs::now_instant.eq(now),
+                    aps::procedure_decision_inputs::unwritten_variable_namespace_id
+                        .eq(unwritten.map(|_| namespace)),
+                    aps::procedure_decision_inputs::unwritten_variable_id.eq(unwritten),
+                    aps::procedure_decision_inputs::unwritten_variable_template_namespace_id
+                        .eq(unwritten.map(|_| namespace)),
+                    aps::procedure_decision_inputs::unwritten_variable_template_id
+                        .eq(unwritten.map(|_| run.template)),
+                ))
+                .execute(connection)
+        })
+    }
+
+    fn flags(&mut self) -> Vec<(Uuid, Uuid)> {
+        procedure_decision_flags::table
+            .select((procedure_decision_flags::decision_id, procedure_decision_flags::value_id))
+            .load(self.replica.connection())
+            .expect("flags")
+    }
+}
+
+#[test]
+fn t188_to_t190_t194_t196_t455_t457_t459_a_grinding_follows_the_choice_for_its_tube() {
+    let mut run = DecisionRun::new();
+    let weigh = (run.weigh.template, run.weigh.mass);
+    let [hand, mill] = [&run.hand, &run.mill].map(|taken| (taken.template, taken.mass));
+    let tubes = run.tubes;
+    let (weighing, mass) = run.perform(0, weigh, (0, 1), Some(20.0)).expect("first weighing");
+    run.perform(0, weigh, (1, 1), Some(60.0)).expect("second weighing");
+    run.settle(0, (tubes[2], 1, 1), Outcome::Skip, None).expect("skipped weighing");
+    let heavy = Outcome::Branch(mill.0, Some(hand.0));
+    assert_message(
+        run.settle(1, (tubes[0], 1, 1), heavy, None).expect_err("override without a reason"),
+        "Decision override requires a reason",
+    );
+    let light = Outcome::Branch(hand.0, Some(hand.0));
+    run.settle(1, (Uuid::new_v4(), 1, 1), light, None).expect_err("tube of no batch");
+    let undeclared = Outcome::Branch(weigh.0, Some(hand.0));
+    run.settle(1, (tubes[0], 1, 1), undeclared, Some("A third way."))
+        .expect_err("undeclared callee");
+    let first = run.settle(1, (tubes[0], 1, 1), light, None).expect("proposed choice");
+    assert_message(
+        run.settle(1, (tubes[0], 1, 1), light, None).expect_err("second choice"),
+        "UNIQUE constraint failed",
+    );
+    run.settle(1, (tubes[1], 1, 1), heavy, Some("The tube is hard.")).expect("other choice");
+    let unweighed = Outcome::Branch(hand.0, None);
+    let by_hand = run
+        .settle(1, (tubes[2], 1, 1), unweighed, Some("It was never weighed."))
+        .expect("choice without a mass");
+    for (tube, taken) in [(0, hand), (1, mill), (2, hand)] {
+        run.perform(1, taken, (tube, 1), None).expect("grinding");
+    }
+    let [variable, _] = run.read;
+    let stored = Form::Stored(weighing, mass.expect("mass"));
+    for forms in [&[][..], &[stored, Form::Now]] {
+        assert_message(
+            run.read(first, "mass", forms).expect_err("input without one form"),
+            "procedure_decision_inputs_one_form",
+        );
+    }
+    run.read(first, "mass", &[Form::Stored(weighing, Uuid::new_v4())]).expect_err("no such value");
+    run.read(first, "mass", &[stored]).expect("stored input");
+    run.read(by_hand, "mass", &[Form::Unwritten(variable)]).expect("unwritten input");
+    assert_eq!(run.flags(), []);
+    let DecisionRun { replica, tenant, .. } = &mut run;
+    let corrected = replica
+        .write(|connection| correct_number(connection, tenant, weighing, weigh.1, 2, 70.0, false))
+        .expect("corrected mass");
+    assert_eq!(run.flags(), [(first, corrected)]);
+}
+
+#[test]
+fn t191_t193_t197_to_t199_t458_t461_t462_a_tube_dries_again_ends_or_fails() {
+    let mut run = DecisionRun::new();
+    let weigh = (run.weigh.template, run.weigh.mass);
+    let hand = (run.hand.template, run.hand.mass);
+    let dry = (run.dry.template, run.dry.mass);
+    let tubes = run.tubes;
+    for (tube, asset) in tubes.iter().enumerate() {
+        run.perform(0, weigh, (tube, 1), Some(20.0)).expect("weighing");
+        let choice = Outcome::Branch(hand.0, Some(hand.0));
+        run.settle(1, (*asset, 1, 1), choice, None).expect("choice");
+        run.perform(1, hand, (tube, 1), None).expect("grinding");
+    }
+    let broken = Some("The tube broke.");
+    let declined = Outcome::Failure(false, Some(true), None);
+    for (attempt, outcome, reason, refusal) in [
+        (1, declined, None, "Decision override requires a reason"),
+        (1, Outcome::Failure(true, None, None), None, "procedure_failure_decisions_manual_note"),
+        (
+            2,
+            Outcome::Failure(true, None, broken),
+            None,
+            "Failure attempt follows no previous attempt",
+        ),
+        (2, Outcome::Skip, None, "procedure_decisions_attempt_failure_only"),
+        (
+            2,
+            Outcome::Loop("done", Some("done"), None),
+            None,
+            "procedure_decisions_attempt_failure_only",
+        ),
+    ] {
+        let refused = run.settle(2, (tubes[3], 1, attempt), outcome, reason).expect_err(refusal);
+        assert_message(refused, refusal);
+    }
+    let kept =
+        run.settle(2, (tubes[3], 1, 1), declined, Some("It was kept cold.")).expect("declined");
+    run.read(kept, "now", &[Form::Now]).expect("time of the device");
+    run.settle(2, (tubes[3], 1, 2), Outcome::Failure(true, None, broken), None).expect("by hand");
+    for tube in 0..3 {
+        run.perform(2, dry, (tube, 1), Some(12.0)).expect("drying");
+    }
+    for (outcome, reason, refusal) in [
+        (Outcome::Loop("done", Some("again"), None), None, "Decision override requires a reason"),
+        (
+            Outcome::Loop("failed", Some("again"), None),
+            Some("It burnt."),
+            "procedure_loop_decisions_failed_note",
+        ),
+    ] {
+        let refused = run.settle(2, (tubes[0], 1, 1), outcome, reason).expect_err(refusal);
+        assert_message(refused, refusal);
+    }
+    let again = Outcome::Loop("again", Some("again"), None);
+    run.settle(2, (tubes[0], 1, 1), again, None).expect("another pass");
+    let done = Outcome::Loop("done", Some("again"), None);
+    run.settle(2, (tubes[1], 1, 1), done, Some("It is dry.")).expect("last pass");
+    let burnt = Outcome::Loop("failed", Some("again"), Some("It burnt."));
+    run.settle(2, (tubes[2], 1, 1), burnt, Some("Nothing is left.")).expect("failed pass");
+    let (second, _) = run.perform(2, dry, (0, 2), None).expect("second pass");
+    let [_, moisture] = run.read;
+    let unread = Outcome::Loop("done", None, None);
+    let by_hand = run
+        .settle(2, (tubes[0], 2, 1), unread, Some("It feels dry."))
+        .expect("pass without its moisture");
+    run.read(by_hand, "moisture", &[Form::Unwritten(moisture)]).expect("unwritten input");
+    assert_eq!(run.flags(), []);
+    let DecisionRun { replica, tenant, .. } = &mut run;
+    let late = replica
+        .write(|connection| record_number(connection, tenant, second, dry.1, 1, 9.0))
+        .expect("late moisture");
+    assert_eq!(run.flags(), [(by_hand, late)]);
+}
