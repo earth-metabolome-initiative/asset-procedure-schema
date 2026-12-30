@@ -92,7 +92,6 @@ pub mod procedure_value_corrections_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         variable_id: ::rosetta_uuid::Uuid,
         /// Version the correction writes.
-        #[infallible]
         version: i32,
         /// Why the value is corrected.
         reason: String,
@@ -106,8 +105,29 @@ pub mod procedure_value_corrections_model {
         procedure_value_corrections::procedure_id,
         procedure_value_corrections::variable_namespace_id,
         procedure_value_corrections::variable_id,
-        procedure_value_corrections::version
+        procedure_value_corrections::version,
+        procedure_value_corrections::organization_namespace_id,
+        procedure_value_corrections::organization_id
     );
+    impl ::diesel_builders::ValidateColumn<procedure_value_corrections::version>
+        for <procedure_value_corrections::table as ::diesel_builders::TableExt>::NewValues
+    {
+        type Error = ::validation_errors::ValidationError;
+        #[inline]
+        fn validate_column(version: &i32) -> Result<(), Self::Error> {
+            use diesel::Column;
+            if version <= &1i32 {
+                return Err(
+                    ::validation_errors::ValidationError::strictly_greater_than_value(
+                        <crate::procedure_value_corrections::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        crate::procedure_value_corrections::version::NAME,
+                        1f64,
+                    ),
+                );
+            }
+            Ok(())
+        }
+    }
     impl ::diesel_builders::ValidateColumn<procedure_value_corrections::reason>
         for <procedure_value_corrections::table as ::diesel_builders::TableExt>::NewValues
     {

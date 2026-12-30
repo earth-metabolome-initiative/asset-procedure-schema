@@ -915,14 +915,14 @@ CREATE TABLE procedure_value_corrections (
         REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id) ON DELETE CASCADE,
     variable_namespace_id UUID NOT NULL,
     variable_id UUID NOT NULL,
-    version INTEGER NOT NULL,
+    version INTEGER NOT NULL CONSTRAINT procedure_value_corrections_version_above_one CHECK (version > 1),
     CONSTRAINT procedure_value_corrections_value_fkey FOREIGN KEY (procedure_namespace_id, procedure_id, variable_namespace_id, variable_id, version,
         organization_namespace_id, organization_id)
         REFERENCES procedure_values (procedure_namespace_id, procedure_id, variable_namespace_id, variable_id, version, organization_namespace_id, organization_id)
         DEFERRABLE INITIALLY DEFERRED,
     reason TEXT NOT NULL CHECK (reason <> '' AND length(reason) <= 8192),
     flips_decisions BOOLEAN NOT NULL,
-    CONSTRAINT procedure_value_corrections_version_key UNIQUE (procedure_namespace_id, procedure_id, variable_namespace_id, variable_id, version)
+    CONSTRAINT procedure_value_corrections_version_key UNIQUE (procedure_namespace_id, procedure_id, variable_namespace_id, variable_id, version, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_value_corrections IS 'A correction of a value a run recorded, naming the version it writes.';
 COMMENT ON COLUMN procedure_value_corrections.namespace_id IS 'Namespace this row''s identifier lives in.';
@@ -952,7 +952,7 @@ CREATE TABLE value_deviations (
     CONSTRAINT value_deviations_value_fkey FOREIGN KEY (resource_namespace_id, resource_id, value_namespace_id, value_id)
         REFERENCES public.values (resource_namespace_id, resource_id, namespace_id, id) DEFERRABLE INITIALLY DEFERRED,
     reason TEXT NOT NULL CHECK (reason <> '' AND length(reason) <= 8192),
-    CONSTRAINT value_deviations_value_key UNIQUE (resource_namespace_id, resource_id, value_namespace_id, value_id)
+    CONSTRAINT value_deviations_value_key UNIQUE (resource_namespace_id, resource_id, value_namespace_id, value_id, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE value_deviations IS 'Why a value outside a strict range of its declaration is kept.';
 COMMENT ON COLUMN value_deviations.namespace_id IS 'Namespace this row''s identifier lives in.';
@@ -994,7 +994,8 @@ CREATE TABLE procedure_load_samples (
         REFERENCES asset_collection_elements (collection_namespace_id, collection_id, collection_resource_namespace_id, collection_resource_id, asset_namespace_id,
             asset_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
     iteration BIGINT NOT NULL DEFAULT 1,
-    CONSTRAINT procedure_load_samples_load_asset_key UNIQUE (load_namespace_id, load_id, asset_namespace_id, asset_id)
+    CONSTRAINT procedure_load_samples_load_asset_key UNIQUE (load_namespace_id, load_id, load_resource_namespace_id, load_resource_id, asset_namespace_id, asset_id,
+        organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_load_samples IS 'A sample of a load a child run takes from the batch of its parent, at the pass of the step for that sample.';
 COMMENT ON COLUMN procedure_load_samples.namespace_id IS 'Namespace this row''s identifier lives in.';
@@ -1014,8 +1015,8 @@ COMMENT ON COLUMN procedure_load_samples.batch_resource_id IS 'Parent run owning
 COMMENT ON COLUMN procedure_load_samples.iteration IS 'Pass of the step for the sample.';
 -- Supports lookups by `load_resource_id` and the cascade from `resources`.
 CREATE INDEX ON procedure_load_samples (organization_namespace_id, organization_id, load_resource_namespace_id, load_resource_id);
--- Supports lookups by `load_id` and its foreign key check.
-CREATE INDEX ON procedure_load_samples (load_namespace_id, load_id, load_resource_namespace_id, load_resource_id, asset_namespace_id, asset_id);
+-- Supports reading the loads of a sample.
+CREATE INDEX ON procedure_load_samples (asset_namespace_id, asset_id);
 -- Supports lookups by `batch_id` and its foreign key check.
 CREATE INDEX ON procedure_load_samples (batch_namespace_id, batch_id, batch_resource_namespace_id, batch_resource_id, asset_namespace_id, asset_id, organization_namespace_id,
     organization_id);
@@ -1053,6 +1054,7 @@ CREATE TABLE procedure_decisions (
     CONSTRAINT procedure_decisions_asset_fkey FOREIGN KEY (for_each_asset_namespace_id, for_each_asset_id) REFERENCES assets (namespace_id, id) DEFERRABLE INITIALLY DEFERRED,
     decision_kind_id TEXT NOT NULL REFERENCES decision_kinds (id),
     attempt INTEGER NOT NULL,
+    CONSTRAINT procedure_decisions_attempt_failure_only CHECK (attempt = 1 OR (decision_kind_id = 'failure' AND attempt > 1)),
     override_reason TEXT CHECK (override_reason <> '' AND length(override_reason) <= 8192),
     decided_by_id UUID REFERENCES users (id),
     decided_by_installation_namespace_id UUID,
@@ -1061,7 +1063,7 @@ CREATE TABLE procedure_decisions (
     FOREIGN KEY (organization_namespace_id, organization_id, decided_by_installation_namespace_id, decided_by_installation_id)
         REFERENCES app_installations (organization_namespace_id, organization_id, namespace_id, id),
     decided_at TIMESTAMPTZ NOT NULL CHECK (decided_at <= now() + interval '5 minutes'),
-    CONSTRAINT procedure_decisions_sample_attempt_key UNIQUE NULLS NOT DISTINCT (parent_procedure_namespace_id, parent_procedure_id, step_namespace_id, step_id, iteration,
+    CONSTRAINT procedure_decisions_sample_pass_kind_attempt_key UNIQUE NULLS NOT DISTINCT (parent_procedure_namespace_id, parent_procedure_id, step_namespace_id, step_id, iteration,
         for_each_asset_namespace_id, for_each_asset_id, decision_kind_id, attempt, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, decision_kind_id, organization_namespace_id, organization_id),
@@ -1170,7 +1172,8 @@ CREATE TABLE procedure_loop_decisions (
         REFERENCES procedure_decisions (namespace_id, id, decision_kind_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     outcome_id TEXT NOT NULL REFERENCES asset_outcome_kinds (id),
     proposed_outcome_id TEXT REFERENCES asset_outcome_kinds (id),
-    note TEXT CHECK (note <> '' AND length(note) <= 65536)
+    note TEXT CHECK (note <> '' AND length(note) <= 65536),
+    CONSTRAINT procedure_loop_decisions_failed_note CHECK (outcome_id <> 'failed' OR note IS NOT NULL)
 );
 COMMENT ON TABLE procedure_loop_decisions IS 'Whether a loop decision runs the step again for a sample, closes it or fails the sample.';
 COMMENT ON COLUMN procedure_loop_decisions.namespace_id IS 'Namespace this row''s identifier lives in.';
@@ -1197,7 +1200,8 @@ CREATE TABLE procedure_failure_decisions (
         REFERENCES procedure_decisions (namespace_id, id, decision_kind_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     failed BOOLEAN NOT NULL,
     proposed_failed BOOLEAN,
-    note TEXT CHECK (note <> '' AND length(note) <= 65536)
+    note TEXT CHECK (note <> '' AND length(note) <= 65536),
+    CONSTRAINT procedure_failure_decisions_manual_note CHECK (NOT failed OR proposed_failed IS NOT NULL OR note IS NOT NULL)
 );
 COMMENT ON TABLE procedure_failure_decisions IS 'Whether a failure decision fails a sample at a step.';
 COMMENT ON COLUMN procedure_failure_decisions.namespace_id IS 'Namespace this row''s identifier lives in.';
@@ -1254,9 +1258,12 @@ CREATE TABLE procedure_decision_inputs (
     unwritten_variable_template_id UUID,
     CHECK ((unwritten_variable_namespace_id IS NULL) = (unwritten_variable_id IS NULL) AND (unwritten_variable_id IS NULL) = (unwritten_variable_template_namespace_id IS NULL)
         AND (unwritten_variable_template_namespace_id IS NULL) = (unwritten_variable_template_id IS NULL)),
+    CONSTRAINT procedure_decision_inputs_one_form CHECK ((value_id IS NOT NULL AND now_instant IS NULL AND unwritten_variable_id IS NULL)
+        OR (value_id IS NULL AND now_instant IS NOT NULL AND unwritten_variable_id IS NULL)
+        OR (value_id IS NULL AND now_instant IS NULL AND unwritten_variable_id IS NOT NULL)),
     CONSTRAINT procedure_decision_inputs_unwritten_variable_fkey FOREIGN KEY (unwritten_variable_template_namespace_id, unwritten_variable_template_id, unwritten_variable_namespace_id, unwritten_variable_id)
         REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id) DEFERRABLE INITIALLY DEFERRED,
-    CONSTRAINT procedure_decision_inputs_decision_read_name_key UNIQUE (decision_namespace_id, decision_id, read_name)
+    CONSTRAINT procedure_decision_inputs_decision_read_name_key UNIQUE (decision_namespace_id, decision_id, read_name, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_decision_inputs IS 'A name a decision read, with the stored value, the device instant of `now` or the variable it found unwritten.';
 COMMENT ON COLUMN procedure_decision_inputs.namespace_id IS 'Namespace this row''s identifier lives in.';
@@ -1317,8 +1324,9 @@ CREATE TABLE procedure_decision_evaluations (
     CHECK ((confirmed_by_installation_namespace_id IS NULL) = (confirmed_by_installation_id IS NULL)),
     FOREIGN KEY (organization_namespace_id, organization_id, confirmed_by_installation_namespace_id, confirmed_by_installation_id)
         REFERENCES app_installations (organization_namespace_id, organization_id, namespace_id, id),
-    confirmed_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT procedure_decision_evaluations_decision_correction_key UNIQUE (decision_namespace_id, decision_id, value_resource_namespace_id, value_resource_id, value_namespace_id, value_id),
+    CONSTRAINT procedure_decision_evaluations_one_confirmer CHECK ((confirmed_by_id IS NOT NULL) <> (confirmed_by_installation_id IS NOT NULL)),
+    confirmed_at TIMESTAMPTZ NOT NULL CHECK (confirmed_at <= now() + interval '5 minutes'),
+    CONSTRAINT procedure_decision_evaluations_decision_correction_key UNIQUE (decision_namespace_id, decision_id, value_resource_namespace_id, value_resource_id, value_namespace_id, value_id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_decision_evaluations IS 'A decision evaluated again on a corrected value, with the outcome confirmed.';
@@ -1386,9 +1394,12 @@ CREATE TABLE procedure_decision_evaluation_inputs (
     unwritten_variable_template_id UUID,
     CHECK ((unwritten_variable_namespace_id IS NULL) = (unwritten_variable_id IS NULL) AND (unwritten_variable_id IS NULL) = (unwritten_variable_template_namespace_id IS NULL)
         AND (unwritten_variable_template_namespace_id IS NULL) = (unwritten_variable_template_id IS NULL)),
+    CONSTRAINT procedure_decision_evaluation_inputs_one_form CHECK ((value_id IS NOT NULL AND now_instant IS NULL AND unwritten_variable_id IS NULL)
+        OR (value_id IS NULL AND now_instant IS NOT NULL AND unwritten_variable_id IS NULL)
+        OR (value_id IS NULL AND now_instant IS NULL AND unwritten_variable_id IS NOT NULL)),
     CONSTRAINT procedure_decision_evaluation_inputs_unwritten_variable_fkey FOREIGN KEY (unwritten_variable_template_namespace_id, unwritten_variable_template_id, unwritten_variable_namespace_id, unwritten_variable_id)
         REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id) DEFERRABLE INITIALLY DEFERRED,
-    CONSTRAINT procedure_decision_evaluation_inputs_evaluation_read_name_key UNIQUE (evaluation_namespace_id, evaluation_id, read_name)
+    CONSTRAINT procedure_decision_evaluation_inputs_evaluation_read_name_key UNIQUE (evaluation_namespace_id, evaluation_id, read_name, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_decision_evaluation_inputs IS 'A name an evaluation read, in the three forms of a decision input.';
 COMMENT ON COLUMN procedure_decision_evaluation_inputs.namespace_id IS 'Namespace this row''s identifier lives in.';
@@ -1430,14 +1441,14 @@ CREATE TABLE procedure_step_stops (
     CONSTRAINT procedure_step_stops_step_fkey FOREIGN KEY (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id)
         REFERENCES procedure_template_steps (namespace_id, id, parent_template_namespace_id, parent_template_id) DEFERRABLE INITIALLY DEFERRED,
     stop_kind_id TEXT NOT NULL REFERENCES stop_kinds (id),
-    reason TEXT NOT NULL CHECK (reason <> '' AND length(reason) <= 8192),
+    reason TEXT NOT NULL CONSTRAINT procedure_step_stops_reason CHECK (reason <> '' AND length(reason) <= 8192),
     stopped_by_id UUID REFERENCES users (id),
     stopped_by_installation_namespace_id UUID,
     stopped_by_installation_id UUID,
     CHECK ((stopped_by_installation_namespace_id IS NULL) = (stopped_by_installation_id IS NULL)),
     FOREIGN KEY (organization_namespace_id, organization_id, stopped_by_installation_namespace_id, stopped_by_installation_id)
         REFERENCES app_installations (organization_namespace_id, organization_id, namespace_id, id),
-    stopped_at TIMESTAMPTZ NOT NULL,
+    stopped_at TIMESTAMPTZ NOT NULL CHECK (stopped_at <= now() + interval '5 minutes'),
     recorded_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (namespace_id, id, stop_kind_id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id)
 );
@@ -1496,7 +1507,7 @@ CREATE TABLE procedure_step_stop_samples (
         REFERENCES asset_collection_elements (collection_namespace_id, collection_id, collection_resource_namespace_id, collection_resource_id, asset_namespace_id,
             asset_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
     iteration BIGINT NOT NULL DEFAULT 1,
-    CONSTRAINT procedure_step_stop_samples_stop_asset_key UNIQUE (stop_namespace_id, stop_id, asset_namespace_id, asset_id),
+    CONSTRAINT procedure_step_stop_samples_stop_asset_key UNIQUE (stop_namespace_id, stop_id, asset_namespace_id, asset_id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, stop_kind_id, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_step_stop_samples IS 'A sample a stop holds, at the pass of the step for it.';
@@ -1532,15 +1543,15 @@ CREATE TABLE procedure_stop_reversals (
     stop_kind_id TEXT NOT NULL GENERATED ALWAYS AS ('ended') STORED,
     CONSTRAINT procedure_stop_reversals_stop_sample_fkey FOREIGN KEY (stop_sample_namespace_id, stop_sample_id, stop_kind_id, organization_namespace_id, organization_id)
         REFERENCES procedure_step_stop_samples (namespace_id, id, stop_kind_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
-    reason TEXT NOT NULL CHECK (reason <> '' AND length(reason) <= 8192),
+    reason TEXT NOT NULL CONSTRAINT procedure_stop_reversals_reason CHECK (reason <> '' AND length(reason) <= 8192),
     reversed_by_id UUID REFERENCES users (id),
     reversed_by_installation_namespace_id UUID,
     reversed_by_installation_id UUID,
     CHECK ((reversed_by_installation_namespace_id IS NULL) = (reversed_by_installation_id IS NULL)),
     FOREIGN KEY (organization_namespace_id, organization_id, reversed_by_installation_namespace_id, reversed_by_installation_id)
         REFERENCES app_installations (organization_namespace_id, organization_id, namespace_id, id),
-    reversed_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT procedure_stop_reversals_stop_sample_key UNIQUE (stop_sample_namespace_id, stop_sample_id)
+    reversed_at TIMESTAMPTZ NOT NULL CHECK (reversed_at <= now() + interval '5 minutes'),
+    CONSTRAINT procedure_stop_reversals_stop_sample_key UNIQUE (stop_sample_namespace_id, stop_sample_id, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_stop_reversals IS 'The reversal of an end for one sample, which returns it to its step.';
 COMMENT ON COLUMN procedure_stop_reversals.namespace_id IS 'Namespace this row''s identifier lives in.';
@@ -2363,6 +2374,24 @@ REVOKE EXECUTE ON FUNCTION guard_value_clock() FROM PUBLIC;
 CREATE TRIGGER values_instant_clock BEFORE INSERT OR UPDATE OF instant_value ON public.values
     FOR EACH ROW WHEN (NEW.clock_checked AND NEW.instant_value IS NOT NULL) EXECUTE FUNCTION guard_value_clock();
 
+-- Refuses a `now` read further past the clock of the server than the tolerance.
+CREATE FUNCTION guard_input_clock() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM public.clock_tolerances bound WHERE NEW.now_instant <= now() + make_interval(secs => bound.tolerance)) THEN
+        RAISE EXCEPTION 'Instant exceeds clock tolerance' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION guard_input_clock() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_input_clock() FROM PUBLIC;
+-- Rejects the `now` of a decision past the tolerance of the server.
+CREATE TRIGGER procedure_decision_inputs_clock BEFORE INSERT ON procedure_decision_inputs
+    FOR EACH ROW WHEN (NEW.now_instant IS NOT NULL) EXECUTE FUNCTION guard_input_clock();
+-- Rejects the `now` of an evaluation past the tolerance of the server.
+CREATE TRIGGER procedure_decision_evaluation_inputs_clock BEFORE INSERT ON procedure_decision_evaluation_inputs
+    FOR EACH ROW WHEN (NEW.now_instant IS NOT NULL) EXECUTE FUNCTION guard_input_clock();
+
 CREATE TABLE json_nesting_bounds (
     id BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (id),
     nesting_bound BIGINT NOT NULL CHECK (nesting_bound > 0)
@@ -2715,190 +2744,6 @@ $$;
 ALTER FUNCTION binding_closed_at(UUID, UUID, UUID, UUID, UUID, UUID, UUID, UUID) OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION binding_closed_at(UUID, UUID, UUID, UUID, UUID, UUID, UUID, UUID) FROM PUBLIC;
 
--- Whether the step closed under the parent. A step without a flow slot
--- closes with its completed or skipped run, and a step with one once it
--- closed for every binding of the slot that did not fail on the way.
-CREATE FUNCTION step_closed(checked_parent_namespace_id UUID, checked_parent_id UUID, checked_template_namespace_id UUID, checked_template_id UUID, checked_step_namespace_id UUID, checked_step_id UUID) RETURNS BOOLEAN
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT CASE WHEN step.flow_slot_id IS NULL AND step.for_each_variable_id IS NULL THEN EXISTS (
-        SELECT 1 FROM public.procedures run
-        WHERE (run.parent_procedure_namespace_id, run.parent_procedure_id, run.parent_template_namespace_id, run.parent_template_id) = (checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id)
-          AND (run.step_namespace_id, run.step_id) = (step.namespace_id, step.id) AND run.status_id IN ('completed', 'skipped')
-    ) ELSE NOT EXISTS (
-        SELECT 1 FROM public.step_flow_samples(checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id, step.namespace_id, step.id) flowing
-        WHERE NOT public.binding_failed_through(checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id, step.namespace_id, step.id, flowing.namespace_id, flowing.id)
-          AND NOT public.binding_closed_at(checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id, step.namespace_id, step.id, flowing.namespace_id, flowing.id)
-    ) END
-    FROM public.procedure_template_steps step WHERE (step.parent_template_namespace_id, step.parent_template_id) = (checked_template_namespace_id, checked_template_id) AND (step.namespace_id, step.id) = (checked_step_namespace_id, checked_step_id)
-$$;
-ALTER FUNCTION step_closed(UUID, UUID, UUID, UUID, UUID, UUID) OWNER TO aps_writer;
-REVOKE EXECUTE ON FUNCTION step_closed(UUID, UUID, UUID, UUID, UUID, UUID) FROM PUBLIC;
-
--- Whether a predecessor step lets a successor take the parent's binding,
--- NULL for a successor without a flow slot. The predecessor closed for the
--- binding when it flows the binding's slot, or as a whole otherwise. A
--- non-blocking predecessor counts as closed, and an optional predecessor
--- without a run in progress over the binding counts as skipped.
-CREATE FUNCTION predecessor_closed_for(checked_parent_namespace_id UUID, checked_parent_id UUID, checked_template_namespace_id UUID, checked_template_id UUID, checked_predecessor_namespace_id UUID, checked_predecessor_id UUID,
-    checked_flowing_namespace_id UUID, checked_flowing_id UUID) RETURNS BOOLEAN
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    WITH flowing_assets AS (
-        SELECT binding.asset_namespace_id, binding.asset_id
-        FROM public.procedure_assets binding
-        WHERE (binding.namespace_id, binding.id) = (checked_flowing_namespace_id, checked_flowing_id)
-        UNION
-        SELECT checked_flowing_namespace_id, checked_flowing_id
-    )
-    SELECT CASE WHEN flow.shared
-            THEN public.binding_closed_at(checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id, predecessor.namespace_id, predecessor.id, checked_flowing_namespace_id, checked_flowing_id)
-            ELSE public.step_closed(checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id, predecessor.namespace_id, predecessor.id) END
-        OR NOT predecessor.blocking
-        OR (predecessor.optional AND NOT EXISTS (
-            SELECT 1 FROM public.procedures run
-            WHERE (run.parent_procedure_namespace_id, run.parent_procedure_id, run.parent_template_namespace_id, run.parent_template_id) = (checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id)
-              AND (run.step_namespace_id, run.step_id) = (predecessor.namespace_id, predecessor.id) AND run.status_id = 'in_progress'
-              AND (NOT flow.shared OR EXISTS (
-                  SELECT 1 FROM flowing_assets asset
-                  CROSS JOIN LATERAL (
-                      SELECT run.iteration
-                      UNION
-                      SELECT sample.iteration FROM public.procedure_load_samples sample
-                      WHERE (sample.load_resource_namespace_id, sample.load_resource_id) = (run.namespace_id, run.id)
-                        AND (sample.asset_namespace_id, sample.asset_id) = (checked_flowing_namespace_id, checked_flowing_id)
-                  ) sampled
-                  WHERE (checked_flowing_namespace_id, checked_flowing_id, asset.asset_namespace_id, asset.asset_id, sampled.iteration)
-                      IN (SELECT * FROM public.run_flow_samples(run.namespace_id, run.id))
-              ))
-        ))
-    FROM public.procedure_template_steps predecessor
-    CROSS JOIN LATERAL (SELECT EXISTS (
-        SELECT 1 FROM flowing_assets asset
-        WHERE (checked_flowing_namespace_id, checked_flowing_id, asset.asset_namespace_id, asset.asset_id)
-            IN (SELECT * FROM public.step_flow_samples(checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id, predecessor.namespace_id, predecessor.id))
-    ) AS shared) flow
-    WHERE (predecessor.parent_template_namespace_id, predecessor.parent_template_id) = (checked_template_namespace_id, checked_template_id) AND (predecessor.namespace_id, predecessor.id) = (checked_predecessor_namespace_id, checked_predecessor_id)
-$$;
-ALTER FUNCTION predecessor_closed_for(UUID, UUID, UUID, UUID, UUID, UUID, UUID, UUID) OWNER TO aps_writer;
-REVOKE EXECUTE ON FUNCTION predecessor_closed_for(UUID, UUID, UUID, UUID, UUID, UUID, UUID, UUID) FROM PUBLIC;
-
--- Why the parent's binding cannot take an iteration of a step with a flow
--- slot, NULL when it can. `failed` when it failed on the way, `iteration`
--- when the previous iteration did not decide again, `predecessor` when a
--- predecessor did not close for it, and, with `whole_batch` on a step
--- waiting for its batch, `batch` when a predecessor did not close for
--- another binding of the slot that did not fail on the way.
-CREATE FUNCTION flow_refusal(checked_parent_namespace_id UUID, checked_parent_id UUID, checked_template_namespace_id UUID, checked_template_id UUID, checked_step_namespace_id UUID, checked_step_id UUID,
-    checked_flowing_namespace_id UUID, checked_flowing_id UUID, checked_iteration BIGINT, whole_batch BOOLEAN) RETURNS TEXT
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT CASE
-        WHEN public.binding_failed_through(checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id, checked_step_namespace_id, checked_step_id, checked_flowing_namespace_id, checked_flowing_id)
-            THEN 'failed'
-        WHEN checked_iteration > 1 AND NOT EXISTS (
-            SELECT 1 FROM public.procedure_decisions outcome
-        JOIN public.procedure_loop_decisions loop_decision USING (namespace_id, id)
-            WHERE (outcome.parent_procedure_namespace_id, outcome.parent_procedure_id, outcome.parent_template_namespace_id, outcome.parent_template_id) = (checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id)
-              AND (outcome.step_namespace_id, outcome.step_id) = (checked_step_namespace_id, checked_step_id)
-              AND (outcome.for_each_asset_namespace_id, outcome.for_each_asset_id) = (SELECT sample.asset_namespace_id, sample.asset_id FROM public.step_flow_samples(checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id, checked_step_namespace_id, checked_step_id) sample WHERE (sample.namespace_id, sample.id) = (checked_flowing_namespace_id, checked_flowing_id))
-              AND outcome.iteration = checked_iteration - 1 AND loop_decision.outcome_id = 'again'
-        ) THEN 'iteration'
-        WHEN EXISTS (
-            SELECT 1 FROM public.procedure_template_step_edges edge
-            WHERE (edge.parent_template_namespace_id, edge.parent_template_id) = (checked_template_namespace_id, checked_template_id) AND (edge.successor_step_namespace_id, edge.successor_step_id) = (checked_step_namespace_id, checked_step_id)
-              AND NOT public.predecessor_closed_for(checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id, edge.predecessor_step_namespace_id, edge.predecessor_step_id,
-                  checked_flowing_namespace_id, checked_flowing_id)
-        ) THEN 'predecessor'
-        WHEN whole_batch AND EXISTS (
-            SELECT 1 FROM public.procedure_template_steps step
-            JOIN public.procedure_template_step_edges edge ON (edge.parent_template_namespace_id, edge.parent_template_id, edge.successor_step_namespace_id, edge.successor_step_id) = (step.parent_template_namespace_id, step.parent_template_id, step.namespace_id, step.id)
-            JOIN LATERAL public.step_flow_samples(checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id, step.namespace_id, step.id) other ON TRUE
-            WHERE (step.parent_template_namespace_id, step.parent_template_id) = (checked_template_namespace_id, checked_template_id) AND (step.namespace_id, step.id) = (checked_step_namespace_id, checked_step_id) AND step.waits_for_batch
-              AND (other.namespace_id, other.id) <> (checked_flowing_namespace_id, checked_flowing_id)
-              AND NOT public.binding_failed_through(checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id, step.namespace_id, step.id, other.namespace_id, other.id)
-              AND NOT public.predecessor_closed_for(checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id, edge.predecessor_step_namespace_id, edge.predecessor_step_id,
-                  other.namespace_id, other.id)
-        ) THEN 'batch'
-    END
-$$;
-ALTER FUNCTION flow_refusal(UUID, UUID, UUID, UUID, UUID, UUID, UUID, UUID, BIGINT, BOOLEAN) OWNER TO aps_writer;
-REVOKE EXECUTE ON FUNCTION flow_refusal(UUID, UUID, UUID, UUID, UUID, UUID, UUID, UUID, BIGINT, BOOLEAN) FROM PUBLIC;
-
--- Rejects a run taking the parent's binding at its iteration of a step with
--- a flow slot, for the reason `flow_refusal` names.
-CREATE FUNCTION require_flow_ready(run_id UUID, checked_parent_namespace_id UUID, checked_parent_id UUID, checked_template_namespace_id UUID, checked_template_id UUID, checked_step_namespace_id UUID, checked_step_id UUID,
-    checked_flowing_namespace_id UUID, checked_flowing_id UUID, checked_iteration BIGINT, whole_batch BOOLEAN) RETURNS VOID
-LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
-DECLARE
-    refusal TEXT := public.flow_refusal(checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id, checked_step_namespace_id, checked_step_id,
-        checked_flowing_namespace_id, checked_flowing_id, checked_iteration, whole_batch);
-BEGIN
-    IF refusal = 'failed' THEN
-        RAISE EXCEPTION 'binding % failed and leaves the flow of procedure %', checked_flowing_id, checked_parent_id
-            USING ERRCODE = 'check_violation';
-    ELSIF refusal = 'iteration' THEN
-        RAISE EXCEPTION 'binding % starts iteration % of step % without iteration % deciding again', checked_flowing_id, checked_iteration, checked_step_id, checked_iteration - 1
-            USING ERRCODE = 'check_violation';
-    ELSIF refusal = 'predecessor' THEN
-        RAISE EXCEPTION 'procedure % takes binding % before a predecessor step closed for it', run_id, checked_flowing_id
-            USING ERRCODE = 'check_violation';
-    ELSIF refusal = 'batch' THEN
-        RAISE EXCEPTION 'procedure % takes binding % before every asset of its batch closed at the predecessor steps', run_id, checked_flowing_id
-            USING ERRCODE = 'check_violation';
-    END IF;
-END;
-$$;
-ALTER FUNCTION require_flow_ready(UUID, UUID, UUID, UUID, UUID, UUID, UUID, UUID, UUID, BIGINT, BOOLEAN) OWNER TO aps_writer;
-REVOKE EXECUTE ON FUNCTION require_flow_ready(UUID, UUID, UUID, UUID, UUID, UUID, UUID, UUID, UUID, BIGINT, BOOLEAN) FROM PUBLIC;
-
--- Checks every parent binding a run takes through its step's flow slot, for
--- a run starting with `whole_batch` and for a run skipped without it.
-CREATE FUNCTION require_run_flow_ready(run_namespace_id UUID, run_id UUID, whole_batch BOOLEAN) RETURNS VOID
-LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
-DECLARE
-    taken_parent_namespace_id UUID;
-    taken_parent_id UUID;
-    taken_template_namespace_id UUID;
-    taken_template_id UUID;
-    taken_step_namespace_id UUID;
-    taken_step_id UUID;
-    taken_iteration BIGINT;
-    taken_flowing_namespace_id UUID;
-    taken_flowing_id UUID;
-BEGIN
-    FOR taken_parent_namespace_id, taken_parent_id, taken_template_namespace_id, taken_template_id, taken_step_namespace_id, taken_step_id, taken_iteration,
-        taken_flowing_namespace_id, taken_flowing_id IN
-        SELECT run.parent_procedure_namespace_id, run.parent_procedure_id, run.parent_template_namespace_id, run.parent_template_id, run.step_namespace_id, run.step_id, sample.iteration,
-            sample.namespace_id AS flowing_namespace_id, sample.id AS flowing_id
-        FROM public.procedures run
-        JOIN LATERAL public.run_flow_samples(run.namespace_id, run.id) sample ON TRUE
-        WHERE (run.namespace_id, run.id) = (run_namespace_id, run_id)
-        ORDER BY sample.namespace_id, sample.id
-    LOOP
-        PERFORM public.require_flow_ready(run_id, taken_parent_namespace_id, taken_parent_id, taken_template_namespace_id, taken_template_id, taken_step_namespace_id, taken_step_id,
-            taken_flowing_namespace_id, taken_flowing_id, taken_iteration, whole_batch);
-    END LOOP;
-END;
-$$;
-ALTER FUNCTION require_run_flow_ready(UUID, UUID, BOOLEAN) OWNER TO aps_writer;
-REVOKE EXECUTE ON FUNCTION require_run_flow_ready(UUID, UUID, BOOLEAN) FROM PUBLIC;
-
--- Rejects starting a step without a flow slot before each of its
--- predecessors under the same parent closed.
-CREATE FUNCTION require_predecessors_closed(procedure_id UUID, parent_namespace_id UUID, parent_id UUID, checked_template_namespace_id UUID, checked_template_id UUID, current_step_namespace_id UUID, current_step_id UUID)
-RETURNS VOID LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
-BEGIN
-    IF EXISTS (
-        SELECT 1 FROM public.procedure_template_step_edges edge
-        WHERE (edge.parent_template_namespace_id, edge.parent_template_id) = (checked_template_namespace_id, checked_template_id) AND (edge.successor_step_namespace_id, edge.successor_step_id) = (current_step_namespace_id, current_step_id)
-          AND NOT public.predecessor_closed_for(parent_namespace_id, parent_id, checked_template_namespace_id, checked_template_id, edge.predecessor_step_namespace_id, edge.predecessor_step_id, NULL, NULL)
-    ) THEN
-        RAISE EXCEPTION 'procedure % starts before a predecessor step closed', procedure_id
-            USING ERRCODE = 'check_violation';
-    END IF;
-END;
-$$;
-ALTER FUNCTION require_predecessors_closed(UUID, UUID, UUID, UUID, UUID, UUID, UUID) OWNER TO aps_writer;
-REVOKE EXECUTE ON FUNCTION require_predecessors_closed(UUID, UUID, UUID, UUID, UUID, UUID, UUID) FROM PUBLIC;
-
 -- Rejects closing a procedure while a child is planned, or in progress at a
 -- blocking step. A run of a non-blocking step in progress outlives it.
 CREATE FUNCTION require_no_open_children(procedure_namespace_id UUID, procedure_id UUID) RETURNS VOID LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
@@ -3004,6 +2849,7 @@ CREATE FUNCTION guard_procedure() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFI
 DECLARE
     parent_status TEXT;
     run_step public.procedure_template_steps;
+    open_step_id UUID;
     template_table public.table_kind;
     instance_table public.table_kind;
 BEGIN
@@ -3096,7 +2942,7 @@ BEGIN
             SELECT * INTO run_step FROM public.procedure_template_steps step WHERE (step.parent_template_namespace_id, step.parent_template_id) = (NEW.parent_template_namespace_id, NEW.parent_template_id) AND (step.namespace_id, step.id) = (NEW.step_namespace_id, NEW.step_id);
             IF run_step.flow_slot_id IS NULL AND run_step.for_each_variable_id IS NULL THEN
                 PERFORM public.require_predecessors_closed(NEW.id, NEW.parent_procedure_namespace_id, NEW.parent_procedure_id, NEW.parent_template_namespace_id, NEW.parent_template_id, NEW.step_namespace_id, NEW.step_id);
-            ELSE
+            ELSIF run_step.for_each_variable_id IS NULL THEN
                 PERFORM public.require_run_flow_ready(NEW.namespace_id, NEW.id, TRUE);
             END IF;
         END IF;
@@ -3150,10 +2996,23 @@ BEGIN
             RAISE EXCEPTION 'procedure % completes without a required parameter value', NEW.id
                 USING ERRCODE = 'check_violation';
         END IF;
+        SELECT step.id INTO open_step_id
+        FROM public.procedure_template_steps step
+        JOIN public.sample_step_outcomes sample ON (sample.step_namespace_id, sample.step_id) = (step.namespace_id, step.id)
+        WHERE (step.parent_template_namespace_id, step.parent_template_id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id)
+          AND NOT step.optional AND step.blocking AND NOT sample.lost AND NOT sample.closed
+          AND NOT EXISTS (SELECT 1 FROM public.procedure_template_failure_steps answer
+              WHERE (answer.failure_step_namespace_id, answer.failure_step_id) = (step.namespace_id, step.id))
+          AND (sample.parent_procedure_namespace_id, sample.parent_procedure_id) = (NEW.namespace_id, NEW.id)
+        ORDER BY step.position LIMIT 1;
+        IF open_step_id IS NOT NULL THEN
+            RAISE EXCEPTION 'procedure % completes with a sample still open at step %', NEW.id, open_step_id
+                USING ERRCODE = 'check_violation';
+        END IF;
         IF EXISTS (
             SELECT 1 FROM public.procedure_template_steps step
             WHERE (step.parent_template_namespace_id, step.parent_template_id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id)
-              AND NOT step.optional AND step.blocking
+              AND NOT step.optional AND step.blocking AND step.for_each_variable_id IS NULL
               AND NOT public.step_closed(NEW.namespace_id, NEW.id, NEW.procedure_template_namespace_id, NEW.procedure_template_id, step.namespace_id, step.id)
         ) THEN
             RAISE EXCEPTION 'procedure % completes with a required step neither completed nor skipped', NEW.id
@@ -3662,6 +3521,444 @@ COMMENT ON VIEW frame_values IS 'Each value a run reads under a variable of its 
 REVOKE ALL ON frame_values_depth_0, frame_values_depth_1, frame_values_depth_2, frame_values_depth_3, frame_values_depth_4, frame_values_recorded, frame_values_read, frame_values FROM PUBLIC;
 GRANT SELECT ON frame_values_depth_0, frame_values_depth_1, frame_values_depth_2, frame_values_depth_3, frame_values_depth_4, frame_values_recorded, frame_values_read, frame_values TO aps_writer;
 
+-- The collections a run holds, recorded by the run itself or handed up as an output by a run up to four calls below, in any version and outside aborted attempts.
+CREATE VIEW sample_step_batch_values WITH (security_invoker = true) AS
+SELECT recorded.procedure_namespace_id, recorded.procedure_id, recorded.variable_namespace_id, recorded.variable_id, recorded.namespace_id AS value_namespace_id, recorded.id AS value_id,
+    recorded.procedure_namespace_id AS value_resource_namespace_id, recorded.procedure_id AS value_resource_id
+FROM public.procedure_values recorded
+JOIN public.procedures run ON (run.namespace_id, run.id) = (recorded.procedure_namespace_id, recorded.procedure_id) AND run.status_id <> 'aborted'
+UNION ALL
+SELECT run_1.parent_procedure_namespace_id, run_1.parent_procedure_id, binding_1.parent_variable_namespace_id, binding_1.parent_variable_id, recorded.namespace_id, recorded.id,
+    recorded.procedure_namespace_id, recorded.procedure_id
+FROM public.procedures run_1
+JOIN public.procedure_template_call_bindings binding_1
+    ON (binding_1.step_namespace_id, binding_1.step_id, binding_1.parent_template_namespace_id, binding_1.parent_template_id, binding_1.child_template_namespace_id, binding_1.child_template_id)
+     = (run_1.step_namespace_id, run_1.step_id, run_1.parent_template_namespace_id, run_1.parent_template_id, run_1.procedure_template_namespace_id, run_1.procedure_template_id)
+    AND binding_1.child_direction_id = 'output' AND binding_1.child_value_kind_id = 'asset_collection'
+JOIN public.procedure_values recorded ON (recorded.procedure_namespace_id, recorded.procedure_id, recorded.variable_namespace_id, recorded.variable_id)
+    = (run_1.namespace_id, run_1.id, binding_1.child_variable_namespace_id, binding_1.child_variable_id)
+WHERE run_1.status_id <> 'aborted'
+UNION ALL
+SELECT run_1.parent_procedure_namespace_id, run_1.parent_procedure_id, binding_1.parent_variable_namespace_id, binding_1.parent_variable_id, recorded.namespace_id, recorded.id,
+    recorded.procedure_namespace_id, recorded.procedure_id
+FROM public.procedures run_1
+JOIN public.procedure_template_call_bindings binding_1
+    ON (binding_1.step_namespace_id, binding_1.step_id, binding_1.parent_template_namespace_id, binding_1.parent_template_id, binding_1.child_template_namespace_id, binding_1.child_template_id)
+     = (run_1.step_namespace_id, run_1.step_id, run_1.parent_template_namespace_id, run_1.parent_template_id, run_1.procedure_template_namespace_id, run_1.procedure_template_id)
+    AND binding_1.child_direction_id = 'output' AND binding_1.child_value_kind_id = 'asset_collection'
+JOIN public.procedures run_2 ON (run_2.parent_procedure_namespace_id, run_2.parent_procedure_id) = (run_1.namespace_id, run_1.id) AND run_2.status_id <> 'aborted'
+JOIN public.procedure_template_call_bindings binding_2
+    ON (binding_2.step_namespace_id, binding_2.step_id, binding_2.parent_template_namespace_id, binding_2.parent_template_id, binding_2.child_template_namespace_id, binding_2.child_template_id,
+        binding_2.parent_variable_namespace_id, binding_2.parent_variable_id)
+     = (run_2.step_namespace_id, run_2.step_id, run_2.parent_template_namespace_id, run_2.parent_template_id, run_2.procedure_template_namespace_id, run_2.procedure_template_id,
+        binding_1.child_variable_namespace_id, binding_1.child_variable_id)
+    AND binding_2.child_direction_id = 'output' AND binding_2.child_value_kind_id = 'asset_collection'
+JOIN public.procedure_values recorded ON (recorded.procedure_namespace_id, recorded.procedure_id, recorded.variable_namespace_id, recorded.variable_id)
+    = (run_2.namespace_id, run_2.id, binding_2.child_variable_namespace_id, binding_2.child_variable_id)
+WHERE run_1.status_id <> 'aborted'
+UNION ALL
+SELECT run_1.parent_procedure_namespace_id, run_1.parent_procedure_id, binding_1.parent_variable_namespace_id, binding_1.parent_variable_id, recorded.namespace_id, recorded.id,
+    recorded.procedure_namespace_id, recorded.procedure_id
+FROM public.procedures run_1
+JOIN public.procedure_template_call_bindings binding_1
+    ON (binding_1.step_namespace_id, binding_1.step_id, binding_1.parent_template_namespace_id, binding_1.parent_template_id, binding_1.child_template_namespace_id, binding_1.child_template_id)
+     = (run_1.step_namespace_id, run_1.step_id, run_1.parent_template_namespace_id, run_1.parent_template_id, run_1.procedure_template_namespace_id, run_1.procedure_template_id)
+    AND binding_1.child_direction_id = 'output' AND binding_1.child_value_kind_id = 'asset_collection'
+JOIN public.procedures run_2 ON (run_2.parent_procedure_namespace_id, run_2.parent_procedure_id) = (run_1.namespace_id, run_1.id) AND run_2.status_id <> 'aborted'
+JOIN public.procedure_template_call_bindings binding_2
+    ON (binding_2.step_namespace_id, binding_2.step_id, binding_2.parent_template_namespace_id, binding_2.parent_template_id, binding_2.child_template_namespace_id, binding_2.child_template_id,
+        binding_2.parent_variable_namespace_id, binding_2.parent_variable_id)
+     = (run_2.step_namespace_id, run_2.step_id, run_2.parent_template_namespace_id, run_2.parent_template_id, run_2.procedure_template_namespace_id, run_2.procedure_template_id,
+        binding_1.child_variable_namespace_id, binding_1.child_variable_id)
+    AND binding_2.child_direction_id = 'output' AND binding_2.child_value_kind_id = 'asset_collection'
+JOIN public.procedures run_3 ON (run_3.parent_procedure_namespace_id, run_3.parent_procedure_id) = (run_2.namespace_id, run_2.id) AND run_3.status_id <> 'aborted'
+JOIN public.procedure_template_call_bindings binding_3
+    ON (binding_3.step_namespace_id, binding_3.step_id, binding_3.parent_template_namespace_id, binding_3.parent_template_id, binding_3.child_template_namespace_id, binding_3.child_template_id,
+        binding_3.parent_variable_namespace_id, binding_3.parent_variable_id)
+     = (run_3.step_namespace_id, run_3.step_id, run_3.parent_template_namespace_id, run_3.parent_template_id, run_3.procedure_template_namespace_id, run_3.procedure_template_id,
+        binding_2.child_variable_namespace_id, binding_2.child_variable_id)
+    AND binding_3.child_direction_id = 'output' AND binding_3.child_value_kind_id = 'asset_collection'
+JOIN public.procedure_values recorded ON (recorded.procedure_namespace_id, recorded.procedure_id, recorded.variable_namespace_id, recorded.variable_id)
+    = (run_3.namespace_id, run_3.id, binding_3.child_variable_namespace_id, binding_3.child_variable_id)
+WHERE run_1.status_id <> 'aborted'
+UNION ALL
+SELECT run_1.parent_procedure_namespace_id, run_1.parent_procedure_id, binding_1.parent_variable_namespace_id, binding_1.parent_variable_id, recorded.namespace_id, recorded.id,
+    recorded.procedure_namespace_id, recorded.procedure_id
+FROM public.procedures run_1
+JOIN public.procedure_template_call_bindings binding_1
+    ON (binding_1.step_namespace_id, binding_1.step_id, binding_1.parent_template_namespace_id, binding_1.parent_template_id, binding_1.child_template_namespace_id, binding_1.child_template_id)
+     = (run_1.step_namespace_id, run_1.step_id, run_1.parent_template_namespace_id, run_1.parent_template_id, run_1.procedure_template_namespace_id, run_1.procedure_template_id)
+    AND binding_1.child_direction_id = 'output' AND binding_1.child_value_kind_id = 'asset_collection'
+JOIN public.procedures run_2 ON (run_2.parent_procedure_namespace_id, run_2.parent_procedure_id) = (run_1.namespace_id, run_1.id) AND run_2.status_id <> 'aborted'
+JOIN public.procedure_template_call_bindings binding_2
+    ON (binding_2.step_namespace_id, binding_2.step_id, binding_2.parent_template_namespace_id, binding_2.parent_template_id, binding_2.child_template_namespace_id, binding_2.child_template_id,
+        binding_2.parent_variable_namespace_id, binding_2.parent_variable_id)
+     = (run_2.step_namespace_id, run_2.step_id, run_2.parent_template_namespace_id, run_2.parent_template_id, run_2.procedure_template_namespace_id, run_2.procedure_template_id,
+        binding_1.child_variable_namespace_id, binding_1.child_variable_id)
+    AND binding_2.child_direction_id = 'output' AND binding_2.child_value_kind_id = 'asset_collection'
+JOIN public.procedures run_3 ON (run_3.parent_procedure_namespace_id, run_3.parent_procedure_id) = (run_2.namespace_id, run_2.id) AND run_3.status_id <> 'aborted'
+JOIN public.procedure_template_call_bindings binding_3
+    ON (binding_3.step_namespace_id, binding_3.step_id, binding_3.parent_template_namespace_id, binding_3.parent_template_id, binding_3.child_template_namespace_id, binding_3.child_template_id,
+        binding_3.parent_variable_namespace_id, binding_3.parent_variable_id)
+     = (run_3.step_namespace_id, run_3.step_id, run_3.parent_template_namespace_id, run_3.parent_template_id, run_3.procedure_template_namespace_id, run_3.procedure_template_id,
+        binding_2.child_variable_namespace_id, binding_2.child_variable_id)
+    AND binding_3.child_direction_id = 'output' AND binding_3.child_value_kind_id = 'asset_collection'
+JOIN public.procedures run_4 ON (run_4.parent_procedure_namespace_id, run_4.parent_procedure_id) = (run_3.namespace_id, run_3.id) AND run_4.status_id <> 'aborted'
+JOIN public.procedure_template_call_bindings binding_4
+    ON (binding_4.step_namespace_id, binding_4.step_id, binding_4.parent_template_namespace_id, binding_4.parent_template_id, binding_4.child_template_namespace_id, binding_4.child_template_id,
+        binding_4.parent_variable_namespace_id, binding_4.parent_variable_id)
+     = (run_4.step_namespace_id, run_4.step_id, run_4.parent_template_namespace_id, run_4.parent_template_id, run_4.procedure_template_namespace_id, run_4.procedure_template_id,
+        binding_3.child_variable_namespace_id, binding_3.child_variable_id)
+    AND binding_4.child_direction_id = 'output' AND binding_4.child_value_kind_id = 'asset_collection'
+JOIN public.procedure_values recorded ON (recorded.procedure_namespace_id, recorded.procedure_id, recorded.variable_namespace_id, recorded.variable_id)
+    = (run_4.namespace_id, run_4.id, binding_4.child_variable_namespace_id, binding_4.child_variable_id)
+WHERE run_1.status_id <> 'aborted';
+COMMENT ON VIEW sample_step_batch_values IS 'Each version of a value a run records or a run below it hands up as a collection, by the variable that holds it.';
+-- The samples of the batch of each step with a `for each` under each run, in the current version of the batch.
+CREATE VIEW sample_step_batches WITH (security_invoker = true) AS
+SELECT DISTINCT parent.namespace_id AS parent_procedure_namespace_id, parent.id AS parent_procedure_id, step.namespace_id AS step_namespace_id, step.id AS step_id,
+    step.repeated, step.optional, step.blocking, element.asset_namespace_id, element.asset_id
+FROM public.procedures parent
+JOIN public.procedure_template_steps step ON (step.parent_template_namespace_id, step.parent_template_id) = (parent.procedure_template_namespace_id, parent.procedure_template_id)
+    AND step.for_each_variable_id IS NOT NULL
+JOIN public.sample_step_batch_values frame
+    ON (frame.procedure_namespace_id, frame.procedure_id, frame.variable_namespace_id, frame.variable_id)
+        = (parent.namespace_id, parent.id, step.for_each_variable_namespace_id, step.for_each_variable_id)
+JOIN public.asset_collection_elements element
+    ON (element.collection_resource_namespace_id, element.collection_resource_id, element.collection_namespace_id, element.collection_id)
+        = (frame.value_resource_namespace_id, frame.value_resource_id, frame.value_namespace_id, frame.value_id)
+WHERE NOT EXISTS (
+    SELECT 1 FROM public.procedure_values current
+    JOIN public.procedure_values corrected ON (corrected.procedure_namespace_id, corrected.procedure_id, corrected.variable_namespace_id, corrected.variable_id)
+        = (current.procedure_namespace_id, current.procedure_id, current.variable_namespace_id, current.variable_id) AND corrected.version > current.version
+    WHERE (current.procedure_namespace_id, current.procedure_id, current.namespace_id, current.id)
+        = (frame.value_resource_namespace_id, frame.value_resource_id, frame.value_namespace_id, frame.value_id));
+COMMENT ON VIEW sample_step_batches IS 'Each sample of the batch a step iterates under a run, in the current version of the batch.';
+-- What each sample went through at each step. `attempt` and `decided` hold four times a pass plus a code, so the highest names the latest.
+CREATE VIEW sample_step_progress WITH (security_invoker = true) AS
+SELECT batch.*,
+    coalesce((SELECT max(event.attempt) FROM (
+        SELECT run.iteration * 4 + (CASE run.status_id WHEN 'in_progress' THEN 3 WHEN 'completed' THEN 2 ELSE 1 END)::BIGINT AS attempt
+        FROM public.procedures run
+        WHERE (run.parent_procedure_namespace_id, run.parent_procedure_id, run.step_namespace_id, run.step_id, run.for_each_asset_namespace_id, run.for_each_asset_id)
+            = (batch.parent_procedure_namespace_id, batch.parent_procedure_id, batch.step_namespace_id, batch.step_id, batch.asset_namespace_id, batch.asset_id)
+          AND run.started_at IS NOT NULL
+        UNION ALL
+        SELECT held.iteration * 4 + (CASE run.status_id WHEN 'in_progress' THEN 3 WHEN 'completed' THEN 2 ELSE 1 END)::BIGINT
+        FROM public.procedure_load_samples held
+        JOIN public.procedures run ON (run.namespace_id, run.id) = (held.load_resource_namespace_id, held.load_resource_id)
+        WHERE (held.asset_namespace_id, held.asset_id) = (batch.asset_namespace_id, batch.asset_id)
+          AND (run.parent_procedure_namespace_id, run.parent_procedure_id, run.step_namespace_id, run.step_id) = (batch.parent_procedure_namespace_id, batch.parent_procedure_id, batch.step_namespace_id, batch.step_id)
+          AND run.started_at IS NOT NULL AND run.for_each_asset_id IS NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM public.procedure_values current
+              JOIN public.procedure_values corrected ON (corrected.procedure_namespace_id, corrected.procedure_id, corrected.variable_namespace_id, corrected.variable_id)
+                  = (current.procedure_namespace_id, current.procedure_id, current.variable_namespace_id, current.variable_id) AND corrected.version > current.version
+              WHERE (current.procedure_namespace_id, current.procedure_id, current.namespace_id, current.id)
+                  = (held.load_resource_namespace_id, held.load_resource_id, held.load_namespace_id, held.load_id))
+    ) event), 0) AS attempt,
+    coalesce((SELECT max(decision.iteration * 4 + (CASE looped.outcome_id WHEN 'again' THEN 1 WHEN 'done' THEN 2 ELSE 3 END)::BIGINT)
+        FROM public.procedure_decisions decision
+        JOIN public.procedure_loop_decisions looped ON (looped.namespace_id, looped.id) = (decision.namespace_id, decision.id)
+        WHERE (decision.parent_procedure_namespace_id, decision.parent_procedure_id, decision.step_namespace_id, decision.step_id, decision.for_each_asset_namespace_id, decision.for_each_asset_id)
+            = (batch.parent_procedure_namespace_id, batch.parent_procedure_id, batch.step_namespace_id, batch.step_id, batch.asset_namespace_id, batch.asset_id)), 0) AS decided,
+    (EXISTS (SELECT 1 FROM public.procedure_decisions decision
+        JOIN public.procedure_loop_decisions looped ON (looped.namespace_id, looped.id) = (decision.namespace_id, decision.id)
+        WHERE (decision.parent_procedure_namespace_id, decision.parent_procedure_id, decision.step_namespace_id, decision.step_id, decision.for_each_asset_namespace_id, decision.for_each_asset_id)
+            = (batch.parent_procedure_namespace_id, batch.parent_procedure_id, batch.step_namespace_id, batch.step_id, batch.asset_namespace_id, batch.asset_id) AND looped.outcome_id = 'failed')
+    OR EXISTS (SELECT 1 FROM public.procedure_decisions decision
+        JOIN public.procedure_failure_decisions failure ON (failure.namespace_id, failure.id) = (decision.namespace_id, decision.id)
+        WHERE (decision.parent_procedure_namespace_id, decision.parent_procedure_id, decision.step_namespace_id, decision.step_id, decision.for_each_asset_namespace_id, decision.for_each_asset_id)
+            = (batch.parent_procedure_namespace_id, batch.parent_procedure_id, batch.step_namespace_id, batch.step_id, batch.asset_namespace_id, batch.asset_id) AND failure.failed)
+    OR EXISTS (SELECT 1 FROM public.procedure_step_stops stop
+        JOIN public.procedure_step_stop_samples stopped ON (stopped.stop_namespace_id, stopped.stop_id) = (stop.namespace_id, stop.id)
+        WHERE (stop.parent_procedure_namespace_id, stop.parent_procedure_id, stop.step_namespace_id, stop.step_id, stopped.asset_namespace_id, stopped.asset_id)
+            = (batch.parent_procedure_namespace_id, batch.parent_procedure_id, batch.step_namespace_id, batch.step_id, batch.asset_namespace_id, batch.asset_id)
+          AND NOT EXISTS (SELECT 1 FROM public.procedure_stop_reversals reversal
+              WHERE (reversal.stop_sample_namespace_id, reversal.stop_sample_id) = (stopped.namespace_id, stopped.id)))) AS failed,
+    EXISTS (SELECT 1 FROM public.procedure_decisions decision
+        JOIN public.procedure_skip_decisions skipped ON (skipped.namespace_id, skipped.id) = (decision.namespace_id, decision.id)
+        WHERE (decision.parent_procedure_namespace_id, decision.parent_procedure_id, decision.step_namespace_id, decision.step_id, decision.for_each_asset_namespace_id, decision.for_each_asset_id)
+            = (batch.parent_procedure_namespace_id, batch.parent_procedure_id, batch.step_namespace_id, batch.step_id, batch.asset_namespace_id, batch.asset_id)) AS skipped
+FROM public.sample_step_batches batch;
+COMMENT ON VIEW sample_step_progress IS 'The latest attempt and decision of each sample at each step, and whether it failed or was skipped there. A run counts from its start.';
+-- Whether each sample left the flow, by a failure at the step or at a step before it, and whether the step closed for it.
+-- The step that takes the samples failed at each step, named by the failure statement of that step or else by the one of its template.
+CREATE VIEW procedure_template_failure_steps WITH (security_invoker = true) AS
+SELECT covered.parent_template_namespace_id, covered.parent_template_id, covered.namespace_id AS step_namespace_id, covered.id AS step_id,
+    statement.statement_step_namespace_id AS failure_step_namespace_id, statement.statement_step_id AS failure_step_id
+FROM public.procedure_template_steps covered
+JOIN public.procedure_template_statements statement ON (statement.procedure_template_namespace_id, statement.procedure_template_id) = (covered.parent_template_namespace_id, covered.parent_template_id)
+WHERE statement.case_id = 'failure' AND statement.statement_step_id IS NOT NULL
+  AND ((statement.step_namespace_id, statement.step_id) = (covered.namespace_id, covered.id)
+    OR (statement.step_id IS NULL AND (statement.statement_step_namespace_id, statement.statement_step_id) <> (covered.namespace_id, covered.id) AND NOT EXISTS (
+        SELECT 1 FROM public.procedure_template_statements own
+        WHERE (own.procedure_template_namespace_id, own.procedure_template_id, own.step_namespace_id, own.step_id)
+            = (covered.parent_template_namespace_id, covered.parent_template_id, covered.namespace_id, covered.id) AND own.case_id = 'failure')));
+COMMENT ON VIEW procedure_template_failure_steps IS 'The step that takes the samples failed at each step of a template, such as a disposal.';
+REVOKE ALL ON procedure_template_failure_steps FROM PUBLIC;
+GRANT SELECT ON procedure_template_failure_steps TO aps_writer;
+
+CREATE VIEW sample_step_outcomes WITH (security_invoker = true) AS
+SELECT progress.*,
+    progress.failed OR (EXISTS (
+        SELECT 1 FROM public.procedure_template_failure_steps answer
+        WHERE (answer.failure_step_namespace_id, answer.failure_step_id) = (progress.step_namespace_id, progress.step_id)
+    ) AND NOT EXISTS (
+        SELECT 1 FROM public.procedure_template_failure_steps answer
+        JOIN public.sample_step_progress answered ON (answered.step_namespace_id, answered.step_id) = (answer.step_namespace_id, answer.step_id)
+        WHERE (answer.failure_step_namespace_id, answer.failure_step_id) = (progress.step_namespace_id, progress.step_id)
+          AND (answered.parent_procedure_namespace_id, answered.parent_procedure_id) = (progress.parent_procedure_namespace_id, progress.parent_procedure_id)
+          AND (answered.asset_namespace_id, answered.asset_id) = (progress.asset_namespace_id, progress.asset_id) AND answered.failed)
+    ) OR EXISTS (
+        WITH RECURSIVE upstream (step_namespace_id, step_id) AS (
+            SELECT edge.predecessor_step_namespace_id, edge.predecessor_step_id
+            FROM public.procedure_template_step_edges edge
+            WHERE (edge.successor_step_namespace_id, edge.successor_step_id) = (progress.step_namespace_id, progress.step_id)
+            UNION
+            SELECT edge.predecessor_step_namespace_id, edge.predecessor_step_id
+            FROM public.procedure_template_step_edges edge
+            JOIN upstream ON (edge.successor_step_namespace_id, edge.successor_step_id) = (upstream.step_namespace_id, upstream.step_id))
+        SELECT 1 FROM upstream
+        JOIN public.sample_step_progress earlier ON (earlier.step_namespace_id, earlier.step_id) = (upstream.step_namespace_id, upstream.step_id)
+        WHERE (earlier.parent_procedure_namespace_id, earlier.parent_procedure_id) = (progress.parent_procedure_namespace_id, progress.parent_procedure_id)
+          AND (earlier.asset_namespace_id, earlier.asset_id) = (progress.asset_namespace_id, progress.asset_id) AND earlier.failed) AS lost,
+    progress.skipped OR (progress.attempt % 4 = 2 AND (NOT progress.repeated OR progress.decided = progress.attempt)) AS closed
+FROM public.sample_step_progress progress;
+COMMENT ON VIEW sample_step_outcomes IS 'Whether each step closed for each sample, and whether the sample left the flow at that step or before it.';
+-- Where each sample stands at each step, S0 not reached, S1 ready, S2 in a run, S3 awaiting its decision, S4 decided again, S5 closed, S6 ready for a new attempt, S7 skipped and S8 failed.
+CREATE VIEW sample_step_states WITH (security_invoker = true) AS
+SELECT sample.parent_procedure_namespace_id, sample.parent_procedure_id, sample.step_namespace_id, sample.step_id, sample.asset_namespace_id, sample.asset_id,
+    CASE WHEN sample.attempt > 0 THEN sample.attempt / 4 ELSE 1 END AS iteration,
+    CASE
+        WHEN sample.failed THEN 'S8'
+        WHEN sample.skipped THEN 'S7'
+        WHEN sample.attempt % 4 = 3 THEN 'S2'
+        WHEN sample.attempt % 4 = 1 THEN 'S6'
+        WHEN sample.closed THEN 'S5'
+        WHEN sample.attempt > 0 AND sample.decided = sample.attempt - 1 THEN 'S4'
+        WHEN sample.attempt > 0 THEN 'S3'
+        WHEN sample.lost OR EXISTS (
+            SELECT 1 FROM public.procedure_template_step_edges edge
+            JOIN public.procedure_template_steps before
+                ON (before.namespace_id, before.id, before.parent_template_namespace_id, before.parent_template_id, before.position, before.organization_namespace_id, before.organization_id)
+                    = (edge.predecessor_step_namespace_id, edge.predecessor_step_id, edge.parent_template_namespace_id, edge.parent_template_id, edge.predecessor_position,
+                        edge.organization_namespace_id, edge.organization_id)
+            WHERE (edge.successor_step_namespace_id, edge.successor_step_id) = (sample.step_namespace_id, sample.step_id) AND before.blocking
+              AND CASE WHEN before.for_each_variable_id IS NULL THEN
+                  NOT EXISTS (SELECT 1 FROM public.procedures run
+                      WHERE (run.parent_procedure_namespace_id, run.parent_procedure_id, run.step_namespace_id, run.step_id) = (sample.parent_procedure_namespace_id, sample.parent_procedure_id, before.namespace_id, before.id)
+                        AND run.status_id IN ('completed', 'skipped'))
+                  AND (NOT before.optional OR EXISTS (SELECT 1 FROM public.procedures run
+                      WHERE (run.parent_procedure_namespace_id, run.parent_procedure_id, run.step_namespace_id, run.step_id) = (sample.parent_procedure_namespace_id, sample.parent_procedure_id, before.namespace_id, before.id)
+                        AND run.status_id = 'in_progress'))
+              WHEN EXISTS (SELECT 1 FROM public.sample_step_batches shared
+                  WHERE (shared.parent_procedure_namespace_id, shared.parent_procedure_id, shared.step_namespace_id, shared.step_id, shared.asset_namespace_id, shared.asset_id)
+                      = (sample.parent_procedure_namespace_id, sample.parent_procedure_id, before.namespace_id, before.id, sample.asset_namespace_id, sample.asset_id)) THEN
+                  EXISTS (SELECT 1 FROM public.sample_step_outcomes earlier
+                      WHERE (earlier.parent_procedure_namespace_id, earlier.parent_procedure_id, earlier.step_namespace_id, earlier.step_id) = (sample.parent_procedure_namespace_id, sample.parent_procedure_id, before.namespace_id, before.id)
+                        AND (earlier.asset_namespace_id, earlier.asset_id) = (sample.asset_namespace_id, sample.asset_id) AND NOT earlier.lost AND NOT earlier.closed AND (NOT before.optional OR earlier.attempt % 4 = 3))
+              ELSE EXISTS (SELECT 1 FROM public.sample_step_outcomes earlier
+                  WHERE (earlier.parent_procedure_namespace_id, earlier.parent_procedure_id, earlier.step_namespace_id, earlier.step_id) = (sample.parent_procedure_namespace_id, sample.parent_procedure_id, before.namespace_id, before.id)
+                    AND NOT earlier.lost AND NOT earlier.closed AND (NOT before.optional OR earlier.attempt % 4 = 3))
+              END) THEN 'S0'
+        ELSE 'S1'
+    END AS situation_id,
+    sample.lost, sample.closed
+FROM public.sample_step_outcomes sample;
+COMMENT ON VIEW sample_step_states IS 'Where each sample of the batch of a step stands at that step under a run, with its pass, from not reached to closed, skipped or failed.';
+REVOKE ALL ON sample_step_batch_values, sample_step_batches, sample_step_progress, sample_step_outcomes, sample_step_states FROM PUBLIC;
+GRANT SELECT ON sample_step_batch_values, sample_step_batches, sample_step_progress, sample_step_outcomes, sample_step_states TO aps_writer;
+GRANT SELECT ON procedure_step_stops, procedure_stop_reversals TO aps_writer;
+
+-- Whether the step closed under the parent. A step without a flow slot
+-- closes with its completed or skipped run, and a step with one once it
+-- closed for every binding of the slot that did not fail on the way.
+CREATE FUNCTION step_closed(checked_parent_namespace_id UUID, checked_parent_id UUID, checked_template_namespace_id UUID, checked_template_id UUID, checked_step_namespace_id UUID, checked_step_id UUID) RETURNS BOOLEAN
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT CASE WHEN step.flow_slot_id IS NULL AND step.for_each_variable_id IS NULL THEN EXISTS (
+        SELECT 1 FROM public.procedures run
+        WHERE (run.parent_procedure_namespace_id, run.parent_procedure_id, run.parent_template_namespace_id, run.parent_template_id) = (checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id)
+          AND (run.step_namespace_id, run.step_id) = (step.namespace_id, step.id) AND run.status_id IN ('completed', 'skipped')
+    ) WHEN step.for_each_variable_id IS NOT NULL THEN NOT EXISTS (
+        SELECT 1 FROM public.sample_step_outcomes sample
+        WHERE (sample.parent_procedure_namespace_id, sample.parent_procedure_id, sample.step_namespace_id, sample.step_id)
+            = (checked_parent_namespace_id, checked_parent_id, step.namespace_id, step.id) AND NOT sample.lost AND NOT sample.closed
+    ) ELSE NOT EXISTS (
+        SELECT 1 FROM public.step_flow_samples(checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id, step.namespace_id, step.id) flowing
+        WHERE NOT public.binding_failed_through(checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id, step.namespace_id, step.id, flowing.namespace_id, flowing.id)
+          AND NOT public.binding_closed_at(checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id, step.namespace_id, step.id, flowing.namespace_id, flowing.id)
+    ) END
+    FROM public.procedure_template_steps step WHERE (step.parent_template_namespace_id, step.parent_template_id) = (checked_template_namespace_id, checked_template_id) AND (step.namespace_id, step.id) = (checked_step_namespace_id, checked_step_id)
+$$;
+ALTER FUNCTION step_closed(UUID, UUID, UUID, UUID, UUID, UUID) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION step_closed(UUID, UUID, UUID, UUID, UUID, UUID) FROM PUBLIC;
+
+-- Whether a predecessor step lets a successor take the parent's binding,
+-- NULL for a successor without a flow slot. The predecessor closed for the
+-- binding when it flows the binding's slot, or as a whole otherwise. A
+-- non-blocking predecessor counts as closed, and an optional predecessor
+-- without a run in progress over the binding counts as skipped.
+CREATE FUNCTION predecessor_closed_for(checked_parent_namespace_id UUID, checked_parent_id UUID, checked_template_namespace_id UUID, checked_template_id UUID, checked_predecessor_namespace_id UUID, checked_predecessor_id UUID,
+    checked_flowing_namespace_id UUID, checked_flowing_id UUID) RETURNS BOOLEAN
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    WITH flowing_assets AS (
+        SELECT binding.asset_namespace_id, binding.asset_id
+        FROM public.procedure_assets binding
+        WHERE (binding.namespace_id, binding.id) = (checked_flowing_namespace_id, checked_flowing_id)
+        UNION
+        SELECT checked_flowing_namespace_id, checked_flowing_id
+    )
+    SELECT CASE WHEN flow.shared
+            THEN public.binding_closed_at(checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id, predecessor.namespace_id, predecessor.id, checked_flowing_namespace_id, checked_flowing_id)
+            ELSE public.step_closed(checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id, predecessor.namespace_id, predecessor.id) END
+        OR NOT predecessor.blocking
+        OR (predecessor.optional AND NOT EXISTS (
+            SELECT 1 FROM public.procedures run
+            WHERE (run.parent_procedure_namespace_id, run.parent_procedure_id, run.parent_template_namespace_id, run.parent_template_id) = (checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id)
+              AND (run.step_namespace_id, run.step_id) = (predecessor.namespace_id, predecessor.id) AND run.status_id = 'in_progress'
+              AND (NOT flow.shared OR EXISTS (
+                  SELECT 1 FROM flowing_assets asset
+                  CROSS JOIN LATERAL (
+                      SELECT run.iteration
+                      UNION
+                      SELECT sample.iteration FROM public.procedure_load_samples sample
+                      WHERE (sample.load_resource_namespace_id, sample.load_resource_id) = (run.namespace_id, run.id)
+                        AND (sample.asset_namespace_id, sample.asset_id) = (checked_flowing_namespace_id, checked_flowing_id)
+                  ) sampled
+                  WHERE (checked_flowing_namespace_id, checked_flowing_id, asset.asset_namespace_id, asset.asset_id, sampled.iteration)
+                      IN (SELECT * FROM public.run_flow_samples(run.namespace_id, run.id))
+              ))
+        ))
+    FROM public.procedure_template_steps predecessor
+    CROSS JOIN LATERAL (SELECT EXISTS (
+        SELECT 1 FROM flowing_assets asset
+        WHERE (checked_flowing_namespace_id, checked_flowing_id, asset.asset_namespace_id, asset.asset_id)
+            IN (SELECT * FROM public.step_flow_samples(checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id, predecessor.namespace_id, predecessor.id))
+    ) AS shared) flow
+    WHERE (predecessor.parent_template_namespace_id, predecessor.parent_template_id) = (checked_template_namespace_id, checked_template_id) AND (predecessor.namespace_id, predecessor.id) = (checked_predecessor_namespace_id, checked_predecessor_id)
+$$;
+ALTER FUNCTION predecessor_closed_for(UUID, UUID, UUID, UUID, UUID, UUID, UUID, UUID) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION predecessor_closed_for(UUID, UUID, UUID, UUID, UUID, UUID, UUID, UUID) FROM PUBLIC;
+
+-- Why the parent's binding cannot take an iteration of a step with a flow
+-- slot, NULL when it can. `failed` when it failed on the way, `iteration`
+-- when the previous iteration did not decide again, `predecessor` when a
+-- predecessor did not close for it, and, with `whole_batch` on a step
+-- waiting for its batch, `batch` when a predecessor did not close for
+-- another binding of the slot that did not fail on the way.
+CREATE FUNCTION flow_refusal(checked_parent_namespace_id UUID, checked_parent_id UUID, checked_template_namespace_id UUID, checked_template_id UUID, checked_step_namespace_id UUID, checked_step_id UUID,
+    checked_flowing_namespace_id UUID, checked_flowing_id UUID, checked_iteration BIGINT, whole_batch BOOLEAN) RETURNS TEXT
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT CASE
+        WHEN public.binding_failed_through(checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id, checked_step_namespace_id, checked_step_id, checked_flowing_namespace_id, checked_flowing_id)
+            THEN 'failed'
+        WHEN checked_iteration > 1 AND NOT EXISTS (
+            SELECT 1 FROM public.procedure_decisions outcome
+        JOIN public.procedure_loop_decisions loop_decision USING (namespace_id, id)
+            WHERE (outcome.parent_procedure_namespace_id, outcome.parent_procedure_id, outcome.parent_template_namespace_id, outcome.parent_template_id) = (checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id)
+              AND (outcome.step_namespace_id, outcome.step_id) = (checked_step_namespace_id, checked_step_id)
+              AND (outcome.for_each_asset_namespace_id, outcome.for_each_asset_id) = (SELECT sample.asset_namespace_id, sample.asset_id FROM public.step_flow_samples(checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id, checked_step_namespace_id, checked_step_id) sample WHERE (sample.namespace_id, sample.id) = (checked_flowing_namespace_id, checked_flowing_id))
+              AND outcome.iteration = checked_iteration - 1 AND loop_decision.outcome_id = 'again'
+        ) THEN 'iteration'
+        WHEN EXISTS (
+            SELECT 1 FROM public.procedure_template_step_edges edge
+            WHERE (edge.parent_template_namespace_id, edge.parent_template_id) = (checked_template_namespace_id, checked_template_id) AND (edge.successor_step_namespace_id, edge.successor_step_id) = (checked_step_namespace_id, checked_step_id)
+              AND NOT public.predecessor_closed_for(checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id, edge.predecessor_step_namespace_id, edge.predecessor_step_id,
+                  checked_flowing_namespace_id, checked_flowing_id)
+        ) THEN 'predecessor'
+        WHEN whole_batch AND EXISTS (
+            SELECT 1 FROM public.procedure_template_steps step
+            JOIN public.procedure_template_step_edges edge ON (edge.parent_template_namespace_id, edge.parent_template_id, edge.successor_step_namespace_id, edge.successor_step_id) = (step.parent_template_namespace_id, step.parent_template_id, step.namespace_id, step.id)
+            JOIN LATERAL public.step_flow_samples(checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id, step.namespace_id, step.id) other ON TRUE
+            WHERE (step.parent_template_namespace_id, step.parent_template_id) = (checked_template_namespace_id, checked_template_id) AND (step.namespace_id, step.id) = (checked_step_namespace_id, checked_step_id) AND step.waits_for_batch
+              AND (other.namespace_id, other.id) <> (checked_flowing_namespace_id, checked_flowing_id)
+              AND NOT public.binding_failed_through(checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id, step.namespace_id, step.id, other.namespace_id, other.id)
+              AND NOT public.predecessor_closed_for(checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id, edge.predecessor_step_namespace_id, edge.predecessor_step_id,
+                  other.namespace_id, other.id)
+        ) THEN 'batch'
+    END
+$$;
+ALTER FUNCTION flow_refusal(UUID, UUID, UUID, UUID, UUID, UUID, UUID, UUID, BIGINT, BOOLEAN) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION flow_refusal(UUID, UUID, UUID, UUID, UUID, UUID, UUID, UUID, BIGINT, BOOLEAN) FROM PUBLIC;
+
+-- Rejects a run taking the parent's binding at its iteration of a step with
+-- a flow slot, for the reason `flow_refusal` names.
+CREATE FUNCTION require_flow_ready(run_id UUID, checked_parent_namespace_id UUID, checked_parent_id UUID, checked_template_namespace_id UUID, checked_template_id UUID, checked_step_namespace_id UUID, checked_step_id UUID,
+    checked_flowing_namespace_id UUID, checked_flowing_id UUID, checked_iteration BIGINT, whole_batch BOOLEAN) RETURNS VOID
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    refusal TEXT := public.flow_refusal(checked_parent_namespace_id, checked_parent_id, checked_template_namespace_id, checked_template_id, checked_step_namespace_id, checked_step_id,
+        checked_flowing_namespace_id, checked_flowing_id, checked_iteration, whole_batch);
+BEGIN
+    IF refusal = 'failed' THEN
+        RAISE EXCEPTION 'binding % failed and leaves the flow of procedure %', checked_flowing_id, checked_parent_id
+            USING ERRCODE = 'check_violation';
+    ELSIF refusal = 'iteration' THEN
+        RAISE EXCEPTION 'binding % starts iteration % of step % without iteration % deciding again', checked_flowing_id, checked_iteration, checked_step_id, checked_iteration - 1
+            USING ERRCODE = 'check_violation';
+    ELSIF refusal = 'predecessor' THEN
+        RAISE EXCEPTION 'procedure % takes binding % before a predecessor step closed for it', run_id, checked_flowing_id
+            USING ERRCODE = 'check_violation';
+    ELSIF refusal = 'batch' THEN
+        RAISE EXCEPTION 'procedure % takes binding % before every asset of its batch closed at the predecessor steps', run_id, checked_flowing_id
+            USING ERRCODE = 'check_violation';
+    END IF;
+END;
+$$;
+ALTER FUNCTION require_flow_ready(UUID, UUID, UUID, UUID, UUID, UUID, UUID, UUID, UUID, BIGINT, BOOLEAN) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION require_flow_ready(UUID, UUID, UUID, UUID, UUID, UUID, UUID, UUID, UUID, BIGINT, BOOLEAN) FROM PUBLIC;
+
+-- Checks every parent binding a run takes through its step's flow slot, for
+-- a run starting with `whole_batch` and for a run skipped without it.
+CREATE FUNCTION require_run_flow_ready(run_namespace_id UUID, run_id UUID, whole_batch BOOLEAN) RETURNS VOID
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    taken_parent_namespace_id UUID;
+    taken_parent_id UUID;
+    taken_template_namespace_id UUID;
+    taken_template_id UUID;
+    taken_step_namespace_id UUID;
+    taken_step_id UUID;
+    taken_iteration BIGINT;
+    taken_flowing_namespace_id UUID;
+    taken_flowing_id UUID;
+BEGIN
+    FOR taken_parent_namespace_id, taken_parent_id, taken_template_namespace_id, taken_template_id, taken_step_namespace_id, taken_step_id, taken_iteration,
+        taken_flowing_namespace_id, taken_flowing_id IN
+        SELECT run.parent_procedure_namespace_id, run.parent_procedure_id, run.parent_template_namespace_id, run.parent_template_id, run.step_namespace_id, run.step_id, sample.iteration,
+            sample.namespace_id AS flowing_namespace_id, sample.id AS flowing_id
+        FROM public.procedures run
+        JOIN LATERAL public.run_flow_samples(run.namespace_id, run.id) sample ON TRUE
+        WHERE (run.namespace_id, run.id) = (run_namespace_id, run_id)
+        ORDER BY sample.namespace_id, sample.id
+    LOOP
+        PERFORM public.require_flow_ready(run_id, taken_parent_namespace_id, taken_parent_id, taken_template_namespace_id, taken_template_id, taken_step_namespace_id, taken_step_id,
+            taken_flowing_namespace_id, taken_flowing_id, taken_iteration, whole_batch);
+    END LOOP;
+END;
+$$;
+ALTER FUNCTION require_run_flow_ready(UUID, UUID, BOOLEAN) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION require_run_flow_ready(UUID, UUID, BOOLEAN) FROM PUBLIC;
+
+-- Rejects starting a step without a flow slot before each of its
+-- predecessors under the same parent closed.
+CREATE FUNCTION require_predecessors_closed(procedure_id UUID, parent_namespace_id UUID, parent_id UUID, checked_template_namespace_id UUID, checked_template_id UUID, current_step_namespace_id UUID, current_step_id UUID)
+RETURNS VOID LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_template_step_edges edge
+        WHERE (edge.parent_template_namespace_id, edge.parent_template_id) = (checked_template_namespace_id, checked_template_id) AND (edge.successor_step_namespace_id, edge.successor_step_id) = (current_step_namespace_id, current_step_id)
+          AND NOT public.predecessor_closed_for(parent_namespace_id, parent_id, checked_template_namespace_id, checked_template_id, edge.predecessor_step_namespace_id, edge.predecessor_step_id, NULL, NULL)
+    ) THEN
+        RAISE EXCEPTION 'procedure % starts before a predecessor step closed', procedure_id
+            USING ERRCODE = 'check_violation';
+    END IF;
+END;
+$$;
+ALTER FUNCTION require_predecessors_closed(UUID, UUID, UUID, UUID, UUID, UUID, UUID) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION require_predecessors_closed(UUID, UUID, UUID, UUID, UUID, UUID, UUID) FROM PUBLIC;
+
 GRANT SELECT ON asset_value_inheritances TO aps_writer;
 GRANT UPDATE (bound_asset_namespace_id, bound_asset_id) ON public.values TO aps_writer;
 
@@ -3899,6 +4196,19 @@ BEGIN
         RAISE EXCEPTION 'Recorded collections require a new version' USING ERRCODE = 'check_violation';
     END IF;
     IF EXISTS (
+        SELECT 1 FROM public.values collection
+        JOIN public.value_declarations declaration ON (declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id)
+            = (collection.declaration_owner_namespace_id, collection.declaration_owner_id, collection.declaration_namespace_id, collection.declaration_id)
+        WHERE (collection.resource_namespace_id, collection.resource_id, collection.namespace_id, collection.id)
+              = (NEW.collection_resource_namespace_id, NEW.collection_resource_id, NEW.collection_namespace_id, NEW.collection_id)
+          AND declaration.maximum_count::BIGINT < (
+              SELECT count(*) FROM public.asset_collection_elements listed
+              WHERE (listed.collection_resource_namespace_id, listed.collection_resource_id, listed.collection_namespace_id, listed.collection_id)
+                    = (collection.resource_namespace_id, collection.resource_id, collection.namespace_id, collection.id))
+    ) THEN
+        RAISE EXCEPTION 'Collection cardinality does not satisfy its declaration' USING ERRCODE = 'check_violation';
+    END IF;
+    IF EXISTS (
         SELECT 1 FROM public.procedure_values recorded
         JOIN public.procedures run ON (run.parent_procedure_namespace_id, run.parent_procedure_id) = (recorded.procedure_namespace_id, recorded.procedure_id)
         JOIN public.procedure_template_steps step ON (step.parent_template_namespace_id, step.parent_template_id, step.namespace_id, step.id)
@@ -3925,6 +4235,256 @@ REVOKE EXECUTE ON FUNCTION guard_collection_element() FROM PUBLIC;
 -- Rejects an element its collection cannot take.
 CREATE TRIGGER asset_collection_elements_guard AFTER INSERT ON asset_collection_elements
     FOR EACH ROW EXECUTE FUNCTION guard_collection_element();
+
+-- Refuses a run taking a sample the step cannot take at that pass. Called before the row is stored, so that it does not count as an attempt itself.
+CREATE FUNCTION require_sample_ready(run_id UUID, checked_parent_namespace_id UUID, checked_parent_id UUID, checked_step_namespace_id UUID, checked_step_id UUID,
+    checked_template_namespace_id UUID, checked_template_id UUID, checked_asset_namespace_id UUID, checked_asset_id UUID, checked_pass BIGINT) RETURNS VOID LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp SET plan_cache_mode = force_generic_plan AS $$
+DECLARE
+    situation TEXT;
+    next_pass BIGINT;
+    left_flow BOOLEAN;
+BEGIN
+    SELECT state.situation_id, state.iteration + (CASE state.situation_id WHEN 'S4' THEN 1 ELSE 0 END)::BIGINT, state.lost INTO situation, next_pass, left_flow
+    FROM public.sample_step_states state
+    WHERE (state.parent_procedure_namespace_id, state.parent_procedure_id, state.step_namespace_id, state.step_id, state.asset_namespace_id, state.asset_id)
+        = (checked_parent_namespace_id, checked_parent_id, checked_step_namespace_id, checked_step_id, checked_asset_namespace_id, checked_asset_id);
+    IF situation IS NULL THEN
+        RAISE EXCEPTION 'For each run requires its parent collection element' USING ERRCODE = 'check_violation';
+    ELSIF situation = 'S0' AND left_flow THEN
+        IF EXISTS (SELECT 1 FROM public.procedure_template_failure_steps answer
+            WHERE (answer.failure_step_namespace_id, answer.failure_step_id) = (checked_step_namespace_id, checked_step_id)) THEN
+            RAISE EXCEPTION 'Sample failed at no step this step answers' USING ERRCODE = 'check_violation';
+        END IF;
+        RAISE EXCEPTION 'Sample failed at a predecessor step' USING ERRCODE = 'check_violation';
+    ELSIF situation = 'S0' THEN
+        RAISE EXCEPTION 'procedure % takes a sample before a predecessor step closed for it', run_id USING ERRCODE = 'check_violation';
+    ELSIF situation = 'S2' THEN
+        RAISE EXCEPTION 'Sample is already in a run of this step' USING ERRCODE = 'check_violation';
+    ELSIF situation = 'S3' THEN
+        RAISE EXCEPTION 'Sample awaits its decision at this step' USING ERRCODE = 'check_violation';
+    ELSIF situation = 'S5' THEN
+        RAISE EXCEPTION 'Sample is closed at this step' USING ERRCODE = 'check_violation';
+    ELSIF situation = 'S7' THEN
+        RAISE EXCEPTION 'Sample skipped at this step' USING ERRCODE = 'check_violation';
+    ELSIF situation = 'S8' THEN
+        RAISE EXCEPTION 'Sample failed at this step' USING ERRCODE = 'check_violation';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_template_step_alternatives other
+        WHERE (other.step_namespace_id, other.step_id) = (checked_step_namespace_id, checked_step_id)
+          AND (other.child_template_namespace_id, other.child_template_id) <> (checked_template_namespace_id, checked_template_id)
+    ) AND NOT EXISTS (
+        SELECT 1 FROM public.procedure_decisions decision
+        JOIN public.procedure_branch_decisions branch ON (branch.namespace_id, branch.id) = (decision.namespace_id, decision.id)
+        WHERE (decision.parent_procedure_namespace_id, decision.parent_procedure_id, decision.step_namespace_id, decision.step_id, decision.for_each_asset_namespace_id, decision.for_each_asset_id)
+                = (checked_parent_namespace_id, checked_parent_id, checked_step_namespace_id, checked_step_id, checked_asset_namespace_id, checked_asset_id)
+          AND (branch.chosen_template_namespace_id, branch.chosen_template_id) = (checked_template_namespace_id, checked_template_id)
+    ) THEN
+        RAISE EXCEPTION 'procedure % takes a sample through an alternative step without its branch decision', run_id USING ERRCODE = 'check_violation';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_template_call_bindings taken
+        JOIN public.value_declarations needed ON (needed.owner_namespace_id, needed.owner_id, needed.namespace_id, needed.id)
+            = (taken.child_template_namespace_id, taken.child_template_id, taken.child_variable_namespace_id, taken.child_variable_id) AND NOT needed.nullable
+        WHERE (taken.step_namespace_id, taken.step_id, taken.child_template_namespace_id, taken.child_template_id)
+                = (checked_step_namespace_id, checked_step_id, checked_template_namespace_id, checked_template_id)
+          AND taken.child_direction_id = 'input' AND taken.child_value_kind_id = 'asset' AND taken.parent_value_kind_id = 'asset'
+          AND EXISTS (
+              SELECT 1 FROM public.procedure_template_call_bindings given
+              WHERE (given.parent_template_namespace_id, given.parent_template_id, given.parent_variable_namespace_id, given.parent_variable_id)
+                    = (taken.parent_template_namespace_id, taken.parent_template_id, taken.parent_variable_namespace_id, taken.parent_variable_id)
+                AND given.child_direction_id = 'output'
+                AND (given.step_namespace_id, given.step_id) IN (
+                    SELECT decision.step_namespace_id, decision.step_id FROM public.procedure_decisions decision
+                    WHERE (decision.parent_procedure_namespace_id, decision.parent_procedure_id, decision.for_each_asset_namespace_id, decision.for_each_asset_id)
+                            = (checked_parent_namespace_id, checked_parent_id, checked_asset_namespace_id, checked_asset_id)
+                      AND decision.decision_kind_id = 'skip'))
+          AND NOT EXISTS (
+              SELECT 1 FROM public.frame_values held
+              WHERE (held.procedure_namespace_id, held.procedure_id, held.variable_namespace_id, held.variable_id)
+                    = (checked_parent_namespace_id, checked_parent_id, taken.parent_variable_namespace_id, taken.parent_variable_id)
+                AND NOT held.aborted AND held.status_id <> 'failed'
+                AND (held.sample_asset_id IS NULL OR (held.sample_asset_namespace_id, held.sample_asset_id) = (checked_asset_namespace_id, checked_asset_id)))
+    ) THEN
+        RAISE EXCEPTION 'Sample lacks the asset of a skipped step' USING ERRCODE = 'check_violation';
+    END IF;
+    IF checked_pass <> next_pass THEN
+        RAISE EXCEPTION 'procedure % takes a sample at pass % of step %, whose next pass is %', run_id, checked_pass, checked_step_id, next_pass USING ERRCODE = 'check_violation';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.procedure_template_steps step WHERE (step.namespace_id, step.id) = (checked_step_namespace_id, checked_step_id) AND step.waits_for_batch) THEN
+        IF EXISTS (
+            SELECT 1 FROM public.sample_step_states other
+            WHERE (other.parent_procedure_namespace_id, other.parent_procedure_id, other.step_namespace_id, other.step_id)
+                    = (checked_parent_namespace_id, checked_parent_id, checked_step_namespace_id, checked_step_id)
+              AND other.situation_id = 'S0' AND NOT other.lost
+        ) THEN
+            RAISE EXCEPTION 'procedure % takes a sample before every sample of its batch closed at the predecessor steps', run_id USING ERRCODE = 'check_violation';
+        END IF;
+    END IF;
+END;
+$$;
+ALTER FUNCTION require_sample_ready(UUID, UUID, UUID, UUID, UUID, UUID, UUID, UUID, UUID, BIGINT) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION require_sample_ready(UUID, UUID, UUID, UUID, UUID, UUID, UUID, UUID, UUID, BIGINT) FROM PUBLIC;
+
+-- Checks the samples of a run when it starts.
+CREATE FUNCTION guard_run_samples() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    held_asset_namespace_id UUID;
+    held_asset_id UUID;
+    held_pass BIGINT;
+BEGIN
+    PERFORM public.lock_procedure(NEW.organization_namespace_id, NEW.organization_id, NEW.parent_procedure_namespace_id, NEW.parent_procedure_id);
+    IF NEW.for_each_asset_id IS NOT NULL THEN
+        PERFORM public.require_sample_ready(NEW.id, NEW.parent_procedure_namespace_id, NEW.parent_procedure_id, NEW.step_namespace_id, NEW.step_id,
+            NEW.procedure_template_namespace_id, NEW.procedure_template_id, NEW.for_each_asset_namespace_id, NEW.for_each_asset_id, NEW.iteration);
+        RETURN NEW;
+    END IF;
+    FOR held_asset_namespace_id, held_asset_id, held_pass IN
+        SELECT held.asset_namespace_id, held.asset_id, held.iteration
+        FROM public.procedure_load_samples held
+        JOIN public.procedure_values recorded ON (recorded.procedure_namespace_id, recorded.procedure_id, recorded.namespace_id, recorded.id)
+            = (held.load_resource_namespace_id, held.load_resource_id, held.load_namespace_id, held.load_id)
+        WHERE (held.load_resource_namespace_id, held.load_resource_id) = (NEW.namespace_id, NEW.id)
+          AND NOT EXISTS (
+              SELECT 1 FROM public.procedure_values later
+              WHERE (later.procedure_namespace_id, later.procedure_id, later.variable_namespace_id, later.variable_id)
+                    = (recorded.procedure_namespace_id, recorded.procedure_id, recorded.variable_namespace_id, recorded.variable_id) AND later.version > recorded.version)
+        ORDER BY held.asset_namespace_id, held.asset_id
+    LOOP
+        PERFORM public.require_sample_ready(NEW.id, NEW.parent_procedure_namespace_id, NEW.parent_procedure_id, NEW.step_namespace_id, NEW.step_id,
+            NEW.procedure_template_namespace_id, NEW.procedure_template_id, held_asset_namespace_id, held_asset_id, held_pass);
+    END LOOP;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION guard_run_samples() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_run_samples() FROM PUBLIC;
+-- Refuses inserting a run in progress over a sample its step cannot take.
+CREATE TRIGGER procedures_samples BEFORE INSERT ON procedures
+    FOR EACH ROW WHEN (NEW.status_id = 'in_progress' AND NEW.for_each_asset_id IS NOT NULL) EXECUTE FUNCTION guard_run_samples();
+-- Refuses starting a planned run over a sample its step cannot take.
+CREATE TRIGGER procedures_samples_start BEFORE UPDATE OF status_id ON procedures
+    FOR EACH ROW WHEN (OLD.status_id = 'planned' AND NEW.status_id = 'in_progress' AND NEW.step_id IS NOT NULL) EXECUTE FUNCTION guard_run_samples();
+
+-- Checks a sample of a load against its run, its batch and, once the run started, its situation at the step.
+CREATE FUNCTION guard_load_sample() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    run public.procedures;
+BEGIN
+    SELECT * INTO run FROM public.procedures loaded WHERE (loaded.namespace_id, loaded.id) = (NEW.load_resource_namespace_id, NEW.load_resource_id);
+    IF NOT EXISTS (
+        SELECT 1 FROM public.procedure_values recorded
+        JOIN public.procedure_template_steps step ON (step.parent_template_namespace_id, step.parent_template_id, step.namespace_id, step.id)
+            = (run.parent_template_namespace_id, run.parent_template_id, run.step_namespace_id, run.step_id)
+        JOIN public.procedure_template_call_bindings binding ON (binding.parent_template_namespace_id, binding.parent_template_id, binding.step_namespace_id, binding.step_id)
+                = (step.parent_template_namespace_id, step.parent_template_id, step.namespace_id, step.id)
+            AND (binding.child_template_namespace_id, binding.child_template_id, binding.parent_variable_namespace_id, binding.parent_variable_id)
+                = (run.procedure_template_namespace_id, run.procedure_template_id, step.for_each_variable_namespace_id, step.for_each_variable_id)
+            AND (binding.child_variable_namespace_id, binding.child_variable_id) = (recorded.variable_namespace_id, recorded.variable_id)
+        WHERE (recorded.procedure_namespace_id, recorded.procedure_id, recorded.namespace_id, recorded.id)
+            = (NEW.load_resource_namespace_id, NEW.load_resource_id, NEW.load_namespace_id, NEW.load_id) AND run.for_each_asset_id IS NULL
+    ) THEN
+        RAISE EXCEPTION 'Load is not the bound input of a run of this step' USING ERRCODE = 'check_violation';
+    END IF;
+    IF run.iteration <> 1 THEN
+        RAISE EXCEPTION 'Run of a load holds no pass of its own' USING ERRCODE = 'check_violation';
+    END IF;
+    PERFORM public.lock_procedure(run.organization_namespace_id, run.organization_id, run.parent_procedure_namespace_id, run.parent_procedure_id);
+    IF NOT EXISTS (
+        SELECT 1 FROM public.procedure_template_steps step
+        JOIN public.sample_step_batch_values batch ON (batch.variable_namespace_id, batch.variable_id) = (step.for_each_variable_namespace_id, step.for_each_variable_id)
+        WHERE (step.namespace_id, step.id) = (run.step_namespace_id, run.step_id)
+          AND (batch.procedure_namespace_id, batch.procedure_id) = (run.parent_procedure_namespace_id, run.parent_procedure_id)
+          AND (batch.value_namespace_id, batch.value_id) = (NEW.batch_namespace_id, NEW.batch_id)
+    ) THEN
+        RAISE EXCEPTION 'Load sample comes from another batch than its step iterates' USING ERRCODE = 'check_violation';
+    END IF;
+    IF run.status_id = 'in_progress' THEN
+        PERFORM public.require_sample_ready(run.id, run.parent_procedure_namespace_id, run.parent_procedure_id, run.step_namespace_id, run.step_id,
+            run.procedure_template_namespace_id, run.procedure_template_id, NEW.asset_namespace_id, NEW.asset_id, NEW.iteration);
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION guard_load_sample() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_load_sample() FROM PUBLIC;
+-- Refuses a sample its load, batch or step does not take.
+CREATE TRIGGER procedure_load_samples_guard BEFORE INSERT ON procedure_load_samples
+    FOR EACH ROW EXECUTE FUNCTION guard_load_sample();
+
+-- Refuses a run of a step with a `for each` that names no sample although its template takes one.
+CREATE FUNCTION check_run_sample() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.procedures run
+        JOIN public.procedure_template_steps step ON (step.parent_template_namespace_id, step.parent_template_id, step.namespace_id, step.id)
+            = (run.parent_template_namespace_id, run.parent_template_id, run.step_namespace_id, run.step_id)
+        JOIN public.procedure_template_call_bindings binding ON (binding.parent_template_namespace_id, binding.parent_template_id, binding.step_namespace_id, binding.step_id)
+                = (step.parent_template_namespace_id, step.parent_template_id, step.namespace_id, step.id)
+            AND (binding.child_template_namespace_id, binding.child_template_id, binding.parent_variable_namespace_id, binding.parent_variable_id)
+                = (run.procedure_template_namespace_id, run.procedure_template_id, step.for_each_variable_namespace_id, step.for_each_variable_id)
+        WHERE (run.namespace_id, run.id) = (NEW.namespace_id, NEW.id) AND (run.for_each_asset_id IS NULL) = (binding.child_value_kind_id = 'asset')
+    ) THEN
+        RAISE EXCEPTION 'For each run requires its parent collection element' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION check_run_sample() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION check_run_sample() FROM PUBLIC;
+-- Rejects at commit a run without the sample its template takes.
+CREATE CONSTRAINT TRIGGER procedures_run_sample AFTER INSERT ON procedures DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW WHEN (NEW.step_id IS NOT NULL) EXECUTE FUNCTION check_run_sample();
+
+-- Counts what each collection of a completed run holds, added assets included and samples failed at that pass left out, against its minimum.
+CREATE FUNCTION check_collection_minimum() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    short_fails BOOLEAN;
+BEGIN
+    SELECT bool_or(declaration.shortfall_fails) INTO short_fails
+    FROM public.procedure_values recorded
+    JOIN public.values stored ON (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
+        = (recorded.procedure_namespace_id, recorded.procedure_id, recorded.namespace_id, recorded.id)
+    JOIN public.value_declarations declaration ON (declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id)
+        = (stored.declaration_owner_namespace_id, stored.declaration_owner_id, stored.declaration_namespace_id, stored.declaration_id)
+    WHERE (recorded.procedure_namespace_id, recorded.procedure_id) = (NEW.namespace_id, NEW.id)
+      AND NOT EXISTS (
+              SELECT 1 FROM public.procedure_values later
+              WHERE (later.procedure_namespace_id, later.procedure_id, later.variable_namespace_id, later.variable_id)
+                    = (recorded.procedure_namespace_id, recorded.procedure_id, recorded.variable_namespace_id, recorded.variable_id) AND later.version > recorded.version)
+      AND (declaration.shortfall_fails OR NOT EXISTS (
+          SELECT 1 FROM public.value_deviations deviation
+          WHERE (deviation.resource_namespace_id, deviation.resource_id, deviation.value_namespace_id, deviation.value_id)
+              = (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)))
+      AND declaration.minimum_count::BIGINT > (
+          SELECT count(*) FROM public.asset_collection_elements element
+          WHERE (element.collection_resource_namespace_id, element.collection_resource_id, element.collection_namespace_id, element.collection_id)
+              = (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
+            AND NOT EXISTS (
+                SELECT 1 FROM public.procedure_decisions decision
+                LEFT JOIN public.procedure_failure_decisions failure ON (failure.namespace_id, failure.id) = (decision.namespace_id, decision.id)
+                LEFT JOIN public.procedure_loop_decisions looped ON (looped.namespace_id, looped.id) = (decision.namespace_id, decision.id)
+                WHERE (decision.parent_procedure_namespace_id, decision.parent_procedure_id, decision.step_namespace_id, decision.step_id, decision.for_each_asset_namespace_id, decision.for_each_asset_id)
+                        = (NEW.parent_procedure_namespace_id, NEW.parent_procedure_id, NEW.step_namespace_id, NEW.step_id, element.asset_namespace_id, element.asset_id)
+                  AND decision.iteration IN (
+                      SELECT held.iteration FROM public.procedure_load_samples held
+                      WHERE (held.load_namespace_id, held.load_id, held.load_resource_namespace_id, held.load_resource_id, held.asset_namespace_id, held.asset_id)
+                          = (element.collection_namespace_id, element.collection_id, element.collection_resource_namespace_id, element.collection_resource_id, element.asset_namespace_id, element.asset_id))
+                  AND (failure.failed OR looped.outcome_id = 'failed')));
+    IF short_fails THEN
+        RAISE EXCEPTION 'Load below its minimum count fails its run' USING ERRCODE = 'check_violation';
+    ELSIF NOT short_fails THEN
+        RAISE EXCEPTION 'Load below its minimum count needs a deviation' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION check_collection_minimum() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION check_collection_minimum() FROM PUBLIC;
+GRANT SELECT ON value_deviations TO aps_writer;
+-- Rejects at commit a completed run left with fewer assets than a collection of it needs.
+CREATE CONSTRAINT TRIGGER procedures_collection_minimum AFTER UPDATE OF status_id ON procedures DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW WHEN (OLD.status_id <> 'completed' AND NEW.status_id = 'completed') EXECUTE FUNCTION check_collection_minimum();
 
 -- Refuses a version of a collection that leaves out a sample with a run, a load, a decision or a stop.
 CREATE FUNCTION check_collection_history() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -3981,6 +4541,236 @@ REVOKE EXECUTE ON FUNCTION check_collection_history() FROM PUBLIC;
 -- Rejects a version of a batch that drops a sample a run already worked on.
 CREATE CONSTRAINT TRIGGER procedure_values_collection_history AFTER INSERT ON procedure_values DEFERRABLE INITIALLY DEFERRED
     FOR EACH ROW WHEN (NEW.version > 1) EXECUTE FUNCTION check_collection_history();
+
+GRANT SELECT ON procedure_value_corrections, procedure_decision_evaluations, procedure_decision_evaluation_inputs TO aps_writer;
+
+-- Refuses a version of a value that skips one, and one without the correction that explains it.
+CREATE FUNCTION check_value_correction() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM public.procedure_values stored
+        WHERE (stored.procedure_namespace_id, stored.procedure_id, stored.namespace_id, stored.id) = (NEW.procedure_namespace_id, NEW.procedure_id, NEW.namespace_id, NEW.id)) THEN
+        RETURN NULL;
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.procedure_values previous
+        WHERE (previous.procedure_namespace_id, previous.procedure_id, previous.variable_namespace_id, previous.variable_id, previous.version)
+            = (NEW.procedure_namespace_id, NEW.procedure_id, NEW.variable_namespace_id, NEW.variable_id, NEW.version - 1)
+    ) THEN
+        RAISE EXCEPTION 'Version follows no previous version' USING ERRCODE = 'check_violation';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.procedure_value_corrections correction
+        WHERE (correction.procedure_namespace_id, correction.procedure_id, correction.variable_namespace_id, correction.variable_id, correction.version)
+            = (NEW.procedure_namespace_id, NEW.procedure_id, NEW.variable_namespace_id, NEW.variable_id, NEW.version)
+    ) THEN
+        RAISE EXCEPTION 'Correction requires a reason' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION check_value_correction() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION check_value_correction() FROM PUBLIC;
+-- Rejects at commit a corrected value that follows no earlier version or states no reason.
+CREATE CONSTRAINT TRIGGER procedure_values_correction AFTER INSERT ON procedure_values DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW WHEN (NEW.version > 1) EXECUTE FUNCTION check_value_correction();
+
+-- Whether each evaluation changes the outcome of its decision, with the correction it answers and whether the corrector confirmed it.
+CREATE VIEW procedure_decision_flips WITH (security_invoker = true) AS
+SELECT evaluation.namespace_id, evaluation.id, corrected.procedure_namespace_id, corrected.procedure_id, corrected.variable_namespace_id, corrected.variable_id, corrected.version,
+    CASE decision.decision_kind_id
+        WHEN 'branch' THEN (evaluation.chosen_template_namespace_id, evaluation.chosen_template_id) IS DISTINCT FROM (branch.chosen_template_namespace_id, branch.chosen_template_id)
+        WHEN 'loop' THEN evaluation.outcome_id IS DISTINCT FROM looped.outcome_id
+        WHEN 'failure' THEN evaluation.failed IS DISTINCT FROM failure.failed
+        ELSE FALSE
+    END AS flipped,
+    (corrected.recorded_by_id IS NOT NULL AND corrected.recorded_by_id = evaluation.confirmed_by_id)
+        OR (corrected.recorded_by_installation_id IS NOT NULL
+            AND (corrected.recorded_by_installation_namespace_id, corrected.recorded_by_installation_id) = (evaluation.confirmed_by_installation_namespace_id, evaluation.confirmed_by_installation_id))
+        AS by_corrector
+FROM public.procedure_decision_evaluations evaluation
+JOIN public.procedure_decisions decision ON (decision.namespace_id, decision.id) = (evaluation.decision_namespace_id, evaluation.decision_id)
+LEFT JOIN public.procedure_branch_decisions branch ON (branch.namespace_id, branch.id) = (decision.namespace_id, decision.id)
+LEFT JOIN public.procedure_loop_decisions looped ON (looped.namespace_id, looped.id) = (decision.namespace_id, decision.id)
+LEFT JOIN public.procedure_failure_decisions failure ON (failure.namespace_id, failure.id) = (decision.namespace_id, decision.id)
+LEFT JOIN public.procedure_values corrected ON (corrected.procedure_namespace_id, corrected.procedure_id, corrected.namespace_id, corrected.id)
+    = (evaluation.value_resource_namespace_id, evaluation.value_resource_id, evaluation.value_namespace_id, evaluation.value_id);
+COMMENT ON VIEW procedure_decision_flips IS 'Whether each evaluation of a decision changes its outcome, and whether the person who corrected the value confirmed it.';
+REVOKE ALL ON procedure_decision_flips FROM PUBLIC;
+GRANT SELECT ON procedure_decision_flips TO aps_writer;
+
+-- Refuses a correction whose flag disagrees with the evaluations its corrector confirmed.
+CREATE FUNCTION check_correction_flag() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NEW.flips_decisions <> EXISTS (
+        SELECT 1 FROM public.procedure_decision_flips flip
+        WHERE (flip.procedure_namespace_id, flip.procedure_id, flip.variable_namespace_id, flip.variable_id, flip.version)
+            = (NEW.procedure_namespace_id, NEW.procedure_id, NEW.variable_namespace_id, NEW.variable_id, NEW.version) AND flip.flipped AND flip.by_corrector
+    ) THEN
+        IF NEW.flips_decisions THEN
+            RAISE EXCEPTION 'Correction flips a decision without its confirmed evaluation' USING ERRCODE = 'check_violation';
+        END IF;
+        RAISE EXCEPTION 'Correction flips a decision without its flag' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION check_correction_flag() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION check_correction_flag() FROM PUBLIC;
+-- Rejects at commit a correction flagged without a confirmed evaluation, and one confirmed without its flag.
+CREATE CONSTRAINT TRIGGER procedure_value_corrections_flag AFTER INSERT ON procedure_value_corrections DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION check_correction_flag();
+
+-- Refuses an evaluation that changes an outcome without a reason.
+CREATE FUNCTION check_decision_evaluation() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NEW.reason IS NULL AND EXISTS (
+        SELECT 1 FROM public.procedure_decision_flips flip WHERE (flip.namespace_id, flip.id) = (NEW.namespace_id, NEW.id) AND flip.flipped
+    ) THEN
+        RAISE EXCEPTION 'Evaluation flips a decision without a reason' USING ERRCODE = 'check_violation', CONSTRAINT = 'procedure_decision_evaluations_reason_on_flip';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION check_decision_evaluation() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION check_decision_evaluation() FROM PUBLIC;
+-- Rejects at commit an evaluation that changes an outcome without its reason.
+CREATE CONSTRAINT TRIGGER procedure_decision_evaluations_flip AFTER INSERT ON procedure_decision_evaluations DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION check_decision_evaluation();
+
+-- Refuses an evaluation reading a value that a later version replaced.
+CREATE FUNCTION check_evaluation_input() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_values read
+        JOIN public.procedure_values later ON (later.procedure_namespace_id, later.procedure_id, later.variable_namespace_id, later.variable_id)
+            = (read.procedure_namespace_id, read.procedure_id, read.variable_namespace_id, read.variable_id) AND later.version > read.version
+        WHERE (read.procedure_namespace_id, read.procedure_id, read.namespace_id, read.id)
+            = (NEW.value_resource_namespace_id, NEW.value_resource_id, NEW.value_namespace_id, NEW.value_id)
+    ) OR EXISTS (
+        SELECT 1 FROM public.asset_property_values read
+        JOIN public.asset_property_values later ON (later.asset_namespace_id, later.asset_id, later.declaration_namespace_id, later.declaration_id, later.holds_from)
+            = (read.asset_namespace_id, read.asset_id, read.declaration_namespace_id, read.declaration_id, read.holds_from) AND later.version > read.version
+        WHERE (read.asset_namespace_id, read.asset_id, read.namespace_id, read.id)
+            = (NEW.value_resource_namespace_id, NEW.value_resource_id, NEW.value_namespace_id, NEW.value_id)
+    ) THEN
+        RAISE EXCEPTION 'Evaluation input is not the current version' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION check_evaluation_input() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION check_evaluation_input() FROM PUBLIC;
+-- Rejects at commit an evaluation of an outdated version.
+CREATE CONSTRAINT TRIGGER procedure_decision_evaluation_inputs_current AFTER INSERT ON procedure_decision_evaluation_inputs DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW WHEN (NEW.value_id IS NOT NULL) EXECUTE FUNCTION check_evaluation_input();
+
+-- Rejects a completed run whose current value lies outside a strict range without its reason.
+CREATE FUNCTION require_strict_ranges(checked_procedure_namespace_id UUID, checked_procedure_id UUID) RETURNS VOID LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.procedures run
+        JOIN public.procedure_values recorded ON (recorded.procedure_namespace_id, recorded.procedure_id) = (run.namespace_id, run.id)
+        JOIN public.values stored ON (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
+            = (recorded.procedure_namespace_id, recorded.procedure_id, recorded.namespace_id, recorded.id)
+            AND (stored.organization_namespace_id, stored.organization_id) = (run.organization_namespace_id, run.organization_id)
+        JOIN public.value_declarations declaration ON (declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id)
+            = (stored.declaration_owner_namespace_id, stored.declaration_owner_id, stored.declaration_namespace_id, stored.declaration_id)
+        WHERE (run.namespace_id, run.id) = (checked_procedure_namespace_id, checked_procedure_id) AND run.status_id = 'completed'
+          AND declaration.range_enforcement_id = 'strict'
+          AND (stored.float_value < declaration.minimum_float OR stored.float_value > declaration.maximum_float
+              OR stored.integer_value < declaration.minimum_integer OR stored.integer_value > declaration.maximum_integer)
+          AND NOT EXISTS (
+              SELECT 1 FROM public.procedure_values later
+              WHERE (later.procedure_namespace_id, later.procedure_id, later.variable_namespace_id, later.variable_id)
+                  = (recorded.procedure_namespace_id, recorded.procedure_id, recorded.variable_namespace_id, recorded.variable_id) AND later.version > recorded.version)
+          AND NOT EXISTS (
+              SELECT 1 FROM public.value_deviations deviation
+              WHERE (deviation.resource_namespace_id, deviation.resource_id, deviation.value_namespace_id, deviation.value_id)
+                  = (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id))
+    ) THEN
+        RAISE EXCEPTION 'Strict range deviation requires a reason' USING ERRCODE = 'check_violation';
+    END IF;
+END;
+$$;
+ALTER FUNCTION require_strict_ranges(UUID, UUID) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION require_strict_ranges(UUID, UUID) FROM PUBLIC;
+CREATE FUNCTION check_run_strict_ranges() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM public.require_strict_ranges(NEW.namespace_id, NEW.id);
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION check_run_strict_ranges() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION check_run_strict_ranges() FROM PUBLIC;
+-- Rejects completing a run with an unexplained value outside a strict range.
+CREATE CONSTRAINT TRIGGER procedures_strict_ranges AFTER UPDATE OF status_id ON procedures DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW WHEN (NEW.status_id = 'completed') EXECUTE FUNCTION check_run_strict_ranges();
+CREATE FUNCTION check_value_strict_range() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM public.require_strict_ranges(NEW.procedure_namespace_id, NEW.procedure_id);
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION check_value_strict_range() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION check_value_strict_range() FROM PUBLIC;
+-- Rejects such a value recorded once its run completed.
+CREATE CONSTRAINT TRIGGER procedure_values_strict_range AFTER INSERT ON procedure_values DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION check_value_strict_range();
+
+-- The value a call instructed for each input its run recorded, a fixed argument, else the bound value of the caller, else the default.
+CREATE VIEW instructed_values WITH (security_invoker = true) AS
+SELECT effective.procedure_namespace_id, effective.procedure_id, effective.variable_namespace_id, effective.variable_id, effective.value_namespace_id, effective.value_id,
+    effective.instructed_float, effective.instructed_integer, effective.instructed_boolean, effective.instructed_text, effective.instructed_instant, effective.instructed_uuid,
+    coalesce(abs(effective.float_value - effective.instructed_float) > abs(effective.instructed_float) * coalesce(effective.tolerance_percentage, 0.0) / 100.0, FALSE)
+        OR coalesce(effective.integer_value <> effective.instructed_integer, FALSE) OR coalesce(effective.boolean_value <> effective.instructed_boolean, FALSE)
+        OR coalesce(effective.text_value <> effective.instructed_text, FALSE) OR coalesce(effective.instant_value <> effective.instructed_instant, FALSE)
+        OR coalesce(effective.uuid_value <> effective.instructed_uuid, FALSE) AS deviates
+FROM (
+    SELECT recorded.procedure_namespace_id, recorded.procedure_id, recorded.variable_namespace_id, recorded.variable_id, recorded.namespace_id AS value_namespace_id, recorded.id AS value_id,
+        stored.float_value, stored.integer_value, stored.boolean_value, stored.text_value, stored.instant_value, stored.uuid_value, declaration.tolerance_percentage,
+        CASE WHEN instructed.id IS NULL THEN declaration.default_float ELSE instructed.float_value END AS instructed_float,
+        CASE WHEN instructed.id IS NULL THEN declaration.default_integer ELSE instructed.integer_value END AS instructed_integer,
+        CASE WHEN instructed.id IS NULL THEN declaration.default_boolean ELSE instructed.boolean_value END AS instructed_boolean,
+        CASE WHEN instructed.id IS NULL THEN declaration.default_text ELSE instructed.text_value END AS instructed_text,
+        instructed.instant_value AS instructed_instant, instructed.uuid_value AS instructed_uuid
+    FROM public.procedure_values recorded
+    JOIN public.procedures run ON (run.namespace_id, run.id) = (recorded.procedure_namespace_id, recorded.procedure_id)
+    JOIN public.procedure_template_variables variable ON (variable.procedure_template_namespace_id, variable.procedure_template_id, variable.namespace_id, variable.id)
+        = (recorded.procedure_template_namespace_id, recorded.procedure_template_id, recorded.variable_namespace_id, recorded.variable_id) AND variable.direction_id = 'input'
+    JOIN public.value_declarations declaration ON (declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id)
+        = (recorded.procedure_template_namespace_id, recorded.procedure_template_id, recorded.variable_namespace_id, recorded.variable_id)
+        AND declaration.value_kind_id NOT IN ('asset', 'asset_model', 'asset_collection')
+    JOIN public.values stored ON (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
+        = (recorded.procedure_namespace_id, recorded.procedure_id, recorded.namespace_id, recorded.id)
+    LEFT JOIN public.procedure_template_argument_values fixed
+        ON (fixed.step_namespace_id, fixed.step_id, fixed.parent_template_namespace_id, fixed.parent_template_id, fixed.child_template_namespace_id, fixed.child_template_id,
+            fixed.child_variable_namespace_id, fixed.child_variable_id)
+        = (run.step_namespace_id, run.step_id, run.parent_template_namespace_id, run.parent_template_id, run.procedure_template_namespace_id, run.procedure_template_id,
+            recorded.variable_namespace_id, recorded.variable_id)
+    LEFT JOIN public.procedure_template_call_bindings binding
+        ON (binding.step_namespace_id, binding.step_id, binding.parent_template_namespace_id, binding.parent_template_id, binding.child_template_namespace_id, binding.child_template_id,
+            binding.child_variable_namespace_id, binding.child_variable_id)
+        = (run.step_namespace_id, run.step_id, run.parent_template_namespace_id, run.parent_template_id, run.procedure_template_namespace_id, run.procedure_template_id,
+            recorded.variable_namespace_id, recorded.variable_id)
+    LEFT JOIN public.frame_values passed
+        ON (passed.procedure_namespace_id, passed.procedure_id, passed.variable_namespace_id, passed.variable_id)
+            = (run.parent_procedure_namespace_id, run.parent_procedure_id, binding.parent_variable_namespace_id, binding.parent_variable_id)
+        AND NOT passed.aborted
+        AND (passed.sample_asset_id IS NULL OR (passed.sample_asset_namespace_id, passed.sample_asset_id) = (run.for_each_asset_namespace_id, run.for_each_asset_id))
+        AND NOT EXISTS (
+            SELECT 1 FROM public.frame_values newer
+            WHERE (newer.procedure_namespace_id, newer.procedure_id, newer.variable_namespace_id, newer.variable_id)
+                = (passed.procedure_namespace_id, passed.procedure_id, passed.variable_namespace_id, passed.variable_id) AND NOT newer.aborted
+              AND (newer.sample_asset_id IS NULL OR (newer.sample_asset_namespace_id, newer.sample_asset_id) = (run.for_each_asset_namespace_id, run.for_each_asset_id))
+              AND (coalesce(newer.iteration, 0) > coalesce(passed.iteration, 0)
+                  OR (coalesce(newer.iteration, 0) = coalesce(passed.iteration, 0) AND newer.version > passed.version)))
+    LEFT JOIN public.values instructed ON (instructed.resource_namespace_id, instructed.resource_id, instructed.namespace_id, instructed.id)
+        = (CASE WHEN fixed.id IS NOT NULL THEN fixed.parent_template_namespace_id ELSE passed.value_resource_namespace_id END,
+            CASE WHEN fixed.id IS NOT NULL THEN fixed.parent_template_id ELSE passed.value_resource_id END,
+            coalesce(fixed.namespace_id, passed.value_namespace_id), coalesce(fixed.id, passed.value_id))
+) effective;
+COMMENT ON VIEW instructed_values IS 'What the call of a run instructed for each input the run recorded, and whether the recorded value deviates from it beyond the tolerance.';
+REVOKE ALL ON instructed_values FROM PUBLIC;
 
 -- The assets each run holds under a role, in the current version of its values, one by one or in a collection, or as the sample it runs for.
 CREATE VIEW held_assets WITH (security_invoker = true) AS
@@ -4832,17 +5622,138 @@ REVOKE EXECUTE ON FUNCTION check_parameter_value_deviations() FROM PUBLIC;
 CREATE CONSTRAINT TRIGGER procedure_parameter_values_deviations AFTER INSERT OR UPDATE OF number_value, text_value, boolean_value, deviation_reason ON procedure_parameter_values
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.status_id = 'completed') EXECUTE FUNCTION check_parameter_value_deviations();
 
--- Checks the sample, iteration and decider of a flow-slot decision.
+-- The values the frame of a decision holds for its sample. A loop decision reads what its own step wrote at the pass it decides.
+CREATE VIEW procedure_decision_frames WITH (security_invoker = true) AS
+SELECT decision.namespace_id, decision.id, held.variable_namespace_id, held.variable_id, held.value_namespace_id, held.value_id, held.value_resource_namespace_id, held.value_resource_id, held.version
+FROM public.procedure_decisions decision
+JOIN public.frame_values held ON (held.procedure_namespace_id, held.procedure_id) = (decision.parent_procedure_namespace_id, decision.parent_procedure_id)
+    AND NOT held.aborted AND held.status_id <> 'failed'
+WHERE held.sample_asset_id IS NULL
+    OR ((held.sample_asset_namespace_id, held.sample_asset_id) = (decision.for_each_asset_namespace_id, decision.for_each_asset_id)
+        AND (decision.decision_kind_id <> 'loop' OR held.iteration = decision.iteration OR NOT EXISTS (
+            SELECT 1 FROM public.procedure_template_call_bindings written
+            WHERE (written.step_namespace_id, written.step_id, written.parent_variable_namespace_id, written.parent_variable_id)
+                = (decision.step_namespace_id, decision.step_id, held.variable_namespace_id, held.variable_id) AND written.child_direction_id = 'output')));
+COMMENT ON VIEW procedure_decision_frames IS 'Each value a rule reads for the sample and pass of a decision, by the variable that holds it.';
+-- The rules that propose each branch or loop decision, the rule of the repeated step or those of its alternatives.
+CREATE VIEW procedure_decision_rules WITH (security_invoker = true) AS
+SELECT decision.namespace_id, decision.id, step.decision_rule_namespace_id AS rule_namespace_id, step.decision_rule_id AS rule_id
+FROM public.procedure_decisions decision
+JOIN public.procedure_template_steps step ON (step.parent_template_namespace_id, step.parent_template_id, step.namespace_id, step.id)
+    = (decision.parent_template_namespace_id, decision.parent_template_id, decision.step_namespace_id, decision.step_id)
+WHERE decision.decision_kind_id = 'loop' AND step.decision_rule_id IS NOT NULL
+UNION ALL
+SELECT decision.namespace_id, decision.id, alternative.rule_namespace_id, alternative.rule_id
+FROM public.procedure_decisions decision
+JOIN public.procedure_template_step_alternatives alternative ON (alternative.parent_template_namespace_id, alternative.parent_template_id, alternative.step_namespace_id, alternative.step_id)
+    = (decision.parent_template_namespace_id, decision.parent_template_id, decision.step_namespace_id, decision.step_id)
+WHERE decision.decision_kind_id = 'branch' AND alternative.rule_id IS NOT NULL;
+COMMENT ON VIEW procedure_decision_rules IS 'Each rule that proposes the outcome of a branch or loop decision.';
+-- The decisions a later value puts in question, until an evaluation answers that value.
+CREATE VIEW procedure_decision_flags WITH (security_invoker = true) AS
+SELECT flagged.* FROM (
+    SELECT input.decision_namespace_id, input.decision_id, input.namespace_id AS input_namespace_id, input.id AS input_id,
+        later.namespace_id AS value_namespace_id, later.id AS value_id, later.procedure_namespace_id AS value_resource_namespace_id, later.procedure_id AS value_resource_id
+    FROM public.procedure_decision_inputs input
+    JOIN public.procedure_values read ON (read.procedure_namespace_id, read.procedure_id, read.namespace_id, read.id)
+        = (input.value_resource_namespace_id, input.value_resource_id, input.value_namespace_id, input.value_id)
+    JOIN public.procedure_values later ON (later.procedure_namespace_id, later.procedure_id, later.variable_namespace_id, later.variable_id)
+        = (read.procedure_namespace_id, read.procedure_id, read.variable_namespace_id, read.variable_id) AND later.version > read.version
+    WHERE NOT EXISTS (SELECT 1 FROM public.procedure_values newest
+        WHERE (newest.procedure_namespace_id, newest.procedure_id, newest.variable_namespace_id, newest.variable_id)
+            = (later.procedure_namespace_id, later.procedure_id, later.variable_namespace_id, later.variable_id) AND newest.version > later.version)
+    UNION ALL
+    SELECT input.decision_namespace_id, input.decision_id, input.namespace_id, input.id, later.namespace_id, later.id, later.asset_namespace_id, later.asset_id
+    FROM public.procedure_decision_inputs input
+    JOIN public.asset_property_values read ON (read.asset_namespace_id, read.asset_id, read.namespace_id, read.id)
+        = (input.value_resource_namespace_id, input.value_resource_id, input.value_namespace_id, input.value_id)
+    JOIN public.asset_property_values later ON (later.asset_namespace_id, later.asset_id, later.declaration_namespace_id, later.declaration_id, later.holds_from)
+        = (read.asset_namespace_id, read.asset_id, read.declaration_namespace_id, read.declaration_id, read.holds_from) AND later.version > read.version
+    WHERE NOT EXISTS (SELECT 1 FROM public.asset_property_values newest
+        WHERE (newest.asset_namespace_id, newest.asset_id, newest.declaration_namespace_id, newest.declaration_id, newest.holds_from)
+            = (later.asset_namespace_id, later.asset_id, later.declaration_namespace_id, later.declaration_id, later.holds_from) AND newest.version > later.version)
+    UNION ALL
+    SELECT input.decision_namespace_id, input.decision_id, input.namespace_id, input.id, held.value_namespace_id, held.value_id, held.value_resource_namespace_id, held.value_resource_id
+    FROM public.procedure_decision_inputs input
+    JOIN public.procedure_decision_frames held ON (held.namespace_id, held.id, held.variable_namespace_id, held.variable_id)
+        = (input.decision_namespace_id, input.decision_id, input.unwritten_variable_namespace_id, input.unwritten_variable_id)
+    WHERE NOT EXISTS (SELECT 1 FROM public.procedure_decision_frames newest
+        WHERE (newest.namespace_id, newest.id, newest.variable_namespace_id, newest.variable_id, newest.value_resource_namespace_id, newest.value_resource_id)
+            = (held.namespace_id, held.id, held.variable_namespace_id, held.variable_id, held.value_resource_namespace_id, held.value_resource_id) AND newest.version > held.version)
+) flagged
+WHERE NOT EXISTS (SELECT 1 FROM public.procedure_decision_evaluations evaluation
+    WHERE (evaluation.decision_namespace_id, evaluation.decision_id, evaluation.value_resource_namespace_id, evaluation.value_resource_id, evaluation.value_namespace_id, evaluation.value_id)
+        = (flagged.decision_namespace_id, flagged.decision_id, flagged.value_resource_namespace_id, flagged.value_resource_id, flagged.value_namespace_id, flagged.value_id));
+COMMENT ON VIEW procedure_decision_flags IS 'Each decision whose rule read a value replaced since, or found none where one was written since, with the current value no evaluation answered yet.';
+REVOKE ALL ON procedure_decision_frames, procedure_decision_rules, procedure_decision_flags FROM PUBLIC;
+GRANT SELECT ON procedure_decision_frames, procedure_decision_rules, procedure_decision_flags TO aps_writer;
+GRANT SELECT ON procedure_decision_inputs TO aps_writer;
+
+-- Rejects a decision without the proposal its rule could give, or without a reason where the rule could give none.
+CREATE FUNCTION require_decision_basis(checked_namespace_id UUID, checked_id UUID) RETURNS VOID LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    decision public.procedure_decisions;
+BEGIN
+    SELECT * INTO decision FROM public.procedure_decisions root WHERE (root.namespace_id, root.id) = (checked_namespace_id, checked_id);
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_decision_rules ruled WHERE (ruled.namespace_id, ruled.id) = (decision.namespace_id, decision.id)
+    ) THEN
+        IF NOT EXISTS (
+            SELECT 1 FROM public.procedure_decision_rules ruled
+            JOIN public.procedure_template_rule_reads reading ON (reading.procedure_template_namespace_id, reading.procedure_template_id, reading.rule_namespace_id, reading.rule_id)
+                = (decision.parent_template_namespace_id, decision.parent_template_id, ruled.rule_namespace_id, ruled.rule_id)
+            JOIN public.procedure_template_variables variable ON (variable.procedure_template_namespace_id, variable.procedure_template_id, variable.name, variable.organization_namespace_id, variable.organization_id)
+                = (reading.procedure_template_namespace_id, reading.procedure_template_id, reading.name, reading.organization_namespace_id, reading.organization_id)
+            WHERE (ruled.namespace_id, ruled.id) = (decision.namespace_id, decision.id) AND NOT EXISTS (
+                SELECT 1 FROM public.procedure_decision_frames held
+                WHERE (held.namespace_id, held.id, held.variable_namespace_id, held.variable_id) = (decision.namespace_id, decision.id, variable.namespace_id, variable.id))
+        ) THEN
+            RAISE EXCEPTION 'Decision requires its proposal' USING ERRCODE = 'check_violation';
+        END IF;
+        IF decision.override_reason IS NULL THEN
+            RAISE EXCEPTION 'Decision override requires a reason' USING ERRCODE = 'check_violation';
+        END IF;
+    END IF;
+END;
+$$;
+ALTER FUNCTION require_decision_basis(UUID, UUID) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION require_decision_basis(UUID, UUID) FROM PUBLIC;
+
+-- Checks what a rule read and lacked against the frame of its decision.
+CREATE FUNCTION guard_decision_input() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM public.procedure_decision_frames held
+        WHERE (held.namespace_id, held.id, held.variable_namespace_id, held.variable_id)
+            = (NEW.decision_namespace_id, NEW.decision_id, NEW.unwritten_variable_namespace_id, NEW.unwritten_variable_id)) THEN
+        RAISE EXCEPTION 'Unwritten read names a written variable' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION guard_decision_input() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_decision_input() FROM PUBLIC;
+-- Rejects an unwritten read of a variable the frame holds for the sample.
+CREATE TRIGGER procedure_decision_inputs_guard BEFORE INSERT ON procedure_decision_inputs
+    FOR EACH ROW WHEN (NEW.unwritten_variable_id IS NOT NULL) EXECUTE FUNCTION guard_decision_input();
+
+-- Checks the sample of a decision, and the iteration and decider of a flow-slot one.
 CREATE FUNCTION guard_procedure_decision() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     deciding_step public.procedure_template_steps;
 BEGIN
     SELECT * INTO deciding_step FROM public.procedure_template_steps step WHERE (step.parent_template_namespace_id, step.parent_template_id) = (NEW.parent_template_namespace_id, NEW.parent_template_id) AND (step.namespace_id, step.id) = (NEW.step_namespace_id, NEW.step_id);
+    PERFORM public.lock_procedure(NEW.organization_namespace_id, NEW.organization_id, NEW.parent_procedure_namespace_id, NEW.parent_procedure_id);
     IF deciding_step.flow_slot_id IS NULL THEN
+        IF (deciding_step.for_each_variable_id IS NOT NULL OR NEW.for_each_asset_id IS NOT NULL) AND NOT EXISTS (
+            SELECT 1 FROM public.sample_step_batches sample
+            WHERE (sample.parent_procedure_namespace_id, sample.parent_procedure_id, sample.step_namespace_id, sample.step_id, sample.asset_namespace_id, sample.asset_id)
+                = (NEW.parent_procedure_namespace_id, NEW.parent_procedure_id, NEW.step_namespace_id, NEW.step_id, NEW.for_each_asset_namespace_id, NEW.for_each_asset_id)
+        ) THEN
+            RAISE EXCEPTION 'Decision element is outside its frame' USING ERRCODE = 'check_violation';
+        END IF;
         RETURN NEW;
     END IF;
-    PERFORM public.lock_procedure(NEW.organization_namespace_id, NEW.organization_id, NEW.parent_procedure_namespace_id, NEW.parent_procedure_id);
     IF NEW.iteration < 1 OR (NEW.decision_kind_id IN ('branch', 'loop') AND NEW.attempt <> 1) THEN
         RAISE EXCEPTION 'decision % has an invalid iteration or attempt', NEW.id USING ERRCODE = 'check_violation';
     END IF;
@@ -4860,9 +5771,28 @@ END;
 $$;
 ALTER FUNCTION guard_procedure_decision() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION guard_procedure_decision() FROM PUBLIC;
--- Checks the sample, iteration and decider before storing a flow-slot decision.
+-- Rejects a decision on a sample outside its batch.
 CREATE TRIGGER procedure_decisions_guard BEFORE INSERT ON procedure_decisions
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_decision();
+
+-- Rejects a failure decision whose attempt follows none. It runs as the writer, who reads the decisions of the run, so a device checks it too.
+CREATE FUNCTION guard_failure_attempt() RETURNS TRIGGER LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM public.procedure_decisions earlier
+        WHERE (earlier.parent_procedure_namespace_id, earlier.parent_procedure_id, earlier.step_namespace_id, earlier.step_id, earlier.for_each_asset_namespace_id, earlier.for_each_asset_id,
+                earlier.iteration, earlier.decision_kind_id, earlier.attempt)
+            = (NEW.parent_procedure_namespace_id, NEW.parent_procedure_id, NEW.step_namespace_id, NEW.step_id, NEW.for_each_asset_namespace_id, NEW.for_each_asset_id,
+                NEW.iteration, NEW.decision_kind_id, NEW.attempt - 1)
+    ) THEN
+        RAISE EXCEPTION 'Failure attempt follows no previous attempt' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+-- Rejects a later attempt at a failure that skips one.
+CREATE TRIGGER procedure_decisions_later_attempt BEFORE INSERT ON procedure_decisions
+    FOR EACH ROW WHEN (NEW.decision_kind_id = 'failure' AND NEW.attempt > 1) EXECUTE FUNCTION guard_failure_attempt();
 
 -- Rejects an outcome under a parent that is not in progress, for a binding
 -- that does not flow through the step, `again` or `done` on a step that
@@ -4881,6 +5811,9 @@ BEGIN
     JOIN public.procedure_template_steps step ON (step.parent_template_namespace_id, step.parent_template_id) = (root.parent_template_namespace_id, root.parent_template_id) AND (step.namespace_id, step.id) = (root.step_namespace_id, root.step_id)
     WHERE (root.namespace_id, root.id) = (NEW.namespace_id, NEW.id);
     IF deciding_step.flow_slot_id IS NULL THEN
+        IF NEW.proposed_outcome_id IS NULL THEN
+            PERFORM public.require_decision_basis(NEW.namespace_id, NEW.id);
+        END IF;
         RETURN NEW;
     END IF;
     SELECT root.*, NEW.outcome_id, NEW.proposed_outcome_id, NEW.note,
@@ -5036,6 +5969,9 @@ BEGIN
     SELECT * INTO decision FROM public.procedure_decisions root WHERE (root.namespace_id, root.id) = (NEW.namespace_id, NEW.id);
     SELECT * INTO choosing_step FROM public.procedure_template_steps step WHERE (step.parent_template_namespace_id, step.parent_template_id) = (decision.parent_template_namespace_id, decision.parent_template_id) AND (step.namespace_id, step.id) = (decision.step_namespace_id, decision.step_id);
     IF choosing_step.flow_slot_id IS NULL THEN
+        IF NEW.proposed_template_id IS NULL THEN
+            PERFORM public.require_decision_basis(NEW.namespace_id, NEW.id);
+        END IF;
         RETURN NEW;
     END IF;
     PERFORM public.lock_procedure(decision.organization_namespace_id, decision.organization_id, decision.parent_procedure_namespace_id, decision.parent_procedure_id);
@@ -5064,6 +6000,199 @@ REVOKE EXECUTE ON FUNCTION guard_procedure_branch_decision() FROM PUBLIC;
 -- Rejects a branch decision its parent, step or proposed alternative does not allow.
 CREATE TRIGGER procedure_branch_decisions_guard BEFORE INSERT ON procedure_branch_decisions
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_branch_decision();
+
+-- Rejects an override without its reason, and one the automatic step does not allow. It runs as the writer, who reads the decision and its step, so a device checks it too.
+CREATE FUNCTION guard_decision_override() RETURNS TRIGGER LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    restricted_id UUID;
+BEGIN
+    SELECT decision.parent_procedure_id INTO restricted_id FROM public.procedure_decisions decision
+        WHERE (decision.namespace_id, decision.id) = (NEW.namespace_id, NEW.id) AND decision.decided_by_installation_id IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM public.procedure_template_steps step
+            WHERE (step.parent_template_namespace_id, step.parent_template_id, step.namespace_id, step.id)
+                = (decision.parent_template_namespace_id, decision.parent_template_id, decision.step_namespace_id, decision.step_id) AND step.decision_overridable);
+    IF restricted_id IS NOT NULL THEN
+        RAISE EXCEPTION 'procedure % decides otherwise than the rule of its step proposes, which the step does not allow', restricted_id USING ERRCODE = 'check_violation';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_decisions decision
+        WHERE (decision.namespace_id, decision.id) = (NEW.namespace_id, NEW.id) AND decision.override_reason IS NULL
+    ) THEN
+        RAISE EXCEPTION 'Decision override requires a reason' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+-- Rejects a branch that departs from its proposal without a reason or against its step.
+CREATE TRIGGER procedure_branch_decisions_override BEFORE INSERT ON procedure_branch_decisions
+    FOR EACH ROW WHEN ((NEW.proposed_template_namespace_id, NEW.proposed_template_id) <> (NEW.chosen_template_namespace_id, NEW.chosen_template_id)) EXECUTE FUNCTION guard_decision_override();
+-- Rejects a loop outcome that departs from its proposal without a reason or against its step.
+CREATE TRIGGER procedure_loop_decisions_override BEFORE INSERT ON procedure_loop_decisions
+    FOR EACH ROW WHEN (NEW.proposed_outcome_id <> NEW.outcome_id) EXECUTE FUNCTION guard_decision_override();
+-- Rejects a failure outcome that departs from its proposal without a reason or against its step.
+CREATE TRIGGER procedure_failure_decisions_override BEFORE INSERT ON procedure_failure_decisions
+    FOR EACH ROW WHEN (NEW.proposed_failed <> NEW.failed) EXECUTE FUNCTION guard_decision_override();
+
+-- Refuses a stop recorded further past the clock of the server than the tolerance.
+CREATE FUNCTION guard_stop_clock() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM public.clock_tolerances bound WHERE NEW.stopped_at <= now() + make_interval(secs => bound.tolerance)) THEN
+        RAISE EXCEPTION 'Instant exceeds clock tolerance' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION guard_stop_clock() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_stop_clock() FROM PUBLIC;
+-- Rejects a stop past the tolerance of the server.
+CREATE TRIGGER procedure_step_stops_clock BEFORE INSERT ON procedure_step_stops
+    FOR EACH ROW EXECUTE FUNCTION guard_stop_clock();
+
+-- Rejects a stop of a step that takes no samples. It runs as the writer, who reads the step, so a device checks it too.
+CREATE FUNCTION guard_stop_step() RETURNS TRIGGER LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_template_steps step
+        WHERE (step.parent_template_namespace_id, step.parent_template_id, step.namespace_id, step.id)
+            = (NEW.parent_template_namespace_id, NEW.parent_template_id, NEW.step_namespace_id, NEW.step_id) AND step.for_each_variable_id IS NULL
+    ) THEN
+        RAISE EXCEPTION 'Step does not iterate a collection' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+-- Rejects a stop of a step that takes no samples.
+CREATE TRIGGER procedure_step_stops_step BEFORE INSERT ON procedure_step_stops
+    FOR EACH ROW EXECUTE FUNCTION guard_stop_step();
+
+-- Rejects a stop under a parent run that is not in progress. It runs as the writer, who reads the parent, so a device checks it too.
+CREATE FUNCTION guard_stop_parent() RETURNS TRIGGER LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    parent_status TEXT;
+BEGIN
+    SELECT parent.status_id INTO parent_status FROM public.procedures parent WHERE (parent.namespace_id, parent.id) = (NEW.parent_procedure_namespace_id, NEW.parent_procedure_id);
+    IF parent_status <> 'in_progress' THEN
+        RAISE EXCEPTION 'procedure % is %, so its steps cannot stop', NEW.parent_procedure_id, parent_status USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+-- Rejects a stop under a closed or planned parent.
+CREATE TRIGGER procedure_step_stops_parent BEFORE INSERT ON procedure_step_stops
+    FOR EACH ROW EXECUTE FUNCTION guard_stop_parent();
+-- Rejects a sample added to a stop once its parent closed. It fires after the guard below, which locks the parent.
+CREATE TRIGGER procedure_step_stop_samples_parent BEFORE INSERT ON procedure_step_stop_samples
+    FOR EACH ROW EXECUTE FUNCTION guard_stop_parent();
+
+-- Checks that a stopped sample is ready at the step at its pass.
+CREATE FUNCTION guard_stop_sample() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    situation TEXT;
+    next_pass BIGINT;
+BEGIN
+    PERFORM public.lock_procedure(NEW.organization_namespace_id, NEW.organization_id, NEW.parent_procedure_namespace_id, NEW.parent_procedure_id);
+    SELECT state.situation_id, state.iteration + (CASE state.situation_id WHEN 'S4' THEN 1 ELSE 0 END)::BIGINT INTO situation, next_pass
+    FROM public.procedure_step_stops stop
+    JOIN public.sample_step_states state ON (state.parent_procedure_namespace_id, state.parent_procedure_id, state.step_namespace_id, state.step_id)
+        = (stop.parent_procedure_namespace_id, stop.parent_procedure_id, stop.step_namespace_id, stop.step_id)
+    WHERE (stop.namespace_id, stop.id) = (NEW.stop_namespace_id, NEW.stop_id) AND (state.asset_namespace_id, state.asset_id) = (NEW.asset_namespace_id, NEW.asset_id);
+    IF situation = 'S2' THEN
+        RAISE EXCEPTION 'Sample is already in a run of this step' USING ERRCODE = 'check_violation';
+    ELSIF situation IS NULL OR situation NOT IN ('S1', 'S4', 'S6') OR next_pass <> NEW.iteration THEN
+        RAISE EXCEPTION 'Sample is not ready at this step' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION guard_stop_sample() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_stop_sample() FROM PUBLIC;
+-- Rejects a stop of a sample that is not ready at the step.
+CREATE TRIGGER procedure_step_stop_samples_guard BEFORE INSERT ON procedure_step_stop_samples
+    FOR EACH ROW EXECUTE FUNCTION guard_stop_sample();
+
+-- Checks that the failure step has not closed for the sample a reversal returns.
+CREATE FUNCTION guard_stop_reversal() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    stopped public.procedure_step_stop_samples;
+BEGIN
+    SELECT * INTO stopped FROM public.procedure_step_stop_samples sample WHERE (sample.namespace_id, sample.id) = (NEW.stop_sample_namespace_id, NEW.stop_sample_id);
+    PERFORM public.lock_procedure(stopped.organization_namespace_id, stopped.organization_id, stopped.parent_procedure_namespace_id, stopped.parent_procedure_id);
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_step_stops stop
+        JOIN public.procedure_template_failure_steps answer ON (answer.parent_template_namespace_id, answer.parent_template_id, answer.step_namespace_id, answer.step_id)
+            = (stop.parent_template_namespace_id, stop.parent_template_id, stop.step_namespace_id, stop.step_id)
+        JOIN public.sample_step_outcomes taken ON (taken.parent_procedure_namespace_id, taken.parent_procedure_id, taken.step_namespace_id, taken.step_id)
+            = (stop.parent_procedure_namespace_id, stop.parent_procedure_id, answer.failure_step_namespace_id, answer.failure_step_id)
+        WHERE (stop.namespace_id, stop.id) = (stopped.stop_namespace_id, stopped.stop_id)
+          AND (taken.asset_namespace_id, taken.asset_id) = (stopped.asset_namespace_id, stopped.asset_id) AND taken.closed
+    ) THEN
+        RAISE EXCEPTION 'Failure step closed for this sample' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION guard_stop_reversal() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_stop_reversal() FROM PUBLIC;
+-- Rejects the reversal of an end once the failure step closed for its sample.
+CREATE TRIGGER procedure_stop_reversals_guard BEFORE INSERT ON procedure_stop_reversals
+    FOR EACH ROW EXECUTE FUNCTION guard_stop_reversal();
+
+-- Rejects a reversal under a parent run that is not in progress. It runs as the writer, who reads the parent, so a device checks it too.
+CREATE FUNCTION guard_reversal_parent() RETURNS TRIGGER LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    parent_id UUID;
+    parent_status TEXT;
+BEGIN
+    SELECT parent.id, parent.status_id INTO parent_id, parent_status
+    FROM public.procedure_step_stop_samples stopped
+    JOIN public.procedures parent ON (parent.namespace_id, parent.id) = (stopped.parent_procedure_namespace_id, stopped.parent_procedure_id)
+    WHERE (stopped.namespace_id, stopped.id) = (NEW.stop_sample_namespace_id, NEW.stop_sample_id);
+    IF parent_status <> 'in_progress' THEN
+        RAISE EXCEPTION 'procedure % is %, so its stops cannot change', parent_id, parent_status USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+-- Rejects a reversal once its parent closed. It fires after the guard above, which locks the parent.
+CREATE TRIGGER procedure_stop_reversals_parent BEFORE INSERT ON procedure_stop_reversals
+    FOR EACH ROW EXECUTE FUNCTION guard_reversal_parent();
+
+-- Rejects a skipped run on a step that takes samples. It runs as the writer, who reads the step, so a device checks it too.
+CREATE FUNCTION refuse_skipped_sample_run() RETURNS TRIGGER LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_template_steps step
+        WHERE (step.parent_template_namespace_id, step.parent_template_id, step.namespace_id, step.id)
+            = (NEW.parent_template_namespace_id, NEW.parent_template_id, NEW.step_namespace_id, NEW.step_id) AND step.for_each_variable_id IS NOT NULL
+    ) THEN
+        RAISE EXCEPTION 'procedure % is skipped on a step that takes samples, where a skip decision takes its place', NEW.id USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+-- Rejects a skipped run on a step that takes samples. It names the columns of `procedures_performer`, since pg2sqlite writes both as one trigger.
+CREATE TRIGGER procedures_no_skipped_sample BEFORE INSERT OR UPDATE OF performed_by_id, performed_by_installation_namespace_id, performed_by_installation_id, status_id ON procedures
+    FOR EACH ROW WHEN (NEW.status_id = 'skipped' AND NEW.step_id IS NOT NULL) EXECUTE FUNCTION refuse_skipped_sample_run();
+
+-- Rejects a skip without a note, unless the step is optional and never took the sample.
+CREATE FUNCTION guard_skip_note() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_decisions decision
+        JOIN public.sample_step_progress sample ON (sample.parent_procedure_namespace_id, sample.parent_procedure_id, sample.step_namespace_id, sample.step_id, sample.asset_namespace_id, sample.asset_id)
+            = (decision.parent_procedure_namespace_id, decision.parent_procedure_id, decision.step_namespace_id, decision.step_id, decision.for_each_asset_namespace_id, decision.for_each_asset_id)
+        WHERE (decision.namespace_id, decision.id) = (NEW.namespace_id, NEW.id) AND NOT (sample.optional AND sample.attempt = 0)
+    ) THEN
+        RAISE EXCEPTION 'Skip requires a note' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION guard_skip_note() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_skip_note() FROM PUBLIC;
+-- Rejects a skip that owes a note.
+CREATE TRIGGER procedure_skip_decisions_note BEFORE INSERT ON procedure_skip_decisions
+    FOR EACH ROW WHEN (NEW.note IS NULL) EXECUTE FUNCTION guard_skip_note();
 
 -- Rejects a binding a run of an alternative step takes through the step's
 -- flow slot without a choice for it. A skipped run chose nothing.
@@ -5111,7 +6240,11 @@ CREATE POLICY procedure_decisions_select ON procedure_decisions FOR SELECT TO au
         OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY procedure_decisions_insert ON procedure_decisions FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND for_each_value_id IS NULL
+        AND (for_each_value_id IS NULL OR (for_each_value_namespace_id, for_each_value_id, parent_procedure_namespace_id, parent_procedure_id,
+            for_each_value_asset_namespace_id, for_each_value_asset_id, organization_namespace_id, organization_id)
+            IN (SELECT element.collection_namespace_id, element.collection_id, element.collection_resource_namespace_id, element.collection_resource_id,
+                element.asset_namespace_id, element.asset_id, element.organization_namespace_id, element.organization_id
+                FROM public.asset_collection_elements element))
         AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
             OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
         AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
@@ -5187,7 +6320,11 @@ CREATE POLICY procedures_select ON procedures FOR SELECT TO authenticated, bot_i
             OR (project_namespace_id, project_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY procedures_insert ON procedures FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND for_each_value_id IS NULL
+        AND (for_each_value_id IS NULL OR (for_each_value_namespace_id, for_each_value_id, for_each_value_owner_namespace_id, for_each_value_owner_id,
+            for_each_asset_namespace_id, for_each_asset_id, organization_namespace_id, organization_id)
+            IN (SELECT element.collection_namespace_id, element.collection_id, element.collection_resource_namespace_id, element.collection_resource_id,
+                element.asset_namespace_id, element.asset_id, element.organization_namespace_id, element.organization_id
+                FROM public.asset_collection_elements element))
         AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
             OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
         AND ((organization_namespace_id, organization_id, 'project'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
@@ -5660,14 +6797,222 @@ CREATE POLICY asset_value_inheritances_blocked ON asset_value_inheritances AS RE
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT ON procedure_load_samples TO authenticated, bot_installation, delegated;
+GRANT SELECT, INSERT ON procedure_load_samples TO authenticated, bot_installation, delegated;
 CREATE POLICY procedure_load_samples_select ON procedure_load_samples FOR SELECT TO authenticated, bot_installation, delegated
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
         OR (load_resource_namespace_id, load_resource_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+CREATE POLICY procedure_load_samples_insert ON procedure_load_samples FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (load_resource_namespace_id, load_resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (load_resource_namespace_id, load_resource_id) IN (SELECT run.namespace_id, run.id FROM public.resources run)
+        AND (load_resource_namespace_id, load_resource_id, load_namespace_id, load_id) IN (SELECT owner.resource_namespace_id, owner.resource_id, owner.namespace_id, owner.id FROM public.values owner WHERE NOT owner.archived)
+        AND (batch_resource_namespace_id, batch_resource_id, batch_namespace_id, batch_id)
+            IN (SELECT held.resource_namespace_id, held.resource_id, held.namespace_id, held.id FROM public.values held)
+        AND (asset_namespace_id, asset_id) IN (SELECT asset.namespace_id, asset.id FROM public.assets asset));
 CREATE POLICY procedure_load_samples_blocked ON procedure_load_samples AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
-GRANT SELECT ON frame_values_depth_0, frame_values_depth_1, frame_values_depth_2, frame_values_depth_3, frame_values_depth_4, frame_values_recorded, frame_values_read, frame_values TO authenticated, bot_installation, delegated;
+-- The views of a batch read these tables, and each step granting a write on one brings its insert policy.
+GRANT SELECT, INSERT ON procedure_failure_decisions TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_failure_decisions_select ON procedure_failure_decisions FOR SELECT TO authenticated, bot_installation, delegated
+    USING ((namespace_id, id) IN (SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision));
+CREATE POLICY procedure_failure_decisions_insert ON procedure_failure_decisions FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision)
+        AND (namespace_id, id) IN (
+        SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision
+        WHERE EXISTS (SELECT 1 FROM public.procedures parent
+            WHERE (parent.namespace_id, parent.id) = (decision.parent_procedure_namespace_id, decision.parent_procedure_id) AND NOT parent.archived)
+          AND ((decision.organization_namespace_id, decision.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (decision.parent_procedure_namespace_id, decision.parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))));
+CREATE POLICY procedure_failure_decisions_blocked ON procedure_failure_decisions AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+GRANT SELECT, INSERT ON procedure_skip_decisions TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_skip_decisions_select ON procedure_skip_decisions FOR SELECT TO authenticated, bot_installation, delegated
+    USING ((namespace_id, id) IN (SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision));
+CREATE POLICY procedure_skip_decisions_insert ON procedure_skip_decisions FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (namespace_id, id) IN (SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision)
+        AND (namespace_id, id) IN (
+        SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision
+        WHERE EXISTS (SELECT 1 FROM public.procedures parent
+            WHERE (parent.namespace_id, parent.id) = (decision.parent_procedure_namespace_id, decision.parent_procedure_id) AND NOT parent.archived)
+          AND ((decision.organization_namespace_id, decision.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (decision.parent_procedure_namespace_id, decision.parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))));
+CREATE POLICY procedure_skip_decisions_blocked ON procedure_skip_decisions AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+GRANT SELECT, INSERT ON procedure_decision_inputs TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_decision_inputs_select ON procedure_decision_inputs FOR SELECT TO authenticated, bot_installation, delegated
+    USING ((decision_namespace_id, decision_id) IN (SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision));
+CREATE POLICY procedure_decision_inputs_insert ON procedure_decision_inputs FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (decision_namespace_id, decision_id) IN (
+        SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision
+        WHERE EXISTS (SELECT 1 FROM public.procedures parent
+            WHERE (parent.namespace_id, parent.id) = (decision.parent_procedure_namespace_id, decision.parent_procedure_id) AND NOT parent.archived)
+          AND ((decision.organization_namespace_id, decision.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (decision.parent_procedure_namespace_id, decision.parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
+        AND (value_id IS NULL OR (value_resource_namespace_id, value_resource_id, value_namespace_id, value_id)
+            IN (SELECT held.resource_namespace_id, held.resource_id, held.namespace_id, held.id FROM public.values held))
+        AND (unwritten_variable_id IS NULL OR (unwritten_variable_template_namespace_id, unwritten_variable_template_id, unwritten_variable_namespace_id, unwritten_variable_id)
+            IN (SELECT declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id FROM public.value_declarations declaration)));
+CREATE POLICY procedure_decision_inputs_blocked ON procedure_decision_inputs AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+GRANT SELECT, INSERT ON procedure_step_stops TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_step_stops_select ON procedure_step_stops FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+CREATE POLICY procedure_step_stops_insert ON procedure_step_stops FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT parent.namespace_id, parent.id FROM public.procedures parent WHERE NOT parent.archived)
+        AND (parent_template_namespace_id, parent_template_id, step_namespace_id, step_id)
+            IN (SELECT step.parent_template_namespace_id, step.parent_template_id, step.namespace_id, step.id FROM public.procedure_template_steps step));
+CREATE POLICY procedure_step_stops_user_insert ON procedure_step_stops AS RESTRICTIVE FOR INSERT TO authenticated, delegated
+    WITH CHECK (stopped_by_id = (SELECT authz.user_id())
+        AND stopped_by_installation_namespace_id IS NULL
+        AND stopped_by_id IN (SELECT stopper.id FROM public.users stopper));
+CREATE POLICY procedure_step_stops_installation_insert ON procedure_step_stops AS RESTRICTIVE FOR INSERT TO bot_installation
+    WITH CHECK (stopped_by_id IS NULL
+        AND stopped_by_installation_namespace_id = (SELECT authz.acting_installation_namespace_id())
+        AND stopped_by_installation_id = (SELECT authz.acting_installation_id())
+        AND (organization_namespace_id, organization_id, stopped_by_installation_namespace_id, stopped_by_installation_id)
+            IN (SELECT installation.organization_namespace_id, installation.organization_id, installation.namespace_id, installation.id FROM public.app_installations installation));
+CREATE POLICY procedure_step_stops_blocked ON procedure_step_stops AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+GRANT SELECT, INSERT ON procedure_step_stop_samples TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_step_stop_samples_select ON procedure_step_stop_samples FOR SELECT TO authenticated, bot_installation, delegated
+    USING ((stop_namespace_id, stop_id) IN (SELECT stop.namespace_id, stop.id FROM public.procedure_step_stops stop));
+CREATE POLICY procedure_step_stop_samples_insert ON procedure_step_stop_samples FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (stop_namespace_id, stop_id) IN (
+        SELECT stop.namespace_id, stop.id FROM public.procedure_step_stops stop
+        WHERE EXISTS (SELECT 1 FROM public.procedures parent
+            WHERE (parent.namespace_id, parent.id) = (stop.parent_procedure_namespace_id, stop.parent_procedure_id) AND NOT parent.archived)
+          AND ((stop.organization_namespace_id, stop.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (stop.parent_procedure_namespace_id, stop.parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
+        AND (for_each_value_namespace_id, for_each_value_id, parent_procedure_namespace_id, parent_procedure_id, asset_namespace_id, asset_id, organization_namespace_id, organization_id)
+            IN (SELECT element.collection_namespace_id, element.collection_id, element.collection_resource_namespace_id, element.collection_resource_id,
+                element.asset_namespace_id, element.asset_id, element.organization_namespace_id, element.organization_id
+                FROM public.asset_collection_elements element));
+CREATE POLICY procedure_step_stop_samples_blocked ON procedure_step_stop_samples AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+GRANT SELECT, INSERT ON procedure_stop_reversals TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_stop_reversals_select ON procedure_stop_reversals FOR SELECT TO authenticated, bot_installation, delegated
+    USING ((stop_sample_namespace_id, stop_sample_id) IN (SELECT stopped.namespace_id, stopped.id FROM public.procedure_step_stop_samples stopped));
+CREATE POLICY procedure_stop_reversals_insert ON procedure_stop_reversals FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (stop_sample_namespace_id, stop_sample_id) IN (
+        SELECT stopped.namespace_id, stopped.id FROM public.procedure_step_stop_samples stopped
+        WHERE (stopped.stop_namespace_id, stopped.stop_id) IN (
+        SELECT stop.namespace_id, stop.id FROM public.procedure_step_stops stop
+        WHERE EXISTS (SELECT 1 FROM public.procedures parent
+            WHERE (parent.namespace_id, parent.id) = (stop.parent_procedure_namespace_id, stop.parent_procedure_id) AND NOT parent.archived)
+          AND ((stop.organization_namespace_id, stop.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (stop.parent_procedure_namespace_id, stop.parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))));
+CREATE POLICY procedure_stop_reversals_user_insert ON procedure_stop_reversals AS RESTRICTIVE FOR INSERT TO authenticated, delegated
+    WITH CHECK (reversed_by_id = (SELECT authz.user_id())
+        AND reversed_by_installation_namespace_id IS NULL
+        AND reversed_by_id IN (SELECT reverser.id FROM public.users reverser));
+CREATE POLICY procedure_stop_reversals_installation_insert ON procedure_stop_reversals AS RESTRICTIVE FOR INSERT TO bot_installation
+    WITH CHECK (reversed_by_id IS NULL
+        AND reversed_by_installation_namespace_id = (SELECT authz.acting_installation_namespace_id())
+        AND reversed_by_installation_id = (SELECT authz.acting_installation_id())
+        AND (organization_namespace_id, organization_id, reversed_by_installation_namespace_id, reversed_by_installation_id)
+            IN (SELECT installation.organization_namespace_id, installation.organization_id, installation.namespace_id, installation.id FROM public.app_installations installation));
+CREATE POLICY procedure_stop_reversals_blocked ON procedure_stop_reversals AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+-- A correction and a deviation belong to the run of their value, and an evaluation to the run of its decision.
+GRANT SELECT, INSERT ON procedure_value_corrections TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_value_corrections_select ON procedure_value_corrections FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+CREATE POLICY procedure_value_corrections_insert ON procedure_value_corrections FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (procedure_namespace_id, procedure_id) IN (SELECT run.namespace_id, run.id FROM public.resources run)
+        AND (procedure_namespace_id, procedure_id, variable_namespace_id, variable_id, version)
+            IN (SELECT corrected.procedure_namespace_id, corrected.procedure_id, corrected.variable_namespace_id, corrected.variable_id, corrected.version FROM public.procedure_values corrected
+                WHERE NOT corrected.archived));
+CREATE POLICY procedure_value_corrections_blocked ON procedure_value_corrections AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT, INSERT ON value_deviations TO authenticated, bot_installation, delegated;
+CREATE POLICY value_deviations_select ON value_deviations FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+CREATE POLICY value_deviations_insert ON value_deviations FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (resource_namespace_id, resource_id) IN (SELECT owner.namespace_id, owner.id FROM public.resources owner)
+        AND (resource_namespace_id, resource_id, value_namespace_id, value_id)
+            IN (SELECT kept.resource_namespace_id, kept.resource_id, kept.namespace_id, kept.id FROM public.values kept
+                WHERE kept.table_name_id = 'procedure_values' AND NOT kept.archived));
+CREATE POLICY value_deviations_blocked ON value_deviations AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT, INSERT ON procedure_decision_evaluations TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_decision_evaluations_select ON procedure_decision_evaluations FOR SELECT TO authenticated, bot_installation, delegated
+    USING ((decision_namespace_id, decision_id) IN (SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision));
+CREATE POLICY procedure_decision_evaluations_insert ON procedure_decision_evaluations FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (decision_namespace_id, decision_id) IN (SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision
+            WHERE EXISTS (SELECT 1 FROM public.procedures parent
+                WHERE (parent.namespace_id, parent.id) = (decision.parent_procedure_namespace_id, decision.parent_procedure_id) AND NOT parent.archived)
+              AND ((decision.organization_namespace_id, decision.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+                OR (decision.parent_procedure_namespace_id, decision.parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
+        AND (value_resource_namespace_id, value_resource_id, value_namespace_id, value_id)
+            IN (SELECT held.resource_namespace_id, held.resource_id, held.namespace_id, held.id FROM public.values held)
+        AND (chosen_template_id IS NULL OR (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, chosen_template_namespace_id, chosen_template_id)
+            IN (SELECT alternative.step_namespace_id, alternative.step_id, alternative.parent_template_namespace_id, alternative.parent_template_id, alternative.child_template_namespace_id, alternative.child_template_id
+                FROM public.procedure_template_step_alternatives alternative)));
+CREATE POLICY procedure_decision_evaluations_blocked ON procedure_decision_evaluations AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+CREATE POLICY procedure_decision_evaluations_user_insert ON procedure_decision_evaluations AS RESTRICTIVE FOR INSERT TO authenticated, delegated
+    WITH CHECK (confirmed_by_id = (SELECT authz.user_id())
+        AND confirmed_by_id IN (SELECT confirmer.id FROM public.users confirmer));
+CREATE POLICY procedure_decision_evaluations_installation_insert ON procedure_decision_evaluations AS RESTRICTIVE FOR INSERT TO bot_installation
+    WITH CHECK (confirmed_by_installation_namespace_id = (SELECT authz.acting_installation_namespace_id())
+        AND confirmed_by_installation_id = (SELECT authz.acting_installation_id())
+        AND (organization_namespace_id, organization_id, confirmed_by_installation_namespace_id, confirmed_by_installation_id)
+            IN (SELECT installation.organization_namespace_id, installation.organization_id, installation.namespace_id, installation.id FROM public.app_installations installation));
+
+GRANT SELECT, INSERT ON procedure_decision_evaluation_inputs TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_decision_evaluation_inputs_select ON procedure_decision_evaluation_inputs FOR SELECT TO authenticated, bot_installation, delegated
+    USING ((evaluation_namespace_id, evaluation_id) IN (SELECT evaluation.namespace_id, evaluation.id FROM public.procedure_decision_evaluations evaluation));
+CREATE POLICY procedure_decision_evaluation_inputs_insert ON procedure_decision_evaluation_inputs FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (evaluation_namespace_id, evaluation_id) IN (SELECT evaluation.namespace_id, evaluation.id FROM public.procedure_decision_evaluations evaluation
+            WHERE (evaluation.decision_namespace_id, evaluation.decision_id) IN (SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision
+            WHERE EXISTS (SELECT 1 FROM public.procedures parent
+                WHERE (parent.namespace_id, parent.id) = (decision.parent_procedure_namespace_id, decision.parent_procedure_id) AND NOT parent.archived)
+              AND ((decision.organization_namespace_id, decision.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+                OR (decision.parent_procedure_namespace_id, decision.parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))))
+        AND (value_id IS NULL OR (value_resource_namespace_id, value_resource_id, value_namespace_id, value_id)
+            IN (SELECT held.resource_namespace_id, held.resource_id, held.namespace_id, held.id FROM public.values held))
+        AND (unwritten_variable_id IS NULL OR (unwritten_variable_template_namespace_id, unwritten_variable_template_id, unwritten_variable_namespace_id, unwritten_variable_id)
+            IN (SELECT declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id FROM public.value_declarations declaration)));
+CREATE POLICY procedure_decision_evaluation_inputs_blocked ON procedure_decision_evaluation_inputs AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT ON instructed_values, procedure_decision_flips, procedure_decision_frames, procedure_decision_rules, procedure_decision_flags TO authenticated, bot_installation, delegated;
+GRANT SELECT ON frame_values_depth_0, frame_values_depth_1, frame_values_depth_2, frame_values_depth_3, frame_values_depth_4, frame_values_recorded, frame_values_read, frame_values,
+    sample_step_batch_values, sample_step_batches, sample_step_progress, sample_step_outcomes, sample_step_states, procedure_template_failure_steps TO authenticated, bot_installation, delegated;
 
 GRANT SELECT, INSERT ON model_property_values TO authenticated, bot_installation, delegated;
 CREATE POLICY model_property_values_select ON model_property_values FOR SELECT TO authenticated, bot_installation, delegated
@@ -5792,6 +7137,18 @@ CREATE TRIGGER procedure_decisions_audit AFTER INSERT OR DELETE ON procedure_dec
 -- Records each changed `procedure_decisions` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_decisions_update_audit AFTER UPDATE ON procedure_decisions
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records each inserted or deleted `procedure_step_stops` row in connetto's `audit_events`.
+CREATE TRIGGER procedure_step_stops_audit AFTER INSERT OR DELETE ON procedure_step_stops
+    FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records each changed `procedure_step_stops` row in connetto's `audit_events`.
+CREATE TRIGGER procedure_step_stops_update_audit AFTER UPDATE ON procedure_step_stops
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records each inserted or deleted `procedure_stop_reversals` row in connetto's `audit_events`.
+CREATE TRIGGER procedure_stop_reversals_audit AFTER INSERT OR DELETE ON procedure_stop_reversals
+    FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records each changed `procedure_stop_reversals` row in connetto's `audit_events`.
+CREATE TRIGGER procedure_stop_reversals_update_audit AFTER UPDATE ON procedure_stop_reversals
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 -- Records each inserted or deleted `procedure_loop_decisions` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_loop_decisions_audit AFTER INSERT OR DELETE ON procedure_loop_decisions
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
@@ -5809,6 +7166,12 @@ CREATE TRIGGER procedure_values_audit AFTER INSERT OR DELETE ON procedure_values
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
 -- Records each changed `procedure_values` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_values_update_audit AFTER UPDATE ON procedure_values
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records each inserted or deleted `procedure_decision_evaluations` row in connetto's `audit_events`.
+CREATE TRIGGER procedure_decision_evaluations_audit AFTER INSERT OR DELETE ON procedure_decision_evaluations
+    FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records each changed `procedure_decision_evaluations` row in connetto's `audit_events`.
+CREATE TRIGGER procedure_decision_evaluations_update_audit AFTER UPDATE ON procedure_decision_evaluations
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 
 -- Clears the archive flag a binding copied from its previous asset.

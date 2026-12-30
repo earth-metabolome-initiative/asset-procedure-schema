@@ -500,7 +500,9 @@ pub mod procedure_decision_evaluation_inputs_model {
     ::diesel_builders::prelude::unique_index!(
         procedure_decision_evaluation_inputs::evaluation_namespace_id,
         procedure_decision_evaluation_inputs::evaluation_id,
-        procedure_decision_evaluation_inputs::read_name
+        procedure_decision_evaluation_inputs::read_name,
+        procedure_decision_evaluation_inputs::organization_namespace_id,
+        procedure_decision_evaluation_inputs::organization_id
     );
     impl ::diesel_builders::ValidateColumn<procedure_decision_evaluation_inputs::read_name>
         for <procedure_decision_evaluation_inputs::table as ::diesel_builders::TableExt>::NewValues
@@ -652,6 +654,35 @@ pub mod procedure_decision_evaluation_inputs_model {
                         ),
                     );
                 }
+            }
+            if let (Some(value_id), Some(now_instant), Some(unwritten_variable_id)) = (
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_decision_evaluation_inputs::value_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_decision_evaluation_inputs::now_instant,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_decision_evaluation_inputs::unwritten_variable_id,
+                >>::may_get_column_ref(self),
+            ) && !(((((*value_id).is_some() && (*now_instant).is_none())
+                && (*unwritten_variable_id).is_none())
+                || (((*value_id).is_none() && (*now_instant).is_some())
+                    && (*unwritten_variable_id).is_none()))
+                || (((*value_id).is_none() && (*now_instant).is_none())
+                    && (*unwritten_variable_id).is_some()))
+            {
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::procedure_decision_evaluation_inputs::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[
+                            crate::procedure_decision_evaluation_inputs::value_id::NAME,
+                            crate::procedure_decision_evaluation_inputs::now_instant::NAME,
+                            crate::procedure_decision_evaluation_inputs::unwritten_variable_id::NAME,
+                        ],
+                        "((value_id IS NOT NULL) AND (now_instant IS NULL) AND (unwritten_variable_id IS NULL)) OR ((value_id IS NULL) AND (now_instant IS NOT NULL) AND (unwritten_variable_id IS NULL)) OR ((value_id IS NULL) AND (now_instant IS NULL) AND (unwritten_variable_id IS NOT NULL))",
+                    ),
+                );
             }
             Ok(())
         }
@@ -1020,7 +1051,6 @@ pub mod procedure_decision_evaluations_model {
         confirmed_by_installation_id: Option<::rosetta_uuid::Uuid>,
         /// When the outcome was confirmed, by the clock of the device that
         /// recorded it.
-        #[infallible]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         confirmed_at: ::rosetta_utc::TimestampUTC,
     }
@@ -1030,7 +1060,9 @@ pub mod procedure_decision_evaluations_model {
         procedure_decision_evaluations::value_resource_namespace_id,
         procedure_decision_evaluations::value_resource_id,
         procedure_decision_evaluations::value_namespace_id,
-        procedure_decision_evaluations::value_id
+        procedure_decision_evaluations::value_id,
+        procedure_decision_evaluations::organization_namespace_id,
+        procedure_decision_evaluations::organization_id
     );
     ::diesel_builders::prelude::unique_index!(
         procedure_decision_evaluations::namespace_id,
@@ -1059,6 +1091,29 @@ pub mod procedure_decision_evaluations_model {
                         <crate::procedure_decision_evaluations::table as ::diesel_builders::TableExt>::TABLE_NAME,
                         crate::procedure_decision_evaluations::reason::NAME,
                         8192usize,
+                    ),
+                );
+            }
+            Ok(())
+        }
+    }
+    impl ::diesel_builders::ValidateColumn<procedure_decision_evaluations::confirmed_at>
+        for <procedure_decision_evaluations::table as ::diesel_builders::TableExt>::NewValues
+    {
+        type Error = ::validation_errors::ValidationError;
+        #[inline]
+        fn validate_column(confirmed_at: &::rosetta_utc::TimestampUTC) -> Result<(), Self::Error> {
+            use diesel::Column;
+            if *confirmed_at
+                > ::rosetta_utc::TimestampUTC::from(
+                    *::rosetta_utc::TimestampUTC::now() + ::core::time::Duration::from_secs(300),
+                )
+            {
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::procedure_decision_evaluations::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[crate::procedure_decision_evaluations::confirmed_at::NAME],
+                        "confirmed_at <= (now() + '00:05:00'::INTERVAL)",
                     ),
                 );
             }
@@ -1112,6 +1167,26 @@ pub mod procedure_decision_evaluations_model {
                             crate::procedure_decision_evaluations::confirmed_by_installation_id::NAME,
                         ],
                         "(confirmed_by_installation_namespace_id IS NULL) = (confirmed_by_installation_id IS NULL)",
+                    ),
+                );
+            }
+            if let (Some(confirmed_by_id), Some(confirmed_by_installation_id)) = (
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_decision_evaluations::confirmed_by_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_decision_evaluations::confirmed_by_installation_id,
+                >>::may_get_column_ref(self),
+            ) && (*confirmed_by_id).is_some() == (*confirmed_by_installation_id).is_some()
+            {
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::procedure_decision_evaluations::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[
+                            crate::procedure_decision_evaluations::confirmed_by_id::NAME,
+                            crate::procedure_decision_evaluations::confirmed_by_installation_id::NAME,
+                        ],
+                        "(confirmed_by_id IS NOT NULL) <> (confirmed_by_installation_id IS NOT NULL)",
                     ),
                 );
             }
@@ -1441,7 +1516,9 @@ pub mod procedure_decision_inputs_model {
     ::diesel_builders::prelude::unique_index!(
         procedure_decision_inputs::decision_namespace_id,
         procedure_decision_inputs::decision_id,
-        procedure_decision_inputs::read_name
+        procedure_decision_inputs::read_name,
+        procedure_decision_inputs::organization_namespace_id,
+        procedure_decision_inputs::organization_id
     );
     impl ::diesel_builders::ValidateColumn<procedure_decision_inputs::read_name>
         for <procedure_decision_inputs::table as ::diesel_builders::TableExt>::NewValues
@@ -1595,6 +1672,36 @@ pub mod procedure_decision_inputs_model {
                         ),
                     );
                 }
+            }
+            if let (Some(value_id), Some(now_instant), Some(unwritten_variable_id)) = (
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_decision_inputs::value_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_decision_inputs::now_instant,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_decision_inputs::unwritten_variable_id,
+                >>::may_get_column_ref(self),
+            )
+                && !(((((*value_id).is_some() && (*now_instant).is_none())
+                    && (*unwritten_variable_id).is_none())
+                    || (((*value_id).is_none() && (*now_instant).is_some())
+                        && (*unwritten_variable_id).is_none()))
+                    || (((*value_id).is_none() && (*now_instant).is_none())
+                        && (*unwritten_variable_id).is_some()))
+            {
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::procedure_decision_inputs::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[
+                            crate::procedure_decision_inputs::value_id::NAME,
+                            crate::procedure_decision_inputs::now_instant::NAME,
+                            crate::procedure_decision_inputs::unwritten_variable_id::NAME,
+                        ],
+                        "((value_id IS NOT NULL) AND (now_instant IS NULL) AND (unwritten_variable_id IS NULL)) OR ((value_id IS NULL) AND (now_instant IS NOT NULL) AND (unwritten_variable_id IS NULL)) OR ((value_id IS NULL) AND (now_instant IS NULL) AND (unwritten_variable_id IS NOT NULL))",
+                    ),
+                );
             }
             Ok(())
         }
@@ -2103,6 +2210,28 @@ pub mod procedure_decisions_model {
                     "(for_each_asset_namespace_id IS NULL) = (for_each_asset_id IS NULL)",
                 ));
             }
+            if let (Some(decision_kind_id), Some(attempt)) = (
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_decisions::decision_kind_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_decisions::attempt,
+                >>::may_get_column_ref(self),
+            )
+                && !((*attempt == 1i32)
+                    || ((decision_kind_id.as_str() == "failure") && (*attempt > 1i32)))
+            {
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::procedure_decisions::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[
+                            crate::procedure_decisions::attempt::NAME,
+                            crate::procedure_decisions::decision_kind_id::NAME,
+                        ],
+                        "(attempt = 1) OR ((decision_kind_id = 'failure'::TEXT) AND (attempt > 1))",
+                    ),
+                );
+            }
             if let (Some(decided_by_installation_namespace_id), Some(decided_by_installation_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decisions::decided_by_installation_namespace_id,
@@ -2342,6 +2471,7 @@ pub mod procedure_failure_decisions_model {
     )]
     /// Whether a failure decision fails a sample at a step.
     #[table_model(error = ::validation_errors::ValidationError)]
+    #[table_model(record_error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
@@ -2413,6 +2543,41 @@ pub mod procedure_failure_decisions_model {
                         <crate::procedure_failure_decisions::table as ::diesel_builders::TableExt>::TABLE_NAME,
                         crate::procedure_failure_decisions::note::NAME,
                         65536usize,
+                    ),
+                );
+            }
+            Ok(())
+        }
+    }
+    impl ::diesel_builders::ValidateRecord<procedure_failure_decisions::table>
+        for <procedure_failure_decisions::table as ::diesel_builders::TableExt>::NewValues
+    {
+        #[inline]
+        fn validate_record(&self) -> Result<(), ::validation_errors::ValidationError> {
+            use diesel::Column;
+            if let (Some(failed), Some(proposed_failed), Some(note)) = (
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_failure_decisions::failed,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_failure_decisions::proposed_failed,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_failure_decisions::note,
+                >>::may_get_column_ref(self),
+            )
+                && !((!*failed || (*proposed_failed).is_some())
+                    || note.as_deref().is_some())
+            {
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::procedure_failure_decisions::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[
+                            crate::procedure_failure_decisions::failed::NAME,
+                            crate::procedure_failure_decisions::proposed_failed::NAME,
+                            crate::procedure_failure_decisions::note::NAME,
+                        ],
+                        "(NOT failed) OR (proposed_failed IS NOT NULL) OR (note IS NOT NULL)",
                     ),
                 );
             }
@@ -2516,6 +2681,7 @@ pub mod procedure_loop_decisions_model {
     /// Whether a loop decision runs the step again for a sample, closes it or
     /// fails the sample.
     #[table_model(error = ::validation_errors::ValidationError)]
+    #[table_model(record_error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
@@ -2595,6 +2761,35 @@ pub mod procedure_loop_decisions_model {
                         <crate::procedure_loop_decisions::table as ::diesel_builders::TableExt>::TABLE_NAME,
                         crate::procedure_loop_decisions::note::NAME,
                         65536usize,
+                    ),
+                );
+            }
+            Ok(())
+        }
+    }
+    impl ::diesel_builders::ValidateRecord<procedure_loop_decisions::table>
+        for <procedure_loop_decisions::table as ::diesel_builders::TableExt>::NewValues
+    {
+        #[inline]
+        fn validate_record(&self) -> Result<(), ::validation_errors::ValidationError> {
+            use diesel::Column;
+            if let (Some(outcome_id), Some(note)) = (
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_loop_decisions::outcome_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_loop_decisions::note,
+                >>::may_get_column_ref(self),
+            ) && !((outcome_id.as_str() != "failed") || note.as_deref().is_some())
+            {
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::procedure_loop_decisions::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[
+                            crate::procedure_loop_decisions::outcome_id::NAME,
+                            crate::procedure_loop_decisions::note::NAME,
+                        ],
+                        "(outcome_id <> 'failed'::TEXT) OR (note IS NOT NULL)",
                     ),
                 );
             }

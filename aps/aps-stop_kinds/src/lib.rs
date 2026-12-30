@@ -112,7 +112,9 @@ pub mod procedure_step_stop_samples_model {
         procedure_step_stop_samples::stop_namespace_id,
         procedure_step_stop_samples::stop_id,
         procedure_step_stop_samples::asset_namespace_id,
-        procedure_step_stop_samples::asset_id
+        procedure_step_stop_samples::asset_id,
+        procedure_step_stop_samples::organization_namespace_id,
+        procedure_step_stop_samples::organization_id
     );
     ::diesel_builders::prelude::unique_index!(
         procedure_step_stop_samples::namespace_id,
@@ -340,7 +342,6 @@ pub mod procedure_step_stops_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         stopped_by_installation_id: Option<::rosetta_uuid::Uuid>,
         /// When the step stopped, by the clock of the device that recorded it.
-        #[infallible]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         stopped_at: ::rosetta_utc::TimestampUTC,
         /// When the server received the stop.
@@ -375,6 +376,27 @@ pub mod procedure_step_stops_model {
                     <crate::procedure_step_stops::table as ::diesel_builders::TableExt>::TABLE_NAME,
                     crate::procedure_step_stops::reason::NAME,
                     8192usize,
+                ));
+            }
+            Ok(())
+        }
+    }
+    impl ::diesel_builders::ValidateColumn<procedure_step_stops::stopped_at>
+        for <procedure_step_stops::table as ::diesel_builders::TableExt>::NewValues
+    {
+        type Error = ::validation_errors::ValidationError;
+        #[inline]
+        fn validate_column(stopped_at: &::rosetta_utc::TimestampUTC) -> Result<(), Self::Error> {
+            use diesel::Column;
+            if *stopped_at
+                > ::rosetta_utc::TimestampUTC::from(
+                    *::rosetta_utc::TimestampUTC::now() + ::core::time::Duration::from_secs(300),
+                )
+            {
+                return Err(::validation_errors::ValidationError::check_violated(
+                    <crate::procedure_step_stops::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[crate::procedure_step_stops::stopped_at::NAME],
+                    "stopped_at <= (now() + '00:05:00'::INTERVAL)",
                 ));
             }
             Ok(())
@@ -663,13 +685,14 @@ pub mod procedure_stop_reversals_model {
         reversed_by_installation_id: Option<::rosetta_uuid::Uuid>,
         /// When the end was reversed, by the clock of the device that recorded
         /// it.
-        #[infallible]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         reversed_at: ::rosetta_utc::TimestampUTC,
     }
     ::diesel_builders::prelude::unique_index!(
         procedure_stop_reversals::stop_sample_namespace_id,
-        procedure_stop_reversals::stop_sample_id
+        procedure_stop_reversals::stop_sample_id,
+        procedure_stop_reversals::organization_namespace_id,
+        procedure_stop_reversals::organization_id
     );
     impl ::diesel_builders::ValidateColumn<procedure_stop_reversals::reason>
         for <procedure_stop_reversals::table as ::diesel_builders::TableExt>::NewValues
@@ -692,6 +715,29 @@ pub mod procedure_stop_reversals_model {
                         <crate::procedure_stop_reversals::table as ::diesel_builders::TableExt>::TABLE_NAME,
                         crate::procedure_stop_reversals::reason::NAME,
                         8192usize,
+                    ),
+                );
+            }
+            Ok(())
+        }
+    }
+    impl ::diesel_builders::ValidateColumn<procedure_stop_reversals::reversed_at>
+        for <procedure_stop_reversals::table as ::diesel_builders::TableExt>::NewValues
+    {
+        type Error = ::validation_errors::ValidationError;
+        #[inline]
+        fn validate_column(reversed_at: &::rosetta_utc::TimestampUTC) -> Result<(), Self::Error> {
+            use diesel::Column;
+            if *reversed_at
+                > ::rosetta_utc::TimestampUTC::from(
+                    *::rosetta_utc::TimestampUTC::now() + ::core::time::Duration::from_secs(300),
+                )
+            {
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::procedure_stop_reversals::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[crate::procedure_stop_reversals::reversed_at::NAME],
+                        "reversed_at <= (now() + '00:05:00'::INTERVAL)",
                     ),
                 );
             }

@@ -1,0 +1,17 @@
+Parsed test spec with 3 sessions
+
+starting permutation: first_begin first_write second_begin second_write first_finish second_finish invariant
+step first_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step first_write: UPDATE procedures SET status_id = 'completed', ended_at = now() WHERE (namespace_id, id) = ('30000000-0000-7000-8000-000000000001', 'f0000000-0000-7000-8000-000000000003'); SET CONSTRAINTS ALL IMMEDIATE;
+step second_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step second_write: INSERT INTO procedure_stop_reversals (namespace_id, id, organization_namespace_id, organization_id, stop_sample_namespace_id, stop_sample_id, reason, reversed_by_id, reversed_at) VALUES ('30000000-0000-7000-8000-000000000001', '40000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '40000000-0000-7000-8000-000000000002', 'The oven works again.', '10000000-0000-7000-8000-000000000001', now()); <waiting ...>
+step first_finish: COMMIT;
+step second_write: <... completed>
+ERROR:  Failure step closed for this sample
+step second_finish: COMMIT;
+step invariant: SELECT situation_id FROM sample_step_states WHERE step_id = '90000000-0000-7000-8000-000000000001';
+situation_id
+------------
+S8          
+(1 row)
+

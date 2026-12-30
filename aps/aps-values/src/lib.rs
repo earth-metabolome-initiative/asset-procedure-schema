@@ -589,8 +589,12 @@ pub mod procedure_load_samples_model {
     ::diesel_builders::prelude::unique_index!(
         procedure_load_samples::load_namespace_id,
         procedure_load_samples::load_id,
+        procedure_load_samples::load_resource_namespace_id,
+        procedure_load_samples::load_resource_id,
         procedure_load_samples::asset_namespace_id,
-        procedure_load_samples::asset_id
+        procedure_load_samples::asset_id,
+        procedure_load_samples::organization_namespace_id,
+        procedure_load_samples::organization_id
     );
     impl ProcedureLoadSample {
         /// Returns the primary key of this row.
@@ -1181,7 +1185,9 @@ pub mod value_deviations_model {
         value_deviations::resource_namespace_id,
         value_deviations::resource_id,
         value_deviations::value_namespace_id,
-        value_deviations::value_id
+        value_deviations::value_id,
+        value_deviations::organization_namespace_id,
+        value_deviations::organization_id
     );
     impl ::diesel_builders::ValidateColumn<value_deviations::reason>
         for <value_deviations::table as ::diesel_builders::TableExt>::NewValues

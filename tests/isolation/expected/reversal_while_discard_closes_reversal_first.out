@@ -1,0 +1,17 @@
+Parsed test spec with 3 sessions
+
+starting permutation: first_begin first_write second_begin second_write first_finish second_finish invariant
+step first_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step first_write: INSERT INTO procedure_stop_reversals (namespace_id, id, organization_namespace_id, organization_id, stop_sample_namespace_id, stop_sample_id, reason, reversed_by_id, reversed_at) VALUES ('30000000-0000-7000-8000-000000000001', '40000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '40000000-0000-7000-8000-000000000002', 'The oven works again.', '10000000-0000-7000-8000-000000000001', now());
+step second_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step second_write: INSERT INTO procedure_load_samples (namespace_id, id, organization_namespace_id, organization_id, load_namespace_id, load_id, load_resource_namespace_id, load_resource_id, batch_namespace_id, batch_id, batch_resource_namespace_id, batch_resource_id, asset_namespace_id, asset_id, iteration) VALUES ('30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'e0000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000001', 'f0000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000001', 'e0000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'f0000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'b0000000-0000-7000-8000-000000000001', 1); <waiting ...>
+step first_finish: COMMIT;
+step second_write: <... completed>
+ERROR:  Sample failed at no step this step answers
+step second_finish: COMMIT;
+step invariant: SELECT situation_id FROM sample_step_states WHERE step_id = '90000000-0000-7000-8000-000000000001';
+situation_id
+------------
+S1          
+(1 row)
+

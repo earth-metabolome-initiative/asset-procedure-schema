@@ -37,3 +37,17 @@ All notable changes to this project will be documented in this file.
 * A recorded asset may be known by its model alone and named once while the run is open, which names it in the runs sharing it too.
 * An asset is produced by one run, and `asset_sources` lists what each product was made from.
 * A recorded collection changes by a new version, which keeps every sample already worked on.
+* A run of a step over a collection takes one asset of it, or a load of several listed in `procedure_load_samples`, each at its own pass. `sample_step_states` tells where each asset stands at each step.
+* A run starts only on assets that closed the steps before, are in no other run of that step and follow their passes in order. A step can wait for its whole batch.
+* A load holds at most the maximum of its variable, and completes below the minimum only with a deviation, or not at all where a shortfall fails the run.
+* A parent run completes once every asset of its batches closed or failed at each required step.
+* A corrected value follows the version before it and states its reason. `procedure_decision_evaluations` records how a decision that read the old version comes out on the new one, and a changed outcome needs a reason and the confirmation of a writer.
+* `instructed_values` tells what a call instructed for each input its run recorded, and whether the recorded value deviates beyond the tolerance.
+* A completed run holds no current value outside a strict range without a reason in `value_deviations`.
+* A sample enters an alternative step by the branch its decision chose, and a skipped sample enters no run of the step.
+* A decision records the outcome its rule proposed and needs a reason where it differs. Without a proposal it needs a reason and a read left unwritten.
+* `procedure_decision_inputs` records what a rule read, and `procedure_decision_flags` lists the decisions a later value puts in question.
+* A writer of a run ends a step for the assets still ready at it, giving a reason in `procedure_step_stops`. An ended asset failed at the step, and `procedure_stop_reversals` returns it until the step that takes the failed assets closed for it or the run closed.
+* The step a failure statement names takes only the assets that failed at a step it answers, and an asset that failed goes on to no later step.
+* A step over a collection is skipped by a decision per asset. Skipping a required step, or an optional one that already ran for the asset, needs a note.
+* A failure is decided again by a following attempt, and a failure decided by hand states a note.
