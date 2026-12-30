@@ -7,8 +7,11 @@ CREATE TABLE public.values (
     resource_namespace_id UUID NOT NULL,
     resource_id UUID NOT NULL,
     owner_kind authz.resource_kind NOT NULL DEFAULT 'ownable' CHECK (owner_kind = 'ownable'::authz.resource_kind),
-    FOREIGN KEY (organization_namespace_id, organization_id, resource_namespace_id, resource_id, owner_kind)
-        REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind) ON DELETE CASCADE,
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    FOREIGN KEY (organization_namespace_id, organization_id, resource_namespace_id, resource_id, owner_kind, archived)
+        REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id, kind, archived)
+        ON UPDATE CASCADE ON DELETE CASCADE,
+    UNIQUE (resource_namespace_id, resource_id, namespace_id, id, archived),
     table_name_id public.table_kind NOT NULL REFERENCES table_names (id),
     declaration_namespace_id UUID NOT NULL,
     declaration_id UUID NOT NULL,
@@ -17,7 +20,7 @@ CREATE TABLE public.values (
     value_kind_id TEXT NOT NULL,
     storage_id public.value_storage NOT NULL,
     FOREIGN KEY (value_kind_id, storage_id) REFERENCES value_kinds (id, storage_id),
-    CONSTRAINT values_declaration_owner_fkey FOREIGN KEY (declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id, value_kind_id, storage_id)
+    CONSTRAINT values_declaration_fkey FOREIGN KEY (declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id, value_kind_id, storage_id)
         REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id, value_kind_id, storage_id) DEFERRABLE INITIALLY DEFERRED,
     float_value DOUBLE PRECISION CONSTRAINT values_float_finite CHECK (float_value > '-Infinity'::DOUBLE PRECISION AND float_value < 'Infinity'::DOUBLE PRECISION),
     integer_value BIGINT,
@@ -39,13 +42,30 @@ CREATE TABLE public.values (
     CONSTRAINT values_asset_fkey FOREIGN KEY (bound_asset_namespace_id, bound_asset_id, bound_asset_model_copy_namespace_id, bound_asset_model_copy_id)
         REFERENCES assets (namespace_id, id, model_namespace_id, model_id) DEFERRABLE INITIALLY DEFERRED,
     role_id TEXT,
-    FOREIGN KEY (declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id, role_id)
+    CONSTRAINT values_declaration_role_fkey FOREIGN KEY (declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id, role_id)
         REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id, role_id) DEFERRABLE INITIALLY DEFERRED,
     maximum_length INTEGER,
-    FOREIGN KEY (declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id, maximum_length)
+    CONSTRAINT values_declaration_maximum_length_fkey FOREIGN KEY (declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id, maximum_length)
         REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id, maximum_length) DEFERRABLE INITIALLY DEFERRED,
     clock_checked BOOLEAN,
-    FOREIGN KEY (declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id, clock_checked)
+    CONSTRAINT values_exact_storage CHECK (
+        (storage_id = 'float') = (float_value IS NOT NULL)
+        AND (storage_id = 'integer') = (integer_value IS NOT NULL)
+        AND (storage_id = 'boolean') = (boolean_value IS NOT NULL)
+        AND (storage_id = 'text') = (text_value IS NOT NULL)
+        AND (storage_id = 'instant') = (instant_value IS NOT NULL)
+        AND (storage_id = 'point') = (point_value IS NOT NULL)
+        AND (storage_id = 'uuid') = (uuid_value IS NOT NULL)
+        AND (storage_id IN ('asset', 'asset_model')) = (bound_asset_model_id IS NOT NULL)
+        AND (storage_id = 'asset' OR bound_asset_id IS NULL)),
+    CONSTRAINT values_kind_metadata CHECK (
+        (storage_id IN ('asset', 'asset_collection')
+            AND table_name_id NOT IN ('procedure_template_origin_condition_values', 'procedure_template_constraint_argument_values')) = (role_id IS NOT NULL)
+        AND (storage_id = 'text' AND value_kind_id NOT IN ('choice', 'molecular_formula')) = (maximum_length IS NOT NULL)
+        AND (value_kind_id = 'instant') = (clock_checked IS NOT NULL)),
+    CONSTRAINT values_text_length CHECK (length(text_value) <= maximum_length),
+    CONSTRAINT values_json CHECK (value_kind_id <> 'json' OR text_value IS JSON),
+    CONSTRAINT values_declaration_clock_checked_fkey FOREIGN KEY (declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id, clock_checked)
         REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id, clock_checked) DEFERRABLE INITIALLY DEFERRED,
     UNIQUE (resource_namespace_id, resource_id, namespace_id, id, table_name_id),
     UNIQUE (resource_namespace_id, resource_id, namespace_id, id, storage_id),
@@ -61,6 +81,7 @@ COMMENT ON COLUMN public.values.organization_id IS 'connetto organization owning
 COMMENT ON COLUMN public.values.resource_namespace_id IS 'Namespace of `resource_id`.';
 COMMENT ON COLUMN public.values.resource_id IS 'Resource owning the value, a run, a model, an asset or a template.';
 COMMENT ON COLUMN public.values.owner_kind IS 'Resource kind of the owner, fixed to `''ownable''`.';
+COMMENT ON COLUMN public.values.archived IS 'Archive state copied from the owning resource.';
 COMMENT ON COLUMN public.values.table_name_id IS 'Table holding the owner row of the value.';
 COMMENT ON COLUMN public.values.declaration_namespace_id IS 'Namespace of `declaration_id`.';
 COMMENT ON COLUMN public.values.declaration_id IS 'Declaration the value is a value of.';
@@ -126,10 +147,10 @@ CREATE TABLE asset_collection_elements (
     asset_namespace_id UUID NOT NULL,
     asset_id UUID NOT NULL,
     FOREIGN KEY (asset_namespace_id, asset_id) REFERENCES assets (namespace_id, id) DEFERRABLE INITIALLY DEFERRED,
-    CONSTRAINT asset_collection_elements_collection_asset_key UNIQUE (collection_resource_namespace_id, collection_resource_id, collection_namespace_id, collection_id, asset_namespace_id, asset_id),
-    CONSTRAINT asset_collection_elements_collection_position_key UNIQUE (collection_resource_namespace_id, collection_resource_id, collection_namespace_id, collection_id, position),
-    UNIQUE (collection_namespace_id, collection_id, collection_resource_namespace_id, collection_resource_id, asset_namespace_id, asset_id, organization_namespace_id,
-        organization_id)
+    CONSTRAINT asset_collection_elements_collection_asset_key UNIQUE (collection_namespace_id, collection_id, collection_resource_namespace_id, collection_resource_id,
+        asset_namespace_id, asset_id, organization_namespace_id, organization_id),
+    CONSTRAINT asset_collection_elements_collection_position_key UNIQUE (collection_resource_namespace_id, collection_resource_id, collection_namespace_id, collection_id, position,
+        organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE asset_collection_elements IS 'An asset of a collection value at a position.';
 COMMENT ON COLUMN asset_collection_elements.namespace_id IS 'Namespace this row''s identifier lives in.';
@@ -294,7 +315,8 @@ CREATE INDEX ON procedures (step_namespace_id, step_id, parent_template_namespac
 -- Supports lookups by `table_name_id` and the foreign key check from `table_names`.
 CREATE INDEX ON procedures (table_name_id);
 -- Supports lookups by `for_each_value_id` and `for_each_asset_id`, and the foreign key check from `asset_collection_elements`.
-CREATE INDEX ON procedures (for_each_value_namespace_id, for_each_value_id, for_each_value_owner_namespace_id, for_each_value_owner_id, for_each_asset_namespace_id, for_each_asset_id);
+CREATE INDEX ON procedures (for_each_value_namespace_id, for_each_value_id, for_each_value_owner_namespace_id, for_each_value_owner_id, for_each_asset_namespace_id, for_each_asset_id,
+    organization_namespace_id, organization_id);
 INSERT INTO table_names (id) VALUES ('procedures');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id) VALUES ('procedures', 'procedures');
 UPDATE table_names SET instance_table_name_id = 'procedures' WHERE id = 'procedure_templates';
@@ -462,21 +484,24 @@ CREATE TABLE procedure_values (
     id UUID NOT NULL,
     PRIMARY KEY (procedure_namespace_id, procedure_id, namespace_id, id),
     table_name_id public.table_kind NOT NULL GENERATED ALWAYS AS ('procedure_values'::public.table_kind) STORED,
-    FOREIGN KEY (procedure_namespace_id, procedure_id, namespace_id, id, table_name_id)
+    CONSTRAINT procedure_values_value_fkey FOREIGN KEY (procedure_namespace_id, procedure_id, namespace_id, id, table_name_id)
         REFERENCES public.values (resource_namespace_id, resource_id, namespace_id, id, table_name_id) ON DELETE CASCADE,
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    CONSTRAINT procedure_values_archived_fkey FOREIGN KEY (procedure_namespace_id, procedure_id, namespace_id, id, archived)
+        REFERENCES public.values (resource_namespace_id, resource_id, namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     organization_namespace_id UUID NOT NULL,
     organization_id UUID NOT NULL,
     procedure_namespace_id UUID NOT NULL,
     procedure_id UUID NOT NULL,
     procedure_template_namespace_id UUID NOT NULL,
     procedure_template_id UUID NOT NULL,
-    FOREIGN KEY (procedure_namespace_id, procedure_id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id)
+    CONSTRAINT procedure_values_procedure_fkey FOREIGN KEY (procedure_namespace_id, procedure_id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id)
         REFERENCES procedures (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     variable_namespace_id UUID NOT NULL,
     variable_id UUID NOT NULL,
     CONSTRAINT procedure_values_variable_fkey FOREIGN KEY (procedure_template_namespace_id, procedure_template_id, variable_namespace_id, variable_id)
         REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id) DEFERRABLE INITIALLY DEFERRED,
-    CONSTRAINT procedure_values_value_fkey FOREIGN KEY (procedure_namespace_id, procedure_id, namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id, variable_namespace_id, variable_id)
+    CONSTRAINT procedure_values_value_owner_fkey FOREIGN KEY (procedure_namespace_id, procedure_id, namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id, variable_namespace_id, variable_id)
         REFERENCES public.values (resource_namespace_id, resource_id, namespace_id, id, organization_namespace_id, organization_id, declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id) DEFERRABLE INITIALLY DEFERRED,
     version INTEGER NOT NULL,
     recorded_by_id UUID REFERENCES users (id),
@@ -485,13 +510,14 @@ CREATE TABLE procedure_values (
     CHECK ((recorded_by_installation_namespace_id IS NULL) = (recorded_by_installation_id IS NULL)),
     FOREIGN KEY (organization_namespace_id, organization_id, recorded_by_installation_namespace_id, recorded_by_installation_id)
         REFERENCES app_installations (organization_namespace_id, organization_id, namespace_id, id),
+    CONSTRAINT procedure_values_one_recorder CHECK ((recorded_by_id IS NOT NULL) <> (recorded_by_installation_id IS NOT NULL)),
     recorded_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    CONSTRAINT procedure_values_procedure_variable_version_key UNIQUE (procedure_namespace_id, procedure_id, variable_namespace_id, variable_id, version),
-    UNIQUE (procedure_namespace_id, procedure_id, variable_namespace_id, variable_id, version, organization_namespace_id, organization_id)
+    CONSTRAINT procedure_values_procedure_variable_version_key UNIQUE (procedure_namespace_id, procedure_id, variable_namespace_id, variable_id, version, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_values IS 'A value a run records for a variable of its template, at a version.';
 COMMENT ON COLUMN procedure_values.namespace_id IS 'Namespace this row''s identifier lives in.';
 COMMENT ON COLUMN procedure_values.id IS 'Identifier of the value this row specialises.';
+COMMENT ON COLUMN procedure_values.archived IS 'Archive state copied from the value this row specialises.';
 COMMENT ON COLUMN procedure_values.table_name_id IS 'Constant `procedure_values`, the table of this row.';
 COMMENT ON COLUMN procedure_values.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN procedure_values.organization_id IS 'connetto organization owning the run.';
@@ -524,16 +550,19 @@ END;
 $$;
 ALTER FUNCTION stamp_recorded_at() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION stamp_recorded_at() FROM PUBLIC;
--- Stamps `recorded_at` with the clock of the server on every write.
-CREATE TRIGGER procedure_values_stamp BEFORE INSERT OR UPDATE ON procedure_values FOR EACH ROW EXECUTE FUNCTION stamp_recorded_at();
+-- Stamps `recorded_at` with the clock of the server on every new row.
+CREATE TRIGGER procedure_values_stamp BEFORE INSERT ON procedure_values FOR EACH ROW EXECUTE FUNCTION stamp_recorded_at();
 
 CREATE TABLE model_property_values (
     namespace_id UUID NOT NULL,
     id UUID NOT NULL,
     PRIMARY KEY (asset_model_namespace_id, asset_model_id, namespace_id, id),
     table_name_id public.table_kind NOT NULL GENERATED ALWAYS AS ('model_property_values'::public.table_kind) STORED,
-    FOREIGN KEY (asset_model_namespace_id, asset_model_id, namespace_id, id, table_name_id)
+    CONSTRAINT model_property_values_value_fkey FOREIGN KEY (asset_model_namespace_id, asset_model_id, namespace_id, id, table_name_id)
         REFERENCES public.values (resource_namespace_id, resource_id, namespace_id, id, table_name_id) ON DELETE CASCADE,
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    CONSTRAINT model_property_values_archived_fkey FOREIGN KEY (asset_model_namespace_id, asset_model_id, namespace_id, id, archived)
+        REFERENCES public.values (resource_namespace_id, resource_id, namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     organization_namespace_id UUID NOT NULL,
     organization_id UUID NOT NULL,
     asset_model_namespace_id UUID NOT NULL,
@@ -548,7 +577,7 @@ CREATE TABLE model_property_values (
     declaration_model_id UUID NOT NULL,
     CONSTRAINT model_property_values_declaration_owner_fkey FOREIGN KEY (declaration_model_namespace_id, declaration_model_id, declaration_namespace_id, declaration_id)
         REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id) DEFERRABLE INITIALLY DEFERRED,
-    CONSTRAINT model_property_values_value_fkey FOREIGN KEY (asset_model_namespace_id, asset_model_id, namespace_id, id, organization_namespace_id, organization_id, declaration_model_namespace_id, declaration_model_id, declaration_namespace_id, declaration_id)
+    CONSTRAINT model_property_values_value_owner_fkey FOREIGN KEY (asset_model_namespace_id, asset_model_id, namespace_id, id, organization_namespace_id, organization_id, declaration_model_namespace_id, declaration_model_id, declaration_namespace_id, declaration_id)
         REFERENCES public.values (resource_namespace_id, resource_id, namespace_id, id, organization_namespace_id, organization_id, declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id) DEFERRABLE INITIALLY DEFERRED,
     CONSTRAINT model_property_values_model_declaration_key UNIQUE (asset_model_namespace_id, asset_model_id, declaration_namespace_id, declaration_id, organization_namespace_id,
         organization_id)
@@ -556,6 +585,7 @@ CREATE TABLE model_property_values (
 COMMENT ON TABLE model_property_values IS 'A value of a property for a model and the models below it, unless one of them holds its own.';
 COMMENT ON COLUMN model_property_values.namespace_id IS 'Namespace this row''s identifier lives in.';
 COMMENT ON COLUMN model_property_values.id IS 'Identifier of the value this row specialises.';
+COMMENT ON COLUMN model_property_values.archived IS 'Archive state copied from the value this row specialises.';
 COMMENT ON COLUMN model_property_values.table_name_id IS 'Constant `model_property_values`, the table of this row.';
 COMMENT ON COLUMN model_property_values.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN model_property_values.organization_id IS 'connetto organization owning the model.';
@@ -573,8 +603,11 @@ CREATE TABLE asset_property_values (
     id UUID NOT NULL,
     PRIMARY KEY (asset_namespace_id, asset_id, namespace_id, id),
     table_name_id public.table_kind NOT NULL GENERATED ALWAYS AS ('asset_property_values'::public.table_kind) STORED,
-    FOREIGN KEY (asset_namespace_id, asset_id, namespace_id, id, table_name_id)
+    CONSTRAINT asset_property_values_value_fkey FOREIGN KEY (asset_namespace_id, asset_id, namespace_id, id, table_name_id)
         REFERENCES public.values (resource_namespace_id, resource_id, namespace_id, id, table_name_id) ON DELETE CASCADE,
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    CONSTRAINT asset_property_values_archived_fkey FOREIGN KEY (asset_namespace_id, asset_id, namespace_id, id, archived)
+        REFERENCES public.values (resource_namespace_id, resource_id, namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     organization_namespace_id UUID NOT NULL,
     organization_id UUID NOT NULL,
     asset_namespace_id UUID NOT NULL,
@@ -588,7 +621,7 @@ CREATE TABLE asset_property_values (
     declaration_model_id UUID NOT NULL,
     CONSTRAINT asset_property_values_declaration_owner_fkey FOREIGN KEY (declaration_model_namespace_id, declaration_model_id, declaration_namespace_id, declaration_id)
         REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id) DEFERRABLE INITIALLY DEFERRED,
-    CONSTRAINT asset_property_values_value_fkey FOREIGN KEY (asset_namespace_id, asset_id, namespace_id, id, organization_namespace_id, organization_id, declaration_model_namespace_id, declaration_model_id, declaration_namespace_id, declaration_id)
+    CONSTRAINT asset_property_values_value_owner_fkey FOREIGN KEY (asset_namespace_id, asset_id, namespace_id, id, organization_namespace_id, organization_id, declaration_model_namespace_id, declaration_model_id, declaration_namespace_id, declaration_id)
         REFERENCES public.values (resource_namespace_id, resource_id, namespace_id, id, organization_namespace_id, organization_id, declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id) DEFERRABLE INITIALLY DEFERRED,
     holds_from TIMESTAMPTZ NOT NULL,
     version INTEGER NOT NULL,
@@ -607,11 +640,12 @@ CREATE TABLE asset_property_values (
         DEFERRABLE INITIALLY DEFERRED,
     CONSTRAINT asset_property_values_writing_variable_fkey FOREIGN KEY (writing_procedure_template_namespace_id, writing_procedure_template_id, writing_variable_namespace_id, writing_variable_id)
         REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id) DEFERRABLE INITIALLY DEFERRED,
-    CONSTRAINT asset_property_values_asset_declaration_holds_from_version_key UNIQUE (asset_namespace_id, asset_id, declaration_namespace_id, declaration_id, holds_from, version)
+    CONSTRAINT asset_property_values_asset_declaration_holds_from_version_key UNIQUE (asset_namespace_id, asset_id, declaration_namespace_id, declaration_id, holds_from, version, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE asset_property_values IS 'A value of a property of an asset, holding from an instant, at a version, typed on the asset or written by a variable of a run.';
 COMMENT ON COLUMN asset_property_values.namespace_id IS 'Namespace this row''s identifier lives in.';
 COMMENT ON COLUMN asset_property_values.id IS 'Identifier of the value this row specialises.';
+COMMENT ON COLUMN asset_property_values.archived IS 'Archive state copied from the value this row specialises.';
 COMMENT ON COLUMN asset_property_values.table_name_id IS 'Constant `asset_property_values`, the table of this row.';
 COMMENT ON COLUMN asset_property_values.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN asset_property_values.organization_id IS 'connetto organization owning the asset.';
@@ -642,8 +676,11 @@ CREATE TABLE procedure_template_argument_values (
     id UUID NOT NULL,
     PRIMARY KEY (parent_template_namespace_id, parent_template_id, namespace_id, id),
     table_name_id public.table_kind NOT NULL GENERATED ALWAYS AS ('procedure_template_argument_values'::public.table_kind) STORED,
-    FOREIGN KEY (parent_template_namespace_id, parent_template_id, namespace_id, id, table_name_id)
+    CONSTRAINT procedure_template_argument_values_value_fkey FOREIGN KEY (parent_template_namespace_id, parent_template_id, namespace_id, id, table_name_id)
         REFERENCES public.values (resource_namespace_id, resource_id, namespace_id, id, table_name_id) ON DELETE CASCADE,
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    CONSTRAINT procedure_template_argument_values_archived_fkey FOREIGN KEY (parent_template_namespace_id, parent_template_id, namespace_id, id, archived)
+        REFERENCES public.values (resource_namespace_id, resource_id, namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     organization_namespace_id UUID NOT NULL,
     organization_id UUID NOT NULL,
     parent_template_namespace_id UUID NOT NULL,
@@ -663,7 +700,7 @@ CREATE TABLE procedure_template_argument_values (
     child_variable_id UUID NOT NULL,
     CONSTRAINT procedure_template_argument_values_child_variable_fkey FOREIGN KEY (child_template_namespace_id, child_template_id, child_variable_namespace_id, child_variable_id)
         REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id) DEFERRABLE INITIALLY DEFERRED,
-    CONSTRAINT procedure_template_argument_values_value_fkey FOREIGN KEY (parent_template_namespace_id, parent_template_id, namespace_id, id, organization_namespace_id, organization_id, child_template_namespace_id, child_template_id, child_variable_namespace_id, child_variable_id)
+    CONSTRAINT procedure_template_argument_values_value_owner_fkey FOREIGN KEY (parent_template_namespace_id, parent_template_id, namespace_id, id, organization_namespace_id, organization_id, child_template_namespace_id, child_template_id, child_variable_namespace_id, child_variable_id)
         REFERENCES public.values (resource_namespace_id, resource_id, namespace_id, id, organization_namespace_id, organization_id, declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id) DEFERRABLE INITIALLY DEFERRED,
     CONSTRAINT procedure_template_argument_values_step_child_variable_key UNIQUE (step_namespace_id, step_id, child_template_namespace_id, child_template_id,
         child_variable_namespace_id, child_variable_id, parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id)
@@ -672,6 +709,7 @@ COMMENT ON TABLE procedure_template_argument_values IS 'A fixed value a step pas
 COMMENT ON COLUMN procedure_template_argument_values.root_kind IS 'Resource kind of the template copy holding this row, `ownable` for a live template.';
 COMMENT ON COLUMN procedure_template_argument_values.namespace_id IS 'Namespace this row''s identifier lives in.';
 COMMENT ON COLUMN procedure_template_argument_values.id IS 'Identifier of the value this row specialises.';
+COMMENT ON COLUMN procedure_template_argument_values.archived IS 'Archive state copied from the value this row specialises.';
 COMMENT ON COLUMN procedure_template_argument_values.table_name_id IS 'Constant `procedure_template_argument_values`, the table of this row.';
 COMMENT ON COLUMN procedure_template_argument_values.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN procedure_template_argument_values.organization_id IS 'connetto organization owning the template of the step.';
@@ -696,8 +734,11 @@ CREATE TABLE procedure_template_origin_condition_values (
     id UUID NOT NULL,
     PRIMARY KEY (procedure_template_namespace_id, procedure_template_id, namespace_id, id),
     table_name_id public.table_kind NOT NULL GENERATED ALWAYS AS ('procedure_template_origin_condition_values'::public.table_kind) STORED,
-    FOREIGN KEY (procedure_template_namespace_id, procedure_template_id, namespace_id, id, table_name_id)
+    CONSTRAINT procedure_template_origin_condition_values_value_fkey FOREIGN KEY (procedure_template_namespace_id, procedure_template_id, namespace_id, id, table_name_id)
         REFERENCES public.values (resource_namespace_id, resource_id, namespace_id, id, table_name_id) ON DELETE CASCADE,
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    CONSTRAINT procedure_template_origin_condition_values_archived_fkey FOREIGN KEY (procedure_template_namespace_id, procedure_template_id, namespace_id, id, archived)
+        REFERENCES public.values (resource_namespace_id, resource_id, namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     organization_namespace_id UUID NOT NULL,
     organization_id UUID NOT NULL,
     procedure_template_namespace_id UUID NOT NULL,
@@ -723,7 +764,7 @@ CREATE TABLE procedure_template_origin_condition_values (
     declaration_id UUID NOT NULL,
     FOREIGN KEY (declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id, catalog_function_id, position)
         REFERENCES catalog_function_parameters (owner_namespace_id, owner_id, namespace_id, id, catalog_function_id, position) DEFERRABLE INITIALLY DEFERRED,
-    CONSTRAINT procedure_template_origin_condition_values_value_fkey FOREIGN KEY (procedure_template_namespace_id, procedure_template_id, namespace_id, id, organization_namespace_id, organization_id, declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id)
+    CONSTRAINT procedure_template_origin_condition_values_value_owner_fkey FOREIGN KEY (procedure_template_namespace_id, procedure_template_id, namespace_id, id, organization_namespace_id, organization_id, declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id)
         REFERENCES public.values (resource_namespace_id, resource_id, namespace_id, id, organization_namespace_id, organization_id, declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id) DEFERRABLE INITIALLY DEFERRED,
     CONSTRAINT procedure_template_origin_condition_values_position_key UNIQUE (condition_namespace_id, condition_id, procedure_template_namespace_id,
         procedure_template_id, position, organization_namespace_id, organization_id)
@@ -732,6 +773,7 @@ COMMENT ON TABLE procedure_template_origin_condition_values IS 'A fixed value an
 COMMENT ON COLUMN procedure_template_origin_condition_values.root_kind IS 'Resource kind of the template copy holding this row, `ownable` for a live template.';
 COMMENT ON COLUMN procedure_template_origin_condition_values.namespace_id IS 'Namespace this row''s identifier lives in.';
 COMMENT ON COLUMN procedure_template_origin_condition_values.id IS 'Identifier of the value this row specialises.';
+COMMENT ON COLUMN procedure_template_origin_condition_values.archived IS 'Archive state copied from the value this row specialises.';
 COMMENT ON COLUMN procedure_template_origin_condition_values.table_name_id IS 'Constant `procedure_template_origin_condition_values`, the table of this row.';
 COMMENT ON COLUMN procedure_template_origin_condition_values.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN procedure_template_origin_condition_values.organization_id IS 'connetto organization owning the requiring template.';
@@ -756,8 +798,11 @@ CREATE TABLE procedure_template_constraint_argument_values (
     id UUID NOT NULL,
     PRIMARY KEY (procedure_template_namespace_id, procedure_template_id, namespace_id, id),
     table_name_id public.table_kind NOT NULL GENERATED ALWAYS AS ('procedure_template_constraint_argument_values'::public.table_kind) STORED,
-    FOREIGN KEY (procedure_template_namespace_id, procedure_template_id, namespace_id, id, table_name_id)
+    CONSTRAINT procedure_template_constraint_argument_values_value_fkey FOREIGN KEY (procedure_template_namespace_id, procedure_template_id, namespace_id, id, table_name_id)
         REFERENCES public.values (resource_namespace_id, resource_id, namespace_id, id, table_name_id) ON DELETE CASCADE,
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    CONSTRAINT procedure_template_constraint_argument_values_archived_fkey FOREIGN KEY (procedure_template_namespace_id, procedure_template_id, namespace_id, id, archived)
+        REFERENCES public.values (resource_namespace_id, resource_id, namespace_id, id, archived) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
     organization_namespace_id UUID NOT NULL,
     organization_id UUID NOT NULL,
     procedure_template_namespace_id UUID NOT NULL,
@@ -783,7 +828,7 @@ CREATE TABLE procedure_template_constraint_argument_values (
     declaration_id UUID NOT NULL,
     FOREIGN KEY (declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id, catalog_function_id, position)
         REFERENCES catalog_function_parameters (owner_namespace_id, owner_id, namespace_id, id, catalog_function_id, position) DEFERRABLE INITIALLY DEFERRED,
-    CONSTRAINT procedure_template_constraint_argument_values_value_fkey FOREIGN KEY (procedure_template_namespace_id, procedure_template_id, namespace_id, id, organization_namespace_id, organization_id, declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id)
+    CONSTRAINT procedure_template_constraint_argument_values_value_owner_fkey FOREIGN KEY (procedure_template_namespace_id, procedure_template_id, namespace_id, id, organization_namespace_id, organization_id, declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id)
         REFERENCES public.values (resource_namespace_id, resource_id, namespace_id, id, organization_namespace_id, organization_id, declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id) DEFERRABLE INITIALLY DEFERRED,
     CONSTRAINT procedure_template_constraint_argument_values_position_key UNIQUE (constraint_namespace_id, constraint_id, procedure_template_namespace_id,
         procedure_template_id, position, organization_namespace_id, organization_id)
@@ -792,6 +837,7 @@ COMMENT ON TABLE procedure_template_constraint_argument_values IS 'A fixed value
 COMMENT ON COLUMN procedure_template_constraint_argument_values.root_kind IS 'Resource kind of the template copy holding this row, `ownable` for a live template.';
 COMMENT ON COLUMN procedure_template_constraint_argument_values.namespace_id IS 'Namespace this row''s identifier lives in.';
 COMMENT ON COLUMN procedure_template_constraint_argument_values.id IS 'Identifier of the value this row specialises.';
+COMMENT ON COLUMN procedure_template_constraint_argument_values.archived IS 'Archive state copied from the value this row specialises.';
 COMMENT ON COLUMN procedure_template_constraint_argument_values.table_name_id IS 'Constant `procedure_template_constraint_argument_values`, the table of this row.';
 COMMENT ON COLUMN procedure_template_constraint_argument_values.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN procedure_template_constraint_argument_values.organization_id IS 'connetto organization owning the template.';
@@ -835,7 +881,7 @@ CREATE TABLE asset_value_inheritances (
     CONSTRAINT asset_value_inheritances_parent_value_fkey FOREIGN KEY (parent_resource_namespace_id, parent_resource_id, parent_value_namespace_id, parent_value_id, parent_storage_id, organization_namespace_id, organization_id)
         REFERENCES public.values (resource_namespace_id, resource_id, namespace_id, id, storage_id, organization_namespace_id, organization_id)
         DEFERRABLE INITIALLY DEFERRED,
-    CONSTRAINT asset_value_inheritances_value_key UNIQUE (resource_namespace_id, resource_id, value_namespace_id, value_id)
+    CONSTRAINT asset_value_inheritances_value_key UNIQUE (resource_namespace_id, resource_id, value_namespace_id, value_id, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE asset_value_inheritances IS 'An asset value taking its asset from an asset value of another frame.';
 COMMENT ON COLUMN asset_value_inheritances.namespace_id IS 'Namespace this row''s identifier lives in.';
@@ -971,7 +1017,8 @@ CREATE INDEX ON procedure_load_samples (organization_namespace_id, organization_
 -- Supports lookups by `load_id` and its foreign key check.
 CREATE INDEX ON procedure_load_samples (load_namespace_id, load_id, load_resource_namespace_id, load_resource_id, asset_namespace_id, asset_id);
 -- Supports lookups by `batch_id` and its foreign key check.
-CREATE INDEX ON procedure_load_samples (batch_namespace_id, batch_id, batch_resource_namespace_id, batch_resource_id, asset_namespace_id, asset_id);
+CREATE INDEX ON procedure_load_samples (batch_namespace_id, batch_id, batch_resource_namespace_id, batch_resource_id, asset_namespace_id, asset_id, organization_namespace_id,
+    organization_id);
 
 CREATE TABLE procedure_decisions (
     namespace_id UUID NOT NULL,
@@ -1693,14 +1740,14 @@ ALTER TABLE procedure_template_origin_condition_values FORCE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_constraint_argument_values ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_constraint_argument_values FORCE ROW LEVEL SECURITY;
 GRANT SELECT ON procedure_template_origin_condition_values, procedure_template_constraint_argument_values TO aps_writer;
--- Rejects a fixed argument added to or removed from a template that is not a draft.
-CREATE TRIGGER procedure_template_argument_values_freeze AFTER INSERT OR DELETE ON procedure_template_argument_values
+-- Rejects a fixed argument added to a template that is not a draft.
+CREATE TRIGGER procedure_template_argument_values_freeze AFTER INSERT ON procedure_template_argument_values
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_step_relation();
--- Rejects a fixed value of an origin condition added to or removed from a template that is not a draft.
-CREATE TRIGGER procedure_template_origin_condition_values_freeze AFTER INSERT OR DELETE ON procedure_template_origin_condition_values
+-- Rejects a fixed value of an origin condition added to a template that is not a draft.
+CREATE TRIGGER procedure_template_origin_condition_values_freeze AFTER INSERT ON procedure_template_origin_condition_values
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_member();
--- Rejects a fixed value of a constraint added to or removed from a template that is not a draft.
-CREATE TRIGGER procedure_template_constraint_argument_values_freeze AFTER INSERT OR DELETE ON procedure_template_constraint_argument_values
+-- Rejects a fixed value of a constraint added to a template that is not a draft.
+CREATE TRIGGER procedure_template_constraint_argument_values_freeze AFTER INSERT ON procedure_template_constraint_argument_values
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_member();
 
 -- Refuses publishing a template with a step that can never meet an origin requirement of one of its inputs,
@@ -2030,6 +2077,435 @@ GRANT SELECT ON public.values, procedure_template_argument_values, procedure_tem
 -- Rejects publishing a template that can never meet an origin requirement.
 CREATE TRIGGER procedure_templates_publication_origins AFTER UPDATE OF state_id ON procedure_templates
     FOR EACH ROW WHEN (OLD.state_id = 'draft' AND NEW.state_id = 'published') EXECUTE FUNCTION guard_procedure_template_origins();
+
+-- Refuses a value of kind `choice` that its declaration does not offer.
+CREATE FUNCTION guard_value_choice() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM public.declaration_choices offered
+        WHERE (offered.resource_namespace_id, offered.resource_id) = (NEW.declaration_owner_namespace_id, NEW.declaration_owner_id)
+          AND (offered.declaration_namespace_id, offered.declaration_id) = (NEW.declaration_namespace_id, NEW.declaration_id)
+          AND offered.choice = NEW.text_value
+    ) THEN
+        RAISE EXCEPTION 'Undeclared choice' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION guard_value_choice() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_value_choice() FROM PUBLIC;
+-- Rejects a choice outside the ones its declaration offers.
+CREATE TRIGGER values_choice BEFORE INSERT OR UPDATE OF text_value ON public.values
+    FOR EACH ROW WHEN (NEW.value_kind_id = 'choice') EXECUTE FUNCTION guard_value_choice();
+
+-- Refuses a number or an integer outside the range of its declaration. A run records such a value and states its reason in `value_deviations`.
+CREATE FUNCTION guard_value_range() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.value_declarations declaration
+        WHERE (declaration.owner_namespace_id, declaration.owner_id) = (NEW.declaration_owner_namespace_id, NEW.declaration_owner_id)
+          AND (declaration.namespace_id, declaration.id) = (NEW.declaration_namespace_id, NEW.declaration_id)
+          AND (NEW.float_value < declaration.minimum_float OR NEW.float_value > declaration.maximum_float
+              OR NEW.integer_value < declaration.minimum_integer OR NEW.integer_value > declaration.maximum_integer)
+    ) THEN
+        RAISE EXCEPTION 'Property or argument is outside its declared range' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION guard_value_range() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_value_range() FROM PUBLIC;
+-- Rejects a property or a fixed argument outside its declared range.
+CREATE TRIGGER values_range AFTER INSERT OR UPDATE OF float_value, integer_value ON public.values
+    FOR EACH ROW WHEN (NEW.value_kind_id IN ('number', 'integer') AND NEW.table_name_id <> 'procedure_values'::public.table_kind) EXECUTE FUNCTION guard_value_range();
+
+-- Refuses a model that does not descend from the model its declaration names.
+CREATE FUNCTION guard_value_model() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.value_declarations declaration
+        WHERE (declaration.owner_namespace_id, declaration.owner_id) = (NEW.declaration_owner_namespace_id, NEW.declaration_owner_id)
+          AND (declaration.namespace_id, declaration.id) = (NEW.declaration_namespace_id, NEW.declaration_id)
+          AND declaration.asset_model_id IS NOT NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM public.asset_model_ancestors ancestry
+              WHERE (ancestry.descendant_model_namespace_id, ancestry.descendant_model_id) = (NEW.bound_asset_model_namespace_id, NEW.bound_asset_model_id)
+                AND (ancestry.ancestor_model_namespace_id, ancestry.ancestor_model_id) = (declaration.asset_model_namespace_id, declaration.asset_model_id))
+    ) THEN
+        IF NEW.value_kind_id = 'asset_model' THEN
+            RAISE EXCEPTION 'Model does not descend from declared ancestor' USING ERRCODE = 'check_violation';
+        END IF;
+        RAISE EXCEPTION 'Asset model does not satisfy its declaration' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION guard_value_model() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_value_model() FROM PUBLIC;
+-- Rejects an asset or a model outside the declared model.
+CREATE TRIGGER values_model AFTER INSERT ON public.values
+    FOR EACH ROW WHEN (NEW.bound_asset_model_id IS NOT NULL) EXECUTE FUNCTION guard_value_model();
+
+-- Refuses a property that neither the model nor a model above it declares.
+CREATE FUNCTION guard_model_property_declaration() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM public.asset_model_ancestors ancestry
+        WHERE (ancestry.descendant_model_namespace_id, ancestry.descendant_model_id) = (NEW.asset_model_namespace_id, NEW.asset_model_id)
+          AND (ancestry.ancestor_model_namespace_id, ancestry.ancestor_model_id) = (NEW.declaration_model_namespace_id, NEW.declaration_model_id)
+    ) THEN
+        RAISE EXCEPTION 'Model property is not declared for this model' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION guard_model_property_declaration() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_model_property_declaration() FROM PUBLIC;
+-- Rejects a value of a property declared for another line of models.
+CREATE TRIGGER model_property_values_declared AFTER INSERT ON model_property_values
+    FOR EACH ROW WHEN ((NEW.asset_model_namespace_id, NEW.asset_model_id) IS DISTINCT FROM (NEW.declaration_model_namespace_id, NEW.declaration_model_id))
+    EXECUTE FUNCTION guard_model_property_declaration();
+
+-- Refuses a property that the models of the asset do not declare for their assets.
+CREATE FUNCTION guard_asset_property_declaration() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM public.assets asset
+        JOIN public.asset_model_ancestors ancestry ON (ancestry.descendant_model_namespace_id, ancestry.descendant_model_id) = (asset.model_namespace_id, asset.model_id)
+        JOIN public.model_property_declarations property ON (property.model_namespace_id, property.model_id) = (ancestry.ancestor_model_namespace_id, ancestry.ancestor_model_id)
+        WHERE (asset.namespace_id, asset.id) = (NEW.asset_namespace_id, NEW.asset_id)
+          AND (property.model_namespace_id, property.model_id) = (NEW.declaration_model_namespace_id, NEW.declaration_model_id)
+          AND (property.namespace_id, property.id) = (NEW.declaration_namespace_id, NEW.declaration_id)
+          AND property.applies_to_assets
+    ) THEN
+        RAISE EXCEPTION 'Asset property is not declared for this model' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION guard_asset_property_declaration() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_asset_property_declaration() FROM PUBLIC;
+GRANT SELECT ON model_property_declarations TO aps_writer;
+-- Rejects a value of a property the asset does not carry.
+CREATE TRIGGER asset_property_values_declared AFTER INSERT ON asset_property_values
+    FOR EACH ROW EXECUTE FUNCTION guard_asset_property_declaration();
+
+-- Locks a model, so a change of its properties and the first use of the model run one after the other.
+CREATE FUNCTION lock_asset_model(locked_model_namespace_id UUID, locked_model_id UUID) RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM authz.refuse_repeatable_read();
+    PERFORM model.id FROM public.asset_models model WHERE (model.namespace_id, model.id) = (locked_model_namespace_id, locked_model_id) FOR NO KEY UPDATE;
+END;
+$$;
+ALTER FUNCTION lock_asset_model(UUID, UUID) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION lock_asset_model(UUID, UUID) FROM PUBLIC;
+
+-- Refuses a changed property value of a model in use. A model that is gone is being removed by a cascade and passes.
+CREATE FUNCTION require_unused_asset_model(model_namespace_id UUID, model_id UUID) RETURNS VOID LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM public.lock_asset_model(model_namespace_id, model_id);
+    IF EXISTS (SELECT 1 FROM public.asset_models model WHERE (model.namespace_id, model.id) = (model_namespace_id, model_id) AND model.properties_frozen) THEN
+        RAISE EXCEPTION 'Model property is in use' USING ERRCODE = 'check_violation';
+    END IF;
+END;
+$$;
+ALTER FUNCTION require_unused_asset_model(UUID, UUID) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION require_unused_asset_model(UUID, UUID) FROM PUBLIC;
+
+-- Keeps a model in use from getting a further property value.
+CREATE FUNCTION guard_model_property_freeze() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM public.require_unused_asset_model(NEW.asset_model_namespace_id, NEW.asset_model_id);
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION guard_model_property_freeze() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_model_property_freeze() FROM PUBLIC;
+-- Rejects a further property value of a model in use.
+CREATE TRIGGER model_property_values_freeze AFTER INSERT ON model_property_values
+    FOR EACH ROW EXECUTE FUNCTION guard_model_property_freeze();
+
+-- Keeps the property values of a model in use from being deleted.
+CREATE FUNCTION guard_model_value_deletion() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM public.require_unused_asset_model(OLD.resource_namespace_id, OLD.resource_id);
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION guard_model_value_deletion() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_model_value_deletion() FROM PUBLIC;
+-- Rejects deleting a property value of a model in use.
+CREATE TRIGGER values_model_guard AFTER DELETE ON public.values
+    FOR EACH ROW WHEN (OLD.table_name_id = 'model_property_values'::public.table_kind) EXECUTE FUNCTION guard_model_value_deletion();
+
+-- Keeps the fixed values of a template that is not a draft from being deleted.
+CREATE FUNCTION guard_template_value_deletion() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM public.require_draft_procedure_template(OLD.resource_namespace_id, OLD.resource_id);
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION guard_template_value_deletion() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_template_value_deletion() FROM PUBLIC;
+-- Rejects deleting a fixed value of a template that is not a draft.
+CREATE TRIGGER values_template_guard AFTER DELETE ON public.values
+    FOR EACH ROW WHEN (OLD.table_name_id IN ('procedure_template_argument_values'::public.table_kind, 'procedure_template_origin_condition_values'::public.table_kind,
+        'procedure_template_constraint_argument_values'::public.table_kind)) EXECUTE FUNCTION guard_template_value_deletion();
+
+-- Marks a model and the models above it, whose property values it inherits, as in use.
+CREATE FUNCTION use_asset_model(used_model_namespace_id UUID, used_model_id UUID) RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    WITH used AS (
+        SELECT model.namespace_id, model.id FROM public.asset_models model
+        WHERE NOT model.properties_frozen AND (model.namespace_id, model.id) IN (
+            SELECT ancestry.ancestor_model_namespace_id, ancestry.ancestor_model_id FROM public.asset_model_ancestors ancestry
+            WHERE (ancestry.descendant_model_namespace_id, ancestry.descendant_model_id) = (used_model_namespace_id, used_model_id))
+        ORDER BY model.namespace_id, model.id FOR NO KEY UPDATE
+    )
+    UPDATE public.asset_models model SET properties_frozen = TRUE FROM used
+        WHERE (model.namespace_id, model.id) = (used.namespace_id, used.id);
+END;
+$$;
+ALTER FUNCTION use_asset_model(UUID, UUID) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION use_asset_model(UUID, UUID) FROM PUBLIC;
+
+-- Marks the model a run binds as in use.
+CREATE FUNCTION use_value_model() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM public.use_asset_model(NEW.bound_asset_model_namespace_id, NEW.bound_asset_model_id);
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION use_value_model() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION use_value_model() FROM PUBLIC;
+-- Freezes the properties of a model a run binds.
+CREATE TRIGGER values_use_model AFTER INSERT ON public.values
+    FOR EACH ROW WHEN (NEW.table_name_id = 'procedure_values'::public.table_kind AND NEW.bound_asset_model_id IS NOT NULL) EXECUTE FUNCTION use_value_model();
+
+-- Marks the model of an asset in a collection of a run as in use.
+CREATE FUNCTION use_collection_element_model() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM public.use_asset_model(asset.model_namespace_id, asset.model_id)
+        FROM public.assets asset
+        JOIN public.values collection ON (collection.resource_namespace_id, collection.resource_id, collection.namespace_id, collection.id)
+            = (NEW.collection_resource_namespace_id, NEW.collection_resource_id, NEW.collection_namespace_id, NEW.collection_id)
+        WHERE (asset.namespace_id, asset.id) = (NEW.asset_namespace_id, NEW.asset_id) AND collection.table_name_id = 'procedure_values'::public.table_kind;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION use_collection_element_model() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION use_collection_element_model() FROM PUBLIC;
+-- Freezes the properties of the model of an asset a run holds in a collection.
+CREATE TRIGGER asset_collection_elements_use_model AFTER INSERT ON asset_collection_elements
+    FOR EACH ROW EXECUTE FUNCTION use_collection_element_model();
+
+-- Marks the model bound to a slot of a run as in use.
+CREATE FUNCTION use_slot_model() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM public.use_asset_model(NEW.asset_model_namespace_id, NEW.asset_model_id);
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION use_slot_model() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION use_slot_model() FROM PUBLIC;
+-- Freezes the properties of a model bound to a slot.
+CREATE TRIGGER procedure_assets_use_model AFTER INSERT ON procedure_assets
+    FOR EACH ROW EXECUTE FUNCTION use_slot_model();
+-- Freezes the properties of a model that replaces the one bound to a slot.
+CREATE TRIGGER procedure_assets_use_replaced_model AFTER UPDATE OF asset_model_namespace_id, asset_model_id ON procedure_assets
+    FOR EACH ROW WHEN ((OLD.asset_model_namespace_id, OLD.asset_model_id) IS DISTINCT FROM (NEW.asset_model_namespace_id, NEW.asset_model_id)) EXECUTE FUNCTION use_slot_model();
+
+-- Marks every model a published template names as in use.
+CREATE FUNCTION use_template_models() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM public.use_asset_model(named.model_namespace_id, named.model_id) FROM (
+        SELECT declaration.asset_model_namespace_id AS model_namespace_id, declaration.asset_model_id AS model_id FROM public.value_declarations declaration
+        WHERE (declaration.owner_namespace_id, declaration.owner_id) = (NEW.namespace_id, NEW.id) AND declaration.asset_model_id IS NOT NULL
+        UNION SELECT stored.bound_asset_model_namespace_id, stored.bound_asset_model_id FROM public.values stored
+        WHERE (stored.resource_namespace_id, stored.resource_id) = (NEW.namespace_id, NEW.id) AND stored.bound_asset_model_id IS NOT NULL
+        UNION SELECT slot.asset_model_namespace_id, slot.asset_model_id FROM public.procedure_template_slots slot
+        WHERE (slot.procedure_template_namespace_id, slot.procedure_template_id) = (NEW.namespace_id, NEW.id)
+    ) named;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION use_template_models() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION use_template_models() FROM PUBLIC;
+-- Freezes the properties of the models a template names once it is published.
+CREATE TRIGGER procedure_templates_use_models AFTER UPDATE OF state_id ON procedure_templates
+    FOR EACH ROW WHEN (OLD.state_id = 'draft' AND NEW.state_id = 'published') EXECUTE FUNCTION use_template_models();
+
+CREATE TABLE clock_tolerances (
+    id BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (id),
+    tolerance DOUBLE PRECISION NOT NULL CHECK (tolerance >= 0 AND tolerance < 'Infinity'::DOUBLE PRECISION)
+);
+COMMENT ON TABLE clock_tolerances IS 'How far past the clock of the server an instant recorded by a device may lie, in one row that no client reads.';
+COMMENT ON COLUMN clock_tolerances.id IS 'Always true, so that the table holds one row.';
+COMMENT ON COLUMN clock_tolerances.tolerance IS 'Longest accepted advance over the clock of the server, in seconds.';
+INSERT INTO clock_tolerances (tolerance) VALUES (300);
+ALTER TABLE clock_tolerances ENABLE ROW LEVEL SECURITY;
+ALTER TABLE clock_tolerances FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON clock_tolerances FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
+GRANT SELECT ON clock_tolerances TO aps_writer;
+
+-- Refuses an instant further past the clock of the server than the tolerance.
+CREATE FUNCTION guard_value_clock() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM public.clock_tolerances bound WHERE NEW.instant_value <= now() + make_interval(secs => bound.tolerance)) THEN
+        RAISE EXCEPTION 'Instant exceeds clock tolerance' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION guard_value_clock() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_value_clock() FROM PUBLIC;
+-- Rejects a clock-checked instant past the tolerance of the server.
+CREATE TRIGGER values_instant_clock BEFORE INSERT OR UPDATE OF instant_value ON public.values
+    FOR EACH ROW WHEN (NEW.clock_checked AND NEW.instant_value IS NOT NULL) EXECUTE FUNCTION guard_value_clock();
+
+CREATE TABLE json_nesting_bounds (
+    id BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (id),
+    nesting_bound BIGINT NOT NULL CHECK (nesting_bound > 0)
+);
+COMMENT ON TABLE json_nesting_bounds IS 'How deep a JSON value may nest, the depth SQLite reads, in one row that no client reads.';
+COMMENT ON COLUMN json_nesting_bounds.id IS 'Always true, so that the table holds one row.';
+COMMENT ON COLUMN json_nesting_bounds.nesting_bound IS 'Greatest number of arrays and objects open at once.';
+INSERT INTO json_nesting_bounds (nesting_bound) VALUES (1000);
+ALTER TABLE json_nesting_bounds ENABLE ROW LEVEL SECURITY;
+ALTER TABLE json_nesting_bounds FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON json_nesting_bounds FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
+GRANT SELECT ON json_nesting_bounds TO aps_writer;
+
+-- Refuses a JSON text that nests deeper than a replica reads. Brackets inside its strings do not count.
+CREATE FUNCTION guard_value_json_nesting() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    deepest BIGINT;
+BEGIN
+    SELECT max(open_brackets.depth) INTO deepest FROM (
+        SELECT sum(CASE WHEN bracket.symbol IN ('[', '{') THEN 1 ELSE -1 END) OVER (ORDER BY bracket.place) AS depth
+        FROM string_to_table(regexp_replace(regexp_replace(NEW.text_value, '"(\\.|[^"\\])*"', '', 'g'), '[^][{}]', '', 'g'), NULL)
+            WITH ORDINALITY bracket (symbol, place)
+    ) open_brackets;
+    IF NOT EXISTS (SELECT 1 FROM public.json_nesting_bounds bound WHERE coalesce(deepest, 0) <= bound.nesting_bound) THEN
+        RAISE EXCEPTION 'JSON value exceeds nesting bound' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION guard_value_json_nesting() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_value_json_nesting() FROM PUBLIC;
+-- Rejects a JSON value nested deeper than a replica reads.
+CREATE TRIGGER values_json_nesting BEFORE INSERT OR UPDATE OF text_value ON public.values
+    FOR EACH ROW WHEN (NEW.value_kind_id = 'json') EXECUTE FUNCTION guard_value_json_nesting();
+
+-- Refuses a value still stored when the transaction ends without its owner row in the table it names.
+CREATE FUNCTION check_value_owner_row() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.values stored
+        WHERE (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
+            = (NEW.resource_namespace_id, NEW.resource_id, NEW.namespace_id, NEW.id)
+    ) AND NOT EXISTS (
+        SELECT 1 FROM public.procedure_values owner_row
+        WHERE NEW.table_name_id = 'procedure_values'::public.table_kind
+          AND (owner_row.procedure_namespace_id, owner_row.procedure_id, owner_row.namespace_id, owner_row.id)
+              = (NEW.resource_namespace_id, NEW.resource_id, NEW.namespace_id, NEW.id)
+        UNION ALL
+        SELECT 1 FROM public.model_property_values owner_row
+        WHERE NEW.table_name_id = 'model_property_values'::public.table_kind
+          AND (owner_row.asset_model_namespace_id, owner_row.asset_model_id, owner_row.namespace_id, owner_row.id)
+              = (NEW.resource_namespace_id, NEW.resource_id, NEW.namespace_id, NEW.id)
+        UNION ALL
+        SELECT 1 FROM public.asset_property_values owner_row
+        WHERE NEW.table_name_id = 'asset_property_values'::public.table_kind
+          AND (owner_row.asset_namespace_id, owner_row.asset_id, owner_row.namespace_id, owner_row.id)
+              = (NEW.resource_namespace_id, NEW.resource_id, NEW.namespace_id, NEW.id)
+        UNION ALL
+        SELECT 1 FROM public.procedure_template_argument_values owner_row
+        WHERE NEW.table_name_id = 'procedure_template_argument_values'::public.table_kind
+          AND (owner_row.parent_template_namespace_id, owner_row.parent_template_id, owner_row.namespace_id, owner_row.id)
+              = (NEW.resource_namespace_id, NEW.resource_id, NEW.namespace_id, NEW.id)
+        UNION ALL
+        SELECT 1 FROM public.procedure_template_origin_condition_values owner_row
+        WHERE NEW.table_name_id = 'procedure_template_origin_condition_values'::public.table_kind
+          AND (owner_row.procedure_template_namespace_id, owner_row.procedure_template_id, owner_row.namespace_id, owner_row.id)
+              = (NEW.resource_namespace_id, NEW.resource_id, NEW.namespace_id, NEW.id)
+        UNION ALL
+        SELECT 1 FROM public.procedure_template_constraint_argument_values owner_row
+        WHERE NEW.table_name_id = 'procedure_template_constraint_argument_values'::public.table_kind
+          AND (owner_row.procedure_template_namespace_id, owner_row.procedure_template_id, owner_row.namespace_id, owner_row.id)
+              = (NEW.resource_namespace_id, NEW.resource_id, NEW.namespace_id, NEW.id)
+    ) THEN
+        RAISE EXCEPTION 'Value requires its owner row' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION check_value_owner_row() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION check_value_owner_row() FROM PUBLIC;
+GRANT SELECT ON procedure_values, model_property_values, asset_property_values, procedure_template_origin_condition_values,
+    procedure_template_constraint_argument_values TO aps_writer;
+-- Rejects a value left without its owner row.
+CREATE CONSTRAINT TRIGGER values_owner_row AFTER INSERT ON public.values
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_value_owner_row();
+
+-- Refuses any change to a recorded value, which a correction replaces with a new version.
+CREATE FUNCTION refuse_recorded_value_change() RETURNS TRIGGER LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RAISE EXCEPTION 'Recorded values require a new version' USING ERRCODE = 'check_violation';
+END;
+$$;
+ALTER FUNCTION refuse_recorded_value_change() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION refuse_recorded_value_change() FROM PUBLIC;
+-- Rejects a changed value of a run or of an asset. The asset a value names has its own rule.
+CREATE TRIGGER values_recorded BEFORE UPDATE OF namespace_id, id, organization_namespace_id, organization_id, resource_namespace_id, resource_id, owner_kind,
+    table_name_id, declaration_namespace_id, declaration_id, declaration_owner_namespace_id, declaration_owner_id, value_kind_id, storage_id, float_value,
+    integer_value, boolean_value, text_value, instant_value, point_value, uuid_value, bound_asset_model_namespace_id, bound_asset_model_id, role_id,
+    maximum_length, clock_checked ON public.values
+    FOR EACH ROW WHEN (OLD.table_name_id IN ('procedure_values', 'asset_property_values')
+        AND ((OLD.namespace_id, OLD.id) IS DISTINCT FROM (NEW.namespace_id, NEW.id)
+        OR (OLD.organization_namespace_id, OLD.organization_id) IS DISTINCT FROM (NEW.organization_namespace_id, NEW.organization_id)
+        OR (OLD.resource_namespace_id, OLD.resource_id) IS DISTINCT FROM (NEW.resource_namespace_id, NEW.resource_id)
+        OR OLD.owner_kind IS DISTINCT FROM NEW.owner_kind
+        OR OLD.table_name_id IS DISTINCT FROM NEW.table_name_id
+        OR (OLD.declaration_namespace_id, OLD.declaration_id) IS DISTINCT FROM (NEW.declaration_namespace_id, NEW.declaration_id)
+        OR (OLD.declaration_owner_namespace_id, OLD.declaration_owner_id) IS DISTINCT FROM (NEW.declaration_owner_namespace_id, NEW.declaration_owner_id)
+        OR OLD.value_kind_id IS DISTINCT FROM NEW.value_kind_id
+        OR OLD.storage_id IS DISTINCT FROM NEW.storage_id
+        OR OLD.float_value IS DISTINCT FROM NEW.float_value
+        OR OLD.integer_value IS DISTINCT FROM NEW.integer_value
+        OR OLD.boolean_value IS DISTINCT FROM NEW.boolean_value
+        OR OLD.text_value IS DISTINCT FROM NEW.text_value
+        OR OLD.instant_value IS DISTINCT FROM NEW.instant_value
+        OR OLD.point_value IS DISTINCT FROM NEW.point_value
+        OR OLD.uuid_value IS DISTINCT FROM NEW.uuid_value
+        OR (OLD.bound_asset_model_namespace_id, OLD.bound_asset_model_id) IS DISTINCT FROM (NEW.bound_asset_model_namespace_id, NEW.bound_asset_model_id)
+        OR OLD.role_id IS DISTINCT FROM NEW.role_id
+        OR OLD.maximum_length IS DISTINCT FROM NEW.maximum_length
+        OR OLD.clock_checked IS DISTINCT FROM NEW.clock_checked)) EXECUTE FUNCTION refuse_recorded_value_change();
+-- Rejects a changed owner row of a value of a run.
+CREATE TRIGGER procedure_values_recorded BEFORE UPDATE OF namespace_id, id, organization_namespace_id, organization_id, procedure_namespace_id, procedure_id, procedure_template_namespace_id, procedure_template_id, variable_namespace_id, variable_id, version, recorded_by_id, recorded_by_installation_namespace_id, recorded_by_installation_id, recorded_at ON procedure_values
+    FOR EACH ROW WHEN ((OLD.namespace_id, OLD.id) IS DISTINCT FROM (NEW.namespace_id, NEW.id)
+        OR (OLD.organization_namespace_id, OLD.organization_id) IS DISTINCT FROM (NEW.organization_namespace_id, NEW.organization_id)
+        OR (OLD.procedure_namespace_id, OLD.procedure_id) IS DISTINCT FROM (NEW.procedure_namespace_id, NEW.procedure_id)
+        OR (OLD.procedure_template_namespace_id, OLD.procedure_template_id) IS DISTINCT FROM (NEW.procedure_template_namespace_id, NEW.procedure_template_id)
+        OR (OLD.variable_namespace_id, OLD.variable_id) IS DISTINCT FROM (NEW.variable_namespace_id, NEW.variable_id)
+        OR OLD.version IS DISTINCT FROM NEW.version
+        OR OLD.recorded_by_id IS DISTINCT FROM NEW.recorded_by_id
+        OR (OLD.recorded_by_installation_namespace_id, OLD.recorded_by_installation_id) IS DISTINCT FROM (NEW.recorded_by_installation_namespace_id, NEW.recorded_by_installation_id)
+        OR OLD.recorded_at IS DISTINCT FROM NEW.recorded_at) EXECUTE FUNCTION refuse_recorded_value_change();
+-- Rejects a changed owner row of a value of an asset.
+CREATE TRIGGER asset_property_values_recorded BEFORE UPDATE OF namespace_id, id, organization_namespace_id, organization_id, asset_namespace_id, asset_id, declaration_namespace_id, declaration_id, declaration_model_namespace_id, declaration_model_id, holds_from, version, writing_procedure_namespace_id, writing_procedure_id, writing_procedure_template_namespace_id, writing_procedure_template_id, writing_variable_namespace_id, writing_variable_id ON asset_property_values
+    FOR EACH ROW WHEN ((OLD.namespace_id, OLD.id) IS DISTINCT FROM (NEW.namespace_id, NEW.id)
+        OR (OLD.organization_namespace_id, OLD.organization_id) IS DISTINCT FROM (NEW.organization_namespace_id, NEW.organization_id)
+        OR (OLD.asset_namespace_id, OLD.asset_id) IS DISTINCT FROM (NEW.asset_namespace_id, NEW.asset_id)
+        OR (OLD.declaration_namespace_id, OLD.declaration_id) IS DISTINCT FROM (NEW.declaration_namespace_id, NEW.declaration_id)
+        OR (OLD.declaration_model_namespace_id, OLD.declaration_model_id) IS DISTINCT FROM (NEW.declaration_model_namespace_id, NEW.declaration_model_id)
+        OR OLD.holds_from IS DISTINCT FROM NEW.holds_from
+        OR OLD.version IS DISTINCT FROM NEW.version
+        OR (OLD.writing_procedure_namespace_id, OLD.writing_procedure_id) IS DISTINCT FROM (NEW.writing_procedure_namespace_id, NEW.writing_procedure_id)
+        OR (OLD.writing_procedure_template_namespace_id, OLD.writing_procedure_template_id) IS DISTINCT FROM (NEW.writing_procedure_template_namespace_id, NEW.writing_procedure_template_id)
+        OR (OLD.writing_variable_namespace_id, OLD.writing_variable_id) IS DISTINCT FROM (NEW.writing_variable_namespace_id, NEW.writing_variable_id)) EXECUTE FUNCTION refuse_recorded_value_change();
 ALTER TABLE asset_value_inheritances ENABLE ROW LEVEL SECURITY;
 ALTER TABLE asset_value_inheritances FORCE ROW LEVEL SECURITY;
 ALTER TABLE procedure_value_corrections ENABLE ROW LEVEL SECURITY;
@@ -2732,6 +3208,870 @@ REVOKE EXECUTE ON FUNCTION guard_procedure() FROM PUBLIC;
 -- Rejects a procedure or status change its template, parent, steps or bindings do not allow.
 CREATE TRIGGER procedures_guard AFTER INSERT OR UPDATE OF namespace_id, id, table_name_id, procedure_template_namespace_id, procedure_template_id, status_id, parent_procedure_namespace_id, parent_procedure_id, parent_template_namespace_id, parent_template_id, step_namespace_id, step_id, root_procedure_namespace_id, root_procedure_id, iteration, planned_for, started_at, ended_at, performed_by_id, performed_by_installation_namespace_id, performed_by_installation_id, note OR DELETE ON procedures
     FOR EACH ROW EXECUTE FUNCTION guard_procedure();
+-- Refuses the first value of a variable once its run closed, unless the variable is `fillable_after_close`. A correction is a later version and stays open.
+CREATE FUNCTION guard_procedure_value_frame() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM public.lock_procedure(NEW.organization_namespace_id, NEW.organization_id, NEW.procedure_namespace_id, NEW.procedure_id);
+    IF EXISTS (
+        SELECT 1 FROM public.procedures run
+        WHERE (run.namespace_id, run.id, run.organization_namespace_id, run.organization_id)
+              = (NEW.procedure_namespace_id, NEW.procedure_id, NEW.organization_namespace_id, NEW.organization_id)
+          AND run.status_id IN ('completed', 'aborted', 'skipped', 'failed')
+    ) AND NOT EXISTS (
+        SELECT 1 FROM public.procedure_template_variables variable
+        WHERE (variable.procedure_template_namespace_id, variable.procedure_template_id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id)
+          AND (variable.namespace_id, variable.id) = (NEW.variable_namespace_id, NEW.variable_id)
+          AND variable.fillable_after_close
+    ) THEN
+        RAISE EXCEPTION 'Closed frame does not accept this variable' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION guard_procedure_value_frame() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_procedure_value_frame() FROM PUBLIC;
+-- Rejects a first value written to a closed run.
+CREATE TRIGGER procedure_values_frame AFTER INSERT ON procedure_values
+    FOR EACH ROW WHEN (NEW.version = 1) EXECUTE FUNCTION guard_procedure_value_frame();
+-- The values a run recorded itself, those it wrote as a property of an asset included.
+CREATE VIEW frame_values_depth_0 (procedure_namespace_id, procedure_id, variable_namespace_id, variable_id, value_namespace_id, value_id, value_resource_namespace_id, value_resource_id, version, source_procedure_namespace_id, source_procedure_id,
+    status_id, aborted, sample_asset_namespace_id, sample_asset_id, iteration, shared_load_namespace_id, shared_load_id, shared_load_resource_namespace_id, shared_load_resource_id) WITH (security_invoker = true) AS
+SELECT recorded.procedure_namespace_id, recorded.procedure_id, recorded.variable_namespace_id, recorded.variable_id,
+    recorded.namespace_id, recorded.id, recorded.procedure_namespace_id, recorded.procedure_id, recorded.version, recorded.procedure_namespace_id, recorded.procedure_id,
+    run.status_id, run.status_id = 'aborted', NULL::UUID, NULL::UUID, NULL::BIGINT, NULL::UUID, NULL::UUID, NULL::UUID, NULL::UUID
+FROM public.procedure_values recorded
+JOIN public.procedures run ON (run.namespace_id, run.id) = (recorded.procedure_namespace_id, recorded.procedure_id)
+UNION ALL
+SELECT written.writing_procedure_namespace_id, written.writing_procedure_id, written.writing_variable_namespace_id, written.writing_variable_id,
+    written.namespace_id, written.id, written.asset_namespace_id, written.asset_id, written.version, written.writing_procedure_namespace_id, written.writing_procedure_id,
+    run.status_id, run.status_id = 'aborted', NULL::UUID, NULL::UUID, NULL::BIGINT, NULL::UUID, NULL::UUID, NULL::UUID, NULL::UUID
+FROM public.asset_property_values written
+JOIN public.procedures run ON (run.namespace_id, run.id) = (written.writing_procedure_namespace_id, written.writing_procedure_id)
+WHERE written.writing_procedure_namespace_id IS NOT NULL;
+-- The values a run reads through one call.
+CREATE VIEW frame_values_depth_1 (procedure_namespace_id, procedure_id, variable_namespace_id, variable_id, value_namespace_id, value_id, value_resource_namespace_id, value_resource_id, version, source_procedure_namespace_id, source_procedure_id,
+    status_id, aborted, sample_asset_namespace_id, sample_asset_id, iteration, shared_load_namespace_id, shared_load_id, shared_load_resource_namespace_id, shared_load_resource_id) WITH (security_invoker = true) AS
+SELECT run_1.parent_procedure_namespace_id, run_1.parent_procedure_id, binding_1.parent_variable_namespace_id, binding_1.parent_variable_id,
+    coalesce(recorded.namespace_id, written.namespace_id), coalesce(recorded.id, written.id),
+    CASE WHEN recorded.id IS NOT NULL THEN recorded.procedure_namespace_id ELSE written.asset_namespace_id END,
+    CASE WHEN recorded.id IS NOT NULL THEN recorded.procedure_id ELSE written.asset_id END,
+    coalesce(recorded.version, written.version), run_1.namespace_id, run_1.id,
+    run_1.status_id, run_1.status_id = 'aborted',
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL THEN run_1.for_each_asset_namespace_id END,
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL THEN run_1.for_each_asset_id END,
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL THEN run_1.iteration END,
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL THEN NULL ELSE load_value_1.namespace_id END,
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL THEN NULL ELSE load_value_1.id END,
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL THEN NULL ELSE load_value_1.procedure_namespace_id END,
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL THEN NULL ELSE load_value_1.procedure_id END
+FROM public.procedures run_1
+JOIN public.procedure_template_steps step_1 ON (step_1.parent_template_namespace_id, step_1.parent_template_id, step_1.namespace_id, step_1.id)
+    = (run_1.parent_template_namespace_id, run_1.parent_template_id, run_1.step_namespace_id, run_1.step_id)
+JOIN public.procedure_template_call_bindings binding_1
+    ON (binding_1.step_namespace_id, binding_1.step_id, binding_1.parent_template_namespace_id, binding_1.parent_template_id, binding_1.child_template_namespace_id, binding_1.child_template_id)
+     = (run_1.step_namespace_id, run_1.step_id, run_1.parent_template_namespace_id, run_1.parent_template_id, run_1.procedure_template_namespace_id, run_1.procedure_template_id)
+    AND binding_1.child_direction_id = 'output'
+LEFT JOIN public.procedure_template_call_bindings bound_1
+    ON run_1.for_each_asset_id IS NULL
+    AND (bound_1.step_namespace_id, bound_1.step_id, bound_1.parent_template_namespace_id, bound_1.parent_template_id, bound_1.child_template_namespace_id, bound_1.child_template_id,
+        bound_1.parent_variable_namespace_id, bound_1.parent_variable_id)
+     = (run_1.step_namespace_id, run_1.step_id, run_1.parent_template_namespace_id, run_1.parent_template_id, run_1.procedure_template_namespace_id, run_1.procedure_template_id,
+        step_1.for_each_variable_namespace_id, step_1.for_each_variable_id)
+LEFT JOIN public.procedure_values load_value_1
+    ON (load_value_1.procedure_namespace_id, load_value_1.procedure_id, load_value_1.variable_namespace_id, load_value_1.variable_id)
+     = (run_1.namespace_id, run_1.id, bound_1.child_variable_namespace_id, bound_1.child_variable_id)
+    AND NOT EXISTS (
+        SELECT 1 FROM public.procedure_values later_load_1
+        WHERE (later_load_1.procedure_namespace_id, later_load_1.procedure_id, later_load_1.variable_namespace_id, later_load_1.variable_id)
+              = (load_value_1.procedure_namespace_id, load_value_1.procedure_id, load_value_1.variable_namespace_id, load_value_1.variable_id)
+          AND later_load_1.version > load_value_1.version)
+LEFT JOIN public.procedure_values recorded
+    ON (recorded.procedure_namespace_id, recorded.procedure_id, recorded.variable_namespace_id, recorded.variable_id)
+     = (run_1.namespace_id, run_1.id, binding_1.child_variable_namespace_id, binding_1.child_variable_id)
+LEFT JOIN public.asset_property_values written
+    ON (written.writing_procedure_namespace_id, written.writing_procedure_id, written.writing_variable_namespace_id, written.writing_variable_id)
+     = (run_1.namespace_id, run_1.id, binding_1.child_variable_namespace_id, binding_1.child_variable_id)
+WHERE recorded.id IS NOT NULL OR written.id IS NOT NULL;
+-- The values a run reads through two calls.
+CREATE VIEW frame_values_depth_2 (procedure_namespace_id, procedure_id, variable_namespace_id, variable_id, value_namespace_id, value_id, value_resource_namespace_id, value_resource_id, version, source_procedure_namespace_id, source_procedure_id,
+    status_id, aborted, sample_asset_namespace_id, sample_asset_id, iteration, shared_load_namespace_id, shared_load_id, shared_load_resource_namespace_id, shared_load_resource_id) WITH (security_invoker = true) AS
+SELECT run_1.parent_procedure_namespace_id, run_1.parent_procedure_id, binding_1.parent_variable_namespace_id, binding_1.parent_variable_id,
+    coalesce(recorded.namespace_id, written.namespace_id), coalesce(recorded.id, written.id),
+    CASE WHEN recorded.id IS NOT NULL THEN recorded.procedure_namespace_id ELSE written.asset_namespace_id END,
+    CASE WHEN recorded.id IS NOT NULL THEN recorded.procedure_id ELSE written.asset_id END,
+    coalesce(recorded.version, written.version), run_2.namespace_id, run_2.id,
+    run_2.status_id, run_2.status_id = 'aborted' OR run_1.status_id = 'aborted',
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL THEN run_1.for_each_asset_namespace_id ELSE CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.for_each_asset_namespace_id END END,
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL THEN run_1.for_each_asset_id ELSE CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.for_each_asset_id END END,
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL THEN run_1.iteration WHEN step_1.for_each_variable_id IS NOT NULL THEN held_1.iteration ELSE CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.iteration END END,
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL OR CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.for_each_asset_id END IS NOT NULL THEN NULL ELSE coalesce(CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN NULL ELSE load_value_2.namespace_id END, load_value_1.namespace_id) END,
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL OR CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.for_each_asset_id END IS NOT NULL THEN NULL ELSE coalesce(CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN NULL ELSE load_value_2.id END, load_value_1.id) END,
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL OR CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.for_each_asset_id END IS NOT NULL THEN NULL ELSE coalesce(CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN NULL ELSE load_value_2.procedure_namespace_id END, load_value_1.procedure_namespace_id) END,
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL OR CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.for_each_asset_id END IS NOT NULL THEN NULL ELSE coalesce(CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN NULL ELSE load_value_2.procedure_id END, load_value_1.procedure_id) END
+FROM public.procedures run_1
+JOIN public.procedure_template_steps step_1 ON (step_1.parent_template_namespace_id, step_1.parent_template_id, step_1.namespace_id, step_1.id)
+    = (run_1.parent_template_namespace_id, run_1.parent_template_id, run_1.step_namespace_id, run_1.step_id)
+JOIN public.procedure_template_call_bindings binding_1
+    ON (binding_1.step_namespace_id, binding_1.step_id, binding_1.parent_template_namespace_id, binding_1.parent_template_id, binding_1.child_template_namespace_id, binding_1.child_template_id)
+     = (run_1.step_namespace_id, run_1.step_id, run_1.parent_template_namespace_id, run_1.parent_template_id, run_1.procedure_template_namespace_id, run_1.procedure_template_id)
+    AND binding_1.child_direction_id = 'output'
+LEFT JOIN public.procedure_template_call_bindings bound_1
+    ON run_1.for_each_asset_id IS NULL
+    AND (bound_1.step_namespace_id, bound_1.step_id, bound_1.parent_template_namespace_id, bound_1.parent_template_id, bound_1.child_template_namespace_id, bound_1.child_template_id,
+        bound_1.parent_variable_namespace_id, bound_1.parent_variable_id)
+     = (run_1.step_namespace_id, run_1.step_id, run_1.parent_template_namespace_id, run_1.parent_template_id, run_1.procedure_template_namespace_id, run_1.procedure_template_id,
+        step_1.for_each_variable_namespace_id, step_1.for_each_variable_id)
+LEFT JOIN public.procedure_values load_value_1
+    ON (load_value_1.procedure_namespace_id, load_value_1.procedure_id, load_value_1.variable_namespace_id, load_value_1.variable_id)
+     = (run_1.namespace_id, run_1.id, bound_1.child_variable_namespace_id, bound_1.child_variable_id)
+    AND NOT EXISTS (
+        SELECT 1 FROM public.procedure_values later_load_1
+        WHERE (later_load_1.procedure_namespace_id, later_load_1.procedure_id, later_load_1.variable_namespace_id, later_load_1.variable_id)
+              = (load_value_1.procedure_namespace_id, load_value_1.procedure_id, load_value_1.variable_namespace_id, load_value_1.variable_id)
+          AND later_load_1.version > load_value_1.version)
+JOIN public.procedures run_2 ON (run_2.parent_procedure_namespace_id, run_2.parent_procedure_id) = (run_1.namespace_id, run_1.id)
+JOIN public.procedure_template_steps step_2 ON (step_2.parent_template_namespace_id, step_2.parent_template_id, step_2.namespace_id, step_2.id)
+    = (run_2.parent_template_namespace_id, run_2.parent_template_id, run_2.step_namespace_id, run_2.step_id)
+JOIN public.procedure_template_call_bindings binding_2
+    ON (binding_2.step_namespace_id, binding_2.step_id, binding_2.parent_template_namespace_id, binding_2.parent_template_id, binding_2.child_template_namespace_id, binding_2.child_template_id,
+        binding_2.parent_variable_namespace_id, binding_2.parent_variable_id)
+     = (run_2.step_namespace_id, run_2.step_id, run_2.parent_template_namespace_id, run_2.parent_template_id, run_2.procedure_template_namespace_id, run_2.procedure_template_id,
+        binding_1.child_variable_namespace_id, binding_1.child_variable_id)
+    AND binding_2.child_direction_id = 'output'
+LEFT JOIN public.procedure_template_call_bindings bound_2
+    ON run_2.for_each_asset_id IS NULL
+    AND (bound_2.step_namespace_id, bound_2.step_id, bound_2.parent_template_namespace_id, bound_2.parent_template_id, bound_2.child_template_namespace_id, bound_2.child_template_id,
+        bound_2.parent_variable_namespace_id, bound_2.parent_variable_id)
+     = (run_2.step_namespace_id, run_2.step_id, run_2.parent_template_namespace_id, run_2.parent_template_id, run_2.procedure_template_namespace_id, run_2.procedure_template_id,
+        step_2.for_each_variable_namespace_id, step_2.for_each_variable_id)
+LEFT JOIN public.procedure_values load_value_2
+    ON (load_value_2.procedure_namespace_id, load_value_2.procedure_id, load_value_2.variable_namespace_id, load_value_2.variable_id)
+     = (run_2.namespace_id, run_2.id, bound_2.child_variable_namespace_id, bound_2.child_variable_id)
+    AND NOT EXISTS (
+        SELECT 1 FROM public.procedure_values later_load_2
+        WHERE (later_load_2.procedure_namespace_id, later_load_2.procedure_id, later_load_2.variable_namespace_id, later_load_2.variable_id)
+              = (load_value_2.procedure_namespace_id, load_value_2.procedure_id, load_value_2.variable_namespace_id, load_value_2.variable_id)
+          AND later_load_2.version > load_value_2.version)
+LEFT JOIN public.procedure_values recorded
+    ON (recorded.procedure_namespace_id, recorded.procedure_id, recorded.variable_namespace_id, recorded.variable_id)
+     = (run_2.namespace_id, run_2.id, binding_2.child_variable_namespace_id, binding_2.child_variable_id)
+LEFT JOIN public.asset_property_values written
+    ON (written.writing_procedure_namespace_id, written.writing_procedure_id, written.writing_variable_namespace_id, written.writing_variable_id)
+     = (run_2.namespace_id, run_2.id, binding_2.child_variable_namespace_id, binding_2.child_variable_id)
+LEFT JOIN public.procedure_load_samples held_1
+    ON (held_1.load_resource_namespace_id, held_1.load_resource_id, held_1.load_namespace_id, held_1.load_id)
+     = (load_value_1.procedure_namespace_id, load_value_1.procedure_id, load_value_1.namespace_id, load_value_1.id)
+    AND held_1.asset_namespace_id = CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.for_each_asset_namespace_id END
+    AND held_1.asset_id = CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.for_each_asset_id END
+WHERE recorded.id IS NOT NULL OR written.id IS NOT NULL;
+-- The values a run reads through three calls.
+CREATE VIEW frame_values_depth_3 (procedure_namespace_id, procedure_id, variable_namespace_id, variable_id, value_namespace_id, value_id, value_resource_namespace_id, value_resource_id, version, source_procedure_namespace_id, source_procedure_id,
+    status_id, aborted, sample_asset_namespace_id, sample_asset_id, iteration, shared_load_namespace_id, shared_load_id, shared_load_resource_namespace_id, shared_load_resource_id) WITH (security_invoker = true) AS
+SELECT run_1.parent_procedure_namespace_id, run_1.parent_procedure_id, binding_1.parent_variable_namespace_id, binding_1.parent_variable_id,
+    coalesce(recorded.namespace_id, written.namespace_id), coalesce(recorded.id, written.id),
+    CASE WHEN recorded.id IS NOT NULL THEN recorded.procedure_namespace_id ELSE written.asset_namespace_id END,
+    CASE WHEN recorded.id IS NOT NULL THEN recorded.procedure_id ELSE written.asset_id END,
+    coalesce(recorded.version, written.version), run_3.namespace_id, run_3.id,
+    run_3.status_id, run_3.status_id = 'aborted' OR run_2.status_id = 'aborted' OR run_1.status_id = 'aborted',
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL THEN run_1.for_each_asset_namespace_id ELSE CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.for_each_asset_namespace_id ELSE CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_namespace_id END END END,
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL THEN run_1.for_each_asset_id ELSE CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.for_each_asset_id ELSE CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_id END END END,
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL THEN run_1.iteration WHEN step_1.for_each_variable_id IS NOT NULL THEN held_1.iteration ELSE CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.iteration WHEN step_2.for_each_variable_id IS NOT NULL THEN held_2.iteration ELSE CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.iteration END END END,
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL OR CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.for_each_asset_id ELSE CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_id END END IS NOT NULL THEN NULL ELSE coalesce(CASE WHEN run_2.for_each_asset_id IS NOT NULL OR CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_id END IS NOT NULL THEN NULL ELSE coalesce(CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN NULL ELSE load_value_3.namespace_id END, load_value_2.namespace_id) END, load_value_1.namespace_id) END,
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL OR CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.for_each_asset_id ELSE CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_id END END IS NOT NULL THEN NULL ELSE coalesce(CASE WHEN run_2.for_each_asset_id IS NOT NULL OR CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_id END IS NOT NULL THEN NULL ELSE coalesce(CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN NULL ELSE load_value_3.id END, load_value_2.id) END, load_value_1.id) END,
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL OR CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.for_each_asset_id ELSE CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_id END END IS NOT NULL THEN NULL ELSE coalesce(CASE WHEN run_2.for_each_asset_id IS NOT NULL OR CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_id END IS NOT NULL THEN NULL ELSE coalesce(CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN NULL ELSE load_value_3.procedure_namespace_id END, load_value_2.procedure_namespace_id) END, load_value_1.procedure_namespace_id) END,
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL OR CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.for_each_asset_id ELSE CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_id END END IS NOT NULL THEN NULL ELSE coalesce(CASE WHEN run_2.for_each_asset_id IS NOT NULL OR CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_id END IS NOT NULL THEN NULL ELSE coalesce(CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN NULL ELSE load_value_3.procedure_id END, load_value_2.procedure_id) END, load_value_1.procedure_id) END
+FROM public.procedures run_1
+JOIN public.procedure_template_steps step_1 ON (step_1.parent_template_namespace_id, step_1.parent_template_id, step_1.namespace_id, step_1.id)
+    = (run_1.parent_template_namespace_id, run_1.parent_template_id, run_1.step_namespace_id, run_1.step_id)
+JOIN public.procedure_template_call_bindings binding_1
+    ON (binding_1.step_namespace_id, binding_1.step_id, binding_1.parent_template_namespace_id, binding_1.parent_template_id, binding_1.child_template_namespace_id, binding_1.child_template_id)
+     = (run_1.step_namespace_id, run_1.step_id, run_1.parent_template_namespace_id, run_1.parent_template_id, run_1.procedure_template_namespace_id, run_1.procedure_template_id)
+    AND binding_1.child_direction_id = 'output'
+LEFT JOIN public.procedure_template_call_bindings bound_1
+    ON run_1.for_each_asset_id IS NULL
+    AND (bound_1.step_namespace_id, bound_1.step_id, bound_1.parent_template_namespace_id, bound_1.parent_template_id, bound_1.child_template_namespace_id, bound_1.child_template_id,
+        bound_1.parent_variable_namespace_id, bound_1.parent_variable_id)
+     = (run_1.step_namespace_id, run_1.step_id, run_1.parent_template_namespace_id, run_1.parent_template_id, run_1.procedure_template_namespace_id, run_1.procedure_template_id,
+        step_1.for_each_variable_namespace_id, step_1.for_each_variable_id)
+LEFT JOIN public.procedure_values load_value_1
+    ON (load_value_1.procedure_namespace_id, load_value_1.procedure_id, load_value_1.variable_namespace_id, load_value_1.variable_id)
+     = (run_1.namespace_id, run_1.id, bound_1.child_variable_namespace_id, bound_1.child_variable_id)
+    AND NOT EXISTS (
+        SELECT 1 FROM public.procedure_values later_load_1
+        WHERE (later_load_1.procedure_namespace_id, later_load_1.procedure_id, later_load_1.variable_namespace_id, later_load_1.variable_id)
+              = (load_value_1.procedure_namespace_id, load_value_1.procedure_id, load_value_1.variable_namespace_id, load_value_1.variable_id)
+          AND later_load_1.version > load_value_1.version)
+JOIN public.procedures run_2 ON (run_2.parent_procedure_namespace_id, run_2.parent_procedure_id) = (run_1.namespace_id, run_1.id)
+JOIN public.procedure_template_steps step_2 ON (step_2.parent_template_namespace_id, step_2.parent_template_id, step_2.namespace_id, step_2.id)
+    = (run_2.parent_template_namespace_id, run_2.parent_template_id, run_2.step_namespace_id, run_2.step_id)
+JOIN public.procedure_template_call_bindings binding_2
+    ON (binding_2.step_namespace_id, binding_2.step_id, binding_2.parent_template_namespace_id, binding_2.parent_template_id, binding_2.child_template_namespace_id, binding_2.child_template_id,
+        binding_2.parent_variable_namespace_id, binding_2.parent_variable_id)
+     = (run_2.step_namespace_id, run_2.step_id, run_2.parent_template_namespace_id, run_2.parent_template_id, run_2.procedure_template_namespace_id, run_2.procedure_template_id,
+        binding_1.child_variable_namespace_id, binding_1.child_variable_id)
+    AND binding_2.child_direction_id = 'output'
+LEFT JOIN public.procedure_template_call_bindings bound_2
+    ON run_2.for_each_asset_id IS NULL
+    AND (bound_2.step_namespace_id, bound_2.step_id, bound_2.parent_template_namespace_id, bound_2.parent_template_id, bound_2.child_template_namespace_id, bound_2.child_template_id,
+        bound_2.parent_variable_namespace_id, bound_2.parent_variable_id)
+     = (run_2.step_namespace_id, run_2.step_id, run_2.parent_template_namespace_id, run_2.parent_template_id, run_2.procedure_template_namespace_id, run_2.procedure_template_id,
+        step_2.for_each_variable_namespace_id, step_2.for_each_variable_id)
+LEFT JOIN public.procedure_values load_value_2
+    ON (load_value_2.procedure_namespace_id, load_value_2.procedure_id, load_value_2.variable_namespace_id, load_value_2.variable_id)
+     = (run_2.namespace_id, run_2.id, bound_2.child_variable_namespace_id, bound_2.child_variable_id)
+    AND NOT EXISTS (
+        SELECT 1 FROM public.procedure_values later_load_2
+        WHERE (later_load_2.procedure_namespace_id, later_load_2.procedure_id, later_load_2.variable_namespace_id, later_load_2.variable_id)
+              = (load_value_2.procedure_namespace_id, load_value_2.procedure_id, load_value_2.variable_namespace_id, load_value_2.variable_id)
+          AND later_load_2.version > load_value_2.version)
+JOIN public.procedures run_3 ON (run_3.parent_procedure_namespace_id, run_3.parent_procedure_id) = (run_2.namespace_id, run_2.id)
+JOIN public.procedure_template_steps step_3 ON (step_3.parent_template_namespace_id, step_3.parent_template_id, step_3.namespace_id, step_3.id)
+    = (run_3.parent_template_namespace_id, run_3.parent_template_id, run_3.step_namespace_id, run_3.step_id)
+JOIN public.procedure_template_call_bindings binding_3
+    ON (binding_3.step_namespace_id, binding_3.step_id, binding_3.parent_template_namespace_id, binding_3.parent_template_id, binding_3.child_template_namespace_id, binding_3.child_template_id,
+        binding_3.parent_variable_namespace_id, binding_3.parent_variable_id)
+     = (run_3.step_namespace_id, run_3.step_id, run_3.parent_template_namespace_id, run_3.parent_template_id, run_3.procedure_template_namespace_id, run_3.procedure_template_id,
+        binding_2.child_variable_namespace_id, binding_2.child_variable_id)
+    AND binding_3.child_direction_id = 'output'
+LEFT JOIN public.procedure_template_call_bindings bound_3
+    ON run_3.for_each_asset_id IS NULL
+    AND (bound_3.step_namespace_id, bound_3.step_id, bound_3.parent_template_namespace_id, bound_3.parent_template_id, bound_3.child_template_namespace_id, bound_3.child_template_id,
+        bound_3.parent_variable_namespace_id, bound_3.parent_variable_id)
+     = (run_3.step_namespace_id, run_3.step_id, run_3.parent_template_namespace_id, run_3.parent_template_id, run_3.procedure_template_namespace_id, run_3.procedure_template_id,
+        step_3.for_each_variable_namespace_id, step_3.for_each_variable_id)
+LEFT JOIN public.procedure_values load_value_3
+    ON (load_value_3.procedure_namespace_id, load_value_3.procedure_id, load_value_3.variable_namespace_id, load_value_3.variable_id)
+     = (run_3.namespace_id, run_3.id, bound_3.child_variable_namespace_id, bound_3.child_variable_id)
+    AND NOT EXISTS (
+        SELECT 1 FROM public.procedure_values later_load_3
+        WHERE (later_load_3.procedure_namespace_id, later_load_3.procedure_id, later_load_3.variable_namespace_id, later_load_3.variable_id)
+              = (load_value_3.procedure_namespace_id, load_value_3.procedure_id, load_value_3.variable_namespace_id, load_value_3.variable_id)
+          AND later_load_3.version > load_value_3.version)
+LEFT JOIN public.procedure_values recorded
+    ON (recorded.procedure_namespace_id, recorded.procedure_id, recorded.variable_namespace_id, recorded.variable_id)
+     = (run_3.namespace_id, run_3.id, binding_3.child_variable_namespace_id, binding_3.child_variable_id)
+LEFT JOIN public.asset_property_values written
+    ON (written.writing_procedure_namespace_id, written.writing_procedure_id, written.writing_variable_namespace_id, written.writing_variable_id)
+     = (run_3.namespace_id, run_3.id, binding_3.child_variable_namespace_id, binding_3.child_variable_id)
+LEFT JOIN public.procedure_load_samples held_2
+    ON (held_2.load_resource_namespace_id, held_2.load_resource_id, held_2.load_namespace_id, held_2.load_id)
+     = (load_value_2.procedure_namespace_id, load_value_2.procedure_id, load_value_2.namespace_id, load_value_2.id)
+    AND held_2.asset_namespace_id = CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_namespace_id END
+    AND held_2.asset_id = CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_id END
+LEFT JOIN public.procedure_load_samples held_1
+    ON (held_1.load_resource_namespace_id, held_1.load_resource_id, held_1.load_namespace_id, held_1.load_id)
+     = (load_value_1.procedure_namespace_id, load_value_1.procedure_id, load_value_1.namespace_id, load_value_1.id)
+    AND held_1.asset_namespace_id = CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.for_each_asset_namespace_id ELSE CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_namespace_id END END
+    AND held_1.asset_id = CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.for_each_asset_id ELSE CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_id END END
+WHERE recorded.id IS NOT NULL OR written.id IS NOT NULL;
+-- The values a run reads through four calls.
+CREATE VIEW frame_values_depth_4 (procedure_namespace_id, procedure_id, variable_namespace_id, variable_id, value_namespace_id, value_id, value_resource_namespace_id, value_resource_id, version, source_procedure_namespace_id, source_procedure_id,
+    status_id, aborted, sample_asset_namespace_id, sample_asset_id, iteration, shared_load_namespace_id, shared_load_id, shared_load_resource_namespace_id, shared_load_resource_id) WITH (security_invoker = true) AS
+SELECT run_1.parent_procedure_namespace_id, run_1.parent_procedure_id, binding_1.parent_variable_namespace_id, binding_1.parent_variable_id,
+    coalesce(recorded.namespace_id, written.namespace_id), coalesce(recorded.id, written.id),
+    CASE WHEN recorded.id IS NOT NULL THEN recorded.procedure_namespace_id ELSE written.asset_namespace_id END,
+    CASE WHEN recorded.id IS NOT NULL THEN recorded.procedure_id ELSE written.asset_id END,
+    coalesce(recorded.version, written.version), run_4.namespace_id, run_4.id,
+    run_4.status_id, run_4.status_id = 'aborted' OR run_3.status_id = 'aborted' OR run_2.status_id = 'aborted' OR run_1.status_id = 'aborted',
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL THEN run_1.for_each_asset_namespace_id ELSE CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.for_each_asset_namespace_id ELSE CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_namespace_id ELSE CASE WHEN run_4.for_each_asset_id IS NOT NULL THEN run_4.for_each_asset_namespace_id END END END END,
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL THEN run_1.for_each_asset_id ELSE CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.for_each_asset_id ELSE CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_id ELSE CASE WHEN run_4.for_each_asset_id IS NOT NULL THEN run_4.for_each_asset_id END END END END,
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL THEN run_1.iteration WHEN step_1.for_each_variable_id IS NOT NULL THEN held_1.iteration ELSE CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.iteration WHEN step_2.for_each_variable_id IS NOT NULL THEN held_2.iteration ELSE CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.iteration WHEN step_3.for_each_variable_id IS NOT NULL THEN held_3.iteration ELSE CASE WHEN run_4.for_each_asset_id IS NOT NULL THEN run_4.iteration END END END END,
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL OR CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.for_each_asset_id ELSE CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_id ELSE CASE WHEN run_4.for_each_asset_id IS NOT NULL THEN run_4.for_each_asset_id END END END IS NOT NULL THEN NULL ELSE coalesce(CASE WHEN run_2.for_each_asset_id IS NOT NULL OR CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_id ELSE CASE WHEN run_4.for_each_asset_id IS NOT NULL THEN run_4.for_each_asset_id END END IS NOT NULL THEN NULL ELSE coalesce(CASE WHEN run_3.for_each_asset_id IS NOT NULL OR CASE WHEN run_4.for_each_asset_id IS NOT NULL THEN run_4.for_each_asset_id END IS NOT NULL THEN NULL ELSE coalesce(CASE WHEN run_4.for_each_asset_id IS NOT NULL THEN NULL ELSE load_value_4.namespace_id END, load_value_3.namespace_id) END, load_value_2.namespace_id) END, load_value_1.namespace_id) END,
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL OR CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.for_each_asset_id ELSE CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_id ELSE CASE WHEN run_4.for_each_asset_id IS NOT NULL THEN run_4.for_each_asset_id END END END IS NOT NULL THEN NULL ELSE coalesce(CASE WHEN run_2.for_each_asset_id IS NOT NULL OR CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_id ELSE CASE WHEN run_4.for_each_asset_id IS NOT NULL THEN run_4.for_each_asset_id END END IS NOT NULL THEN NULL ELSE coalesce(CASE WHEN run_3.for_each_asset_id IS NOT NULL OR CASE WHEN run_4.for_each_asset_id IS NOT NULL THEN run_4.for_each_asset_id END IS NOT NULL THEN NULL ELSE coalesce(CASE WHEN run_4.for_each_asset_id IS NOT NULL THEN NULL ELSE load_value_4.id END, load_value_3.id) END, load_value_2.id) END, load_value_1.id) END,
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL OR CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.for_each_asset_id ELSE CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_id ELSE CASE WHEN run_4.for_each_asset_id IS NOT NULL THEN run_4.for_each_asset_id END END END IS NOT NULL THEN NULL ELSE coalesce(CASE WHEN run_2.for_each_asset_id IS NOT NULL OR CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_id ELSE CASE WHEN run_4.for_each_asset_id IS NOT NULL THEN run_4.for_each_asset_id END END IS NOT NULL THEN NULL ELSE coalesce(CASE WHEN run_3.for_each_asset_id IS NOT NULL OR CASE WHEN run_4.for_each_asset_id IS NOT NULL THEN run_4.for_each_asset_id END IS NOT NULL THEN NULL ELSE coalesce(CASE WHEN run_4.for_each_asset_id IS NOT NULL THEN NULL ELSE load_value_4.procedure_namespace_id END, load_value_3.procedure_namespace_id) END, load_value_2.procedure_namespace_id) END, load_value_1.procedure_namespace_id) END,
+    CASE WHEN run_1.for_each_asset_id IS NOT NULL OR CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.for_each_asset_id ELSE CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_id ELSE CASE WHEN run_4.for_each_asset_id IS NOT NULL THEN run_4.for_each_asset_id END END END IS NOT NULL THEN NULL ELSE coalesce(CASE WHEN run_2.for_each_asset_id IS NOT NULL OR CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_id ELSE CASE WHEN run_4.for_each_asset_id IS NOT NULL THEN run_4.for_each_asset_id END END IS NOT NULL THEN NULL ELSE coalesce(CASE WHEN run_3.for_each_asset_id IS NOT NULL OR CASE WHEN run_4.for_each_asset_id IS NOT NULL THEN run_4.for_each_asset_id END IS NOT NULL THEN NULL ELSE coalesce(CASE WHEN run_4.for_each_asset_id IS NOT NULL THEN NULL ELSE load_value_4.procedure_id END, load_value_3.procedure_id) END, load_value_2.procedure_id) END, load_value_1.procedure_id) END
+FROM public.procedures run_1
+JOIN public.procedure_template_steps step_1 ON (step_1.parent_template_namespace_id, step_1.parent_template_id, step_1.namespace_id, step_1.id)
+    = (run_1.parent_template_namespace_id, run_1.parent_template_id, run_1.step_namespace_id, run_1.step_id)
+JOIN public.procedure_template_call_bindings binding_1
+    ON (binding_1.step_namespace_id, binding_1.step_id, binding_1.parent_template_namespace_id, binding_1.parent_template_id, binding_1.child_template_namespace_id, binding_1.child_template_id)
+     = (run_1.step_namespace_id, run_1.step_id, run_1.parent_template_namespace_id, run_1.parent_template_id, run_1.procedure_template_namespace_id, run_1.procedure_template_id)
+    AND binding_1.child_direction_id = 'output'
+LEFT JOIN public.procedure_template_call_bindings bound_1
+    ON run_1.for_each_asset_id IS NULL
+    AND (bound_1.step_namespace_id, bound_1.step_id, bound_1.parent_template_namespace_id, bound_1.parent_template_id, bound_1.child_template_namespace_id, bound_1.child_template_id,
+        bound_1.parent_variable_namespace_id, bound_1.parent_variable_id)
+     = (run_1.step_namespace_id, run_1.step_id, run_1.parent_template_namespace_id, run_1.parent_template_id, run_1.procedure_template_namespace_id, run_1.procedure_template_id,
+        step_1.for_each_variable_namespace_id, step_1.for_each_variable_id)
+LEFT JOIN public.procedure_values load_value_1
+    ON (load_value_1.procedure_namespace_id, load_value_1.procedure_id, load_value_1.variable_namespace_id, load_value_1.variable_id)
+     = (run_1.namespace_id, run_1.id, bound_1.child_variable_namespace_id, bound_1.child_variable_id)
+    AND NOT EXISTS (
+        SELECT 1 FROM public.procedure_values later_load_1
+        WHERE (later_load_1.procedure_namespace_id, later_load_1.procedure_id, later_load_1.variable_namespace_id, later_load_1.variable_id)
+              = (load_value_1.procedure_namespace_id, load_value_1.procedure_id, load_value_1.variable_namespace_id, load_value_1.variable_id)
+          AND later_load_1.version > load_value_1.version)
+JOIN public.procedures run_2 ON (run_2.parent_procedure_namespace_id, run_2.parent_procedure_id) = (run_1.namespace_id, run_1.id)
+JOIN public.procedure_template_steps step_2 ON (step_2.parent_template_namespace_id, step_2.parent_template_id, step_2.namespace_id, step_2.id)
+    = (run_2.parent_template_namespace_id, run_2.parent_template_id, run_2.step_namespace_id, run_2.step_id)
+JOIN public.procedure_template_call_bindings binding_2
+    ON (binding_2.step_namespace_id, binding_2.step_id, binding_2.parent_template_namespace_id, binding_2.parent_template_id, binding_2.child_template_namespace_id, binding_2.child_template_id,
+        binding_2.parent_variable_namespace_id, binding_2.parent_variable_id)
+     = (run_2.step_namespace_id, run_2.step_id, run_2.parent_template_namespace_id, run_2.parent_template_id, run_2.procedure_template_namespace_id, run_2.procedure_template_id,
+        binding_1.child_variable_namespace_id, binding_1.child_variable_id)
+    AND binding_2.child_direction_id = 'output'
+LEFT JOIN public.procedure_template_call_bindings bound_2
+    ON run_2.for_each_asset_id IS NULL
+    AND (bound_2.step_namespace_id, bound_2.step_id, bound_2.parent_template_namespace_id, bound_2.parent_template_id, bound_2.child_template_namespace_id, bound_2.child_template_id,
+        bound_2.parent_variable_namespace_id, bound_2.parent_variable_id)
+     = (run_2.step_namespace_id, run_2.step_id, run_2.parent_template_namespace_id, run_2.parent_template_id, run_2.procedure_template_namespace_id, run_2.procedure_template_id,
+        step_2.for_each_variable_namespace_id, step_2.for_each_variable_id)
+LEFT JOIN public.procedure_values load_value_2
+    ON (load_value_2.procedure_namespace_id, load_value_2.procedure_id, load_value_2.variable_namespace_id, load_value_2.variable_id)
+     = (run_2.namespace_id, run_2.id, bound_2.child_variable_namespace_id, bound_2.child_variable_id)
+    AND NOT EXISTS (
+        SELECT 1 FROM public.procedure_values later_load_2
+        WHERE (later_load_2.procedure_namespace_id, later_load_2.procedure_id, later_load_2.variable_namespace_id, later_load_2.variable_id)
+              = (load_value_2.procedure_namespace_id, load_value_2.procedure_id, load_value_2.variable_namespace_id, load_value_2.variable_id)
+          AND later_load_2.version > load_value_2.version)
+JOIN public.procedures run_3 ON (run_3.parent_procedure_namespace_id, run_3.parent_procedure_id) = (run_2.namespace_id, run_2.id)
+JOIN public.procedure_template_steps step_3 ON (step_3.parent_template_namespace_id, step_3.parent_template_id, step_3.namespace_id, step_3.id)
+    = (run_3.parent_template_namespace_id, run_3.parent_template_id, run_3.step_namespace_id, run_3.step_id)
+JOIN public.procedure_template_call_bindings binding_3
+    ON (binding_3.step_namespace_id, binding_3.step_id, binding_3.parent_template_namespace_id, binding_3.parent_template_id, binding_3.child_template_namespace_id, binding_3.child_template_id,
+        binding_3.parent_variable_namespace_id, binding_3.parent_variable_id)
+     = (run_3.step_namespace_id, run_3.step_id, run_3.parent_template_namespace_id, run_3.parent_template_id, run_3.procedure_template_namespace_id, run_3.procedure_template_id,
+        binding_2.child_variable_namespace_id, binding_2.child_variable_id)
+    AND binding_3.child_direction_id = 'output'
+LEFT JOIN public.procedure_template_call_bindings bound_3
+    ON run_3.for_each_asset_id IS NULL
+    AND (bound_3.step_namespace_id, bound_3.step_id, bound_3.parent_template_namespace_id, bound_3.parent_template_id, bound_3.child_template_namespace_id, bound_3.child_template_id,
+        bound_3.parent_variable_namespace_id, bound_3.parent_variable_id)
+     = (run_3.step_namespace_id, run_3.step_id, run_3.parent_template_namespace_id, run_3.parent_template_id, run_3.procedure_template_namespace_id, run_3.procedure_template_id,
+        step_3.for_each_variable_namespace_id, step_3.for_each_variable_id)
+LEFT JOIN public.procedure_values load_value_3
+    ON (load_value_3.procedure_namespace_id, load_value_3.procedure_id, load_value_3.variable_namespace_id, load_value_3.variable_id)
+     = (run_3.namespace_id, run_3.id, bound_3.child_variable_namespace_id, bound_3.child_variable_id)
+    AND NOT EXISTS (
+        SELECT 1 FROM public.procedure_values later_load_3
+        WHERE (later_load_3.procedure_namespace_id, later_load_3.procedure_id, later_load_3.variable_namespace_id, later_load_3.variable_id)
+              = (load_value_3.procedure_namespace_id, load_value_3.procedure_id, load_value_3.variable_namespace_id, load_value_3.variable_id)
+          AND later_load_3.version > load_value_3.version)
+JOIN public.procedures run_4 ON (run_4.parent_procedure_namespace_id, run_4.parent_procedure_id) = (run_3.namespace_id, run_3.id)
+JOIN public.procedure_template_steps step_4 ON (step_4.parent_template_namespace_id, step_4.parent_template_id, step_4.namespace_id, step_4.id)
+    = (run_4.parent_template_namespace_id, run_4.parent_template_id, run_4.step_namespace_id, run_4.step_id)
+JOIN public.procedure_template_call_bindings binding_4
+    ON (binding_4.step_namespace_id, binding_4.step_id, binding_4.parent_template_namespace_id, binding_4.parent_template_id, binding_4.child_template_namespace_id, binding_4.child_template_id,
+        binding_4.parent_variable_namespace_id, binding_4.parent_variable_id)
+     = (run_4.step_namespace_id, run_4.step_id, run_4.parent_template_namespace_id, run_4.parent_template_id, run_4.procedure_template_namespace_id, run_4.procedure_template_id,
+        binding_3.child_variable_namespace_id, binding_3.child_variable_id)
+    AND binding_4.child_direction_id = 'output'
+LEFT JOIN public.procedure_template_call_bindings bound_4
+    ON run_4.for_each_asset_id IS NULL
+    AND (bound_4.step_namespace_id, bound_4.step_id, bound_4.parent_template_namespace_id, bound_4.parent_template_id, bound_4.child_template_namespace_id, bound_4.child_template_id,
+        bound_4.parent_variable_namespace_id, bound_4.parent_variable_id)
+     = (run_4.step_namespace_id, run_4.step_id, run_4.parent_template_namespace_id, run_4.parent_template_id, run_4.procedure_template_namespace_id, run_4.procedure_template_id,
+        step_4.for_each_variable_namespace_id, step_4.for_each_variable_id)
+LEFT JOIN public.procedure_values load_value_4
+    ON (load_value_4.procedure_namespace_id, load_value_4.procedure_id, load_value_4.variable_namespace_id, load_value_4.variable_id)
+     = (run_4.namespace_id, run_4.id, bound_4.child_variable_namespace_id, bound_4.child_variable_id)
+    AND NOT EXISTS (
+        SELECT 1 FROM public.procedure_values later_load_4
+        WHERE (later_load_4.procedure_namespace_id, later_load_4.procedure_id, later_load_4.variable_namespace_id, later_load_4.variable_id)
+              = (load_value_4.procedure_namespace_id, load_value_4.procedure_id, load_value_4.variable_namespace_id, load_value_4.variable_id)
+          AND later_load_4.version > load_value_4.version)
+LEFT JOIN public.procedure_values recorded
+    ON (recorded.procedure_namespace_id, recorded.procedure_id, recorded.variable_namespace_id, recorded.variable_id)
+     = (run_4.namespace_id, run_4.id, binding_4.child_variable_namespace_id, binding_4.child_variable_id)
+LEFT JOIN public.asset_property_values written
+    ON (written.writing_procedure_namespace_id, written.writing_procedure_id, written.writing_variable_namespace_id, written.writing_variable_id)
+     = (run_4.namespace_id, run_4.id, binding_4.child_variable_namespace_id, binding_4.child_variable_id)
+LEFT JOIN public.procedure_load_samples held_3
+    ON (held_3.load_resource_namespace_id, held_3.load_resource_id, held_3.load_namespace_id, held_3.load_id)
+     = (load_value_3.procedure_namespace_id, load_value_3.procedure_id, load_value_3.namespace_id, load_value_3.id)
+    AND held_3.asset_namespace_id = CASE WHEN run_4.for_each_asset_id IS NOT NULL THEN run_4.for_each_asset_namespace_id END
+    AND held_3.asset_id = CASE WHEN run_4.for_each_asset_id IS NOT NULL THEN run_4.for_each_asset_id END
+LEFT JOIN public.procedure_load_samples held_2
+    ON (held_2.load_resource_namespace_id, held_2.load_resource_id, held_2.load_namespace_id, held_2.load_id)
+     = (load_value_2.procedure_namespace_id, load_value_2.procedure_id, load_value_2.namespace_id, load_value_2.id)
+    AND held_2.asset_namespace_id = CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_namespace_id ELSE CASE WHEN run_4.for_each_asset_id IS NOT NULL THEN run_4.for_each_asset_namespace_id END END
+    AND held_2.asset_id = CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_id ELSE CASE WHEN run_4.for_each_asset_id IS NOT NULL THEN run_4.for_each_asset_id END END
+LEFT JOIN public.procedure_load_samples held_1
+    ON (held_1.load_resource_namespace_id, held_1.load_resource_id, held_1.load_namespace_id, held_1.load_id)
+     = (load_value_1.procedure_namespace_id, load_value_1.procedure_id, load_value_1.namespace_id, load_value_1.id)
+    AND held_1.asset_namespace_id = CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.for_each_asset_namespace_id ELSE CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_namespace_id ELSE CASE WHEN run_4.for_each_asset_id IS NOT NULL THEN run_4.for_each_asset_namespace_id END END END
+    AND held_1.asset_id = CASE WHEN run_2.for_each_asset_id IS NOT NULL THEN run_2.for_each_asset_id ELSE CASE WHEN run_3.for_each_asset_id IS NOT NULL THEN run_3.for_each_asset_id ELSE CASE WHEN run_4.for_each_asset_id IS NOT NULL THEN run_4.for_each_asset_id END END END
+WHERE recorded.id IS NOT NULL OR written.id IS NOT NULL;
+-- The values recorded in the frame of a run, each read of a shared load once per sample.
+CREATE VIEW frame_values_recorded WITH (security_invoker = true) AS
+SELECT frame.procedure_namespace_id, frame.procedure_id, frame.variable_namespace_id, frame.variable_id, frame.value_namespace_id, frame.value_id,
+    frame.value_resource_namespace_id, frame.value_resource_id, frame.version,
+    frame.source_procedure_namespace_id, frame.source_procedure_id, frame.status_id, frame.aborted,
+    coalesce(frame.sample_asset_namespace_id, shared.asset_namespace_id) AS sample_asset_namespace_id,
+    coalesce(frame.sample_asset_id, shared.asset_id) AS sample_asset_id,
+    coalesce(frame.iteration, shared.iteration) AS iteration
+FROM (SELECT * FROM public.frame_values_depth_0
+    UNION ALL SELECT * FROM public.frame_values_depth_1
+    UNION ALL SELECT * FROM public.frame_values_depth_2
+    UNION ALL SELECT * FROM public.frame_values_depth_3
+    UNION ALL SELECT * FROM public.frame_values_depth_4) frame
+LEFT JOIN public.procedure_load_samples shared ON (shared.load_resource_namespace_id, shared.load_resource_id, shared.load_namespace_id, shared.load_id)
+    = (frame.shared_load_resource_namespace_id, frame.shared_load_resource_id, frame.shared_load_namespace_id, frame.shared_load_id);
+-- The property each reading variable of a run reads, of the model or the asset its asset variable holds.
+CREATE VIEW frame_values_read WITH (security_invoker = true) AS
+SELECT held.procedure_namespace_id, held.procedure_id, property.variable_namespace_id, property.variable_id,
+    coalesce(measured.namespace_id, modelled.namespace_id) AS value_namespace_id, coalesce(measured.id, modelled.id) AS value_id,
+    coalesce(measured.asset_namespace_id, modelled.asset_model_namespace_id) AS value_resource_namespace_id,
+    coalesce(measured.asset_id, modelled.asset_model_id) AS value_resource_id, coalesce(measured.version, 1) AS version,
+    measured.writing_procedure_namespace_id AS source_procedure_namespace_id, measured.writing_procedure_id AS source_procedure_id,
+    held.status_id, held.aborted, held.sample_asset_namespace_id, held.sample_asset_id, held.iteration
+FROM public.procedures run
+JOIN public.procedure_template_property_variables property ON (property.resource_namespace_id, property.resource_id)
+    = (run.procedure_template_namespace_id, run.procedure_template_id) AND NOT property.writes
+JOIN public.model_property_declarations declared ON (declared.model_namespace_id, declared.model_id, declared.namespace_id, declared.id)
+    = (property.property_model_namespace_id, property.property_model_id, property.property_namespace_id, property.property_id)
+JOIN public.frame_values_recorded held ON (held.procedure_namespace_id, held.procedure_id, held.variable_namespace_id, held.variable_id)
+    = (run.namespace_id, run.id, property.asset_variable_namespace_id, property.asset_variable_id)
+JOIN public.values bound ON (bound.resource_namespace_id, bound.resource_id, bound.namespace_id, bound.id)
+    = (held.value_resource_namespace_id, held.value_resource_id, held.value_namespace_id, held.value_id)
+LEFT JOIN public.asset_property_values measured ON declared.applies_to_assets AND property.asset_variable_kind_id = 'asset'
+    AND (measured.asset_namespace_id, measured.asset_id, measured.declaration_namespace_id, measured.declaration_id)
+        = (bound.bound_asset_namespace_id, bound.bound_asset_id, property.property_namespace_id, property.property_id)
+    AND measured.holds_from <= run.started_at
+    AND NOT EXISTS (
+        SELECT 1 FROM public.asset_property_values later
+        WHERE (later.asset_namespace_id, later.asset_id, later.declaration_namespace_id, later.declaration_id)
+              = (measured.asset_namespace_id, measured.asset_id, measured.declaration_namespace_id, measured.declaration_id)
+          AND later.holds_from <= run.started_at
+          AND (later.holds_from > measured.holds_from OR (later.holds_from = measured.holds_from AND later.version > measured.version)))
+LEFT JOIN public.asset_model_ancestors line ON NOT (declared.applies_to_assets AND property.asset_variable_kind_id = 'asset')
+    AND (line.descendant_model_namespace_id, line.descendant_model_id) = (bound.bound_asset_model_namespace_id, bound.bound_asset_model_id)
+LEFT JOIN public.model_property_values modelled
+    ON (modelled.asset_model_namespace_id, modelled.asset_model_id, modelled.declaration_namespace_id, modelled.declaration_id)
+        = (line.ancestor_model_namespace_id, line.ancestor_model_id, property.property_namespace_id, property.property_id)
+    AND NOT EXISTS (
+        SELECT 1 FROM public.model_property_values nearer
+        JOIN public.asset_model_ancestors nearer_line ON (nearer_line.ancestor_model_namespace_id, nearer_line.ancestor_model_id)
+            = (nearer.asset_model_namespace_id, nearer.asset_model_id)
+        JOIN public.asset_model_ancestors below ON (below.descendant_model_namespace_id, below.descendant_model_id)
+            = (nearer.asset_model_namespace_id, nearer.asset_model_id)
+        WHERE (nearer.declaration_namespace_id, nearer.declaration_id) = (modelled.declaration_namespace_id, modelled.declaration_id)
+          AND (nearer_line.descendant_model_namespace_id, nearer_line.descendant_model_id) = (bound.bound_asset_model_namespace_id, bound.bound_asset_model_id)
+          AND (below.ancestor_model_namespace_id, below.ancestor_model_id) = (modelled.asset_model_namespace_id, modelled.asset_model_id)
+          AND (nearer.asset_model_namespace_id, nearer.asset_model_id) <> (modelled.asset_model_namespace_id, modelled.asset_model_id))
+WHERE (measured.id IS NOT NULL OR modelled.id IS NOT NULL)
+    AND NOT EXISTS (
+        SELECT 1 FROM public.procedure_values current
+        JOIN public.procedure_values corrected ON (corrected.procedure_namespace_id, corrected.procedure_id, corrected.variable_namespace_id, corrected.variable_id)
+            = (current.procedure_namespace_id, current.procedure_id, current.variable_namespace_id, current.variable_id) AND corrected.version > current.version
+        WHERE (current.procedure_namespace_id, current.procedure_id, current.namespace_id, current.id)
+            = (held.source_procedure_namespace_id, held.source_procedure_id, held.value_namespace_id, held.value_id));
+CREATE VIEW frame_values WITH (security_invoker = true) AS
+SELECT * FROM public.frame_values_recorded UNION ALL SELECT * FROM public.frame_values_read;
+COMMENT ON VIEW frame_values IS 'Each value a run reads under a variable of its template, recorded by the run itself, handed up as an output by a run up to four calls below, or read from a property of an asset or a model.';
+REVOKE ALL ON frame_values_depth_0, frame_values_depth_1, frame_values_depth_2, frame_values_depth_3, frame_values_depth_4, frame_values_recorded, frame_values_read, frame_values FROM PUBLIC;
+GRANT SELECT ON frame_values_depth_0, frame_values_depth_1, frame_values_depth_2, frame_values_depth_3, frame_values_depth_4, frame_values_recorded, frame_values_read, frame_values TO aps_writer;
+
+GRANT SELECT ON asset_value_inheritances TO aps_writer;
+GRANT UPDATE (bound_asset_namespace_id, bound_asset_id) ON public.values TO aps_writer;
+
+-- Whether a model is or descends from the model a declaration names, or from the one a run chose for a declaration typed by a variable.
+CREATE FUNCTION satisfies_declared_model(held_model_namespace_id UUID, held_model_id UUID, declaration_owner_namespace_id UUID, declaration_owner_id UUID,
+    declaration_namespace_id UUID, declaration_id UUID, run_namespace_id UUID, run_id UUID) RETURNS BOOLEAN LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT EXISTS (
+        SELECT 1 FROM public.value_declarations declaration
+        JOIN public.asset_model_ancestors ancestry ON (ancestry.descendant_model_namespace_id, ancestry.descendant_model_id) = ($1, $2)
+        WHERE (declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id) = ($3, $4, $5, $6)
+          AND ((ancestry.ancestor_model_namespace_id, ancestry.ancestor_model_id) = (declaration.asset_model_namespace_id, declaration.asset_model_id)
+            OR EXISTS (
+                SELECT 1 FROM public.frame_values chosen
+                JOIN public.values stored ON (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
+                    = (chosen.value_resource_namespace_id, chosen.value_resource_id, chosen.value_namespace_id, chosen.value_id)
+                WHERE (chosen.procedure_namespace_id, chosen.procedure_id, chosen.variable_namespace_id, chosen.variable_id)
+                      = ($7, $8, declaration.typing_declaration_namespace_id, declaration.typing_declaration_id)
+                  AND (stored.bound_asset_model_namespace_id, stored.bound_asset_model_id) = (ancestry.ancestor_model_namespace_id, ancestry.ancestor_model_id)
+                  AND NOT chosen.aborted
+                  AND NOT EXISTS (
+                      SELECT 1 FROM public.frame_values later
+                      WHERE (later.procedure_namespace_id, later.procedure_id, later.variable_namespace_id, later.variable_id)
+                            = (chosen.procedure_namespace_id, chosen.procedure_id, chosen.variable_namespace_id, chosen.variable_id)
+                        AND later.version > chosen.version AND NOT later.aborted))))
+$$;
+ALTER FUNCTION satisfies_declared_model(UUID, UUID, UUID, UUID, UUID, UUID, UUID, UUID) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION satisfies_declared_model(UUID, UUID, UUID, UUID, UUID, UUID, UUID, UUID) FROM PUBLIC;
+
+-- Refuses an asset outside the model its run chose for it.
+CREATE FUNCTION guard_typed_value_model() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.value_declarations declaration
+        WHERE (declaration.owner_namespace_id, declaration.owner_id) = (NEW.declaration_owner_namespace_id, NEW.declaration_owner_id)
+          AND (declaration.namespace_id, declaration.id) = (NEW.declaration_namespace_id, NEW.declaration_id)
+          AND declaration.typing_declaration_id IS NOT NULL
+    ) AND NOT public.satisfies_declared_model(NEW.bound_asset_model_namespace_id, NEW.bound_asset_model_id, NEW.declaration_owner_namespace_id, NEW.declaration_owner_id,
+        NEW.declaration_namespace_id, NEW.declaration_id, NEW.resource_namespace_id, NEW.resource_id) THEN
+        RAISE EXCEPTION 'Asset model does not satisfy its declaration' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION guard_typed_value_model() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_typed_value_model() FROM PUBLIC;
+-- Rejects an asset of another model than the one its run chose.
+CREATE TRIGGER values_typed_model AFTER INSERT ON public.values
+    FOR EACH ROW WHEN (NEW.table_name_id = 'procedure_values'::public.table_kind AND NEW.storage_id = 'asset'::public.value_storage) EXECUTE FUNCTION guard_typed_value_model();
+
+-- Names the asset of a value known by its model, once and while its run is open, and carries the name to the values sharing the asset.
+CREATE FUNCTION fill_value_asset() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF OLD.bound_asset_id IS NOT NULL THEN
+        RAISE EXCEPTION 'Asset value already names its asset' USING ERRCODE = 'check_violation';
+    END IF;
+    PERFORM public.lock_procedure(NEW.organization_namespace_id, NEW.organization_id, NEW.resource_namespace_id, NEW.resource_id);
+    IF EXISTS (
+        SELECT 1 FROM public.procedures run
+        WHERE (run.namespace_id, run.id) = (NEW.resource_namespace_id, NEW.resource_id) AND run.status_id IN ('completed', 'aborted', 'skipped', 'failed')
+    ) AND NOT EXISTS (
+        SELECT 1 FROM public.asset_value_inheritances shared
+        JOIN public.values relative ON (relative.bound_asset_namespace_id, relative.bound_asset_id) = (NEW.bound_asset_namespace_id, NEW.bound_asset_id)
+            AND (((shared.resource_namespace_id, shared.resource_id, shared.value_namespace_id, shared.value_id) = (NEW.resource_namespace_id, NEW.resource_id, NEW.namespace_id, NEW.id)
+                AND (relative.resource_namespace_id, relative.resource_id, relative.namespace_id, relative.id)
+                    = (shared.parent_resource_namespace_id, shared.parent_resource_id, shared.parent_value_namespace_id, shared.parent_value_id))
+              OR ((shared.parent_resource_namespace_id, shared.parent_resource_id, shared.parent_value_namespace_id, shared.parent_value_id)
+                    = (NEW.resource_namespace_id, NEW.resource_id, NEW.namespace_id, NEW.id)
+                AND (relative.resource_namespace_id, relative.resource_id, relative.namespace_id, relative.id)
+                    = (shared.resource_namespace_id, shared.resource_id, shared.value_namespace_id, shared.value_id)))
+    ) THEN
+        RAISE EXCEPTION 'Asset is filled only while its run is open' USING ERRCODE = 'check_violation';
+    END IF;
+    UPDATE public.values stored SET bound_asset_namespace_id = NEW.bound_asset_namespace_id, bound_asset_id = NEW.bound_asset_id
+        FROM public.asset_value_inheritances shared
+        WHERE (shared.resource_namespace_id, shared.resource_id, shared.value_namespace_id, shared.value_id) = (NEW.resource_namespace_id, NEW.resource_id, NEW.namespace_id, NEW.id)
+          AND (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
+              = (shared.parent_resource_namespace_id, shared.parent_resource_id, shared.parent_value_namespace_id, shared.parent_value_id)
+          AND stored.bound_asset_id IS NULL;
+    UPDATE public.values stored SET bound_asset_namespace_id = NEW.bound_asset_namespace_id, bound_asset_id = NEW.bound_asset_id
+        FROM public.asset_value_inheritances shared
+        WHERE (shared.parent_resource_namespace_id, shared.parent_resource_id, shared.parent_value_namespace_id, shared.parent_value_id)
+              = (NEW.resource_namespace_id, NEW.resource_id, NEW.namespace_id, NEW.id)
+          AND (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
+              = (shared.resource_namespace_id, shared.resource_id, shared.value_namespace_id, shared.value_id)
+          AND stored.bound_asset_id IS NULL;
+    IF EXISTS (
+        SELECT 1 FROM public.asset_value_inheritances shared
+        JOIN public.values parent ON (parent.resource_namespace_id, parent.resource_id, parent.namespace_id, parent.id)
+            = (shared.parent_resource_namespace_id, shared.parent_resource_id, shared.parent_value_namespace_id, shared.parent_value_id)
+        WHERE (shared.resource_namespace_id, shared.resource_id, shared.value_namespace_id, shared.value_id) = (NEW.resource_namespace_id, NEW.resource_id, NEW.namespace_id, NEW.id)
+          AND (parent.bound_asset_namespace_id, parent.bound_asset_id) IS DISTINCT FROM (NEW.bound_asset_namespace_id, NEW.bound_asset_id)
+    ) THEN
+        RAISE EXCEPTION 'Inherited value holds another asset' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION fill_value_asset() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION fill_value_asset() FROM PUBLIC;
+-- Rejects a second name and a name given to a closed run, and shares the name with the runs that hold the same asset.
+CREATE TRIGGER values_fill AFTER UPDATE OF bound_asset_namespace_id, bound_asset_id ON public.values
+    FOR EACH ROW WHEN (NEW.table_name_id = 'procedure_values'::public.table_kind
+        AND (OLD.bound_asset_namespace_id, OLD.bound_asset_id) IS DISTINCT FROM (NEW.bound_asset_namespace_id, NEW.bound_asset_id)) EXECUTE FUNCTION fill_value_asset();
+
+-- Refuses an inheritance from outside the frame of the caller, and one between values that hold no common asset or whose roles do not fit.
+CREATE FUNCTION guard_asset_value_inheritance() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    child public.values%ROWTYPE;
+    parent public.values%ROWTYPE;
+    caller_namespace_id UUID;
+    caller_id UUID;
+BEGIN
+    SELECT run.parent_procedure_namespace_id, run.parent_procedure_id INTO caller_namespace_id, caller_id
+        FROM public.procedures run WHERE (run.namespace_id, run.id) = (NEW.resource_namespace_id, NEW.resource_id);
+    IF caller_id IS NOT NULL THEN
+        PERFORM public.lock_procedure(NEW.organization_namespace_id, NEW.organization_id, caller_namespace_id, caller_id);
+    END IF;
+    SELECT * INTO child FROM public.values stored
+        WHERE (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id) = (NEW.resource_namespace_id, NEW.resource_id, NEW.value_namespace_id, NEW.value_id);
+    SELECT * INTO parent FROM public.values stored
+        WHERE (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
+            = (NEW.parent_resource_namespace_id, NEW.parent_resource_id, NEW.parent_value_namespace_id, NEW.parent_value_id);
+    IF NOT EXISTS (
+        SELECT 1 FROM public.frame_values held
+        WHERE (held.procedure_namespace_id, held.procedure_id) = (caller_namespace_id, caller_id)
+          AND (held.value_resource_namespace_id, held.value_resource_id, held.value_namespace_id, held.value_id)
+              = (NEW.parent_resource_namespace_id, NEW.parent_resource_id, NEW.parent_value_namespace_id, NEW.parent_value_id)
+    ) THEN
+        RAISE EXCEPTION 'Inherited value is outside the frame of the caller' USING ERRCODE = 'check_violation';
+    END IF;
+    IF child.storage_id = 'asset'::public.value_storage AND parent.storage_id = 'asset'::public.value_storage THEN
+        IF (child.bound_asset_model_namespace_id, child.bound_asset_model_id) IS DISTINCT FROM (parent.bound_asset_model_namespace_id, parent.bound_asset_model_id) THEN
+            RAISE EXCEPTION 'Inherited value holds another model' USING ERRCODE = 'check_violation';
+        END IF;
+        IF (child.bound_asset_namespace_id, child.bound_asset_id) IS DISTINCT FROM (parent.bound_asset_namespace_id, parent.bound_asset_id) THEN
+            RAISE EXCEPTION 'Inherited value holds another asset' USING ERRCODE = 'check_violation';
+        END IF;
+        IF NOT EXISTS (
+            SELECT 1 FROM public.frame_values held
+            JOIN public.value_declarations declaration ON (declaration.namespace_id, declaration.id) = (held.variable_namespace_id, held.variable_id)
+            JOIN public.slot_role_pairs allowed ON (allowed.child_role_id, allowed.parent_role_id) = (child.role_id, declaration.role_id)
+            WHERE (held.procedure_namespace_id, held.procedure_id) = (caller_namespace_id, caller_id)
+              AND (held.value_resource_namespace_id, held.value_resource_id, held.value_namespace_id, held.value_id)
+                  = (NEW.parent_resource_namespace_id, NEW.parent_resource_id, NEW.parent_value_namespace_id, NEW.parent_value_id)
+        ) THEN
+            RAISE EXCEPTION 'Inherited value has an incompatible role' USING ERRCODE = 'check_violation';
+        END IF;
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION guard_asset_value_inheritance() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_asset_value_inheritance() FROM PUBLIC;
+-- Rejects an inheritance the frame of the caller does not hold.
+CREATE TRIGGER asset_value_inheritances_guard AFTER INSERT ON asset_value_inheritances
+    FOR EACH ROW EXECUTE FUNCTION guard_asset_value_inheritance();
+
+-- Refuses a second current value naming one asset as produced. A run that was aborted or failed produced nothing, and an inherited value is the product of its caller.
+CREATE FUNCTION check_produced_once() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM public.lock_asset(NEW.bound_asset_namespace_id, NEW.bound_asset_id);
+    IF (
+        SELECT count(*) FROM public.values stored
+        JOIN public.procedure_values recorded ON (recorded.procedure_namespace_id, recorded.procedure_id, recorded.namespace_id, recorded.id)
+            = (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
+        JOIN public.procedures run ON (run.namespace_id, run.id) = (recorded.procedure_namespace_id, recorded.procedure_id)
+        WHERE (stored.bound_asset_namespace_id, stored.bound_asset_id) = (NEW.bound_asset_namespace_id, NEW.bound_asset_id)
+          AND stored.role_id = 'produced' AND run.status_id NOT IN ('aborted', 'failed')
+          AND NOT EXISTS (
+              SELECT 1 FROM public.procedure_values later
+              WHERE (later.procedure_namespace_id, later.procedure_id, later.variable_namespace_id, later.variable_id)
+                    = (recorded.procedure_namespace_id, recorded.procedure_id, recorded.variable_namespace_id, recorded.variable_id) AND later.version > recorded.version)
+          AND NOT EXISTS (
+              SELECT 1 FROM public.asset_value_inheritances shared
+              WHERE (shared.resource_namespace_id, shared.resource_id, shared.value_namespace_id, shared.value_id)
+                    = (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id))
+    ) > 1 THEN
+        RAISE EXCEPTION 'Asset is produced by another value' USING ERRCODE = 'unique_violation', CONSTRAINT = 'values_produced_once';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION check_produced_once() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION check_produced_once() FROM PUBLIC;
+-- Rejects a transaction that leaves one asset produced twice.
+CREATE CONSTRAINT TRIGGER values_produced_once AFTER INSERT OR UPDATE OF bound_asset_namespace_id, bound_asset_id ON public.values DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW WHEN (NEW.table_name_id = 'procedure_values'::public.table_kind AND NEW.role_id = 'produced' AND NEW.bound_asset_id IS NOT NULL) EXECUTE FUNCTION check_produced_once();
+
+-- Refuses a run that ends completed while a value demanding its asset holds a model alone.
+CREATE FUNCTION check_required_assets() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_values recorded
+        JOIN public.values stored ON (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
+            = (recorded.procedure_namespace_id, recorded.procedure_id, recorded.namespace_id, recorded.id)
+        JOIN public.value_declarations declaration ON (declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id)
+            = (stored.declaration_owner_namespace_id, stored.declaration_owner_id, stored.declaration_namespace_id, stored.declaration_id)
+        WHERE (recorded.procedure_namespace_id, recorded.procedure_id) = (NEW.namespace_id, NEW.id)
+          AND declaration.requires_asset AND stored.bound_asset_id IS NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM public.procedure_values later
+              WHERE (later.procedure_namespace_id, later.procedure_id, later.variable_namespace_id, later.variable_id)
+                    = (recorded.procedure_namespace_id, recorded.procedure_id, recorded.variable_namespace_id, recorded.variable_id) AND later.version > recorded.version)
+    ) THEN
+        RAISE EXCEPTION 'Asset variable requires its asset' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION check_required_assets() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION check_required_assets() FROM PUBLIC;
+-- Rejects a completion that leaves a demanded asset unnamed.
+CREATE CONSTRAINT TRIGGER procedures_required_assets AFTER UPDATE OF status_id ON procedures DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW WHEN (OLD.status_id <> 'completed' AND NEW.status_id = 'completed') EXECUTE FUNCTION check_required_assets();
+
+-- Refuses an element of another model than its collection declares, one added to a recorded collection, and a new sample once a step waiting for the batch started.
+CREATE FUNCTION guard_collection_element() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.values collection
+        JOIN public.assets asset ON (asset.namespace_id, asset.id) = (NEW.asset_namespace_id, NEW.asset_id)
+        WHERE (collection.resource_namespace_id, collection.resource_id, collection.namespace_id, collection.id)
+              = (NEW.collection_resource_namespace_id, NEW.collection_resource_id, NEW.collection_namespace_id, NEW.collection_id)
+          AND NOT public.satisfies_declared_model(asset.model_namespace_id, asset.model_id, collection.declaration_owner_namespace_id, collection.declaration_owner_id,
+              collection.declaration_namespace_id, collection.declaration_id, collection.resource_namespace_id, collection.resource_id)
+    ) THEN
+        RAISE EXCEPTION 'Collection element has incompatible model' USING ERRCODE = 'check_violation';
+    END IF;
+    PERFORM public.lock_procedure(NEW.organization_namespace_id, NEW.organization_id, NEW.collection_resource_namespace_id, NEW.collection_resource_id);
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_values recorded
+        WHERE (recorded.procedure_namespace_id, recorded.procedure_id, recorded.namespace_id, recorded.id)
+              = (NEW.collection_resource_namespace_id, NEW.collection_resource_id, NEW.collection_namespace_id, NEW.collection_id) AND recorded.recorded_at < now()
+    ) THEN
+        RAISE EXCEPTION 'Recorded collections require a new version' USING ERRCODE = 'check_violation';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_values recorded
+        JOIN public.procedures run ON (run.parent_procedure_namespace_id, run.parent_procedure_id) = (recorded.procedure_namespace_id, recorded.procedure_id)
+        JOIN public.procedure_template_steps step ON (step.parent_template_namespace_id, step.parent_template_id, step.namespace_id, step.id)
+            = (run.parent_template_namespace_id, run.parent_template_id, run.step_namespace_id, run.step_id)
+        WHERE (recorded.procedure_namespace_id, recorded.procedure_id, recorded.namespace_id, recorded.id)
+              = (NEW.collection_resource_namespace_id, NEW.collection_resource_id, NEW.collection_namespace_id, NEW.collection_id)
+          AND recorded.version > 1 AND run.started_at IS NOT NULL AND step.waits_for_batch
+          AND (step.for_each_variable_namespace_id, step.for_each_variable_id) = (recorded.variable_namespace_id, recorded.variable_id)
+          AND NOT EXISTS (
+              SELECT 1 FROM public.procedure_values earlier
+              JOIN public.asset_collection_elements listed ON (listed.collection_resource_namespace_id, listed.collection_resource_id, listed.collection_namespace_id, listed.collection_id)
+                  = (earlier.procedure_namespace_id, earlier.procedure_id, earlier.namespace_id, earlier.id)
+              WHERE (earlier.procedure_namespace_id, earlier.procedure_id, earlier.variable_namespace_id, earlier.variable_id, earlier.version)
+                    = (recorded.procedure_namespace_id, recorded.procedure_id, recorded.variable_namespace_id, recorded.variable_id, recorded.version - 1)
+                AND (listed.asset_namespace_id, listed.asset_id) = (NEW.asset_namespace_id, NEW.asset_id))
+    ) THEN
+        RAISE EXCEPTION 'Batch step already started' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION guard_collection_element() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_collection_element() FROM PUBLIC;
+-- Rejects an element its collection cannot take.
+CREATE TRIGGER asset_collection_elements_guard AFTER INSERT ON asset_collection_elements
+    FOR EACH ROW EXECUTE FUNCTION guard_collection_element();
+
+-- Refuses a version of a collection that leaves out a sample with a run, a load, a decision or a stop.
+CREATE FUNCTION check_collection_history() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM public.lock_procedure(NEW.organization_namespace_id, NEW.organization_id, NEW.procedure_namespace_id, NEW.procedure_id);
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_values earlier
+        JOIN public.asset_collection_elements dropped ON (dropped.collection_resource_namespace_id, dropped.collection_resource_id, dropped.collection_namespace_id, dropped.collection_id)
+            = (earlier.procedure_namespace_id, earlier.procedure_id, earlier.namespace_id, earlier.id)
+        WHERE (earlier.procedure_namespace_id, earlier.procedure_id, earlier.variable_namespace_id, earlier.variable_id, earlier.version)
+              = (NEW.procedure_namespace_id, NEW.procedure_id, NEW.variable_namespace_id, NEW.variable_id, NEW.version - 1)
+          AND NOT EXISTS (
+              SELECT 1 FROM public.asset_collection_elements kept
+              WHERE (kept.collection_resource_namespace_id, kept.collection_resource_id, kept.collection_namespace_id, kept.collection_id)
+                    = (NEW.procedure_namespace_id, NEW.procedure_id, NEW.namespace_id, NEW.id)
+                AND (kept.asset_namespace_id, kept.asset_id) = (dropped.asset_namespace_id, dropped.asset_id))
+          AND (EXISTS (
+                  SELECT 1 FROM public.procedures run
+                  JOIN public.procedure_values batch ON (batch.procedure_namespace_id, batch.procedure_id, batch.namespace_id, batch.id)
+                      = (run.parent_procedure_namespace_id, run.parent_procedure_id, run.for_each_value_namespace_id, run.for_each_value_id)
+                  WHERE (batch.procedure_namespace_id, batch.procedure_id, batch.variable_namespace_id, batch.variable_id)
+                          = (NEW.procedure_namespace_id, NEW.procedure_id, NEW.variable_namespace_id, NEW.variable_id)
+                    AND (run.for_each_asset_namespace_id, run.for_each_asset_id) = (dropped.asset_namespace_id, dropped.asset_id))
+              OR EXISTS (
+                  SELECT 1 FROM public.procedure_load_samples loaded
+                  JOIN public.procedure_values batch ON (batch.procedure_namespace_id, batch.procedure_id, batch.namespace_id, batch.id)
+                      = (loaded.batch_resource_namespace_id, loaded.batch_resource_id, loaded.batch_namespace_id, loaded.batch_id)
+                  WHERE (batch.procedure_namespace_id, batch.procedure_id, batch.variable_namespace_id, batch.variable_id)
+                          = (NEW.procedure_namespace_id, NEW.procedure_id, NEW.variable_namespace_id, NEW.variable_id)
+                    AND (loaded.asset_namespace_id, loaded.asset_id) = (dropped.asset_namespace_id, dropped.asset_id))
+              OR EXISTS (
+                  SELECT 1 FROM public.procedure_decisions decision
+                  JOIN public.procedure_values batch ON (batch.procedure_namespace_id, batch.procedure_id, batch.namespace_id, batch.id)
+                      = (decision.parent_procedure_namespace_id, decision.parent_procedure_id, decision.for_each_value_namespace_id, decision.for_each_value_id)
+                  WHERE (batch.procedure_namespace_id, batch.procedure_id, batch.variable_namespace_id, batch.variable_id)
+                          = (NEW.procedure_namespace_id, NEW.procedure_id, NEW.variable_namespace_id, NEW.variable_id)
+                    AND (decision.for_each_asset_namespace_id, decision.for_each_asset_id) = (dropped.asset_namespace_id, dropped.asset_id))
+              OR EXISTS (
+                  SELECT 1 FROM public.procedure_step_stop_samples stopped
+                  JOIN public.procedure_values batch ON (batch.procedure_namespace_id, batch.procedure_id, batch.namespace_id, batch.id)
+                      = (stopped.parent_procedure_namespace_id, stopped.parent_procedure_id, stopped.for_each_value_namespace_id, stopped.for_each_value_id)
+                  WHERE (batch.procedure_namespace_id, batch.procedure_id, batch.variable_namespace_id, batch.variable_id)
+                          = (NEW.procedure_namespace_id, NEW.procedure_id, NEW.variable_namespace_id, NEW.variable_id)
+                    AND (stopped.asset_namespace_id, stopped.asset_id) = (dropped.asset_namespace_id, dropped.asset_id)))
+    ) THEN
+        RAISE EXCEPTION 'Sample has a history in this run' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+GRANT SELECT ON procedure_step_stop_samples TO aps_writer;
+ALTER FUNCTION check_collection_history() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION check_collection_history() FROM PUBLIC;
+-- Rejects a version of a batch that drops a sample a run already worked on.
+CREATE CONSTRAINT TRIGGER procedure_values_collection_history AFTER INSERT ON procedure_values DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW WHEN (NEW.version > 1) EXECUTE FUNCTION check_collection_history();
+
+-- The assets each run holds under a role, in the current version of its values, one by one or in a collection, or as the sample it runs for.
+CREATE VIEW held_assets WITH (security_invoker = true) AS
+SELECT recorded.procedure_namespace_id, recorded.procedure_id, stored.role_id, stored.bound_asset_namespace_id AS asset_namespace_id, stored.bound_asset_id AS asset_id
+FROM public.procedure_values recorded
+JOIN public.values stored ON (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
+    = (recorded.procedure_namespace_id, recorded.procedure_id, recorded.namespace_id, recorded.id)
+WHERE stored.bound_asset_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM public.procedure_values later
+    WHERE (later.procedure_namespace_id, later.procedure_id, later.variable_namespace_id, later.variable_id)
+          = (recorded.procedure_namespace_id, recorded.procedure_id, recorded.variable_namespace_id, recorded.variable_id) AND later.version > recorded.version)
+UNION ALL
+SELECT recorded.procedure_namespace_id, recorded.procedure_id, stored.role_id, element.asset_namespace_id, element.asset_id
+FROM public.procedure_values recorded
+JOIN public.values stored ON (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
+    = (recorded.procedure_namespace_id, recorded.procedure_id, recorded.namespace_id, recorded.id)
+JOIN public.asset_collection_elements element ON (element.collection_resource_namespace_id, element.collection_resource_id, element.collection_namespace_id, element.collection_id)
+    = (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
+WHERE NOT EXISTS (
+    SELECT 1 FROM public.procedure_values later
+    WHERE (later.procedure_namespace_id, later.procedure_id, later.variable_namespace_id, later.variable_id)
+          = (recorded.procedure_namespace_id, recorded.procedure_id, recorded.variable_namespace_id, recorded.variable_id) AND later.version > recorded.version)
+UNION ALL
+SELECT recorded.procedure_namespace_id, recorded.procedure_id, stored.role_id, loaded.asset_namespace_id, loaded.asset_id
+FROM public.procedure_values recorded
+JOIN public.values stored ON (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
+    = (recorded.procedure_namespace_id, recorded.procedure_id, recorded.namespace_id, recorded.id)
+JOIN public.procedure_load_samples loaded ON (loaded.load_resource_namespace_id, loaded.load_resource_id, loaded.load_namespace_id, loaded.load_id)
+    = (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
+WHERE NOT EXISTS (
+    SELECT 1 FROM public.procedure_values later
+    WHERE (later.procedure_namespace_id, later.procedure_id, later.variable_namespace_id, later.variable_id)
+          = (recorded.procedure_namespace_id, recorded.procedure_id, recorded.variable_namespace_id, recorded.variable_id) AND later.version > recorded.version)
+UNION ALL
+SELECT run.namespace_id, run.id, binding.child_role_id, run.for_each_asset_namespace_id, run.for_each_asset_id
+FROM public.procedures run
+JOIN public.procedure_template_steps step ON (step.parent_template_namespace_id, step.parent_template_id, step.namespace_id, step.id)
+    = (run.parent_template_namespace_id, run.parent_template_id, run.step_namespace_id, run.step_id)
+JOIN public.procedure_template_call_bindings binding ON (binding.parent_template_namespace_id, binding.parent_template_id, binding.step_namespace_id, binding.step_id)
+        = (step.parent_template_namespace_id, step.parent_template_id, step.namespace_id, step.id)
+    AND (binding.child_template_namespace_id, binding.child_template_id, binding.parent_variable_namespace_id, binding.parent_variable_id)
+        = (run.procedure_template_namespace_id, run.procedure_template_id, step.for_each_variable_namespace_id, step.for_each_variable_id)
+WHERE run.for_each_asset_id IS NOT NULL;
+-- What each asset was made from, every asset that the run producing it consumed or took as input.
+CREATE VIEW asset_sources WITH (security_invoker = true) AS
+SELECT DISTINCT product.asset_namespace_id, product.asset_id, source.asset_namespace_id AS source_asset_namespace_id, source.asset_id AS source_asset_id,
+    product.procedure_namespace_id, product.procedure_id
+FROM public.held_assets product
+JOIN public.procedures run ON (run.namespace_id, run.id) = (product.procedure_namespace_id, product.procedure_id) AND run.status_id NOT IN ('aborted', 'failed')
+JOIN public.held_assets source ON (source.procedure_namespace_id, source.procedure_id) = (product.procedure_namespace_id, product.procedure_id) AND source.role_id IN ('consumed', 'input')
+WHERE product.role_id = 'produced';
+COMMENT ON VIEW held_assets IS 'Each asset a run holds under a role, in the current version of its values, one by one, in a collection or a load, or as the sample the run is for.';
+COMMENT ON VIEW asset_sources IS 'Each asset with an asset it was made from, one that the run producing it consumed or took as input.';
+REVOKE ALL ON held_assets, asset_sources FROM PUBLIC;
+GRANT SELECT ON held_assets, asset_sources TO aps_writer;
+GRANT SELECT ON held_assets, asset_sources TO authenticated, bot_installation, delegated;
+
+-- Refuses a run that ends completed while an output that is neither nullable nor defaulted has no value outside an aborted attempt.
+CREATE FUNCTION check_required_outputs() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_template_variables variable
+        JOIN public.value_declarations declaration ON (declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id)
+            = (variable.procedure_template_namespace_id, variable.procedure_template_id, variable.namespace_id, variable.id)
+        WHERE (variable.procedure_template_namespace_id, variable.procedure_template_id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id)
+          AND variable.direction_id = 'output' AND NOT declaration.nullable
+          AND declaration.default_float IS NULL AND declaration.default_integer IS NULL AND declaration.default_boolean IS NULL AND declaration.default_text IS NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM public.declaration_choices choice
+              WHERE (choice.resource_namespace_id, choice.resource_id, choice.declaration_namespace_id, choice.declaration_id)
+                    = (declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id) AND choice.is_default)
+          AND NOT EXISTS (
+              SELECT 1 FROM public.procedure_template_derived_variables derived
+              WHERE (derived.resource_namespace_id, derived.resource_id, derived.variable_namespace_id, derived.variable_id)
+                    = (declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id))
+          AND NOT EXISTS (
+              SELECT 1 FROM public.frame_values written
+              WHERE (written.procedure_namespace_id, written.procedure_id) = (NEW.namespace_id, NEW.id)
+                AND (written.variable_namespace_id, written.variable_id) = (variable.namespace_id, variable.id)
+                AND NOT written.aborted)
+    ) THEN
+        RAISE EXCEPTION 'Required output is missing' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION check_required_outputs() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION check_required_outputs() FROM PUBLIC;
+-- Rejects a completion that leaves a required output without a value.
+CREATE CONSTRAINT TRIGGER procedures_required_outputs AFTER UPDATE OF status_id ON procedures DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW WHEN (OLD.status_id <> 'completed' AND NEW.status_id = 'completed') EXECUTE FUNCTION check_required_outputs();
 -- Rejects a performer other than the caller when a procedure names a performer or starts, completes or fails.
 CREATE TRIGGER procedures_performer BEFORE UPDATE OF performed_by_id, performed_by_installation_namespace_id, performed_by_installation_id, status_id ON procedures
     FOR EACH ROW WHEN (((NEW.performed_by_id, NEW.performed_by_installation_namespace_id, NEW.performed_by_installation_id)
@@ -4227,6 +5567,7 @@ CREATE POLICY declaration_choices_blocked ON declaration_choices AS RESTRICTIVE 
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- The values a template or a model owns, which a writer of the owner writes and its readers read.
+-- Deleting one takes its owner row along, so no client deletes the owner row alone.
 GRANT SELECT, INSERT, DELETE ON public.values TO authenticated, bot_installation, delegated;
 CREATE POLICY values_select ON public.values FOR SELECT TO authenticated, bot_installation, delegated
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
@@ -4244,13 +5585,91 @@ CREATE POLICY values_insert ON public.values FOR INSERT TO authenticated, bot_in
             OR (bound_asset_model_namespace_id, bound_asset_model_id) IN (SELECT model.namespace_id, model.id FROM public.asset_models model))
         AND (bound_asset_id IS NULL OR (bound_asset_namespace_id, bound_asset_id) IN (SELECT asset.namespace_id, asset.id FROM public.assets asset)));
 CREATE POLICY values_delete ON public.values FOR DELETE TO authenticated, bot_installation, delegated
-    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-        OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)));
+    USING (table_name_id NOT IN ('procedure_values', 'asset_property_values')
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
+CREATE POLICY values_archived_insert ON public.values AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (NOT archived);
+CREATE POLICY values_archived_delete ON public.values AS RESTRICTIVE FOR DELETE TO authenticated, bot_installation, delegated
+    USING (NOT archived);
 CREATE POLICY values_blocked ON public.values AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON model_property_values TO authenticated, bot_installation, delegated;
+GRANT SELECT, INSERT ON procedure_values TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_values_select ON procedure_values FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+CREATE POLICY procedure_values_insert ON procedure_values FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (procedure_namespace_id, procedure_id) IN (SELECT run.namespace_id, run.id FROM public.procedures run)
+        AND (procedure_template_namespace_id, procedure_template_id, variable_namespace_id, variable_id)
+            IN (SELECT declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id FROM public.value_declarations declaration));
+CREATE POLICY procedure_values_user_recorder_insert ON procedure_values AS RESTRICTIVE FOR INSERT TO authenticated, delegated
+    WITH CHECK (recorded_by_id = (SELECT authz.user_id())
+        AND recorded_by_id IN (SELECT recorder.id FROM public.users recorder));
+CREATE POLICY procedure_values_installation_recorder_insert ON procedure_values AS RESTRICTIVE FOR INSERT TO bot_installation
+    WITH CHECK (recorded_by_installation_namespace_id = (SELECT authz.acting_installation_namespace_id())
+        AND recorded_by_installation_id = (SELECT authz.acting_installation_id())
+        AND (organization_namespace_id, organization_id, recorded_by_installation_namespace_id, recorded_by_installation_id)
+            IN (SELECT installation.organization_namespace_id, installation.organization_id, installation.namespace_id, installation.id FROM public.app_installations installation));
+CREATE POLICY procedure_values_archived_insert ON procedure_values AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (NOT archived);
+CREATE POLICY procedure_values_blocked ON procedure_values AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT UPDATE (bound_asset_namespace_id, bound_asset_id) ON public.values TO authenticated, bot_installation, delegated;
+CREATE POLICY values_update ON public.values FOR UPDATE TO authenticated, bot_installation, delegated
+    USING (table_name_id = 'procedure_values' AND NOT archived
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
+    WITH CHECK (table_name_id = 'procedure_values' AND NOT archived
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (bound_asset_id IS NULL OR (bound_asset_namespace_id, bound_asset_id) IN (SELECT asset.namespace_id, asset.id FROM public.assets asset)));
+
+GRANT SELECT, INSERT ON asset_collection_elements TO authenticated, bot_installation, delegated;
+CREATE POLICY asset_collection_elements_select ON asset_collection_elements FOR SELECT TO authenticated, bot_installation, delegated
+    USING ((collection_resource_namespace_id, collection_resource_id, collection_namespace_id, collection_id) IN (SELECT owner.resource_namespace_id, owner.resource_id, owner.namespace_id, owner.id FROM public.values owner));
+CREATE POLICY asset_collection_elements_insert ON asset_collection_elements FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (collection_resource_namespace_id, collection_resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (collection_resource_namespace_id, collection_resource_id) IN (SELECT run.namespace_id, run.id FROM public.resources run)
+        AND (collection_resource_namespace_id, collection_resource_id, collection_namespace_id, collection_id) IN (SELECT owner.resource_namespace_id, owner.resource_id, owner.namespace_id, owner.id FROM public.values owner WHERE NOT owner.archived)
+        AND (asset_namespace_id, asset_id) IN (SELECT asset.namespace_id, asset.id FROM public.assets asset));
+CREATE POLICY asset_collection_elements_blocked ON asset_collection_elements AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT, INSERT ON asset_value_inheritances TO authenticated, bot_installation, delegated;
+CREATE POLICY asset_value_inheritances_select ON asset_value_inheritances FOR SELECT TO authenticated, bot_installation, delegated
+    USING ((resource_namespace_id, resource_id, value_namespace_id, value_id) IN (SELECT owner.resource_namespace_id, owner.resource_id, owner.namespace_id, owner.id FROM public.values owner));
+CREATE POLICY asset_value_inheritances_insert ON asset_value_inheritances FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (resource_namespace_id, resource_id) IN (SELECT run.namespace_id, run.id FROM public.resources run)
+        AND (resource_namespace_id, resource_id, value_namespace_id, value_id) IN (SELECT owner.resource_namespace_id, owner.resource_id, owner.namespace_id, owner.id FROM public.values owner WHERE NOT owner.archived)
+        AND (parent_resource_namespace_id, parent_resource_id, parent_value_namespace_id, parent_value_id)
+            IN (SELECT held.resource_namespace_id, held.resource_id, held.namespace_id, held.id FROM public.values held));
+CREATE POLICY asset_value_inheritances_blocked ON asset_value_inheritances AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT ON procedure_load_samples TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_load_samples_select ON procedure_load_samples FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (load_resource_namespace_id, load_resource_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+CREATE POLICY procedure_load_samples_blocked ON procedure_load_samples AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+GRANT SELECT ON frame_values_depth_0, frame_values_depth_1, frame_values_depth_2, frame_values_depth_3, frame_values_depth_4, frame_values_recorded, frame_values_read, frame_values TO authenticated, bot_installation, delegated;
+
+GRANT SELECT, INSERT ON model_property_values TO authenticated, bot_installation, delegated;
 CREATE POLICY model_property_values_select ON model_property_values FOR SELECT TO authenticated, bot_installation, delegated
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
             OR (asset_model_namespace_id, asset_model_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
@@ -4263,14 +5682,35 @@ CREATE POLICY model_property_values_insert ON model_property_values FOR INSERT T
             IN (SELECT property.model_namespace_id, property.model_id, property.namespace_id, property.id FROM public.model_property_declarations property)
         AND (declaration_model_namespace_id, declaration_model_id, declaration_namespace_id, declaration_id)
             IN (SELECT declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id FROM public.value_declarations declaration));
-CREATE POLICY model_property_values_delete ON model_property_values FOR DELETE TO authenticated, bot_installation, delegated
-    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-        OR (asset_model_namespace_id, asset_model_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)));
+CREATE POLICY model_property_values_archived_insert ON model_property_values AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (NOT archived);
 CREATE POLICY model_property_values_blocked ON model_property_values AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON procedure_template_argument_values TO authenticated, bot_installation, delegated;
+GRANT SELECT, INSERT ON asset_property_values TO authenticated, bot_installation, delegated;
+CREATE POLICY asset_property_values_select ON asset_property_values FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (asset_namespace_id, asset_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+CREATE POLICY asset_property_values_insert ON asset_property_values FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (asset_namespace_id, asset_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (declaration_model_namespace_id, declaration_model_id, declaration_namespace_id, declaration_id)
+            IN (SELECT property.model_namespace_id, property.model_id, property.namespace_id, property.id FROM public.model_property_declarations property)
+        AND (declaration_model_namespace_id, declaration_model_id, declaration_namespace_id, declaration_id)
+            IN (SELECT declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id FROM public.value_declarations declaration)
+        AND (writing_procedure_id IS NULL
+            OR ((writing_procedure_namespace_id, writing_procedure_id) IN (SELECT run.namespace_id, run.id FROM public.procedures run)
+                AND (writing_procedure_template_namespace_id, writing_procedure_template_id, writing_variable_namespace_id, writing_variable_id)
+                    IN (SELECT declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id FROM public.value_declarations declaration))));
+CREATE POLICY asset_property_values_archived_insert ON asset_property_values AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (NOT archived);
+CREATE POLICY asset_property_values_blocked ON asset_property_values AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT, INSERT ON procedure_template_argument_values TO authenticated, bot_installation, delegated;
 CREATE POLICY procedure_template_argument_values_select ON procedure_template_argument_values FOR SELECT TO authenticated, bot_installation, delegated
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
             OR (parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
@@ -4281,14 +5721,13 @@ CREATE POLICY procedure_template_argument_values_insert ON procedure_template_ar
         OR (parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
         AND (child_template_namespace_id, child_template_id, child_variable_namespace_id, child_variable_id)
             IN (SELECT declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id FROM public.value_declarations declaration));
-CREATE POLICY procedure_template_argument_values_delete ON procedure_template_argument_values FOR DELETE TO authenticated, bot_installation, delegated
-    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-        OR (parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)));
+CREATE POLICY procedure_template_argument_values_archived_insert ON procedure_template_argument_values AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (NOT archived);
 CREATE POLICY procedure_template_argument_values_blocked ON procedure_template_argument_values AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON procedure_template_origin_condition_values TO authenticated, bot_installation, delegated;
+GRANT SELECT, INSERT ON procedure_template_origin_condition_values TO authenticated, bot_installation, delegated;
 CREATE POLICY procedure_template_origin_condition_values_select ON procedure_template_origin_condition_values FOR SELECT TO authenticated, bot_installation, delegated
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
             OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
@@ -4297,14 +5736,13 @@ CREATE POLICY procedure_template_origin_condition_values_insert ON procedure_tem
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
         OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
-CREATE POLICY procedure_template_origin_condition_values_delete ON procedure_template_origin_condition_values FOR DELETE TO authenticated, bot_installation, delegated
-    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)));
+CREATE POLICY procedure_template_origin_condition_values_archived_insert ON procedure_template_origin_condition_values AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (NOT archived);
 CREATE POLICY procedure_template_origin_condition_values_blocked ON procedure_template_origin_condition_values AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
-GRANT SELECT, INSERT, DELETE ON procedure_template_constraint_argument_values TO authenticated, bot_installation, delegated;
+GRANT SELECT, INSERT ON procedure_template_constraint_argument_values TO authenticated, bot_installation, delegated;
 CREATE POLICY procedure_template_constraint_argument_values_select ON procedure_template_constraint_argument_values FOR SELECT TO authenticated, bot_installation, delegated
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
             OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
@@ -4313,9 +5751,8 @@ CREATE POLICY procedure_template_constraint_argument_values_insert ON procedure_
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
         OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
-CREATE POLICY procedure_template_constraint_argument_values_delete ON procedure_template_constraint_argument_values FOR DELETE TO authenticated, bot_installation, delegated
-    USING ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-        OR (procedure_template_namespace_id, procedure_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)));
+CREATE POLICY procedure_template_constraint_argument_values_archived_insert ON procedure_template_constraint_argument_values AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (NOT archived);
 CREATE POLICY procedure_template_constraint_argument_values_blocked ON procedure_template_constraint_argument_values AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
@@ -4366,6 +5803,12 @@ CREATE TRIGGER procedure_branch_decisions_audit AFTER INSERT OR DELETE ON proced
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
 -- Records each changed `procedure_branch_decisions` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_branch_decisions_update_audit AFTER UPDATE ON procedure_branch_decisions
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records each inserted or deleted `procedure_values` row in connetto's `audit_events`.
+CREATE TRIGGER procedure_values_audit AFTER INSERT OR DELETE ON procedure_values
+    FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records each changed `procedure_values` row in connetto's `audit_events`.
+CREATE TRIGGER procedure_values_update_audit AFTER UPDATE ON procedure_values
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 
 -- Clears the archive flag a binding copied from its previous asset.

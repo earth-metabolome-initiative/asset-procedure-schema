@@ -876,6 +876,7 @@ dependencies = [
  "rosetta-utc",
  "rosetta-uuid",
  "serde",
+ "serde_json",
  "sql-values",
  "sqlitegis",
  "ucumber",

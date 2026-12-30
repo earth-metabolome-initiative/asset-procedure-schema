@@ -29,3 +29,11 @@ All notable changes to this project will be documented in this file.
 * Publishing a procedure template refuses a step over a collection with no failure statement, an output holding one value per element of an inner loop, and a chain of more than four calls.
 * A published procedure template keeps its variables, choices, rules, bindings, statements, constraints and origin requirements.
 * Publishing a procedure template refuses a step that can never meet an origin requirement of its input, naming the step, the input and the cause.
+* A run records versions of its values, which stay as recorded, and a client reads and writes them.
+* A run reads the values of its frame, those handed up by the runs it calls included, through `frame_values`.
+* A completed run holds every output that is neither nullable nor defaulted.
+* A model freezes its property values once a published template names it or a run uses it or an asset of it. A property of an asset holds from a date.
+* A run reads properties at its start and writes properties of its assets at its end.
+* A recorded asset may be known by its model alone and named once while the run is open, which names it in the runs sharing it too.
+* An asset is produced by one run, and `asset_sources` lists what each product was made from.
+* A recorded collection changes by a new version, which keeps every sample already worked on.

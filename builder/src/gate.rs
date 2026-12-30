@@ -241,6 +241,27 @@ impl Schema {
             "definer_maintained_column_client_writable",
             TargetName::new("procedures", false),
         );
+        // A client names the asset of a recorded value, and
+        // `fill_value_asset()` names it on the values that inherit from it or
+        // that it inherits.
+        constrainer.allow_table(
+            "definer_maintained_column_client_writable",
+            TargetName::new("values", false),
+        );
+        // A run reads every version of every output its calls hand up, so each
+        // run is paired with all the bindings of its call. It also reads every
+        // property its template names, from the asset it holds or a model
+        // above, and holds its sample under every role its call binds.
+        for view in [
+            "frame_values_depth_1",
+            "frame_values_depth_2",
+            "frame_values_depth_3",
+            "frame_values_depth_4",
+            "frame_values_read",
+            "held_assets",
+        ] {
+            constrainer.allow_view("join_on_non_key_columns", TargetName::new(view, false));
+        }
         sql_procedure_rules::register_procedure_constraints(&mut constrainer);
         constrainer.diagnostics(&self.database)
     }
@@ -320,6 +341,7 @@ const RESIDUAL_KEYS: &[(&str, &str, &str)] = &[
     ("asset_model_ancestors", "descendant_model_namespace_id", "descendant_model_id"),
     ("asset_models", "namespace_id", "id"),
     ("asset_models", "project_namespace_id", "project_id"),
+    ("asset_property_values", "asset_namespace_id", "asset_id"),
     ("assets", "namespace_id", "id"),
     ("assets", "project_namespace_id", "project_id"),
     ("ball_mill_machine_models", "namespace_id", "id"),
@@ -422,6 +444,7 @@ const RESIDUAL_KEYS: &[(&str, &str, &str)] = &[
     ("pouring_procedures", "namespace_id", "id"),
     ("procedure_assets", "procedure_namespace_id", "procedure_id"),
     ("procedure_decisions", "parent_procedure_namespace_id", "parent_procedure_id"),
+    ("procedure_load_samples", "load_resource_namespace_id", "load_resource_id"),
     ("procedure_parameter_values", "procedure_namespace_id", "procedure_id"),
     ("procedure_template_argument_values", "parent_template_namespace_id", "parent_template_id"),
     ("procedure_template_call_bindings", "parent_template_namespace_id", "parent_template_id"),
@@ -483,6 +506,7 @@ const RESIDUAL_KEYS: &[(&str, &str, &str)] = &[
     ("storage_procedures", "namespace_id", "id"),
     ("supernatant_procedure_templates", "namespace_id", "id"),
     ("supernatant_procedures", "namespace_id", "id"),
+    ("procedure_values", "procedure_namespace_id", "procedure_id"),
     ("value_declarations", "owner_namespace_id", "owner_id"),
     ("values", "resource_namespace_id", "resource_id"),
     ("volume_measuring_device_models", "namespace_id", "id"),
@@ -500,6 +524,24 @@ const RESIDUAL_KEYS: &[(&str, &str, &str)] = &[
 /// Referential actions that rewrite a row of a table under row-level
 /// security, each with the owner row the rewritten row follows.
 const ALLOWED_CASCADES: &[(&str, &str, ReferentialEvent, &str)] = &[
+    (
+        "asset_collection_elements",
+        "asset_collection_elements_organization_namespace_id_organi_fkey",
+        ReferentialEvent::Delete,
+        "An element belongs to the resource owning its collection",
+    ),
+    (
+        "asset_property_values",
+        "asset_property_values_value_fkey",
+        ReferentialEvent::Delete,
+        "A property value row specialises its value",
+    ),
+    (
+        "asset_value_inheritances",
+        "asset_value_inheritances_organization_namespace_id_organiz_fkey",
+        ReferentialEvent::Delete,
+        "An inheritance belongs to the resource owning the inheriting value",
+    ),
     (
         "declaration_choices",
         "declaration_choices_declaration_fkey",
@@ -532,7 +574,7 @@ const ALLOWED_CASCADES: &[(&str, &str, ReferentialEvent, &str)] = &[
     ),
     (
         "model_property_values",
-        "model_property_values_asset_model_namespace_id_asset_model_fkey",
+        "model_property_values_value_fkey",
         ReferentialEvent::Delete,
         "A property value row specialises its value",
     ),
@@ -543,14 +585,20 @@ const ALLOWED_CASCADES: &[(&str, &str, ReferentialEvent, &str)] = &[
         "A photograph model copies the MIME type of its digital model",
     ),
     (
+        "procedure_load_samples",
+        "procedure_load_samples_organization_namespace_id_organizat_fkey",
+        ReferentialEvent::Delete,
+        "A sample of a load belongs to the run holding the load",
+    ),
+    (
         "procedure_template_argument_values",
-        "procedure_template_argument_v_parent_template_namespace_id_fkey",
+        "procedure_template_argument_values_value_fkey",
         ReferentialEvent::Delete,
         "An argument value row specialises its value",
     ),
     (
         "procedure_template_constraint_argument_values",
-        "procedure_template_constrain_procedure_template_namespace_fkey2",
+        "procedure_template_constraint_argument_values_value_fkey",
         ReferentialEvent::Delete,
         "A constraint argument value row specialises its value",
     ),
@@ -580,7 +628,7 @@ const ALLOWED_CASCADES: &[(&str, &str, ReferentialEvent, &str)] = &[
     ),
     (
         "procedure_template_origin_condition_values",
-        "procedure_template_origin_co_procedure_template_namespace_fkey2",
+        "procedure_template_origin_condition_values_value_fkey",
         ReferentialEvent::Delete,
         "A condition argument value row specialises its value",
     ),
@@ -645,6 +693,12 @@ const ALLOWED_CASCADES: &[(&str, &str, ReferentialEvent, &str)] = &[
         "A variable row specialises its declaration",
     ),
     (
+        "procedure_values",
+        "procedure_values_value_fkey",
+        ReferentialEvent::Delete,
+        "A recorded value row specialises its value",
+    ),
+    (
         "value_declarations",
         "value_declarations_organization_namespace_id_organization__fkey",
         ReferentialEvent::Delete,
@@ -655,5 +709,11 @@ const ALLOWED_CASCADES: &[(&str, &str, ReferentialEvent, &str)] = &[
         "values_organization_namespace_id_organization_id_resource__fkey",
         ReferentialEvent::Delete,
         "A value belongs to the resource owning it",
+    ),
+    (
+        "values",
+        "values_organization_namespace_id_organization_id_resource__fkey",
+        ReferentialEvent::Update,
+        "A value copies the archive state of the resource owning it",
     ),
 ];

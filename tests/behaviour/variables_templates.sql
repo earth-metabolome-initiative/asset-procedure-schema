@@ -164,6 +164,47 @@ SELECT is((SELECT count(*) FROM value_declarations WHERE table_name_id = 'catalo
 CREATE FUNCTION pg_temp.u(prefix TEXT, number INTEGER) RETURNS UUID LANGUAGE sql IMMUTABLE AS $$
   SELECT (prefix || '000000-0000-7000-8000-' || lpad(number::text, 12, '0'))::uuid
 $$;
+
+CREATE FUNCTION pg_temp.store_property(value_id UUID, declaration UUID, payload JSONB) RETURNS VOID LANGUAGE sql AS $$
+  SET CONSTRAINTS public.values_owner_row DEFERRED;
+  INSERT INTO public.values (namespace_id, id, organization_namespace_id, organization_id, resource_namespace_id, resource_id, table_name_id,
+      declaration_namespace_id, declaration_id, declaration_owner_namespace_id, declaration_owner_id, value_kind_id, storage_id,
+      maximum_length, role_id, text_value, uuid_value, point_value, bound_asset_model_namespace_id, bound_asset_model_id, bound_asset_namespace_id, bound_asset_id)
+    SELECT declared.namespace_id, value_id, declared.organization_namespace_id, declared.organization_id, declared.owner_namespace_id,
+      declared.owner_id, 'model_property_values', declared.namespace_id, declared.id, declared.owner_namespace_id, declared.owner_id,
+      declared.value_kind_id, declared.storage_id, declared.maximum_length, declared.role_id, payload ->> 'text', (payload ->> 'uuid')::uuid,
+      postgis.ST_GeogFromText(payload ->> 'point'), (payload ->> 'model_namespace')::uuid, (payload ->> 'model')::uuid,
+      (payload ->> 'asset_namespace')::uuid, (payload ->> 'asset')::uuid
+    FROM value_declarations declared WHERE declared.id = declaration;
+  INSERT INTO model_property_values (namespace_id, id, organization_namespace_id, organization_id, asset_model_namespace_id, asset_model_id,
+      declaration_namespace_id, declaration_id, declaration_model_namespace_id, declaration_model_id)
+    SELECT namespace_id, value_id, organization_namespace_id, organization_id, owner_namespace_id, owner_id,
+      namespace_id, id, owner_namespace_id, owner_id FROM value_declarations WHERE id = declaration;
+$$;
+
+SELECT lives_ok($$
+  INSERT INTO value_kinds (id, storage_id) VALUES ('external_code', 'text');
+  SELECT pg_temp.property(pg_temp.u('e1', 2), 'a1000000-0000-7000-8000-000000000001', 'external code',
+    '{"value_kind_id":"external_code","storage_id":"text","maximum_length":64}');
+  SELECT pg_temp.store_property(pg_temp.u('e2', 2), pg_temp.u('e1', 2), '{"text":"ABC-123"}');
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'T2 adds a text kind without adding a payload column');
+SELECT is((SELECT text_value FROM public.values WHERE id = pg_temp.u('e2', 2)), 'ABC-123',
+  'T2 reads the later kind through text storage');
+SELECT lives_ok($$SELECT pg_temp.store_property(pg_temp.u('e2', 4), 'a2000000-0000-7000-8000-000000000011',
+    '{"uuid":"ffffffff-ffff-4fff-8fff-ffffffffffff"}'); SET CONSTRAINTS ALL IMMEDIATE$$,
+  'T4 and T6 store an external identifier without a database reference');
+SELECT is((SELECT uuid_value FROM public.values WHERE id = pg_temp.u('e2', 4)), 'ffffffff-ffff-4fff-8fff-ffffffffffff'::uuid,
+  'T4 and T6 retain the UUID payload');
+SELECT lives_ok($$SELECT pg_temp.store_property(pg_temp.u('e2', 5), 'a2000000-0000-7000-8000-000000000010',
+    '{"point":"SRID=4326;POINT(9 45)"}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'T5 stores a point');
+SELECT is((SELECT postgis.ST_AsText(point_value::postgis.geometry) FROM public.values WHERE id = pg_temp.u('e2', 5)), 'POINT(9 45)',
+  'T5 reads the stored point');
+SELECT lives_ok($$SELECT pg_temp.store_property(pg_temp.u('e2', 401), 'a2000000-0000-7000-8000-000000000012',
+    '{"text":"{\"gradient\":[10,20]}"}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'T401 stores a JSON model property');
+SELECT is((SELECT text_value FROM public.values WHERE id = pg_temp.u('e2', 401)), '{"gradient":[10,20]}',
+  'T401 reads the JSON model property');
+SET CONSTRAINTS ALL DEFERRED;
+
 -- A variable of `template` named `variable_name`, with the kind and the limits `limits` states.
 CREATE FUNCTION pg_temp.variable(variable UUID, template UUID, variable_name TEXT, direction TEXT, limits JSONB) RETURNS VOID LANGUAGE sql AS $$
   SELECT pg_temp.declare(jsonb_build_object('namespace_id', '30000000-0000-7000-8000-000000000001', 'id', variable,
@@ -237,6 +278,7 @@ $$;
 CREATE FUNCTION pg_temp.fixed_value(identifier UUID, template UUID, owner_table TEXT, owner_kind TEXT, owner UUID, argument_position INTEGER)
 RETURNS VOID LANGUAGE plpgsql AS $$
 BEGIN
+  SET CONSTRAINTS public.values_owner_row DEFERRED;
   INSERT INTO public.values (namespace_id, id, organization_namespace_id, organization_id, resource_namespace_id, resource_id, table_name_id,
       declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id, value_kind_id, storage_id, float_value)
     VALUES ('30000000-0000-7000-8000-000000000001', identifier, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
@@ -1234,44 +1276,6 @@ SELECT throws_ok($$SELECT pg_temp.property(pg_temp.u('e1', 1), 'a1000000-0000-70
   'T1 refuses a kind paired with another storage');
 ROLLBACK TO kind_storage;
 
-CREATE FUNCTION pg_temp.store_property(value_id UUID, declaration UUID, payload JSONB) RETURNS VOID LANGUAGE sql AS $$
-  INSERT INTO public.values (namespace_id, id, organization_namespace_id, organization_id, resource_namespace_id, resource_id, table_name_id,
-      declaration_namespace_id, declaration_id, declaration_owner_namespace_id, declaration_owner_id, value_kind_id, storage_id,
-      maximum_length, text_value, uuid_value, point_value, bound_asset_model_namespace_id, bound_asset_model_id, bound_asset_namespace_id, bound_asset_id)
-    SELECT declared.namespace_id, value_id, declared.organization_namespace_id, declared.organization_id, declared.owner_namespace_id,
-      declared.owner_id, 'model_property_values', declared.namespace_id, declared.id, declared.owner_namespace_id, declared.owner_id,
-      declared.value_kind_id, declared.storage_id, declared.maximum_length, payload ->> 'text', (payload ->> 'uuid')::uuid,
-      postgis.ST_GeogFromText(payload ->> 'point'), (payload ->> 'model_namespace')::uuid, (payload ->> 'model')::uuid,
-      (payload ->> 'asset_namespace')::uuid, (payload ->> 'asset')::uuid
-    FROM value_declarations declared WHERE declared.id = declaration;
-  INSERT INTO model_property_values (namespace_id, id, organization_namespace_id, organization_id, asset_model_namespace_id, asset_model_id,
-      declaration_namespace_id, declaration_id, declaration_model_namespace_id, declaration_model_id)
-    SELECT namespace_id, value_id, organization_namespace_id, organization_id, owner_namespace_id, owner_id,
-      namespace_id, id, owner_namespace_id, owner_id FROM value_declarations WHERE id = declaration;
-$$;
-
-SELECT lives_ok($$
-  INSERT INTO value_kinds (id, storage_id) VALUES ('external_code', 'text');
-  SELECT pg_temp.property(pg_temp.u('e1', 2), 'a1000000-0000-7000-8000-000000000001', 'external code',
-    '{"value_kind_id":"external_code","storage_id":"text","maximum_length":64}');
-  SELECT pg_temp.store_property(pg_temp.u('e2', 2), pg_temp.u('e1', 2), '{"text":"ABC-123"}');
-  SET CONSTRAINTS ALL IMMEDIATE$$, 'T2 adds a text kind without adding a payload column');
-SELECT is((SELECT text_value FROM public.values WHERE id = pg_temp.u('e2', 2)), 'ABC-123',
-  'T2 reads the later kind through text storage');
-SELECT lives_ok($$SELECT pg_temp.store_property(pg_temp.u('e2', 4), 'a2000000-0000-7000-8000-000000000011',
-    '{"uuid":"ffffffff-ffff-4fff-8fff-ffffffffffff"}'); SET CONSTRAINTS ALL IMMEDIATE$$,
-  'T4 and T6 store an external identifier without a database reference');
-SELECT is((SELECT uuid_value FROM public.values WHERE id = pg_temp.u('e2', 4)), 'ffffffff-ffff-4fff-8fff-ffffffffffff'::uuid,
-  'T4 and T6 retain the UUID payload');
-SELECT lives_ok($$SELECT pg_temp.store_property(pg_temp.u('e2', 5), 'a2000000-0000-7000-8000-000000000010',
-    '{"point":"SRID=4326;POINT(9 45)"}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'T5 stores a point');
-SELECT is((SELECT postgis.ST_AsText(point_value::postgis.geometry) FROM public.values WHERE id = pg_temp.u('e2', 5)), 'POINT(9 45)',
-  'T5 reads the stored point');
-SELECT lives_ok($$SELECT pg_temp.store_property(pg_temp.u('e2', 401), 'a2000000-0000-7000-8000-000000000012',
-    '{"text":"{\"gradient\":[10,20]}"}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'T401 stores a JSON model property');
-SELECT is((SELECT text_value FROM public.values WHERE id = pg_temp.u('e2', 401)), '{"gradient":[10,20]}',
-  'T401 reads the JSON model property');
-
 SELECT pg_temp.property(pg_temp.u('e1', 4), 'a1000000-0000-7000-8000-000000000001', 'referenced asset',
   '{"value_kind_id":"asset","storage_id":"asset","asset_model_namespace_id":"30000000-0000-7000-8000-000000000001",
     "asset_model_id":"a1000000-0000-7000-8000-000000000001","role_id":"input","requires_asset":true}');
@@ -1405,6 +1409,7 @@ SET ROLE authenticated;
 SELECT pg_temp.new_alternative(pg_temp.u('e3', 401), pg_temp.u('cb', 1), 1);
 RESET ROLE;
 
+SET CONSTRAINTS ALL DEFERRED;
 SELECT lives_ok($$
   INSERT INTO public.values (namespace_id, id, organization_namespace_id, organization_id, resource_namespace_id, resource_id, table_name_id,
       declaration_namespace_id, declaration_id, declaration_owner_namespace_id, declaration_owner_id, value_kind_id, storage_id,
@@ -2101,6 +2106,7 @@ CREATE FUNCTION pg_temp.branches(step INTEGER) RETURNS VOID LANGUAGE sql AS $$
 $$;
 -- Stores the fixed value `payload` of the declaration `declared` for a row of `owner_table` of `template`.
 CREATE FUNCTION pg_temp.fixes(identifier UUID, template INTEGER, owner_table TEXT, declared UUID, payload JSONB) RETURNS VOID LANGUAGE sql AS $$
+  SET CONSTRAINTS public.values_owner_row DEFERRED;
   INSERT INTO public.values (namespace_id, id, organization_namespace_id, organization_id, resource_namespace_id, resource_id, table_name_id,
       declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id, value_kind_id, storage_id, role_id, float_value, bound_asset_namespace_id, bound_asset_id, bound_asset_model_namespace_id, bound_asset_model_id)
     SELECT '30000000-0000-7000-8000-000000000001', identifier, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
@@ -2272,7 +2278,7 @@ SELECT throws_ok(format('DELETE FROM %I WHERE %I = pg_temp.u(''cb'', 10)', relat
     ('procedure_template_rule_number_pairs', 'procedure_template_id'), ('procedure_template_statements', 'procedure_template_id'),
     ('procedure_template_derived_variables', 'resource_id'), ('procedure_template_derived_arguments', 'resource_id'),
     ('procedure_template_property_variables', 'resource_id'), ('procedure_template_constraints', 'procedure_template_id'),
-    ('procedure_template_constraint_arguments', 'procedure_template_id'), ('procedure_template_constraint_argument_values', 'procedure_template_id'))
+    ('procedure_template_constraint_arguments', 'procedure_template_id'), ('values', 'resource_id'))
     frozen (relation, owner);
 SELECT throws_ok($$UPDATE procedure_template_variables SET name = 'renamed' WHERE id = pg_temp.u('b1', 34)$$, '23514',
   'procedure template cb000000-0000-7000-8000-000000000010 is not a draft, so its definition cannot change', 'T90 refuses renaming a variable once published');

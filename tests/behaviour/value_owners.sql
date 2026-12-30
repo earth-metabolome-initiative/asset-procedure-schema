@@ -35,8 +35,7 @@ CREATE FUNCTION pg_temp.value_owned_by(owner UUID, kind_column TEXT DEFAULT '', 
     VALUES ('30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000004', '30000000-0000-7000-8000-000000000001',
       '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', %L, 'procedure_template_argument_values',
       '30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000001',
-      '0e000000-0000-7000-8000-000000000001', 'boolean', 'boolean', TRUE%s);
-    SET CONSTRAINTS ALL IMMEDIATE$statement$, kind_column, owner, kind_value))
+      '0e000000-0000-7000-8000-000000000001', 'boolean', 'boolean', TRUE%s)$statement$, kind_column, owner, kind_value))
 $$;
 SELECT is(pg_temp.declaration_of('50000000-0000-7000-8000-000000000001'), '23503', 'a project cannot own a declaration');
 SELECT is(pg_temp.declaration_of('50000000-0000-7000-8000-000000000001', ', owner_kind', ', ''project'''), '23514',

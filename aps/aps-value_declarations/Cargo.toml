@@ -23,6 +23,7 @@ aps-authz-membership_state.workspace = true
 sql-values.workspace = true
 ucumber.workspace = true
 aps-authz-team_role.workspace = true
+serde_json.workspace = true
 sqlitegis.workspace = true
 aps-organizations.workspace = true
 aps-assets.workspace = true

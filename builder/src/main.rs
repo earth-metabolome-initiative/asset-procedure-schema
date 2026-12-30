@@ -319,6 +319,10 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
     let synql: SynQL<PgDieselDatabase> =
         SynQL::new_with_crate_base_path(&db, "../".as_ref(), "aps".as_ref())
             .name("aps")
+            // The bounds the server alone reads, which neither a client nor a
+            // replica holds.
+            .deny(table(&db, "clock_tolerances")?)
+            .deny(table(&db, "json_nesting_bounds")?)
             .external_crate(
                 ExternalCrate::new("sqlparser")
                     .expect("sqlparser is a valid crate name")

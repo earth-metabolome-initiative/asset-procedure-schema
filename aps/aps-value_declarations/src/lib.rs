@@ -851,27 +851,21 @@ pub mod asset_collection_elements_model {
         asset_id: ::rosetta_uuid::Uuid,
     }
     ::diesel_builders::prelude::unique_index!(
-        asset_collection_elements::collection_resource_namespace_id,
-        asset_collection_elements::collection_resource_id,
-        asset_collection_elements::collection_namespace_id,
-        asset_collection_elements::collection_id,
-        asset_collection_elements::asset_namespace_id,
-        asset_collection_elements::asset_id
-    );
-    ::diesel_builders::prelude::unique_index!(
-        asset_collection_elements::collection_resource_namespace_id,
-        asset_collection_elements::collection_resource_id,
-        asset_collection_elements::collection_namespace_id,
-        asset_collection_elements::collection_id,
-        asset_collection_elements::position
-    );
-    ::diesel_builders::prelude::unique_index!(
         asset_collection_elements::collection_namespace_id,
         asset_collection_elements::collection_id,
         asset_collection_elements::collection_resource_namespace_id,
         asset_collection_elements::collection_resource_id,
         asset_collection_elements::asset_namespace_id,
         asset_collection_elements::asset_id,
+        asset_collection_elements::organization_namespace_id,
+        asset_collection_elements::organization_id
+    );
+    ::diesel_builders::prelude::unique_index!(
+        asset_collection_elements::collection_resource_namespace_id,
+        asset_collection_elements::collection_resource_id,
+        asset_collection_elements::collection_namespace_id,
+        asset_collection_elements::collection_id,
+        asset_collection_elements::position,
         asset_collection_elements::organization_namespace_id,
         asset_collection_elements::organization_id
     );
@@ -2426,6 +2420,11 @@ pub mod asset_property_values_model {
         #[table_model(generated)]
         #[diesel(sql_type = ::aps_public_table_kind::sql_types::TableKind)]
         table_name_id: ::aps_public_table_kind::TableKind,
+        /// Archive state copied from the value this row specialises.
+        #[same_as(aps_value_declarations::values::archived)]
+        #[table_model(database_default)]
+        #[infallible]
+        archived: bool,
         /// Namespace of `organization_id`.
         #[same_as(aps_value_declarations::values::organization_namespace_id)]
         #[infallible]
@@ -2505,7 +2504,9 @@ pub mod asset_property_values_model {
         asset_property_values::declaration_namespace_id,
         asset_property_values::declaration_id,
         asset_property_values::holds_from,
-        asset_property_values::version
+        asset_property_values::version,
+        asset_property_values::organization_namespace_id,
+        asset_property_values::organization_id
     );
     impl ::diesel_builders::ValidateRecord<asset_property_values::table>
         for <asset_property_values::table as ::diesel_builders::TableExt>::NewValues
@@ -3857,7 +3858,9 @@ pub mod asset_value_inheritances_model {
         asset_value_inheritances::resource_namespace_id,
         asset_value_inheritances::resource_id,
         asset_value_inheritances::value_namespace_id,
-        asset_value_inheritances::value_id
+        asset_value_inheritances::value_id,
+        asset_value_inheritances::organization_namespace_id,
+        asset_value_inheritances::organization_id
     );
     impl AssetValueInheritance {
         /// Returns the primary key of this row.
@@ -9495,6 +9498,11 @@ pub mod model_property_values_model {
         #[table_model(generated)]
         #[diesel(sql_type = ::aps_public_table_kind::sql_types::TableKind)]
         table_name_id: ::aps_public_table_kind::TableKind,
+        /// Archive state copied from the value this row specialises.
+        #[same_as(aps_value_declarations::values::archived)]
+        #[table_model(database_default)]
+        #[infallible]
+        archived: bool,
         /// Namespace of `organization_id`.
         #[same_as(aps_value_declarations::values::organization_namespace_id)]
         #[infallible]
@@ -18276,6 +18284,11 @@ pub mod procedure_template_argument_values_model {
         #[table_model(generated)]
         #[diesel(sql_type = ::aps_public_table_kind::sql_types::TableKind)]
         table_name_id: ::aps_public_table_kind::TableKind,
+        /// Archive state copied from the value this row specialises.
+        #[same_as(aps_value_declarations::values::archived)]
+        #[table_model(database_default)]
+        #[infallible]
+        archived: bool,
         /// Namespace of `organization_id`.
         #[same_as(aps_value_declarations::values::organization_namespace_id)]
         #[infallible]
@@ -19603,6 +19616,11 @@ pub mod procedure_template_constraint_argument_values_model {
         #[table_model(generated)]
         #[diesel(sql_type = ::aps_public_table_kind::sql_types::TableKind)]
         table_name_id: ::aps_public_table_kind::TableKind,
+        /// Archive state copied from the value this row specialises.
+        #[same_as(aps_value_declarations::values::archived)]
+        #[table_model(database_default)]
+        #[infallible]
+        archived: bool,
         /// Namespace of `organization_id`.
         #[same_as(aps_value_declarations::values::organization_namespace_id)]
         #[infallible]
@@ -22075,6 +22093,11 @@ pub mod procedure_template_origin_condition_values_model {
         #[table_model(generated)]
         #[diesel(sql_type = ::aps_public_table_kind::sql_types::TableKind)]
         table_name_id: ::aps_public_table_kind::TableKind,
+        /// Archive state copied from the value this row specialises.
+        #[same_as(aps_value_declarations::values::archived)]
+        #[table_model(database_default)]
+        #[infallible]
+        archived: bool,
         /// Namespace of `organization_id`.
         #[same_as(aps_value_declarations::values::organization_namespace_id)]
         #[infallible]
@@ -29027,6 +29050,11 @@ pub mod procedure_values_model {
         #[table_model(generated)]
         #[diesel(sql_type = ::aps_public_table_kind::sql_types::TableKind)]
         table_name_id: ::aps_public_table_kind::TableKind,
+        /// Archive state copied from the value this row specialises.
+        #[same_as(aps_value_declarations::values::archived)]
+        #[table_model(database_default)]
+        #[infallible]
+        archived: bool,
         /// Namespace of `organization_id`.
         #[same_as(aps_value_declarations::values::organization_namespace_id)]
         #[infallible]
@@ -29091,13 +29119,6 @@ pub mod procedure_values_model {
         procedure_values::procedure_id,
         procedure_values::variable_namespace_id,
         procedure_values::variable_id,
-        procedure_values::version
-    );
-    ::diesel_builders::prelude::unique_index!(
-        procedure_values::procedure_namespace_id,
-        procedure_values::procedure_id,
-        procedure_values::variable_namespace_id,
-        procedure_values::variable_id,
         procedure_values::version,
         procedure_values::organization_namespace_id,
         procedure_values::organization_id
@@ -29126,6 +29147,26 @@ pub mod procedure_values_model {
                     ],
                     "(recorded_by_installation_namespace_id IS NULL) = (recorded_by_installation_id IS NULL)",
                 ));
+            }
+            if let (Some(recorded_by_id), Some(recorded_by_installation_id)) = (
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_values::recorded_by_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_values::recorded_by_installation_id,
+                >>::may_get_column_ref(self),
+            ) && (*recorded_by_id).is_some() == (*recorded_by_installation_id).is_some()
+            {
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::procedure_values::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[
+                            crate::procedure_values::recorded_by_id::NAME,
+                            crate::procedure_values::recorded_by_installation_id::NAME,
+                        ],
+                        "(recorded_by_id IS NOT NULL) <> (recorded_by_installation_id IS NOT NULL)",
+                    ),
+                );
             }
             Ok(())
         }
@@ -34884,14 +34925,16 @@ pub mod values_model {
                 organization_id,
                 resource_namespace_id,
                 resource_id,
-                owner_kind
+                owner_kind,
+                archived
             ),
             (
                 ::aps_resources::resources::organization_namespace_id,
                 ::aps_resources::resources::organization_id,
                 ::aps_resources::resources::namespace_id,
                 ::aps_resources::resources::id,
-                ::aps_resources::resources::kind
+                ::aps_resources::resources::kind,
+                ::aps_resources::resources::archived
             )
         )
     )]
@@ -35034,6 +35077,10 @@ pub mod values_model {
         #[table_model(database_default)]
         #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
         owner_kind: ::aps_authz_resource_kind::ResourceKind,
+        /// Archive state copied from the owning resource.
+        #[table_model(database_default)]
+        #[infallible]
+        archived: bool,
         /// Table holding the owner row of the value.
         #[infallible]
         #[diesel(sql_type = ::aps_public_table_kind::sql_types::TableKind)]
@@ -35119,6 +35166,13 @@ pub mod values_model {
         #[infallible]
         clock_checked: Option<bool>,
     }
+    ::diesel_builders::prelude::unique_index!(
+        values::resource_namespace_id,
+        values::resource_id,
+        values::namespace_id,
+        values::id,
+        values::archived
+    );
     ::diesel_builders::prelude::unique_index!(
         values::resource_namespace_id,
         values::resource_id,
@@ -35279,6 +35333,291 @@ pub mod values_model {
                         "(bound_asset_namespace_id IS NULL) = (bound_asset_id IS NULL)",
                     ),
                 );
+            }
+            if let (
+                Some(storage_id),
+                Some(float_value),
+                Some(integer_value),
+                Some(boolean_value),
+                Some(text_value),
+                Some(instant_value),
+                Some(point_value),
+                Some(uuid_value),
+                Some(bound_asset_model_id),
+                Some(bound_asset_id),
+            ) = (
+                <Self as diesel_builders::MayGetColumn<
+                    values::storage_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    values::float_value,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    values::integer_value,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    values::boolean_value,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    values::text_value,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    values::instant_value,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    values::point_value,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    values::uuid_value,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    values::bound_asset_model_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    values::bound_asset_id,
+                >>::may_get_column_ref(self),
+            ) {
+                if (*storage_id == ::aps_public_value_storage::ValueStorage::Float)
+                    != (*float_value).is_some()
+                {
+                    return Err(
+                        ::validation_errors::ValidationError::check_violated(
+                            <crate::values::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                            &[
+                                crate::values::storage_id::NAME,
+                                crate::values::float_value::NAME,
+                            ],
+                            "(storage_id = 'float'::value_storage) = (float_value IS NOT NULL)",
+                        ),
+                    );
+                }
+                if (*storage_id == ::aps_public_value_storage::ValueStorage::Integer)
+                    != (*integer_value).is_some()
+                {
+                    return Err(
+                        ::validation_errors::ValidationError::check_violated(
+                            <crate::values::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                            &[
+                                crate::values::storage_id::NAME,
+                                crate::values::integer_value::NAME,
+                            ],
+                            "(storage_id = 'integer'::value_storage) = (integer_value IS NOT NULL)",
+                        ),
+                    );
+                }
+                if (*storage_id == ::aps_public_value_storage::ValueStorage::Boolean)
+                    != (*boolean_value).is_some()
+                {
+                    return Err(
+                        ::validation_errors::ValidationError::check_violated(
+                            <crate::values::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                            &[
+                                crate::values::storage_id::NAME,
+                                crate::values::boolean_value::NAME,
+                            ],
+                            "(storage_id = 'boolean'::value_storage) = (boolean_value IS NOT NULL)",
+                        ),
+                    );
+                }
+                if (*storage_id == ::aps_public_value_storage::ValueStorage::Text)
+                    != text_value.as_deref().is_some()
+                {
+                    return Err(
+                        ::validation_errors::ValidationError::check_violated(
+                            <crate::values::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                            &[
+                                crate::values::storage_id::NAME,
+                                crate::values::text_value::NAME,
+                            ],
+                            "(storage_id = 'text'::value_storage) = (text_value IS NOT NULL)",
+                        ),
+                    );
+                }
+                if (*storage_id == ::aps_public_value_storage::ValueStorage::Instant)
+                    != (*instant_value).is_some()
+                {
+                    return Err(
+                        ::validation_errors::ValidationError::check_violated(
+                            <crate::values::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                            &[
+                                crate::values::storage_id::NAME,
+                                crate::values::instant_value::NAME,
+                            ],
+                            "(storage_id = 'instant'::value_storage) = (instant_value IS NOT NULL)",
+                        ),
+                    );
+                }
+                if (*storage_id == ::aps_public_value_storage::ValueStorage::Point)
+                    != point_value.as_ref().is_some()
+                {
+                    return Err(
+                        ::validation_errors::ValidationError::check_violated(
+                            <crate::values::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                            &[
+                                crate::values::storage_id::NAME,
+                                crate::values::point_value::NAME,
+                            ],
+                            "(storage_id = 'point'::value_storage) = (point_value IS NOT NULL)",
+                        ),
+                    );
+                }
+                if (*storage_id == ::aps_public_value_storage::ValueStorage::Uuid)
+                    != (*uuid_value).is_some()
+                {
+                    return Err(
+                        ::validation_errors::ValidationError::check_violated(
+                            <crate::values::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                            &[
+                                crate::values::storage_id::NAME,
+                                crate::values::uuid_value::NAME,
+                            ],
+                            "(storage_id = 'uuid'::value_storage) = (uuid_value IS NOT NULL)",
+                        ),
+                    );
+                }
+                if ((*storage_id == ::aps_public_value_storage::ValueStorage::Asset)
+                    || (*storage_id
+                        == ::aps_public_value_storage::ValueStorage::AssetModel))
+                    != (*bound_asset_model_id).is_some()
+                {
+                    return Err(
+                        ::validation_errors::ValidationError::check_violated(
+                            <crate::values::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                            &[
+                                crate::values::storage_id::NAME,
+                                crate::values::bound_asset_model_id::NAME,
+                            ],
+                            "(storage_id = ANY(ARRAY['asset'::value_storage, 'asset_model'::value_storage])) = (bound_asset_model_id IS NOT NULL)",
+                        ),
+                    );
+                }
+                if !((*storage_id == ::aps_public_value_storage::ValueStorage::Asset)
+                    || (*bound_asset_id).is_none())
+                {
+                    return Err(
+                        ::validation_errors::ValidationError::check_violated(
+                            <crate::values::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                            &[
+                                crate::values::storage_id::NAME,
+                                crate::values::bound_asset_id::NAME,
+                            ],
+                            "(storage_id = 'asset'::value_storage) OR (bound_asset_id IS NULL)",
+                        ),
+                    );
+                }
+            }
+            if let (
+                Some(table_name_id),
+                Some(value_kind_id),
+                Some(storage_id),
+                Some(role_id),
+                Some(maximum_length),
+                Some(clock_checked),
+            ) = (
+                <Self as diesel_builders::MayGetColumn<values::table_name_id>>::may_get_column_ref(
+                    self,
+                ),
+                <Self as diesel_builders::MayGetColumn<values::value_kind_id>>::may_get_column_ref(
+                    self,
+                ),
+                <Self as diesel_builders::MayGetColumn<values::storage_id>>::may_get_column_ref(
+                    self,
+                ),
+                <Self as diesel_builders::MayGetColumn<values::role_id>>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<values::maximum_length>>::may_get_column_ref(
+                    self,
+                ),
+                <Self as diesel_builders::MayGetColumn<values::clock_checked>>::may_get_column_ref(
+                    self,
+                ),
+            ) {
+                if (((*storage_id == ::aps_public_value_storage::ValueStorage::Asset)
+                    || (*storage_id
+                        == ::aps_public_value_storage::ValueStorage::AssetCollection))
+                    && ((*table_name_id
+                        != ::aps_public_table_kind::TableKind::ProcedureTemplateOriginConditionValues)
+                        && (*table_name_id
+                            != ::aps_public_table_kind::TableKind::ProcedureTemplateConstraintArgumentValues)))
+                    != role_id.as_deref().is_some()
+                {
+                    return Err(
+                        ::validation_errors::ValidationError::check_violated(
+                            <crate::values::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                            &[
+                                crate::values::storage_id::NAME,
+                                crate::values::table_name_id::NAME,
+                                crate::values::role_id::NAME,
+                            ],
+                            "((storage_id = ANY(ARRAY['asset'::value_storage, 'asset_collection'::value_storage])) AND (table_name_id <> ALL(ARRAY['procedure_template_origin_condition_values'::table_kind, 'procedure_template_constraint_argument_values'::table_kind]))) = (role_id IS NOT NULL)",
+                        ),
+                    );
+                }
+                if ((*storage_id == ::aps_public_value_storage::ValueStorage::Text)
+                    && ((value_kind_id.as_str() != "choice")
+                        && (value_kind_id.as_str() != "molecular_formula")))
+                    != (*maximum_length).is_some()
+                {
+                    return Err(::validation_errors::ValidationError::check_violated(
+                        <crate::values::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[
+                            crate::values::storage_id::NAME,
+                            crate::values::value_kind_id::NAME,
+                            crate::values::maximum_length::NAME,
+                        ],
+                        "((storage_id = 'text'::value_storage) AND (value_kind_id <> ALL(ARRAY['choice'::TEXT, 'molecular_formula'::TEXT]))) = (maximum_length IS NOT NULL)",
+                    ));
+                }
+                if (value_kind_id.as_str() == "instant") != (*clock_checked).is_some() {
+                    return Err(::validation_errors::ValidationError::check_violated(
+                        <crate::values::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[crate::values::value_kind_id::NAME, crate::values::clock_checked::NAME],
+                        "(value_kind_id = 'instant'::TEXT) = (clock_checked IS NOT NULL)",
+                    ));
+                }
+            }
+            if let (Some(text_value), Some(maximum_length)) = (
+                <Self as diesel_builders::MayGetColumn<values::text_value>>::may_get_column_ref(
+                    self,
+                ),
+                <Self as diesel_builders::MayGetColumn<values::maximum_length>>::may_get_column_ref(
+                    self,
+                ),
+            ) && text_value
+                .as_deref()
+                .map(|value| value.chars().count())
+                .zip(*maximum_length)
+                .map(|(left, right)| i128::try_from(left).unwrap_or(i128::MAX) <= i128::from(right))
+                == Some(false)
+            {
+                return Err(::validation_errors::ValidationError::check_violated(
+                    <crate::values::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[crate::values::text_value::NAME, crate::values::maximum_length::NAME],
+                    "length(text_value) <= maximum_length",
+                ));
+            }
+            if let (Some(value_kind_id), Some(text_value)) = (
+                <Self as diesel_builders::MayGetColumn<values::value_kind_id>>::may_get_column_ref(
+                    self,
+                ),
+                <Self as diesel_builders::MayGetColumn<values::text_value>>::may_get_column_ref(
+                    self,
+                ),
+            ) && (match (
+                Some(value_kind_id.as_str() != "json"),
+                text_value
+                    .as_deref()
+                    .map(|text| ::serde_json::from_str::<::serde::de::IgnoredAny>(text).is_ok()),
+            ) {
+                (Some(true), _) | (_, Some(true)) => Some(true),
+                (Some(_), Some(_)) => Some(!true),
+                _ => None,
+            }) == Some(false)
+            {
+                return Err(::validation_errors::ValidationError::check_violated(
+                    <crate::values::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[crate::values::value_kind_id::NAME, crate::values::text_value::NAME],
+                    "(value_kind_id <> 'json'::TEXT) OR (text_value IS JSON)",
+                ));
             }
             Ok(())
         }
