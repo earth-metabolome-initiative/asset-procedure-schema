@@ -8512,12 +8512,33 @@ impl EndedRun {
 
     /// Inserts a run of `step` over `tube` at its first pass.
     fn handle(&mut self, step: usize, tube: usize, status: &str) -> QueryResult<Run> {
+        self.handle_at(step, tube, 1, status)
+    }
+
+    /// Inserts a run of `step` over `tube` at `pass`.
+    fn handle_at(&mut self, step: usize, tube: usize, pass: i64, status: &str) -> QueryResult<Run> {
         let Self { replica, tenant, run, batch, tubes, handling, steps } = self;
         let sample = Some((*batch, tubes[tube]));
         replica.write(|connection| {
             let caller = Some((*run, steps[step]));
-            insert_run_over(connection, tenant, *handling, caller, sample, 1, status)
+            insert_run_over(connection, tenant, *handling, caller, sample, pass, status)
         })
+    }
+
+    /// Records the batch anew as `version`, over the tubes `kept` names.
+    fn regroup(&mut self, all: Uuid, version: i32, kept: &[usize]) {
+        let Self { replica, tenant, run, tubes, .. } = self;
+        replica
+            .write(|connection| {
+                let new = new_value(connection, tenant, run.template, all, Reading::default())?;
+                let batch = record_value(connection, tenant, *run, all, version, &new)?;
+                for (tube, position) in kept.iter().zip(1..) {
+                    let tube = Some(tubes[*tube]);
+                    insert_element(connection, tenant, (*run, batch), tube, position)?;
+                }
+                insert_correction(connection, tenant, *run, all, version, false)
+            })
+            .expect("new version of the batch");
     }
 
     /// Ends `run` as `status`, with `note`.
@@ -8632,6 +8653,132 @@ impl EndedRun {
         let called = (self.run, self.steps[step]);
         assert_eq!(situations(self.replica.connection(), called, &self.tubes), expected);
     }
+}
+
+/// The replica judges no decision by where its tube stands, which reads the
+/// batch past row-level security. It shows the performer where each tube is.
+#[test]
+fn t233_t235_t238_to_t285_t315_to_t323_t580_to_t597_t645_each_event_moves_the_tube_it_names() {
+    let mut day = EndedRun::new();
+    for tube in 0..8 {
+        let weighing = day.handle(WEIGH, tube, "in_progress").expect("weighing");
+        day.close(weighing, "completed", None).expect("weighed tube");
+    }
+    let dried = (1..=5)
+        .map(|tube| day.handle(DRY, tube, "in_progress").expect("drying"))
+        .collect::<Vec<_>>();
+    for tube in [1, 4, 5] {
+        day.close(dried[tube - 1], "completed", None).expect("dried tube");
+    }
+    day.close(dried[1], "aborted", Some("The oven lost power.")).expect("aborted drying");
+    let [again, done] = ["again", "done"].map(|outcome| Outcome::Loop(outcome, None, None));
+    let skipped = Outcome::Skip(Some("The tube is dry already."));
+    let burst = Outcome::Failure(true, None, Some("The tube burst."));
+    day.decide(DRY, 1, again).expect("another pass");
+    day.decide(DRY, 5, done).expect("dry tube");
+    day.decide(DRY, 6, skipped).expect("skipped tube");
+    day.decide(DRY, 7, burst).expect("failed tube");
+    day.assert_states(DRY, "S1.1 S4.1 S6.1 S2.1 S3.1 S5.1 S7.1 S8.1 S0.1");
+    day.assert_states(STORE, "S0.1 S0.1 S0.1 S0.1 S0.1 S1.1 S1.1 S0.1 S0.1");
+
+    let second = day.handle_at(DRY, 1, 2, "in_progress").expect("second pass");
+    let anew = day.handle(DRY, 2, "in_progress").expect("new attempt");
+    day.assert_states(DRY, "S1.1 S2.2 S2.1 S2.1 S3.1 S5.1 S7.1 S8.1 S0.1");
+    day.close(second, "completed", None).expect("dried twice");
+    day.close(anew, "failed", Some("The oven broke.")).expect("failed attempt");
+    day.assert_states(DRY, "S1.1 S3.2 S6.1 S2.1 S3.1 S5.1 S7.1 S8.1 S0.1");
+    day.decide(DRY, 0, skipped).expect("ready tube skipped");
+    day.decide(DRY, 2, skipped).expect("aborted tube skipped");
+    day.decide(DRY, 4, burst).expect("tube that failed awaiting its decision");
+    day.assert_states(DRY, "S7.1 S3.2 S7.1 S2.1 S8.1 S5.1 S7.1 S8.1 S0.1");
+
+    let batch = procedure_values::table
+        .filter(procedure_values::id.eq(day.batch))
+        .select(procedure_values::variable_id)
+        .first::<Uuid>(day.replica.connection())
+        .expect("variable of the batch");
+    let EndedRun { replica, tenant, tubes, .. } = &mut day;
+    let model = assets::table
+        .filter(assets::id.eq(tubes[0]))
+        .select(assets::model_id)
+        .first::<Uuid>(replica.connection())
+        .expect("model of a tube");
+    let late = replica
+        .deliver(|connection| insert_asset(connection, tenant, model, "late tube"))
+        .expect("late tube");
+    tubes.push(late);
+    day.regroup(batch, 2, &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    day.assert_states(DRY, "S7.1 S3.2 S7.1 S2.1 S8.1 S5.1 S7.1 S8.1 S0.1 S0.1");
+    day.assert_states(WEIGH, "S5.1 S5.1 S5.1 S5.1 S5.1 S5.1 S5.1 S5.1 S1.1 S1.1");
+    day.regroup(batch, 3, &[0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    day.tubes.pop();
+    day.assert_states(DRY, "S7.1 S3.2 S7.1 S2.1 S8.1 S5.1 S7.1 S8.1 S0.1");
+
+    day.close(dried[2], "aborted", Some("The day is over.")).expect("aborted drying");
+    let parent = day.run;
+    day.close(parent, "aborted", Some("The day is over.")).expect("aborted day");
+    day.assert_states(DRY, "S7.1 S3.2 S7.1 S6.1 S8.1 S5.1 S7.1 S8.1 S0.1");
+}
+
+#[test]
+fn t248_to_t258_t305_to_t307_a_correction_flags_the_decisions_that_read_it() {
+    let mut run = DecisionRun::new();
+    let weigh = (run.weigh.template, run.weigh.mass);
+    let hand = (run.hand.template, run.hand.mass);
+    let dry = (run.dry.template, run.dry.mass);
+    let tubes = run.tubes;
+    let mut weighed = Vec::new();
+    for (tube, asset) in tubes.iter().enumerate() {
+        weighed.push(run.perform(0, weigh, (tube, 1), Some(20.0)).expect("weighing").0);
+        run.settle(1, (*asset, 1, 1), Outcome::Branch(hand.0, Some(hand.0)), None).expect("choice");
+        run.perform(1, hand, (tube, 1), None).expect("grinding");
+    }
+    let broken = Some("It broke.");
+    let mut corrected = Vec::new();
+    for (tube, outcome) in [
+        Outcome::Loop("again", Some("again"), None),
+        Outcome::Loop("done", Some("done"), None),
+        Outcome::Loop("failed", Some("failed"), broken),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (drying, moisture) = run.perform(2, dry, (tube, 1), Some(12.0)).expect("drying");
+        let decision = run.settle(2, (tubes[tube], 1, 1), outcome, None).expect("decision");
+        let read = Form::Stored(drying, moisture.expect("moisture"));
+        run.read(decision, "moisture", &[read]).expect("read of an uploaded decision");
+        corrected.push((decision, drying));
+    }
+    let kept = Outcome::Failure(false, Some(true), None);
+    let cold = Some("It was kept cold.");
+    run.settle(2, (tubes[3], 1, 1), kept, cold).expect("declined while ready");
+    run.settle(2, (tubes[0], 2, 1), kept, cold).expect("declined before the next pass");
+    assert_eq!(run.flags(), []);
+
+    let DecisionRun { replica, tenant, .. } = &mut run;
+    let mut flagged = replica
+        .write(|connection| {
+            corrected
+                .iter()
+                .map(|(decision, drying)| {
+                    let moisture =
+                        correct_number(connection, tenant, *drying, dry.1, 2, 9.0, false)?;
+                    Ok((*decision, moisture))
+                })
+                .collect::<QueryResult<Vec<_>>>()
+        })
+        .expect("corrected moistures");
+    replica
+        .write(|connection| {
+            weighed.iter().try_for_each(|weighing| {
+                correct_number(connection, tenant, *weighing, weigh.1, 2, 21.0, false).map(drop)
+            })
+        })
+        .expect("corrected masses no decision read");
+    let mut flags = run.flags();
+    flagged.sort_unstable();
+    flags.sort_unstable();
+    assert_eq!(flags, flagged);
 }
 
 #[test]
