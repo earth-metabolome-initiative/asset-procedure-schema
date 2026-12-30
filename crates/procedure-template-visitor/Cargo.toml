@@ -4,11 +4,17 @@ version = "0.1.0"
 edition.workspace = true
 
 [dependencies]
-aps-procedure_templates.workspace = true
-aps-value_declarations.workspace = true
-aps-organizations.workspace = true
+aps-asset_model_ancestors.workspace = true
+aps-asset_models.workspace = true
 aps-assets.workspace = true
+aps-organizations.workspace = true
+aps-procedure_assets.workspace = true
+aps-procedure_statuses.workspace = true
+aps-procedure_template_parameters.workspace = true
+aps-procedure_template_steps.workspace = true
+aps-procedure_templates.workspace = true
 aps-resources.workspace = true
+aps-slot_roles.workspace = true
 aps-traits.workspace = true
 diesel.workspace = true
 diesel-builders.workspace = true
@@ -19,6 +25,7 @@ thiserror = "2.0"
 validation-errors.workspace = true
 
 [dev-dependencies]
+aps-disposal_procedure_templates.workspace = true
 aps = { path = "../../aps/aps" }
 aps-test-utils.workspace = true
 

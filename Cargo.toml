@@ -12,20 +12,40 @@ members = [
   "crates/procedure-like",
   "crates/aps-connetto",
   "aps/aps-account_events",
-  "aps/aps-value_declarations",
-  "aps/aps-sample_models",
+  "aps/aps-app_installations",
+  "aps/aps-volume_measuring_device_models",
   "aps/aps-app_blocks",
   "aps/aps-organizations",
+  "aps/aps-values",
   "aps/aps-assets",
-  "aps/aps-resources",
+  "aps/aps-asset_model_ancestors",
+  "aps/aps-asset_models",
+  "aps/aps-procedure_assets",
+  "aps/aps-procedure_decisions",
+  "aps/aps-model_property_declarations",
   "aps/aps-audit_events",
   "aps/aps-ball_mill_machine_models",
-  "aps/aps-commercial_products",
+  "aps/aps-table_names",
+  "aps/aps-camera_models",
+  "aps/aps-geopositioning_devices",
+  "aps/aps-procedure_template_constraints",
+  "aps/aps-value_declarations",
   "aps/aps-centrifuge_models",
+  "aps/aps-commercial_freeze_dryer_models",
+  "aps/aps-commercial_freezer_models",
+  "aps/aps-commercial_marker_models",
+  "aps/aps-commercial_mass_spectrometer_lots",
+  "aps/aps-mass_spectrometer_models",
+  "aps/aps-commercial_personal_protective_equipment_models",
+  "aps/aps-commercial_pipette_tip_models",
+  "aps/aps-commercial_product_lots",
+  "aps/aps-commercial_volume_measuring_device_models",
+  "aps/aps-commercial_weighing_device_models",
   "aps/aps-connetto_courier_notices",
   "aps/aps-connetto_durable_instances",
   "aps/aps-connetto_durable_receipts",
   "aps/aps-connetto_epoch",
+  "aps/aps-digital_asset_models",
   "aps/aps-connetto_file_chunks",
   "aps/aps-connetto_file_manifests",
   "aps/aps-connetto_file_principal_keys",
@@ -38,12 +58,42 @@ members = [
   "aps/aps-connetto_policy_changes",
   "aps/aps-connetto_writers",
   "aps/aps-connetto_sync_events",
-  "aps/aps-procedure_templates",
+  "aps/aps-container_models",
+  "aps/aps-container_sealer_models",
+  "aps/aps-physical_assets",
+  "aps/aps-coolant_models",
   "aps/aps-device_certificate_numbers",
-  "aps/aps-photograph_procedure_templates",
+  "aps/aps-users",
+  "aps/aps-disposal_procedure_templates",
+  "aps/aps-weighing_device_models",
+  "aps/aps-freeze_dryer_models",
+  "aps/aps-freezer_models",
+  "aps/aps-geolocation_methods",
+  "aps/aps-grants",
+  "aps/aps-sample_source_models",
+  "aps/aps-marker_models",
+  "aps/aps-procedure_template_origin_requirements",
+  "aps/aps-packaging_models",
+  "aps/aps-panel_models",
+  "aps/aps-procedure_template_parameters",
+  "aps/aps-personal_protective_equipment_models",
+  "aps/aps-physical_asset_models",
+  "aps/aps-pipette_tip_models",
   "aps/aps-platform_audit_events",
   "aps/aps-platform_user_blocks",
+  "aps/aps-procedure_statuses",
+  "aps/aps-stop_kinds",
+  "aps/aps-procedure_templates",
+  "aps/aps-slot_roles",
+  "aps/aps-procedure_template_steps",
+  "aps/aps-procedure_values",
+  "aps/aps-savepoints",
+  "aps/aps-resources",
+  "aps/aps-retrieval_procedure_templates",
+  "aps/aps-revisions",
   "aps/aps-revoked_device_certificates",
+  "aps/aps-storage_procedure_templates",
+  "aps/aps-submission_decisions",
   "aps/aps-user_blocks",
   "aps/aps-authz-account_operation",
   "aps/aps-authz-audit_operation",
@@ -84,20 +134,40 @@ aps-test-utils = { path = "crates/aps-test-utils" }
 procedure-template-visitor = { path = "crates/procedure-template-visitor" }
 procedure-like = { path = "crates/procedure-like" }
 aps-account_events = { version = "=0.1.0", path = "aps/aps-account_events" }
-aps-value_declarations = { version = "=0.1.0", path = "aps/aps-value_declarations" }
-aps-sample_models = { version = "=0.1.0", path = "aps/aps-sample_models" }
+aps-app_installations = { version = "=0.1.0", path = "aps/aps-app_installations" }
+aps-volume_measuring_device_models = { version = "=0.1.0", path = "aps/aps-volume_measuring_device_models" }
 aps-app_blocks = { version = "=0.1.0", path = "aps/aps-app_blocks" }
 aps-organizations = { version = "=0.1.0", path = "aps/aps-organizations" }
+aps-values = { version = "=0.1.0", path = "aps/aps-values" }
 aps-assets = { version = "=0.1.0", path = "aps/aps-assets" }
-aps-resources = { version = "=0.1.0", path = "aps/aps-resources" }
+aps-asset_model_ancestors = { version = "=0.1.0", path = "aps/aps-asset_model_ancestors" }
+aps-asset_models = { version = "=0.1.0", path = "aps/aps-asset_models" }
+aps-procedure_assets = { version = "=0.1.0", path = "aps/aps-procedure_assets" }
+aps-procedure_decisions = { version = "=0.1.0", path = "aps/aps-procedure_decisions" }
+aps-model_property_declarations = { version = "=0.1.0", path = "aps/aps-model_property_declarations" }
 aps-audit_events = { version = "=0.1.0", path = "aps/aps-audit_events" }
 aps-ball_mill_machine_models = { version = "=0.1.0", path = "aps/aps-ball_mill_machine_models" }
-aps-commercial_products = { version = "=0.1.0", path = "aps/aps-commercial_products" }
+aps-table_names = { version = "=0.1.0", path = "aps/aps-table_names" }
+aps-camera_models = { version = "=0.1.0", path = "aps/aps-camera_models" }
+aps-geopositioning_devices = { version = "=0.1.0", path = "aps/aps-geopositioning_devices" }
+aps-procedure_template_constraints = { version = "=0.1.0", path = "aps/aps-procedure_template_constraints" }
+aps-value_declarations = { version = "=0.1.0", path = "aps/aps-value_declarations" }
 aps-centrifuge_models = { version = "=0.1.0", path = "aps/aps-centrifuge_models" }
+aps-commercial_freeze_dryer_models = { version = "=0.1.0", path = "aps/aps-commercial_freeze_dryer_models" }
+aps-commercial_freezer_models = { version = "=0.1.0", path = "aps/aps-commercial_freezer_models" }
+aps-commercial_marker_models = { version = "=0.1.0", path = "aps/aps-commercial_marker_models" }
+aps-commercial_mass_spectrometer_lots = { version = "=0.1.0", path = "aps/aps-commercial_mass_spectrometer_lots" }
+aps-mass_spectrometer_models = { version = "=0.1.0", path = "aps/aps-mass_spectrometer_models" }
+aps-commercial_personal_protective_equipment_models = { version = "=0.1.0", path = "aps/aps-commercial_personal_protective_equipment_models" }
+aps-commercial_pipette_tip_models = { version = "=0.1.0", path = "aps/aps-commercial_pipette_tip_models" }
+aps-commercial_product_lots = { version = "=0.1.0", path = "aps/aps-commercial_product_lots" }
+aps-commercial_volume_measuring_device_models = { version = "=0.1.0", path = "aps/aps-commercial_volume_measuring_device_models" }
+aps-commercial_weighing_device_models = { version = "=0.1.0", path = "aps/aps-commercial_weighing_device_models" }
 aps-connetto_courier_notices = { version = "=0.1.0", path = "aps/aps-connetto_courier_notices" }
 aps-connetto_durable_instances = { version = "=0.1.0", path = "aps/aps-connetto_durable_instances" }
 aps-connetto_durable_receipts = { version = "=0.1.0", path = "aps/aps-connetto_durable_receipts" }
 aps-connetto_epoch = { version = "=0.1.0", path = "aps/aps-connetto_epoch" }
+aps-digital_asset_models = { version = "=0.1.0", path = "aps/aps-digital_asset_models" }
 aps-connetto_file_chunks = { version = "=0.1.0", path = "aps/aps-connetto_file_chunks" }
 aps-connetto_file_manifests = { version = "=0.1.0", path = "aps/aps-connetto_file_manifests" }
 aps-connetto_file_principal_keys = { version = "=0.1.0", path = "aps/aps-connetto_file_principal_keys" }
@@ -110,12 +180,42 @@ aps-connetto_oplog_xids = { version = "=0.1.0", path = "aps/aps-connetto_oplog_x
 aps-connetto_policy_changes = { version = "=0.1.0", path = "aps/aps-connetto_policy_changes" }
 aps-connetto_writers = { version = "=0.1.0", path = "aps/aps-connetto_writers" }
 aps-connetto_sync_events = { version = "=0.1.0", path = "aps/aps-connetto_sync_events" }
-aps-procedure_templates = { version = "=0.1.0", path = "aps/aps-procedure_templates" }
+aps-container_models = { version = "=0.1.0", path = "aps/aps-container_models" }
+aps-container_sealer_models = { version = "=0.1.0", path = "aps/aps-container_sealer_models" }
+aps-physical_assets = { version = "=0.1.0", path = "aps/aps-physical_assets" }
+aps-coolant_models = { version = "=0.1.0", path = "aps/aps-coolant_models" }
 aps-device_certificate_numbers = { version = "=0.1.0", path = "aps/aps-device_certificate_numbers" }
-aps-photograph_procedure_templates = { version = "=0.1.0", path = "aps/aps-photograph_procedure_templates" }
+aps-users = { version = "=0.1.0", path = "aps/aps-users" }
+aps-disposal_procedure_templates = { version = "=0.1.0", path = "aps/aps-disposal_procedure_templates" }
+aps-weighing_device_models = { version = "=0.1.0", path = "aps/aps-weighing_device_models" }
+aps-freeze_dryer_models = { version = "=0.1.0", path = "aps/aps-freeze_dryer_models" }
+aps-freezer_models = { version = "=0.1.0", path = "aps/aps-freezer_models" }
+aps-geolocation_methods = { version = "=0.1.0", path = "aps/aps-geolocation_methods" }
+aps-grants = { version = "=0.1.0", path = "aps/aps-grants" }
+aps-sample_source_models = { version = "=0.1.0", path = "aps/aps-sample_source_models" }
+aps-marker_models = { version = "=0.1.0", path = "aps/aps-marker_models" }
+aps-procedure_template_origin_requirements = { version = "=0.1.0", path = "aps/aps-procedure_template_origin_requirements" }
+aps-packaging_models = { version = "=0.1.0", path = "aps/aps-packaging_models" }
+aps-panel_models = { version = "=0.1.0", path = "aps/aps-panel_models" }
+aps-procedure_template_parameters = { version = "=0.1.0", path = "aps/aps-procedure_template_parameters" }
+aps-personal_protective_equipment_models = { version = "=0.1.0", path = "aps/aps-personal_protective_equipment_models" }
+aps-physical_asset_models = { version = "=0.1.0", path = "aps/aps-physical_asset_models" }
+aps-pipette_tip_models = { version = "=0.1.0", path = "aps/aps-pipette_tip_models" }
 aps-platform_audit_events = { version = "=0.1.0", path = "aps/aps-platform_audit_events" }
 aps-platform_user_blocks = { version = "=0.1.0", path = "aps/aps-platform_user_blocks" }
+aps-procedure_statuses = { version = "=0.1.0", path = "aps/aps-procedure_statuses" }
+aps-stop_kinds = { version = "=0.1.0", path = "aps/aps-stop_kinds" }
+aps-procedure_templates = { version = "=0.1.0", path = "aps/aps-procedure_templates" }
+aps-slot_roles = { version = "=0.1.0", path = "aps/aps-slot_roles" }
+aps-procedure_template_steps = { version = "=0.1.0", path = "aps/aps-procedure_template_steps" }
+aps-procedure_values = { version = "=0.1.0", path = "aps/aps-procedure_values" }
+aps-savepoints = { version = "=0.1.0", path = "aps/aps-savepoints" }
+aps-resources = { version = "=0.1.0", path = "aps/aps-resources" }
+aps-retrieval_procedure_templates = { version = "=0.1.0", path = "aps/aps-retrieval_procedure_templates" }
+aps-revisions = { version = "=0.1.0", path = "aps/aps-revisions" }
 aps-revoked_device_certificates = { version = "=0.1.0", path = "aps/aps-revoked_device_certificates" }
+aps-storage_procedure_templates = { version = "=0.1.0", path = "aps/aps-storage_procedure_templates" }
+aps-submission_decisions = { version = "=0.1.0", path = "aps/aps-submission_decisions" }
 aps-user_blocks = { version = "=0.1.0", path = "aps/aps-user_blocks" }
 aps-authz-account_operation = { version = "=0.1.0", path = "aps/aps-authz-account_operation", features = [
   "sqlite",
