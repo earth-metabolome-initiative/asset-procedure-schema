@@ -500,7 +500,9 @@ pub mod procedure_decision_evaluation_inputs_model {
     ::diesel_builders::prelude::unique_index!(
         procedure_decision_evaluation_inputs::evaluation_namespace_id,
         procedure_decision_evaluation_inputs::evaluation_id,
-        procedure_decision_evaluation_inputs::read_name
+        procedure_decision_evaluation_inputs::read_name,
+        procedure_decision_evaluation_inputs::organization_namespace_id,
+        procedure_decision_evaluation_inputs::organization_id
     );
     impl ::diesel_builders::ValidateColumn<procedure_decision_evaluation_inputs::read_name>
         for <procedure_decision_evaluation_inputs::table as ::diesel_builders::TableExt>::NewValues
@@ -1020,7 +1022,6 @@ pub mod procedure_decision_evaluations_model {
         confirmed_by_installation_id: Option<::rosetta_uuid::Uuid>,
         /// When the outcome was confirmed, by the clock of the device that
         /// recorded it.
-        #[infallible]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         confirmed_at: ::rosetta_utc::TimestampUTC,
     }
@@ -1030,7 +1031,9 @@ pub mod procedure_decision_evaluations_model {
         procedure_decision_evaluations::value_resource_namespace_id,
         procedure_decision_evaluations::value_resource_id,
         procedure_decision_evaluations::value_namespace_id,
-        procedure_decision_evaluations::value_id
+        procedure_decision_evaluations::value_id,
+        procedure_decision_evaluations::organization_namespace_id,
+        procedure_decision_evaluations::organization_id
     );
     ::diesel_builders::prelude::unique_index!(
         procedure_decision_evaluations::namespace_id,
@@ -1059,6 +1062,29 @@ pub mod procedure_decision_evaluations_model {
                         <crate::procedure_decision_evaluations::table as ::diesel_builders::TableExt>::TABLE_NAME,
                         crate::procedure_decision_evaluations::reason::NAME,
                         8192usize,
+                    ),
+                );
+            }
+            Ok(())
+        }
+    }
+    impl ::diesel_builders::ValidateColumn<procedure_decision_evaluations::confirmed_at>
+        for <procedure_decision_evaluations::table as ::diesel_builders::TableExt>::NewValues
+    {
+        type Error = ::validation_errors::ValidationError;
+        #[inline]
+        fn validate_column(confirmed_at: &::rosetta_utc::TimestampUTC) -> Result<(), Self::Error> {
+            use diesel::Column;
+            if *confirmed_at
+                > ::rosetta_utc::TimestampUTC::from(
+                    *::rosetta_utc::TimestampUTC::now() + ::core::time::Duration::from_secs(300),
+                )
+            {
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::procedure_decision_evaluations::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[crate::procedure_decision_evaluations::confirmed_at::NAME],
+                        "confirmed_at <= (now() + '00:05:00'::INTERVAL)",
                     ),
                 );
             }
@@ -1112,6 +1138,26 @@ pub mod procedure_decision_evaluations_model {
                             crate::procedure_decision_evaluations::confirmed_by_installation_id::NAME,
                         ],
                         "(confirmed_by_installation_namespace_id IS NULL) = (confirmed_by_installation_id IS NULL)",
+                    ),
+                );
+            }
+            if let (Some(confirmed_by_id), Some(confirmed_by_installation_id)) = (
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_decision_evaluations::confirmed_by_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_decision_evaluations::confirmed_by_installation_id,
+                >>::may_get_column_ref(self),
+            ) && (*confirmed_by_id).is_some() == (*confirmed_by_installation_id).is_some()
+            {
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::procedure_decision_evaluations::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[
+                            crate::procedure_decision_evaluations::confirmed_by_id::NAME,
+                            crate::procedure_decision_evaluations::confirmed_by_installation_id::NAME,
+                        ],
+                        "(confirmed_by_id IS NOT NULL) <> (confirmed_by_installation_id IS NOT NULL)",
                     ),
                 );
             }

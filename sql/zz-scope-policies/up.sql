@@ -1961,7 +1961,10 @@ CREATE POLICY procedure_decision_evaluation_inputs_scope_read ON procedure_decis
 
 CREATE POLICY procedure_decision_evaluation_inputs_scope_insert ON procedure_decision_evaluation_inputs AS RESTRICTIVE FOR INSERT TO bot_installation, delegated
   WITH CHECK ((SELECT authz.scope_allows('procedure_decision_evaluation_inputs', 'insert'::authz.list_verb))
-    AND (SELECT authz.scope_allows('procedure_decision_evaluation_inputs', 'read'::authz.list_verb)));
+    AND (SELECT authz.scope_allows('procedure_decision_evaluation_inputs', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('procedure_decision_evaluations', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('value_declarations', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('values', 'read'::authz.list_verb)));
 
 CREATE POLICY procedure_decision_evaluation_inputs_scope_update ON procedure_decision_evaluation_inputs AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('procedure_decision_evaluation_inputs', 'update'::authz.list_verb))
@@ -1974,7 +1977,13 @@ CREATE POLICY procedure_decision_evaluations_scope_read ON procedure_decision_ev
 
 CREATE POLICY procedure_decision_evaluations_scope_insert ON procedure_decision_evaluations AS RESTRICTIVE FOR INSERT TO bot_installation, delegated
   WITH CHECK ((SELECT authz.scope_allows('procedure_decision_evaluations', 'insert'::authz.list_verb))
-    AND (SELECT authz.scope_allows('procedure_decision_evaluations', 'read'::authz.list_verb)));
+    AND (SELECT authz.scope_allows('procedure_decision_evaluations', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('app_installations', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('asset_outcome_kinds', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('procedure_decisions', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('procedure_template_step_alternatives', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('users', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('values', 'read'::authz.list_verb)));
 
 CREATE POLICY procedure_decision_evaluations_scope_update ON procedure_decision_evaluations AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('procedure_decision_evaluations', 'update'::authz.list_verb))
@@ -2727,7 +2736,9 @@ CREATE POLICY procedure_value_corrections_scope_read ON procedure_value_correcti
 
 CREATE POLICY procedure_value_corrections_scope_insert ON procedure_value_corrections AS RESTRICTIVE FOR INSERT TO bot_installation, delegated
   WITH CHECK ((SELECT authz.scope_allows('procedure_value_corrections', 'insert'::authz.list_verb))
-    AND (SELECT authz.scope_allows('procedure_value_corrections', 'read'::authz.list_verb)));
+    AND (SELECT authz.scope_allows('procedure_value_corrections', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('procedure_values', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('resources', 'read'::authz.list_verb)));
 
 CREATE POLICY procedure_value_corrections_scope_update ON procedure_value_corrections AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('procedure_value_corrections', 'update'::authz.list_verb))
@@ -3117,7 +3128,9 @@ CREATE POLICY value_deviations_scope_read ON value_deviations AS RESTRICTIVE FOR
 
 CREATE POLICY value_deviations_scope_insert ON value_deviations AS RESTRICTIVE FOR INSERT TO bot_installation, delegated
   WITH CHECK ((SELECT authz.scope_allows('value_deviations', 'insert'::authz.list_verb))
-    AND (SELECT authz.scope_allows('value_deviations', 'read'::authz.list_verb)));
+    AND (SELECT authz.scope_allows('value_deviations', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('resources', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('values', 'read'::authz.list_verb)));
 
 CREATE POLICY value_deviations_scope_update ON value_deviations AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('value_deviations', 'update'::authz.list_verb))

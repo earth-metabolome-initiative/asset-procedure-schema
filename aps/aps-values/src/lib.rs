@@ -1185,7 +1185,9 @@ pub mod value_deviations_model {
         value_deviations::resource_namespace_id,
         value_deviations::resource_id,
         value_deviations::value_namespace_id,
-        value_deviations::value_id
+        value_deviations::value_id,
+        value_deviations::organization_namespace_id,
+        value_deviations::organization_id
     );
     impl ::diesel_builders::ValidateColumn<value_deviations::reason>
         for <value_deviations::table as ::diesel_builders::TableExt>::NewValues

@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(329);
+SELECT plan(364);
 
 -- A scan model and one scan, whose file the founder attaches before the scan names it.
 SELECT pg_temp.new_model('d1000000-0000-7000-8000-000000000001', 'scan model', NULL, 'digital_asset_models');
@@ -628,6 +628,7 @@ SELECT lives_ok($$
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'decision inputs store an exact reading, device instants and an unwritten variable as separate forms');
 
+SET CONSTRAINTS ALL DEFERRED;
 SELECT lives_ok($$
   SELECT pg_temp.record(301, 101, 1, 2, '{"float_value":13.5}');
   SELECT pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(pg_temp.u('ac', 6))
@@ -867,6 +868,7 @@ SELECT lives_ok($$
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'a sampled run and a load retain their performer, start and end when recorded as failed');
 
+SET CONSTRAINTS ALL DEFERRED;
 SELECT lives_ok($$
   SELECT pg_temp.record(506, 501, 1, 2, '{"float_value":10}');
   SELECT pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(pg_temp.u('ac', 20))
@@ -1682,19 +1684,195 @@ BEGIN
     '{"float_value":9,"namespace_id":"30000000-0000-7000-8000-000000000003"}');
   PERFORM pg_temp.insert_row('procedure_values', pg_temp.entity(pg_temp.u('a1', number)) || pg_temp.key('procedure', pg_temp.u('cc', 152))
     || pg_temp.key('procedure_template', pg_temp.u('cb', 52)) || pg_temp.key('variable', pg_temp.u('b1', 154))
-    || jsonb_build_object('namespace_id', '30000000-0000-7000-8000-000000000003', 'version', number - 143) || recorder);
+    || jsonb_build_object('namespace_id', '30000000-0000-7000-8000-000000000003', 'version', number - 144) || recorder);
   RESET ROLE;
 END
 $$;
 GRANT EXECUTE ON FUNCTION pg_temp.u(TEXT, INTEGER), pg_temp.key(TEXT, UUID), pg_temp.entity(UUID), pg_temp.insert_row(REGCLASS, JSONB),
   pg_temp.value(UUID, UUID, UUID, TEXT, JSONB) TO bot_installation;
-SELECT lives_ok($$SELECT pg_temp.record_as_installation(146, pg_temp.key('recorded_by_installation', pg_temp.u('f2', 1))); SET CONSTRAINTS ALL IMMEDIATE$$,
+SELECT lives_ok($$SELECT pg_temp.record_as_installation(146, pg_temp.key('recorded_by_installation', pg_temp.u('f2', 1)));
+  SELECT pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(pg_temp.u('ac', 146)) || pg_temp.key('procedure', pg_temp.u('cc', 152))
+    || pg_temp.key('variable', pg_temp.u('b1', 154)) || '{"version":2,"reason":"The balance read the load again.","flips_decisions":false}'); SET CONSTRAINTS ALL IMMEDIATE$$,
   'T443 lets an installation record under its own identity');
 SET CONSTRAINTS ALL DEFERRED;
 SELECT throws_ok($$SELECT pg_temp.record_as_installation(147, '{"recorded_by_id":"10000000-0000-7000-8000-000000000001"}')$$, '42501',
   'new row violates row-level security policy "procedure_values_installation_recorder_insert" for table "procedure_values"',
   'T443 refuses an installation recording under the identity of a person');
 ROLLBACK TO installation_records;
+-- A correction explains itself and evaluates again the decisions that read the value it replaces.
+SAVEPOINT corrections;
+CREATE FUNCTION pg_temp.correct(number INTEGER, run INTEGER, variable INTEGER, version INTEGER, reading DOUBLE PRECISION, flips BOOLEAN DEFAULT FALSE) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  SET LOCAL ROLE authenticated;
+  PERFORM pg_temp.record(number, run, variable, version, jsonb_build_object('float_value', reading), authz.user_id());
+  PERFORM pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(pg_temp.u('ac', number)) || pg_temp.key('procedure', pg_temp.u('cc', run)) || pg_temp.key('variable', pg_temp.u('b1', variable))
+    || jsonb_build_object('namespace_id', authz.caller_namespace(), 'version', version, 'reason', 'The reading was checked against the notebook.', 'flips_decisions', flips));
+  RESET ROLE;
+END
+$$;
+-- Evaluates a decision again on the value `value` of run 101, as the caller.
+CREATE FUNCTION pg_temp.evaluate(number INTEGER, decision INTEGER, step INTEGER, value INTEGER, outcome JSONB) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  SET LOCAL ROLE authenticated;
+  PERFORM pg_temp.insert_row('procedure_decision_evaluations', pg_temp.entity(pg_temp.u('e1', number)) || pg_temp.key('decision', pg_temp.u('de', decision)) || pg_temp.key('step', pg_temp.u('b3', step))
+    || pg_temp.key('parent_template', pg_temp.u('cb', 10)) || pg_temp.key('value', pg_temp.u('a1', value)) || pg_temp.key('value_resource', pg_temp.u('cc', 101))
+    || jsonb_build_object('namespace_id', authz.caller_namespace(), 'confirmed_by_id', authz.user_id(), 'confirmed_at', now()) || outcome);
+  RESET ROLE;
+END
+$$;
+CREATE FUNCTION pg_temp.evaluation_reads(number INTEGER, evaluation INTEGER, value INTEGER) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  SET LOCAL ROLE authenticated;
+  PERFORM pg_temp.insert_row('procedure_decision_evaluation_inputs', pg_temp.entity(pg_temp.u('e2', number)) || pg_temp.key('evaluation', pg_temp.u('e1', evaluation))
+    || pg_temp.key('value', pg_temp.u('a1', value)) || pg_temp.key('value_resource', pg_temp.u('cc', 101)) || '{"read_name":"mass"}');
+  RESET ROLE;
+END
+$$;
+SELECT throws_like($$SELECT pg_temp.correct(9701, 101, 1, 3, 15)$$, '%constraint "procedure_values_procedure_variable_version_key"%', 'T171 refuses a second value of one version');
+SELECT throws_ok($$SELECT pg_temp.correct(9701, 101, 1, 5, 15); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Version follows no previous version', 'T172 refuses a version that skips one');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.record(9701, 101, 1, 4, '{"float_value":15}'); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Correction requires a reason', 'T173 refuses a correction without its reason');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_like($$SELECT pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(pg_temp.u('ac', 9702)) || pg_temp.key('procedure', pg_temp.u('cc', 102)) || pg_temp.key('variable', pg_temp.u('b1', 1))
+  || '{"version":1,"reason":"The first reading.","flips_decisions":false}')$$, '%constraint "procedure_value_corrections_version_above_one"%', 'T174 refuses a correction of the first version');
+SELECT throws_ok($$SELECT pg_temp.correct(9701, 101, 1, 4, 15, TRUE); SET CONSTRAINTS ALL IMMEDIATE$$, '23514',
+  'Correction flips a decision without its confirmed evaluation', 'T177 refuses a flipped decision nobody confirmed');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.correct(9701, 101, 1, 4, 15, TRUE), pg_temp.evaluate(9701, 2, 2, 9701, '{"outcome_id":"again"}'); SET CONSTRAINTS ALL IMMEDIATE$$, '23514',
+  'Correction flips a decision without its confirmed evaluation', 'T177 refuses a flag no evaluation bears out');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.correct(9701, 101, 1, 4, 15), pg_temp.evaluate(9701, 2, 2, 9701, '{"outcome_id":"done","reason":"The tube was dry."}'); SET CONSTRAINTS ALL IMMEDIATE$$, '23514',
+  'Correction flips a decision without its flag', 'T453 refuses a flipped decision the correction denies');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_like($$SELECT pg_temp.correct(9701, 101, 1, 4, 15, TRUE), pg_temp.evaluate(9701, 2, 2, 9701, '{"outcome_id":"done"}'); SET CONSTRAINTS ALL IMMEDIATE$$,
+  'Evaluation flips a decision without a reason', 'T451 refuses a flipped outcome without its reason');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.correct(9701, 101, 1, 4, 15, TRUE), pg_temp.evaluate(9701, 2, 2, 9701, '{"outcome_id":"done","reason":"The tube was dry."}'), pg_temp.evaluation_reads(9701, 9701, 507); SET CONSTRAINTS ALL IMMEDIATE$$,
+  '23514', 'Evaluation input is not the current version', 'T452 refuses an evaluation of a version that was replaced');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.correct(9701, 101, 1, 4, 15, TRUE), pg_temp.evaluate(9701, 2, 2, 9701, '{"outcome_id":"done","reason":"The tube was dry."}'), pg_temp.evaluation_reads(9701, 9701, 9701),
+  pg_temp.evaluate(9702, 1, 1, 9701, pg_temp.key('chosen_template', pg_temp.u('cb', 1))); SET CONSTRAINTS ALL IMMEDIATE$$,
+  'T177 and T450 let a writer correct a reading, confirm the decision it flips and record the one that stands');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT results_eq($$SELECT id, flipped, by_corrector FROM procedure_decision_flips WHERE id IN (pg_temp.u('e1', 9701), pg_temp.u('e1', 9702)) ORDER BY id$$,
+  $$VALUES (pg_temp.u('e1', 9701), TRUE, TRUE), (pg_temp.u('e1', 9702), FALSE, TRUE)$$, 'T453 tells the flipped decision from the one that stands');
+SELECT is((SELECT outcome_id FROM procedure_loop_decisions WHERE id = pg_temp.u('de', 2)), 'again', 'T178 keeps the decision as it was taken');
+SELECT ok(EXISTS (SELECT 1 FROM procedure_decision_inputs input
+    JOIN procedure_values read ON (read.procedure_id, read.id) = (input.value_resource_id, input.value_id)
+    JOIN procedure_values newer ON (newer.procedure_id, newer.variable_id) = (read.procedure_id, read.variable_id) AND newer.version > read.version
+    WHERE input.decision_id = pg_temp.u('de', 2)), 'T178 flags the decision by the newer version of what it read');
+SELECT throws_like($$SELECT pg_temp.evaluate(9703, 2, 2, 9701, '{"outcome_id":"again"}')$$, '%constraint "procedure_decision_evaluations_decision_correction_key"%',
+  'T450 refuses a second evaluation of one decision for one correction');
+SELECT throws_ok($$SELECT pg_temp.evaluate(9703, 8, 2, 9701, '{"failed":true,"confirmed_by_id":"10000000-0000-7000-8000-000000000002"}')$$, '42501',
+  'new row violates row-level security policy "procedure_decision_evaluations_user_insert" for table "procedure_decision_evaluations"', 'T450 refuses an evaluation confirmed in the name of another');
+SELECT lives_ok($$SELECT pg_temp.correct(9704, 101, 1, 5, 16); SET CONSTRAINTS ALL IMMEDIATE$$, 'T454 stores a correction whose corrector evaluated no decision');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.evaluate(9705, 2, 2, 9704, '{"outcome_id":"done","reason":"The tube was dry."}'), pg_temp.evaluation_reads(9705, 9705, 9704); SET CONSTRAINTS ALL IMMEDIATE$$,
+  'T454 lets the corrector confirm a flipped decision after the correction');
+SET CONSTRAINTS ALL DEFERRED;
+SAVEPOINT corrected_from_outside;
+INSERT INTO user_grants (resource_namespace_id, resource_id, resource_kind, organization_namespace_id, organization_id, user_id, role)
+  SELECT '30000000-0000-7000-8000-000000000001', granted.id, 'ownable', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002', granted.role
+    FROM (VALUES (pg_temp.u('cc', 101), 'writer'::authz.role), (pg_temp.u('cb', 1), 'reader')) granted(id, role);
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
+SET LOCAL ROLE authenticated;
+SELECT is((SELECT count(*) FROM procedure_decisions WHERE id = pg_temp.u('de', 2)), 0::BIGINT, 'a colleague who writes one run reads no decision of its parent');
+RESET ROLE;
+SELECT lives_ok($$
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.insert_row('public.values', pg_temp.entity(pg_temp.u('a1', 9706)) || pg_temp.key('resource', pg_temp.u('cc', 101)) || pg_temp.key('declaration', pg_temp.u('b1', 1)) || pg_temp.key('declaration_owner', pg_temp.u('cb', 1))
+    || jsonb_build_object('namespace_id', authz.caller_namespace(), 'table_name_id', 'procedure_values', 'value_kind_id', 'number', 'storage_id', 'float', 'float_value', 17));
+  SELECT pg_temp.insert_row('procedure_values', pg_temp.entity(pg_temp.u('a1', 9706)) || pg_temp.key('procedure', pg_temp.u('cc', 101)) || pg_temp.key('procedure_template', pg_temp.u('cb', 1)) || pg_temp.key('variable', pg_temp.u('b1', 1))
+    || jsonb_build_object('namespace_id', authz.caller_namespace(), 'version', 6, 'recorded_by_id', authz.user_id()));
+  SELECT pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(pg_temp.u('ac', 9706)) || pg_temp.key('procedure', pg_temp.u('cc', 101)) || pg_temp.key('variable', pg_temp.u('b1', 1))
+    || jsonb_build_object('namespace_id', authz.caller_namespace(), 'version', 6, 'reason', 'The balance was read again.', 'flips_decisions', FALSE));
+  RESET ROLE;
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'T454 accepts the correction of a corrector who cannot read the decision');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.evaluate(9706, 2, 2, 9706, '{"outcome_id":"done","reason":"The tube was dry.","value_namespace_id":"30000000-0000-7000-8000-000000000002"}')$$, '42501',
+  'new row violates row-level security policy for table "procedure_decision_evaluations"', 'T454 refuses the evaluation of a decision its confirmer cannot read');
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
+SELECT lives_ok($$SELECT pg_temp.evaluate(9706, 2, 2, 9706, '{"outcome_id":"done","reason":"The tube was dry.","value_namespace_id":"30000000-0000-7000-8000-000000000002"}'); SET CONSTRAINTS ALL IMMEDIATE$$,
+  'T454 lets a writer of the deciding run evaluate it later, beside a correction flagged false');
+SET CONSTRAINTS ALL DEFERRED;
+ROLLBACK TO corrected_from_outside;
+ROLLBACK TO corrections;
+
+-- A call instructs the inputs of its run by a fixed argument, by a value of its caller or by the default.
+CREATE FUNCTION pg_temp.instructions(run INTEGER) RETURNS TEXT LANGUAGE sql AS $$
+  SELECT string_agg(format('%s of %s%s', stored.float_value, told.instructed_float, CASE WHEN told.deviates THEN ' deviates' ELSE '' END), ', ' ORDER BY recorded.version)
+    FROM instructed_values told JOIN public.values stored ON (stored.resource_id, stored.id) = (told.procedure_id, told.value_id)
+    JOIN procedure_values recorded ON (recorded.procedure_id, recorded.id) = (told.procedure_id, told.value_id)
+    WHERE told.procedure_id = pg_temp.u('cc', run) AND told.variable_id = pg_temp.u('b1', 97011)
+$$;
+CREATE FUNCTION pg_temp.correct(number INTEGER, run INTEGER, variable INTEGER, version INTEGER, reading DOUBLE PRECISION) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  SET LOCAL ROLE authenticated;
+  PERFORM pg_temp.record(number, run, variable, version, jsonb_build_object('float_value', reading), authz.user_id());
+  PERFORM pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(pg_temp.u('ac', number)) || pg_temp.key('procedure', pg_temp.u('cc', run)) || pg_temp.key('variable', pg_temp.u('b1', variable))
+    || jsonb_build_object('version', version, 'reason', 'The clock was read again.', 'flips_decisions', FALSE));
+  RESET ROLE;
+END
+$$;
+SELECT lives_ok($$
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_template(pg_temp.u('cb', 9701), 'dry for a while'), pg_temp.new_template(pg_temp.u('cb', 9702), 'dry three times');
+  RESET ROLE;
+  SELECT pg_temp.variable(97011, 9701, 'duration', 'input', '{"value_kind_id":"number","storage_id":"float","unit":"h","minimum_float":0,"maximum_float":24,"range_enforcement_id":"strict","tolerance_percentage":10,"default_float":5}');
+  SELECT pg_temp.variable(97012, 9701, 'temperature', 'input', '{"value_kind_id":"number","storage_id":"float","unit":"K","minimum_float":0,"maximum_float":400,"range_enforcement_id":"guideline"}');
+  SELECT pg_temp.variable(97013, 9701, 'mass', 'output', '{"value_kind_id":"number","storage_id":"float","unit":"mg","minimum_float":0,"maximum_float":100,"nullable":true}');
+  SELECT pg_temp.variable(97021, 9702, 'planned duration', 'input', '{"value_kind_id":"number","storage_id":"float","unit":"h","minimum_float":0,"maximum_float":24}');
+  SELECT pg_temp.variable(97022, 9702, 'dry mass', 'local', '{"value_kind_id":"number","storage_id":"float","unit":"mg","minimum_float":0,"maximum_float":100}');
+  UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 9701);
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_step(pg_temp.u('b3', 9700 + number), pg_temp.u('cb', 9702), pg_temp.u('cb', 9701), 'dry ' || number, number - 1) FROM generate_series(1, 3) number;
+  RESET ROLE;
+  SELECT pg_temp.value(pg_temp.u('a1', 97001), pg_temp.u('b1', 97011), pg_temp.u('cb', 9702), 'procedure_template_argument_values', '{"float_value":6}');
+  SELECT pg_temp.insert_row('procedure_template_argument_values', pg_temp.entity(pg_temp.u('a1', 97001)) || pg_temp.key('parent_template', pg_temp.u('cb', 9702)) || pg_temp.key('step', pg_temp.u('b3', 9701))
+    || pg_temp.key('child_template', pg_temp.u('cb', 9701)) || pg_temp.key('child_variable', pg_temp.u('b1', 97011)));
+  SELECT pg_temp.insert_row('procedure_template_call_bindings', pg_temp.entity(pg_temp.u('b4', 9700 + number)) || pg_temp.key('parent_template', pg_temp.u('cb', 9702)) || pg_temp.key('step', pg_temp.u('b3', 9702))
+    || pg_temp.key('child_template', pg_temp.u('cb', 9701)) || pg_temp.key('child_template_organization', '20000000-0000-7000-8000-000000000001')
+    || pg_temp.key('child_variable', pg_temp.u('b1', child)) || pg_temp.key('parent_variable', pg_temp.u('b1', caller))
+    || jsonb_build_object('child_direction_id', direction, 'child_has_asset_model', FALSE, 'child_has_role', FALSE, 'child_value_kind_id', 'number', 'parent_value_kind_id', 'number', 'child_empty_output_name', CASE WHEN child = 97013 THEN 'mass' END))
+    FROM (VALUES (1, 97011, 97021, 'input'), (2, 97013, 97022, 'output')) bound(number, child, caller, direction);
+  SELECT pg_temp.insert_row('procedure_template_statements', pg_temp.entity(pg_temp.u('b6', 9701)) || pg_temp.key('procedure_template', pg_temp.u('cb', 9702)) || '{"case_id":"failure","action_id":"nothing"}');
+  UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 9702);
+  SELECT pg_temp.start_run(pg_temp.u('cc', 9700), pg_temp.u('cb', 9702), 'in_progress', NULL, NULL);
+  SELECT pg_temp.record(9700, 9700, 97021, 1, '{"float_value":8}');
+  SELECT pg_temp.start_run(pg_temp.u('cc', 9700 + number), pg_temp.u('cb', 9701), 'in_progress', pg_temp.u('cc', 9700), pg_temp.u('b3', 9700 + number)) FROM generate_series(1, 3) number;
+  SELECT pg_temp.record(9701, 9701, 97011, 1, '{"float_value":6.5}'), pg_temp.record(9702, 9702, 97011, 1, '{"float_value":8}'), pg_temp.record(9703, 9703, 97011, 1, '{"float_value":5}'),
+    pg_temp.record(9704, 9702, 97013, 1, '{"float_value":3}');
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'three dryings run under one plan');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.instructions(9701), '6.5 of 6', 'T179 and T186 compare a reading with the fixed argument, within its tolerance');
+SELECT is(pg_temp.instructions(9702), '8 of 8', 'T180 and T183 store a confirmed reading beside the value of the caller');
+SELECT is(pg_temp.instructions(9703), '5 of 5', 'T181 falls back to the default of the template');
+SELECT lives_ok($$SELECT pg_temp.correct(9705, 9701, 97011, 2, 7), pg_temp.correct(9706, 9700, 97021, 2, 10), pg_temp.correct(9707, 9702, 97013, 2, 4); SET CONSTRAINTS ALL IMMEDIATE$$, 'a reading, a plan and an output are corrected');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.instructions(9701), '6.5 of 6, 7 of 6 deviates', 'T186 finds a reading beyond its tolerance');
+SELECT is(pg_temp.instructions(9702), '8 of 10 deviates', 'T182 follows the corrected value of the caller');
+SELECT is((SELECT string_agg(format('%s:%s', passed.version, stored.float_value), ' ' ORDER BY passed.version) FROM frame_values passed
+    JOIN public.values stored ON (stored.resource_id, stored.id) = (passed.value_resource_id, passed.value_id)
+    WHERE passed.procedure_id = pg_temp.u('cc', 9700) AND passed.variable_id = pg_temp.u('b1', 97022)), '1:3 2:4', 'T175 reads both versions of a bound output through the caller');
+SELECT is((SELECT count(*) FROM procedure_values WHERE procedure_id = pg_temp.u('cc', 9700) AND variable_id = pg_temp.u('b1', 97022)), 0::BIGINT, 'T175 copies no version to the caller');
+SELECT lives_ok($$SELECT pg_temp.record(9708, 9703, 97012, 1, '{"float_value":500}'); SELECT pg_temp.correct(9709, 9703, 97011, 2, 30); SET CONSTRAINTS ALL IMMEDIATE$$, 'T184 stores a reading out of its strict range while the run is open');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.complete(9703); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Strict range deviation requires a reason', 'T184 refuses completing over an unexplained reading');
+SET CONSTRAINTS ALL DEFERRED;
+CREATE FUNCTION pg_temp.explain(number INTEGER, run INTEGER) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  SET LOCAL ROLE authenticated;
+  PERFORM pg_temp.insert_row('value_deviations', pg_temp.entity(pg_temp.u('ae', number)) || pg_temp.key('value', pg_temp.u('a1', number)) || pg_temp.key('resource', pg_temp.u('cc', run)) || '{"reason":"The oven was slow to heat."}');
+  RESET ROLE;
+END
+$$;
+SELECT lives_ok($$SELECT pg_temp.explain(9709, 9703), pg_temp.complete(9703); SET CONSTRAINTS ALL IMMEDIATE$$, 'T184 and T185 complete over an explained strict reading and a guideline one without a reason');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.correct(9710, 9703, 97011, 3, 31); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Strict range deviation requires a reason', 'T184 refuses an unexplained correction of a completed run');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.correct(9710, 9703, 97011, 3, 12); SET CONSTRAINTS ALL IMMEDIATE$$, 'T184 corrects a completed run back into its range without a reason');
+SET CONSTRAINTS ALL DEFERRED;
+ROLLBACK TO corrections;
 -- A batch is weighed piece by piece, dries in loads over repeated passes, and is read as whole plates.
 SAVEPOINT loads;
 CREATE FUNCTION pg_temp.sampled_run(run INTEGER, caller INTEGER, step INTEGER, template INTEGER, sample INTEGER, batch INTEGER, pass BIGINT DEFAULT 1, status TEXT DEFAULT 'in_progress')

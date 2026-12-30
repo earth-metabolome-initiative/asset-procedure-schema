@@ -41,3 +41,6 @@ All notable changes to this project will be documented in this file.
 * A run starts only on assets that closed the steps before, are in no other run of that step and follow their passes in order. A step can wait for its whole batch.
 * A load holds at most the maximum of its variable, and completes below the minimum only with a deviation, or not at all where a shortfall fails the run.
 * A parent run completes once every asset of its batches closed or failed at each required step.
+* A corrected value follows the version before it and states its reason. `procedure_decision_evaluations` records how a decision that read the old version comes out on the new one, and a changed outcome needs a reason and the confirmation of a writer.
+* `instructed_values` tells what a call instructed for each input its run recorded, and whether the recorded value deviates beyond the tolerance.
+* A completed run holds no current value outside a strict range without a reason in `value_deviations`.

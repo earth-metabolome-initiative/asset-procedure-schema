@@ -251,8 +251,10 @@ impl Schema {
         // A run reads every version of every output its calls hand up, so each
         // run is paired with all the bindings of its call. It also reads every
         // property its template names, from the asset it holds or a model
-        // above, and holds its sample under every role its call binds. The
-        // batches of a run are the collections of every step of its template.
+        // above, and holds its sample under every role its call binds. Every
+        // input of a run is paired with the binding or the fixed argument of
+        // its call. The batches of a run are the collections of every step of
+        // its template.
         for view in [
             "frame_values_depth_1",
             "frame_values_depth_2",
@@ -260,6 +262,7 @@ impl Schema {
             "frame_values_depth_4",
             "frame_values_read",
             "held_assets",
+            "instructed_values",
             "sample_step_batch_values",
             "sample_step_batches",
         ] {
@@ -497,6 +500,7 @@ const RESIDUAL_KEYS: &[(&str, &str, &str)] = &[
     ("procedure_template_variables", "procedure_template_namespace_id", "procedure_template_id"),
     ("procedure_templates", "namespace_id", "id"),
     ("procedure_templates", "project_namespace_id", "project_id"),
+    ("procedure_value_corrections", "procedure_namespace_id", "procedure_id"),
     ("procedures", "namespace_id", "id"),
     ("procedures", "project_namespace_id", "project_id"),
     ("retrieval_procedure_templates", "namespace_id", "id"),
@@ -511,6 +515,7 @@ const RESIDUAL_KEYS: &[(&str, &str, &str)] = &[
     ("supernatant_procedures", "namespace_id", "id"),
     ("procedure_values", "procedure_namespace_id", "procedure_id"),
     ("value_declarations", "owner_namespace_id", "owner_id"),
+    ("value_deviations", "resource_namespace_id", "resource_id"),
     ("values", "resource_namespace_id", "resource_id"),
     ("volume_measuring_device_models", "namespace_id", "id"),
     ("volume_measuring_devices", "namespace_id", "id"),
@@ -696,6 +701,12 @@ const ALLOWED_CASCADES: &[(&str, &str, ReferentialEvent, &str)] = &[
         "A variable row specialises its declaration",
     ),
     (
+        "procedure_value_corrections",
+        "procedure_value_corrections_organization_namespace_id_orga_fkey",
+        ReferentialEvent::Delete,
+        "A correction belongs to the run whose value it explains",
+    ),
+    (
         "procedure_values",
         "procedure_values_value_fkey",
         ReferentialEvent::Delete,
@@ -706,6 +717,12 @@ const ALLOWED_CASCADES: &[(&str, &str, ReferentialEvent, &str)] = &[
         "value_declarations_organization_namespace_id_organization__fkey",
         ReferentialEvent::Delete,
         "A declaration belongs to the resource owning it",
+    ),
+    (
+        "value_deviations",
+        "value_deviations_organization_namespace_id_organization_id_fkey",
+        ReferentialEvent::Delete,
+        "A deviation belongs to the resource owning its value",
     ),
     (
         "values",

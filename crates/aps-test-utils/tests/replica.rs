@@ -7015,6 +7015,8 @@ struct BatchStep {
 /// four over repeated passes, and reads them on plates of three to five once
 /// all are dry.
 struct BatchRun {
+    /// The mass that weighing a tube may record.
+    mass: Uuid,
     replica: Replica,
     tenant: Tenant,
     run: Run,
@@ -7029,7 +7031,7 @@ struct BatchRun {
 impl BatchRun {
     fn new(size: i32) -> Self {
         let (mut replica, tenant, model) = lookup_replica();
-        let (run, batch, tubes, blanks, [weigh, dry, read]) = replica
+        let (mass, run, batch, tubes, blanks, [weigh, dry, read]) = replica
             .deliver(|connection| {
                 let weighing = insert_weighing(connection, &tenant, model, "weigh", true)?;
                 let parent = insert_template(connection, &tenant, "batch")?;
@@ -7093,10 +7095,10 @@ impl BatchRun {
                 for (blank, name) in blanks.iter_mut().zip(["blank 1", "blank 2", "blank 3"]) {
                     *blank = insert_asset(connection, &tenant, model, name)?;
                 }
-                Ok((run, batch, tubes, blanks, [steps[0], steps[1], steps[2]]))
+                Ok((weighing.mass, run, batch, tubes, blanks, [steps[0], steps[1], steps[2]]))
             })
             .expect("run over a batch");
-        Self { replica, tenant, run, batch, tubes, blanks, weigh, dry, read }
+        Self { mass, replica, tenant, run, batch, tubes, blanks, weigh, dry, read }
     }
 
     /// Inserts a run of `called` over `asset` alone.
@@ -7179,7 +7181,7 @@ impl BatchRun {
 
     /// Delivers a decision for `tube` at `pass`, the outcome of a loop when one
     /// is given and a failure otherwise.
-    fn decide(&mut self, called: BatchStep, tube: usize, pass: i64, outcome: Option<&str>) {
+    fn decide(&mut self, called: BatchStep, tube: usize, pass: i64, outcome: Option<&str>) -> Uuid {
         let Self { replica, tenant, run, batch, tubes, .. } = self;
         let decision = Uuid::new_v4();
         let namespace = tenant.namespace();
@@ -7239,6 +7241,7 @@ impl BatchRun {
                 }
             })
             .expect("decision");
+        decision
     }
 
     /// Asserts where each tube stands at `called`, as its situation and pass.
@@ -7358,6 +7361,381 @@ fn t159_t162_t163_t167_t169_t232_t237_t448_a_batch_dries_and_is_read() {
     }
     batch.assert_states(read, "S5.1 S0.1 S5.1 S5.1 S5.1 S0.1 S5.1");
     batch.complete(batch.run).expect("batch");
+}
+
+diesel::table! {
+    /// Whether an evaluation changes its decision, as the view
+    /// `procedure_decision_flips` tells.
+    procedure_decision_flips (id) {
+        id -> rosetta_uuid::diesel_impls::Uuid,
+        flipped -> Bool,
+        by_corrector -> Bool,
+    }
+}
+
+/// Records `reading` as a later `version` of `variable` in `run`, with the
+/// correction that explains it and `flips` its flag.
+fn correct_number(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    run: Run,
+    variable: Uuid,
+    version: i32,
+    reading: f64,
+    flips: bool,
+) -> QueryResult<Uuid> {
+    let value = record_number(connection, tenant, run, variable, version, reading)?;
+    insert_correction(connection, tenant, run, variable, version, flips)?;
+    Ok(value)
+}
+
+/// Explains the `version` of `variable` in `run`.
+fn insert_correction(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    run: Run,
+    variable: Uuid,
+    version: i32,
+    flips: bool,
+) -> QueryResult<usize> {
+    let namespace = tenant.namespace();
+    let organization = tenant.organization();
+    insert_into(aps::procedure_value_corrections::table)
+        .values((
+            aps::procedure_value_corrections::namespace_id.eq(namespace),
+            aps::procedure_value_corrections::id.eq(Uuid::new_v4()),
+            aps::procedure_value_corrections::organization_namespace_id
+                .eq(organization.namespace_id),
+            aps::procedure_value_corrections::organization_id.eq(organization.id),
+            aps::procedure_value_corrections::procedure_namespace_id.eq(namespace),
+            aps::procedure_value_corrections::procedure_id.eq(run.id),
+            aps::procedure_value_corrections::variable_namespace_id.eq(namespace),
+            aps::procedure_value_corrections::variable_id.eq(variable),
+            aps::procedure_value_corrections::version.eq(version),
+            aps::procedure_value_corrections::reason.eq("The balance was read again."),
+            aps::procedure_value_corrections::flips_decisions.eq(flips),
+        ))
+        .execute(connection)
+}
+
+/// Evaluates the loop `decision` of `step` again on `value` of `read`, as an
+/// `outcome` with its reason.
+fn evaluate_loop(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    decision: Uuid,
+    (parent, step): (Uuid, Uuid),
+    (read, value): (Run, Uuid),
+    outcome: &str,
+    reason: Option<&str>,
+) -> QueryResult<Uuid> {
+    let evaluation = Uuid::new_v4();
+    let namespace = tenant.namespace();
+    let organization = tenant.organization();
+    insert_into(aps::procedure_decision_evaluations::table)
+        .values((
+            aps::procedure_decision_evaluations::namespace_id.eq(namespace),
+            aps::procedure_decision_evaluations::id.eq(evaluation),
+            aps::procedure_decision_evaluations::organization_namespace_id
+                .eq(organization.namespace_id),
+            aps::procedure_decision_evaluations::organization_id.eq(organization.id),
+            aps::procedure_decision_evaluations::decision_namespace_id.eq(namespace),
+            aps::procedure_decision_evaluations::decision_id.eq(decision),
+            aps::procedure_decision_evaluations::step_namespace_id.eq(namespace),
+            aps::procedure_decision_evaluations::step_id.eq(step),
+            aps::procedure_decision_evaluations::parent_template_namespace_id.eq(namespace),
+            aps::procedure_decision_evaluations::parent_template_id.eq(parent),
+            aps::procedure_decision_evaluations::value_resource_namespace_id.eq(namespace),
+            aps::procedure_decision_evaluations::value_resource_id.eq(read.id),
+            aps::procedure_decision_evaluations::value_namespace_id.eq(namespace),
+            aps::procedure_decision_evaluations::value_id.eq(value),
+            aps::procedure_decision_evaluations::outcome_id.eq(outcome),
+            aps::procedure_decision_evaluations::reason.eq(reason),
+            aps::procedure_decision_evaluations::confirmed_by_id.eq(tenant.user()),
+            aps::procedure_decision_evaluations::confirmed_at.eq(TimestampUTC::now()),
+        ))
+        .execute(connection)?;
+    insert_into(aps::procedure_decision_evaluation_inputs::table)
+        .values((
+            aps::procedure_decision_evaluation_inputs::namespace_id.eq(namespace),
+            aps::procedure_decision_evaluation_inputs::id.eq(Uuid::new_v4()),
+            aps::procedure_decision_evaluation_inputs::organization_namespace_id
+                .eq(organization.namespace_id),
+            aps::procedure_decision_evaluation_inputs::organization_id.eq(organization.id),
+            aps::procedure_decision_evaluation_inputs::evaluation_namespace_id.eq(namespace),
+            aps::procedure_decision_evaluation_inputs::evaluation_id.eq(evaluation),
+            aps::procedure_decision_evaluation_inputs::read_name.eq("mass"),
+            aps::procedure_decision_evaluation_inputs::value_resource_namespace_id.eq(namespace),
+            aps::procedure_decision_evaluation_inputs::value_resource_id.eq(read.id),
+            aps::procedure_decision_evaluation_inputs::value_namespace_id.eq(namespace),
+            aps::procedure_decision_evaluation_inputs::value_id.eq(value),
+        ))
+        .execute(connection)?;
+    Ok(evaluation)
+}
+
+#[test]
+fn t171_t173_t174_a_correction_states_its_reason_once_per_version() {
+    let (mut replica, tenant, _, run, [mass]) = replica_with_run([("number", ValueStorage::Float)]);
+    replica
+        .write(|connection| record_number(connection, &tenant, run, mass, 1, 12.0))
+        .expect("first version");
+    assert_message(
+        replica
+            .write(|connection| record_number(connection, &tenant, run, mass, 1, 13.0))
+            .expect_err("second first version"),
+        "UNIQUE constraint failed",
+    );
+    assert_message(
+        replica
+            .write(|connection| insert_correction(connection, &tenant, run, mass, 1, false))
+            .expect_err("correction of the first version"),
+        "procedure_value_corrections_version_above_one",
+    );
+    replica
+        .write(|connection| correct_number(connection, &tenant, run, mass, 2, 13.0, false))
+        .expect("explained version");
+}
+
+#[test]
+fn t177_t178_t450_to_t454_a_correction_evaluates_again_what_read_its_value() {
+    let mut batch = BatchRun::new(3);
+    let (weigh, dry, mass) = (batch.weigh, batch.dry, batch.mass);
+    let weighing = batch.sample(weigh, Some(batch.tubes[0])).expect("weighing");
+    {
+        let BatchRun { replica, tenant, .. } = &mut batch;
+        replica
+            .write(|connection| {
+                record_number(connection, tenant, weighing, mass, 1, 50.0)?;
+                complete_run(connection, tenant, weighing)
+            })
+            .expect("weighed tube");
+    }
+    batch.weigh(1..3);
+    let (load, _) = batch.load(dry, "in_progress", &[(0, 1), (1, 1), (2, 1)], &[]).expect("load");
+    batch.complete(load).expect("dried load");
+    let decision = batch.decide(dry, 0, 1, Some("again"));
+    let step = (batch.run.template, dry.step);
+    let BatchRun { replica, tenant, .. } = &mut batch;
+    let dry_already = Some("The tube was dry.");
+    let mut correct = |version: i32, flips: bool, evaluated: Option<(&str, Option<&str>)>| {
+        replica
+            .write(|connection| {
+                let value =
+                    correct_number(connection, tenant, weighing, mass, version, 40.0, flips)?;
+                let evaluation = evaluated
+                    .map(|(outcome, reason)| {
+                        let read = (weighing, value);
+                        evaluate_loop(connection, tenant, decision, step, read, outcome, reason)
+                    })
+                    .transpose()?;
+                Ok((value, evaluation))
+            })
+            .expect("correction")
+    };
+    let (value, flipped) = correct(2, true, Some(("done", dry_already)));
+    let (_, standing) = correct(3, false, Some(("again", None)));
+    let (later, _) = correct(4, false, None);
+    assert_message(
+        replica
+            .write(|connection| {
+                let read = (weighing, value);
+                evaluate_loop(connection, tenant, decision, step, read, "again", None)
+            })
+            .expect_err("second evaluation for one correction"),
+        "UNIQUE constraint failed",
+    );
+    let confirmed = replica
+        .write(|connection| {
+            let read = (weighing, later);
+            evaluate_loop(connection, tenant, decision, step, read, "done", dry_already)
+        })
+        .expect("flip confirmed after its correction");
+    let mut flips = procedure_decision_flips::table
+        .select((
+            procedure_decision_flips::id,
+            procedure_decision_flips::flipped,
+            procedure_decision_flips::by_corrector,
+        ))
+        .load::<(Uuid, bool, bool)>(replica.connection())
+        .expect("evaluations");
+    let mut expected = vec![
+        (flipped.expect("evaluation"), true, true),
+        (standing.expect("evaluation"), false, true),
+        (confirmed, true, true),
+    ];
+    flips.sort();
+    expected.sort();
+    assert_eq!(flips, expected);
+    let outcome = aps::procedure_loop_decisions::table
+        .filter(aps::procedure_loop_decisions::id.eq(decision))
+        .select(aps::procedure_loop_decisions::outcome_id)
+        .first::<String>(replica.connection())
+        .expect("decision");
+    assert_eq!(outcome, "again");
+}
+
+diesel::table! {
+    /// What the call of a run instructed for a recorded input, as the view
+    /// `instructed_values` tells.
+    instructed_values (value_id) {
+        value_id -> rosetta_uuid::diesel_impls::Uuid,
+        instructed_float -> Nullable<Double>,
+        deviates -> Bool,
+    }
+}
+
+/// Fixes the number `reading` as the argument `variable` of `child` at the
+/// `step` of `parent`.
+fn insert_fixed_argument(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    (parent, step): (Uuid, Uuid),
+    (child, variable): (Uuid, Uuid),
+    reading: f64,
+) -> QueryResult<usize> {
+    let namespace = tenant.namespace();
+    let organization = tenant.organization();
+    let declared = (namespace, child, namespace, variable);
+    let table = TableKind::ProcedureTemplateArgumentValues;
+    let value = insert_owned_number(connection, tenant, parent, table, declared, reading)?;
+    insert_into(procedure_template_argument_values::table)
+        .values((
+            procedure_template_argument_values::namespace_id.eq(namespace),
+            procedure_template_argument_values::id.eq(value),
+            procedure_template_argument_values::organization_namespace_id
+                .eq(organization.namespace_id),
+            procedure_template_argument_values::organization_id.eq(organization.id),
+            procedure_template_argument_values::parent_template_namespace_id.eq(namespace),
+            procedure_template_argument_values::parent_template_id.eq(parent),
+            procedure_template_argument_values::step_namespace_id.eq(namespace),
+            procedure_template_argument_values::step_id.eq(step),
+            procedure_template_argument_values::child_template_namespace_id.eq(namespace),
+            procedure_template_argument_values::child_template_id.eq(child),
+            procedure_template_argument_values::child_variable_namespace_id.eq(namespace),
+            procedure_template_argument_values::child_variable_id.eq(variable),
+        ))
+        .execute(connection)
+}
+
+/// Explains why `value` of `run` lies outside its range.
+fn insert_deviation(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    run: Run,
+    value: Uuid,
+) -> QueryResult<usize> {
+    let organization = tenant.organization();
+    insert_into(aps::value_deviations::table)
+        .values((
+            aps::value_deviations::namespace_id.eq(tenant.namespace()),
+            aps::value_deviations::id.eq(Uuid::new_v4()),
+            aps::value_deviations::organization_namespace_id.eq(organization.namespace_id),
+            aps::value_deviations::organization_id.eq(organization.id),
+            aps::value_deviations::resource_namespace_id.eq(tenant.namespace()),
+            aps::value_deviations::resource_id.eq(run.id),
+            aps::value_deviations::value_namespace_id.eq(tenant.namespace()),
+            aps::value_deviations::value_id.eq(value),
+            aps::value_deviations::reason.eq("The oven was slow to heat."),
+        ))
+        .execute(connection)
+}
+
+#[test]
+fn t175_t179_to_t186_a_run_compares_its_inputs_with_what_its_call_instructed() {
+    let (mut replica, tenant, _) = lookup_replica();
+    let (caller, planned, dry_mass, [fixed, bound, open], [amount, loose, mass]) = replica
+        .deliver(|connection| {
+            let child = insert_template(connection, &tenant, "dry")?;
+            let amount = insert_required_number(connection, &tenant, child, "amount", "input")?;
+            let loose = insert_required_number(connection, &tenant, child, "loose", "input")?;
+            for (variable, enforcement) in [(amount, "strict"), (loose, "guideline")] {
+                set_optional_value(connection, &tenant, child, variable, false, Some(5.0))?;
+                update(value_declarations::table.filter(value_declarations::id.eq(variable)))
+                    .set((
+                        value_declarations::range_enforcement_id.eq(enforcement),
+                        value_declarations::tolerance_percentage.eq(10.0),
+                    ))
+                    .execute(connection)?;
+            }
+            let mass =
+                insert_number_variable(connection, &tenant, child, "mass", "output", MILLIGRAMS)?;
+            publish_template(connection, &tenant, child)?;
+            let parent = insert_template(connection, &tenant, "plan")?;
+            let planned = insert_required_number(connection, &tenant, parent, "planned", "input")?;
+            let dry_mass =
+                insert_number_variable(connection, &tenant, parent, "dry", "local", MILLIGRAMS)?;
+            let mut steps = Vec::new();
+            for (position, bindings) in
+                [&[][..], &[(amount, planned), (mass, dry_mass)], &[]].into_iter().enumerate()
+            {
+                let position = i32::try_from(position).expect("position");
+                steps.push(insert_call(
+                    connection, &tenant, parent, child, position, None, bindings,
+                )?);
+            }
+            insert_fixed_argument(connection, &tenant, (parent, steps[0]), (child, amount), 20.0)?;
+            insert_failure_default(connection, &tenant, parent)?;
+            publish_template(connection, &tenant, parent)?;
+            let caller = insert_run(connection, &tenant, parent, None)?;
+            record_number(connection, &tenant, caller, planned, 1, 30.0)?;
+            let mut runs = Vec::new();
+            for step in steps {
+                runs.push(insert_run(connection, &tenant, child, Some((caller, step)))?);
+            }
+            Ok((caller, planned, dry_mass, [runs[0], runs[1], runs[2]], [amount, loose, mass]))
+        })
+        .expect("three runs of one plan");
+    let [within, confirmed, defaulted] =
+        [(fixed, 21.0), (bound, 30.0), (open, 5.0)].map(|(run, reading)| {
+            replica
+                .write(|connection| record_number(connection, &tenant, run, amount, 1, reading))
+                .expect("reading")
+        });
+    let told = |replica: &mut Replica, value: Uuid| {
+        instructed_values::table
+            .filter(instructed_values::value_id.eq(value))
+            .select((instructed_values::instructed_float, instructed_values::deviates))
+            .first::<(Option<f64>, bool)>(replica.connection())
+            .expect("instruction")
+    };
+    assert_eq!(told(&mut replica, within), (Some(20.0), false));
+    assert_eq!(told(&mut replica, confirmed), (Some(30.0), false));
+    assert_eq!(told(&mut replica, defaulted), (Some(5.0), false));
+    let beyond = replica
+        .write(|connection| {
+            record_number(connection, &tenant, bound, mass, 1, 11.0)?;
+            correct_number(connection, &tenant, bound, mass, 2, 12.0, false)?;
+            correct_number(connection, &tenant, caller, planned, 2, 40.0, false)?;
+            correct_number(connection, &tenant, fixed, amount, 2, 23.0, false)
+        })
+        .expect("corrections");
+    assert_eq!(told(&mut replica, beyond), (Some(20.0), true));
+    assert_eq!(told(&mut replica, confirmed), (Some(40.0), true));
+    let mut shared = frame_values::table
+        .inner_join(values::table.on(values::id.eq(frame_values::value_id)))
+        .filter(frame_values::procedure_id.eq(caller.id))
+        .filter(frame_values::variable_id.eq(dry_mass))
+        .select(values::float_value.assume_not_null())
+        .load::<f64>(replica.connection())
+        .expect("versions the caller reads");
+    shared.sort_by(f64::total_cmp);
+    assert_eq!(shared, [11.0, 12.0]);
+    let strict = replica
+        .write(|connection| {
+            record_number(connection, &tenant, open, loose, 1, 500.0)?;
+            correct_number(connection, &tenant, open, amount, 2, 500.0, false)
+        })
+        .expect("readings out of their range in an open run");
+    replica
+        .write(|connection| {
+            insert_deviation(connection, &tenant, open, strict)?;
+            complete_run(connection, &tenant, open)
+        })
+        .expect("explained reading");
+    replica
+        .write(|connection| correct_number(connection, &tenant, open, amount, 3, 50.0, false))
+        .expect("correction back into the range");
 }
 
 diesel::table! {

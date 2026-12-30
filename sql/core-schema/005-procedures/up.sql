@@ -915,14 +915,14 @@ CREATE TABLE procedure_value_corrections (
         REFERENCES resources (organization_namespace_id, organization_id, namespace_id, id) ON DELETE CASCADE,
     variable_namespace_id UUID NOT NULL,
     variable_id UUID NOT NULL,
-    version INTEGER NOT NULL,
+    version INTEGER NOT NULL CONSTRAINT procedure_value_corrections_version_above_one CHECK (version > 1),
     CONSTRAINT procedure_value_corrections_value_fkey FOREIGN KEY (procedure_namespace_id, procedure_id, variable_namespace_id, variable_id, version,
         organization_namespace_id, organization_id)
         REFERENCES procedure_values (procedure_namespace_id, procedure_id, variable_namespace_id, variable_id, version, organization_namespace_id, organization_id)
         DEFERRABLE INITIALLY DEFERRED,
     reason TEXT NOT NULL CHECK (reason <> '' AND length(reason) <= 8192),
     flips_decisions BOOLEAN NOT NULL,
-    CONSTRAINT procedure_value_corrections_version_key UNIQUE (procedure_namespace_id, procedure_id, variable_namespace_id, variable_id, version)
+    CONSTRAINT procedure_value_corrections_version_key UNIQUE (procedure_namespace_id, procedure_id, variable_namespace_id, variable_id, version, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_value_corrections IS 'A correction of a value a run recorded, naming the version it writes.';
 COMMENT ON COLUMN procedure_value_corrections.namespace_id IS 'Namespace this row''s identifier lives in.';
@@ -952,7 +952,7 @@ CREATE TABLE value_deviations (
     CONSTRAINT value_deviations_value_fkey FOREIGN KEY (resource_namespace_id, resource_id, value_namespace_id, value_id)
         REFERENCES public.values (resource_namespace_id, resource_id, namespace_id, id) DEFERRABLE INITIALLY DEFERRED,
     reason TEXT NOT NULL CHECK (reason <> '' AND length(reason) <= 8192),
-    CONSTRAINT value_deviations_value_key UNIQUE (resource_namespace_id, resource_id, value_namespace_id, value_id)
+    CONSTRAINT value_deviations_value_key UNIQUE (resource_namespace_id, resource_id, value_namespace_id, value_id, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE value_deviations IS 'Why a value outside a strict range of its declaration is kept.';
 COMMENT ON COLUMN value_deviations.namespace_id IS 'Namespace this row''s identifier lives in.';
@@ -1318,8 +1318,9 @@ CREATE TABLE procedure_decision_evaluations (
     CHECK ((confirmed_by_installation_namespace_id IS NULL) = (confirmed_by_installation_id IS NULL)),
     FOREIGN KEY (organization_namespace_id, organization_id, confirmed_by_installation_namespace_id, confirmed_by_installation_id)
         REFERENCES app_installations (organization_namespace_id, organization_id, namespace_id, id),
-    confirmed_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT procedure_decision_evaluations_decision_correction_key UNIQUE (decision_namespace_id, decision_id, value_resource_namespace_id, value_resource_id, value_namespace_id, value_id),
+    CONSTRAINT procedure_decision_evaluations_one_confirmer CHECK ((confirmed_by_id IS NOT NULL) <> (confirmed_by_installation_id IS NOT NULL)),
+    confirmed_at TIMESTAMPTZ NOT NULL CHECK (confirmed_at <= now() + interval '5 minutes'),
+    CONSTRAINT procedure_decision_evaluations_decision_correction_key UNIQUE (decision_namespace_id, decision_id, value_resource_namespace_id, value_resource_id, value_namespace_id, value_id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_decision_evaluations IS 'A decision evaluated again on a corrected value, with the outcome confirmed.';
@@ -1389,7 +1390,7 @@ CREATE TABLE procedure_decision_evaluation_inputs (
         AND (unwritten_variable_template_namespace_id IS NULL) = (unwritten_variable_template_id IS NULL)),
     CONSTRAINT procedure_decision_evaluation_inputs_unwritten_variable_fkey FOREIGN KEY (unwritten_variable_template_namespace_id, unwritten_variable_template_id, unwritten_variable_namespace_id, unwritten_variable_id)
         REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id) DEFERRABLE INITIALLY DEFERRED,
-    CONSTRAINT procedure_decision_evaluation_inputs_evaluation_read_name_key UNIQUE (evaluation_namespace_id, evaluation_id, read_name)
+    CONSTRAINT procedure_decision_evaluation_inputs_evaluation_read_name_key UNIQUE (evaluation_namespace_id, evaluation_id, read_name, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_decision_evaluation_inputs IS 'A name an evaluation read, in the three forms of a decision input.';
 COMMENT ON COLUMN procedure_decision_evaluation_inputs.namespace_id IS 'Namespace this row''s identifier lives in.';
@@ -4441,6 +4442,236 @@ REVOKE EXECUTE ON FUNCTION check_collection_history() FROM PUBLIC;
 CREATE CONSTRAINT TRIGGER procedure_values_collection_history AFTER INSERT ON procedure_values DEFERRABLE INITIALLY DEFERRED
     FOR EACH ROW WHEN (NEW.version > 1) EXECUTE FUNCTION check_collection_history();
 
+GRANT SELECT ON procedure_value_corrections, procedure_decision_evaluations, procedure_decision_evaluation_inputs TO aps_writer;
+
+-- Refuses a version of a value that skips one, and one without the correction that explains it.
+CREATE FUNCTION check_value_correction() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM public.procedure_values stored
+        WHERE (stored.procedure_namespace_id, stored.procedure_id, stored.namespace_id, stored.id) = (NEW.procedure_namespace_id, NEW.procedure_id, NEW.namespace_id, NEW.id)) THEN
+        RETURN NULL;
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.procedure_values previous
+        WHERE (previous.procedure_namespace_id, previous.procedure_id, previous.variable_namespace_id, previous.variable_id, previous.version)
+            = (NEW.procedure_namespace_id, NEW.procedure_id, NEW.variable_namespace_id, NEW.variable_id, NEW.version - 1)
+    ) THEN
+        RAISE EXCEPTION 'Version follows no previous version' USING ERRCODE = 'check_violation';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.procedure_value_corrections correction
+        WHERE (correction.procedure_namespace_id, correction.procedure_id, correction.variable_namespace_id, correction.variable_id, correction.version)
+            = (NEW.procedure_namespace_id, NEW.procedure_id, NEW.variable_namespace_id, NEW.variable_id, NEW.version)
+    ) THEN
+        RAISE EXCEPTION 'Correction requires a reason' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION check_value_correction() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION check_value_correction() FROM PUBLIC;
+-- Rejects at commit a corrected value that follows no earlier version or states no reason.
+CREATE CONSTRAINT TRIGGER procedure_values_correction AFTER INSERT ON procedure_values DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW WHEN (NEW.version > 1) EXECUTE FUNCTION check_value_correction();
+
+-- Whether each evaluation changes the outcome of its decision, with the correction it answers and whether the corrector confirmed it.
+CREATE VIEW procedure_decision_flips WITH (security_invoker = true) AS
+SELECT evaluation.namespace_id, evaluation.id, corrected.procedure_namespace_id, corrected.procedure_id, corrected.variable_namespace_id, corrected.variable_id, corrected.version,
+    CASE decision.decision_kind_id
+        WHEN 'branch' THEN (evaluation.chosen_template_namespace_id, evaluation.chosen_template_id) IS DISTINCT FROM (branch.chosen_template_namespace_id, branch.chosen_template_id)
+        WHEN 'loop' THEN evaluation.outcome_id IS DISTINCT FROM looped.outcome_id
+        WHEN 'failure' THEN evaluation.failed IS DISTINCT FROM failure.failed
+        ELSE FALSE
+    END AS flipped,
+    (corrected.recorded_by_id IS NOT NULL AND corrected.recorded_by_id = evaluation.confirmed_by_id)
+        OR (corrected.recorded_by_installation_id IS NOT NULL
+            AND (corrected.recorded_by_installation_namespace_id, corrected.recorded_by_installation_id) = (evaluation.confirmed_by_installation_namespace_id, evaluation.confirmed_by_installation_id))
+        AS by_corrector
+FROM public.procedure_decision_evaluations evaluation
+JOIN public.procedure_decisions decision ON (decision.namespace_id, decision.id) = (evaluation.decision_namespace_id, evaluation.decision_id)
+LEFT JOIN public.procedure_branch_decisions branch ON (branch.namespace_id, branch.id) = (decision.namespace_id, decision.id)
+LEFT JOIN public.procedure_loop_decisions looped ON (looped.namespace_id, looped.id) = (decision.namespace_id, decision.id)
+LEFT JOIN public.procedure_failure_decisions failure ON (failure.namespace_id, failure.id) = (decision.namespace_id, decision.id)
+LEFT JOIN public.procedure_values corrected ON (corrected.procedure_namespace_id, corrected.procedure_id, corrected.namespace_id, corrected.id)
+    = (evaluation.value_resource_namespace_id, evaluation.value_resource_id, evaluation.value_namespace_id, evaluation.value_id);
+COMMENT ON VIEW procedure_decision_flips IS 'Whether each evaluation of a decision changes its outcome, and whether the person who corrected the value confirmed it.';
+REVOKE ALL ON procedure_decision_flips FROM PUBLIC;
+GRANT SELECT ON procedure_decision_flips TO aps_writer;
+
+-- Refuses a correction whose flag disagrees with the evaluations its corrector confirmed.
+CREATE FUNCTION check_correction_flag() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NEW.flips_decisions <> EXISTS (
+        SELECT 1 FROM public.procedure_decision_flips flip
+        WHERE (flip.procedure_namespace_id, flip.procedure_id, flip.variable_namespace_id, flip.variable_id, flip.version)
+            = (NEW.procedure_namespace_id, NEW.procedure_id, NEW.variable_namespace_id, NEW.variable_id, NEW.version) AND flip.flipped AND flip.by_corrector
+    ) THEN
+        IF NEW.flips_decisions THEN
+            RAISE EXCEPTION 'Correction flips a decision without its confirmed evaluation' USING ERRCODE = 'check_violation';
+        END IF;
+        RAISE EXCEPTION 'Correction flips a decision without its flag' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION check_correction_flag() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION check_correction_flag() FROM PUBLIC;
+-- Rejects at commit a correction flagged without a confirmed evaluation, and one confirmed without its flag.
+CREATE CONSTRAINT TRIGGER procedure_value_corrections_flag AFTER INSERT ON procedure_value_corrections DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION check_correction_flag();
+
+-- Refuses an evaluation that changes an outcome without a reason.
+CREATE FUNCTION check_decision_evaluation() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NEW.reason IS NULL AND EXISTS (
+        SELECT 1 FROM public.procedure_decision_flips flip WHERE (flip.namespace_id, flip.id) = (NEW.namespace_id, NEW.id) AND flip.flipped
+    ) THEN
+        RAISE EXCEPTION 'Evaluation flips a decision without a reason' USING ERRCODE = 'check_violation', CONSTRAINT = 'procedure_decision_evaluations_reason_on_flip';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION check_decision_evaluation() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION check_decision_evaluation() FROM PUBLIC;
+-- Rejects at commit an evaluation that changes an outcome without its reason.
+CREATE CONSTRAINT TRIGGER procedure_decision_evaluations_flip AFTER INSERT ON procedure_decision_evaluations DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION check_decision_evaluation();
+
+-- Refuses an evaluation reading a value that a later version replaced.
+CREATE FUNCTION check_evaluation_input() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_values read
+        JOIN public.procedure_values later ON (later.procedure_namespace_id, later.procedure_id, later.variable_namespace_id, later.variable_id)
+            = (read.procedure_namespace_id, read.procedure_id, read.variable_namespace_id, read.variable_id) AND later.version > read.version
+        WHERE (read.procedure_namespace_id, read.procedure_id, read.namespace_id, read.id)
+            = (NEW.value_resource_namespace_id, NEW.value_resource_id, NEW.value_namespace_id, NEW.value_id)
+    ) OR EXISTS (
+        SELECT 1 FROM public.asset_property_values read
+        JOIN public.asset_property_values later ON (later.asset_namespace_id, later.asset_id, later.declaration_namespace_id, later.declaration_id, later.holds_from)
+            = (read.asset_namespace_id, read.asset_id, read.declaration_namespace_id, read.declaration_id, read.holds_from) AND later.version > read.version
+        WHERE (read.asset_namespace_id, read.asset_id, read.namespace_id, read.id)
+            = (NEW.value_resource_namespace_id, NEW.value_resource_id, NEW.value_namespace_id, NEW.value_id)
+    ) THEN
+        RAISE EXCEPTION 'Evaluation input is not the current version' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION check_evaluation_input() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION check_evaluation_input() FROM PUBLIC;
+-- Rejects at commit an evaluation of an outdated version.
+CREATE CONSTRAINT TRIGGER procedure_decision_evaluation_inputs_current AFTER INSERT ON procedure_decision_evaluation_inputs DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW WHEN (NEW.value_id IS NOT NULL) EXECUTE FUNCTION check_evaluation_input();
+
+-- Rejects a completed run whose current value lies outside a strict range without its reason.
+CREATE FUNCTION require_strict_ranges(checked_procedure_namespace_id UUID, checked_procedure_id UUID) RETURNS VOID LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.procedures run
+        JOIN public.procedure_values recorded ON (recorded.procedure_namespace_id, recorded.procedure_id) = (run.namespace_id, run.id)
+        JOIN public.values stored ON (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
+            = (recorded.procedure_namespace_id, recorded.procedure_id, recorded.namespace_id, recorded.id)
+            AND (stored.organization_namespace_id, stored.organization_id) = (run.organization_namespace_id, run.organization_id)
+        JOIN public.value_declarations declaration ON (declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id)
+            = (stored.declaration_owner_namespace_id, stored.declaration_owner_id, stored.declaration_namespace_id, stored.declaration_id)
+        WHERE (run.namespace_id, run.id) = (checked_procedure_namespace_id, checked_procedure_id) AND run.status_id = 'completed'
+          AND declaration.range_enforcement_id = 'strict'
+          AND (stored.float_value < declaration.minimum_float OR stored.float_value > declaration.maximum_float
+              OR stored.integer_value < declaration.minimum_integer OR stored.integer_value > declaration.maximum_integer)
+          AND NOT EXISTS (
+              SELECT 1 FROM public.procedure_values later
+              WHERE (later.procedure_namespace_id, later.procedure_id, later.variable_namespace_id, later.variable_id)
+                  = (recorded.procedure_namespace_id, recorded.procedure_id, recorded.variable_namespace_id, recorded.variable_id) AND later.version > recorded.version)
+          AND NOT EXISTS (
+              SELECT 1 FROM public.value_deviations deviation
+              WHERE (deviation.resource_namespace_id, deviation.resource_id, deviation.value_namespace_id, deviation.value_id)
+                  = (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id))
+    ) THEN
+        RAISE EXCEPTION 'Strict range deviation requires a reason' USING ERRCODE = 'check_violation';
+    END IF;
+END;
+$$;
+ALTER FUNCTION require_strict_ranges(UUID, UUID) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION require_strict_ranges(UUID, UUID) FROM PUBLIC;
+CREATE FUNCTION check_run_strict_ranges() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM public.require_strict_ranges(NEW.namespace_id, NEW.id);
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION check_run_strict_ranges() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION check_run_strict_ranges() FROM PUBLIC;
+-- Rejects completing a run with an unexplained value outside a strict range.
+CREATE CONSTRAINT TRIGGER procedures_strict_ranges AFTER UPDATE OF status_id ON procedures DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW WHEN (NEW.status_id = 'completed') EXECUTE FUNCTION check_run_strict_ranges();
+CREATE FUNCTION check_value_strict_range() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM public.require_strict_ranges(NEW.procedure_namespace_id, NEW.procedure_id);
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION check_value_strict_range() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION check_value_strict_range() FROM PUBLIC;
+-- Rejects such a value recorded once its run completed.
+CREATE CONSTRAINT TRIGGER procedure_values_strict_range AFTER INSERT ON procedure_values DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION check_value_strict_range();
+
+-- The value a call instructed for each input its run recorded, a fixed argument, else the bound value of the caller, else the default.
+CREATE VIEW instructed_values WITH (security_invoker = true) AS
+SELECT effective.procedure_namespace_id, effective.procedure_id, effective.variable_namespace_id, effective.variable_id, effective.value_namespace_id, effective.value_id,
+    effective.instructed_float, effective.instructed_integer, effective.instructed_boolean, effective.instructed_text, effective.instructed_instant, effective.instructed_uuid,
+    coalesce(abs(effective.float_value - effective.instructed_float) > abs(effective.instructed_float) * coalesce(effective.tolerance_percentage, 0.0) / 100.0, FALSE)
+        OR coalesce(effective.integer_value <> effective.instructed_integer, FALSE) OR coalesce(effective.boolean_value <> effective.instructed_boolean, FALSE)
+        OR coalesce(effective.text_value <> effective.instructed_text, FALSE) OR coalesce(effective.instant_value <> effective.instructed_instant, FALSE)
+        OR coalesce(effective.uuid_value <> effective.instructed_uuid, FALSE) AS deviates
+FROM (
+    SELECT recorded.procedure_namespace_id, recorded.procedure_id, recorded.variable_namespace_id, recorded.variable_id, recorded.namespace_id AS value_namespace_id, recorded.id AS value_id,
+        stored.float_value, stored.integer_value, stored.boolean_value, stored.text_value, stored.instant_value, stored.uuid_value, declaration.tolerance_percentage,
+        CASE WHEN instructed.id IS NULL THEN declaration.default_float ELSE instructed.float_value END AS instructed_float,
+        CASE WHEN instructed.id IS NULL THEN declaration.default_integer ELSE instructed.integer_value END AS instructed_integer,
+        CASE WHEN instructed.id IS NULL THEN declaration.default_boolean ELSE instructed.boolean_value END AS instructed_boolean,
+        CASE WHEN instructed.id IS NULL THEN declaration.default_text ELSE instructed.text_value END AS instructed_text,
+        instructed.instant_value AS instructed_instant, instructed.uuid_value AS instructed_uuid
+    FROM public.procedure_values recorded
+    JOIN public.procedures run ON (run.namespace_id, run.id) = (recorded.procedure_namespace_id, recorded.procedure_id)
+    JOIN public.procedure_template_variables variable ON (variable.procedure_template_namespace_id, variable.procedure_template_id, variable.namespace_id, variable.id)
+        = (recorded.procedure_template_namespace_id, recorded.procedure_template_id, recorded.variable_namespace_id, recorded.variable_id) AND variable.direction_id = 'input'
+    JOIN public.value_declarations declaration ON (declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id)
+        = (recorded.procedure_template_namespace_id, recorded.procedure_template_id, recorded.variable_namespace_id, recorded.variable_id)
+        AND declaration.value_kind_id NOT IN ('asset', 'asset_model', 'asset_collection')
+    JOIN public.values stored ON (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
+        = (recorded.procedure_namespace_id, recorded.procedure_id, recorded.namespace_id, recorded.id)
+    LEFT JOIN public.procedure_template_argument_values fixed
+        ON (fixed.step_namespace_id, fixed.step_id, fixed.parent_template_namespace_id, fixed.parent_template_id, fixed.child_template_namespace_id, fixed.child_template_id,
+            fixed.child_variable_namespace_id, fixed.child_variable_id)
+        = (run.step_namespace_id, run.step_id, run.parent_template_namespace_id, run.parent_template_id, run.procedure_template_namespace_id, run.procedure_template_id,
+            recorded.variable_namespace_id, recorded.variable_id)
+    LEFT JOIN public.procedure_template_call_bindings binding
+        ON (binding.step_namespace_id, binding.step_id, binding.parent_template_namespace_id, binding.parent_template_id, binding.child_template_namespace_id, binding.child_template_id,
+            binding.child_variable_namespace_id, binding.child_variable_id)
+        = (run.step_namespace_id, run.step_id, run.parent_template_namespace_id, run.parent_template_id, run.procedure_template_namespace_id, run.procedure_template_id,
+            recorded.variable_namespace_id, recorded.variable_id)
+    LEFT JOIN public.frame_values passed
+        ON (passed.procedure_namespace_id, passed.procedure_id, passed.variable_namespace_id, passed.variable_id)
+            = (run.parent_procedure_namespace_id, run.parent_procedure_id, binding.parent_variable_namespace_id, binding.parent_variable_id)
+        AND NOT passed.aborted
+        AND (passed.sample_asset_id IS NULL OR (passed.sample_asset_namespace_id, passed.sample_asset_id) = (run.for_each_asset_namespace_id, run.for_each_asset_id))
+        AND NOT EXISTS (
+            SELECT 1 FROM public.frame_values newer
+            WHERE (newer.procedure_namespace_id, newer.procedure_id, newer.variable_namespace_id, newer.variable_id)
+                = (passed.procedure_namespace_id, passed.procedure_id, passed.variable_namespace_id, passed.variable_id) AND NOT newer.aborted
+              AND (newer.sample_asset_id IS NULL OR (newer.sample_asset_namespace_id, newer.sample_asset_id) = (run.for_each_asset_namespace_id, run.for_each_asset_id))
+              AND (coalesce(newer.iteration, 0) > coalesce(passed.iteration, 0)
+                  OR (coalesce(newer.iteration, 0) = coalesce(passed.iteration, 0) AND newer.version > passed.version)))
+    LEFT JOIN public.values instructed ON (instructed.resource_namespace_id, instructed.resource_id, instructed.namespace_id, instructed.id)
+        = (CASE WHEN fixed.id IS NOT NULL THEN fixed.parent_template_namespace_id ELSE passed.value_resource_namespace_id END,
+            CASE WHEN fixed.id IS NOT NULL THEN fixed.parent_template_id ELSE passed.value_resource_id END,
+            coalesce(fixed.namespace_id, passed.value_namespace_id), coalesce(fixed.id, passed.value_id))
+) effective;
+COMMENT ON VIEW instructed_values IS 'What the call of a run instructed for each input the run recorded, and whether the recorded value deviates from it beyond the tolerance.';
+REVOKE ALL ON instructed_values FROM PUBLIC;
+
 -- The assets each run holds under a role, in the current version of its values, one by one or in a collection, or as the sample it runs for.
 CREATE VIEW held_assets WITH (security_invoker = true) AS
 SELECT recorded.procedure_namespace_id, recorded.procedure_id, stored.role_id, stored.bound_asset_namespace_id AS asset_namespace_id, stored.bound_asset_id AS asset_id
@@ -6171,6 +6402,87 @@ CREATE POLICY procedure_stop_reversals_select ON procedure_stop_reversals FOR SE
 CREATE POLICY procedure_stop_reversals_blocked ON procedure_stop_reversals AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+-- A correction and a deviation belong to the run of their value, and an evaluation to the run of its decision.
+GRANT SELECT, INSERT ON procedure_value_corrections TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_value_corrections_select ON procedure_value_corrections FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+CREATE POLICY procedure_value_corrections_insert ON procedure_value_corrections FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (procedure_namespace_id, procedure_id) IN (SELECT run.namespace_id, run.id FROM public.resources run)
+        AND (procedure_namespace_id, procedure_id, variable_namespace_id, variable_id, version)
+            IN (SELECT corrected.procedure_namespace_id, corrected.procedure_id, corrected.variable_namespace_id, corrected.variable_id, corrected.version FROM public.procedure_values corrected
+                WHERE NOT corrected.archived));
+CREATE POLICY procedure_value_corrections_blocked ON procedure_value_corrections AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT, INSERT ON value_deviations TO authenticated, bot_installation, delegated;
+CREATE POLICY value_deviations_select ON value_deviations FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+CREATE POLICY value_deviations_insert ON value_deviations FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (resource_namespace_id, resource_id) IN (SELECT owner.namespace_id, owner.id FROM public.resources owner)
+        AND (resource_namespace_id, resource_id, value_namespace_id, value_id)
+            IN (SELECT kept.resource_namespace_id, kept.resource_id, kept.namespace_id, kept.id FROM public.values kept
+                WHERE kept.table_name_id = 'procedure_values' AND NOT kept.archived));
+CREATE POLICY value_deviations_blocked ON value_deviations AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT, INSERT ON procedure_decision_evaluations TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_decision_evaluations_select ON procedure_decision_evaluations FOR SELECT TO authenticated, bot_installation, delegated
+    USING ((decision_namespace_id, decision_id) IN (SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision));
+CREATE POLICY procedure_decision_evaluations_insert ON procedure_decision_evaluations FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (decision_namespace_id, decision_id) IN (SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision
+            WHERE EXISTS (SELECT 1 FROM public.procedures parent
+                WHERE (parent.namespace_id, parent.id) = (decision.parent_procedure_namespace_id, decision.parent_procedure_id) AND NOT parent.archived)
+              AND ((decision.organization_namespace_id, decision.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+                OR (decision.parent_procedure_namespace_id, decision.parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
+        AND (value_resource_namespace_id, value_resource_id, value_namespace_id, value_id)
+            IN (SELECT held.resource_namespace_id, held.resource_id, held.namespace_id, held.id FROM public.values held)
+        AND (chosen_template_id IS NULL OR (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, chosen_template_namespace_id, chosen_template_id)
+            IN (SELECT alternative.step_namespace_id, alternative.step_id, alternative.parent_template_namespace_id, alternative.parent_template_id, alternative.child_template_namespace_id, alternative.child_template_id
+                FROM public.procedure_template_step_alternatives alternative)));
+CREATE POLICY procedure_decision_evaluations_blocked ON procedure_decision_evaluations AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+CREATE POLICY procedure_decision_evaluations_user_insert ON procedure_decision_evaluations AS RESTRICTIVE FOR INSERT TO authenticated, delegated
+    WITH CHECK (confirmed_by_id = (SELECT authz.user_id())
+        AND confirmed_by_id IN (SELECT confirmer.id FROM public.users confirmer));
+CREATE POLICY procedure_decision_evaluations_installation_insert ON procedure_decision_evaluations AS RESTRICTIVE FOR INSERT TO bot_installation
+    WITH CHECK (confirmed_by_installation_namespace_id = (SELECT authz.acting_installation_namespace_id())
+        AND confirmed_by_installation_id = (SELECT authz.acting_installation_id())
+        AND (organization_namespace_id, organization_id, confirmed_by_installation_namespace_id, confirmed_by_installation_id)
+            IN (SELECT installation.organization_namespace_id, installation.organization_id, installation.namespace_id, installation.id FROM public.app_installations installation));
+
+GRANT SELECT, INSERT ON procedure_decision_evaluation_inputs TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_decision_evaluation_inputs_select ON procedure_decision_evaluation_inputs FOR SELECT TO authenticated, bot_installation, delegated
+    USING ((evaluation_namespace_id, evaluation_id) IN (SELECT evaluation.namespace_id, evaluation.id FROM public.procedure_decision_evaluations evaluation));
+CREATE POLICY procedure_decision_evaluation_inputs_insert ON procedure_decision_evaluation_inputs FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (evaluation_namespace_id, evaluation_id) IN (SELECT evaluation.namespace_id, evaluation.id FROM public.procedure_decision_evaluations evaluation
+            WHERE (evaluation.decision_namespace_id, evaluation.decision_id) IN (SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision
+            WHERE EXISTS (SELECT 1 FROM public.procedures parent
+                WHERE (parent.namespace_id, parent.id) = (decision.parent_procedure_namespace_id, decision.parent_procedure_id) AND NOT parent.archived)
+              AND ((decision.organization_namespace_id, decision.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+                OR (decision.parent_procedure_namespace_id, decision.parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))))
+        AND (value_id IS NULL OR (value_resource_namespace_id, value_resource_id, value_namespace_id, value_id)
+            IN (SELECT held.resource_namespace_id, held.resource_id, held.namespace_id, held.id FROM public.values held))
+        AND (unwritten_variable_id IS NULL OR (unwritten_variable_template_namespace_id, unwritten_variable_template_id, unwritten_variable_namespace_id, unwritten_variable_id)
+            IN (SELECT declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id FROM public.value_declarations declaration)));
+CREATE POLICY procedure_decision_evaluation_inputs_blocked ON procedure_decision_evaluation_inputs AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+GRANT SELECT ON instructed_values, procedure_decision_flips TO authenticated, bot_installation, delegated;
 GRANT SELECT ON frame_values_depth_0, frame_values_depth_1, frame_values_depth_2, frame_values_depth_3, frame_values_depth_4, frame_values_recorded, frame_values_read, frame_values,
     sample_step_batch_values, sample_step_batches, sample_step_progress, sample_step_outcomes, sample_step_states TO authenticated, bot_installation, delegated;
 
@@ -6314,6 +6626,12 @@ CREATE TRIGGER procedure_values_audit AFTER INSERT OR DELETE ON procedure_values
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
 -- Records each changed `procedure_values` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_values_update_audit AFTER UPDATE ON procedure_values
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records each inserted or deleted `procedure_decision_evaluations` row in connetto's `audit_events`.
+CREATE TRIGGER procedure_decision_evaluations_audit AFTER INSERT OR DELETE ON procedure_decision_evaluations
+    FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records each changed `procedure_decision_evaluations` row in connetto's `audit_events`.
+CREATE TRIGGER procedure_decision_evaluations_update_audit AFTER UPDATE ON procedure_decision_evaluations
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 
 -- Clears the archive flag a binding copied from its previous asset.
