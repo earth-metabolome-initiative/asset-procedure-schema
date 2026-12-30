@@ -990,6 +990,7 @@ CREATE TABLE catalog_function_parameters (
     label TEXT NOT NULL CHECK (label <> '' AND length(label) <= 255),
     description TEXT NOT NULL CHECK (description <> '' AND length(description) <= 4096),
     names_property BOOLEAN NOT NULL DEFAULT FALSE,
+    over_for_each BOOLEAN NOT NULL DEFAULT FALSE,
     value_kind_id TEXT NOT NULL,
     unit_text TEXT NOT NULL DEFAULT '',
     CONSTRAINT catalog_function_parameters_declaration_unit_fkey FOREIGN KEY (owner_namespace_id, owner_id, namespace_id, id, value_kind_id, unit_text)
@@ -1023,6 +1024,7 @@ COMMENT ON COLUMN catalog_function_parameters.name IS 'Name of the parameter.';
 COMMENT ON COLUMN catalog_function_parameters.label IS 'Label shown for the parameter.';
 COMMENT ON COLUMN catalog_function_parameters.description IS 'What the parameter receives.';
 COMMENT ON COLUMN catalog_function_parameters.names_property IS 'Whether the argument names a property.';
+COMMENT ON COLUMN catalog_function_parameters.over_for_each IS 'Whether the function takes every value a `for each` produced.';
 COMMENT ON COLUMN catalog_function_parameters.value_kind_id IS 'Kind of the declaration.';
 COMMENT ON COLUMN catalog_function_parameters.unit_text IS 'Unit of the declaration, empty where it names none.';
 COMMENT ON COLUMN catalog_function_parameters.unit_rule_id IS 'How the unit of a number argument is judged.';

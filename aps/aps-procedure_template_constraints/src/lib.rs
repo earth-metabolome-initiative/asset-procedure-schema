@@ -90,6 +90,10 @@ pub mod catalog_function_parameters_model {
         #[table_model(database_default)]
         #[infallible]
         names_property: bool,
+        /// Whether the function takes every value a `for each` produced.
+        #[table_model(database_default)]
+        #[infallible]
+        over_for_each: bool,
         /// Kind of the declaration.
         #[same_as(aps_value_declarations::value_declarations::value_kind_id)]
         #[infallible]

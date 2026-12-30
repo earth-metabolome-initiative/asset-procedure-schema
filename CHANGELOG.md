@@ -24,3 +24,7 @@ All notable changes to this project will be documented in this file.
 * An origin requirement constrains an input of its template by a variable of another template its author reads, and its conditions compare variables of those two templates.
 * A derived variable that instructs an input has the kind of that input, and an input has at most one.
 * Every version of a procedure template keeps the first version of the version it follows.
+* Publishing a procedure template walks every path through its steps and refuses a rule or an output that would find no value on one of them, naming that path.
+* A call binding names the output it binds when that output may end without a value.
+* Publishing a procedure template refuses a step over a collection with no failure statement, an output holding one value per element of an inner loop, and a chain of more than four calls.
+* A published procedure template keeps its variables, choices, rules, bindings, statements, constraints and origin requirements.

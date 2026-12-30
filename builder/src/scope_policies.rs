@@ -43,6 +43,7 @@ struct GuardReads {
 }
 
 const CALL_BINDING_GUARD_READS: &[&str] = &[
+    "declaration_choices",
     "procedure_template_step_alternatives",
     "procedure_template_steps",
     "procedure_template_variables",
@@ -55,10 +56,12 @@ const GUARD_READS: [GuardReads; 6] = [
         table: "procedure_templates",
         insert: &["table_name_ancestors"],
         update: &[
+            "catalog_function_parameters",
             "declaration_choices",
             "procedure_template_call_bindings",
             "procedure_template_constraint_argument_values",
             "procedure_template_constraint_arguments",
+            "procedure_template_derived_arguments",
             "procedure_template_derived_variables",
             "procedure_template_origin_condition_arguments",
             "procedure_template_origin_condition_values",
@@ -75,6 +78,7 @@ const GUARD_READS: [GuardReads; 6] = [
             "procedure_template_steps",
             "procedure_template_variables",
             "slot_role_pairs",
+            "step_cases",
             "table_name_ancestors",
             "value_declarations",
         ],
