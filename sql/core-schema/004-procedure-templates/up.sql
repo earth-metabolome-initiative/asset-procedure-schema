@@ -2627,12 +2627,22 @@ BEGIN
     ) THEN
         RAISE EXCEPTION 'parent variable has multiple writers' USING ERRCODE = 'check_violation';
     END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_template_call_bindings other
+        WHERE (other.step_namespace_id, other.step_id, other.parent_variable_namespace_id, other.parent_variable_id)
+            = (NEW.step_namespace_id, NEW.step_id, NEW.parent_variable_namespace_id, NEW.parent_variable_id)
+          AND (other.organization_namespace_id, other.organization_id) = (NEW.organization_namespace_id, NEW.organization_id)
+          AND (other.parent_template_namespace_id, other.parent_template_id) = (NEW.parent_template_namespace_id, NEW.parent_template_id)
+          AND (other.child_direction_id = 'output') <> (NEW.child_direction_id = 'output')
+    ) THEN
+        RAISE EXCEPTION 'step takes a variable it writes, so declare a previous variable to take the pass before' USING ERRCODE = 'check_violation';
+    END IF;
     RETURN NEW;
 END;
 $$;
 ALTER FUNCTION guard_procedure_template_call_binding() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION guard_procedure_template_call_binding() FROM PUBLIC;
--- Rejects a call binding outside its step, its frames, its kinds, its units, its roles or its one writer per path.
+-- Rejects a call binding outside its step, its frames, its kinds, its units, its roles or its one writer per path, or taking what its own step writes.
 CREATE TRIGGER procedure_template_call_bindings_guard BEFORE INSERT ON procedure_template_call_bindings
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_call_binding();
 

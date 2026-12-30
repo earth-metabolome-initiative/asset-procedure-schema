@@ -8423,6 +8423,368 @@ fn t191_t193_t197_to_t199_t458_t461_t462_a_tube_dries_again_ends_or_fails() {
     assert_eq!(run.flags(), [(by_hand, late)]);
 }
 
+diesel::table! {
+    /// What the rules of a decision read, as the view
+    /// `procedure_decision_frames` tells.
+    procedure_decision_frames (id, variable_id, value_id) {
+        id -> rosetta_uuid::diesel_impls::Uuid,
+        variable_id -> rosetta_uuid::diesel_impls::Uuid,
+        value_id -> rosetta_uuid::diesel_impls::Uuid,
+    }
+}
+
+#[test]
+fn t56_to_t58_t669_rules_and_calls_read_the_pass_before() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (dry, before, [mass, previous], run, batch, tubes, steps) = replica
+        .deliver(|connection| {
+            let template = insert_template(connection, &tenant, "dry")?;
+            let tube = insert_asset_variable(connection, &tenant, template, model, "tube", false)?;
+            let mass = insert_required_number(connection, &tenant, template, "mass", "output")?;
+            let before = insert_required_number(connection, &tenant, template, "before", "input")?;
+            for variable in [mass, before] {
+                set_optional_value(connection, &tenant, template, variable, true, None)?;
+            }
+            publish_template(connection, &tenant, template)?;
+            let dry = Weighing { template, tube, mass };
+            let store = insert_weighing(connection, &tenant, model, "store", true)?;
+            let parent = insert_template(connection, &tenant, "dry to a stable mass")?;
+            let all = insert_asset_variable(connection, &tenant, parent, model, "tubes", true)?;
+            let mut read = Vec::new();
+            for name in ["mass", "previous"] {
+                let variable = insert_required_number(connection, &tenant, parent, name, "local")?;
+                set_optional_value(connection, &tenant, parent, variable, true, None)?;
+                read.push(variable);
+            }
+            update(
+                procedure_template_variables::table
+                    .filter(procedure_template_variables::id.eq(read[1])),
+            )
+            .set((
+                procedure_template_variables::previous_of_variable_namespace_id
+                    .eq(tenant.namespace()),
+                procedure_template_variables::previous_of_variable_id.eq(read[0]),
+            ))
+            .execute(connection)?;
+            let bindings = [(dry.tube, all), (dry.mass, read[0]), (before, read[1])];
+            let drying =
+                insert_call(connection, &tenant, parent, dry.template, 0, Some(all), &bindings)?;
+            let bindings = [(store.tube, all)];
+            let storing =
+                insert_call(connection, &tenant, parent, store.template, 1, Some(all), &bindings)?;
+            insert_edge(connection, &tenant, parent, (drying, 0), (storing, 1))?;
+            let wet = insert_rule(connection, &tenant, parent, &["previous", "mass"])?;
+            let light = insert_rule(connection, &tenant, parent, &["mass"])?;
+            set_failure_rule(connection, &tenant, parent, storing, Some(light))?;
+            update(procedure_template_steps::table.filter(procedure_template_steps::id.eq(drying)))
+                .set((
+                    procedure_template_steps::repeated.eq(true),
+                    procedure_template_steps::decision_rule_namespace_id.eq(tenant.namespace()),
+                    procedure_template_steps::decision_rule_id.eq(wet),
+                ))
+                .execute(connection)?;
+            insert_failure_default(connection, &tenant, parent)?;
+            publish_template(connection, &tenant, parent)?;
+            let run = insert_run(connection, &tenant, parent, None)?;
+            let new = new_value(connection, &tenant, parent, all, Reading::default())?;
+            let batch = record_value(connection, &tenant, run, all, 1, &new)?;
+            let mut tubes = Vec::new();
+            for (name, position) in [("first tube", 1), ("second tube", 2)] {
+                let tube = insert_asset(connection, &tenant, model, name)?;
+                insert_element(connection, &tenant, (run, batch), Some(tube), position)?;
+                tubes.push(tube);
+            }
+            Ok((dry, before, [read[0], read[1]], run, batch, tubes, [drying, storing]))
+        })
+        .expect("protocol with a loop");
+    let reading = |pass: i64| if pass % 2 == 0 { 40.0 } else { 50.0 + f64::from(pass == 3) };
+    let mut dried = Vec::new();
+    for (tube, passes) in [(tubes[0], 7), (tubes[1], 2)] {
+        let mut masses = Vec::new();
+        let mut decisions = Vec::new();
+        for pass in 1..=passes {
+            let (value, taken, decision) = replica
+                .write(|connection| {
+                    let caller = Some((run, steps[0]));
+                    let sample = Some((batch, tube));
+                    let status = "in_progress";
+                    let called = insert_run_over(
+                        connection,
+                        &tenant,
+                        dry.template,
+                        caller,
+                        sample,
+                        pass,
+                        status,
+                    )?;
+                    let value = if pass == 4 {
+                        None
+                    } else {
+                        Some(record_number(
+                            connection,
+                            &tenant,
+                            called,
+                            dry.mass,
+                            1,
+                            reading(pass),
+                        )?)
+                    };
+                    let taken = record_number(connection, &tenant, called, before, 1, 50.0)?;
+                    complete_run(connection, &tenant, called)?;
+                    let outcome = if pass == passes { "done" } else { "again" };
+                    let decision = insert_decision(
+                        connection,
+                        &tenant,
+                        (run, steps[0]),
+                        batch,
+                        (tube, pass, 1),
+                        Outcome::Loop(outcome, Some(outcome), None),
+                        None,
+                    )?;
+                    Ok((value, taken, decision))
+                })
+                .expect("permitted pass");
+            let instructed = instructed_values::table
+                .filter(instructed_values::value_id.eq(taken))
+                .select(instructed_values::instructed_float)
+                .first::<Option<f64>>(replica.connection())
+                .expect("instructed value");
+            assert_eq!(instructed, (pass > 1 && pass != 5).then(|| reading(pass - 1)));
+            masses.push(value);
+            decisions.push(decision);
+        }
+        let judged = replica
+            .write(|connection| {
+                insert_decision(
+                    connection,
+                    &tenant,
+                    (run, steps[1]),
+                    batch,
+                    (tube, 1, 1),
+                    Outcome::Failure(false, Some(false), None),
+                    None,
+                )
+            })
+            .expect("decision after the loop");
+        dried.push((masses, decisions, judged));
+    }
+    let mut assert_reads = |decision: Uuid, read: [Option<Uuid>; 2]| {
+        let held = procedure_decision_frames::table
+            .filter(procedure_decision_frames::id.eq(decision))
+            .filter(procedure_decision_frames::variable_id.eq_any([mass, previous]))
+            .select((procedure_decision_frames::variable_id, procedure_decision_frames::value_id))
+            .load::<(Uuid, Uuid)>(replica.connection())
+            .expect("frame of the decision");
+        let expected = [mass, previous]
+            .into_iter()
+            .zip(read)
+            .filter_map(|(variable, value)| Some((variable, value?)))
+            .collect::<HashSet<_>>();
+        assert_eq!(held.len(), expected.len());
+        assert_eq!(held.into_iter().collect::<HashSet<_>>(), expected);
+    };
+    for (masses, decisions, judged) in &dried {
+        for (pass, decision) in decisions.iter().enumerate() {
+            let before = pass.checked_sub(1).and_then(|before| masses[before]);
+            assert_reads(*decision, [masses[pass], before]);
+        }
+        let last = masses.len() - 1;
+        assert_reads(*judged, [masses[last], masses[last - 1]]);
+    }
+}
+
+#[test]
+fn t668_a_step_takes_no_variable_it_writes() {
+    let (mut replica, tenant, _) = lookup_replica();
+    let (child, before, mass, parent, [first, second], steps) = replica
+        .deliver(|connection| {
+            let child = insert_template(connection, &tenant, "dry")?;
+            let before = insert_required_number(connection, &tenant, child, "before", "input")?;
+            let mass = insert_required_number(connection, &tenant, child, "mass", "output")?;
+            publish_template(connection, &tenant, child)?;
+            let parent = insert_template(connection, &tenant, "dry twice")?;
+            let first = insert_required_number(connection, &tenant, parent, "first", "local")?;
+            let second = insert_required_number(connection, &tenant, parent, "second", "local")?;
+            let writing = [(mass, first)];
+            let taking = [(before, second)];
+            let steps = [
+                insert_call(connection, &tenant, parent, child, 0, None, &writing)?,
+                insert_call(connection, &tenant, parent, child, 1, None, &taking)?,
+            ];
+            Ok((child, before, mass, parent, [first, second], steps))
+        })
+        .expect("draft of two dryings");
+    for (step, bound, variable) in [(steps[0], before, first), (steps[1], mass, second)] {
+        let refused = replica
+            .write(|connection| {
+                let child_variable = (child, bound);
+                let parent_variable = (parent, variable);
+                insert_call_binding(
+                    connection,
+                    &tenant,
+                    step,
+                    parent,
+                    child,
+                    child_variable,
+                    parent_variable,
+                )
+            })
+            .expect_err("step taking what it writes");
+        assert_message(refused, "step takes a variable it writes");
+    }
+}
+
+#[test]
+fn t430_fixed_arguments_freeze_at_publication() {
+    let (mut replica, tenant, _) = lookup_replica();
+    let (child, amount, parent, steps) = replica
+        .deliver(|connection| {
+            let child = insert_template(connection, &tenant, "dry")?;
+            let amount = insert_required_number(connection, &tenant, child, "amount", "input")?;
+            publish_template(connection, &tenant, child)?;
+            let parent = insert_template(connection, &tenant, "plan")?;
+            let mut steps = Vec::new();
+            for position in 0..2 {
+                steps.push(insert_call(connection, &tenant, parent, child, position, None, &[])?);
+            }
+            Ok((child, amount, parent, steps))
+        })
+        .expect("draft");
+    let fix = |replica: &mut Replica, step: usize| {
+        replica.write(|connection| {
+            let step = (parent, steps[step]);
+            insert_fixed_argument(connection, &tenant, step, (child, amount), 20.0)
+        })
+    };
+    let clear = |replica: &mut Replica| {
+        replica.write(|connection| {
+            diesel::delete(values::table.filter(values::resource_id.eq(parent))).execute(connection)
+        })
+    };
+    fix(&mut replica, 0).expect("argument of a draft");
+    clear(&mut replica).expect("argument taken back");
+    // The cascade runs on the server, whose deletion of the owner row reaches
+    // the device.
+    replica
+        .deliver(|connection| {
+            diesel::delete(
+                procedure_template_argument_values::table
+                    .filter(procedure_template_argument_values::parent_template_id.eq(parent)),
+            )
+            .execute(connection)
+        })
+        .expect("cascade of the server");
+    fix(&mut replica, 0).expect("argument written again");
+    replica
+        .deliver(|connection| publish_template(connection, &tenant, parent))
+        .expect("publication");
+    for refused in [
+        fix(&mut replica, 1).expect_err("argument of a published template"),
+        clear(&mut replica).expect_err("deleted argument of a published template"),
+    ] {
+        assert_message(refused, "is not a draft, so its definition cannot change");
+    }
+}
+
+#[test]
+fn t69_t75_the_statement_of_a_step_overrides_that_of_its_template() {
+    const WEIGH: usize = 0;
+    const DRY: usize = 1;
+    const DISCARD: usize = 2;
+    const INSPECT: usize = 3;
+    let (mut replica, tenant, model) = lookup_replica();
+    let (handling, steps, tubes, runs) = replica
+        .deliver(|connection| {
+            let handling = insert_weighing(connection, &tenant, model, "handle", true)?;
+            let parent = insert_template(connection, &tenant, "dry or inspect")?;
+            let all = insert_asset_variable(connection, &tenant, parent, model, "tubes", true)?;
+            let mut steps = Vec::new();
+            for position in 0..4 {
+                let bindings = [(handling.tube, all)];
+                let callee = handling.template;
+                steps.push(insert_call(
+                    connection,
+                    &tenant,
+                    parent,
+                    callee,
+                    position,
+                    Some(all),
+                    &bindings,
+                )?);
+            }
+            insert_edge(connection, &tenant, parent, (steps[WEIGH], 0), (steps[DRY], 1))?;
+            for (covered, action) in [(None, DISCARD), (Some(steps[DRY]), INSPECT)] {
+                let action = Some(steps[action]);
+                insert_statement(
+                    connection, &tenant, parent, covered, "failure", "step", None, action,
+                )?;
+            }
+            for step in [DISCARD, INSPECT] {
+                let covered = Some(steps[step]);
+                insert_statement(
+                    connection, &tenant, parent, covered, "failure", "nothing", None, None,
+                )?;
+            }
+            publish_template(connection, &tenant, parent)?;
+            let mut tubes = Vec::new();
+            for name in ["first tube", "second tube"] {
+                tubes.push(insert_asset(connection, &tenant, model, name)?);
+            }
+            let mut runs = Vec::new();
+            for _ in 0..2 {
+                let run = insert_run(connection, &tenant, parent, None)?;
+                let new = new_value(connection, &tenant, parent, all, Reading::default())?;
+                let batch = record_value(connection, &tenant, run, all, 1, &new)?;
+                for (tube, position) in tubes.iter().zip(1..) {
+                    insert_element(connection, &tenant, (run, batch), Some(*tube), position)?;
+                }
+                runs.push((run, batch));
+            }
+            Ok((handling, steps, tubes, runs))
+        })
+        .expect("protocol with two failure steps");
+    let handle = |replica: &mut Replica, (run, batch): (Run, Uuid), step: usize, tube: usize| {
+        replica.write(|connection| {
+            let caller = Some((run, steps[step]));
+            let sample = Some((batch, tubes[tube]));
+            let status = "in_progress";
+            let called =
+                insert_run_over(connection, &tenant, handling.template, caller, sample, 1, status)?;
+            complete_run(connection, &tenant, called)
+        })
+    };
+    let [lossy, spotless] = [runs[0], runs[1]];
+    handle(&mut replica, lossy, WEIGH, 1).expect("weighing");
+    for (step, tube) in [(WEIGH, 0), (DRY, 1)] {
+        replica
+            .write(|connection| {
+                insert_decision(
+                    connection,
+                    &tenant,
+                    (lossy.0, steps[step]),
+                    lossy.1,
+                    (tubes[tube], 1, 1),
+                    Outcome::Failure(true, None, Some("The tube broke.")),
+                    None,
+                )
+            })
+            .expect("lost tube");
+    }
+    for (step, expected) in [(DISCARD, "S1.1 S0.1"), (INSPECT, "S0.1 S1.1")] {
+        let answered = (lossy.0, steps[step]);
+        assert_eq!(situations(replica.connection(), answered, &tubes), expected);
+    }
+    for (step, tube) in [(DISCARD, 0), (INSPECT, 1)] {
+        handle(&mut replica, lossy, step, tube).expect("tube lost at the step answered");
+    }
+    for (step, tube) in [(WEIGH, 0), (WEIGH, 1), (DRY, 0), (DRY, 1)] {
+        handle(&mut replica, spotless, step, tube).expect("handled tube");
+    }
+    replica
+        .write(|connection| complete_run(connection, &tenant, spotless.0))
+        .expect("run whose failure steps took no tube");
+}
+
 /// The steps of an [`EndedRun`].
 const WEIGH: usize = 0;
 const DRY: usize = 1;

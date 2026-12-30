@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(554);
+SELECT plan(603);
 
 -- A scan model and one scan, whose file the founder attaches before the scan names it.
 SELECT pg_temp.new_model('d1000000-0000-7000-8000-000000000001', 'scan model', NULL, 'digital_asset_models');
@@ -2381,6 +2381,186 @@ SET CONSTRAINTS ALL DEFERRED;
 SELECT throws_ok($$SELECT pg_temp.record(9802, 9801, 98070, 2, '{}'), pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(pg_temp.u('ac', 9802)) || pg_temp.key('procedure', pg_temp.u('cc', 9801)) || pg_temp.key('variable', pg_temp.u('b1', 98070))
     || '{"version":2,"reason":"The last fragment went elsewhere.","flips_decisions":false}'); SELECT pg_temp.element(9802, 9800 + number, number) FROM generate_series(1, 7) number; SET CONSTRAINTS ALL IMMEDIATE$$, '23514',
   'Sample has a history in this run', 'T447 refuses a batch that drops a fragment with a decision');
+SET CONSTRAINTS ALL DEFERRED;
+-- A protocol dries fragments in passes until their mass is stable, then stores them, and holds three steps for the room beside.
+SAVEPOINT passes;
+CREATE FUNCTION pg_temp.conclude_pass(number INTEGER, step INTEGER, piece INTEGER, pass BIGINT, kind TEXT, outcome JSONB, reason TEXT DEFAULT NULL) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.insert_row('procedure_decisions', pg_temp.entity(pg_temp.u('de', 9800 + number)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 9820)) || pg_temp.key('parent_template', pg_temp.u('cb', 9813))
+    || pg_temp.key('step', pg_temp.u('b3', step)) || pg_temp.key('for_each_value', pg_temp.u('a1', 9880)) || pg_temp.key('for_each_asset', pg_temp.u('da', 9800 + piece))
+    || jsonb_build_object('decision_kind_id', kind, 'iteration', pass, 'attempt', 1, 'override_reason', reason, 'decided_at', now(), 'decided_by_id', '10000000-0000-7000-8000-000000000001'));
+  SELECT pg_temp.insert_row(format('procedure_%s_decisions', kind)::REGCLASS, pg_temp.entity(pg_temp.u('de', 9800 + number)) || outcome)
+$$;
+-- Dries a fragment at `pass` in the run numbered 98800 + 10 * fragment + pass, down to `reading`.
+CREATE FUNCTION pg_temp.dry_pass(piece INTEGER, pass INTEGER, reading DOUBLE PRECISION) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.sampled_run(98800 + 10 * piece + pass, 9820, 9821, 9811, 9800 + piece, 9880, pass);
+  SELECT pg_temp.record(98800 + 10 * piece + pass, 98800 + 10 * piece + pass, 98111, 1, jsonb_build_object('float_value', reading)) WHERE reading IS NOT NULL;
+  SELECT pg_temp.record(98900 + 10 * piece + pass, 98800 + 10 * piece + pass, 98112, 1, '{"float_value":100}');
+  SELECT pg_temp.complete(98800 + 10 * piece + pass)
+$$;
+CREATE FUNCTION pg_temp.reads(number INTEGER) RETURNS TEXT LANGUAGE sql AS $$
+  SELECT string_agg(format('%s %s', variable.name, stored.float_value), ', ' ORDER BY variable.name, stored.float_value) FROM procedure_decision_frames held
+    JOIN procedure_template_variables variable ON variable.id = held.variable_id JOIN public.values stored ON (stored.resource_id, stored.id) = (held.value_resource_id, held.value_id)
+    WHERE held.id = pg_temp.u('de', 9800 + number) AND stored.float_value IS NOT NULL
+$$;
+SELECT lives_ok($$
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_template(pg_temp.u('cb', number), name) FROM (VALUES (9811, 'dry and weigh'), (9812, 'air the room'), (9813, 'dry to a stable mass')) templates(number, name);
+  RESET ROLE;
+  SELECT pg_temp.variable(98110, 9811, 'sample', 'input', '{"value_kind_id":"asset","storage_id":"asset","role_id":"input","requires_asset":false}' || pg_temp.key('asset_model', pg_temp.u('d2', 1))),
+    pg_temp.variable(98111, 9811, 'mass', 'output', '{"value_kind_id":"number","storage_id":"float","unit":"mg","minimum_float":0,"maximum_float":1000,"nullable":true}'),
+    pg_temp.variable(98112, 9811, 'mass before', 'input', '{"value_kind_id":"number","storage_id":"float","unit":"mg","minimum_float":0,"maximum_float":1000,"nullable":true}'),
+    pg_temp.variable(98120, 9812, 'temperature', 'output', '{"value_kind_id":"number","storage_id":"float","unit":"K","minimum_float":0,"maximum_float":400,"nullable":true}'),
+    pg_temp.variable(98121, 9812, 'duration', 'input', '{"value_kind_id":"number","storage_id":"float","unit":"h","minimum_float":0,"maximum_float":24,"nullable":true}');
+  SELECT pg_temp.collection(98130, 9813, 'batch'), pg_temp.variable(98131, 9813, 'mass', 'local', '{"value_kind_id":"number","storage_id":"float","unit":"mg","minimum_float":0,"maximum_float":1000,"nullable":true}'),
+    pg_temp.variable(98132, 9813, 'previous mass', 'local', '{"value_kind_id":"number","storage_id":"float","unit":"mg","minimum_float":0,"maximum_float":1000,"nullable":true}');
+  UPDATE procedure_template_variables SET previous_of_variable_namespace_id = namespace_id, previous_of_variable_id = pg_temp.u('b1', 98131) WHERE id = pg_temp.u('b1', 98132);
+  UPDATE procedure_templates SET state_id = 'published' WHERE id IN (pg_temp.u('cb', 9811), pg_temp.u('cb', 9812));
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_step(pg_temp.u('b3', 9821 + place), pg_temp.u('cb', 9813), pg_temp.u('cb', template), name, place)
+    FROM (VALUES (0, 9811, 'dry'), (1, 9811, 'store'), (2, 9812, 'air'), (3, 9812, 'sweep'), (4, 9812, 'lock')) steps(place, template, name);
+  SELECT pg_temp.new_edge(pg_temp.u('b3', 9821), pg_temp.u('b3', 9822)), pg_temp.new_edge(pg_temp.u('b3', 9823), pg_temp.u('b3', 9825));
+  RESET ROLE;
+  SELECT pg_temp.new_rule(pg_temp.u('b2', 9811), pg_temp.u('cb', 9813), 'previous mass - mass > 1'), pg_temp.new_rule(pg_temp.u('b2', 9812), pg_temp.u('cb', 9813), 'mass < 10');
+  SELECT pg_temp.rule_read(9811, 9811, 9813, 'mass'), pg_temp.rule_read(9812, 9811, 9813, 'previous mass'), pg_temp.rule_read(9813, 9812, 9813, 'mass');
+  SELECT pg_temp.iterate(9813, 9821, 98130);
+  UPDATE procedure_template_steps SET for_each_variable_namespace_id = '30000000-0000-7000-8000-000000000001', for_each_variable_id = pg_temp.u('b1', 98130), waits_for_batch = FALSE WHERE id = pg_temp.u('b3', 9822);
+  UPDATE procedure_template_steps SET repeated = TRUE, decision_rule_namespace_id = '30000000-0000-7000-8000-000000000001', decision_rule_id = pg_temp.u('b2', 9811) WHERE id = pg_temp.u('b3', 9821);
+  UPDATE procedure_template_steps SET failure_rule_namespace_id = '30000000-0000-7000-8000-000000000001', failure_rule_id = pg_temp.u('b2', 9812) WHERE id = pg_temp.u('b3', 9822);
+  SELECT pg_temp.bind(9821, 9821, 98110, 98130), pg_temp.bind(9822, 9821, 98111, 98131), pg_temp.bind(9824, 9821, 98112, 98132), pg_temp.bind(9825, 9822, 98112, 98132), pg_temp.bind(9823, 9822, 98110, 98130);
+  UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 9813);
+  SELECT pg_temp.start_run(pg_temp.u('cc', 9820), pg_temp.u('cb', 9813), 'in_progress', NULL, NULL), pg_temp.record(9880, 9820, 98130, 1, '{}');
+  SELECT pg_temp.element(9880, 9800 + number, number) FROM generate_series(1, 3) number; SET CONSTRAINTS ALL IMMEDIATE$$, 'a protocol dries three fragments to a stable mass');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.start_run(pg_temp.u('cc', 9824), pg_temp.u('cb', 9812), 'in_progress', pg_temp.u('cc', 9820), pg_temp.u('b3', 9824)); SET CONSTRAINTS ALL IMMEDIATE$$, 'T39 starts a step before the one placed ahead of it');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.start_run(pg_temp.u('cc', 9825), pg_temp.u('cb', 9812), 'in_progress', pg_temp.u('cc', 9820), pg_temp.u('b3', 9825)); SET CONSTRAINTS ALL IMMEDIATE$$, '23514',
+  'procedure cc000000-0000-7000-8000-000000009825 starts before a predecessor step closed', 'T39 refuses a step whose edge names an open step');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.start_run(pg_temp.u('cc', 9823), pg_temp.u('cb', 9812), 'in_progress', pg_temp.u('cc', 9820), pg_temp.u('b3', 9823)); SET CONSTRAINTS ALL IMMEDIATE$$, 'T39 starts the earlier placed step afterwards');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.dry_pass(1, 1, 100), pg_temp.dry_pass(2, 1, 500); SELECT pg_temp.conclude_pass(100, 9821, 1, 1, 'loop', '{"outcome_id":"again","proposed_outcome_id":"again"}'), pg_temp.conclude_pass(200, 9821, 2, 1, 'loop', '{"outcome_id":"again","proposed_outcome_id":"again"}');
+  SELECT pg_temp.decision_input(100, 100, 'previous mass', pg_temp.key('unwritten_variable', pg_temp.u('b1', 98132)) || pg_temp.key('unwritten_variable_template', pg_temp.u('cb', 9813))); SET CONSTRAINTS ALL IMMEDIATE$$, 'T57 finds no previous mass on the first pass');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.dry_pass(1, 2, 80), pg_temp.dry_pass(2, 2, 400); SELECT pg_temp.conclude_pass(101, 9821, 1, 2, 'loop', '{"outcome_id":"again","proposed_outcome_id":"again"}'), pg_temp.conclude_pass(201, 9821, 2, 2, 'loop', '{"outcome_id":"done","proposed_outcome_id":"done"}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'two fragments dry a second time');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.reads(100), 'mass 100', 'T57 reads the mass of the first pass alone');
+SELECT is(pg_temp.reads(101), 'mass 80, previous mass 100', 'T57 reads the mass of the pass before');
+SELECT is(pg_temp.reads(201), 'mass 400, previous mass 500', 'T57 reads the previous mass of each fragment');
+SELECT throws_ok($$SELECT pg_temp.decision_input(101, 101, 'previous mass', pg_temp.key('unwritten_variable', pg_temp.u('b1', 98132)) || pg_temp.key('unwritten_variable_template', pg_temp.u('cb', 9813))); SET CONSTRAINTS ALL IMMEDIATE$$, '23514',
+  'Unwritten read names a written variable', 'T57 refuses finding no previous mass on the second pass');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.dry_pass(1, pass, CASE WHEN pass <> 4 THEN 80 - pass END), pg_temp.conclude_pass(99 + pass, 9821, 1, pass, 'loop', CASE WHEN pass = 7 THEN '{"outcome_id":"done","proposed_outcome_id":"done"}' ELSE '{"outcome_id":"again","proposed_outcome_id":"again"}' END::JSONB) FROM generate_series(3, 7) pass; SET CONSTRAINTS ALL IMMEDIATE$$, 'T56 dries a fragment seven times');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.reads(103), 'previous mass 77', 'T57 reads the pass before when this pass wrote no mass');
+SELECT is(pg_temp.reads(104), 'mass 75', 'T57 reads no previous mass when the pass before wrote none');
+SELECT is(pg_temp.reads(101), 'mass 80, previous mass 100', 'T57 keeps what an earlier decision read');
+SELECT is((SELECT count(*) FROM procedure_decision_flags WHERE decision_id IN (pg_temp.u('de', 9900), pg_temp.u('de', 9901))), 0::BIGINT, 'T57 flags no decision because a later pass wrote a mass');
+SELECT lives_ok($$SELECT pg_temp.conclude_pass(110, 9822, 1, 1, 'failure', '{"failed":false,"proposed_failed":false}'), pg_temp.conclude_pass(210, 9822, 2, 1, 'failure', '{"failed":false,"proposed_failed":false}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'two dried fragments are judged before the storing');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.reads(110), 'mass 73, previous mass 74', 'T58 reads the mass of the last pass after the loop');
+SELECT is(pg_temp.reads(210), 'mass 400, previous mass 500', 'T58 reads the last pass of each fragment');
+SELECT is((SELECT string_agg(format('%s:%s', right(procedure_id::TEXT, 2), coalesce(instructed_float::TEXT, 'none')), ' ' ORDER BY procedure_id) FROM instructed_values
+    WHERE variable_id = pg_temp.u('b1', 98112)), '11:none 12:100 13:80 14:77 15:none 16:75 17:74 21:none 22:500', 'T669 instructs each pass with the mass of the pass before');
+SELECT lives_ok($$SELECT pg_temp.sampled_run(9899, 9820, 9822, 9811, 9801, 9880), pg_temp.record(9899, 9899, 98112, 1, '{"float_value":74}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'the first fragment is stored');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is((SELECT format('%s %s', instructed_float, deviates) FROM instructed_values WHERE procedure_id = pg_temp.u('cc', 9899)), '74 f', 'T669 instructs a later step with the mass before the last');
+SELECT lives_ok($$SELECT pg_temp.record(9889, 98817, 98111, 2, '{"float_value":60}'), pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(pg_temp.u('ac', 9889)) || pg_temp.key('procedure', pg_temp.u('cc', 98817))
+    || pg_temp.key('variable', pg_temp.u('b1', 98111)) || '{"version":2,"reason":"The tare was off.","flips_decisions":false}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'the last mass is corrected');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.reads(110), 'mass 60, mass 73, previous mass 74', 'T58 holds both versions of the last mass');
+-- Fixes how long the room is aired, as the caller.
+CREATE FUNCTION pg_temp.fix_duration(number INTEGER, step INTEGER, reading DOUBLE PRECISION) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  SET LOCAL ROLE authenticated;
+  PERFORM pg_temp.value(pg_temp.u('a1', number), pg_temp.u('b1', 98121), pg_temp.u('cb', 9814), 'procedure_template_argument_values', jsonb_build_object('float_value', reading));
+  PERFORM pg_temp.insert_row('procedure_template_argument_values', pg_temp.entity(pg_temp.u('a1', number)) || pg_temp.key('parent_template', pg_temp.u('cb', 9814)) || pg_temp.key('step', pg_temp.u('b3', step))
+    || pg_temp.key('child_template', pg_temp.u('cb', 9812)) || pg_temp.key('child_variable', pg_temp.u('b1', 98121)));
+  RESET ROLE;
+END
+$$;
+SELECT lives_ok($$SET LOCAL ROLE authenticated; SELECT pg_temp.new_template(pg_temp.u('cb', 9814), 'air twice'); SELECT pg_temp.new_step(pg_temp.u('b3', 9830 + place), pg_temp.u('cb', 9814), pg_temp.u('cb', 9812), 'air ' || place, place) FROM generate_series(0, 1) place; RESET ROLE;
+  SELECT pg_temp.fix_duration(9891, 9830, 6); SET CONSTRAINTS ALL IMMEDIATE$$, 'T430 writes a fixed argument of a draft');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SET LOCAL ROLE authenticated; DELETE FROM public.values WHERE id = pg_temp.u('a1', 9891); RESET ROLE; SELECT pg_temp.fix_duration(9892, 9830, 8); SET CONSTRAINTS ALL IMMEDIATE$$, 'T430 replaces a fixed argument of a draft');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT results_eq($$SELECT stored.float_value FROM procedure_template_argument_values argument JOIN public.values stored USING (namespace_id, id) WHERE argument.parent_template_id = pg_temp.u('cb', 9814)$$, 'VALUES (8::DOUBLE PRECISION)', 'T430 keeps the argument written last');
+SELECT lives_ok($$UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 9814); SET CONSTRAINTS ALL IMMEDIATE$$, 'the plan is published with its argument');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.fix_duration(9893, 9831, 4); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'procedure template cb000000-0000-7000-8000-000000009814 is not a draft, so its definition cannot change', 'T430 refuses another argument once published');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SET LOCAL ROLE authenticated; DELETE FROM public.values WHERE id = pg_temp.u('a1', 9892)$$, '23514', 'procedure template cb000000-0000-7000-8000-000000009814 is not a draft, so its definition cannot change', 'T430 refuses replacing the argument once published');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SET LOCAL ROLE authenticated; SELECT pg_temp.new_template(pg_temp.u('cb', 9817), 'dry from its own mass'); SELECT pg_temp.new_step(pg_temp.u('b3', 9861 + place), pg_temp.u('cb', 9817), pg_temp.u('cb', 9811), 'dry ' || place, place) FROM generate_series(0, 1) place; RESET ROLE;
+  SELECT pg_temp.variable(98170 + number, 9817, 'mass ' || number, 'local', '{"value_kind_id":"number","storage_id":"float","unit":"mg","minimum_float":0,"maximum_float":1000,"nullable":true}') FROM generate_series(0, 1) number;
+  SELECT pg_temp.bind(9861, 9861, 98111, 98170), pg_temp.bind(9862, 9862, 98112, 98171); SET CONSTRAINTS ALL IMMEDIATE$$, 'a draft writes one mass and takes another');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.bind(9863, 9861, 98112, 98170)$$, '23514', 'step takes a variable it writes, so declare a previous variable to take the pass before', 'T668 refuses taking the mass the step writes');
+SELECT throws_ok($$SELECT pg_temp.bind(9863, 9862, 98111, 98171)$$, '23514', 'step takes a variable it writes, so declare a previous variable to take the pass before', 'T668 refuses writing the mass the step takes');
+SELECT lives_ok($$SELECT pg_temp.bind(9863, 9862, 98111, 98172) FROM (SELECT pg_temp.variable(98172, 9817, 'mass 2', 'local', '{"value_kind_id":"number","storage_id":"float","unit":"mg","minimum_float":0,"maximum_float":1000,"nullable":true}')) declared$$, 'T668 accepts writing a mass the step does not take');
+-- A protocol whose drying step keeps its lost fragments for inspection while the template discards the others.
+CREATE FUNCTION pg_temp.fail_at(number INTEGER, caller INTEGER, step INTEGER, piece INTEGER, batch INTEGER) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.insert_row('procedure_decisions', pg_temp.entity(pg_temp.u('de', number)) || pg_temp.key('parent_procedure', pg_temp.u('cc', caller)) || pg_temp.key('parent_template', pg_temp.u('cb', 9815))
+    || pg_temp.key('step', pg_temp.u('b3', step)) || pg_temp.key('for_each_value', pg_temp.u('a1', batch)) || pg_temp.key('for_each_asset', pg_temp.u('da', piece))
+    || jsonb_build_object('decision_kind_id', 'failure', 'iteration', 1, 'attempt', 1, 'decided_at', now(), 'decided_by_id', '10000000-0000-7000-8000-000000000001'));
+  SELECT pg_temp.insert_row('procedure_failure_decisions', pg_temp.entity(pg_temp.u('de', number)) || '{"failed":true,"note":"The fragment broke."}')
+$$;
+SELECT lives_ok($$
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_template(pg_temp.u('cb', 9815), 'dry or inspect');
+  SELECT pg_temp.new_step(pg_temp.u('b3', 9841 + place), pg_temp.u('cb', 9815), pg_temp.u('cb', 9811), name, place) FROM (VALUES (0, 'weigh'), (1, 'dry'), (2, 'discard'), (3, 'inspect')) steps(place, name);
+  SELECT pg_temp.new_edge(pg_temp.u('b3', 9841), pg_temp.u('b3', 9842));
+  RESET ROLE;
+  SELECT pg_temp.collection(98150, 9815, 'batch');
+  UPDATE procedure_template_steps SET waits_for_batch = FALSE, for_each_variable_namespace_id = '30000000-0000-7000-8000-000000000001', for_each_variable_id = pg_temp.u('b1', 98150) WHERE parent_template_id = pg_temp.u('cb', 9815);
+  SELECT pg_temp.bind(9841 + place, 9841 + place, 98110, 98150) FROM generate_series(0, 3) place;
+  SELECT pg_temp.insert_row('procedure_template_statements', pg_temp.entity(pg_temp.u('b6', 9841)) || pg_temp.key('procedure_template', pg_temp.u('cb', 9815)) || pg_temp.key('statement_step', pg_temp.u('b3', 9843)) || '{"case_id":"failure","action_id":"step"}'),
+    pg_temp.insert_row('procedure_template_statements', pg_temp.entity(pg_temp.u('b6', 9842)) || pg_temp.key('procedure_template', pg_temp.u('cb', 9815)) || pg_temp.key('step', pg_temp.u('b3', 9842)) || pg_temp.key('statement_step', pg_temp.u('b3', 9844)) || '{"case_id":"failure","action_id":"step"}');
+  SELECT pg_temp.insert_row('procedure_template_statements', pg_temp.entity(pg_temp.u('b6', number)) || pg_temp.key('procedure_template', pg_temp.u('cb', 9815)) || pg_temp.key('step', pg_temp.u('b3', number)) || '{"case_id":"failure","action_id":"nothing"}') FROM generate_series(9843, 9844) number;
+  UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 9815);
+  SELECT pg_temp.start_run(pg_temp.u('cc', run), pg_temp.u('cb', 9815), 'in_progress', NULL, NULL), pg_temp.record(run, run, 98150, 1, '{}') FROM generate_series(98400, 98401) run;
+  SELECT pg_temp.element(run, 9800 + piece, piece) FROM generate_series(98400, 98401) run, generate_series(1, 3) piece; SET CONSTRAINTS ALL IMMEDIATE$$, 'two runs of a protocol with two failure steps');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.sampled_run(99400 + piece, 98400, 9841, 9811, 9800 + piece, 98400), pg_temp.complete(99400 + piece) FROM generate_series(2, 3) piece; SELECT pg_temp.fail_at(9940, 98400, 9841, 9801, 98400), pg_temp.fail_at(9941, 98400, 9842, 9802, 98400); SET CONSTRAINTS ALL IMMEDIATE$$, 'one fragment is lost at the weighing and one at the drying');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.sampled_run(99411, 98400, 9844, 9811, 9801, 98400); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample failed at no step this step answers', 'T69 keeps a fragment lost at the weighing out of the inspection');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.sampled_run(99412, 98400, 9843, 9811, 9802, 98400); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample failed at no step this step answers', 'T69 keeps a fragment lost at the drying out of the discarding');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.sampled_run(99411, 98400, 9843, 9811, 9801, 98400), pg_temp.sampled_run(99412, 98400, 9844, 9811, 9802, 98400); SET CONSTRAINTS ALL IMMEDIATE$$, 'T69 discards by the statement of the template and inspects by the statement of the step');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.sampled_run(99420 + 10 * step + piece, 98401, 9841 + step, 9811, 9800 + piece, 98401), pg_temp.complete(99420 + 10 * step + piece) FROM generate_series(0, 1) step, generate_series(1, 3) piece; SELECT pg_temp.complete(98401); SET CONSTRAINTS ALL IMMEDIATE$$, 'T75 completes a run whose failure steps took no fragment');
+SET CONSTRAINTS ALL DEFERRED;
+-- A collection event whose altitude does not hold it back, neither the label that follows nor the end of the event.
+SELECT lives_ok($$
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_template(pg_temp.u('cb', 9816), 'collection event');
+  SELECT pg_temp.new_step(pg_temp.u('b3', 9851 + place), pg_temp.u('cb', 9816), pg_temp.u('cb', 9812), name, place) FROM (VALUES (0, 'photograph'), (1, 'read altitude'), (2, 'label')) steps(place, name);
+  SELECT pg_temp.new_edge(pg_temp.u('b3', 9852), pg_temp.u('b3', 9853));
+  UPDATE procedure_template_steps SET blocking = FALSE WHERE id = pg_temp.u('b3', 9852);
+  RESET ROLE;
+  SELECT pg_temp.insert_row('procedure_template_statements', pg_temp.entity(pg_temp.u('b6', 9851)) || pg_temp.key('procedure_template', pg_temp.u('cb', 9816)) || '{"case_id":"failure","action_id":"nothing"}');
+  UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 9816);
+  SELECT pg_temp.start_run(pg_temp.u('cc', 9850), pg_temp.u('cb', 9816), 'in_progress', NULL, NULL);
+  SELECT pg_temp.start_run(pg_temp.u('cc', 9851), pg_temp.u('cb', 9812), 'in_progress', pg_temp.u('cc', 9850), pg_temp.u('b3', 9851)), pg_temp.complete(9851);
+  SELECT pg_temp.start_run(pg_temp.u('cc', 9852), pg_temp.u('cb', 9812), 'planned', pg_temp.u('cc', 9850), pg_temp.u('b3', 9852)); SET CONSTRAINTS ALL IMMEDIATE$$, 'a collection event plans its altitude');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.start_run(pg_temp.u('cc', 9853), pg_temp.u('cb', 9812), 'in_progress', pg_temp.u('cc', 9850), pg_temp.u('b3', 9853)), pg_temp.complete(9853); SET CONSTRAINTS ALL IMMEDIATE$$, 'T573 labels while the altitude is open');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.complete(9850); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'procedure cc000000-0000-7000-8000-000000009850 has children that are still open', 'T574 refuses completing over a planned altitude');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.set_status(9852, 'in_progress'); SET CONSTRAINTS ALL IMMEDIATE$$, 'the altitude is being read');
+SET CONSTRAINTS ALL DEFERRED;
+SAVEPOINT event_fails;
+SELECT lives_ok($$SELECT pg_temp.set_status(9850, 'failed'); SET CONSTRAINTS ALL IMMEDIATE$$, 'T575 fails the event while the altitude is being read');
+SELECT is((SELECT status_id FROM procedures WHERE id = pg_temp.u('cc', 9852)), 'in_progress', 'T575 keeps the altitude open once the event failed');
+ROLLBACK TO event_fails;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.complete(9850); SET CONSTRAINTS ALL IMMEDIATE$$, 'T574 completes the event once the altitude started');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is((SELECT status_id FROM procedures WHERE id = pg_temp.u('cc', 9852)), 'in_progress', 'T575 keeps the altitude open once the event completed');
+SELECT lives_ok($$SELECT pg_temp.record(9859, 9852, 98120, 1, '{"float_value":281}'), pg_temp.complete(9852); SET CONSTRAINTS ALL IMMEDIATE$$, 'T575 takes the late value of the altitude');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.start_run(pg_temp.u('cc', 9854), pg_temp.u('cb', 9812), 'planned', pg_temp.u('cc', 9850), pg_temp.u('b3', 9852)); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'procedure cc000000-0000-7000-8000-000000009854 cannot be planned under a parent that is completed', 'T576 refuses planning an altitude under a completed event');
 SET CONSTRAINTS ALL DEFERRED;
 ROLLBACK TO decisions;
 -- Ends of a drying step, their reversals and the discarding of what they failed.
