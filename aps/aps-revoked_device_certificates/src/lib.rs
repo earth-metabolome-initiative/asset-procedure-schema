@@ -118,58 +118,6 @@ where
         self
     }
 }
-/// Checks and sets the primary key of a `revoked_device_certificates` row from
-/// one key on its builder.
-pub trait TrySetRevokedDeviceCertificateKey: Sized {
-    /// Checks and sets every column of the primary key from `key`.
-    ///
-    /// # Errors
-    ///
-    /// Returns a validation error if a column or a propagated value is
-    /// rejected.
-    fn try_key_ref(
-        &mut self,
-        key: RevokedDeviceCertificateKey,
-    ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-    /// Checks and sets every column of the primary key from `key`.
-    ///
-    /// # Errors
-    ///
-    /// Returns a validation error if a column or a propagated value is
-    /// rejected.
-    #[inline]
-    fn try_key(
-        mut self,
-        key: RevokedDeviceCertificateKey,
-    ) -> Result<Self, ::validation_errors::ValidationError> {
-        self.try_key_ref(key)?;
-        Ok(self)
-    }
-}
-impl<T> TrySetRevokedDeviceCertificateKey for T
-where
-    T: ::diesel::associations::HasTable<Table = revoked_device_certificates::table>
-        + ::diesel_builders::TrySetColumn<revoked_device_certificates::issuer>
-        + ::diesel_builders::TrySetColumn<revoked_device_certificates::serial>,
-    ::validation_errors::ValidationError:
-        From<<T as ::diesel_builders::ValidateColumn<revoked_device_certificates::issuer>>::Error>,
-    ::validation_errors::ValidationError:
-        From<<T as ::diesel_builders::ValidateColumn<revoked_device_certificates::serial>>::Error>,
-{
-    #[inline]
-    fn try_key_ref(
-        &mut self,
-        key: RevokedDeviceCertificateKey,
-    ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-        ::diesel_builders::TrySetColumn::<revoked_device_certificates::issuer>::try_set_column(
-            self, key.issuer,
-        )?;
-        ::diesel_builders::TrySetColumn::<revoked_device_certificates::serial>::try_set_column(
-            self, key.serial,
-        )?;
-        Ok(self)
-    }
-}
 impl ::diesel::expression_methods::EqAll<RevokedDeviceCertificateKey>
     for (revoked_device_certificates::issuer, revoked_device_certificates::serial)
 {

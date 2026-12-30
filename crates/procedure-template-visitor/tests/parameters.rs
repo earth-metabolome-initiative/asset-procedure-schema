@@ -6,13 +6,15 @@
 #[global_allocator]
 static ALLOCATOR: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 
-use aps_procedure_templates::{procedure_template_slots, procedure_templates};
+use aps_asset_model_ancestors::procedure_template_step_alternatives;
+use aps_procedure_template_parameters::{
+    procedure_template_parameters, procedure_template_step_parameters,
+};
+use aps_procedure_template_steps::{ProcedureTemplateStep, procedure_template_steps};
+use aps_procedure_templates::procedure_templates;
+use aps_slot_roles::procedure_template_slots;
 use aps_test_utils::{Replica, Tenant};
 use aps_traits::{ProcedureTemplateNode, ProcedureTemplateStepNode, SlotRole};
-use aps_value_declarations::{
-    ProcedureTemplateStep, procedure_template_parameters, procedure_template_step_alternatives,
-    procedure_template_step_parameters, procedure_template_steps,
-};
 use diesel::{
     ExpressionMethods, QueryDsl, QueryResult, RunQueryDsl, SqliteConnection,
     connection::SimpleConnection,
