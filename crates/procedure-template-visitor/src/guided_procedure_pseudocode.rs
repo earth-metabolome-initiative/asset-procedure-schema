@@ -3,10 +3,9 @@
 
 use core::fmt::Write;
 
-use aps_procedure_templates::{
-    ProcedureTemplateSlot, procedure_template_slots, procedure_templates,
-};
-use aps_value_declarations::procedure_template_steps;
+use aps_procedure_template_steps::procedure_template_steps;
+use aps_procedure_templates::procedure_templates;
+use aps_slot_roles::{ProcedureTemplateSlot, procedure_template_slots};
 use diesel_builders::GetColumnExt;
 
 use crate::{ProcedureTemplateGraph, StepNode, TemplateNode, Visitor, walk_template};

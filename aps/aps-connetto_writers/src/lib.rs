@@ -122,61 +122,6 @@ pub mod connetto_session_writers_model {
             self
         }
     }
-    /// Checks and sets the primary key of a `connetto_session_writers` row from
-    /// one key on its builder.
-    pub trait TrySetConnettoSessionWriterKey: Sized {
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_key_ref(
-            &mut self,
-            key: ConnettoSessionWriterKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_key(
-            mut self,
-            key: ConnettoSessionWriterKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetConnettoSessionWriterKey for T
-    where
-        T: ::diesel::associations::HasTable<Table = connetto_session_writers::table>
-            + ::diesel_builders::TrySetColumn<connetto_session_writers::session_id>
-            + ::diesel_builders::TrySetColumn<connetto_session_writers::writer_id>,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<connetto_session_writers::session_id>>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<connetto_session_writers::writer_id>>::Error,
-        >,
-    {
-        #[inline]
-        fn try_key_ref(
-            &mut self,
-            key: ConnettoSessionWriterKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                connetto_session_writers::session_id,
-            >::try_set_column(self, key.session_id)?;
-            ::diesel_builders::TrySetColumn::<connetto_session_writers::writer_id>::try_set_column(
-                self,
-                key.writer_id,
-            )?;
-            Ok(self)
-        }
-    }
     impl ::diesel::expression_methods::EqAll<ConnettoSessionWriterKey>
         for (connetto_session_writers::session_id, connetto_session_writers::writer_id)
     {
@@ -414,59 +359,6 @@ pub mod connetto_settlements_model {
             );
             ::diesel_builders::SetColumn::<connetto_settlements::seq>::set_column(self, key.seq);
             self
-        }
-    }
-    /// Checks and sets the primary key of a `connetto_settlements` row from one
-    /// key on its builder.
-    pub trait TrySetConnettoSettlementKey: Sized {
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_key_ref(
-            &mut self,
-            key: ConnettoSettlementKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_key(
-            mut self,
-            key: ConnettoSettlementKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetConnettoSettlementKey for T
-    where
-        T: ::diesel::associations::HasTable<Table = connetto_settlements::table>
-            + ::diesel_builders::TrySetColumn<connetto_settlements::writer_id>
-            + ::diesel_builders::TrySetColumn<connetto_settlements::seq>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<connetto_settlements::writer_id>>::Error>,
-        ::validation_errors::ValidationError:
-            From<<T as ::diesel_builders::ValidateColumn<connetto_settlements::seq>>::Error>,
-    {
-        #[inline]
-        fn try_key_ref(
-            &mut self,
-            key: ConnettoSettlementKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<connetto_settlements::writer_id>::try_set_column(
-                self,
-                key.writer_id,
-            )?;
-            ::diesel_builders::TrySetColumn::<connetto_settlements::seq>::try_set_column(
-                self, key.seq,
-            )?;
-            Ok(self)
         }
     }
     impl ::diesel::expression_methods::EqAll<ConnettoSettlementKey>
