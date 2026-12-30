@@ -3,16 +3,16 @@
 
 use std::fmt::Debug;
 
+use aps_asset_models::*;
 use aps_authz_membership_state::MembershipState;
 use aps_authz_resource_kind::ResourceKind;
 use aps_authz_role::Role;
+use aps_container_models::*;
 use aps_organizations::*;
+use aps_physical_asset_models::*;
 use aps_procedure_templates::*;
-use aps_resources::{
-    asset_models_model::{SetAssetModelOrganizationId, SetAssetModelOrganizationNamespaceId},
-    *,
-};
-use aps_value_declarations::*;
+use aps_resources::*;
+use aps_users::*;
 use diesel::{
     Connection, Insertable, RunQueryDsl, query_builder::InsertStatement,
     query_dsl::methods::ExecuteDsl,

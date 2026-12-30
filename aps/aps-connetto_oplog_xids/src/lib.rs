@@ -99,56 +99,6 @@ where
         self
     }
 }
-/// Checks and sets the primary key of a `connetto_oplog_xids` row from one key
-/// on its builder.
-pub trait TrySetConnettoOplogXidKey: Sized {
-    /// Checks and sets every column of the primary key from `key`.
-    ///
-    /// # Errors
-    ///
-    /// Returns a validation error if a column or a propagated value is
-    /// rejected.
-    fn try_key_ref(
-        &mut self,
-        key: ConnettoOplogXidKey,
-    ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-    /// Checks and sets every column of the primary key from `key`.
-    ///
-    /// # Errors
-    ///
-    /// Returns a validation error if a column or a propagated value is
-    /// rejected.
-    #[inline]
-    fn try_key(
-        mut self,
-        key: ConnettoOplogXidKey,
-    ) -> Result<Self, ::validation_errors::ValidationError> {
-        self.try_key_ref(key)?;
-        Ok(self)
-    }
-}
-impl<T> TrySetConnettoOplogXidKey for T
-where
-    T: ::diesel::associations::HasTable<Table = connetto_oplog_xids::table>
-        + ::diesel_builders::TrySetColumn<connetto_oplog_xids::major>
-        + ::diesel_builders::TrySetColumn<connetto_oplog_xids::xid>,
-    ::validation_errors::ValidationError:
-        From<<T as ::diesel_builders::ValidateColumn<connetto_oplog_xids::major>>::Error>,
-    ::validation_errors::ValidationError:
-        From<<T as ::diesel_builders::ValidateColumn<connetto_oplog_xids::xid>>::Error>,
-{
-    #[inline]
-    fn try_key_ref(
-        &mut self,
-        key: ConnettoOplogXidKey,
-    ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-        ::diesel_builders::TrySetColumn::<connetto_oplog_xids::major>::try_set_column(
-            self, key.major,
-        )?;
-        ::diesel_builders::TrySetColumn::<connetto_oplog_xids::xid>::try_set_column(self, key.xid)?;
-        Ok(self)
-    }
-}
 impl ::diesel::expression_methods::EqAll<ConnettoOplogXidKey>
     for (connetto_oplog_xids::major, connetto_oplog_xids::xid)
 {

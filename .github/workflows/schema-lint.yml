@@ -25,7 +25,7 @@ jobs:
           submodules: true
       - name: Install Rust and libpq
         run: |
-          rustup toolchain install nightly --profile minimal --component clippy,rustfmt,llvm-tools-preview && rustup default nightly
+          rustup toolchain install nightly --profile minimal --component rustfmt,llvm-tools-preview && rustup default nightly
           sudo apt-get update
           sudo apt-get install -y libpq-dev
       - name: Install cargo-llvm-cov
