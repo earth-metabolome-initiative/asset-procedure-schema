@@ -255,7 +255,8 @@ impl Schema {
         // input of a run is paired with the binding or the fixed argument of
         // its call. The batches of a run are the collections of every step of
         // its template. A decision is paired with the rule of every alternative
-        // of its step, and a value a rule read with the versions after it.
+        // of its step, and a value a rule read with the versions after it. A
+        // step is paired with the failure statement of its template.
         for view in [
             "frame_values_depth_1",
             "frame_values_depth_2",
@@ -266,6 +267,7 @@ impl Schema {
             "instructed_values",
             "procedure_decision_flags",
             "procedure_decision_rules",
+            "procedure_template_failure_steps",
             "sample_step_batch_values",
             "sample_step_batches",
         ] {
@@ -455,6 +457,7 @@ const RESIDUAL_KEYS: &[(&str, &str, &str)] = &[
     ("procedure_decisions", "parent_procedure_namespace_id", "parent_procedure_id"),
     ("procedure_load_samples", "load_resource_namespace_id", "load_resource_id"),
     ("procedure_parameter_values", "procedure_namespace_id", "procedure_id"),
+    ("procedure_step_stops", "parent_procedure_namespace_id", "parent_procedure_id"),
     ("procedure_template_argument_values", "parent_template_namespace_id", "parent_template_id"),
     ("procedure_template_call_bindings", "parent_template_namespace_id", "parent_template_id"),
     (

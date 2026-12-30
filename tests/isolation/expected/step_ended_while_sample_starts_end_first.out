@@ -1,0 +1,17 @@
+Parsed test spec with 3 sessions
+
+starting permutation: first_begin first_write second_begin second_write first_finish second_finish invariant
+step first_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step first_write: INSERT INTO procedure_step_stops (namespace_id, id, organization_namespace_id, organization_id, parent_procedure_namespace_id, parent_procedure_id, parent_template_namespace_id, parent_template_id, step_namespace_id, step_id, stop_kind_id, reason, stopped_by_id, stopped_at) VALUES ('30000000-0000-7000-8000-000000000001', '40000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'f0000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'c0000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '90000000-0000-7000-8000-000000000001', 'ended', 'The oven broke.', '10000000-0000-7000-8000-000000000001', now()); INSERT INTO procedure_step_stop_samples (namespace_id, id, organization_namespace_id, organization_id, stop_namespace_id, stop_id, stop_kind_id, parent_procedure_namespace_id, parent_procedure_id, for_each_value_namespace_id, for_each_value_id, asset_namespace_id, asset_id, iteration) VALUES ('30000000-0000-7000-8000-000000000001', '40000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '40000000-0000-7000-8000-000000000001', 'ended', '30000000-0000-7000-8000-000000000001', 'f0000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'e0000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'b0000000-0000-7000-8000-000000000001', 1);
+step second_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step second_write: INSERT INTO procedure_load_samples (namespace_id, id, organization_namespace_id, organization_id, load_namespace_id, load_id, load_resource_namespace_id, load_resource_id, batch_namespace_id, batch_id, batch_resource_namespace_id, batch_resource_id, asset_namespace_id, asset_id, iteration) VALUES ('30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'e0000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000001', 'f0000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000001', 'e0000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'f0000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'b0000000-0000-7000-8000-000000000001', 1); <waiting ...>
+step first_finish: COMMIT;
+step second_write: <... completed>
+ERROR:  Sample failed at this step
+step second_finish: COMMIT;
+step invariant: SELECT situation_id FROM sample_step_states WHERE step_id = '90000000-0000-7000-8000-000000000001';
+situation_id
+------------
+S8          
+(1 row)
+

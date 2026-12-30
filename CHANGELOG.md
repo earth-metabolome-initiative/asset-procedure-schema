@@ -47,4 +47,7 @@ All notable changes to this project will be documented in this file.
 * A sample enters an alternative step by the branch its decision chose, and a skipped sample enters no run of the step.
 * A decision records the outcome its rule proposed and needs a reason where it differs. Without a proposal it needs a reason and a read left unwritten.
 * `procedure_decision_inputs` records what a rule read, and `procedure_decision_flags` lists the decisions a later value puts in question.
+* A writer of a run ends a step for the assets still ready at it, giving a reason in `procedure_step_stops`. An ended asset failed at the step, and `procedure_stop_reversals` returns it until the step that takes the failed assets closed for it or the run closed.
+* The step a failure statement names takes only the assets that failed at a step it answers, and an asset that failed goes on to no later step.
+* A step over a collection is skipped by a decision per asset. Skipping a required step, or an optional one that already ran for the asset, needs a note.
 * A failure is decided again by a following attempt, and a failure decided by hand states a note.

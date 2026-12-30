@@ -7011,6 +7011,34 @@ struct BatchStep {
     variable: Uuid,
 }
 
+/// Where each of `tubes` stands at `step` of `run`, as its situation and pass.
+fn situations(
+    connection: &mut SqliteConnection,
+    (run, step): (Run, Uuid),
+    tubes: &[Uuid],
+) -> String {
+    let states = sample_step_states::table
+        .filter(sample_step_states::parent_procedure_id.eq(run.id))
+        .filter(sample_step_states::step_id.eq(step))
+        .select((
+            sample_step_states::asset_id,
+            sample_step_states::situation_id,
+            sample_step_states::iteration,
+        ))
+        .load::<(Uuid, String, i64)>(connection)
+        .expect("states");
+    assert_eq!(states.len(), tubes.len());
+    tubes
+        .iter()
+        .map(|tube| {
+            let (_, situation, pass) =
+                states.iter().find(|(asset, _, _)| asset == tube).expect("state of a tube");
+            format!("{situation}.{pass}")
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// A run that weighs each tube of a batch, dries them in loads of three or
 /// four over repeated passes, and reads them on plates of three to five once
 /// all are dry.
@@ -7183,91 +7211,29 @@ impl BatchRun {
     /// is given and a failure otherwise.
     fn decide(&mut self, called: BatchStep, tube: usize, pass: i64, outcome: Option<&str>) -> Uuid {
         let Self { replica, tenant, run, batch, tubes, .. } = self;
-        let decision = Uuid::new_v4();
-        let namespace = tenant.namespace();
-        let organization = tenant.organization();
+        let step = (*run, called.step);
+        let taken = outcome.map_or(Outcome::Failure(true, None, Some("The well leaked.")), |id| {
+            Outcome::Loop(id, None, (id == "failed").then_some("The tube broke."))
+        });
         replica
             .deliver(|connection| {
-                insert_into(aps::procedure_decisions::table)
-                    .values((
-                        aps::procedure_decisions::namespace_id.eq(namespace),
-                        aps::procedure_decisions::id.eq(decision),
-                        aps::procedure_decisions::organization_namespace_id
-                            .eq(organization.namespace_id),
-                        aps::procedure_decisions::organization_id.eq(organization.id),
-                        aps::procedure_decisions::parent_procedure_namespace_id.eq(namespace),
-                        aps::procedure_decisions::parent_procedure_id.eq(run.id),
-                        aps::procedure_decisions::parent_template_namespace_id.eq(namespace),
-                        aps::procedure_decisions::parent_template_id.eq(run.template),
-                        aps::procedure_decisions::step_namespace_id.eq(namespace),
-                        aps::procedure_decisions::step_id.eq(called.step),
-                        aps::procedure_decisions::iteration.eq(pass),
-                        aps::procedure_decisions::for_each_value_namespace_id.eq(namespace),
-                        aps::procedure_decisions::for_each_value_id.eq(*batch),
-                        aps::procedure_decisions::for_each_asset_namespace_id.eq(namespace),
-                        aps::procedure_decisions::for_each_asset_id.eq(tubes[tube]),
-                        aps::procedure_decisions::decision_kind_id
-                            .eq(outcome.map_or("failure", |_| "loop")),
-                        aps::procedure_decisions::attempt.eq(1),
-                        aps::procedure_decisions::decided_by_id.eq(tenant.user()),
-                        aps::procedure_decisions::decided_at.eq(TimestampUTC::now()),
-                    ))
-                    .execute(connection)?;
-                if let Some(outcome) = outcome {
-                    insert_into(aps::procedure_loop_decisions::table)
-                        .values((
-                            aps::procedure_loop_decisions::namespace_id.eq(namespace),
-                            aps::procedure_loop_decisions::id.eq(decision),
-                            aps::procedure_loop_decisions::organization_namespace_id
-                                .eq(organization.namespace_id),
-                            aps::procedure_loop_decisions::organization_id.eq(organization.id),
-                            aps::procedure_loop_decisions::outcome_id.eq(outcome),
-                            aps::procedure_loop_decisions::note
-                                .eq((outcome == "failed").then_some("The tube broke.")),
-                        ))
-                        .execute(connection)
-                } else {
-                    insert_into(aps::procedure_failure_decisions::table)
-                        .values((
-                            aps::procedure_failure_decisions::namespace_id.eq(namespace),
-                            aps::procedure_failure_decisions::id.eq(decision),
-                            aps::procedure_failure_decisions::organization_namespace_id
-                                .eq(organization.namespace_id),
-                            aps::procedure_failure_decisions::organization_id.eq(organization.id),
-                            aps::procedure_failure_decisions::failed.eq(true),
-                            aps::procedure_failure_decisions::note.eq("The well leaked."),
-                        ))
-                        .execute(connection)
-                }
+                insert_decision(
+                    connection,
+                    tenant,
+                    step,
+                    *batch,
+                    (tubes[tube], pass, 1),
+                    taken,
+                    None,
+                )
             })
-            .expect("decision");
-        decision
+            .expect("decision")
     }
 
     /// Asserts where each tube stands at `called`, as its situation and pass.
     fn assert_states(&mut self, called: BatchStep, expected: &str) {
-        let states = sample_step_states::table
-            .filter(sample_step_states::parent_procedure_id.eq(self.run.id))
-            .filter(sample_step_states::step_id.eq(called.step))
-            .select((
-                sample_step_states::asset_id,
-                sample_step_states::situation_id,
-                sample_step_states::iteration,
-            ))
-            .load::<(Uuid, String, i64)>(self.replica.connection())
-            .expect("states");
-        assert_eq!(states.len(), self.tubes.len());
-        let found = self
-            .tubes
-            .iter()
-            .map(|tube| {
-                let (_, situation, pass) =
-                    states.iter().find(|(asset, _, _)| asset == tube).expect("state of a tube");
-                format!("{situation}.{pass}")
-            })
-            .collect::<Vec<_>>()
-            .join(" ");
-        assert_eq!(found, expected);
+        let step = (self.run, called.step);
+        assert_eq!(situations(self.replica.connection(), step, &self.tubes), expected);
     }
 }
 
@@ -8019,7 +7985,8 @@ enum Outcome<'a> {
     Loop(&'a str, Option<&'a str>, Option<&'a str>),
     /// Fails or keeps the tube, with a note.
     Failure(bool, Option<bool>, Option<&'a str>),
-    Skip,
+    /// Skips the step, with a note.
+    Skip(Option<&'a str>),
 }
 
 /// What a rule read under a name.
@@ -8028,6 +7995,114 @@ enum Form {
     Stored(Run, Uuid),
     Now,
     Unwritten(Uuid),
+}
+
+/// Decides on `tube` at `pass` of `step` of `run`, with the reason of an
+/// override.
+fn insert_decision(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    (run, step): (Run, Uuid),
+    batch: Uuid,
+    (tube, pass, attempt): (Uuid, i64, i32),
+    outcome: Outcome<'_>,
+    reason: Option<&str>,
+) -> QueryResult<Uuid> {
+    let decision = Uuid::new_v4();
+    let namespace = tenant.namespace();
+    let organization = tenant.organization();
+    insert_into(aps::procedure_decisions::table)
+        .values((
+            aps::procedure_decisions::namespace_id.eq(namespace),
+            aps::procedure_decisions::id.eq(decision),
+            aps::procedure_decisions::organization_namespace_id.eq(organization.namespace_id),
+            aps::procedure_decisions::organization_id.eq(organization.id),
+            aps::procedure_decisions::parent_procedure_namespace_id.eq(namespace),
+            aps::procedure_decisions::parent_procedure_id.eq(run.id),
+            aps::procedure_decisions::parent_template_namespace_id.eq(namespace),
+            aps::procedure_decisions::parent_template_id.eq(run.template),
+            aps::procedure_decisions::step_namespace_id.eq(namespace),
+            aps::procedure_decisions::step_id.eq(step),
+            aps::procedure_decisions::iteration.eq(pass),
+            aps::procedure_decisions::for_each_value_namespace_id.eq(namespace),
+            aps::procedure_decisions::for_each_value_id.eq(batch),
+            aps::procedure_decisions::for_each_asset_namespace_id.eq(namespace),
+            aps::procedure_decisions::for_each_asset_id.eq(tube),
+            aps::procedure_decisions::decision_kind_id.eq(match outcome {
+                Outcome::Branch(..) => "branch",
+                Outcome::Loop(..) => "loop",
+                Outcome::Failure(..) => "failure",
+                Outcome::Skip(..) => "skip",
+            }),
+            aps::procedure_decisions::attempt.eq(attempt),
+            aps::procedure_decisions::override_reason.eq(reason),
+            aps::procedure_decisions::decided_by_id.eq(tenant.user()),
+            aps::procedure_decisions::decided_at.eq(TimestampUTC::now()),
+        ))
+        .execute(connection)?;
+    match outcome {
+        Outcome::Branch(chosen, proposed) => {
+            insert_into(aps::procedure_branch_decisions::table)
+                .values((
+                    aps::procedure_branch_decisions::namespace_id.eq(namespace),
+                    aps::procedure_branch_decisions::id.eq(decision),
+                    aps::procedure_branch_decisions::organization_namespace_id
+                        .eq(organization.namespace_id),
+                    aps::procedure_branch_decisions::organization_id.eq(organization.id),
+                    aps::procedure_branch_decisions::step_namespace_id.eq(namespace),
+                    aps::procedure_branch_decisions::step_id.eq(step),
+                    aps::procedure_branch_decisions::parent_template_namespace_id.eq(namespace),
+                    aps::procedure_branch_decisions::parent_template_id.eq(run.template),
+                    aps::procedure_branch_decisions::chosen_template_namespace_id.eq(namespace),
+                    aps::procedure_branch_decisions::chosen_template_id.eq(chosen),
+                    aps::procedure_branch_decisions::proposed_template_namespace_id
+                        .eq(proposed.map(|_| namespace)),
+                    aps::procedure_branch_decisions::proposed_template_id.eq(proposed),
+                ))
+                .execute(connection)
+        }
+        Outcome::Loop(outcome, proposed, note) => {
+            insert_into(aps::procedure_loop_decisions::table)
+                .values((
+                    aps::procedure_loop_decisions::namespace_id.eq(namespace),
+                    aps::procedure_loop_decisions::id.eq(decision),
+                    aps::procedure_loop_decisions::organization_namespace_id
+                        .eq(organization.namespace_id),
+                    aps::procedure_loop_decisions::organization_id.eq(organization.id),
+                    aps::procedure_loop_decisions::outcome_id.eq(outcome),
+                    aps::procedure_loop_decisions::proposed_outcome_id.eq(proposed),
+                    aps::procedure_loop_decisions::note.eq(note),
+                ))
+                .execute(connection)
+        }
+        Outcome::Failure(failed, proposed, note) => {
+            insert_into(aps::procedure_failure_decisions::table)
+                .values((
+                    aps::procedure_failure_decisions::namespace_id.eq(namespace),
+                    aps::procedure_failure_decisions::id.eq(decision),
+                    aps::procedure_failure_decisions::organization_namespace_id
+                        .eq(organization.namespace_id),
+                    aps::procedure_failure_decisions::organization_id.eq(organization.id),
+                    aps::procedure_failure_decisions::failed.eq(failed),
+                    aps::procedure_failure_decisions::proposed_failed.eq(proposed),
+                    aps::procedure_failure_decisions::note.eq(note),
+                ))
+                .execute(connection)
+        }
+        Outcome::Skip(note) => {
+            insert_into(aps::procedure_skip_decisions::table)
+                .values((
+                    aps::procedure_skip_decisions::namespace_id.eq(namespace),
+                    aps::procedure_skip_decisions::id.eq(decision),
+                    aps::procedure_skip_decisions::organization_namespace_id
+                        .eq(organization.namespace_id),
+                    aps::procedure_skip_decisions::organization_id.eq(organization.id),
+                    aps::procedure_skip_decisions::note.eq(note),
+                ))
+                .execute(connection)
+        }
+    }?;
+    Ok(decision)
 }
 
 impl DecisionRun {
@@ -8143,115 +8218,25 @@ impl DecisionRun {
         })
     }
 
-    /// Decides on `tube` at `pass` of `step` as the client.
+    /// Decides as the client on `sample`, a tube with its pass and the attempt.
     fn settle(
         &mut self,
         step: usize,
-        (tube, pass, attempt): (Uuid, i64, i32),
+        sample: (Uuid, i64, i32),
         outcome: Outcome<'_>,
         reason: Option<&str>,
     ) -> QueryResult<Uuid> {
         let Self { replica, tenant, run, batch, steps, .. } = self;
-        let decision = Uuid::new_v4();
-        let namespace = tenant.namespace();
-        let organization = tenant.organization();
-        let step = steps[step];
         replica.write(|connection| {
-            insert_into(aps::procedure_decisions::table)
-                .values((
-                    aps::procedure_decisions::namespace_id.eq(namespace),
-                    aps::procedure_decisions::id.eq(decision),
-                    aps::procedure_decisions::organization_namespace_id
-                        .eq(organization.namespace_id),
-                    aps::procedure_decisions::organization_id.eq(organization.id),
-                    aps::procedure_decisions::parent_procedure_namespace_id.eq(namespace),
-                    aps::procedure_decisions::parent_procedure_id.eq(run.id),
-                    aps::procedure_decisions::parent_template_namespace_id.eq(namespace),
-                    aps::procedure_decisions::parent_template_id.eq(run.template),
-                    aps::procedure_decisions::step_namespace_id.eq(namespace),
-                    aps::procedure_decisions::step_id.eq(step),
-                    aps::procedure_decisions::iteration.eq(pass),
-                    aps::procedure_decisions::for_each_value_namespace_id.eq(namespace),
-                    aps::procedure_decisions::for_each_value_id.eq(*batch),
-                    aps::procedure_decisions::for_each_asset_namespace_id.eq(namespace),
-                    aps::procedure_decisions::for_each_asset_id.eq(tube),
-                    aps::procedure_decisions::decision_kind_id.eq(match outcome {
-                        Outcome::Branch(..) => "branch",
-                        Outcome::Loop(..) => "loop",
-                        Outcome::Failure(..) => "failure",
-                        Outcome::Skip => "skip",
-                    }),
-                    aps::procedure_decisions::attempt.eq(attempt),
-                    aps::procedure_decisions::override_reason.eq(reason),
-                    aps::procedure_decisions::decided_by_id.eq(tenant.user()),
-                    aps::procedure_decisions::decided_at.eq(TimestampUTC::now()),
-                ))
-                .execute(connection)?;
-            match outcome {
-                Outcome::Branch(chosen, proposed) => {
-                    insert_into(aps::procedure_branch_decisions::table)
-                        .values((
-                            aps::procedure_branch_decisions::namespace_id.eq(namespace),
-                            aps::procedure_branch_decisions::id.eq(decision),
-                            aps::procedure_branch_decisions::organization_namespace_id
-                                .eq(organization.namespace_id),
-                            aps::procedure_branch_decisions::organization_id.eq(organization.id),
-                            aps::procedure_branch_decisions::step_namespace_id.eq(namespace),
-                            aps::procedure_branch_decisions::step_id.eq(step),
-                            aps::procedure_branch_decisions::parent_template_namespace_id
-                                .eq(namespace),
-                            aps::procedure_branch_decisions::parent_template_id.eq(run.template),
-                            aps::procedure_branch_decisions::chosen_template_namespace_id
-                                .eq(namespace),
-                            aps::procedure_branch_decisions::chosen_template_id.eq(chosen),
-                            aps::procedure_branch_decisions::proposed_template_namespace_id
-                                .eq(proposed.map(|_| namespace)),
-                            aps::procedure_branch_decisions::proposed_template_id.eq(proposed),
-                        ))
-                        .execute(connection)
-                }
-                Outcome::Loop(outcome, proposed, note) => {
-                    insert_into(aps::procedure_loop_decisions::table)
-                        .values((
-                            aps::procedure_loop_decisions::namespace_id.eq(namespace),
-                            aps::procedure_loop_decisions::id.eq(decision),
-                            aps::procedure_loop_decisions::organization_namespace_id
-                                .eq(organization.namespace_id),
-                            aps::procedure_loop_decisions::organization_id.eq(organization.id),
-                            aps::procedure_loop_decisions::outcome_id.eq(outcome),
-                            aps::procedure_loop_decisions::proposed_outcome_id.eq(proposed),
-                            aps::procedure_loop_decisions::note.eq(note),
-                        ))
-                        .execute(connection)
-                }
-                Outcome::Failure(failed, proposed, note) => {
-                    insert_into(aps::procedure_failure_decisions::table)
-                        .values((
-                            aps::procedure_failure_decisions::namespace_id.eq(namespace),
-                            aps::procedure_failure_decisions::id.eq(decision),
-                            aps::procedure_failure_decisions::organization_namespace_id
-                                .eq(organization.namespace_id),
-                            aps::procedure_failure_decisions::organization_id.eq(organization.id),
-                            aps::procedure_failure_decisions::failed.eq(failed),
-                            aps::procedure_failure_decisions::proposed_failed.eq(proposed),
-                            aps::procedure_failure_decisions::note.eq(note),
-                        ))
-                        .execute(connection)
-                }
-                Outcome::Skip => {
-                    insert_into(aps::procedure_skip_decisions::table)
-                        .values((
-                            aps::procedure_skip_decisions::namespace_id.eq(namespace),
-                            aps::procedure_skip_decisions::id.eq(decision),
-                            aps::procedure_skip_decisions::organization_namespace_id
-                                .eq(organization.namespace_id),
-                            aps::procedure_skip_decisions::organization_id.eq(organization.id),
-                            aps::procedure_skip_decisions::note.eq("The balance broke."),
-                        ))
-                        .execute(connection)
-                }
-            }?;
-            Ok(decision)
+            insert_decision(
+                connection,
+                tenant,
+                (*run, steps[step]),
+                *batch,
+                sample,
+                outcome,
+                reason,
+            )
         })
     }
 
@@ -8320,7 +8305,8 @@ fn t188_to_t190_t194_t196_t455_t457_t459_a_grinding_follows_the_choice_for_its_t
     let tubes = run.tubes;
     let (weighing, mass) = run.perform(0, weigh, (0, 1), Some(20.0)).expect("first weighing");
     run.perform(0, weigh, (1, 1), Some(60.0)).expect("second weighing");
-    run.settle(0, (tubes[2], 1, 1), Outcome::Skip, None).expect("skipped weighing");
+    run.settle(0, (tubes[2], 1, 1), Outcome::Skip(Some("The balance broke.")), None)
+        .expect("skipped weighing");
     let heavy = Outcome::Branch(mill.0, Some(hand.0));
     assert_message(
         run.settle(1, (tubes[0], 1, 1), heavy, None).expect_err("override without a reason"),
@@ -8387,7 +8373,7 @@ fn t191_t193_t197_to_t199_t458_t461_t462_a_tube_dries_again_ends_or_fails() {
             None,
             "Failure attempt follows no previous attempt",
         ),
-        (2, Outcome::Skip, None, "procedure_decisions_attempt_failure_only"),
+        (2, Outcome::Skip(None), None, "procedure_decisions_attempt_failure_only"),
         (
             2,
             Outcome::Loop("done", Some("done"), None),
@@ -8435,4 +8421,302 @@ fn t191_t193_t197_to_t199_t458_t461_t462_a_tube_dries_again_ends_or_fails() {
         .write(|connection| record_number(connection, tenant, second, dry.1, 1, 9.0))
         .expect("late moisture");
     assert_eq!(run.flags(), [(by_hand, late)]);
+}
+
+/// The steps of an [`EndedRun`].
+const WEIGH: usize = 0;
+const DRY: usize = 1;
+const STORE: usize = 2;
+const DISCARD: usize = 3;
+const CHECK: usize = 4;
+
+/// A run over nine tubes that weighs each, dries it in passes, may store it,
+/// discards it when it failed, and may check the oven once.
+struct EndedRun {
+    replica: Replica,
+    tenant: Tenant,
+    run: Run,
+    batch: Uuid,
+    tubes: Vec<Uuid>,
+    /// The template that weighing, drying, storing and discarding call.
+    handling: Uuid,
+    steps: Vec<Uuid>,
+}
+
+impl EndedRun {
+    fn new() -> Self {
+        let (mut replica, tenant, model) = lookup_replica();
+        let (run, batch, tubes, handling, steps) = replica
+            .deliver(|connection| {
+                let handling = insert_weighing(connection, &tenant, model, "handle", true)?;
+                let check = insert_template(connection, &tenant, "check the oven")?;
+                publish_template(connection, &tenant, check)?;
+                let parent = insert_template(connection, &tenant, "dry for a day")?;
+                let all = insert_asset_variable(connection, &tenant, parent, model, "tubes", true)?;
+                let mut steps = Vec::new();
+                for position in 0..=3 {
+                    steps.push(insert_call(
+                        connection,
+                        &tenant,
+                        parent,
+                        handling.template,
+                        position,
+                        Some(all),
+                        &[(handling.tube, all)],
+                    )?);
+                }
+                steps.push(insert_call(connection, &tenant, parent, check, 4, None, &[])?);
+                for (before, after) in [(0, 1), (1, 2)] {
+                    let [edge, next] =
+                        [before, after].map(|place| (steps[place], i32::try_from(place).unwrap()));
+                    insert_edge(connection, &tenant, parent, edge, next)?;
+                }
+                for (place, step) in steps.iter().enumerate() {
+                    update(
+                        procedure_template_steps::table
+                            .filter(procedure_template_steps::id.eq(*step)),
+                    )
+                    .set((
+                        procedure_template_steps::repeated.eq(place == DRY),
+                        procedure_template_steps::optional.eq(place == STORE || place == CHECK),
+                        procedure_template_steps::waits_for_batch.eq(false),
+                    ))
+                    .execute(connection)?;
+                }
+                let discard = Some(steps[DISCARD]);
+                insert_statement(
+                    connection, &tenant, parent, None, "failure", "step", None, discard,
+                )?;
+                for step in [steps[DISCARD], steps[CHECK]] {
+                    let covered = Some(step);
+                    insert_statement(
+                        connection, &tenant, parent, covered, "failure", "nothing", None, None,
+                    )?;
+                }
+                publish_template(connection, &tenant, parent)?;
+                let run = insert_run(connection, &tenant, parent, None)?;
+                let new = new_value(connection, &tenant, parent, all, Reading::default())?;
+                let batch = record_value(connection, &tenant, run, all, 1, &new)?;
+                let mut tubes = Vec::new();
+                for position in 1..=9 {
+                    let name = format!("tube {position}");
+                    let tube = insert_asset(connection, &tenant, model, &name)?;
+                    insert_element(connection, &tenant, (run, batch), Some(tube), position)?;
+                    tubes.push(tube);
+                }
+                Ok((run, batch, tubes, handling.template, steps))
+            })
+            .expect("protocol with a discarding step");
+        Self { replica, tenant, run, batch, tubes, handling, steps }
+    }
+
+    /// Inserts a run of `step` over `tube` at its first pass.
+    fn handle(&mut self, step: usize, tube: usize, status: &str) -> QueryResult<Run> {
+        let Self { replica, tenant, run, batch, tubes, handling, steps } = self;
+        let sample = Some((*batch, tubes[tube]));
+        replica.write(|connection| {
+            let caller = Some((*run, steps[step]));
+            insert_run_over(connection, tenant, *handling, caller, sample, 1, status)
+        })
+    }
+
+    /// Ends `run` as `status`, with `note`.
+    fn close(&mut self, run: Run, status: &str, note: Option<&str>) -> QueryResult<usize> {
+        let namespace = self.tenant.namespace();
+        self.replica.write(|connection| {
+            update(aps::procedures::table.find((namespace, run.id)))
+                .set((
+                    aps::procedures::status_id.eq(status),
+                    aps::procedures::ended_at.eq(TimestampUTC::now()),
+                    aps::procedures::note.eq(note),
+                ))
+                .execute(connection)
+        })
+    }
+
+    /// Decides on `tube` at the first pass of `step`.
+    fn decide(&mut self, step: usize, tube: usize, outcome: Outcome<'_>) -> QueryResult<Uuid> {
+        let Self { replica, tenant, run, batch, tubes, steps, .. } = self;
+        let sample = (tubes[tube], 1, 1);
+        // A server's delivery, since the read a decision without a proposal
+        // leaves unwritten is not what these tests are about.
+        replica.deliver(|connection| {
+            insert_decision(connection, tenant, (*run, steps[step]), *batch, sample, outcome, None)
+        })
+    }
+
+    /// Ends `step` for the tubes that [`Self::end_tube`] names.
+    fn end(&mut self, step: Uuid, reason: &str) -> QueryResult<Uuid> {
+        let Self { replica, tenant, run, .. } = self;
+        let namespace = tenant.namespace();
+        let organization = tenant.organization();
+        let stop = Uuid::new_v4();
+        replica.write(|connection| {
+            insert_into(aps::procedure_step_stops::table)
+                .values((
+                    aps::procedure_step_stops::namespace_id.eq(namespace),
+                    aps::procedure_step_stops::id.eq(stop),
+                    aps::procedure_step_stops::organization_namespace_id
+                        .eq(organization.namespace_id),
+                    aps::procedure_step_stops::organization_id.eq(organization.id),
+                    aps::procedure_step_stops::parent_procedure_namespace_id.eq(namespace),
+                    aps::procedure_step_stops::parent_procedure_id.eq(run.id),
+                    aps::procedure_step_stops::parent_template_namespace_id.eq(namespace),
+                    aps::procedure_step_stops::parent_template_id.eq(run.template),
+                    aps::procedure_step_stops::step_namespace_id.eq(namespace),
+                    aps::procedure_step_stops::step_id.eq(step),
+                    aps::procedure_step_stops::stop_kind_id.eq("ended"),
+                    aps::procedure_step_stops::reason.eq(reason),
+                    aps::procedure_step_stops::stopped_by_id.eq(tenant.user()),
+                    aps::procedure_step_stops::stopped_at.eq(TimestampUTC::now()),
+                ))
+                .execute(connection)?;
+            Ok(stop)
+        })
+    }
+
+    /// Names `tube` at `pass` under the end `stop`.
+    fn end_tube(&mut self, stop: Uuid, tube: usize, pass: i64) -> QueryResult<Uuid> {
+        let Self { replica, tenant, run, batch, tubes, .. } = self;
+        let namespace = tenant.namespace();
+        let organization = tenant.organization();
+        let ended = Uuid::new_v4();
+        replica.write(|connection| {
+            insert_into(aps::procedure_step_stop_samples::table)
+                .values((
+                    aps::procedure_step_stop_samples::namespace_id.eq(namespace),
+                    aps::procedure_step_stop_samples::id.eq(ended),
+                    aps::procedure_step_stop_samples::organization_namespace_id
+                        .eq(organization.namespace_id),
+                    aps::procedure_step_stop_samples::organization_id.eq(organization.id),
+                    aps::procedure_step_stop_samples::stop_namespace_id.eq(namespace),
+                    aps::procedure_step_stop_samples::stop_id.eq(stop),
+                    aps::procedure_step_stop_samples::stop_kind_id.eq("ended"),
+                    aps::procedure_step_stop_samples::parent_procedure_namespace_id.eq(namespace),
+                    aps::procedure_step_stop_samples::parent_procedure_id.eq(run.id),
+                    aps::procedure_step_stop_samples::for_each_value_namespace_id.eq(namespace),
+                    aps::procedure_step_stop_samples::for_each_value_id.eq(*batch),
+                    aps::procedure_step_stop_samples::asset_namespace_id.eq(namespace),
+                    aps::procedure_step_stop_samples::asset_id.eq(tubes[tube]),
+                    aps::procedure_step_stop_samples::iteration.eq(pass),
+                ))
+                .execute(connection)?;
+            Ok(ended)
+        })
+    }
+
+    /// Reverses the end of the tube that `ended` names.
+    fn reverse(&mut self, ended: Uuid, reason: &str) -> QueryResult<usize> {
+        let Self { replica, tenant, .. } = self;
+        let namespace = tenant.namespace();
+        let organization = tenant.organization();
+        replica.write(|connection| {
+            insert_into(aps::procedure_stop_reversals::table)
+                .values((
+                    aps::procedure_stop_reversals::namespace_id.eq(namespace),
+                    aps::procedure_stop_reversals::id.eq(Uuid::new_v4()),
+                    aps::procedure_stop_reversals::organization_namespace_id
+                        .eq(organization.namespace_id),
+                    aps::procedure_stop_reversals::organization_id.eq(organization.id),
+                    aps::procedure_stop_reversals::stop_sample_namespace_id.eq(namespace),
+                    aps::procedure_stop_reversals::stop_sample_id.eq(ended),
+                    aps::procedure_stop_reversals::reason.eq(reason),
+                    aps::procedure_stop_reversals::reversed_by_id.eq(tenant.user()),
+                    aps::procedure_stop_reversals::reversed_at.eq(TimestampUTC::now()),
+                ))
+                .execute(connection)
+        })
+    }
+
+    fn assert_states(&mut self, step: usize, expected: &str) {
+        let called = (self.run, self.steps[step]);
+        assert_eq!(situations(self.replica.connection(), called, &self.tubes), expected);
+    }
+}
+
+#[test]
+fn t201_to_t222_t225_t227_t464_t466_t647_t648_an_end_fails_the_ready_tubes_until_reversed() {
+    let mut day = EndedRun::new();
+    let (parent, dry, check) = (day.run, day.steps[DRY], day.steps[CHECK]);
+    for tube in 0..8 {
+        let weighing = day.handle(WEIGH, tube, "in_progress").expect("weighing");
+        day.close(weighing, "completed", None).expect("weighed tube");
+    }
+    let dried = (1..8)
+        .map(|tube| day.handle(DRY, tube, "in_progress").expect("drying"))
+        .collect::<Vec<_>>();
+    for tube in [1, 4, 5] {
+        day.close(dried[tube - 1], "completed", None).expect("dried tube");
+    }
+    day.close(dried[1], "aborted", Some("The oven lost power.")).expect("aborted drying");
+    let [again, done] = ["again", "done"].map(|outcome| Outcome::Loop(outcome, None, None));
+    day.decide(DRY, 1, again).expect("another pass");
+    day.decide(DRY, 5, done).expect("dry tube");
+    day.assert_states(DRY, "S1.1 S4.1 S6.1 S2.1 S3.1 S5.1 S2.1 S2.1 S0.1");
+
+    let broken = "The oven broke.";
+    for (step, reason, refusal) in [
+        (Uuid::new_v4(), broken, "new row violates row-level security policy"),
+        (check, broken, "Step does not iterate a collection"),
+        (dry, "", "procedure_step_stops_reason"),
+    ] {
+        assert_message(day.end(step, reason).expect_err(refusal), refusal);
+    }
+    let stop = day.end(dry, broken).expect("end of the drying");
+    let ended =
+        [(0, 1), (1, 2), (2, 1)].map(|(tube, pass)| day.end_tube(stop, tube, pass).expect("end"));
+    assert_message(day.end_tube(stop, 0, 1).expect_err("tube ended twice"), "UNIQUE constraint");
+    day.assert_states(DRY, "S8.1 S8.1 S8.1 S2.1 S3.1 S5.1 S2.1 S2.1 S0.1");
+    day.assert_states(STORE, "S0.1 S0.1 S0.1 S0.1 S0.1 S1.1 S0.1 S0.1 S0.1");
+    day.assert_states(DISCARD, "S1.1 S1.1 S1.1 S0.1 S0.1 S0.1 S0.1 S0.1 S0.1");
+
+    assert_message(
+        day.close(dried[6], "failed", None).expect_err("failure without a note"),
+        "procedures_failed_times_and_note",
+    );
+    day.close(dried[2], "completed", None).expect("drying under way at the end");
+    day.decide(DRY, 3, done).expect("dry after the end");
+    day.decide(DRY, 4, again).expect("wet after the end");
+    day.close(dried[5], "aborted", Some("The oven broke.")).expect("aborted after the end");
+    day.close(dried[6], "failed", Some("The oven broke.")).expect("failed after the end");
+    let weighing = day.handle(WEIGH, 8, "in_progress").expect("late weighing");
+    day.close(weighing, "completed", None).expect("late tube");
+    day.assert_states(DRY, "S8.1 S8.1 S8.1 S5.1 S4.1 S5.1 S6.1 S6.1 S1.1");
+
+    let works = "The oven works again.";
+    assert_message(
+        day.reverse(ended[1], "").expect_err("reversal without a reason"),
+        "procedure_stop_reversals_reason",
+    );
+    day.reverse(ended[1], works).expect("reversal");
+    assert_message(day.reverse(ended[1], works).expect_err("second reversal"), "UNIQUE constraint");
+    day.assert_states(DRY, "S8.1 S4.1 S8.1 S5.1 S4.1 S5.1 S6.1 S6.1 S1.1");
+    let discarding = day.handle(DISCARD, 0, "in_progress").expect("discarding");
+    day.close(discarding, "completed", None).expect("discarded tube");
+    day.assert_states(DISCARD, "S5.1 S0.1 S1.1 S0.1 S0.1 S0.1 S0.1 S0.1 S0.1");
+
+    let planned = day.handle(DRY, 8, "planned").expect("planned drying");
+    assert_message(
+        day.close(planned, "skipped", Some("The oven is full.")).expect_err("skipped run"),
+        "is skipped on a step that takes samples, where a skip decision takes its place",
+    );
+    day.close(planned, "aborted", Some("The oven is full.")).expect("dropped plan");
+    for tube in [1, 4, 6, 7, 8] {
+        day.decide(DRY, tube, Outcome::Skip(Some("The day is over."))).expect("skipped drying");
+    }
+    day.decide(STORE, 5, Outcome::Skip(None)).expect("storage left out");
+    day.assert_states(DRY, "S8.1 S7.1 S8.1 S5.1 S7.1 S5.1 S7.1 S7.1 S7.1");
+    day.close(parent, "completed", None).expect("closed day");
+    assert_message(
+        day.end(dry, broken).expect_err("end after the day"),
+        "is completed, so its steps cannot stop",
+    );
+    assert_message(
+        day.end_tube(stop, 3, 1).expect_err("tube ended after the day"),
+        "is completed, so its steps cannot stop",
+    );
+    assert_message(
+        day.reverse(ended[2], works).expect_err("reversal after the day"),
+        "is completed, so its stops cannot change",
+    );
 }
