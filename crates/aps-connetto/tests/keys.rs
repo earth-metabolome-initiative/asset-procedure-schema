@@ -6,13 +6,14 @@
 static ALLOCATOR: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 
 use aps_connetto::RunParameterValues;
+use aps_procedure_statuses::{Procedure, procedures};
+use aps_procedure_template_parameters::{
+    ProcedureParameterValue, ProcedureTemplateParameter, procedure_parameter_values,
+    procedure_template_parameters,
+};
 use aps_procedure_templates::procedure_templates;
 use aps_test_utils::{Replica, Tenant};
 use aps_traits::{ProcedureTemplateNode, SlotRole, validation::validated};
-use aps_value_declarations::{
-    Procedure, ProcedureParameterValue, ProcedureTemplateParameter, procedure_parameter_values,
-    procedure_template_parameters, procedures,
-};
 use connetto_client::KeyedSpec;
 use diesel::{
     ExpressionMethods, QueryDsl, RunQueryDsl, SelectableHelper, connection::SimpleConnection,

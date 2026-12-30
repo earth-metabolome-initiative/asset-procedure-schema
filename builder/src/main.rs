@@ -330,7 +330,7 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
             )
             .sink_crate("aps")
             .dag_sink_crate_prefix("aps-dag-")
-            .group_tables(1.0)
+            .group_tables(6.0)
             .generate_workspace_toml()
             .generate_rustfmt()
             .format_code()

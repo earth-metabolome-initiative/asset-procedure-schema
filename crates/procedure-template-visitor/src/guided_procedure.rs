@@ -4,16 +4,15 @@
 mod error;
 mod slots;
 
+use aps_asset_models::AssetModelKey;
 use aps_assets::AssetKey;
 use aps_organizations::OrganizationKey;
-use aps_procedure_templates::{
-    ProcedureTemplateSlot, ProcedureTemplateSlotKey, procedure_template_slots, procedure_templates,
-};
-use aps_resources::{AssetModelKey, ResourceKey, resources};
+use aps_procedure_assets::{ProcedureAsset, ProcedureAssetKey, procedure_assets};
+use aps_procedure_statuses::{ProcedureKey, procedures};
+use aps_procedure_templates::procedure_templates;
+use aps_resources::{ResourceKey, resources};
+use aps_slot_roles::{ProcedureTemplateSlot, ProcedureTemplateSlotKey, procedure_template_slots};
 use aps_traits::validation::{IntoValidationError, flatten, validated};
-use aps_value_declarations::{
-    ProcedureAsset, ProcedureAssetKey, ProcedureKey, procedure_assets, procedures,
-};
 use diesel::{
     Connection, ExpressionMethods, QueryDsl, RunQueryDsl,
     dsl::{Eq, Find, Update},
