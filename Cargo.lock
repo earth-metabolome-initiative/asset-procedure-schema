@@ -47,12 +47,24 @@ version = "0.1.0"
 dependencies = [
  "aps-account_events",
  "aps-app_blocks",
+ "aps-app_installations",
+ "aps-asset_model_ancestors",
+ "aps-asset_models",
  "aps-assets",
  "aps-audit_events",
  "aps-authz-resource_kind",
  "aps-ball_mill_machine_models",
+ "aps-camera_models",
  "aps-centrifuge_models",
- "aps-commercial_products",
+ "aps-commercial_freeze_dryer_models",
+ "aps-commercial_freezer_models",
+ "aps-commercial_marker_models",
+ "aps-commercial_mass_spectrometer_lots",
+ "aps-commercial_personal_protective_equipment_models",
+ "aps-commercial_pipette_tip_models",
+ "aps-commercial_product_lots",
+ "aps-commercial_volume_measuring_device_models",
+ "aps-commercial_weighing_device_models",
  "aps-connetto_courier_notices",
  "aps-connetto_durable_instances",
  "aps-connetto_durable_receipts",
@@ -69,19 +81,57 @@ dependencies = [
  "aps-connetto_policy_changes",
  "aps-connetto_sync_events",
  "aps-connetto_writers",
+ "aps-container_models",
+ "aps-container_sealer_models",
+ "aps-coolant_models",
  "aps-device_certificate_numbers",
+ "aps-digital_asset_models",
+ "aps-disposal_procedure_templates",
+ "aps-freeze_dryer_models",
+ "aps-freezer_models",
+ "aps-geolocation_methods",
+ "aps-geopositioning_devices",
+ "aps-grants",
+ "aps-marker_models",
+ "aps-mass_spectrometer_models",
+ "aps-model_property_declarations",
  "aps-organizations",
- "aps-photograph_procedure_templates",
+ "aps-packaging_models",
+ "aps-panel_models",
+ "aps-personal_protective_equipment_models",
+ "aps-physical_asset_models",
+ "aps-physical_assets",
+ "aps-pipette_tip_models",
  "aps-platform_audit_events",
  "aps-platform_user_blocks",
+ "aps-procedure_assets",
+ "aps-procedure_decisions",
+ "aps-procedure_statuses",
+ "aps-procedure_template_constraints",
+ "aps-procedure_template_origin_requirements",
+ "aps-procedure_template_parameters",
+ "aps-procedure_template_steps",
  "aps-procedure_templates",
+ "aps-procedure_values",
  "aps-public-table_kind",
  "aps-resources",
+ "aps-retrieval_procedure_templates",
+ "aps-revisions",
  "aps-revoked_device_certificates",
- "aps-sample_models",
+ "aps-sample_source_models",
+ "aps-savepoints",
+ "aps-slot_roles",
+ "aps-stop_kinds",
+ "aps-storage_procedure_templates",
+ "aps-submission_decisions",
+ "aps-table_names",
  "aps-traits",
  "aps-user_blocks",
+ "aps-users",
  "aps-value_declarations",
+ "aps-values",
+ "aps-volume_measuring_device_models",
+ "aps-weighing_device_models",
  "diesel",
  "diesel-builders",
  "procedure-like",
@@ -116,13 +166,67 @@ dependencies = [
 ]
 
 [[package]]
-name = "aps-assets"
+name = "aps-app_installations"
+version = "0.1.0"
+dependencies = [
+ "aps-authz-grantee_kind",
+ "aps-authz-list_verb",
+ "aps-authz-resource_kind",
+ "aps-authz-role",
+ "aps-organizations",
+ "aps-users",
+ "diesel",
+ "diesel-builders",
+ "regex",
+ "rosetta-utc",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-asset_model_ancestors"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-assets",
+ "aps-authz-resource_kind",
+ "aps-procedure_template_steps",
+ "aps-procedure_templates",
+ "aps-slot_roles",
+ "aps-value_declarations",
+ "diesel",
+ "diesel-builders",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-asset_models"
 version = "0.1.0"
 dependencies = [
  "aps-authz-resource_kind",
- "aps-procedure_templates",
  "aps-public-table_kind",
  "aps-resources",
+ "aps-table_names",
+ "diesel",
+ "diesel-builders",
+ "regex",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-assets"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-authz-resource_kind",
+ "aps-public-table_kind",
+ "aps-resources",
+ "aps-table_names",
  "diesel",
  "diesel-builders",
  "rosetta-uuid",
@@ -237,18 +341,43 @@ dependencies = [
 name = "aps-ball_mill_machine_models"
 version = "0.1.0"
 dependencies = [
+ "aps-asset_models",
  "aps-assets",
  "aps-authz-resource_kind",
- "aps-commercial_products",
+ "aps-commercial_product_lots",
+ "aps-container_models",
+ "aps-mass_spectrometer_models",
+ "aps-physical_asset_models",
+ "aps-physical_assets",
+ "aps-procedure_statuses",
  "aps-procedure_templates",
  "aps-resources",
- "aps-value_declarations",
+ "aps-slot_roles",
  "diesel",
  "diesel-builders",
  "procedure-like",
  "rosetta-uuid",
  "serde",
  "sql-values",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-camera_models"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-authz-resource_kind",
+ "aps-commercial_product_lots",
+ "aps-geolocation_methods",
+ "aps-mass_spectrometer_models",
+ "aps-physical_asset_models",
+ "aps-resources",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
  "validation-errors",
 ]
 
@@ -256,12 +385,18 @@ dependencies = [
 name = "aps-centrifuge_models"
 version = "0.1.0"
 dependencies = [
+ "aps-asset_models",
  "aps-assets",
  "aps-authz-resource_kind",
- "aps-commercial_products",
+ "aps-commercial_product_lots",
+ "aps-container_models",
+ "aps-mass_spectrometer_models",
+ "aps-physical_asset_models",
+ "aps-physical_assets",
+ "aps-procedure_statuses",
  "aps-procedure_templates",
  "aps-resources",
- "aps-value_declarations",
+ "aps-slot_roles",
  "diesel",
  "diesel-builders",
  "procedure-like",
@@ -272,22 +407,184 @@ dependencies = [
 ]
 
 [[package]]
-name = "aps-commercial_products"
+name = "aps-commercial_freeze_dryer_models"
 version = "0.1.0"
 dependencies = [
+ "aps-asset_models",
  "aps-assets",
  "aps-authz-resource_kind",
- "aps-procedure_templates",
+ "aps-commercial_product_lots",
+ "aps-freeze_dryer_models",
+ "aps-mass_spectrometer_models",
+ "aps-physical_asset_models",
+ "aps-physical_assets",
  "aps-resources",
- "aps-value_declarations",
  "diesel",
  "diesel-builders",
  "procedure-like",
- "rosetta-utc",
  "rosetta-uuid",
  "serde",
- "sql-values",
- "sqlitegis",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-commercial_freezer_models"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-assets",
+ "aps-authz-resource_kind",
+ "aps-commercial_product_lots",
+ "aps-freezer_models",
+ "aps-mass_spectrometer_models",
+ "aps-physical_asset_models",
+ "aps-physical_assets",
+ "aps-resources",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-commercial_marker_models"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-authz-resource_kind",
+ "aps-commercial_product_lots",
+ "aps-marker_models",
+ "aps-mass_spectrometer_models",
+ "aps-physical_asset_models",
+ "aps-resources",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-commercial_mass_spectrometer_lots"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-assets",
+ "aps-authz-resource_kind",
+ "aps-commercial_product_lots",
+ "aps-mass_spectrometer_models",
+ "aps-physical_asset_models",
+ "aps-physical_assets",
+ "aps-resources",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-commercial_personal_protective_equipment_models"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-authz-resource_kind",
+ "aps-commercial_product_lots",
+ "aps-mass_spectrometer_models",
+ "aps-personal_protective_equipment_models",
+ "aps-physical_asset_models",
+ "aps-resources",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-commercial_pipette_tip_models"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-authz-resource_kind",
+ "aps-commercial_product_lots",
+ "aps-mass_spectrometer_models",
+ "aps-physical_asset_models",
+ "aps-pipette_tip_models",
+ "aps-resources",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-commercial_product_lots"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-authz-resource_kind",
+ "aps-freeze_dryer_models",
+ "aps-freezer_models",
+ "aps-geolocation_methods",
+ "aps-marker_models",
+ "aps-mass_spectrometer_models",
+ "aps-personal_protective_equipment_models",
+ "aps-physical_asset_models",
+ "aps-pipette_tip_models",
+ "aps-resources",
+ "aps-volume_measuring_device_models",
+ "aps-weighing_device_models",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-commercial_volume_measuring_device_models"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-authz-resource_kind",
+ "aps-commercial_product_lots",
+ "aps-mass_spectrometer_models",
+ "aps-physical_asset_models",
+ "aps-resources",
+ "aps-volume_measuring_device_models",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-commercial_weighing_device_models"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-authz-resource_kind",
+ "aps-commercial_product_lots",
+ "aps-mass_spectrometer_models",
+ "aps-physical_asset_models",
+ "aps-resources",
+ "aps-weighing_device_models",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
  "validation-errors",
 ]
 
@@ -295,12 +592,16 @@ dependencies = [
 name = "aps-connetto"
 version = "0.1.0"
 dependencies = [
+ "aps-asset_model_ancestors",
+ "aps-asset_models",
  "aps-assets",
+ "aps-procedure_assets",
+ "aps-procedure_statuses",
+ "aps-procedure_template_parameters",
  "aps-procedure_templates",
  "aps-resources",
  "aps-test-utils",
  "aps-traits",
- "aps-value_declarations",
  "connetto-client",
  "connetto-core",
  "diesel",
@@ -498,6 +799,60 @@ dependencies = [
 ]
 
 [[package]]
+name = "aps-container_models"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-authz-resource_kind",
+ "aps-physical_asset_models",
+ "aps-resources",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "sql-values",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-container_sealer_models"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-authz-resource_kind",
+ "aps-container_models",
+ "aps-physical_asset_models",
+ "aps-procedure_statuses",
+ "aps-procedure_templates",
+ "aps-resources",
+ "aps-slot_roles",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-coolant_models"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-authz-resource_kind",
+ "aps-physical_asset_models",
+ "aps-resources",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "regex",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
 name = "aps-dag-connetto_durable_instances"
 version = "0.1.0"
 dependencies = [
@@ -515,62 +870,200 @@ dependencies = [
 name = "aps-dag-grantees"
 version = "0.1.0"
 dependencies = [
+ "aps-app_installations",
+ "aps-asset_model_ancestors",
+ "aps-asset_models",
  "aps-assets",
  "aps-ball_mill_machine_models",
+ "aps-camera_models",
  "aps-centrifuge_models",
- "aps-commercial_products",
+ "aps-commercial_freeze_dryer_models",
+ "aps-commercial_freezer_models",
+ "aps-commercial_marker_models",
+ "aps-commercial_mass_spectrometer_lots",
+ "aps-commercial_personal_protective_equipment_models",
+ "aps-commercial_pipette_tip_models",
+ "aps-commercial_product_lots",
+ "aps-commercial_volume_measuring_device_models",
+ "aps-commercial_weighing_device_models",
+ "aps-container_models",
+ "aps-container_sealer_models",
+ "aps-coolant_models",
+ "aps-digital_asset_models",
+ "aps-disposal_procedure_templates",
+ "aps-freeze_dryer_models",
+ "aps-freezer_models",
+ "aps-geolocation_methods",
+ "aps-geopositioning_devices",
+ "aps-grants",
+ "aps-marker_models",
+ "aps-mass_spectrometer_models",
+ "aps-model_property_declarations",
  "aps-organizations",
- "aps-photograph_procedure_templates",
+ "aps-packaging_models",
+ "aps-panel_models",
+ "aps-personal_protective_equipment_models",
+ "aps-physical_asset_models",
+ "aps-physical_assets",
+ "aps-pipette_tip_models",
+ "aps-procedure_assets",
+ "aps-procedure_decisions",
+ "aps-procedure_statuses",
+ "aps-procedure_template_constraints",
+ "aps-procedure_template_origin_requirements",
+ "aps-procedure_template_parameters",
+ "aps-procedure_template_steps",
  "aps-procedure_templates",
+ "aps-procedure_values",
  "aps-resources",
- "aps-sample_models",
+ "aps-retrieval_procedure_templates",
+ "aps-revisions",
+ "aps-sample_source_models",
+ "aps-savepoints",
+ "aps-slot_roles",
+ "aps-stop_kinds",
+ "aps-storage_procedure_templates",
+ "aps-submission_decisions",
+ "aps-table_names",
+ "aps-users",
  "aps-value_declarations",
+ "aps-values",
+ "aps-volume_measuring_device_models",
+ "aps-weighing_device_models",
 ]
 
 [[package]]
 name = "aps-dag-login_sessions"
 version = "0.1.0"
 dependencies = [
- "aps-value_declarations",
+ "aps-users",
 ]
 
 [[package]]
 name = "aps-dag-resources"
 version = "0.1.0"
 dependencies = [
+ "aps-asset_model_ancestors",
+ "aps-asset_models",
  "aps-assets",
  "aps-ball_mill_machine_models",
+ "aps-camera_models",
  "aps-centrifuge_models",
- "aps-commercial_products",
- "aps-photograph_procedure_templates",
+ "aps-commercial_freeze_dryer_models",
+ "aps-commercial_freezer_models",
+ "aps-commercial_marker_models",
+ "aps-commercial_mass_spectrometer_lots",
+ "aps-commercial_personal_protective_equipment_models",
+ "aps-commercial_pipette_tip_models",
+ "aps-commercial_product_lots",
+ "aps-commercial_volume_measuring_device_models",
+ "aps-commercial_weighing_device_models",
+ "aps-container_models",
+ "aps-container_sealer_models",
+ "aps-coolant_models",
+ "aps-digital_asset_models",
+ "aps-disposal_procedure_templates",
+ "aps-freeze_dryer_models",
+ "aps-freezer_models",
+ "aps-geolocation_methods",
+ "aps-geopositioning_devices",
+ "aps-grants",
+ "aps-marker_models",
+ "aps-mass_spectrometer_models",
+ "aps-model_property_declarations",
+ "aps-packaging_models",
+ "aps-panel_models",
+ "aps-personal_protective_equipment_models",
+ "aps-physical_asset_models",
+ "aps-physical_assets",
+ "aps-pipette_tip_models",
+ "aps-procedure_assets",
+ "aps-procedure_decisions",
+ "aps-procedure_statuses",
+ "aps-procedure_template_constraints",
+ "aps-procedure_template_origin_requirements",
+ "aps-procedure_template_parameters",
+ "aps-procedure_template_steps",
  "aps-procedure_templates",
+ "aps-procedure_values",
  "aps-resources",
- "aps-sample_models",
+ "aps-retrieval_procedure_templates",
+ "aps-revisions",
+ "aps-sample_source_models",
+ "aps-savepoints",
+ "aps-slot_roles",
+ "aps-stop_kinds",
+ "aps-storage_procedure_templates",
+ "aps-submission_decisions",
+ "aps-table_names",
+ "aps-users",
  "aps-value_declarations",
+ "aps-values",
+ "aps-volume_measuring_device_models",
+ "aps-weighing_device_models",
 ]
 
 [[package]]
 name = "aps-dag-users"
 version = "0.1.0"
 dependencies = [
+ "aps-app_installations",
  "aps-ball_mill_machine_models",
  "aps-centrifuge_models",
- "aps-commercial_products",
- "aps-photograph_procedure_templates",
- "aps-sample_models",
- "aps-value_declarations",
+ "aps-container_sealer_models",
+ "aps-digital_asset_models",
+ "aps-disposal_procedure_templates",
+ "aps-freeze_dryer_models",
+ "aps-freezer_models",
+ "aps-geolocation_methods",
+ "aps-model_property_declarations",
+ "aps-packaging_models",
+ "aps-procedure_assets",
+ "aps-procedure_decisions",
+ "aps-procedure_statuses",
+ "aps-procedure_template_origin_requirements",
+ "aps-procedure_template_parameters",
+ "aps-procedure_values",
+ "aps-retrieval_procedure_templates",
+ "aps-sample_source_models",
+ "aps-stop_kinds",
+ "aps-storage_procedure_templates",
+ "aps-users",
+ "aps-volume_measuring_device_models",
+ "aps-weighing_device_models",
 ]
 
 [[package]]
 name = "aps-dag-value_declarations"
 version = "0.1.0"
 dependencies = [
+ "aps-asset_model_ancestors",
  "aps-ball_mill_machine_models",
  "aps-centrifuge_models",
- "aps-commercial_products",
- "aps-photograph_procedure_templates",
- "aps-sample_models",
+ "aps-container_sealer_models",
+ "aps-digital_asset_models",
+ "aps-disposal_procedure_templates",
+ "aps-freeze_dryer_models",
+ "aps-freezer_models",
+ "aps-geolocation_methods",
+ "aps-model_property_declarations",
+ "aps-packaging_models",
+ "aps-procedure_assets",
+ "aps-procedure_decisions",
+ "aps-procedure_statuses",
+ "aps-procedure_template_constraints",
+ "aps-procedure_template_origin_requirements",
+ "aps-procedure_template_parameters",
+ "aps-procedure_template_steps",
+ "aps-procedure_values",
+ "aps-retrieval_procedure_templates",
+ "aps-sample_source_models",
+ "aps-stop_kinds",
+ "aps-storage_procedure_templates",
  "aps-value_declarations",
+ "aps-values",
+ "aps-volume_measuring_device_models",
+ "aps-weighing_device_models",
 ]
 
 [[package]]
@@ -579,10 +1072,28 @@ version = "0.1.0"
 dependencies = [
  "aps-ball_mill_machine_models",
  "aps-centrifuge_models",
- "aps-commercial_products",
- "aps-photograph_procedure_templates",
- "aps-sample_models",
- "aps-value_declarations",
+ "aps-container_sealer_models",
+ "aps-digital_asset_models",
+ "aps-disposal_procedure_templates",
+ "aps-freeze_dryer_models",
+ "aps-freezer_models",
+ "aps-geolocation_methods",
+ "aps-model_property_declarations",
+ "aps-packaging_models",
+ "aps-procedure_assets",
+ "aps-procedure_decisions",
+ "aps-procedure_statuses",
+ "aps-procedure_template_constraints",
+ "aps-procedure_template_origin_requirements",
+ "aps-procedure_template_parameters",
+ "aps-procedure_values",
+ "aps-retrieval_procedure_templates",
+ "aps-sample_source_models",
+ "aps-stop_kinds",
+ "aps-storage_procedure_templates",
+ "aps-values",
+ "aps-volume_measuring_device_models",
+ "aps-weighing_device_models",
 ]
 
 [[package]]
@@ -596,11 +1107,209 @@ dependencies = [
 ]
 
 [[package]]
+name = "aps-digital_asset_models"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-assets",
+ "aps-authz-resource_kind",
+ "aps-camera_models",
+ "aps-physical_asset_models",
+ "aps-procedure_statuses",
+ "aps-procedure_templates",
+ "aps-resources",
+ "aps-slot_roles",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-disposal_procedure_templates"
+version = "0.1.0"
+dependencies = [
+ "aps-authz-resource_kind",
+ "aps-physical_asset_models",
+ "aps-procedure_statuses",
+ "aps-procedure_templates",
+ "aps-resources",
+ "aps-slot_roles",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-freeze_dryer_models"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-authz-resource_kind",
+ "aps-container_models",
+ "aps-physical_asset_models",
+ "aps-procedure_statuses",
+ "aps-procedure_templates",
+ "aps-resources",
+ "aps-slot_roles",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "sql-values",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-freezer_models"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-authz-resource_kind",
+ "aps-container_models",
+ "aps-physical_asset_models",
+ "aps-procedure_statuses",
+ "aps-procedure_templates",
+ "aps-resources",
+ "aps-slot_roles",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "sql-values",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-geolocation_methods"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-authz-resource_kind",
+ "aps-physical_asset_models",
+ "aps-procedure_statuses",
+ "aps-procedure_templates",
+ "aps-resources",
+ "aps-slot_roles",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-utc",
+ "rosetta-uuid",
+ "serde",
+ "sql-values",
+ "sqlitegis",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-geopositioning_devices"
+version = "0.1.0"
+dependencies = [
+ "aps-assets",
+ "aps-authz-resource_kind",
+ "aps-camera_models",
+ "aps-physical_assets",
+ "aps-resources",
+ "diesel",
+ "diesel-builders",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-grants"
+version = "0.1.0"
+dependencies = [
+ "aps-authz-grantee_kind",
+ "aps-authz-resource_kind",
+ "aps-authz-role",
+ "aps-organizations",
+ "aps-resources",
+ "diesel",
+ "diesel-builders",
+ "rosetta-utc",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-marker_models"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-assets",
+ "aps-authz-resource_kind",
+ "aps-physical_asset_models",
+ "aps-physical_assets",
+ "aps-resources",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-mass_spectrometer_models"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-authz-resource_kind",
+ "aps-freeze_dryer_models",
+ "aps-freezer_models",
+ "aps-geolocation_methods",
+ "aps-marker_models",
+ "aps-personal_protective_equipment_models",
+ "aps-physical_asset_models",
+ "aps-pipette_tip_models",
+ "aps-resources",
+ "aps-table_names",
+ "aps-volume_measuring_device_models",
+ "aps-weighing_device_models",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-model_property_declarations"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-assets",
+ "aps-authz-resource_kind",
+ "aps-procedure_statuses",
+ "aps-procedure_templates",
+ "aps-public-table_kind",
+ "aps-value_declarations",
+ "aps-values",
+ "diesel",
+ "diesel-builders",
+ "rosetta-utc",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
 name = "aps-organizations"
 version = "0.1.0"
 dependencies = [
  "aps-authz-grantee_kind",
- "aps-authz-list_verb",
  "diesel",
  "diesel-builders",
  "regex",
@@ -611,14 +1320,102 @@ dependencies = [
 ]
 
 [[package]]
-name = "aps-photograph_procedure_templates"
+name = "aps-packaging_models"
 version = "0.1.0"
 dependencies = [
+ "aps-asset_models",
  "aps-authz-resource_kind",
- "aps-commercial_products",
+ "aps-physical_asset_models",
+ "aps-procedure_statuses",
  "aps-procedure_templates",
  "aps-resources",
- "aps-value_declarations",
+ "aps-sample_source_models",
+ "aps-slot_roles",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-panel_models"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-assets",
+ "aps-authz-resource_kind",
+ "aps-physical_asset_models",
+ "aps-physical_assets",
+ "aps-resources",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-personal_protective_equipment_models"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-assets",
+ "aps-authz-resource_kind",
+ "aps-physical_asset_models",
+ "aps-physical_assets",
+ "aps-resources",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-physical_asset_models"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-authz-resource_kind",
+ "aps-resources",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-physical_assets"
+version = "0.1.0"
+dependencies = [
+ "aps-assets",
+ "aps-authz-resource_kind",
+ "aps-container_models",
+ "aps-physical_asset_models",
+ "aps-resources",
+ "diesel",
+ "diesel-builders",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-pipette_tip_models"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-assets",
+ "aps-authz-resource_kind",
+ "aps-physical_asset_models",
+ "aps-physical_assets",
+ "aps-resources",
  "diesel",
  "diesel-builders",
  "procedure-like",
@@ -654,18 +1451,172 @@ dependencies = [
 ]
 
 [[package]]
+name = "aps-procedure_assets"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_model_ancestors",
+ "aps-asset_models",
+ "aps-assets",
+ "aps-authz-resource_kind",
+ "aps-container_models",
+ "aps-physical_asset_models",
+ "aps-procedure_statuses",
+ "aps-public-table_kind",
+ "aps-resources",
+ "aps-slot_roles",
+ "aps-table_names",
+ "diesel",
+ "diesel-builders",
+ "rosetta-utc",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-procedure_decisions"
+version = "0.1.0"
+dependencies = [
+ "aps-app_installations",
+ "aps-asset_model_ancestors",
+ "aps-assets",
+ "aps-procedure_statuses",
+ "aps-procedure_template_steps",
+ "aps-users",
+ "aps-value_declarations",
+ "aps-values",
+ "diesel",
+ "diesel-builders",
+ "rosetta-utc",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-procedure_statuses"
+version = "0.1.0"
+dependencies = [
+ "aps-app_installations",
+ "aps-asset_model_ancestors",
+ "aps-authz-resource_kind",
+ "aps-procedure_templates",
+ "aps-public-table_kind",
+ "aps-resources",
+ "aps-table_names",
+ "aps-users",
+ "aps-value_declarations",
+ "aps-values",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "regex",
+ "rosetta-utc",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-procedure_template_constraints"
+version = "0.1.0"
+dependencies = [
+ "aps-authz-resource_kind",
+ "aps-procedure_templates",
+ "aps-public-table_kind",
+ "aps-value_declarations",
+ "aps-values",
+ "diesel",
+ "diesel-builders",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-procedure_template_origin_requirements"
+version = "0.1.0"
+dependencies = [
+ "aps-authz-resource_kind",
+ "aps-procedure_template_constraints",
+ "aps-procedure_templates",
+ "aps-public-table_kind",
+ "aps-resources",
+ "aps-users",
+ "aps-value_declarations",
+ "aps-values",
+ "diesel",
+ "diesel-builders",
+ "rosetta-utc",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-procedure_template_parameters"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_model_ancestors",
+ "aps-authz-resource_kind",
+ "aps-procedure_statuses",
+ "aps-procedure_templates",
+ "aps-value_declarations",
+ "diesel",
+ "diesel-builders",
+ "rosetta-uuid",
+ "serde",
+ "sql-values",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-procedure_template_steps"
+version = "0.1.0"
+dependencies = [
+ "aps-authz-resource_kind",
+ "aps-procedure_templates",
+ "aps-public-value_storage",
+ "aps-slot_roles",
+ "aps-value_declarations",
+ "diesel",
+ "diesel-builders",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
 name = "aps-procedure_templates"
 version = "0.1.0"
 dependencies = [
  "aps-authz-resource_kind",
  "aps-public-table_kind",
  "aps-resources",
+ "aps-table_names",
  "diesel",
  "diesel-builders",
- "procedure-like",
  "rosetta-uuid",
  "serde",
- "sql-values",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-procedure_values"
+version = "0.1.0"
+dependencies = [
+ "aps-app_installations",
+ "aps-procedure_statuses",
+ "aps-public-table_kind",
+ "aps-resources",
+ "aps-users",
+ "aps-value_declarations",
+ "aps-values",
+ "diesel",
+ "diesel-builders",
+ "rosetta-utc",
+ "rosetta-uuid",
+ "serde",
  "validation-errors",
 ]
 
@@ -737,20 +1688,45 @@ dependencies = [
 name = "aps-resources"
 version = "0.1.0"
 dependencies = [
- "aps-authz-grantee_kind",
  "aps-authz-resource_kind",
- "aps-authz-role",
- "aps-authz-submission_outcome",
  "aps-organizations",
- "aps-public-table_kind",
  "diesel",
  "diesel-builders",
- "procedure-like",
- "regex",
  "rosetta-utc",
  "rosetta-uuid",
  "serde",
- "sql-values",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-retrieval_procedure_templates"
+version = "0.1.0"
+dependencies = [
+ "aps-authz-resource_kind",
+ "aps-container_models",
+ "aps-physical_asset_models",
+ "aps-procedure_statuses",
+ "aps-procedure_templates",
+ "aps-resources",
+ "aps-slot_roles",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-revisions"
+version = "0.1.0"
+dependencies = [
+ "aps-authz-resource_kind",
+ "aps-resources",
+ "diesel",
+ "diesel-builders",
+ "rosetta-uuid",
+ "serde",
  "validation-errors",
 ]
 
@@ -766,20 +1742,117 @@ dependencies = [
 ]
 
 [[package]]
-name = "aps-sample_models"
+name = "aps-sample_source_models"
 version = "0.1.0"
 dependencies = [
+ "aps-asset_model_ancestors",
+ "aps-asset_models",
  "aps-assets",
  "aps-authz-resource_kind",
+ "aps-physical_asset_models",
+ "aps-physical_assets",
+ "aps-procedure_statuses",
  "aps-procedure_templates",
  "aps-resources",
- "aps-value_declarations",
+ "aps-slot_roles",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-savepoints"
+version = "0.1.0"
+dependencies = [
+ "aps-authz-resource_kind",
+ "aps-resources",
+ "diesel",
+ "diesel-builders",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-slot_roles"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-authz-resource_kind",
+ "aps-procedure_templates",
+ "diesel",
+ "diesel-builders",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-stop_kinds"
+version = "0.1.0"
+dependencies = [
+ "aps-app_installations",
+ "aps-procedure_statuses",
+ "aps-procedure_template_steps",
+ "aps-users",
+ "aps-values",
+ "diesel",
+ "diesel-builders",
+ "rosetta-utc",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-storage_procedure_templates"
+version = "0.1.0"
+dependencies = [
+ "aps-authz-resource_kind",
+ "aps-container_models",
+ "aps-physical_asset_models",
+ "aps-procedure_statuses",
+ "aps-procedure_templates",
+ "aps-resources",
+ "aps-slot_roles",
  "diesel",
  "diesel-builders",
  "procedure-like",
  "rosetta-uuid",
  "serde",
  "sql-values",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-submission_decisions"
+version = "0.1.0"
+dependencies = [
+ "aps-authz-resource_kind",
+ "aps-authz-submission_outcome",
+ "aps-resources",
+ "diesel",
+ "diesel-builders",
+ "rosetta-utc",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-table_names"
+version = "0.1.0"
+dependencies = [
+ "aps-authz-resource_kind",
+ "aps-public-table_kind",
+ "aps-resources",
+ "diesel",
+ "diesel-builders",
+ "rosetta-uuid",
+ "serde",
  "validation-errors",
 ]
 
@@ -797,17 +1870,25 @@ name = "aps-test-utils"
 version = "0.1.0"
 dependencies = [
  "aps",
+ "aps-asset_model_ancestors",
+ "aps-asset_models",
+ "aps-assets",
  "aps-authz-membership_state",
  "aps-authz-resource_kind",
  "aps-authz-role",
+ "aps-container_models",
  "aps-organizations",
+ "aps-physical_asset_models",
+ "aps-procedure_statuses",
+ "aps-procedure_template_steps",
  "aps-procedure_templates",
  "aps-public-table_kind",
  "aps-public-value_storage",
  "aps-resources",
+ "aps-slot_roles",
  "aps-test-image",
  "aps-traits",
- "aps-value_declarations",
+ "aps-users",
  "connetto-core",
  "connetto-translate",
  "diesel",
@@ -828,12 +1909,18 @@ dependencies = [
 name = "aps-traits"
 version = "0.1.0"
 dependencies = [
+ "aps-asset_model_ancestors",
+ "aps-asset_models",
+ "aps-container_models",
  "aps-organizations",
+ "aps-physical_asset_models",
+ "aps-procedure_assets",
+ "aps-procedure_template_steps",
  "aps-procedure_templates",
  "aps-public-table_kind",
  "aps-resources",
+ "aps-slot_roles",
  "aps-test-utils",
- "aps-value_declarations",
  "diesel",
  "diesel-builders",
  "rosetta-uuid",
@@ -853,32 +1940,116 @@ dependencies = [
 ]
 
 [[package]]
-name = "aps-value_declarations"
+name = "aps-users"
 version = "0.1.0"
 dependencies = [
- "aps-assets",
  "aps-authz-device_attestation",
- "aps-authz-grantee_kind",
  "aps-authz-list_verb",
  "aps-authz-membership_state",
  "aps-authz-resource_kind",
  "aps-authz-role",
  "aps-authz-team_role",
  "aps-organizations",
+ "aps-resources",
+ "diesel",
+ "diesel-builders",
+ "regex",
+ "rosetta-utc",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-value_declarations"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-authz-resource_kind",
  "aps-procedure_templates",
  "aps-public-table_kind",
  "aps-public-value_storage",
  "aps-resources",
+ "aps-slot_roles",
+ "aps-table_names",
  "diesel",
  "diesel-builders",
- "procedure-like",
- "regex",
+ "rosetta-uuid",
+ "serde",
+ "sql-values",
+ "ucumber",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-values"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_model_ancestors",
+ "aps-asset_models",
+ "aps-assets",
+ "aps-authz-resource_kind",
+ "aps-procedure_templates",
+ "aps-public-table_kind",
+ "aps-public-value_storage",
+ "aps-resources",
+ "aps-table_names",
+ "aps-value_declarations",
+ "diesel",
+ "diesel-builders",
  "rosetta-utc",
  "rosetta-uuid",
  "serde",
  "sql-values",
  "sqlitegis",
- "ucumber",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-volume_measuring_device_models"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-assets",
+ "aps-authz-resource_kind",
+ "aps-container_models",
+ "aps-physical_asset_models",
+ "aps-physical_assets",
+ "aps-procedure_statuses",
+ "aps-procedure_templates",
+ "aps-resources",
+ "aps-sample_source_models",
+ "aps-slot_roles",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "sql-values",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-weighing_device_models"
+version = "0.1.0"
+dependencies = [
+ "aps-asset_models",
+ "aps-assets",
+ "aps-authz-resource_kind",
+ "aps-container_models",
+ "aps-physical_asset_models",
+ "aps-physical_assets",
+ "aps-procedure_statuses",
+ "aps-procedure_templates",
+ "aps-resources",
+ "aps-sample_source_models",
+ "aps-slot_roles",
+ "diesel",
+ "diesel-builders",
+ "procedure-like",
+ "rosetta-uuid",
+ "serde",
+ "sql-values",
  "validation-errors",
 ]
 
@@ -1150,7 +2321,7 @@ checksum = "65036b2f761dc2d20b4634890f73bdbad811d5edb677f84fd652ae9256051fcb"
 [[package]]
 name = "connetto-client"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-rs?rev=c8feac787697cba214d703204eddf60a0905e8c9#c8feac787697cba214d703204eddf60a0905e8c9"
+source = "git+https://github.com/connetto-rs/connetto-rs?branch=main#955285d8a85267afe1e11336ca933f74890665bd"
 dependencies = [
  "base64",
  "connetto-core",
@@ -1187,7 +2358,7 @@ dependencies = [
 [[package]]
 name = "connetto-core"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-rs?rev=c8feac787697cba214d703204eddf60a0905e8c9#c8feac787697cba214d703204eddf60a0905e8c9"
+source = "git+https://github.com/connetto-rs/connetto-rs?branch=main#955285d8a85267afe1e11336ca933f74890665bd"
 dependencies = [
  "diesel",
  "futures-util",
@@ -1229,7 +2400,7 @@ source = "git+https://github.com/connetto-rs/connetto-schema?rev=62b81108a4b9edb
 [[package]]
 name = "connetto-translate"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-rs?rev=c8feac787697cba214d703204eddf60a0905e8c9#c8feac787697cba214d703204eddf60a0905e8c9"
+source = "git+https://github.com/connetto-rs/connetto-rs?branch=main#955285d8a85267afe1e11336ca933f74890665bd"
 dependencies = [
  "connetto-core",
  "diesel",
@@ -1412,8 +2583,9 @@ dependencies = [
 
 [[package]]
 name = "diesel-builders"
-version = "0.3.1"
-source = "git+https://github.com/connetto-rs/diesel-builders?branch=main#6e389b3f30fcf099b386dc6e356a8d2ef468042f"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2b0868f958b7db6b402dc5da795c633a97b9de5e1873fa1dd3ecc649c50f75ac"
 dependencies = [
  "diesel",
  "diesel-builders-derive",
@@ -1425,8 +2597,9 @@ dependencies = [
 
 [[package]]
 name = "diesel-builders-derive"
-version = "0.3.1"
-source = "git+https://github.com/connetto-rs/diesel-builders?branch=main#6e389b3f30fcf099b386dc6e356a8d2ef468042f"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "05a723713cc25019206a65d0e3bc50faf0cd20ca3bb0c0354990cba9c523229d"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1580,7 +2753,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2641,7 +3814,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 [[package]]
 name = "pg2sqlite"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#ff4299f72aece0e8c1d2fa6b78fb4bdef7913744"
+source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#d6494575ec08af53ffe8caea2c1b56c38615f477"
 dependencies = [
  "diesel",
  "libsqlite3-sys",
@@ -2662,11 +3835,10 @@ dependencies = [
 [[package]]
 name = "pg2sqlite-runtime"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#ff4299f72aece0e8c1d2fa6b78fb4bdef7913744"
+source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#d6494575ec08af53ffe8caea2c1b56c38615f477"
 dependencies = [
  "diesel",
  "diesel-dynamic-schema",
- "sql-values",
 ]
 
 [[package]]
@@ -2840,13 +4012,20 @@ name = "procedure-template-visitor"
 version = "0.1.0"
 dependencies = [
  "aps",
+ "aps-asset_model_ancestors",
+ "aps-asset_models",
  "aps-assets",
+ "aps-disposal_procedure_templates",
  "aps-organizations",
+ "aps-procedure_assets",
+ "aps-procedure_statuses",
+ "aps-procedure_template_parameters",
+ "aps-procedure_template_steps",
  "aps-procedure_templates",
  "aps-resources",
+ "aps-slot_roles",
  "aps-test-utils",
  "aps-traits",
- "aps-value_declarations",
  "diesel",
  "diesel-builders",
  "procedure-like",
@@ -2861,10 +4040,12 @@ dependencies = [
 name = "procedure-template-visualization"
 version = "0.1.0"
 dependencies = [
+ "aps-asset_model_ancestors",
+ "aps-procedure_template_steps",
  "aps-procedure_templates",
+ "aps-slot_roles",
  "aps-test-utils",
  "aps-traits",
- "aps-value_declarations",
  "diesel-builders",
  "mermaid-builder",
  "procedure-template-visitor",
@@ -3337,7 +4518,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3644,7 +4825,7 @@ dependencies = [
 [[package]]
 name = "sql_relations"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/synql?branch=main#9916496ec5bd0a0c3661333c60225f3e679bb5d0"
+source = "git+https://github.com/connetto-rs/synql?branch=main#1f4dfe50ef3d659eec6e333dba8c92dc9a7f1054"
 dependencies = [
  "sql-traits",
  "sqlparser",
@@ -3659,7 +4840,7 @@ checksum = "3bbd3cea1af3f188e6608fc3dee34d27b6b41758ffc2c1a4edea2ebbaebe2ca8"
 [[package]]
 name = "sqlippy"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/SQLippy?branch=main#6565a9ab12a38f9373d36a3ea239a28e44a525e2"
+source = "git+https://github.com/connetto-rs/SQLippy?branch=main#a6d9ff0931511a4bde49a7ae083b55d1f2b8dd9e"
 dependencies = [
  "heck",
  "inflection-rs",
@@ -3716,7 +4897,7 @@ dependencies = [
 [[package]]
 name = "sqlparser"
 version = "0.64.0"
-source = "git+https://github.com/apache/datafusion-sqlparser-rs?branch=main#8e29518f8601079d4e6e0f8dace182a53e720d34"
+source = "git+https://github.com/apache/datafusion-sqlparser-rs?branch=main#67dd7e6916636eb5686702f83655e23bb438f671"
 dependencies = [
  "log",
  "recursive",
@@ -3787,7 +4968,7 @@ dependencies = [
 [[package]]
 name = "sqlparser_derive"
 version = "0.7.0"
-source = "git+https://github.com/apache/datafusion-sqlparser-rs?branch=main#8e29518f8601079d4e6e0f8dace182a53e720d34"
+source = "git+https://github.com/apache/datafusion-sqlparser-rs?branch=main#67dd7e6916636eb5686702f83655e23bb438f671"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3882,7 +5063,7 @@ dependencies = [
 [[package]]
 name = "synql"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/synql?branch=main#9916496ec5bd0a0c3661333c60225f3e679bb5d0"
+source = "git+https://github.com/connetto-rs/synql?branch=main#1f4dfe50ef3d659eec6e333dba8c92dc9a7f1054"
 dependencies = [
  "enumflags2",
  "geometric-traits",
@@ -3950,10 +5131,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4280,7 +5461,8 @@ dependencies = [
 [[package]]
 name = "tuplities"
 version = "0.2.0"
-source = "git+https://github.com/connetto-rs/tuplities?branch=main#dfdca67a6df84e3eca241b3308d8729c66578f53"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "858331f5e5080803f141b9611438da74c75722175807425dc287e61910ea9e24"
 dependencies = [
  "typenum",
 ]
@@ -4394,8 +5576,9 @@ dependencies = [
 
 [[package]]
 name = "validation-errors"
-version = "0.3.1"
-source = "git+https://github.com/connetto-rs/diesel-builders?branch=main#6e389b3f30fcf099b386dc6e356a8d2ef468042f"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9312efd473081f4d1d7d0cbdba3318cbff925974512f1b216f2d0ae058ad9606"
 dependencies = [
  "diesel",
  "diesel-builders",

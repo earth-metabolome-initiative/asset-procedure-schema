@@ -165,64 +165,6 @@ pub mod connetto_file_manifest_chunks_model {
             self
         }
     }
-    /// Checks and sets the primary key of a `connetto_file_manifest_chunks` row
-    /// from one key on its builder.
-    pub trait TrySetConnettoFileManifestChunkKey: Sized {
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        fn try_key_ref(
-            &mut self,
-            key: ConnettoFileManifestChunkKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-        /// Checks and sets every column of the primary key from `key`.
-        ///
-        /// # Errors
-        ///
-        /// Returns a validation error if a column or a propagated value is
-        /// rejected.
-        #[inline]
-        fn try_key(
-            mut self,
-            key: ConnettoFileManifestChunkKey,
-        ) -> Result<Self, ::validation_errors::ValidationError> {
-            self.try_key_ref(key)?;
-            Ok(self)
-        }
-    }
-    impl<T> TrySetConnettoFileManifestChunkKey for T
-    where
-        T: ::diesel::associations::HasTable<Table = connetto_file_manifest_chunks::table>
-            + ::diesel_builders::TrySetColumn<connetto_file_manifest_chunks::manifest_id>
-            + ::diesel_builders::TrySetColumn<connetto_file_manifest_chunks::position>,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                connetto_file_manifest_chunks::manifest_id,
-            >>::Error,
-        >,
-        ::validation_errors::ValidationError: From<
-            <T as ::diesel_builders::ValidateColumn<
-                connetto_file_manifest_chunks::position,
-            >>::Error,
-        >,
-    {
-        #[inline]
-        fn try_key_ref(
-            &mut self,
-            key: ConnettoFileManifestChunkKey,
-        ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-            ::diesel_builders::TrySetColumn::<
-                connetto_file_manifest_chunks::manifest_id,
-            >::try_set_column(self, key.manifest_id)?;
-            ::diesel_builders::TrySetColumn::<
-                connetto_file_manifest_chunks::position,
-            >::try_set_column(self, key.position)?;
-            Ok(self)
-        }
-    }
     impl ::diesel::expression_methods::EqAll<ConnettoFileManifestChunkKey>
         for (connetto_file_manifest_chunks::manifest_id, connetto_file_manifest_chunks::position)
     {

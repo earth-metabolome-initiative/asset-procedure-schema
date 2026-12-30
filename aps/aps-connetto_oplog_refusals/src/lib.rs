@@ -111,59 +111,6 @@ where
         self
     }
 }
-/// Checks and sets the primary key of a `connetto_oplog_refusals` row from one
-/// key on its builder.
-pub trait TrySetConnettoOplogRefusalKey: Sized {
-    /// Checks and sets every column of the primary key from `key`.
-    ///
-    /// # Errors
-    ///
-    /// Returns a validation error if a column or a propagated value is
-    /// rejected.
-    fn try_key_ref(
-        &mut self,
-        key: ConnettoOplogRefusalKey,
-    ) -> Result<&mut Self, ::validation_errors::ValidationError>;
-    /// Checks and sets every column of the primary key from `key`.
-    ///
-    /// # Errors
-    ///
-    /// Returns a validation error if a column or a propagated value is
-    /// rejected.
-    #[inline]
-    fn try_key(
-        mut self,
-        key: ConnettoOplogRefusalKey,
-    ) -> Result<Self, ::validation_errors::ValidationError> {
-        self.try_key_ref(key)?;
-        Ok(self)
-    }
-}
-impl<T> TrySetConnettoOplogRefusalKey for T
-where
-    T: ::diesel::associations::HasTable<Table = connetto_oplog_refusals::table>
-        + ::diesel_builders::TrySetColumn<connetto_oplog_refusals::major>
-        + ::diesel_builders::TrySetColumn<connetto_oplog_refusals::table_name>,
-    ::validation_errors::ValidationError:
-        From<<T as ::diesel_builders::ValidateColumn<connetto_oplog_refusals::major>>::Error>,
-    ::validation_errors::ValidationError:
-        From<<T as ::diesel_builders::ValidateColumn<connetto_oplog_refusals::table_name>>::Error>,
-{
-    #[inline]
-    fn try_key_ref(
-        &mut self,
-        key: ConnettoOplogRefusalKey,
-    ) -> Result<&mut Self, ::validation_errors::ValidationError> {
-        ::diesel_builders::TrySetColumn::<connetto_oplog_refusals::major>::try_set_column(
-            self, key.major,
-        )?;
-        ::diesel_builders::TrySetColumn::<connetto_oplog_refusals::table_name>::try_set_column(
-            self,
-            key.table_name,
-        )?;
-        Ok(self)
-    }
-}
 impl ::diesel::expression_methods::EqAll<ConnettoOplogRefusalKey>
     for (connetto_oplog_refusals::major, connetto_oplog_refusals::table_name)
 {

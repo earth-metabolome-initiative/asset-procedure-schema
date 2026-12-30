@@ -2668,10 +2668,8 @@ CREATE POLICY procedure_templates_scope_update ON procedure_templates AS RESTRIC
     AND (SELECT authz.scope_allows('procedure_templates', 'read'::authz.list_verb)))
   WITH CHECK ((SELECT authz.scope_allows('procedure_templates', 'update'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_templates', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('asset_model_ancestors', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('catalog_function_parameters', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('declaration_choices', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('procedure_template_argument_values', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_call_bindings', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_constraint_argument_values', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_constraint_arguments', 'read'::authz.list_verb))
@@ -2679,8 +2677,6 @@ CREATE POLICY procedure_templates_scope_update ON procedure_templates AS RESTRIC
     AND (SELECT authz.scope_allows('procedure_template_derived_variables', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_origin_condition_arguments', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_origin_condition_values', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('procedure_template_origin_conditions', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('procedure_template_origin_requirements', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_parameters', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_property_variables', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_rule_number_pairs', 'read'::authz.list_verb))
@@ -2697,8 +2693,7 @@ CREATE POLICY procedure_templates_scope_update ON procedure_templates AS RESTRIC
     AND (SELECT authz.scope_allows('slot_role_pairs', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('step_cases', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('table_name_ancestors', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('value_declarations', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('values', 'read'::authz.list_verb)));
+    AND (SELECT authz.scope_allows('value_declarations', 'read'::authz.list_verb)));
 
 CREATE POLICY procedure_value_corrections_scope_read ON procedure_value_corrections AS RESTRICTIVE FOR SELECT TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('procedure_value_corrections', 'read'::authz.list_verb)));

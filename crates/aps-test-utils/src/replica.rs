@@ -18,8 +18,7 @@ use connetto_core::{
         APP_NAMESPACE_SETTING, APP_SETTING, BOT_LIST_FUNCTION, BOT_LIST_SETTING, CALLER_FUNCTION,
         DELIVERY_FUNCTION, DERIVED_WRITE_FUNCTION, INSTALLATION_NAMESPACE_SETTING,
         INSTALLATION_SETTING, LINK_IDS_SETTING, UNBOUND_SETTINGS, UUID_FUNCTION,
-        VERIFIED_EMAIL_SETTING, WRITE_EXEMPTION_FUNCTION, case_fold_functions, jsonb_functions,
-        register_acting_role,
+        VERIFIED_EMAIL_SETTING, WRITE_EXEMPTION_FUNCTION, register_acting_role,
     },
 };
 use diesel::{
@@ -360,8 +359,6 @@ impl Replica {
         let mut connection =
             SqliteConnection::establish(":memory:").expect("in-memory SQLite database");
         ucumber::sqlite::register(&mut connection).expect("UCUM functions");
-        jsonb_functions().register(&mut connection).expect("jsonb functions");
-        case_fold_functions().register(&mut connection).expect("case folds");
         connection
             .register_noarg_sql_function::<Binary, _, _>(
                 UUID_FUNCTION,
