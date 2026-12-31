@@ -130,6 +130,8 @@ pub mod procedure_branch_decisions_model {
                 step_id,
                 parent_template_namespace_id,
                 parent_template_id,
+                parent_procedure_namespace_id,
+                parent_procedure_id,
                 organization_namespace_id,
                 organization_id
             ),
@@ -141,6 +143,8 @@ pub mod procedure_branch_decisions_model {
                 ::aps_procedure_decisions::procedure_decisions::step_id,
                 ::aps_procedure_decisions::procedure_decisions::parent_template_namespace_id,
                 ::aps_procedure_decisions::procedure_decisions::parent_template_id,
+                ::aps_procedure_decisions::procedure_decisions::parent_procedure_namespace_id,
+                ::aps_procedure_decisions::procedure_decisions::parent_procedure_id,
                 ::aps_procedure_decisions::procedure_decisions::organization_namespace_id,
                 ::aps_procedure_decisions::procedure_decisions::organization_id
             )
@@ -215,6 +219,14 @@ pub mod procedure_branch_decisions_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `parent_procedure_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_procedure_namespace_id: ::rosetta_uuid::Uuid,
+        /// Parent run deciding.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_procedure_id: ::rosetta_uuid::Uuid,
         /// Namespace of `step_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
@@ -385,12 +397,16 @@ pub mod procedure_decision_evaluation_inputs_model {
             (
                 evaluation_namespace_id,
                 evaluation_id,
+                parent_procedure_namespace_id,
+                parent_procedure_id,
                 organization_namespace_id,
                 organization_id
             ),
             (
                 ::aps_procedure_decisions::procedure_decision_evaluations::namespace_id,
                 ::aps_procedure_decisions::procedure_decision_evaluations::id,
+                ::aps_procedure_decisions::procedure_decision_evaluations::parent_procedure_namespace_id,
+                ::aps_procedure_decisions::procedure_decision_evaluations::parent_procedure_id,
                 ::aps_procedure_decisions::procedure_decision_evaluations::organization_namespace_id,
                 ::aps_procedure_decisions::procedure_decision_evaluations::organization_id
             )
@@ -450,6 +466,14 @@ pub mod procedure_decision_evaluation_inputs_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `parent_procedure_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_procedure_namespace_id: ::rosetta_uuid::Uuid,
+        /// Parent run deciding.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_procedure_id: ::rosetta_uuid::Uuid,
         /// Namespace of `evaluation_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
@@ -501,6 +525,8 @@ pub mod procedure_decision_evaluation_inputs_model {
         procedure_decision_evaluation_inputs::evaluation_namespace_id,
         procedure_decision_evaluation_inputs::evaluation_id,
         procedure_decision_evaluation_inputs::read_name,
+        procedure_decision_evaluation_inputs::parent_procedure_namespace_id,
+        procedure_decision_evaluation_inputs::parent_procedure_id,
         procedure_decision_evaluation_inputs::organization_namespace_id,
         procedure_decision_evaluation_inputs::organization_id
     );
@@ -904,6 +930,8 @@ pub mod procedure_decision_evaluations_model {
                 step_id,
                 parent_template_namespace_id,
                 parent_template_id,
+                parent_procedure_namespace_id,
+                parent_procedure_id,
                 organization_namespace_id,
                 organization_id
             ),
@@ -914,6 +942,8 @@ pub mod procedure_decision_evaluations_model {
                 ::aps_procedure_decisions::procedure_decisions::step_id,
                 ::aps_procedure_decisions::procedure_decisions::parent_template_namespace_id,
                 ::aps_procedure_decisions::procedure_decisions::parent_template_id,
+                ::aps_procedure_decisions::procedure_decisions::parent_procedure_namespace_id,
+                ::aps_procedure_decisions::procedure_decisions::parent_procedure_id,
                 ::aps_procedure_decisions::procedure_decisions::organization_namespace_id,
                 ::aps_procedure_decisions::procedure_decisions::organization_id
             )
@@ -981,6 +1011,14 @@ pub mod procedure_decision_evaluations_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `parent_procedure_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_procedure_namespace_id: ::rosetta_uuid::Uuid,
+        /// Parent run deciding.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_procedure_id: ::rosetta_uuid::Uuid,
         /// Namespace of `decision_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
@@ -1061,12 +1099,16 @@ pub mod procedure_decision_evaluations_model {
         procedure_decision_evaluations::value_resource_id,
         procedure_decision_evaluations::value_namespace_id,
         procedure_decision_evaluations::value_id,
+        procedure_decision_evaluations::parent_procedure_namespace_id,
+        procedure_decision_evaluations::parent_procedure_id,
         procedure_decision_evaluations::organization_namespace_id,
         procedure_decision_evaluations::organization_id
     );
     ::diesel_builders::prelude::unique_index!(
         procedure_decision_evaluations::namespace_id,
         procedure_decision_evaluations::id,
+        procedure_decision_evaluations::parent_procedure_namespace_id,
+        procedure_decision_evaluations::parent_procedure_id,
         procedure_decision_evaluations::organization_namespace_id,
         procedure_decision_evaluations::organization_id
     );
@@ -1402,12 +1444,16 @@ pub mod procedure_decision_inputs_model {
             (
                 decision_namespace_id,
                 decision_id,
+                parent_procedure_namespace_id,
+                parent_procedure_id,
                 organization_namespace_id,
                 organization_id
             ),
             (
                 ::aps_procedure_decisions::procedure_decisions::namespace_id,
                 ::aps_procedure_decisions::procedure_decisions::id,
+                ::aps_procedure_decisions::procedure_decisions::parent_procedure_namespace_id,
+                ::aps_procedure_decisions::procedure_decisions::parent_procedure_id,
                 ::aps_procedure_decisions::procedure_decisions::organization_namespace_id,
                 ::aps_procedure_decisions::procedure_decisions::organization_id
             )
@@ -1467,6 +1513,14 @@ pub mod procedure_decision_inputs_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `parent_procedure_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_procedure_namespace_id: ::rosetta_uuid::Uuid,
+        /// Parent run deciding.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_procedure_id: ::rosetta_uuid::Uuid,
         /// Namespace of `decision_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
@@ -1518,6 +1572,8 @@ pub mod procedure_decision_inputs_model {
         procedure_decision_inputs::decision_namespace_id,
         procedure_decision_inputs::decision_id,
         procedure_decision_inputs::read_name,
+        procedure_decision_inputs::parent_procedure_namespace_id,
+        procedure_decision_inputs::parent_procedure_id,
         procedure_decision_inputs::organization_namespace_id,
         procedure_decision_inputs::organization_id
     );
@@ -2090,6 +2146,8 @@ pub mod procedure_decisions_model {
     ::diesel_builders::prelude::unique_index!(
         procedure_decisions::namespace_id,
         procedure_decisions::id,
+        procedure_decisions::parent_procedure_namespace_id,
+        procedure_decisions::parent_procedure_id,
         procedure_decisions::organization_namespace_id,
         procedure_decisions::organization_id
     );
@@ -2097,6 +2155,8 @@ pub mod procedure_decisions_model {
         procedure_decisions::namespace_id,
         procedure_decisions::id,
         procedure_decisions::decision_kind_id,
+        procedure_decisions::parent_procedure_namespace_id,
+        procedure_decisions::parent_procedure_id,
         procedure_decisions::organization_namespace_id,
         procedure_decisions::organization_id
     );
@@ -2107,6 +2167,8 @@ pub mod procedure_decisions_model {
         procedure_decisions::step_id,
         procedure_decisions::parent_template_namespace_id,
         procedure_decisions::parent_template_id,
+        procedure_decisions::parent_procedure_namespace_id,
+        procedure_decisions::parent_procedure_id,
         procedure_decisions::organization_namespace_id,
         procedure_decisions::organization_id
     );
@@ -2118,6 +2180,8 @@ pub mod procedure_decisions_model {
         procedure_decisions::step_id,
         procedure_decisions::parent_template_namespace_id,
         procedure_decisions::parent_template_id,
+        procedure_decisions::parent_procedure_namespace_id,
+        procedure_decisions::parent_procedure_id,
         procedure_decisions::organization_namespace_id,
         procedure_decisions::organization_id
     );
@@ -2480,6 +2544,8 @@ pub mod procedure_failure_decisions_model {
                 namespace_id,
                 id,
                 decision_kind_id,
+                parent_procedure_namespace_id,
+                parent_procedure_id,
                 organization_namespace_id,
                 organization_id
             ),
@@ -2487,6 +2553,8 @@ pub mod procedure_failure_decisions_model {
                 ::aps_procedure_decisions::procedure_decisions::namespace_id,
                 ::aps_procedure_decisions::procedure_decisions::id,
                 ::aps_procedure_decisions::procedure_decisions::decision_kind_id,
+                ::aps_procedure_decisions::procedure_decisions::parent_procedure_namespace_id,
+                ::aps_procedure_decisions::procedure_decisions::parent_procedure_id,
                 ::aps_procedure_decisions::procedure_decisions::organization_namespace_id,
                 ::aps_procedure_decisions::procedure_decisions::organization_id
             )
@@ -2513,6 +2581,14 @@ pub mod procedure_failure_decisions_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `parent_procedure_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_procedure_namespace_id: ::rosetta_uuid::Uuid,
+        /// Parent run deciding.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_procedure_id: ::rosetta_uuid::Uuid,
         /// Whether the sample fails.
         #[infallible]
         failed: bool,
@@ -2690,6 +2766,8 @@ pub mod procedure_loop_decisions_model {
                 namespace_id,
                 id,
                 decision_kind_id,
+                parent_procedure_namespace_id,
+                parent_procedure_id,
                 organization_namespace_id,
                 organization_id
             ),
@@ -2697,6 +2775,8 @@ pub mod procedure_loop_decisions_model {
                 ::aps_procedure_decisions::procedure_decisions::namespace_id,
                 ::aps_procedure_decisions::procedure_decisions::id,
                 ::aps_procedure_decisions::procedure_decisions::decision_kind_id,
+                ::aps_procedure_decisions::procedure_decisions::parent_procedure_namespace_id,
+                ::aps_procedure_decisions::procedure_decisions::parent_procedure_id,
                 ::aps_procedure_decisions::procedure_decisions::organization_namespace_id,
                 ::aps_procedure_decisions::procedure_decisions::organization_id
             )
@@ -2732,6 +2812,14 @@ pub mod procedure_loop_decisions_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `parent_procedure_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_procedure_namespace_id: ::rosetta_uuid::Uuid,
+        /// Parent run deciding.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_procedure_id: ::rosetta_uuid::Uuid,
         /// `again`, `done` or `failed`.
         #[infallible]
         outcome_id: String,
@@ -2902,6 +2990,8 @@ pub mod procedure_skip_decisions_model {
                 namespace_id,
                 id,
                 decision_kind_id,
+                parent_procedure_namespace_id,
+                parent_procedure_id,
                 organization_namespace_id,
                 organization_id
             ),
@@ -2909,6 +2999,8 @@ pub mod procedure_skip_decisions_model {
                 ::aps_procedure_decisions::procedure_decisions::namespace_id,
                 ::aps_procedure_decisions::procedure_decisions::id,
                 ::aps_procedure_decisions::procedure_decisions::decision_kind_id,
+                ::aps_procedure_decisions::procedure_decisions::parent_procedure_namespace_id,
+                ::aps_procedure_decisions::procedure_decisions::parent_procedure_id,
                 ::aps_procedure_decisions::procedure_decisions::organization_namespace_id,
                 ::aps_procedure_decisions::procedure_decisions::organization_id
             )
@@ -2935,6 +3027,14 @@ pub mod procedure_skip_decisions_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `parent_procedure_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_procedure_namespace_id: ::rosetta_uuid::Uuid,
+        /// Parent run deciding.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_procedure_id: ::rosetta_uuid::Uuid,
         /// Free-text note, why the step is skipped.
         note: Option<String>,
     }

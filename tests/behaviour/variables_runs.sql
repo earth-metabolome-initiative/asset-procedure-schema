@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(768);
+SELECT plan(776);
 
 -- A scan model and one scan, whose file the founder attaches before the scan names it.
 SELECT pg_temp.new_model('d1000000-0000-7000-8000-000000000001', 'scan model', NULL, 'digital_asset_models');
@@ -587,60 +587,75 @@ $$;
 CREATE FUNCTION pg_temp.dry_again(run INTEGER, pass INTEGER) RETURNS VOID LANGUAGE sql AS $$
   SELECT pg_temp.dry_once(run, pass);
   SELECT pg_temp.decision(run, 'loop', 2, 1, pass, 1);
-  SELECT pg_temp.insert_row('procedure_loop_decisions', pg_temp.entity(pg_temp.u('de', run)) || '{"outcome_id":"again","proposed_outcome_id":"again"}')
+  SELECT pg_temp.insert_row('procedure_loop_decisions', pg_temp.entity(pg_temp.u('de', run)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10)) || '{"outcome_id":"again","proposed_outcome_id":"again"}')
 $$;
+SELECT throws_like($$SELECT pg_temp.decision(1, 'branch', 1, 1, 1, 1, 'The calibrated balance is available.'); SELECT pg_temp.insert_row('procedure_branch_decisions', pg_temp.entity(pg_temp.u('de', 1)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 101))
+    || pg_temp.key('step', pg_temp.u('b3', 1)) || pg_temp.key('parent_template', pg_temp.u('cb', 10)) || pg_temp.key('chosen_template', pg_temp.u('cb', 1)) || pg_temp.key('proposed_template', pg_temp.u('cb', 2)))$$,
+  '%violates foreign key constraint "procedure_branch_decisions_%', 'T684 refuses the alternative of a decision under another run');
 SELECT lives_ok($$
   SELECT pg_temp.decision(1, 'branch', 1, 1, 1, 1, 'The calibrated balance is available.');
-  SELECT pg_temp.insert_row('procedure_branch_decisions', pg_temp.entity(pg_temp.u('de', 1))
+  SELECT pg_temp.insert_row('procedure_branch_decisions', pg_temp.entity(pg_temp.u('de', 1)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10))
     || pg_temp.key('step', pg_temp.u('b3', 1)) || pg_temp.key('parent_template', pg_temp.u('cb', 10))
     || pg_temp.key('chosen_template', pg_temp.u('cb', 1)) || pg_temp.key('proposed_template', pg_temp.u('cb', 2)));
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'a branch decision stores its chosen and proposed alternatives with an override reason');
+SELECT throws_like($$SELECT pg_temp.decision(3, 'loop', 2, 2, 1, 1); SELECT pg_temp.insert_row('procedure_loop_decisions', pg_temp.entity(pg_temp.u('de', 3)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 101))
+    || '{"outcome_id":"done","proposed_outcome_id":"done"}')$$,
+  '%violates foreign key constraint "procedure_loop_decisions_%', 'T684 refuses the outcome of a loop decision under another run');
 SELECT lives_ok($$
   SELECT pg_temp.decision(2, 'loop', 2, 1, 1, 1, 'Another drying pass is required.');
-  SELECT pg_temp.insert_row('procedure_loop_decisions', pg_temp.entity(pg_temp.u('de', 2))
+  SELECT pg_temp.insert_row('procedure_loop_decisions', pg_temp.entity(pg_temp.u('de', 2)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10))
     || '{"outcome_id":"again","proposed_outcome_id":"done"}');
   SELECT pg_temp.decision(3, 'loop', 2, 2, 1, 1);
-  SELECT pg_temp.insert_row('procedure_loop_decisions', pg_temp.entity(pg_temp.u('de', 3))
+  SELECT pg_temp.insert_row('procedure_loop_decisions', pg_temp.entity(pg_temp.u('de', 3)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10))
     || '{"outcome_id":"done","proposed_outcome_id":"done"}');
   SELECT pg_temp.decision(4, 'loop', 2, 3, 1, 1);
-  SELECT pg_temp.insert_row('procedure_loop_decisions', pg_temp.entity(pg_temp.u('de', 4))
+  SELECT pg_temp.insert_row('procedure_loop_decisions', pg_temp.entity(pg_temp.u('de', 4)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10))
     || '{"outcome_id":"failed","proposed_outcome_id":"failed","note":"The tube cracked."}');
   SELECT pg_temp.dry_again(603 + pass, pass) FROM generate_series(2, 5) pass;
   SELECT pg_temp.dry_once(609, 6);
   SELECT pg_temp.decision(5, 'loop', 2, 1, 6, 1);
-  SELECT pg_temp.insert_row('procedure_loop_decisions', pg_temp.entity(pg_temp.u('de', 5))
+  SELECT pg_temp.insert_row('procedure_loop_decisions', pg_temp.entity(pg_temp.u('de', 5)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10))
     || '{"outcome_id":"again","proposed_outcome_id":"again"}');
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'loop decisions store repetition, completion and failure per sample and a repetition beyond five passes');
+SELECT throws_like($$SELECT pg_temp.decision(8, 'failure', 2, 9, 1, 1); SELECT pg_temp.insert_row('procedure_failure_decisions', pg_temp.entity(pg_temp.u('de', 8)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 101))
+    || '{"failed":true,"proposed_failed":true,"note":"The sample exceeded its storage time."}')$$,
+  '%violates foreign key constraint "procedure_failure_decisions_%', 'T684 refuses the outcome of a failure decision under another run');
 SELECT lives_ok($$
   SELECT pg_temp.decision(6, 'failure', 2, 4, 1, 1, 'The tube was kept cold during the delay.');
-  SELECT pg_temp.insert_row('procedure_failure_decisions', pg_temp.entity(pg_temp.u('de', 6))
+  SELECT pg_temp.insert_row('procedure_failure_decisions', pg_temp.entity(pg_temp.u('de', 6)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10))
     || '{"failed":false,"proposed_failed":true}');
   SELECT pg_temp.decision(7, 'failure', 2, 4, 1, 2);
-  SELECT pg_temp.insert_row('procedure_failure_decisions', pg_temp.entity(pg_temp.u('de', 7))
+  SELECT pg_temp.insert_row('procedure_failure_decisions', pg_temp.entity(pg_temp.u('de', 7)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10))
     || '{"failed":true,"note":"Contamination was observed."}');
   SELECT pg_temp.decision(8, 'failure', 2, 9, 1, 1);
-  SELECT pg_temp.insert_row('procedure_failure_decisions', pg_temp.entity(pg_temp.u('de', 8))
+  SELECT pg_temp.insert_row('procedure_failure_decisions', pg_temp.entity(pg_temp.u('de', 8)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10))
     || '{"failed":true,"proposed_failed":true,"note":"The sample exceeded its storage time."}');
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'failure decisions store a declined proposal, a later manual failure and a confirmed proposal for another sample');
+SELECT throws_like($$SELECT pg_temp.decision(9, 'skip', 3, 6, 1, 1); SELECT pg_temp.insert_row('procedure_skip_decisions', pg_temp.entity(pg_temp.u('de', 9)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 101))
+    || '{"note":"Insufficient material for storage."}')$$,
+  '%violates foreign key constraint "procedure_skip_decisions_%', 'T684 refuses the note of a skip under another run');
 SELECT lives_ok($$
   SELECT pg_temp.decision(9, 'skip', 3, 6, 1, 1);
-  SELECT pg_temp.insert_row('procedure_skip_decisions', pg_temp.entity(pg_temp.u('de', 9)) || '{"note":"Insufficient material for storage."}');
+  SELECT pg_temp.insert_row('procedure_skip_decisions', pg_temp.entity(pg_temp.u('de', 9)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10)) || '{"note":"Insufficient material for storage."}');
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'a skipped sample stores its note under a skip decision at attempt one');
 SET CONSTRAINTS ALL DEFERRED;
 
+SELECT throws_like($$SELECT pg_temp.insert_row('procedure_decision_inputs', pg_temp.entity(pg_temp.u('df', 1)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 101))
+    || pg_temp.key('decision', pg_temp.u('de', 2)) || pg_temp.key('value', pg_temp.u('a1', 101)) || pg_temp.key('value_resource', pg_temp.u('cc', 101)) || '{"read_name":"mass"}')$$,
+  '%violates foreign key constraint "procedure_decision_inputs_%', 'T684 refuses an input of a decision under another run');
 SELECT lives_ok($$
-  SELECT pg_temp.insert_row('procedure_decision_inputs', pg_temp.entity(pg_temp.u('df', 1))
+  SELECT pg_temp.insert_row('procedure_decision_inputs', pg_temp.entity(pg_temp.u('df', 1)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10))
     || pg_temp.key('decision', pg_temp.u('de', 2)) || pg_temp.key('value', pg_temp.u('a1', 101))
     || pg_temp.key('value_resource', pg_temp.u('cc', 101)) || '{"read_name":"mass"}');
-  SELECT pg_temp.insert_row('procedure_decision_inputs', pg_temp.entity(pg_temp.u('df', 2))
+  SELECT pg_temp.insert_row('procedure_decision_inputs', pg_temp.entity(pg_temp.u('df', 2)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10))
     || pg_temp.key('decision', pg_temp.u('de', 8)) || jsonb_build_object('read_name', 'now', 'now_instant', now() - interval '2 days'));
-  SELECT pg_temp.insert_row('procedure_decision_inputs', pg_temp.entity(pg_temp.u('df', 3))
+  SELECT pg_temp.insert_row('procedure_decision_inputs', pg_temp.entity(pg_temp.u('df', 3)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10))
     || pg_temp.key('decision', pg_temp.u('de', 6)) || jsonb_build_object('read_name', 'now', 'now_instant', now() + interval '5 minutes'));
-  SELECT pg_temp.insert_row('procedure_decision_inputs', pg_temp.entity(pg_temp.u('df', 4))
+  SELECT pg_temp.insert_row('procedure_decision_inputs', pg_temp.entity(pg_temp.u('df', 4)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10))
     || pg_temp.key('decision', pg_temp.u('de', 1)) || pg_temp.key('unwritten_variable', pg_temp.u('b1', 34))
     || pg_temp.key('unwritten_variable_template', pg_temp.u('cb', 10)) || '{"read_name":"optional observation"}');
   SET CONSTRAINTS ALL IMMEDIATE$$,
@@ -652,18 +667,18 @@ SELECT lives_ok($$
   SELECT pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(pg_temp.u('ac', 6))
     || pg_temp.key('procedure', pg_temp.u('cc', 101)) || pg_temp.key('variable', pg_temp.u('b1', 1))
     || '{"version":2,"reason":"The balance tare was corrected.","flips_decisions":true}');
-  SELECT pg_temp.insert_row('procedure_decision_evaluations', pg_temp.entity(pg_temp.u('e1', 1))
+  SELECT pg_temp.insert_row('procedure_decision_evaluations', pg_temp.entity(pg_temp.u('e1', 1)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10))
     || pg_temp.key('decision', pg_temp.u('de', 2)) || pg_temp.key('step', pg_temp.u('b3', 2))
     || pg_temp.key('parent_template', pg_temp.u('cb', 10)) || pg_temp.key('value', pg_temp.u('a1', 301))
     || pg_temp.key('value_resource', pg_temp.u('cc', 101))
     || jsonb_build_object('outcome_id', 'done', 'reason', 'The corrected mass meets the dry threshold.',
       'confirmed_by_id', '10000000-0000-7000-8000-000000000001', 'confirmed_at', now()));
-  SELECT pg_temp.insert_row('procedure_decision_evaluation_inputs', pg_temp.entity(pg_temp.u('e2', 1))
+  SELECT pg_temp.insert_row('procedure_decision_evaluation_inputs', pg_temp.entity(pg_temp.u('e2', 1)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10))
     || pg_temp.key('evaluation', pg_temp.u('e1', 1)) || pg_temp.key('value', pg_temp.u('a1', 301))
     || pg_temp.key('value_resource', pg_temp.u('cc', 101)) || '{"read_name":"mass"}');
-  SELECT pg_temp.insert_row('procedure_decision_evaluation_inputs', pg_temp.entity(pg_temp.u('e2', 2))
+  SELECT pg_temp.insert_row('procedure_decision_evaluation_inputs', pg_temp.entity(pg_temp.u('e2', 2)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10))
     || pg_temp.key('evaluation', pg_temp.u('e1', 1)) || jsonb_build_object('read_name', 'now', 'now_instant', now()));
-  SELECT pg_temp.insert_row('procedure_decision_evaluation_inputs', pg_temp.entity(pg_temp.u('e2', 3))
+  SELECT pg_temp.insert_row('procedure_decision_evaluation_inputs', pg_temp.entity(pg_temp.u('e2', 3)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10))
     || pg_temp.key('evaluation', pg_temp.u('e1', 1)) || pg_temp.key('unwritten_variable', pg_temp.u('b1', 34))
     || pg_temp.key('unwritten_variable_template', pg_temp.u('cb', 10)) || '{"read_name":"optional observation"}');
   SET CONSTRAINTS ALL IMMEDIATE$$,
@@ -700,8 +715,12 @@ SELECT lives_ok($$
   'an active parent records two ends with six distinct sample passes each');
 SELECT is((SELECT recorded_at FROM procedure_step_stops WHERE id = pg_temp.u('e3', 2)), now(),
   'the server stamps the receipt of the stop separately from the device instant');
+SELECT throws_like($$SELECT pg_temp.insert_row('procedure_stop_reversals', pg_temp.entity(pg_temp.u('e5', 1)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 101))
+    || pg_temp.key('stop_sample', pg_temp.u('e4', 11))
+    || jsonb_build_object('reason', 'The tube was already in the backup oven.', 'reversed_by_id', '10000000-0000-7000-8000-000000000001', 'reversed_at', now()))$$,
+  '%violates foreign key constraint "procedure_stop_reversals_%', 'T684 refuses the reversal of a stop under another run');
 SELECT lives_ok($$
-  SELECT pg_temp.insert_row('procedure_stop_reversals', pg_temp.entity(pg_temp.u('e5', number))
+  SELECT pg_temp.insert_row('procedure_stop_reversals', pg_temp.entity(pg_temp.u('e5', number)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 860))
     || pg_temp.key('stop_sample', pg_temp.u('e4', number + 10))
     || jsonb_build_object('reason', 'The tube was already in the backup oven.',
       'reversed_by_id', '10000000-0000-7000-8000-000000000001', 'reversed_at', now()))
@@ -840,14 +859,21 @@ SELECT lives_ok($$
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'a colleague reading is stored under the colleague namespace while the run keeps its owner');
 
+SELECT throws_like($$SELECT pg_temp.insert_row('procedure_decision_evaluations', pg_temp.entity(pg_temp.u('e1', 2)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 101))
+    || pg_temp.key('decision', pg_temp.u('de', 1)) || pg_temp.key('step', pg_temp.u('b3', 1)) || pg_temp.key('parent_template', pg_temp.u('cb', 10)) || pg_temp.key('value', pg_temp.u('a1', 301)) || pg_temp.key('value_resource', pg_temp.u('cc', 101)) || pg_temp.key('chosen_template', pg_temp.u('cb', 2))
+    || jsonb_build_object('reason', 'The corrected mass requires the other balance.', 'confirmed_by_id', '10000000-0000-7000-8000-000000000002', 'confirmed_at', now()))$$,
+  '%violates foreign key constraint "procedure_decision_evaluation_decision_%', 'T684 refuses an evaluation of a decision under another run');
+SELECT throws_like($$SELECT pg_temp.insert_row('procedure_decision_evaluation_inputs', pg_temp.entity(pg_temp.u('e2', 4)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 101))
+    || pg_temp.key('evaluation', pg_temp.u('e1', 1)) || pg_temp.key('value', pg_temp.u('a1', 301)) || pg_temp.key('value_resource', pg_temp.u('cc', 101)) || '{"read_name":"corrected mass"}')$$,
+  '%violates foreign key constraint "procedure_decision_evaluation_evaluation_%', 'T684 refuses an input of an evaluation under another run');
 SELECT lives_ok($$
-  SELECT pg_temp.insert_row('procedure_decision_evaluations', pg_temp.entity(pg_temp.u('e1', 2))
+  SELECT pg_temp.insert_row('procedure_decision_evaluations', pg_temp.entity(pg_temp.u('e1', 2)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10))
     || pg_temp.key('decision', pg_temp.u('de', 1)) || pg_temp.key('step', pg_temp.u('b3', 1))
     || pg_temp.key('parent_template', pg_temp.u('cb', 10)) || pg_temp.key('value', pg_temp.u('a1', 301))
     || pg_temp.key('value_resource', pg_temp.u('cc', 101)) || pg_temp.key('chosen_template', pg_temp.u('cb', 2))
     || jsonb_build_object('reason', 'The corrected mass requires the other balance.',
       'confirmed_by_id', '10000000-0000-7000-8000-000000000002', 'confirmed_at', now()));
-  SELECT pg_temp.insert_row('procedure_decision_evaluations', pg_temp.entity(pg_temp.u('e1', 3))
+  SELECT pg_temp.insert_row('procedure_decision_evaluations', pg_temp.entity(pg_temp.u('e1', 3)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10))
     || pg_temp.key('decision', pg_temp.u('de', 8)) || pg_temp.key('step', pg_temp.u('b3', 2))
     || pg_temp.key('parent_template', pg_temp.u('cb', 10)) || pg_temp.key('value', pg_temp.u('a1', 301))
     || pg_temp.key('value_resource', pg_temp.u('cc', 101))
@@ -858,7 +884,7 @@ SELECT lives_ok($$
 
 SELECT lives_ok($$
   SELECT pg_temp.decision(10, 'branch', 1, 7, 1, 1, 'The optional observation has not been recorded.');
-  SELECT pg_temp.insert_row('procedure_branch_decisions', pg_temp.entity(pg_temp.u('de', 10))
+  SELECT pg_temp.insert_row('procedure_branch_decisions', pg_temp.entity(pg_temp.u('de', 10)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10))
     || pg_temp.key('step', pg_temp.u('b3', 1)) || pg_temp.key('parent_template', pg_temp.u('cb', 10))
     || pg_temp.key('chosen_template', pg_temp.u('cb', 1)));
   SET CONSTRAINTS ALL IMMEDIATE$$,
@@ -955,12 +981,12 @@ SELECT lives_ok($$
     || pg_temp.key('step', pg_temp.u('b3', 4)) || pg_temp.key('for_each_value', pg_temp.u('a1', 36))
     || pg_temp.key('for_each_asset', pg_temp.u('da', 10)) || pg_temp.key('decided_by_installation', pg_temp.u('f2', 1))
     || jsonb_build_object('decision_kind_id', 'skip', 'iteration', 1, 'attempt', 1, 'decided_at', now()));
-  SELECT pg_temp.insert_row('procedure_skip_decisions', pg_temp.entity(pg_temp.u('de', 20)) || '{"note":"The automatic store has no such tube."}');
+  SELECT pg_temp.insert_row('procedure_skip_decisions', pg_temp.entity(pg_temp.u('de', 20)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10)) || '{"note":"The automatic store has no such tube."}');
   SELECT pg_temp.insert_row('procedure_step_stops', pg_temp.entity(pg_temp.u('e3', 4))
     || pg_temp.key('parent_procedure', pg_temp.u('cc', 10)) || pg_temp.key('parent_template', pg_temp.u('cb', 10))
     || pg_temp.key('step', pg_temp.u('b3', 2)) || pg_temp.key('stopped_by_installation', pg_temp.u('f2', 1))
     || jsonb_build_object('stop_kind_id', 'ended', 'reason', 'The instrument stopped responding.', 'stopped_at', now()));
-  SELECT pg_temp.insert_row('procedure_stop_reversals', pg_temp.entity(pg_temp.u('e5', 3))
+  SELECT pg_temp.insert_row('procedure_stop_reversals', pg_temp.entity(pg_temp.u('e5', 3)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 860))
     || pg_temp.key('stop_sample', pg_temp.u('e4', 13)) || pg_temp.key('reversed_by_installation', pg_temp.u('f2', 1))
     || jsonb_build_object('reason', 'The instrument recovered its buffered readings.', 'reversed_at', now()));
   SELECT pg_temp.insert_row('procedure_bound_values', pg_temp.entity(pg_temp.u('e6', 2))
@@ -973,7 +999,7 @@ SELECT lives_ok($$
 
 SELECT lives_ok($$
   SELECT pg_temp.decision(21, 'skip', 3, 10, 1, 1);
-  SELECT pg_temp.insert_row('procedure_skip_decisions', pg_temp.entity(pg_temp.u('de', 21)));
+  SELECT pg_temp.insert_row('procedure_skip_decisions', pg_temp.entity(pg_temp.u('de', 21)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10)));
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'an optional storage step stores a skip without a note for an unstarted sample');
 
@@ -996,7 +1022,7 @@ SELECT lives_ok($$
 SELECT lives_ok($$
   SELECT pg_temp.complete(202);
   SELECT pg_temp.decision(22, 'loop', 2, 8, 1, 1);
-  SELECT pg_temp.insert_row('procedure_loop_decisions', pg_temp.entity(pg_temp.u('de', 22)) || '{"outcome_id":"done","proposed_outcome_id":"done"}');
+  SELECT pg_temp.insert_row('procedure_loop_decisions', pg_temp.entity(pg_temp.u('de', 22)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10)) || '{"outcome_id":"done","proposed_outcome_id":"done"}');
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'a load open when its step ended later stores completion and a done decision');
 
@@ -1159,7 +1185,7 @@ SELECT lives_ok($$SELECT pg_temp.bind_value(1, 9203, 51, 9201, 1), pg_temp.bind_
 SET CONSTRAINTS ALL DEFERRED;
 SELECT is(pg_temp.read_bound(9203, 51), '20 of 9201 in version 1', 'T363 the follow-up reads the mass and the run it comes from');
 SELECT lives_ok($$
-  SELECT pg_temp.insert_row('procedure_decision_inputs', pg_temp.entity(pg_temp.u('df', 9201)) || pg_temp.key('decision', pg_temp.u('de', 5)) || pg_temp.key('value', pg_temp.u('a1', 9201))
+  SELECT pg_temp.insert_row('procedure_decision_inputs', pg_temp.entity(pg_temp.u('df', 9201)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10)) || pg_temp.key('decision', pg_temp.u('de', 5)) || pg_temp.key('value', pg_temp.u('a1', 9201))
     || pg_temp.key('value_resource', pg_temp.u('cc', 9201)) || '{"read_name":"optional observation"}');
   SELECT pg_temp.record(9205, 9201, 1, 2, '{"float_value":21}');
   SELECT pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(pg_temp.u('ac', 9205)) || pg_temp.key('procedure', pg_temp.u('cc', 9201)) || pg_temp.key('variable', pg_temp.u('b1', 1))
@@ -1343,7 +1369,7 @@ SELECT lives_ok($$
   SELECT pg_temp.insert_row('procedure_decisions', pg_temp.entity(pg_temp.u('de', 150)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 153)) || pg_temp.key('parent_template', pg_temp.u('cb', 53))
     || pg_temp.key('step', pg_temp.u('b3', 53)) || pg_temp.key('for_each_value', pg_temp.u('a1', 153)) || pg_temp.key('for_each_asset', pg_temp.u('da', 8))
     || jsonb_build_object('decision_kind_id', 'loop', 'iteration', 1, 'attempt', 1, 'decided_by_id', '10000000-0000-7000-8000-000000000001', 'decided_at', now()));
-  SELECT pg_temp.insert_row('procedure_loop_decisions', pg_temp.entity(pg_temp.u('de', 150)) || '{"outcome_id":"again"}');
+  SELECT pg_temp.insert_row('procedure_loop_decisions', pg_temp.entity(pg_temp.u('de', 150)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 153)) || '{"outcome_id":"again"}');
   SELECT pg_temp.start_run(pg_temp.u('cc', 151), pg_temp.u('cb', 52), 'in_progress', pg_temp.u('cc', 153), pg_temp.u('b3', 53));
   SELECT pg_temp.hold_load(151, 151, 8, 1);
   SELECT pg_temp.record(156, 151, 157, 1, '{"float_value":900}');
@@ -2291,7 +2317,7 @@ $$;
 CREATE FUNCTION pg_temp.evaluate(number INTEGER, decision INTEGER, step INTEGER, value INTEGER, outcome JSONB) RETURNS VOID LANGUAGE plpgsql AS $$
 BEGIN
   SET LOCAL ROLE authenticated;
-  PERFORM pg_temp.insert_row('procedure_decision_evaluations', pg_temp.entity(pg_temp.u('e1', number)) || pg_temp.key('decision', pg_temp.u('de', decision)) || pg_temp.key('step', pg_temp.u('b3', step))
+  PERFORM pg_temp.insert_row('procedure_decision_evaluations', pg_temp.entity(pg_temp.u('e1', number)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10)) || pg_temp.key('decision', pg_temp.u('de', decision)) || pg_temp.key('step', pg_temp.u('b3', step))
     || pg_temp.key('parent_template', pg_temp.u('cb', 10)) || pg_temp.key('value', pg_temp.u('a1', value)) || pg_temp.key('value_resource', pg_temp.u('cc', 101))
     || jsonb_build_object('namespace_id', authz.caller_namespace(), 'confirmed_by_id', authz.user_id(), 'confirmed_at', now()) || outcome);
   RESET ROLE;
@@ -2300,7 +2326,7 @@ $$;
 CREATE FUNCTION pg_temp.evaluation_reads(number INTEGER, evaluation INTEGER, value INTEGER) RETURNS VOID LANGUAGE plpgsql AS $$
 BEGIN
   SET LOCAL ROLE authenticated;
-  PERFORM pg_temp.insert_row('procedure_decision_evaluation_inputs', pg_temp.entity(pg_temp.u('e2', number)) || pg_temp.key('evaluation', pg_temp.u('e1', evaluation))
+  PERFORM pg_temp.insert_row('procedure_decision_evaluation_inputs', pg_temp.entity(pg_temp.u('e2', number)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 10)) || pg_temp.key('evaluation', pg_temp.u('e1', evaluation))
     || pg_temp.key('value', pg_temp.u('a1', value)) || pg_temp.key('value_resource', pg_temp.u('cc', 101)) || '{"read_name":"mass"}');
   RESET ROLE;
 END
@@ -2495,7 +2521,7 @@ CREATE FUNCTION pg_temp.decide(number INTEGER, caller INTEGER, step INTEGER, bat
   SELECT pg_temp.insert_row('procedure_decisions', pg_temp.entity(pg_temp.u('de', number)) || pg_temp.key('parent_procedure', pg_temp.u('cc', caller)) || pg_temp.key('parent_template', pg_temp.u('cb', 9604))
     || pg_temp.key('step', pg_temp.u('b3', step)) || pg_temp.key('for_each_value', pg_temp.u('a1', batch)) || pg_temp.key('for_each_asset', pg_temp.u('da', sample))
     || jsonb_build_object('decision_kind_id', kind, 'iteration', pass, 'attempt', 1, 'decided_by_id', '10000000-0000-7000-8000-000000000001', 'decided_at', now()));
-  SELECT pg_temp.insert_row(format('procedure_%s_decisions', kind)::REGCLASS, pg_temp.entity(pg_temp.u('de', number)) || outcome)
+  SELECT pg_temp.insert_row(format('procedure_%s_decisions', kind)::REGCLASS, pg_temp.entity(pg_temp.u('de', number)) || pg_temp.key('parent_procedure', pg_temp.u('cc', caller)) || outcome)
 $$;
 CREATE FUNCTION pg_temp.situations(caller INTEGER, step INTEGER) RETURNS TEXT LANGUAGE sql AS $$
   SELECT string_agg(format('%s:%s.%s', right(state.asset_id::TEXT, 3)::INTEGER - 600, state.situation_id, state.iteration), ' ' ORDER BY state.asset_id) FROM sample_step_states state
@@ -2702,7 +2728,7 @@ CREATE FUNCTION pg_temp.settle(number INTEGER, place INTEGER, piece INTEGER, kin
     || pg_temp.key('step', pg_temp.u('b3', 9800 + place)) || pg_temp.key('for_each_value', pg_temp.u('a1', 9801)) || pg_temp.key('for_each_asset', pg_temp.u('da', 9800 + piece))
     || jsonb_build_object('decision_kind_id', kind, 'iteration', pass, 'attempt', attempt, 'override_reason', reason, 'decided_at', now())
     || CASE WHEN installed THEN pg_temp.key('decided_by_installation', pg_temp.u('f2', 1)) ELSE '{"decided_by_id":"10000000-0000-7000-8000-000000000001"}' END);
-  SELECT pg_temp.insert_row(format('procedure_%s_decisions', kind)::REGCLASS, pg_temp.entity(pg_temp.u('de', 9800 + number)) || outcome)
+  SELECT pg_temp.insert_row(format('procedure_%s_decisions', kind)::REGCLASS, pg_temp.entity(pg_temp.u('de', 9800 + number)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 9801)) || outcome)
 $$;
 -- The outcome of a grinding decision, by hand (9802) or by mill (9803).
 CREATE FUNCTION pg_temp.grinding(chosen INTEGER, proposed INTEGER DEFAULT NULL) RETURNS JSONB LANGUAGE sql AS $$
@@ -2711,6 +2737,7 @@ CREATE FUNCTION pg_temp.grinding(chosen INTEGER, proposed INTEGER DEFAULT NULL) 
 $$;
 CREATE FUNCTION pg_temp.decision_input(number INTEGER, decision INTEGER, read_name TEXT, form JSONB) RETURNS VOID LANGUAGE sql AS $$
   SELECT pg_temp.insert_row('procedure_decision_inputs', pg_temp.entity(pg_temp.u('df', 9800 + number)) || pg_temp.key('decision', pg_temp.u('de', 9800 + decision))
+    || pg_temp.key('parent_procedure', (SELECT decided.parent_procedure_id FROM procedure_decisions decided WHERE decided.id = pg_temp.u('de', 9800 + decision)))
     || jsonb_build_object('read_name', read_name) || form)
 $$;
 CREATE FUNCTION pg_temp.stored(value INTEGER, run INTEGER) RETURNS JSONB LANGUAGE sql AS $$
@@ -2837,7 +2864,7 @@ SELECT is(pg_temp.flagged(), '9812 by 9850', 'T458 flags the decision whose unwr
 SELECT throws_ok($$SELECT pg_temp.decision_input(14, 11, 'observation', pg_temp.unwritten(98074)); SET CONSTRAINTS ALL IMMEDIATE$$, '23514',
   'Unwritten read names a written variable', 'T457 refuses an unwritten read of a value the whole batch shares');
 SET CONSTRAINTS ALL DEFERRED;
-SELECT lives_ok($$SELECT pg_temp.insert_row('procedure_decision_evaluations', pg_temp.entity(pg_temp.u('e1', 9812)) || pg_temp.key('decision', pg_temp.u('de', 9812)) || pg_temp.key('step', pg_temp.u('b3', 9803))
+SELECT lives_ok($$SELECT pg_temp.insert_row('procedure_decision_evaluations', pg_temp.entity(pg_temp.u('e1', 9812)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 9801)) || pg_temp.key('decision', pg_temp.u('de', 9812)) || pg_temp.key('step', pg_temp.u('b3', 9803))
     || pg_temp.key('parent_template', pg_temp.u('cb', 9807)) || pg_temp.stored(9850, 9801) || jsonb_build_object('failed', false, 'confirmed_by_id', '10000000-0000-7000-8000-000000000001', 'confirmed_at', now())); SET CONSTRAINTS ALL IMMEDIATE$$, 'an evaluation answers the observation');
 SET CONSTRAINTS ALL DEFERRED;
 SELECT is(pg_temp.flagged(), NULL, 'T458 clears the flag an evaluation answered');
@@ -2932,7 +2959,7 @@ CREATE FUNCTION pg_temp.conclude_pass(number INTEGER, step INTEGER, piece INTEGE
   SELECT pg_temp.insert_row('procedure_decisions', pg_temp.entity(pg_temp.u('de', 9800 + number)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 9820)) || pg_temp.key('parent_template', pg_temp.u('cb', 9813))
     || pg_temp.key('step', pg_temp.u('b3', step)) || pg_temp.key('for_each_value', pg_temp.u('a1', 9880)) || pg_temp.key('for_each_asset', pg_temp.u('da', 9800 + piece))
     || jsonb_build_object('decision_kind_id', kind, 'iteration', pass, 'attempt', 1, 'override_reason', reason, 'decided_at', now(), 'decided_by_id', '10000000-0000-7000-8000-000000000001'));
-  SELECT pg_temp.insert_row(format('procedure_%s_decisions', kind)::REGCLASS, pg_temp.entity(pg_temp.u('de', 9800 + number)) || outcome)
+  SELECT pg_temp.insert_row(format('procedure_%s_decisions', kind)::REGCLASS, pg_temp.entity(pg_temp.u('de', 9800 + number)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 9820)) || outcome)
 $$;
 -- Dries a fragment at `pass` in the run numbered 98800 + 10 * fragment + pass, down to `reading`.
 CREATE FUNCTION pg_temp.dry_pass(piece INTEGER, pass INTEGER, reading DOUBLE PRECISION) RETURNS VOID LANGUAGE sql AS $$
@@ -3046,7 +3073,7 @@ CREATE FUNCTION pg_temp.fail_at(number INTEGER, caller INTEGER, step INTEGER, pi
   SELECT pg_temp.insert_row('procedure_decisions', pg_temp.entity(pg_temp.u('de', number)) || pg_temp.key('parent_procedure', pg_temp.u('cc', caller)) || pg_temp.key('parent_template', pg_temp.u('cb', 9815))
     || pg_temp.key('step', pg_temp.u('b3', step)) || pg_temp.key('for_each_value', pg_temp.u('a1', batch)) || pg_temp.key('for_each_asset', pg_temp.u('da', piece))
     || jsonb_build_object('decision_kind_id', 'failure', 'iteration', 1, 'attempt', 1, 'decided_at', now(), 'decided_by_id', '10000000-0000-7000-8000-000000000001'));
-  SELECT pg_temp.insert_row('procedure_failure_decisions', pg_temp.entity(pg_temp.u('de', number)) || '{"failed":true,"note":"The fragment broke."}')
+  SELECT pg_temp.insert_row('procedure_failure_decisions', pg_temp.entity(pg_temp.u('de', number)) || pg_temp.key('parent_procedure', pg_temp.u('cc', caller)) || '{"failed":true,"note":"The fragment broke."}')
 $$;
 SELECT lives_ok($$
   SET LOCAL ROLE authenticated;
@@ -3125,14 +3152,14 @@ CREATE FUNCTION pg_temp.end_piece(number INTEGER, stop INTEGER, piece INTEGER, p
     || pg_temp.key('for_each_value', pg_temp.u('a1', 9901)) || pg_temp.key('asset', pg_temp.u('da', 9600 + piece)) || jsonb_build_object('stop_kind_id', 'ended', 'iteration', pass))
 $$;
 CREATE FUNCTION pg_temp.reverse_end(number INTEGER, stop_sample INTEGER, reason TEXT DEFAULT 'The oven works again.') RETURNS VOID LANGUAGE sql AS $$
-  SELECT pg_temp.act('procedure_stop_reversals', pg_temp.entity(pg_temp.u('e5', number)) || pg_temp.key('stop_sample', pg_temp.u('e4', stop_sample))
+  SELECT pg_temp.act('procedure_stop_reversals', pg_temp.entity(pg_temp.u('e5', number)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 9901)) || pg_temp.key('stop_sample', pg_temp.u('e4', stop_sample))
     || jsonb_build_object('reason', reason, 'reversed_by_id', '10000000-0000-7000-8000-000000000001', 'reversed_at', now()))
 $$;
 CREATE FUNCTION pg_temp.conclude(number INTEGER, step INTEGER, piece INTEGER, kind TEXT, outcome JSONB, pass BIGINT DEFAULT 1) RETURNS VOID LANGUAGE sql AS $$
   SELECT pg_temp.act('procedure_decisions', pg_temp.entity(pg_temp.u('de', number)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 9901)) || pg_temp.key('parent_template', pg_temp.u('cb', 9902))
     || pg_temp.key('step', pg_temp.u('b3', step)) || pg_temp.key('for_each_value', pg_temp.u('a1', 9901)) || pg_temp.key('for_each_asset', pg_temp.u('da', 9600 + piece))
     || jsonb_build_object('decision_kind_id', kind, 'iteration', pass, 'attempt', 1, 'decided_by_id', '10000000-0000-7000-8000-000000000001', 'decided_at', now()));
-  SELECT pg_temp.act(format('procedure_%s_decisions', kind)::REGCLASS, pg_temp.entity(pg_temp.u('de', number)) || outcome)
+  SELECT pg_temp.act(format('procedure_%s_decisions', kind)::REGCLASS, pg_temp.entity(pg_temp.u('de', number)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 9901)) || outcome)
 $$;
 -- Runs `step` of run 9901 over a piece.
 CREATE FUNCTION pg_temp.handle(run INTEGER, step INTEGER, piece INTEGER, pass BIGINT DEFAULT 1, status TEXT DEFAULT 'in_progress') RETURNS VOID LANGUAGE sql AS $$
@@ -3427,7 +3454,7 @@ CREATE FUNCTION pg_temp.conclude_tube(number INTEGER, caller INTEGER, step INTEG
     || pg_temp.key('step', pg_temp.u('b3', step)) || pg_temp.key('for_each_value', pg_temp.u('a1', caller)) || pg_temp.key('for_each_asset', pg_temp.u('da', tube))
     || jsonb_build_object('decision_kind_id', decision_kind, 'iteration', pass, 'attempt', 1, 'override_reason', reason, 'decided_by_id', '10000000-0000-7000-8000-000000000001', 'decided_at', now()))
     FROM procedures called WHERE called.id = pg_temp.u('cc', caller);
-  SELECT pg_temp.insert_row(format('procedure_%s_decisions', decision_kind)::REGCLASS, pg_temp.entity(pg_temp.u('de', number)) || outcome)
+  SELECT pg_temp.insert_row(format('procedure_%s_decisions', decision_kind)::REGCLASS, pg_temp.entity(pg_temp.u('de', number)) || pg_temp.key('parent_procedure', pg_temp.u('cc', caller)) || outcome)
 $$;
 SELECT lives_ok($$
   SET LOCAL ROLE authenticated;
@@ -3514,7 +3541,7 @@ SELECT throws_ok($$SELECT pg_temp.conclude_tube(995400, 9950, 9953, 9951, 'failu
   'Decision override requires a reason', 'T677 refuses keeping a tube past its limit without a reason');
 SET CONSTRAINTS ALL DEFERRED;
 SELECT lives_ok($$SELECT pg_temp.conclude_tube(995400, 9950, 9953, 9951, 'failure', '{"failed":true,"proposed_failed":true}');
-  SELECT pg_temp.insert_row('procedure_decision_inputs', pg_temp.entity(pg_temp.u('df', 995400)) || pg_temp.key('decision', pg_temp.u('de', 995400)) || jsonb_build_object('read_name', 'now') || jsonb_build_object('now_instant', now())), pg_temp.insert_row('procedure_decision_inputs', pg_temp.entity(pg_temp.u('df', 995401)) || pg_temp.key('decision', pg_temp.u('de', 995400)) || jsonb_build_object('read_name', 'time after drying') || pg_temp.key('value', pg_temp.u('a1', 99521)) || pg_temp.key('value_resource', pg_temp.u('cc', 9950))); SET CONSTRAINTS ALL IMMEDIATE$$, 'T677 confirms the proposal with the instant and the duration it read');
+  SELECT pg_temp.insert_row('procedure_decision_inputs', pg_temp.entity(pg_temp.u('df', 995400)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 9950)) || pg_temp.key('decision', pg_temp.u('de', 995400)) || jsonb_build_object('read_name', 'now') || jsonb_build_object('now_instant', now())), pg_temp.insert_row('procedure_decision_inputs', pg_temp.entity(pg_temp.u('df', 995401)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 9950)) || pg_temp.key('decision', pg_temp.u('de', 995400)) || jsonb_build_object('read_name', 'time after drying') || pg_temp.key('value', pg_temp.u('a1', 99521)) || pg_temp.key('value_resource', pg_temp.u('cc', 9950))); SET CONSTRAINTS ALL IMMEDIATE$$, 'T677 confirms the proposal with the instant and the duration it read');
 SET CONSTRAINTS ALL DEFERRED;
 SELECT lives_ok($$SELECT pg_temp.conclude_tube(995401, 9950, 9953, 9952, 'failure', '{"failed":false,"proposed_failed":true}', 1, 'It was kept cold.'); SET CONSTRAINTS ALL IMMEDIATE$$, 'T677 keeps a tube past its limit with a reason');
 SET CONSTRAINTS ALL DEFERRED;

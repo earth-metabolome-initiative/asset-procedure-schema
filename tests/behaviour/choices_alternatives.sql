@@ -34,9 +34,10 @@ BEGIN
     WHERE (flowing.procedure_namespace_id, flowing.procedure_id) = (choosing_run.parent_procedure_namespace_id, choosing_run.parent_procedure_id)
       AND flowing.asset_id = pg_temp.u('ba', number)
     RETURNING * INTO decision;
-  INSERT INTO public.procedure_branch_decisions (namespace_id, id, organization_namespace_id, organization_id, step_namespace_id, step_id,
-      parent_template_namespace_id, parent_template_id, chosen_template_namespace_id, chosen_template_id, proposed_template_namespace_id, proposed_template_id)
-    VALUES (decision.namespace_id, decision.id, decision.organization_namespace_id, decision.organization_id, decision.step_namespace_id, decision.step_id,
+  INSERT INTO public.procedure_branch_decisions (namespace_id, id, organization_namespace_id, organization_id, parent_procedure_namespace_id, parent_procedure_id,
+      step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, chosen_template_namespace_id, chosen_template_id, proposed_template_namespace_id, proposed_template_id)
+    VALUES (decision.namespace_id, decision.id, decision.organization_namespace_id, decision.organization_id, decision.parent_procedure_namespace_id, decision.parent_procedure_id,
+      decision.step_namespace_id, decision.step_id,
       decision.parent_template_namespace_id, decision.parent_template_id, choosing_run.procedure_template_namespace_id, choosing_run.procedure_template_id,
       pg_temp.ns(proposed), proposed);
 END;
