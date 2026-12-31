@@ -51,3 +51,4 @@ All notable changes to this project will be documented in this file.
 * The step a failure statement names takes only the assets that failed at a step it answers, and an asset that failed goes on to no later step.
 * A step over a collection is skipped by a decision per asset. Skipping a required step, or an optional one that already ran for the asset, needs a note.
 * A failure is decided again by a following attempt, and a failure decided by hand states a note.
+* The outcomes, inputs and evaluations of a decision and the reversal of a stop name the run they belong to.

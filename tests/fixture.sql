@@ -245,8 +245,10 @@ BEGIN
     JOIN public.procedure_assets binding ON binding.id = flowing
     WHERE parent_run.id = parent
     RETURNING * INTO decision;
-  INSERT INTO public.procedure_loop_decisions (namespace_id, id, organization_namespace_id, organization_id, outcome_id, proposed_outcome_id, note)
-    VALUES (decision.namespace_id, decision.id, decision.organization_namespace_id, decision.organization_id, outcome, proposed, reason);
+  INSERT INTO public.procedure_loop_decisions (namespace_id, id, organization_namespace_id, organization_id, parent_procedure_namespace_id, parent_procedure_id, outcome_id,
+      proposed_outcome_id, note)
+    VALUES (decision.namespace_id, decision.id, decision.organization_namespace_id, decision.organization_id, decision.parent_procedure_namespace_id,
+      decision.parent_procedure_id, outcome, proposed, reason);
 END;
 $$;
 GRANT EXECUTE ON FUNCTION pg_temp.ns(UUID), pg_temp.organization_ns(UUID), pg_temp.organization(UUID), pg_temp.create_ownable(UUID),
