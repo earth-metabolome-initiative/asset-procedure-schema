@@ -1605,10 +1605,11 @@ CREATE TABLE procedure_bound_values (
     CHECK ((bound_by_installation_namespace_id IS NULL) = (bound_by_installation_id IS NULL)),
     FOREIGN KEY (organization_namespace_id, organization_id, bound_by_installation_namespace_id, bound_by_installation_id)
         REFERENCES app_installations (organization_namespace_id, organization_id, namespace_id, id),
-    bound_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT procedure_bound_values_procedure_variable_key UNIQUE (procedure_namespace_id, procedure_id, variable_namespace_id, variable_id)
+    bound_at TIMESTAMPTZ NOT NULL CHECK (bound_at <= now() + interval '5 minutes'),
+    version INTEGER NOT NULL DEFAULT 1 CHECK (version > 0),
+    CONSTRAINT procedure_bound_values_procedure_variable_version_key UNIQUE (procedure_namespace_id, procedure_id, variable_namespace_id, variable_id, version, organization_namespace_id, organization_id)
 );
-COMMENT ON TABLE procedure_bound_values IS 'A variable of a root run taking the value a completed run of another root recorded.';
+COMMENT ON TABLE procedure_bound_values IS 'A variable of a run taking the value a completed run of another root recorded, in every version of it. The last binding of a variable counts, until the run records its own value.';
 COMMENT ON COLUMN procedure_bound_values.namespace_id IS 'Namespace this row''s identifier lives in.';
 COMMENT ON COLUMN procedure_bound_values.id IS 'Identifier of the binding.';
 COMMENT ON COLUMN procedure_bound_values.organization_namespace_id IS 'Namespace of `organization_id`.';
@@ -1629,6 +1630,7 @@ COMMENT ON COLUMN procedure_bound_values.bound_by_id IS 'connetto user who bound
 COMMENT ON COLUMN procedure_bound_values.bound_by_installation_namespace_id IS 'Namespace of `bound_by_installation_id`.';
 COMMENT ON COLUMN procedure_bound_values.bound_by_installation_id IS 'connetto app installation that bound the value.';
 COMMENT ON COLUMN procedure_bound_values.bound_at IS 'When the value was bound, by the clock of the device that recorded it.';
+COMMENT ON COLUMN procedure_bound_values.version IS 'Order of the bindings of one variable, the first 1.';
 -- Supports lookups by `procedure_id` and the cascade from `procedures`.
 CREATE INDEX ON procedure_bound_values (procedure_namespace_id, procedure_id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id,
     organization_id);
@@ -1663,7 +1665,8 @@ CREATE TABLE procedure_origin_deviations (
     person_id UUID REFERENCES users (id),
     reason TEXT CHECK (reason <> '' AND length(reason) <= 8192),
     CONSTRAINT procedure_origin_deviations_procedure_requirement_person_key UNIQUE NULLS NOT DISTINCT (procedure_namespace_id, procedure_id, requirement_template_namespace_id,
-        requirement_template_id, requirement_namespace_id, requirement_id, person_id)
+        requirement_template_id, requirement_namespace_id, requirement_id, person_id,
+        organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_origin_deviations IS 'Why a run goes without an origin its template requires, for every recorder or, under `hidden`, for one person.';
 COMMENT ON COLUMN procedure_origin_deviations.namespace_id IS 'Namespace this row''s identifier lives in.';
@@ -1697,9 +1700,11 @@ CREATE TABLE procedure_origin_flags (
     requirement_template_id UUID NOT NULL,
     requirement_namespace_id UUID NOT NULL,
     requirement_id UUID NOT NULL,
-    CONSTRAINT procedure_origin_flags_requirement_fkey FOREIGN KEY (requirement_template_namespace_id, requirement_template_id, requirement_namespace_id, requirement_id)
-        REFERENCES procedure_template_origin_requirements (procedure_template_namespace_id, procedure_template_id, namespace_id, id) DEFERRABLE INITIALLY DEFERRED,
+    presence_id TEXT NOT NULL,
+    CONSTRAINT procedure_origin_flags_requirement_fkey FOREIGN KEY (requirement_template_namespace_id, requirement_template_id, requirement_namespace_id, requirement_id, presence_id)
+        REFERENCES procedure_template_origin_requirements (procedure_template_namespace_id, procedure_template_id, namespace_id, id, presence_id) DEFERRABLE INITIALLY DEFERRED,
     person_id UUID REFERENCES users (id),
+    CONSTRAINT procedure_origin_flags_person_hidden CHECK ((presence_id = 'hidden') = (person_id IS NOT NULL)),
     flagged_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT procedure_origin_flags_procedure_requirement_person_key UNIQUE NULLS NOT DISTINCT (procedure_namespace_id, procedure_id, requirement_template_namespace_id,
         requirement_template_id, requirement_namespace_id, requirement_id, person_id)
@@ -1715,10 +1720,11 @@ COMMENT ON COLUMN procedure_origin_flags.requirement_template_namespace_id IS 'N
 COMMENT ON COLUMN procedure_origin_flags.requirement_template_id IS 'Template owning `requirement_id`.';
 COMMENT ON COLUMN procedure_origin_flags.requirement_namespace_id IS 'Namespace of `requirement_id`.';
 COMMENT ON COLUMN procedure_origin_flags.requirement_id IS 'Origin requirement the run misses.';
+COMMENT ON COLUMN procedure_origin_flags.presence_id IS 'Presence of the requirement, whose `hidden` names a person.';
 COMMENT ON COLUMN procedure_origin_flags.person_id IS 'connetto user the flag is for under `hidden`.';
 COMMENT ON COLUMN procedure_origin_flags.flagged_at IS 'When the server flagged the run.';
 -- Supports lookups by `requirement_id` and its foreign key check.
-CREATE INDEX ON procedure_origin_flags (requirement_template_namespace_id, requirement_template_id, requirement_namespace_id, requirement_id);
+CREATE INDEX ON procedure_origin_flags (requirement_template_namespace_id, requirement_template_id, requirement_namespace_id, requirement_id, presence_id);
 -- Supports lookups by `person_id` and the foreign key check from `users`.
 CREATE INDEX ON procedure_origin_flags (person_id);
 
@@ -3106,7 +3112,22 @@ SELECT written.writing_procedure_namespace_id, written.writing_procedure_id, wri
     run.status_id, run.status_id = 'aborted', NULL::UUID, NULL::UUID, NULL::BIGINT, NULL::UUID, NULL::UUID, NULL::UUID, NULL::UUID
 FROM public.asset_property_values written
 JOIN public.procedures run ON (run.namespace_id, run.id) = (written.writing_procedure_namespace_id, written.writing_procedure_id)
-WHERE written.writing_procedure_namespace_id IS NOT NULL;
+WHERE written.writing_procedure_namespace_id IS NOT NULL
+UNION ALL
+SELECT bound.procedure_namespace_id, bound.procedure_id, bound.variable_namespace_id, bound.variable_id,
+    source.namespace_id, source.id, source.procedure_namespace_id, source.procedure_id, source.version, source.procedure_namespace_id, source.procedure_id,
+    'completed', FALSE, NULL::UUID, NULL::UUID, NULL::BIGINT, NULL::UUID, NULL::UUID, NULL::UUID, NULL::UUID
+FROM public.procedure_bound_values bound
+JOIN public.procedure_values source ON (source.procedure_namespace_id, source.procedure_id, source.variable_namespace_id, source.variable_id)
+    = (bound.source_procedure_namespace_id, bound.source_procedure_id, bound.source_variable_namespace_id, bound.source_variable_id)
+WHERE NOT EXISTS (
+        SELECT 1 FROM public.procedure_bound_values later
+        WHERE (later.procedure_namespace_id, later.procedure_id, later.variable_namespace_id, later.variable_id)
+              = (bound.procedure_namespace_id, bound.procedure_id, bound.variable_namespace_id, bound.variable_id) AND later.version > bound.version)
+    AND NOT EXISTS (
+        SELECT 1 FROM public.procedure_values own
+        WHERE (own.procedure_namespace_id, own.procedure_id, own.variable_namespace_id, own.variable_id)
+              = (bound.procedure_namespace_id, bound.procedure_id, bound.variable_namespace_id, bound.variable_id));
 -- The values a run reads through one call.
 CREATE VIEW frame_values_depth_1 (procedure_namespace_id, procedure_id, variable_namespace_id, variable_id, value_namespace_id, value_id, value_resource_namespace_id, value_resource_id, version, source_procedure_namespace_id, source_procedure_id,
     status_id, aborted, sample_asset_namespace_id, sample_asset_id, iteration, shared_load_namespace_id, shared_load_id, shared_load_resource_namespace_id, shared_load_resource_id) WITH (security_invoker = true) AS
@@ -3517,7 +3538,7 @@ WHERE (measured.id IS NOT NULL OR modelled.id IS NOT NULL)
             = (held.source_procedure_namespace_id, held.source_procedure_id, held.value_namespace_id, held.value_id));
 CREATE VIEW frame_values WITH (security_invoker = true) AS
 SELECT * FROM public.frame_values_recorded UNION ALL SELECT * FROM public.frame_values_read;
-COMMENT ON VIEW frame_values IS 'Each value a run reads under a variable of its template, recorded by the run itself, handed up as an output by a run up to four calls below, or read from a property of an asset or a model.';
+COMMENT ON VIEW frame_values IS 'Each value a run reads under a variable of its template, recorded by the run itself, bound from an earlier run, handed up as an output by a run up to four calls below, or read from a property of an asset or a model.';
 REVOKE ALL ON frame_values_depth_0, frame_values_depth_1, frame_values_depth_2, frame_values_depth_3, frame_values_depth_4, frame_values_recorded, frame_values_read, frame_values FROM PUBLIC;
 GRANT SELECT ON frame_values_depth_0, frame_values_depth_1, frame_values_depth_2, frame_values_depth_3, frame_values_depth_4, frame_values_recorded, frame_values_read, frame_values TO aps_writer;
 
@@ -4543,6 +4564,108 @@ CREATE CONSTRAINT TRIGGER procedure_values_collection_history AFTER INSERT ON pr
 
 GRANT SELECT ON procedure_value_corrections, procedure_decision_evaluations, procedure_decision_evaluation_inputs TO aps_writer;
 
+-- Refuses a binding of a variable its run does not record itself, or of a value in other units.
+CREATE FUNCTION guard_bound_value() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM public.lock_procedure(NEW.organization_namespace_id, NEW.organization_id, NEW.procedure_namespace_id, NEW.procedure_id);
+    IF NOT EXISTS (
+        SELECT 1 FROM public.procedures run
+        JOIN public.procedure_template_variables variable ON (variable.procedure_template_namespace_id, variable.procedure_template_id, variable.namespace_id, variable.id)
+            = (run.procedure_template_namespace_id, run.procedure_template_id, NEW.variable_namespace_id, NEW.variable_id)
+        WHERE (run.namespace_id, run.id) = (NEW.procedure_namespace_id, NEW.procedure_id) AND variable.previous_of_variable_id IS NULL
+          AND (variable.direction_id = 'local' OR (variable.direction_id = 'input' AND run.parent_procedure_id IS NULL))
+    ) OR EXISTS (
+        SELECT 1 FROM public.procedure_template_call_bindings binding
+        WHERE (binding.parent_template_namespace_id, binding.parent_template_id, binding.parent_variable_namespace_id, binding.parent_variable_id)
+              = (NEW.procedure_template_namespace_id, NEW.procedure_template_id, NEW.variable_namespace_id, NEW.variable_id) AND binding.child_direction_id = 'output'
+    ) OR EXISTS (
+        SELECT 1 FROM public.procedure_template_derived_variables derived
+        WHERE (derived.resource_namespace_id, derived.resource_id, derived.variable_namespace_id, derived.variable_id)
+              = (NEW.procedure_template_namespace_id, NEW.procedure_template_id, NEW.variable_namespace_id, NEW.variable_id)
+    ) OR EXISTS (
+        SELECT 1 FROM public.procedure_template_property_variables property
+        WHERE (property.resource_namespace_id, property.resource_id, property.variable_namespace_id, property.variable_id)
+              = (NEW.procedure_template_namespace_id, NEW.procedure_template_id, NEW.variable_namespace_id, NEW.variable_id)
+    ) THEN
+        RAISE EXCEPTION 'Bound variable is not one its run records' USING ERRCODE = 'check_violation';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.value_declarations taking
+        JOIN public.value_declarations source ON (source.owner_namespace_id, source.owner_id, source.namespace_id, source.id)
+            = (NEW.source_procedure_template_namespace_id, NEW.source_procedure_template_id, NEW.source_variable_namespace_id, NEW.source_variable_id)
+        WHERE (taking.owner_namespace_id, taking.owner_id, taking.namespace_id, taking.id)
+              = (NEW.procedure_template_namespace_id, NEW.procedure_template_id, NEW.variable_namespace_id, NEW.variable_id)
+          AND source.value_kind_id NOT IN ('asset', 'asset_model', 'asset_collection')
+          AND (taking.value_kind_id <> source.value_kind_id OR taking.quantity_kind_id <> source.quantity_kind_id
+            OR (taking.value_kind_id = 'number' AND public.ucum_is_commensurable(coalesce(taking.unit, '1'), coalesce(source.unit, '1')) IS NOT TRUE))
+    ) THEN
+        RAISE EXCEPTION 'Bound value kinds differ' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION guard_bound_value() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_bound_value() FROM PUBLIC;
+GRANT SELECT ON procedure_bound_values TO aps_writer;
+-- Rejects a binding of a variable its run does not record, or of another kind of value. It locks the run for the check below.
+CREATE TRIGGER procedure_bound_values_guard BEFORE INSERT ON procedure_bound_values
+    FOR EACH ROW EXECUTE FUNCTION guard_bound_value();
+
+-- Rejects a binding its two runs do not allow. It runs as the writer, who reads both, so a device checks it too.
+CREATE FUNCTION guard_bound_runs() RETURNS TRIGGER LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.procedures run
+        WHERE (run.namespace_id, run.id) = (NEW.procedure_namespace_id, NEW.procedure_id) AND run.status_id IN ('completed', 'aborted', 'skipped', 'failed')
+    ) THEN
+        RAISE EXCEPTION 'Closed frame does not accept this variable' USING ERRCODE = 'check_violation';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_values own
+        WHERE (own.procedure_namespace_id, own.procedure_id, own.variable_namespace_id, own.variable_id)
+              = (NEW.procedure_namespace_id, NEW.procedure_id, NEW.variable_namespace_id, NEW.variable_id)
+    ) THEN
+        RAISE EXCEPTION 'Bound variable is not one its run records' USING ERRCODE = 'check_violation';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_values source
+        JOIN public.values stored ON (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
+            = (source.procedure_namespace_id, source.procedure_id, source.namespace_id, source.id)
+        WHERE (source.procedure_namespace_id, source.procedure_id, source.variable_namespace_id, source.variable_id)
+              = (NEW.source_procedure_namespace_id, NEW.source_procedure_id, NEW.source_variable_namespace_id, NEW.source_variable_id)
+          AND stored.value_kind_id IN ('asset', 'asset_model', 'asset_collection')
+    ) THEN
+        RAISE EXCEPTION 'Bound value cannot be an asset' USING ERRCODE = 'check_violation';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.procedures source
+        JOIN public.procedures run ON (run.namespace_id, run.id) = (NEW.procedure_namespace_id, NEW.procedure_id)
+        WHERE (source.namespace_id, source.id) = (NEW.source_procedure_namespace_id, NEW.source_procedure_id) AND source.status_id = 'completed'
+          AND (source.root_procedure_namespace_id, source.root_procedure_id) <> (run.root_procedure_namespace_id, run.root_procedure_id)
+    ) THEN
+        RAISE EXCEPTION 'Bound value needs a completed run of another root procedure' USING ERRCODE = 'check_violation';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.procedure_values source
+        WHERE (source.procedure_namespace_id, source.procedure_id, source.variable_namespace_id, source.variable_id)
+              = (NEW.source_procedure_namespace_id, NEW.source_procedure_id, NEW.source_variable_namespace_id, NEW.source_variable_id)
+    ) THEN
+        RAISE EXCEPTION 'Bound value source holds no value' USING ERRCODE = 'check_violation';
+    END IF;
+    IF NEW.version > 1 AND NOT EXISTS (
+        SELECT 1 FROM public.procedure_bound_values previous
+        WHERE (previous.procedure_namespace_id, previous.procedure_id, previous.variable_namespace_id, previous.variable_id, previous.version)
+              = (NEW.procedure_namespace_id, NEW.procedure_id, NEW.variable_namespace_id, NEW.variable_id, NEW.version - 1)
+    ) THEN
+        RAISE EXCEPTION 'Version follows no previous version' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+-- Rejects a binding in a closed run, of an asset, of no value, of a run still open or under the same root, after an own value, or out of order.
+CREATE TRIGGER procedure_bound_values_runs BEFORE INSERT ON procedure_bound_values
+    FOR EACH ROW EXECUTE FUNCTION guard_bound_runs();
+
 -- Refuses a version of a value that skips one, and one without the correction that explains it.
 CREATE FUNCTION check_value_correction() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
@@ -4720,6 +4843,7 @@ CREATE CONSTRAINT TRIGGER procedure_values_strict_range AFTER INSERT ON procedur
 CREATE VIEW instructed_values WITH (security_invoker = true) AS
 SELECT effective.procedure_namespace_id, effective.procedure_id, effective.variable_namespace_id, effective.variable_id, effective.value_namespace_id, effective.value_id,
     effective.instructed_float, effective.instructed_integer, effective.instructed_boolean, effective.instructed_text, effective.instructed_instant, effective.instructed_uuid,
+    effective.instructed_resource_namespace_id, effective.instructed_resource_id, effective.instructed_value_namespace_id, effective.instructed_value_id,
     coalesce(abs(effective.float_value - effective.instructed_float) > abs(effective.instructed_float) * coalesce(effective.tolerance_percentage, 0.0) / 100.0, FALSE)
         OR coalesce(effective.integer_value <> effective.instructed_integer, FALSE) OR coalesce(effective.boolean_value <> effective.instructed_boolean, FALSE)
         OR coalesce(effective.text_value <> effective.instructed_text, FALSE) OR coalesce(effective.instant_value <> effective.instructed_instant, FALSE)
@@ -4731,7 +4855,9 @@ FROM (
         CASE WHEN instructed.id IS NULL THEN declaration.default_integer ELSE instructed.integer_value END AS instructed_integer,
         CASE WHEN instructed.id IS NULL THEN declaration.default_boolean ELSE instructed.boolean_value END AS instructed_boolean,
         CASE WHEN instructed.id IS NULL THEN declaration.default_text ELSE instructed.text_value END AS instructed_text,
-        instructed.instant_value AS instructed_instant, instructed.uuid_value AS instructed_uuid
+        instructed.instant_value AS instructed_instant, instructed.uuid_value AS instructed_uuid,
+        instructed.resource_namespace_id AS instructed_resource_namespace_id, instructed.resource_id AS instructed_resource_id,
+        instructed.namespace_id AS instructed_value_namespace_id, instructed.id AS instructed_value_id
     FROM public.procedure_values recorded
     JOIN public.procedures run ON (run.namespace_id, run.id) = (recorded.procedure_namespace_id, recorded.procedure_id)
     JOIN public.procedure_template_variables variable ON (variable.procedure_template_namespace_id, variable.procedure_template_id, variable.namespace_id, variable.id)
@@ -4785,7 +4911,8 @@ REVOKE ALL ON instructed_values FROM PUBLIC;
 
 -- The assets each run holds under a role, in the current version of its values, one by one or in a collection, or as the sample it runs for.
 CREATE VIEW held_assets WITH (security_invoker = true) AS
-SELECT recorded.procedure_namespace_id, recorded.procedure_id, stored.role_id, stored.bound_asset_namespace_id AS asset_namespace_id, stored.bound_asset_id AS asset_id
+SELECT recorded.procedure_namespace_id, recorded.procedure_id, stored.role_id, stored.bound_asset_namespace_id AS asset_namespace_id, stored.bound_asset_id AS asset_id,
+    recorded.variable_namespace_id, recorded.variable_id
 FROM public.procedure_values recorded
 JOIN public.values stored ON (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
     = (recorded.procedure_namespace_id, recorded.procedure_id, recorded.namespace_id, recorded.id)
@@ -4794,7 +4921,8 @@ WHERE stored.bound_asset_id IS NOT NULL AND NOT EXISTS (
     WHERE (later.procedure_namespace_id, later.procedure_id, later.variable_namespace_id, later.variable_id)
           = (recorded.procedure_namespace_id, recorded.procedure_id, recorded.variable_namespace_id, recorded.variable_id) AND later.version > recorded.version)
 UNION ALL
-SELECT recorded.procedure_namespace_id, recorded.procedure_id, stored.role_id, element.asset_namespace_id, element.asset_id
+SELECT recorded.procedure_namespace_id, recorded.procedure_id, stored.role_id, element.asset_namespace_id, element.asset_id,
+    recorded.variable_namespace_id, recorded.variable_id
 FROM public.procedure_values recorded
 JOIN public.values stored ON (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
     = (recorded.procedure_namespace_id, recorded.procedure_id, recorded.namespace_id, recorded.id)
@@ -4805,7 +4933,8 @@ WHERE NOT EXISTS (
     WHERE (later.procedure_namespace_id, later.procedure_id, later.variable_namespace_id, later.variable_id)
           = (recorded.procedure_namespace_id, recorded.procedure_id, recorded.variable_namespace_id, recorded.variable_id) AND later.version > recorded.version)
 UNION ALL
-SELECT recorded.procedure_namespace_id, recorded.procedure_id, stored.role_id, loaded.asset_namespace_id, loaded.asset_id
+SELECT recorded.procedure_namespace_id, recorded.procedure_id, stored.role_id, loaded.asset_namespace_id, loaded.asset_id,
+    recorded.variable_namespace_id, recorded.variable_id
 FROM public.procedure_values recorded
 JOIN public.values stored ON (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
     = (recorded.procedure_namespace_id, recorded.procedure_id, recorded.namespace_id, recorded.id)
@@ -4816,7 +4945,8 @@ WHERE NOT EXISTS (
     WHERE (later.procedure_namespace_id, later.procedure_id, later.variable_namespace_id, later.variable_id)
           = (recorded.procedure_namespace_id, recorded.procedure_id, recorded.variable_namespace_id, recorded.variable_id) AND later.version > recorded.version)
 UNION ALL
-SELECT run.namespace_id, run.id, binding.child_role_id, run.for_each_asset_namespace_id, run.for_each_asset_id
+SELECT run.namespace_id, run.id, binding.child_role_id, run.for_each_asset_namespace_id, run.for_each_asset_id,
+    binding.child_variable_namespace_id, binding.child_variable_id
 FROM public.procedures run
 JOIN public.procedure_template_steps step ON (step.parent_template_namespace_id, step.parent_template_id, step.namespace_id, step.id)
     = (run.parent_template_namespace_id, run.parent_template_id, run.step_namespace_id, run.step_id)
@@ -4838,6 +4968,460 @@ COMMENT ON VIEW asset_sources IS 'Each asset with an asset it was made from, one
 REVOKE ALL ON held_assets, asset_sources FROM PUBLIC;
 GRANT SELECT ON held_assets, asset_sources TO aps_writer;
 GRANT SELECT ON held_assets, asset_sources TO authenticated, bot_installation, delegated;
+
+-- Each input whose recorded value equals the one its call passed, with the passed value.
+CREATE VIEW passed_values WITH (security_invoker = true) AS
+SELECT told.procedure_namespace_id, told.procedure_id, told.value_namespace_id, told.value_id,
+    given.resource_namespace_id AS passed_resource_namespace_id, given.resource_id AS passed_resource_id, given.namespace_id AS passed_value_namespace_id, given.id AS passed_value_id
+FROM public.instructed_values told
+JOIN public.values taken ON (taken.resource_namespace_id, taken.resource_id, taken.namespace_id, taken.id)
+    = (told.procedure_namespace_id, told.procedure_id, told.value_namespace_id, told.value_id)
+JOIN public.values given ON (given.resource_namespace_id, given.resource_id, given.namespace_id, given.id)
+    = (told.instructed_resource_namespace_id, told.instructed_resource_id, told.instructed_value_namespace_id, told.instructed_value_id)
+WHERE taken.float_value IS NOT DISTINCT FROM given.float_value AND taken.integer_value IS NOT DISTINCT FROM given.integer_value
+    AND taken.boolean_value IS NOT DISTINCT FROM given.boolean_value AND taken.text_value IS NOT DISTINCT FROM given.text_value
+    AND taken.instant_value IS NOT DISTINCT FROM given.instant_value AND taken.uuid_value IS NOT DISTINCT FROM given.uuid_value;
+COMMENT ON VIEW passed_values IS 'Each recorded input that equals the value its call passed, with that value, which shares its origin.';
+
+-- What each variable of a run holds, in the current version, with its name and unit and the model of an asset.
+CREATE VIEW procedure_readings WITH (security_invoker = true) AS
+SELECT held.procedure_namespace_id, held.procedure_id, variable.name, declaration.unit, held.asset_namespace_id, held.asset_id,
+    held.asset_model_namespace_id, held.asset_model_id, held.float_value, held.integer_value, held.boolean_value, held.text_value
+FROM (
+    SELECT frame.procedure_namespace_id, frame.procedure_id, frame.variable_namespace_id, frame.variable_id,
+        stored.bound_asset_namespace_id AS asset_namespace_id, stored.bound_asset_id AS asset_id,
+        stored.bound_asset_model_namespace_id AS asset_model_namespace_id, stored.bound_asset_model_id AS asset_model_id,
+        stored.float_value, stored.integer_value, stored.boolean_value, stored.text_value
+    FROM public.frame_values frame
+    JOIN public.values stored ON (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
+        = (frame.value_resource_namespace_id, frame.value_resource_id, frame.value_namespace_id, frame.value_id)
+    WHERE NOT frame.aborted AND NOT EXISTS (
+        SELECT 1 FROM public.procedure_values current
+        JOIN public.procedure_values later ON (later.procedure_namespace_id, later.procedure_id, later.variable_namespace_id, later.variable_id)
+            = (current.procedure_namespace_id, current.procedure_id, current.variable_namespace_id, current.variable_id) AND later.version > current.version
+        WHERE (current.procedure_namespace_id, current.procedure_id, current.namespace_id, current.id)
+            = (frame.value_resource_namespace_id, frame.value_resource_id, frame.value_namespace_id, frame.value_id))
+    UNION ALL
+    SELECT run.namespace_id, run.id, binding.child_variable_namespace_id, binding.child_variable_id,
+        sample.namespace_id, sample.id, sample.model_namespace_id, sample.model_id, NULL::DOUBLE PRECISION, NULL::BIGINT, NULL::BOOLEAN, NULL::TEXT
+    FROM public.procedures run
+    JOIN public.assets sample ON (sample.namespace_id, sample.id) = (run.for_each_asset_namespace_id, run.for_each_asset_id)
+    JOIN public.procedure_template_steps step ON (step.parent_template_namespace_id, step.parent_template_id, step.namespace_id, step.id)
+        = (run.parent_template_namespace_id, run.parent_template_id, run.step_namespace_id, run.step_id)
+    JOIN public.procedure_template_call_bindings binding ON (binding.parent_template_namespace_id, binding.parent_template_id, binding.step_namespace_id, binding.step_id)
+            = (step.parent_template_namespace_id, step.parent_template_id, step.namespace_id, step.id)
+        AND (binding.child_template_namespace_id, binding.child_template_id, binding.parent_variable_namespace_id, binding.parent_variable_id)
+            = (run.procedure_template_namespace_id, run.procedure_template_id, step.for_each_variable_namespace_id, step.for_each_variable_id)
+) held
+JOIN public.procedures run ON (run.namespace_id, run.id) = (held.procedure_namespace_id, held.procedure_id)
+JOIN public.procedure_template_variables variable ON (variable.procedure_template_namespace_id, variable.procedure_template_id, variable.namespace_id, variable.id)
+    = (run.procedure_template_namespace_id, run.procedure_template_id, held.variable_namespace_id, held.variable_id)
+JOIN public.value_declarations declaration ON (declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id)
+    = (run.procedure_template_namespace_id, run.procedure_template_id, held.variable_namespace_id, held.variable_id);
+COMMENT ON VIEW procedure_readings IS 'What each variable of a run holds in its current version, the sample the run is for included.';
+
+REVOKE ALL ON passed_values, procedure_readings FROM PUBLIC;
+GRANT SELECT ON passed_values, procedure_readings TO authenticated, bot_installation, delegated;
+
+-- Lists the origin requirements a run misses by the runs the caller reads. Under `required` the latest origin run counts, under `forbidden` any, under `hidden` any whose hidden variable the caller reads.
+-- A condition counts once it is shown to hold, so a missing reading and a function not listed here do not.
+CREATE FUNCTION origin_misses(judged_namespace_id UUID, judged_id UUID)
+RETURNS TABLE (requirement_template_namespace_id UUID, requirement_template_id UUID, requirement_namespace_id UUID, requirement_id UUID, presence_id TEXT, range_enforcement_id TEXT)
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp SET jit = off SET plan_cache_mode = force_generic_plan AS $$
+    WITH RECURSIVE asked AS (
+        SELECT run.namespace_id AS run_namespace_id, run.id AS run_id, run.started_at, run.ended_at,
+            requirement.procedure_template_namespace_id, requirement.procedure_template_id, requirement.namespace_id, requirement.id, requirement.presence_id, requirement.range_enforcement_id,
+            requirement.input_variable_namespace_id, requirement.input_variable_id, requirement.input_value_kind_id, requirement.through_sources, requirement.maximum_age,
+            requirement.required_template_namespace_id, requirement.required_template_id, requirement.required_variable_namespace_id, requirement.required_variable_id,
+            requirement.hidden_variable_namespace_id, requirement.hidden_variable_id
+        FROM public.procedures run
+        JOIN public.procedure_template_origin_requirements requirement ON (requirement.procedure_template_namespace_id, requirement.procedure_template_id)
+            = (run.procedure_template_namespace_id, run.procedure_template_id)
+        WHERE (run.namespace_id, run.id) = (judged_namespace_id, judged_id)
+    ),
+    -- The value an input holds and every equal value passed down to it.
+    passed (requirement_namespace_id, requirement_id, resource_namespace_id, resource_id, value_namespace_id, value_id) AS (
+        SELECT asked.namespace_id, asked.id, read.value_resource_namespace_id, read.value_resource_id, read.value_namespace_id, read.value_id
+        FROM asked
+        JOIN public.frame_values_depth_0 read ON (read.procedure_namespace_id, read.procedure_id, read.variable_namespace_id, read.variable_id)
+            = (asked.run_namespace_id, asked.run_id, asked.input_variable_namespace_id, asked.input_variable_id)
+        WHERE asked.input_value_kind_id <> 'asset' AND NOT EXISTS (
+            SELECT 1 FROM public.frame_values_depth_0 later
+            WHERE (later.procedure_namespace_id, later.procedure_id, later.variable_namespace_id, later.variable_id)
+                  = (read.procedure_namespace_id, read.procedure_id, read.variable_namespace_id, read.variable_id) AND later.version > read.version)
+        UNION
+        SELECT passed.requirement_namespace_id, passed.requirement_id, given.passed_resource_namespace_id, given.passed_resource_id, given.passed_value_namespace_id, given.passed_value_id
+        FROM passed
+        JOIN public.passed_values given ON (given.procedure_namespace_id, given.procedure_id, given.value_namespace_id, given.value_id)
+            = (passed.resource_namespace_id, passed.resource_id, passed.value_namespace_id, passed.value_id)
+    ),
+    -- The run and the variable that wrote each value, and those its outputs were handed up to.
+    written (requirement_namespace_id, requirement_id, procedure_namespace_id, procedure_id, variable_namespace_id, variable_id) AS (
+        SELECT passed.requirement_namespace_id, passed.requirement_id, wrote.procedure_namespace_id, wrote.procedure_id, wrote.variable_namespace_id, wrote.variable_id
+        FROM passed
+        JOIN public.frame_values_depth_0 wrote ON (wrote.value_resource_namespace_id, wrote.value_resource_id, wrote.value_namespace_id, wrote.value_id)
+            = (passed.resource_namespace_id, passed.resource_id, passed.value_namespace_id, passed.value_id)
+            AND (wrote.source_procedure_namespace_id, wrote.source_procedure_id) = (wrote.procedure_namespace_id, wrote.procedure_id)
+        UNION
+        SELECT written.requirement_namespace_id, written.requirement_id, child.parent_procedure_namespace_id, child.parent_procedure_id,
+            binding.parent_variable_namespace_id, binding.parent_variable_id
+        FROM written
+        JOIN public.procedures child ON (child.namespace_id, child.id) = (written.procedure_namespace_id, written.procedure_id)
+        JOIN public.procedure_template_call_bindings binding
+            ON (binding.parent_template_namespace_id, binding.parent_template_id, binding.step_namespace_id, binding.step_id)
+                = (child.parent_template_namespace_id, child.parent_template_id, child.step_namespace_id, child.step_id)
+            AND (binding.child_template_namespace_id, binding.child_template_id, binding.child_variable_namespace_id, binding.child_variable_id)
+                = (child.procedure_template_namespace_id, child.procedure_template_id, written.variable_namespace_id, written.variable_id)
+            AND binding.child_direction_id = 'output'
+    ),
+    -- The asset an input holds and, where the requirement reads them, all it was made from.
+    traced (requirement_namespace_id, requirement_id, asset_namespace_id, asset_id, through_sources) AS (
+        SELECT asked.namespace_id, asked.id, given.asset_namespace_id, given.asset_id, asked.through_sources
+        FROM asked
+        JOIN public.held_assets given ON (given.procedure_namespace_id, given.procedure_id, given.variable_namespace_id, given.variable_id)
+            = (asked.run_namespace_id, asked.run_id, asked.input_variable_namespace_id, asked.input_variable_id)
+        WHERE asked.input_value_kind_id = 'asset'
+        UNION
+        SELECT traced.requirement_namespace_id, traced.requirement_id, made.source_asset_namespace_id, made.source_asset_id, traced.through_sources
+        FROM traced
+        JOIN public.asset_sources made ON (made.asset_namespace_id, made.asset_id) = (traced.asset_namespace_id, traced.asset_id)
+        WHERE traced.through_sources
+    ),
+    reached AS (
+        SELECT written.requirement_namespace_id, written.requirement_id, written.procedure_namespace_id, written.procedure_id, written.variable_namespace_id, written.variable_id
+        FROM written
+        UNION
+        SELECT traced.requirement_namespace_id, traced.requirement_id, treated.procedure_namespace_id, treated.procedure_id, treated.variable_namespace_id, treated.variable_id
+        FROM traced
+        JOIN public.held_assets treated ON (treated.asset_namespace_id, treated.asset_id) = (traced.asset_namespace_id, traced.asset_id)
+    ),
+    -- The completed runs of any version of the required template that hold or wrote it in the variable of that name, or the runs that tell what is hidden.
+    origins AS (
+        SELECT asked.namespace_id AS requirement_namespace_id, asked.id AS requirement_id, asked.presence_id, asked.run_namespace_id, asked.run_id, origin.namespace_id AS origin_namespace_id, origin.id AS origin_id,
+            asked.maximum_age IS NULL OR extract(epoch FROM asked.started_at)::DOUBLE PRECISION - extract(epoch FROM origin.ended_at)::DOUBLE PRECISION <= asked.maximum_age::DOUBLE PRECISION AS recent,
+            origin.ended_at = max(origin.ended_at) OVER (PARTITION BY asked.namespace_id, asked.id) AS latest
+        FROM asked
+        JOIN public.procedure_templates named ON (named.namespace_id, named.id) = (asked.required_template_namespace_id, asked.required_template_id)
+        JOIN public.procedure_template_variables wanted ON (wanted.procedure_template_namespace_id, wanted.procedure_template_id, wanted.namespace_id, wanted.id)
+            = (asked.required_template_namespace_id, asked.required_template_id, asked.required_variable_namespace_id, asked.required_variable_id)
+        JOIN reached ON (reached.requirement_namespace_id, reached.requirement_id) = (asked.namespace_id, asked.id)
+        JOIN public.procedures origin ON (origin.namespace_id, origin.id) = (reached.procedure_namespace_id, reached.procedure_id)
+        JOIN public.procedure_templates edition ON (edition.namespace_id, edition.id) = (origin.procedure_template_namespace_id, origin.procedure_template_id)
+            AND (edition.first_version_namespace_id, edition.first_version_id) = (named.first_version_namespace_id, named.first_version_id)
+        JOIN public.procedure_template_variables held ON (held.procedure_template_namespace_id, held.procedure_template_id, held.namespace_id, held.id)
+            = (origin.procedure_template_namespace_id, origin.procedure_template_id, reached.variable_namespace_id, reached.variable_id) AND held.name = wanted.name
+        LEFT JOIN public.procedure_template_variables hidden ON (hidden.procedure_template_namespace_id, hidden.procedure_template_id, hidden.namespace_id, hidden.id)
+            = (asked.required_template_namespace_id, asked.required_template_id, asked.hidden_variable_namespace_id, asked.hidden_variable_id)
+        WHERE (origin.namespace_id, origin.id) <> (asked.run_namespace_id, asked.run_id)
+          AND CASE WHEN asked.presence_id = 'hidden' THEN EXISTS (
+                SELECT 1 FROM public.procedure_readings shown
+                WHERE (shown.procedure_namespace_id, shown.procedure_id) = (origin.namespace_id, origin.id) AND shown.name = hidden.name)
+            ELSE origin.status_id = 'completed' AND (asked.ended_at IS NULL OR origin.ended_at <= asked.ended_at) END
+    ),
+    conditions AS (
+        SELECT asked.namespace_id AS requirement_namespace_id, asked.id AS requirement_id, condition.namespace_id, condition.id, condition.catalog_function_id
+        FROM asked
+        JOIN public.procedure_template_origin_conditions condition
+            ON (condition.procedure_template_namespace_id, condition.procedure_template_id, condition.requirement_namespace_id, condition.requirement_id)
+                = (asked.procedure_template_namespace_id, asked.procedure_template_id, asked.namespace_id, asked.id)
+    ),
+    -- What each argument of each condition is, a variable of either run by its name or a value the template fixes.
+    arguments AS (
+        SELECT argument.condition_namespace_id, argument.condition_id, argument.position, named.name, argument.origin_variable_id IS NOT NULL AS of_origin, FALSE AS fixed,
+            NULL::UUID AS asset_namespace_id, NULL::UUID AS asset_id, NULL::UUID AS asset_model_namespace_id, NULL::UUID AS asset_model_id,
+            NULL::DOUBLE PRECISION AS float_value, NULL::BIGINT AS integer_value, NULL::BOOLEAN AS boolean_value, NULL::TEXT AS text_value
+        FROM asked
+        JOIN public.procedure_template_origin_condition_arguments argument ON (argument.procedure_template_namespace_id, argument.procedure_template_id)
+            = (asked.procedure_template_namespace_id, asked.procedure_template_id)
+        JOIN public.procedure_template_variables named ON (named.namespace_id, named.id)
+            = (coalesce(argument.origin_variable_namespace_id, argument.requiring_variable_namespace_id), coalesce(argument.origin_variable_id, argument.requiring_variable_id))
+            AND (named.procedure_template_namespace_id, named.procedure_template_id)
+                = (CASE WHEN argument.origin_variable_id IS NOT NULL THEN argument.required_template_namespace_id ELSE argument.procedure_template_namespace_id END,
+                    CASE WHEN argument.origin_variable_id IS NOT NULL THEN argument.required_template_id ELSE argument.procedure_template_id END)
+        UNION
+        SELECT given.condition_namespace_id, given.condition_id, given.position, NULL::TEXT, FALSE, TRUE,
+            stored.bound_asset_namespace_id, stored.bound_asset_id, stored.bound_asset_model_namespace_id, stored.bound_asset_model_id,
+            stored.float_value, stored.integer_value, stored.boolean_value, stored.text_value
+        FROM asked
+        JOIN public.procedure_template_origin_condition_values given ON (given.procedure_template_namespace_id, given.procedure_template_id)
+            = (asked.procedure_template_namespace_id, asked.procedure_template_id)
+        JOIN public.values stored ON (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
+            = (given.procedure_template_namespace_id, given.procedure_template_id, given.namespace_id, given.id)
+    ),
+    -- Every condition of each origin run that counts, with what its two arguments hold. It alone reads the origin runs, whose text a device repeats at every read.
+    compared AS (
+        SELECT origins.requirement_namespace_id, origins.requirement_id, origins.origin_namespace_id, origins.origin_id, conditions.id AS condition_id, conditions.catalog_function_id,
+            bound.fixed AS bound_fixed, subject_reading.unit AS subject_unit, bound_reading.unit AS bound_unit,
+            coalesce(subject.asset_namespace_id, subject_reading.asset_namespace_id) AS subject_asset_namespace_id, coalesce(subject.asset_id, subject_reading.asset_id) AS subject_asset_id,
+            coalesce(bound.asset_namespace_id, bound_reading.asset_namespace_id) AS bound_asset_namespace_id, coalesce(bound.asset_id, bound_reading.asset_id) AS bound_asset_id,
+            coalesce(subject.asset_model_namespace_id, subject_reading.asset_model_namespace_id) AS subject_model_namespace_id, coalesce(subject.asset_model_id, subject_reading.asset_model_id) AS subject_model_id,
+            coalesce(bound.asset_model_namespace_id, bound_reading.asset_model_namespace_id) AS bound_model_namespace_id, coalesce(bound.asset_model_id, bound_reading.asset_model_id) AS bound_model_id,
+            coalesce(subject.float_value, subject_reading.float_value) AS subject_float, coalesce(bound.float_value, bound_reading.float_value) AS bound_float,
+            coalesce(subject.integer_value, subject_reading.integer_value) AS subject_integer, coalesce(bound.integer_value, bound_reading.integer_value) AS bound_integer,
+            coalesce(subject.boolean_value, subject_reading.boolean_value) AS subject_boolean, coalesce(bound.boolean_value, bound_reading.boolean_value) AS bound_boolean,
+            coalesce(subject.text_value, subject_reading.text_value) AS subject_text, coalesce(bound.text_value, bound_reading.text_value) AS bound_text
+        FROM origins
+        LEFT JOIN conditions ON (conditions.requirement_namespace_id, conditions.requirement_id) = (origins.requirement_namespace_id, origins.requirement_id)
+        LEFT JOIN arguments subject ON (subject.condition_namespace_id, subject.condition_id) = (conditions.namespace_id, conditions.id) AND subject.position = 1
+        LEFT JOIN arguments bound ON (bound.condition_namespace_id, bound.condition_id) = (conditions.namespace_id, conditions.id) AND bound.position = 2
+        LEFT JOIN public.procedure_readings subject_reading ON subject_reading.name = subject.name
+            AND (subject_reading.procedure_namespace_id, subject_reading.procedure_id)
+                = (CASE WHEN subject.of_origin THEN origins.origin_namespace_id ELSE origins.run_namespace_id END, CASE WHEN subject.of_origin THEN origins.origin_id ELSE origins.run_id END)
+        LEFT JOIN public.procedure_readings bound_reading ON bound_reading.name = bound.name
+            AND (bound_reading.procedure_namespace_id, bound_reading.procedure_id)
+                = (CASE WHEN bound.of_origin THEN origins.origin_namespace_id ELSE origins.run_namespace_id END, CASE WHEN bound.of_origin THEN origins.origin_id ELSE origins.run_id END)
+        WHERE origins.recent AND (origins.latest OR origins.presence_id <> 'required')
+    ),
+    -- The requirements with an origin run that proves every condition.
+    fitting AS (
+        SELECT DISTINCT compared.requirement_namespace_id, compared.requirement_id
+        FROM compared
+        GROUP BY compared.requirement_namespace_id, compared.requirement_id, compared.origin_namespace_id, compared.origin_id
+        HAVING count(DISTINCT compared.condition_id) = count(DISTINCT CASE WHEN CASE
+            WHEN compared.catalog_function_id IN ('same_asset', 'is_asset')
+                THEN (compared.subject_asset_namespace_id, compared.subject_asset_id) = (compared.bound_asset_namespace_id, compared.bound_asset_id)
+            WHEN compared.catalog_function_id = 'descends_from' THEN EXISTS (
+                SELECT 1 FROM public.asset_model_ancestors ancestry
+                WHERE (ancestry.descendant_model_namespace_id, ancestry.descendant_model_id) = (compared.subject_model_namespace_id, compared.subject_model_id)
+                  AND (ancestry.ancestor_model_namespace_id, ancestry.ancestor_model_id) = (compared.bound_model_namespace_id, compared.bound_model_id))
+            WHEN NOT compared.bound_fixed AND compared.subject_unit IS DISTINCT FROM compared.bound_unit THEN FALSE
+            WHEN compared.catalog_function_id = 'at_least' THEN compared.subject_float >= compared.bound_float OR compared.subject_integer >= compared.bound_integer
+            WHEN compared.catalog_function_id = 'at_most' THEN compared.subject_float <= compared.bound_float OR compared.subject_integer <= compared.bound_integer
+            WHEN compared.catalog_function_id = 'equals' THEN compared.subject_float = compared.bound_float OR compared.subject_integer = compared.bound_integer
+                OR compared.subject_boolean = compared.bound_boolean OR compared.subject_text = compared.bound_text
+            ELSE FALSE
+        END THEN compared.condition_id END)
+    )
+    SELECT asked.procedure_template_namespace_id, asked.procedure_template_id, asked.namespace_id, asked.id, asked.presence_id, asked.range_enforcement_id
+    FROM asked
+    LEFT JOIN fitting ON (fitting.requirement_namespace_id, fitting.requirement_id) = (asked.namespace_id, asked.id)
+    WHERE (asked.presence_id <> 'required') = (fitting.requirement_id IS NOT NULL)
+$$;
+ALTER FUNCTION origin_misses(UUID, UUID) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION origin_misses(UUID, UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION origin_misses(UUID, UUID) TO authenticated, bot_installation, delegated;
+
+-- Stores the judgement of the server on a requirement of a run its caller writes, naming the recorder under `hidden`. Clients judge as themselves, and only a trigger may store what they found. It lives in `authz` because a device registers every function clients may call in `public`.
+CREATE FUNCTION authz.flag_origin_miss(flagged_namespace_id UUID, flagged_id UUID, missed_template_namespace_id UUID, missed_template_id UUID, missed_namespace_id UUID, missed_id UUID, recorder_id UUID) RETURNS VOID
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF pg_trigger_depth() = 0 THEN
+        RAISE EXCEPTION 'Origin flags are written by the server' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    INSERT INTO public.procedure_origin_flags (namespace_id, id, organization_namespace_id, organization_id, procedure_namespace_id, procedure_id,
+        requirement_template_namespace_id, requirement_template_id, requirement_namespace_id, requirement_id, presence_id, person_id)
+    SELECT run.namespace_id, gen_random_uuid(), run.organization_namespace_id, run.organization_id, run.namespace_id, run.id,
+        missed_template_namespace_id, missed_template_id, missed_namespace_id, missed_id, requirement.presence_id, recorder_id
+    FROM public.procedures run
+    JOIN public.procedure_template_origin_requirements requirement ON (requirement.procedure_template_namespace_id, requirement.procedure_template_id, requirement.namespace_id, requirement.id)
+        = (missed_template_namespace_id, missed_template_id, missed_namespace_id, missed_id)
+    WHERE (run.namespace_id, run.id) = (flagged_namespace_id, flagged_id)
+      AND ((run.organization_namespace_id, run.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (run.namespace_id, run.id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+    ON CONFLICT DO NOTHING;
+END;
+$$;
+ALTER FUNCTION authz.flag_origin_miss(UUID, UUID, UUID, UUID, UUID, UUID, UUID) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION authz.flag_origin_miss(UUID, UUID, UUID, UUID, UUID, UUID, UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION authz.flag_origin_miss(UUID, UUID, UUID, UUID, UUID, UUID, UUID) TO authenticated, bot_installation, delegated;
+GRANT SELECT, INSERT ON procedure_origin_flags TO aps_writer;
+
+-- Flags each strict origin requirement a completed run misses without a reason, by the runs its writer reads.
+CREATE FUNCTION flag_missed_origins() RETURNS TRIGGER LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM public.procedure_template_origin_requirements requirement
+        WHERE (requirement.procedure_template_namespace_id, requirement.procedure_template_id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id)
+          AND requirement.presence_id IN ('required', 'forbidden') AND requirement.range_enforcement_id = 'strict'
+    ) THEN
+        RETURN NULL;
+    END IF;
+    PERFORM authz.flag_origin_miss(NEW.namespace_id, NEW.id, missed.requirement_template_namespace_id, missed.requirement_template_id,
+        missed.requirement_namespace_id, missed.requirement_id, NULL::UUID)
+    FROM public.origin_misses(NEW.namespace_id, NEW.id) missed
+    WHERE missed.presence_id <> 'hidden' AND missed.range_enforcement_id = 'strict'
+      AND NOT EXISTS (
+            SELECT 1 FROM public.procedure_origin_deviations explained
+            WHERE (explained.procedure_namespace_id, explained.procedure_id) = (NEW.namespace_id, NEW.id)
+              AND (explained.requirement_template_namespace_id, explained.requirement_template_id, explained.requirement_namespace_id, explained.requirement_id)
+                  = (missed.requirement_template_namespace_id, missed.requirement_template_id, missed.requirement_namespace_id, missed.requirement_id) AND explained.reason IS NOT NULL);
+    RETURN NULL;
+END;
+$$;
+-- Judges the origins of a run when it completes. The server alone flags, so an uploaded run always stands.
+CREATE CONSTRAINT TRIGGER procedures_origin_flags AFTER UPDATE OF status_id ON procedures DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW WHEN (NEW.status_id = 'completed') EXECUTE FUNCTION flag_missed_origins();
+
+-- Rejects completing a run that misses a strict origin requirement with neither a reason nor a flag, so on a device, where nothing flags.
+CREATE FUNCTION check_missed_origins() RETURNS TRIGGER LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM public.procedure_template_origin_requirements requirement
+        WHERE (requirement.procedure_template_namespace_id, requirement.procedure_template_id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id)
+          AND requirement.presence_id IN ('required', 'forbidden') AND requirement.range_enforcement_id = 'strict'
+    ) THEN
+        RETURN NULL;
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.origin_misses(NEW.namespace_id, NEW.id) missed
+        WHERE missed.presence_id <> 'hidden' AND missed.range_enforcement_id = 'strict'
+          AND NOT EXISTS (
+            SELECT 1 FROM public.procedure_origin_deviations explained
+            WHERE (explained.procedure_namespace_id, explained.procedure_id) = (NEW.namespace_id, NEW.id)
+              AND (explained.requirement_template_namespace_id, explained.requirement_template_id, explained.requirement_namespace_id, explained.requirement_id)
+                  = (missed.requirement_template_namespace_id, missed.requirement_template_id, missed.requirement_namespace_id, missed.requirement_id) AND explained.reason IS NOT NULL)
+          AND NOT EXISTS (
+            SELECT 1 FROM public.procedure_origin_flags flagged
+            WHERE (flagged.procedure_namespace_id, flagged.procedure_id) = (NEW.namespace_id, NEW.id)
+              AND (flagged.requirement_template_namespace_id, flagged.requirement_template_id, flagged.requirement_namespace_id, flagged.requirement_id)
+                  = (missed.requirement_template_namespace_id, missed.requirement_template_id, missed.requirement_namespace_id, missed.requirement_id))
+    ) THEN
+        RAISE EXCEPTION 'Strict origin requirement needs a reason' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+-- Asks on the device for the reason of a missed strict origin. Its name sorts after the trigger that flags, whose flag satisfies it on the server.
+CREATE CONSTRAINT TRIGGER procedures_origins AFTER UPDATE OF status_id ON procedures DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW WHEN (NEW.status_id = 'completed') EXECUTE FUNCTION check_missed_origins();
+
+-- Names, on the server, the recorder of a value who reads what a requirement hides and did not answer for it.
+CREATE FUNCTION flag_unblinded_value() RETURNS TRIGGER LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM public.procedure_template_origin_requirements requirement
+        WHERE (requirement.procedure_template_namespace_id, requirement.procedure_template_id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id) AND requirement.presence_id = 'hidden'
+    ) THEN
+        RETURN NULL;
+    END IF;
+    PERFORM authz.flag_origin_miss(NEW.procedure_namespace_id, NEW.procedure_id, missed.requirement_template_namespace_id, missed.requirement_template_id,
+        missed.requirement_namespace_id, missed.requirement_id, NEW.recorded_by_id)
+    FROM public.origin_misses(NEW.procedure_namespace_id, NEW.procedure_id) missed
+    WHERE missed.presence_id = 'hidden'
+          AND NOT EXISTS (
+            SELECT 1 FROM public.procedure_origin_deviations answered
+            WHERE (answered.procedure_namespace_id, answered.procedure_id) = (NEW.procedure_namespace_id, NEW.procedure_id) AND answered.person_id = NEW.recorded_by_id
+              AND (answered.requirement_template_namespace_id, answered.requirement_template_id, answered.requirement_namespace_id, answered.requirement_id)
+                  = (missed.requirement_template_namespace_id, missed.requirement_template_id, missed.requirement_namespace_id, missed.requirement_id));
+    RETURN NULL;
+END;
+$$;
+CREATE CONSTRAINT TRIGGER procedure_values_blinding_flags AFTER INSERT ON procedure_values DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW WHEN (NEW.recorded_by_id IS NOT NULL) EXECUTE FUNCTION flag_unblinded_value();
+-- Refuses a value whose recorder reads what a requirement hides and is named by neither an answer nor a flag, so on a device, where nothing flags. The answer is stored with the value because access changes later.
+CREATE FUNCTION check_unblinded_value() RETURNS TRIGGER LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM public.procedure_template_origin_requirements requirement
+        WHERE (requirement.procedure_template_namespace_id, requirement.procedure_template_id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id) AND requirement.presence_id = 'hidden'
+    ) THEN
+        RETURN NULL;
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.origin_misses(NEW.procedure_namespace_id, NEW.procedure_id) missed
+        WHERE missed.presence_id = 'hidden'
+          AND NOT EXISTS (
+            SELECT 1 FROM public.procedure_origin_deviations answered
+            WHERE (answered.procedure_namespace_id, answered.procedure_id) = (NEW.procedure_namespace_id, NEW.procedure_id) AND answered.person_id = NEW.recorded_by_id
+              AND (answered.requirement_template_namespace_id, answered.requirement_template_id, answered.requirement_namespace_id, answered.requirement_id)
+                  = (missed.requirement_template_namespace_id, missed.requirement_template_id, missed.requirement_namespace_id, missed.requirement_id))
+          AND NOT EXISTS (
+            SELECT 1 FROM public.procedure_origin_flags flagged
+            WHERE (flagged.procedure_namespace_id, flagged.procedure_id) = (NEW.procedure_namespace_id, NEW.procedure_id) AND flagged.person_id = NEW.recorded_by_id
+              AND (flagged.requirement_template_namespace_id, flagged.requirement_template_id, flagged.requirement_namespace_id, flagged.requirement_id)
+                  = (missed.requirement_template_namespace_id, missed.requirement_template_id, missed.requirement_namespace_id, missed.requirement_id))
+    ) THEN
+        RAISE EXCEPTION 'Recorder reads the hidden value' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+-- Its name sorts after the trigger that flags, whose flag satisfies it on the server.
+CREATE CONSTRAINT TRIGGER procedure_values_blindings AFTER INSERT ON procedure_values DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW WHEN (NEW.recorded_by_id IS NOT NULL) EXECUTE FUNCTION check_unblinded_value();
+
+-- Names, on the server, the recorder of a property a run writes who reads what a requirement hides and did not answer for it.
+CREATE FUNCTION flag_unblinded_property() RETURNS TRIGGER LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF (SELECT authz.user_id()) IS NULL OR NOT EXISTS (
+        SELECT 1 FROM public.procedure_template_origin_requirements requirement
+        WHERE (requirement.procedure_template_namespace_id, requirement.procedure_template_id) = (NEW.writing_procedure_template_namespace_id, NEW.writing_procedure_template_id) AND requirement.presence_id = 'hidden'
+    ) THEN
+        RETURN NULL;
+    END IF;
+    PERFORM authz.flag_origin_miss(NEW.writing_procedure_namespace_id, NEW.writing_procedure_id, missed.requirement_template_namespace_id, missed.requirement_template_id,
+        missed.requirement_namespace_id, missed.requirement_id, (SELECT authz.user_id()))
+    FROM public.origin_misses(NEW.writing_procedure_namespace_id, NEW.writing_procedure_id) missed
+    WHERE missed.presence_id = 'hidden'
+          AND NOT EXISTS (
+            SELECT 1 FROM public.procedure_origin_deviations answered
+            WHERE (answered.procedure_namespace_id, answered.procedure_id) = (NEW.writing_procedure_namespace_id, NEW.writing_procedure_id) AND answered.person_id = (SELECT authz.user_id())
+              AND (answered.requirement_template_namespace_id, answered.requirement_template_id, answered.requirement_namespace_id, answered.requirement_id)
+                  = (missed.requirement_template_namespace_id, missed.requirement_template_id, missed.requirement_namespace_id, missed.requirement_id));
+    RETURN NULL;
+END;
+$$;
+CREATE CONSTRAINT TRIGGER asset_property_values_blinding_flags AFTER INSERT ON asset_property_values DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW WHEN (NEW.writing_procedure_id IS NOT NULL) EXECUTE FUNCTION flag_unblinded_property();
+-- Refuses a property a run writes whose recorder reads what a requirement hides and is named by neither an answer nor a flag, so on a device, where nothing flags. The answer is stored with the value because access changes later.
+CREATE FUNCTION check_unblinded_property() RETURNS TRIGGER LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF (SELECT authz.user_id()) IS NULL OR NOT EXISTS (
+        SELECT 1 FROM public.procedure_template_origin_requirements requirement
+        WHERE (requirement.procedure_template_namespace_id, requirement.procedure_template_id) = (NEW.writing_procedure_template_namespace_id, NEW.writing_procedure_template_id) AND requirement.presence_id = 'hidden'
+    ) THEN
+        RETURN NULL;
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.origin_misses(NEW.writing_procedure_namespace_id, NEW.writing_procedure_id) missed
+        WHERE missed.presence_id = 'hidden'
+          AND NOT EXISTS (
+            SELECT 1 FROM public.procedure_origin_deviations answered
+            WHERE (answered.procedure_namespace_id, answered.procedure_id) = (NEW.writing_procedure_namespace_id, NEW.writing_procedure_id) AND answered.person_id = (SELECT authz.user_id())
+              AND (answered.requirement_template_namespace_id, answered.requirement_template_id, answered.requirement_namespace_id, answered.requirement_id)
+                  = (missed.requirement_template_namespace_id, missed.requirement_template_id, missed.requirement_namespace_id, missed.requirement_id))
+          AND NOT EXISTS (
+            SELECT 1 FROM public.procedure_origin_flags flagged
+            WHERE (flagged.procedure_namespace_id, flagged.procedure_id) = (NEW.writing_procedure_namespace_id, NEW.writing_procedure_id) AND flagged.person_id = (SELECT authz.user_id())
+              AND (flagged.requirement_template_namespace_id, flagged.requirement_template_id, flagged.requirement_namespace_id, flagged.requirement_id)
+                  = (missed.requirement_template_namespace_id, missed.requirement_template_id, missed.requirement_namespace_id, missed.requirement_id))
+    ) THEN
+        RAISE EXCEPTION 'Recorder reads the hidden value' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+-- Its name sorts after the trigger that flags, whose flag satisfies it on the server.
+CREATE CONSTRAINT TRIGGER asset_property_values_blindings AFTER INSERT ON asset_property_values DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW WHEN (NEW.writing_procedure_id IS NOT NULL) EXECUTE FUNCTION check_unblinded_property();
+
+-- Refuses completing a run while a recorder who read what a strict requirement hides gave no reason. It is judged at once, so a flag raised by the same upload refuses nothing.
+CREATE FUNCTION check_blinding_reasons() RETURNS TRIGGER LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_template_origin_requirements requirement
+        WHERE (requirement.procedure_template_namespace_id, requirement.procedure_template_id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id)
+          AND requirement.presence_id = 'hidden' AND requirement.range_enforcement_id = 'strict'
+          AND (EXISTS (
+                SELECT 1 FROM public.procedure_origin_deviations unexplained
+                WHERE (unexplained.procedure_namespace_id, unexplained.procedure_id) = (NEW.namespace_id, NEW.id) AND unexplained.reason IS NULL
+                  AND (unexplained.requirement_namespace_id, unexplained.requirement_id) = (requirement.namespace_id, requirement.id))
+            OR EXISTS (
+                SELECT 1 FROM public.procedure_origin_flags flagged
+                WHERE (flagged.procedure_namespace_id, flagged.procedure_id) = (NEW.namespace_id, NEW.id)
+                  AND (flagged.requirement_namespace_id, flagged.requirement_id) = (requirement.namespace_id, requirement.id)
+                  AND NOT EXISTS (
+                    SELECT 1 FROM public.procedure_origin_deviations explained
+                    WHERE (explained.procedure_namespace_id, explained.procedure_id, explained.requirement_namespace_id, explained.requirement_id, explained.person_id)
+                          = (flagged.procedure_namespace_id, flagged.procedure_id, flagged.requirement_namespace_id, flagged.requirement_id, flagged.person_id) AND explained.reason IS NOT NULL)))
+    ) THEN
+        RAISE EXCEPTION 'Strict blinding requirement needs a reason' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+CREATE TRIGGER procedures_blindings AFTER UPDATE OF status_id ON procedures
+    FOR EACH ROW WHEN (OLD.status_id <> 'completed' AND NEW.status_id = 'completed') EXECUTE FUNCTION check_blinding_reasons();
 
 -- Refuses a run that ends completed while an output that is neither nullable nor defaulted has no value outside an aborted attempt.
 CREATE FUNCTION check_required_outputs() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -5681,6 +6265,15 @@ SELECT flagged.* FROM (
     WHERE NOT EXISTS (SELECT 1 FROM public.procedure_values newest
         WHERE (newest.procedure_namespace_id, newest.procedure_id, newest.variable_namespace_id, newest.variable_id)
             = (later.procedure_namespace_id, later.procedure_id, later.variable_namespace_id, later.variable_id) AND newest.version > later.version)
+      -- A correction in a run the deciding run no longer reads through its binding asks nothing.
+      AND NOT EXISTS (SELECT 1 FROM public.procedure_decisions decision
+        JOIN public.procedure_bound_values bound ON (bound.procedure_namespace_id, bound.procedure_id) = (decision.parent_procedure_namespace_id, decision.parent_procedure_id)
+        WHERE (decision.namespace_id, decision.id) = (input.decision_namespace_id, input.decision_id)
+          AND (bound.source_procedure_namespace_id, bound.source_procedure_id, bound.source_variable_namespace_id, bound.source_variable_id)
+              = (read.procedure_namespace_id, read.procedure_id, read.variable_namespace_id, read.variable_id)
+          AND NOT EXISTS (SELECT 1 FROM public.procedure_decision_frames current
+            WHERE (current.namespace_id, current.id, current.value_resource_namespace_id, current.value_resource_id, current.value_namespace_id, current.value_id)
+                = (decision.namespace_id, decision.id, read.procedure_namespace_id, read.procedure_id, read.namespace_id, read.id)))
     UNION ALL
     SELECT input.decision_namespace_id, input.decision_id, input.namespace_id, input.id, later.namespace_id, later.id, later.asset_namespace_id, later.asset_id
     FROM public.procedure_decision_inputs input
@@ -5699,6 +6292,20 @@ SELECT flagged.* FROM (
     WHERE NOT EXISTS (SELECT 1 FROM public.procedure_decision_frames newest
         WHERE (newest.namespace_id, newest.id, newest.variable_namespace_id, newest.variable_id, newest.value_resource_namespace_id, newest.value_resource_id)
             = (held.namespace_id, held.id, held.variable_namespace_id, held.variable_id, held.value_resource_namespace_id, held.value_resource_id) AND newest.version > held.version)
+    UNION ALL
+    SELECT input.decision_namespace_id, input.decision_id, input.namespace_id, input.id, held.value_namespace_id, held.value_id, held.value_resource_namespace_id, held.value_resource_id
+    FROM public.procedure_decision_inputs input
+    JOIN public.procedure_decisions decision ON (decision.namespace_id, decision.id) = (input.decision_namespace_id, input.decision_id)
+    JOIN public.procedure_values read ON (read.procedure_namespace_id, read.procedure_id, read.namespace_id, read.id)
+        = (input.value_resource_namespace_id, input.value_resource_id, input.value_namespace_id, input.value_id)
+    JOIN public.procedure_bound_values bound ON (bound.procedure_namespace_id, bound.procedure_id, bound.source_procedure_namespace_id, bound.source_procedure_id, bound.source_variable_namespace_id, bound.source_variable_id)
+        = (decision.parent_procedure_namespace_id, decision.parent_procedure_id, read.procedure_namespace_id, read.procedure_id, read.variable_namespace_id, read.variable_id)
+    JOIN public.procedure_decision_frames held ON (held.namespace_id, held.id, held.variable_namespace_id, held.variable_id)
+        = (decision.namespace_id, decision.id, bound.variable_namespace_id, bound.variable_id)
+    WHERE NOT EXISTS (SELECT 1 FROM public.procedure_decision_frames newer
+        WHERE (newer.namespace_id, newer.id, newer.variable_namespace_id, newer.variable_id) = (held.namespace_id, held.id, held.variable_namespace_id, held.variable_id)
+          AND (newer.version > held.version
+            OR (newer.value_resource_namespace_id, newer.value_resource_id, newer.value_namespace_id, newer.value_id) = (read.procedure_namespace_id, read.procedure_id, read.namespace_id, read.id)))
 ) flagged
 WHERE NOT EXISTS (SELECT 1 FROM public.procedure_decision_evaluations evaluation
     WHERE (evaluation.decision_namespace_id, evaluation.decision_id, evaluation.value_resource_namespace_id, evaluation.value_resource_id, evaluation.value_namespace_id, evaluation.value_id)
@@ -6805,7 +7412,9 @@ CREATE POLICY values_select ON public.values FOR SELECT TO authenticated, bot_in
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
             OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
         OR (resource_namespace_id, resource_id) IN (SELECT * FROM public.readable_templates())
-        OR (resource_namespace_id, resource_id) IN (SELECT * FROM public.readable_models()));
+        OR (resource_namespace_id, resource_id) IN (SELECT * FROM public.readable_models())
+        OR (resource_namespace_id, resource_id, declaration_namespace_id, declaration_id) IN (
+            SELECT bound.source_procedure_namespace_id, bound.source_procedure_id, bound.source_variable_namespace_id, bound.source_variable_id FROM public.procedure_bound_values bound));
 CREATE POLICY values_insert ON public.values FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
@@ -6831,7 +7440,9 @@ CREATE POLICY values_blocked ON public.values AS RESTRICTIVE FOR ALL TO authenti
 GRANT SELECT, INSERT ON procedure_values TO authenticated, bot_installation, delegated;
 CREATE POLICY procedure_values_select ON procedure_values FOR SELECT TO authenticated, bot_installation, delegated
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
-        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        OR (procedure_namespace_id, procedure_id, variable_namespace_id, variable_id) IN (
+            SELECT bound.source_procedure_namespace_id, bound.source_procedure_id, bound.source_variable_namespace_id, bound.source_variable_id FROM public.procedure_bound_values bound));
 CREATE POLICY procedure_values_insert ON procedure_values FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
@@ -7025,6 +7636,65 @@ CREATE POLICY procedure_stop_reversals_installation_insert ON procedure_stop_rev
 CREATE POLICY procedure_stop_reversals_blocked ON procedure_stop_reversals AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+-- A binding belongs to the run that reads through it, and its writer reads the value it takes.
+GRANT SELECT, INSERT ON procedure_bound_values TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_bound_values_select ON procedure_bound_values FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+CREATE POLICY procedure_bound_values_insert ON procedure_bound_values FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (procedure_namespace_id, procedure_id) IN (SELECT run.namespace_id, run.id FROM public.procedures run WHERE NOT run.archived)
+        AND (source_procedure_namespace_id, source_procedure_id) IN (SELECT source.namespace_id, source.id FROM public.procedures source)
+        AND (procedure_template_namespace_id, procedure_template_id, variable_namespace_id, variable_id)
+            IN (SELECT declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id FROM public.value_declarations declaration)
+        AND (source_procedure_template_namespace_id, source_procedure_template_id, source_variable_namespace_id, source_variable_id)
+            IN (SELECT declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id FROM public.value_declarations declaration));
+CREATE POLICY procedure_bound_values_user_insert ON procedure_bound_values AS RESTRICTIVE FOR INSERT TO authenticated, delegated
+    WITH CHECK (bound_by_id = (SELECT authz.user_id())
+        AND bound_by_installation_namespace_id IS NULL
+        AND bound_by_id IN (SELECT binder.id FROM public.users binder));
+CREATE POLICY procedure_bound_values_installation_insert ON procedure_bound_values AS RESTRICTIVE FOR INSERT TO bot_installation
+    WITH CHECK (bound_by_id IS NULL
+        AND bound_by_installation_namespace_id = (SELECT authz.acting_installation_namespace_id())
+        AND bound_by_installation_id = (SELECT authz.acting_installation_id())
+        AND (organization_namespace_id, organization_id, bound_by_installation_namespace_id, bound_by_installation_id)
+            IN (SELECT installation.organization_namespace_id, installation.organization_id, installation.namespace_id, installation.id FROM public.app_installations installation));
+CREATE POLICY procedure_bound_values_blocked ON procedure_bound_values AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+-- A reason for a missed origin belongs to the run, open or completed, and a flag is the server's.
+GRANT SELECT, INSERT ON procedure_origin_deviations TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_origin_deviations_select ON procedure_origin_deviations FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+CREATE POLICY procedure_origin_deviations_insert ON procedure_origin_deviations FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (procedure_namespace_id, procedure_id) IN (SELECT run.namespace_id, run.id FROM public.resources run)
+        AND (person_id IS NULL OR (person_id = (SELECT authz.user_id())
+            AND person_id IN (SELECT recorder.id FROM public.users recorder)))
+        AND (person_id IS NOT NULL OR reason IS NOT NULL)
+        AND (procedure_namespace_id, procedure_id, requirement_template_namespace_id, requirement_template_id)
+            IN (SELECT run.namespace_id, run.id, run.procedure_template_namespace_id, run.procedure_template_id FROM public.procedures run WHERE NOT run.archived)
+        AND (requirement_template_namespace_id, requirement_template_id, requirement_namespace_id, requirement_id, person_id IS NOT NULL)
+            IN (SELECT requirement.procedure_template_namespace_id, requirement.procedure_template_id, requirement.namespace_id, requirement.id, requirement.presence_id = 'hidden'
+                FROM public.procedure_template_origin_requirements requirement));
+GRANT UPDATE (reason) ON procedure_origin_deviations TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_origin_deviations_update ON procedure_origin_deviations FOR UPDATE TO authenticated, bot_installation, delegated
+    USING (person_id = (SELECT authz.user_id()) AND reason IS NULL)
+    WITH CHECK (person_id = (SELECT authz.user_id()) AND reason IS NOT NULL);
+CREATE POLICY procedure_origin_deviations_blocked ON procedure_origin_deviations AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+GRANT SELECT ON procedure_origin_flags TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_origin_flags_select ON procedure_origin_flags FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+CREATE POLICY procedure_origin_flags_blocked_select ON procedure_origin_flags AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 -- A correction and a deviation belong to the run of their value, and an evaluation to the run of its decision.
 GRANT SELECT, INSERT ON procedure_value_corrections TO authenticated, bot_installation, delegated;
 CREATE POLICY procedure_value_corrections_select ON procedure_value_corrections FOR SELECT TO authenticated, bot_installation, delegated
@@ -7243,6 +7913,18 @@ CREATE TRIGGER procedure_stop_reversals_audit AFTER INSERT OR DELETE ON procedur
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
 -- Records each changed `procedure_stop_reversals` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_stop_reversals_update_audit AFTER UPDATE ON procedure_stop_reversals
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records each inserted or deleted `procedure_bound_values` row in connetto's `audit_events`.
+CREATE TRIGGER procedure_bound_values_audit AFTER INSERT OR DELETE ON procedure_bound_values
+    FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records each changed `procedure_bound_values` row in connetto's `audit_events`.
+CREATE TRIGGER procedure_bound_values_update_audit AFTER UPDATE ON procedure_bound_values
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records each inserted or deleted `procedure_origin_deviations` row in connetto's `audit_events`.
+CREATE TRIGGER procedure_origin_deviations_audit AFTER INSERT OR DELETE ON procedure_origin_deviations
+    FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records each changed `procedure_origin_deviations` row in connetto's `audit_events`.
+CREATE TRIGGER procedure_origin_deviations_update_audit AFTER UPDATE ON procedure_origin_deviations
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 -- Records each inserted or deleted `procedure_loop_decisions` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_loop_decisions_audit AFTER INSERT OR DELETE ON procedure_loop_decisions

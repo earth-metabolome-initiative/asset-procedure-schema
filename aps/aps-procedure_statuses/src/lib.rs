@@ -18,8 +18,9 @@ pub mod procedure_bound_values_model {
         ::diesel::Associations,
         ::diesel_builders::prelude::TableModel,
     )]
-    /// A variable of a root run taking the value a completed run of another
-    /// root recorded.
+    /// A variable of a run taking the value a completed run of another root
+    /// recorded, in every version of it. The last binding of a variable counts,
+    /// until the run records its own value.
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
     #[diesel(belongs_to(aps_users::User, foreign_key = bound_by_id))]
@@ -193,16 +194,63 @@ pub mod procedure_bound_values_model {
         bound_by_installation_id: Option<::rosetta_uuid::Uuid>,
         /// When the value was bound, by the clock of the device that recorded
         /// it.
-        #[infallible]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         bound_at: ::rosetta_utc::TimestampUTC,
+        /// Order of the bindings of one variable, the first 1.
+        #[table_model(database_default)]
+        version: i32,
     }
     ::diesel_builders::prelude::unique_index!(
         procedure_bound_values::procedure_namespace_id,
         procedure_bound_values::procedure_id,
         procedure_bound_values::variable_namespace_id,
-        procedure_bound_values::variable_id
+        procedure_bound_values::variable_id,
+        procedure_bound_values::version,
+        procedure_bound_values::organization_namespace_id,
+        procedure_bound_values::organization_id
     );
+    impl ::diesel_builders::ValidateColumn<procedure_bound_values::bound_at>
+        for <procedure_bound_values::table as ::diesel_builders::TableExt>::NewValues
+    {
+        type Error = ::validation_errors::ValidationError;
+        #[inline]
+        fn validate_column(bound_at: &::rosetta_utc::TimestampUTC) -> Result<(), Self::Error> {
+            use diesel::Column;
+            if *bound_at
+                > ::rosetta_utc::TimestampUTC::from(
+                    *::rosetta_utc::TimestampUTC::now() + ::core::time::Duration::from_secs(300),
+                )
+            {
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::procedure_bound_values::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[crate::procedure_bound_values::bound_at::NAME],
+                        "bound_at <= (now() + '00:05:00'::INTERVAL)",
+                    ),
+                );
+            }
+            Ok(())
+        }
+    }
+    impl ::diesel_builders::ValidateColumn<procedure_bound_values::version>
+        for <procedure_bound_values::table as ::diesel_builders::TableExt>::NewValues
+    {
+        type Error = ::validation_errors::ValidationError;
+        #[inline]
+        fn validate_column(version: &i32) -> Result<(), Self::Error> {
+            use diesel::Column;
+            if version <= &0i32 {
+                return Err(
+                    ::validation_errors::ValidationError::strictly_greater_than_value(
+                        <crate::procedure_bound_values::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        crate::procedure_bound_values::version::NAME,
+                        0f64,
+                    ),
+                );
+            }
+            Ok(())
+        }
+    }
     impl ::diesel_builders::ValidateRecord<procedure_bound_values::table>
         for <procedure_bound_values::table as ::diesel_builders::TableExt>::NewValues
     {

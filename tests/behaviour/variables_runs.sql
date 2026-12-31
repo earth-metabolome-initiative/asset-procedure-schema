@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(603);
+SELECT plan(724);
 
 -- A scan model and one scan, whose file the founder attaches before the scan names it.
 SELECT pg_temp.new_model('d1000000-0000-7000-8000-000000000001', 'scan model', NULL, 'digital_asset_models');
@@ -750,19 +750,19 @@ SELECT lives_ok($$
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'an origin miss stores its reason and a hidden guideline stores a separate row for each of two recorders');
 SELECT lives_ok($$
+  SELECT pg_temp.complete(11);
   SELECT pg_temp.insert_row('procedure_origin_flags', pg_temp.entity(pg_temp.u('e8', 1))
     || pg_temp.key('procedure', pg_temp.u('cc', 11)) || pg_temp.key('requirement', pg_temp.u('b9', 1))
     || pg_temp.key('requirement_template', pg_temp.u('cb', 11))
-    || '{"flagged_at":"2000-01-01T00:00:00Z"}');
+    || '{"presence_id":"required","flagged_at":"2000-01-01T00:00:00Z"}');
   SELECT pg_temp.insert_row('procedure_origin_flags', pg_temp.entity(pg_temp.u('e8', 2))
     || pg_temp.key('procedure', pg_temp.u('cc', 11)) || pg_temp.key('requirement', pg_temp.u('b9', 3))
     || pg_temp.key('requirement_template', pg_temp.u('cb', 11))
-    || '{"person_id":"10000000-0000-7000-8000-000000000001"}');
+    || '{"presence_id":"hidden","person_id":"10000000-0000-7000-8000-000000000001"}');
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'an ordinary origin flag names no person and a hidden origin flag names its recorder');
 SELECT is((SELECT flagged_at FROM procedure_origin_flags WHERE id = pg_temp.u('e8', 1)), now(), 'the server stamps the origin flag');
 SELECT lives_ok($$
-  SELECT pg_temp.complete(11);
   SELECT pg_temp.insert_row('procedure_origin_deviations', pg_temp.entity(pg_temp.u('e7', 4))
     || pg_temp.key('procedure', pg_temp.u('cc', 11)) || pg_temp.key('requirement', pg_temp.u('b9', 3))
     || pg_temp.key('requirement_template', pg_temp.u('cb', 11))
@@ -1098,7 +1098,7 @@ SELECT lives_ok($$
   SELECT pg_temp.insert_row('procedure_origin_flags', pg_temp.entity(pg_temp.u('e8', 3))
     || pg_temp.key('procedure', pg_temp.u('cc', 503)) || pg_temp.key('requirement', pg_temp.u('b9', 2))
     || pg_temp.key('requirement_template', pg_temp.u('cb', 11))
-    || '{"person_id":"10000000-0000-7000-8000-000000000001"}');
+    || '{"presence_id":"hidden","person_id":"10000000-0000-7000-8000-000000000001"}');
   SELECT pg_temp.complete(503);
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'a completed follow-up retains its guideline flag without a recorder reason');
@@ -1111,6 +1111,88 @@ SELECT lives_ok($$
   RESET ROLE;
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'a parent with an open analysis child records its abort');
+
+-- A run reads the value an earlier run of another protocol recorded.
+SAVEPOINT bound_values;
+-- Binds `variable` of `run` to `source_variable` of the run `source`, as the caller.
+CREATE FUNCTION pg_temp.bind_value(number INTEGER, run INTEGER, variable INTEGER, source INTEGER, source_variable INTEGER, binding_version INTEGER DEFAULT 1) RETURNS VOID LANGUAGE plpgsql AS $$
+DECLARE
+  source_template UUID := (SELECT procedure_template_id FROM procedures WHERE id = pg_temp.u('cc', source));
+  run_template UUID := (SELECT procedure_template_id FROM procedures WHERE id = pg_temp.u('cc', run));
+BEGIN
+  SET LOCAL ROLE authenticated;
+  PERFORM pg_temp.insert_row('procedure_bound_values', pg_temp.entity(pg_temp.u('e6', 9200 + number)) || pg_temp.key('procedure', pg_temp.u('cc', run)) || pg_temp.key('procedure_template', run_template)
+    || pg_temp.key('variable', pg_temp.u('b1', variable)) || pg_temp.key('source_procedure', pg_temp.u('cc', source)) || pg_temp.key('source_procedure_template', source_template)
+    || pg_temp.key('source_variable', pg_temp.u('b1', source_variable))
+    || jsonb_build_object('namespace_id', authz.caller_namespace(), 'version', binding_version, 'bound_by_id', authz.user_id(), 'bound_at', now()));
+  RESET ROLE;
+END
+$$;
+GRANT EXECUTE ON FUNCTION pg_temp.entity(UUID), pg_temp.key(TEXT, UUID), pg_temp.insert_row(REGCLASS, JSONB) TO authenticated;
+-- The current reading of a variable of a run, with the run it comes from.
+CREATE FUNCTION pg_temp.read_bound(run INTEGER, variable INTEGER) RETURNS TEXT LANGUAGE sql AS $$
+  SELECT string_agg(format('%s of %s in version %s', stored.float_value, ltrim(right(held.source_procedure_id::TEXT, 4), '0'), held.version), ', ' ORDER BY held.version)
+    FROM frame_values held JOIN public.values stored ON (stored.resource_id, stored.id) = (held.value_resource_id, held.value_id)
+    WHERE (held.procedure_id, held.variable_id) = (pg_temp.u('cc', run), pg_temp.u('b1', variable))
+$$;
+SELECT lives_ok($$
+  SELECT pg_temp.start_run(pg_temp.u('cc', 9201), pg_temp.u('cb', 1), 'in_progress', NULL, NULL);
+  SELECT pg_temp.record(9201, 9201, 1, 1, '{"float_value":20}'), pg_temp.record(9202, 9201, 2, 1, '{"integer_value":4}'),
+    pg_temp.record(9203, 9201, 11, 1, pg_temp.key('bound_asset_model', pg_temp.u('d2', 2)) || pg_temp.key('bound_asset', pg_temp.u('da', 11)));
+  SELECT pg_temp.complete(9201);
+  SELECT pg_temp.start_run(pg_temp.u('cc', 9202), pg_temp.u('cb', 1), 'in_progress', NULL, NULL);
+  SELECT pg_temp.record(9204, 9202, 1, 1, '{"float_value":30}');
+  SELECT pg_temp.start_run(pg_temp.u('cc', 9203), pg_temp.u('cb', 11), 'in_progress', NULL, NULL);
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'a weighing completes, another is under way and a follow-up starts');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.bind_value(21, 9203, 51, 9202, 1)$$, '23514', 'Bound value needs a completed run of another root procedure', 'T363 refuses the value of a run in progress');
+SELECT throws_ok($$SELECT pg_temp.bind_value(22, 10, 34, 101, 1)$$, '23514', 'Bound value needs a completed run of another root procedure', 'T363 refuses the value of a run under the same root');
+SELECT throws_ok($$SELECT pg_temp.bind_value(23, 9203, 51, 9201, 18)$$, '23514', 'Bound value source holds no value', 'T363 refuses a variable its run left empty');
+SELECT throws_ok($$SELECT pg_temp.bind_value(24, 9203, 51, 9201, 2)$$, '23514', 'Bound value kinds differ', 'T364 refuses a count for a mass');
+SELECT throws_ok($$SELECT pg_temp.bind_value(25, 9203, 51, 9201, 11)$$, '23514', 'Bound value cannot be an asset', 'T679 refuses the sample of an earlier run');
+SELECT throws_ok($$SELECT pg_temp.bind_value(26, 9202, 18, 9201, 1)$$, '23514', 'Bound variable is not one its run records', 'T365 refuses an output');
+SELECT throws_ok($$SELECT pg_temp.bind_value(27, 9202, 1, 9201, 1)$$, '23514', 'Bound variable is not one its run records', 'T365 refuses a variable holding its own value');
+SELECT throws_ok($$SELECT pg_temp.bind_value(28, 9203, 51, 9201, 1, 2)$$, '23514', 'Version follows no previous version', 'T680 refuses a second binding without a first');
+SELECT lives_ok($$SELECT pg_temp.bind_value(1, 9203, 51, 9201, 1), pg_temp.bind_value(2, 10, 34, 9201, 1); SET CONSTRAINTS ALL IMMEDIATE$$,
+  'T363 T364 T365 bind a root input and a local to the mass of a completed run of another root');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.read_bound(9203, 51), '20 of 9201 in version 1', 'T363 the follow-up reads the mass and the run it comes from');
+SELECT lives_ok($$
+  SELECT pg_temp.insert_row('procedure_decision_inputs', pg_temp.entity(pg_temp.u('df', 9201)) || pg_temp.key('decision', pg_temp.u('de', 5)) || pg_temp.key('value', pg_temp.u('a1', 9201))
+    || pg_temp.key('value_resource', pg_temp.u('cc', 9201)) || '{"read_name":"optional observation"}');
+  SELECT pg_temp.record(9205, 9201, 1, 2, '{"float_value":21}');
+  SELECT pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(pg_temp.u('ac', 9205)) || pg_temp.key('procedure', pg_temp.u('cc', 9201)) || pg_temp.key('variable', pg_temp.u('b1', 1))
+    || '{"version":2,"reason":"The tare was corrected.","flips_decisions":false}');
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'T366 a decision reads the bound mass, which is corrected in its run');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.read_bound(9203, 51), '20 of 9201 in version 1, 21 of 9201 in version 2', 'T366 the correction reaches the follow-up');
+SELECT results_eq($$SELECT value_id FROM procedure_decision_flags WHERE decision_id = pg_temp.u('de', 5)$$, $$VALUES (pg_temp.u('a1', 9205))$$, 'T366 flags the decision that read the bound mass');
+-- A colleague who reads the follow-up alone.
+SAVEPOINT bound_reader;
+INSERT INTO user_grants (resource_namespace_id, resource_id, resource_kind, organization_namespace_id, organization_id, user_id, role)
+  VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('cc', 9203), 'ownable', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002', 'reader');
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
+SET LOCAL ROLE authenticated;
+SELECT results_eq($$SELECT float_value FROM public.values WHERE resource_id = pg_temp.u('cc', 9201) ORDER BY float_value$$, 'VALUES (20::DOUBLE PRECISION), (21)',
+  'T682 a reader of the follow-up reads the bound mass in each version and no other value of its run');
+SELECT is((SELECT count(*) FROM frame_values WHERE procedure_id = pg_temp.u('cc', 9203)), 2::BIGINT, 'T682 the reader finds both versions in the frame of the follow-up');
+SELECT is((SELECT count(*) FROM procedures WHERE id = pg_temp.u('cc', 9201)), 0::BIGINT, 'T682 the reader does not read the earlier run');
+RESET ROLE;
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
+ROLLBACK TO bound_reader;
+SELECT lives_ok($$SELECT pg_temp.complete(9202); SELECT pg_temp.bind_value(3, 9203, 51, 9202, 1, 2), pg_temp.bind_value(4, 10, 34, 9202, 1, 2); SET CONSTRAINTS ALL IMMEDIATE$$,
+  'T680 bind again, to the run that was meant');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.read_bound(9203, 51), '30 of 9202 in version 1', 'T680 the follow-up reads the last binding alone');
+SELECT results_eq($$SELECT value_id FROM procedure_decision_flags WHERE decision_id = pg_temp.u('de', 5)$$, $$VALUES (pg_temp.u('a1', 9204))$$,
+  'T680 flags the decision that read the first binding, by the value of the last one');
+SELECT lives_ok($$SELECT pg_temp.record(9206, 9203, 51, 1, '{"float_value":25}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'T681 the follow-up records its own mass');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.read_bound(9203, 51), '25 of 9203 in version 1', 'T681 the own mass is the one read');
+SELECT throws_ok($$SELECT pg_temp.bind_value(29, 9203, 51, 9201, 1, 3)$$, '23514', 'Bound variable is not one its run records', 'T681 refuses a binding after the own mass');
+SELECT lives_ok($$SELECT pg_temp.start_run(pg_temp.u('cc', 9204), pg_temp.u('cb', 11), 'in_progress', NULL, NULL), pg_temp.complete(9204)$$, 'a follow-up completes without its mass');
+SELECT throws_ok($$SELECT pg_temp.bind_value(30, 9204, 51, 9201, 1)$$, '23514', 'Closed frame does not accept this variable', 'T365 refuses a binding once the run completed');
+ROLLBACK TO bound_values;
 
 SELECT lives_ok($$
   SELECT pg_temp.record(807, 10, 34, 1, '{"float_value":9}');
@@ -1658,6 +1740,451 @@ SELECT results_eq('SELECT * FROM pg_temp.sources(311)', $$VALUES (pg_temp.u('da'
 UPDATE procedures SET status_id = 'aborted', ended_at = now(), note = 'The lot was dropped.' WHERE id = pg_temp.u('cc', 334);
 SELECT is_empty('SELECT * FROM pg_temp.sources(311)', 'T145 takes no source from an aborted run');
 ROLLBACK TO shared_assets;
+
+-- The origin of what a run takes, judged when it completes by the runs its performer reads. The server flags a strict requirement missed without a reason.
+SAVEPOINT origins;
+INSERT INTO catalog_functions (id, result_kind_id, use_id, label, description, owner_namespace_id, owner_id)
+  SELECT function_id, 'boolean', 'constraint', function_id, 'Compares two arguments.', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', pg_temp.u('c5', 9300 + number)
+    FROM (VALUES (1, 'same_asset'), (2, 'is_asset'), (3, 'descends_from'), (4, 'at_least'), (5, 'at_most'), (6, 'equals')) listed(number, function_id);
+INSERT INTO value_declarations (namespace_id, id, owner_namespace_id, owner_id, table_name_id, value_kind_id, storage_id, minimum_float, maximum_float)
+  SELECT 'bc3cf2e2-768c-4af9-bf86-65f23378a212', pg_temp.u('c5', 93000 + 10 * number + place), 'bc3cf2e2-768c-4af9-bf86-65f23378a212', pg_temp.u('c5', 9300 + number), 'catalog_function_parameters',
+      kinds[place], CASE kinds[place] WHEN 'number' THEN 'float' ELSE kinds[place] END::public.value_storage, CASE kinds[place] WHEN 'number' THEN '-Infinity'::DOUBLE PRECISION END, CASE kinds[place] WHEN 'number' THEN 'Infinity'::DOUBLE PRECISION END
+    FROM (VALUES (1, ARRAY['asset', 'asset']), (2, ARRAY['asset', 'asset']), (3, ARRAY['asset', 'asset_model']), (4, ARRAY['number', 'number']), (5, ARRAY['number', 'number']), (6, ARRAY['number', 'number'])) listed(number, kinds),
+      generate_series(1, 2) place;
+INSERT INTO catalog_function_parameters (owner_namespace_id, owner_id, namespace_id, id, catalog_function_id, position, name, label, description, value_kind_id, unit_rule_id, unit_position, ratio_scale)
+  SELECT declared.owner_namespace_id, declared.owner_id, declared.namespace_id, declared.id, function.id, place, 'argument ' || place, 'Argument', 'What the function compares.', declared.value_kind_id,
+      CASE WHEN declared.value_kind_id = 'number' THEN CASE place WHEN 1 THEN 'any' ELSE 'parameter' END END, CASE WHEN declared.value_kind_id = 'number' AND place = 2 THEN 1 END,
+      CASE WHEN declared.value_kind_id = 'number' THEN FALSE END
+    FROM catalog_functions function JOIN value_declarations declared ON declared.owner_id = function.owner_id
+    CROSS JOIN LATERAL (SELECT right(declared.id::TEXT, 1)::INTEGER) numbered(place)
+    WHERE function.id IN ('same_asset', 'is_asset', 'descends_from', 'at_least', 'at_most', 'equals');
+CREATE FUNCTION pg_temp.holds_asset(number INTEGER, template INTEGER, variable_name TEXT, direction TEXT, role TEXT, model INTEGER DEFAULT 1) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.variable(number, template, variable_name, direction, jsonb_build_object('value_kind_id', 'asset', 'storage_id', 'asset', 'role_id', role, 'requires_asset', false, 'nullable', direction = 'output')
+    || pg_temp.key('asset_model', pg_temp.u('d2', model)))
+$$;
+CREATE FUNCTION pg_temp.holds_number(number INTEGER, template INTEGER, variable_name TEXT, direction TEXT, unit TEXT) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.variable(number, template, variable_name, direction, jsonb_build_object('value_kind_id', 'number', 'storage_id', 'float', 'unit', unit, 'minimum_float', 0, 'maximum_float', 100, 'nullable', direction <> 'input'))
+$$;
+CREATE FUNCTION pg_temp.takes(value INTEGER, run INTEGER, variable INTEGER, asset INTEGER) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.record(value, run, variable, 1, pg_temp.key('bound_asset_model', held.model_id) || pg_temp.key('bound_asset', held.id)) FROM assets held WHERE held.id = pg_temp.u('da', asset)
+$$;
+-- Requires of the input of `template` that it comes from `required`, and optionally that `function_id` holds over a variable of the origin run and `compared`, a variable or a fixed value.
+CREATE FUNCTION pg_temp.requires(template INTEGER, input INTEGER, required INTEGER, details JSONB DEFAULT '{}', function_id TEXT DEFAULT NULL, origin_variable INTEGER DEFAULT NULL, compared INTEGER DEFAULT NULL, fixed JSONB DEFAULT NULL)
+RETURNS VOID LANGUAGE plpgsql AS $$
+DECLARE
+  shared JSONB := pg_temp.key('procedure_template', pg_temp.u('cb', template));
+  origin JSONB;
+BEGIN
+  SELECT pg_temp.key('required_template', owner_id) || pg_temp.key('required_template_organization', organization_id) INTO origin FROM value_declarations WHERE id = pg_temp.u('b1', required);
+  PERFORM pg_temp.insert_row('procedure_template_origin_requirements', pg_temp.entity(pg_temp.u('b9', template)) || shared || origin || pg_temp.key('input_variable', pg_temp.u('b1', input))
+    || pg_temp.key('required_variable', pg_temp.u('b1', required)) || jsonb_build_object('input_value_kind_id', (SELECT value_kind_id FROM value_declarations WHERE id = pg_temp.u('b1', input)),
+      'presence_id', 'required', 'through_sources', false, 'range_enforcement_id', 'strict') || details);
+  IF function_id IS NULL THEN RETURN; END IF;
+  PERFORM pg_temp.insert_row('procedure_template_origin_conditions', pg_temp.entity(pg_temp.u('b8', template)) || shared || origin || pg_temp.key('requirement', pg_temp.u('b9', template)) || jsonb_build_object('catalog_function_id', function_id));
+  PERFORM pg_temp.insert_row('procedure_template_origin_condition_arguments', pg_temp.entity(pg_temp.u('b8', 10 * template + 1)) || shared || origin || pg_temp.key('condition', pg_temp.u('b8', template))
+    || pg_temp.key('origin_variable', pg_temp.u('b1', origin_variable)) || '{"position":1,"fixed":false}');
+  PERFORM pg_temp.insert_row('procedure_template_origin_condition_arguments', pg_temp.entity(pg_temp.u('b8', 10 * template + 2)) || shared || origin || pg_temp.key('condition', pg_temp.u('b8', template))
+    || CASE WHEN compared IS NOT NULL THEN pg_temp.key('requiring_variable', pg_temp.u('b1', compared)) ELSE '{}' END || jsonb_build_object('position', 2, 'fixed', compared IS NULL));
+  IF compared IS NULL THEN
+    PERFORM pg_temp.value(pg_temp.u('a1', 10 * template), bound.id, pg_temp.u('cb', template), 'procedure_template_origin_condition_values', fixed),
+        pg_temp.insert_row('procedure_template_origin_condition_values', pg_temp.entity(pg_temp.u('a1', 10 * template)) || shared || pg_temp.key('condition', pg_temp.u('b8', template))
+          || jsonb_build_object('declaration_owner_namespace_id', bound.owner_namespace_id, 'declaration_owner_id', bound.owner_id, 'declaration_namespace_id', bound.namespace_id, 'declaration_id', bound.id,
+            'catalog_function_id', function_id, 'position', 2))
+      FROM catalog_function_parameters bound WHERE bound.catalog_function_id = requires.function_id AND bound.position = 2;
+  END IF;
+END
+$$;
+-- Completes `run` as the caller, whose rights judge its origins, and tells whether the server flagged it.
+CREATE FUNCTION pg_temp.judged(run INTEGER) RETURNS TEXT LANGUAGE plpgsql AS $$
+BEGIN
+  SET LOCAL ROLE authenticated;
+  UPDATE procedures SET status_id = 'completed', ended_at = now() WHERE id = pg_temp.u('cc', run);
+  SET CONSTRAINTS ALL IMMEDIATE;
+  RESET ROLE;
+  SET CONSTRAINTS ALL DEFERRED;
+  RETURN CASE WHEN EXISTS (SELECT 1 FROM procedure_origin_flags WHERE procedure_id = pg_temp.u('cc', run)) THEN 'flagged' ELSE 'clean' END;
+END
+$$;
+-- A weighing of `asset` on `balance`, or an irradiation of `asset`, completed `hours` before now.
+CREATE FUNCTION pg_temp.ended_before(run INTEGER, hours INTEGER) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  SET LOCAL ROLE authenticated;
+  UPDATE procedures SET status_id = 'completed', started_at = now() - make_interval(hours => hours + 1), ended_at = now() - make_interval(hours => hours) WHERE id = pg_temp.u('cc', run);
+  RESET ROLE;
+END
+$$;
+CREATE FUNCTION pg_temp.weighed(run INTEGER, asset INTEGER, balance INTEGER, mass DOUBLE PRECISION, hours INTEGER) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.start_run(pg_temp.u('cc', run), pg_temp.u('cb', 9301), 'in_progress', NULL, NULL);
+  SELECT pg_temp.takes(10 * run + 1, run, 9301, asset), pg_temp.takes(10 * run + 2, run, 9302, balance), pg_temp.record(10 * run + 3, run, 9303, 1, jsonb_build_object('float_value', mass));
+  SELECT pg_temp.ended_before(run, hours)
+$$;
+CREATE FUNCTION pg_temp.irradiated(run INTEGER, asset INTEGER, temperature DOUBLE PRECISION, hours INTEGER, template INTEGER DEFAULT 9303) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.start_run(pg_temp.u('cc', run), pg_temp.u('cb', template), 'in_progress', NULL, NULL);
+  SELECT pg_temp.takes(10 * run + 1, run, 9321 + 10 * (template - 9303), asset);
+  SELECT pg_temp.record(10 * run + 2, run, 9322 + 10 * (template - 9303), 1, jsonb_build_object('float_value', temperature)) WHERE temperature IS NOT NULL;
+  SELECT pg_temp.ended_before(run, hours)
+$$;
+-- A run of a requiring template over `asset`, or over the value `variable` of an earlier run.
+CREATE FUNCTION pg_temp.over_asset(run INTEGER, template INTEGER, asset INTEGER) RETURNS TEXT LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM pg_temp.start_run(pg_temp.u('cc', run), pg_temp.u('cb', template), 'in_progress', NULL, NULL);
+  PERFORM pg_temp.takes(10 * run + 1, run, 10 * template + 1, asset);
+  RETURN pg_temp.judged(run);
+END
+$$;
+CREATE FUNCTION pg_temp.over_value(run INTEGER, template INTEGER, source INTEGER, variable INTEGER, source_template INTEGER) RETURNS TEXT LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM pg_temp.start_run(pg_temp.u('cc', run), pg_temp.u('cb', template), 'in_progress', NULL, NULL);
+  PERFORM pg_temp.insert_row('procedure_bound_values', pg_temp.entity(pg_temp.u('e6', run)) || pg_temp.key('procedure', pg_temp.u('cc', run)) || pg_temp.key('procedure_template', pg_temp.u('cb', template))
+    || pg_temp.key('variable', pg_temp.u('b1', 10 * template + 1)) || pg_temp.key('source_procedure', pg_temp.u('cc', source)) || pg_temp.key('source_procedure_template', pg_temp.u('cb', source_template))
+    || pg_temp.key('source_variable', pg_temp.u('b1', variable)) || jsonb_build_object('bound_by_id', '10000000-0000-7000-8000-000000000001', 'bound_at', now()));
+  RETURN pg_temp.judged(run);
+END
+$$;
+SELECT lives_ok($$
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_asset(pg_temp.u('da', 9300 + number), 'traced sample ' || number, pg_temp.u('d2', 2)) FROM generate_series(1, 20) number;
+  SELECT pg_temp.new_asset(pg_temp.u('da', 9331), 'balance', pg_temp.u('d2', 3)), pg_temp.new_asset(pg_temp.u('da', 9332), 'other balance', pg_temp.u('d2', 3)), pg_temp.new_asset(pg_temp.u('da', 9333), 'tube used as a balance', pg_temp.u('d2', 1));
+  SELECT pg_temp.new_template(pg_temp.u('cb', number), name) FROM (VALUES (9301, 'weigh a traced sample'), (9302, 'weigh through a call'), (9303, 'irradiate'), (9305, 'extract'), (9306, 'prepare a traced sample'),
+    (9311, 'moisture'), (9312, 'recent moisture'), (9313, 'moisture on a balance'), (9314, 'moisture on the given balance'), (9315, 'moisture of the same sample'), (9316, 'guided moisture'),
+    (9321, 'dissect an irradiated sample'), (9322, 'dissect a hot sample'), (9323, 'dissect a cool sample'), (9324, 'dissect at a set temperature'), (9325, 'culture'), (9326, 'culture through sources'), (9327, 'culture unless hot')) templates(number, name);
+  RESET ROLE;
+  SELECT pg_temp.holds_asset(9301, 9301, 'sample', 'input', 'input'), pg_temp.holds_asset(9302, 9301, 'balance', 'input', 'instrument', 3), pg_temp.holds_number(9303, 9301, 'mass', 'output', 'mg');
+  SELECT pg_temp.holds_number(9311, 9302, 'total', 'output', 'mg');
+  SELECT pg_temp.holds_asset(9321, 9303, 'irradiated', 'input', 'input'), pg_temp.holds_number(9322, 9303, 'temperature', 'output', 'Cel');
+  SELECT pg_temp.holds_asset(9341, 9305, 'source', 'input', 'consumed'), pg_temp.holds_asset(9342, 9305, 'product', 'output', 'produced');
+  SELECT pg_temp.holds_number(10 * template + 1, template, 'dry mass', 'input', 'mg') FROM generate_series(9311, 9316) template;
+  SELECT pg_temp.holds_asset(93152, 9315, 'sample', 'input', 'input'), pg_temp.holds_number(93112, 9311, 'scratch', 'local', 'mg');
+  SELECT pg_temp.holds_asset(10 * template + 1, template, 'sample', 'input', 'input') FROM generate_series(9321, 9327) template;
+  SELECT pg_temp.requires(9311, 93111, 9303), pg_temp.requires(9312, 93121, 9303, '{"maximum_age":86400}'),
+    pg_temp.requires(9313, 93131, 9303, '{}', 'descends_from', 9302, NULL, pg_temp.key('bound_asset_model', pg_temp.u('d2', 3))),
+    pg_temp.requires(9314, 93141, 9303, '{}', 'is_asset', 9302, NULL, pg_temp.key('bound_asset_model', pg_temp.u('d2', 3)) || pg_temp.key('bound_asset', pg_temp.u('da', 9331))),
+    pg_temp.requires(9315, 93151, 9303, '{}', 'same_asset', 9301, 93152), pg_temp.requires(9316, 93161, 9303, '{"range_enforcement_id":"guideline"}');
+  SELECT pg_temp.requires(9321, 93211, 9321), pg_temp.requires(9322, 93221, 9321, '{}', 'at_least', 9322, NULL, '{"float_value":60}'), pg_temp.requires(9323, 93231, 9321, '{}', 'at_most', 9322, NULL, '{"float_value":60}'),
+    pg_temp.requires(9324, 93241, 9321, '{}', 'equals', 9322, NULL, '{"float_value":60}'), pg_temp.requires(9325, 93251, 9321, '{"presence_id":"forbidden"}'),
+    pg_temp.requires(9326, 93261, 9321, '{"presence_id":"forbidden","through_sources":true}'), pg_temp.requires(9327, 93271, 9321, '{"presence_id":"forbidden"}', 'at_least', 9322, NULL, '{"float_value":60}');
+  UPDATE procedure_templates SET state_id = 'published' WHERE id IN (pg_temp.u('cb', 9301), pg_temp.u('cb', 9303), pg_temp.u('cb', 9305));
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_step(pg_temp.u('b3', 9311), pg_temp.u('cb', 9302), pg_temp.u('cb', 9301), 'weigh', 0);
+  RESET ROLE;
+  SELECT pg_temp.bind(9311, 9311, 9303, 9311);
+  UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 9302) OR id IN (SELECT pg_temp.u('cb', number) FROM generate_series(9311, 9327) number);
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'templates requiring and forbidding origins are published');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$
+  SELECT pg_temp.weighed(9301, 9301, 9331, 20, 1), pg_temp.weighed(9302, 9301, 9332, 20, 48), pg_temp.weighed(9303, 9301, 9331, 20, 23);
+  SELECT pg_temp.irradiated(9311, 9302, 65, 5), pg_temp.irradiated(9312, 9302, 50, 3), pg_temp.irradiated(9313, 9303, 50, 5), pg_temp.irradiated(9314, 9303, 60, 3), pg_temp.irradiated(9315, 9304, NULL, 3);
+  SELECT pg_temp.start_run(pg_temp.u('cc', 9320), pg_temp.u('cb', 9303), 'in_progress', NULL, NULL), pg_temp.takes(93201, 9320, 9321, 9305);
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'samples are weighed and irradiated earlier');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.over_value(9401, 9311, 9301, 9303, 9301), 'clean', 'T357 a mass bound from a weighing meets the requirement');
+SELECT lives_ok($$SELECT pg_temp.start_run(pg_temp.u('cc', 9402), pg_temp.u('cb', 9311), 'in_progress', NULL, NULL), pg_temp.record(94021, 9402, 93111, 1, '{"float_value":20}')$$, 'a mass is typed by hand');
+SELECT is(pg_temp.judged(9402), 'flagged', 'T357 a mass typed by hand has no origin, and the server flags the run');
+SELECT is((SELECT status_id FROM procedures WHERE id = pg_temp.u('cc', 9402)), 'completed', 'T476 the flagged run stays completed');
+SELECT lives_ok($$
+  SELECT pg_temp.start_run(pg_temp.u('cc', 9403), pg_temp.u('cb', 9302), 'in_progress', NULL, NULL);
+  SELECT pg_temp.start_run(pg_temp.u('cc', 9404), pg_temp.u('cb', 9301), 'in_progress', pg_temp.u('cc', 9403), pg_temp.u('b3', 9311));
+  SELECT pg_temp.record(94041, 9404, 9303, 1, '{"float_value":30}'), pg_temp.complete(9404), pg_temp.complete(9403)$$, 'a run weighs through a call');
+SELECT is(pg_temp.over_value(9405, 9311, 9404, 9303, 9301), 'clean', 'T357 a mass bound from the called weighing meets the requirement');
+SELECT is(pg_temp.over_value(9406, 9312, 9303, 9303, 9301), 'clean', 'T362 a weighing of the last day is recent enough');
+SELECT is(pg_temp.over_value(9407, 9312, 9302, 9303, 9301), 'flagged', 'T362 a weighing two days before the start is too old');
+SELECT is(pg_temp.over_value(9408, 9313, 9301, 9303, 9301), 'clean', 'T357 the balance of the weighing is of the required model');
+SELECT is(pg_temp.over_value(9409, 9314, 9301, 9303, 9301), 'clean', 'T357 the weighing used the given balance');
+SELECT is(pg_temp.over_value(9410, 9314, 9302, 9303, 9301), 'flagged', 'T357 the weighing used another balance');
+SELECT lives_ok($$SELECT pg_temp.start_run(pg_temp.u('cc', number), pg_temp.u('cb', 9315), 'in_progress', NULL, NULL), pg_temp.takes(10 * number + 2, number, 93152, sample) FROM (VALUES (9411, 9301), (9412, 9302)) held(number, sample);
+  SELECT pg_temp.insert_row('procedure_bound_values', pg_temp.entity(pg_temp.u('e6', number)) || pg_temp.key('procedure', pg_temp.u('cc', number)) || pg_temp.key('procedure_template', pg_temp.u('cb', 9315))
+    || pg_temp.key('variable', pg_temp.u('b1', 93151)) || pg_temp.key('source_procedure', pg_temp.u('cc', 9301)) || pg_temp.key('source_procedure_template', pg_temp.u('cb', 9301))
+    || pg_temp.key('source_variable', pg_temp.u('b1', 9303)) || jsonb_build_object('bound_by_id', '10000000-0000-7000-8000-000000000001', 'bound_at', now())) FROM generate_series(9411, 9412) number$$, 'two runs name the sample of their mass');
+SELECT is(pg_temp.judged(9411), 'clean', 'T479 the mass was weighed on the sample of the run');
+SELECT is(pg_temp.judged(9412), 'flagged', 'T479 the mass was weighed on another sample');
+SELECT is(pg_temp.over_asset(9421, 9321, 9302), 'clean', 'T367 an irradiated sample meets the requirement');
+SELECT is(pg_temp.over_asset(9422, 9321, 9306), 'flagged', 'T367 a sample never irradiated misses it');
+SELECT is(pg_temp.over_asset(9423, 9321, 9305), 'flagged', 'T367 an irradiation under way is no history');
+SELECT is(pg_temp.over_asset(9424, 9322, 9303), 'clean', 'T361 the last irradiation was hot enough');
+SELECT is(pg_temp.over_asset(9425, 9322, 9302), 'flagged', 'T367 a hot irradiation before a cool one does not count');
+SELECT is(pg_temp.over_asset(9426, 9322, 9304), 'flagged', 'T361 a temperature nobody recorded is not shown to be hot enough');
+SELECT is(pg_temp.over_asset(9427, 9323, 9302), 'clean', 'T361 the last irradiation was cool enough');
+SELECT is(pg_temp.over_asset(9428, 9324, 9303), 'clean', 'T361 the last irradiation had the set temperature');
+SELECT is(pg_temp.over_asset(9429, 9324, 9302), 'flagged', 'T361 the last irradiation had another temperature');
+SELECT is(pg_temp.over_asset(9430, 9325, 9306), 'clean', 'T368 a sample never irradiated is admitted');
+SELECT is(pg_temp.over_asset(9431, 9325, 9302), 'flagged', 'T368 an irradiated sample is not');
+SELECT is(pg_temp.over_asset(9432, 9327, 9302), 'flagged', 'T368 a hot irradiation counts though a cool one followed');
+SELECT is(pg_temp.over_asset(9433, 9327, 9304), 'clean', 'T368 an irradiation not shown to be hot does not match');
+SELECT lives_ok($$SELECT pg_temp.start_run(pg_temp.u('cc', number), pg_temp.u('cb', 9305), 'in_progress', NULL, NULL), pg_temp.takes(10 * number + 1, number, 9341, source), pg_temp.takes(10 * number + 2, number, 9342, product), pg_temp.ended_before(number, 2)
+    FROM (VALUES (9441, 9302, 9311), (9442, 9311, 9312)) extracted(number, source, product);
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'an extract is made from an irradiated sample, and another from the extract');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.over_asset(9443, 9326, 9312), 'flagged', 'T374 the extract of an extract counts its irradiated source');
+SELECT is(pg_temp.over_asset(9444, 9325, 9312), 'clean', 'T374 a requirement on the extract alone leaves its source out');
+-- The reason, before or after the run completes, and the flag no client writes.
+GRANT EXECUTE ON FUNCTION pg_temp.entity(UUID), pg_temp.key(TEXT, UUID), pg_temp.insert_row(REGCLASS, JSONB) TO authenticated;
+CREATE FUNCTION pg_temp.explain_origin(run INTEGER, template INTEGER, explanation TEXT DEFAULT 'The label was checked by hand.') RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  SET LOCAL ROLE authenticated;
+  PERFORM pg_temp.insert_row('procedure_origin_deviations', pg_temp.entity(pg_temp.u('e7', run)) || pg_temp.key('procedure', pg_temp.u('cc', run)) || pg_temp.key('requirement', pg_temp.u('b9', template))
+    || pg_temp.key('requirement_template', pg_temp.u('cb', template)) || jsonb_build_object('reason', explanation));
+  RESET ROLE;
+END
+$$;
+SELECT lives_ok($$SELECT pg_temp.start_run(pg_temp.u('cc', 9451), pg_temp.u('cb', 9311), 'in_progress', NULL, NULL), pg_temp.record(94511, 9451, 93111, 1, '{"float_value":20}'), pg_temp.explain_origin(9451, 9311)$$, 'T370 a typed mass is explained');
+SELECT is(pg_temp.judged(9451), 'clean', 'T370 a reason admits the run without a flag');
+SELECT lives_ok($$SELECT pg_temp.start_run(pg_temp.u('cc', 9452), pg_temp.u('cb', 9316), 'in_progress', NULL, NULL), pg_temp.record(94521, 9452, 93161, 1, '{"float_value":20}')$$, 'a guided run types its mass');
+SELECT is(pg_temp.judged(9452), 'clean', 'T371 a missed guideline is not flagged');
+SELECT results_eq($$SELECT requirement_id, range_enforcement_id FROM origin_misses('30000000-0000-7000-8000-000000000001', pg_temp.u('cc', 9452))$$, $$VALUES (pg_temp.u('b9', 9316), 'guideline')$$, 'T371 the missed guideline is read from the rows');
+SELECT lives_ok($$SELECT pg_temp.explain_origin(9402, 9311); SET CONSTRAINTS ALL IMMEDIATE$$, 'T478 the completed run takes the reason of its flag');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.record(94022, 9402, 93112, 1, '{"float_value":21}')$$, '23514', 'Closed frame does not accept this variable', 'T478 a completed run takes no value');
+SELECT throws_like($$SELECT pg_temp.explain_origin(9412, 9311)$$, '%row-level security policy for table "procedure_origin_deviations"', 'T370 refuses a reason for a requirement of another template');
+SELECT throws_like($$SELECT pg_temp.explain_origin(9412, 9315, NULL)$$, '%row-level security policy for table "procedure_origin_deviations"', 'T370 refuses a deviation without a reason');
+SET ROLE authenticated;
+SELECT throws_ok($$INSERT INTO procedure_origin_flags SELECT * FROM procedure_origin_flags$$, '42501', 'permission denied for table procedure_origin_flags', 'T476 refuses a flag written by a client');
+SELECT throws_ok($$SELECT authz.flag_origin_miss('30000000-0000-7000-8000-000000000001', pg_temp.u('cc', 9401), '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 9311), '30000000-0000-7000-8000-000000000001', pg_temp.u('b9', 9311), NULL)$$,
+  '42501', 'Origin flags are written by the server', 'T476 refuses a flag asked for by a client');
+RESET ROLE;
+SELECT lives_ok($$SELECT pg_temp.irradiated(9461, 9306, 50, 4); SET CONSTRAINTS ALL IMMEDIATE$$, 'an earlier irradiation is uploaded late');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is_empty($$SELECT 1 FROM procedure_origin_flags WHERE procedure_id = pg_temp.u('cc', 9430)$$, 'T477 the run judged clean stays without a flag');
+SELECT is((SELECT count(*) FROM origin_misses('30000000-0000-7000-8000-000000000001', pg_temp.u('cc', 9430))), 1::BIGINT, 'T477 though it would be judged otherwise now');
+SELECT lives_ok($$SELECT pg_temp.start_run(pg_temp.u('cc', 9462), pg_temp.u('cb', 9303), 'in_progress', NULL, NULL), pg_temp.takes(94621, 9462, 9321, 9307); SET LOCAL ROLE authenticated; UPDATE procedures SET status_id = 'completed', ended_at = now() + interval '1 minute' WHERE id = pg_temp.u('cc', 9462); RESET ROLE$$, 'a sample is irradiated after the run');
+SELECT is(pg_temp.over_asset(9463, 9325, 9307), 'clean', 'T368 an irradiation that ended after the run is no history of it');
+-- The call passes the weighed mass, which the performer may type over.
+SELECT lives_ok($$
+  SELECT pg_temp.holds_number(93061, 9306, 'mass', 'local', 'mg'), pg_temp.holds_asset(93062, 9306, 'first tube', 'local', 'input'), pg_temp.holds_asset(93063, 9306, 'second tube', 'local', 'input');
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_step(pg_temp.u('b3', 9361), pg_temp.u('cb', 9306), pg_temp.u('cb', 9301), 'weigh', 0), pg_temp.new_step(pg_temp.u('b3', 9362), pg_temp.u('cb', 9306), pg_temp.u('cb', 9315), 'moisture', 1);
+  SELECT pg_temp.new_edge(pg_temp.u('b3', 9361), pg_temp.u('b3', 9362));
+  RESET ROLE;
+  SELECT pg_temp.bind(9361, 9361, 9303, 93061), pg_temp.bind(9362, 9361, 9301, 93062), pg_temp.bind(9363, 9362, 93151, 93061), pg_temp.bind(9364, 9362, 93152, 93063);
+  UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 9306);
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'T479 a protocol passing two tubes is published');
+SET CONSTRAINTS ALL DEFERRED;
+CREATE FUNCTION pg_temp.prepared(run INTEGER, second INTEGER, typed DOUBLE PRECISION) RETURNS TEXT LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM pg_temp.start_run(pg_temp.u('cc', run), pg_temp.u('cb', 9306), 'in_progress', NULL, NULL);
+  PERFORM pg_temp.takes(10 * run + 1, run, 93062, 9313), pg_temp.takes(10 * run + 2, run, 93063, second);
+  PERFORM pg_temp.start_run(pg_temp.u('cc', run + 1), pg_temp.u('cb', 9301), 'in_progress', pg_temp.u('cc', run), pg_temp.u('b3', 9361));
+  PERFORM pg_temp.takes(10 * run + 3, run + 1, 9301, 9313), pg_temp.record(10 * run + 4, run + 1, 9303, 1, '{"float_value":41}');
+  PERFORM pg_temp.complete(run + 1);
+  PERFORM pg_temp.start_run(pg_temp.u('cc', run + 2), pg_temp.u('cb', 9315), 'in_progress', pg_temp.u('cc', run), pg_temp.u('b3', 9362));
+  PERFORM pg_temp.takes(10 * run + 5, run + 2, 93152, second), pg_temp.record(10 * run + 6, run + 2, 93151, 1, jsonb_build_object('float_value', typed));
+  RETURN pg_temp.judged(run + 2);
+END
+$$;
+SELECT is(pg_temp.prepared(9471, 9313, 41), 'clean', 'T475 T479 the passed mass was weighed on the one tube');
+SELECT is(pg_temp.prepared(9474, 9313, 43), 'flagged', 'T475 a mass typed over the passed one loses its origin');
+SELECT is(pg_temp.prepared(9477, 9314, 41), 'flagged', 'T479 the two tubes differ');
+-- A later version of the treatment, naming its variables alike.
+SELECT lives_ok($$
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.create_ownable(pg_temp.u('cb', 9304));
+  INSERT INTO procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name, version, previous_version_namespace_id, previous_version_id,
+      previous_version, first_version_namespace_id, first_version_id, live_namespace_id, live_id)
+    SELECT namespace_id, pg_temp.u('cb', 9304), organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name, 2, namespace_id, id, 1, namespace_id, id, namespace_id, pg_temp.u('cb', 9304)
+      FROM procedure_templates WHERE id = pg_temp.u('cb', 9303);
+  RESET ROLE;
+  SELECT pg_temp.holds_asset(9331, 9304, 'irradiated', 'input', 'input'), pg_temp.holds_number(9332, 9304, 'temperature', 'output', 'Cel');
+  UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 9304);
+  SELECT pg_temp.irradiated(9481, 9315, 70, 2, 9304);
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'a sample is irradiated by a later version');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.over_asset(9482, 9322, 9315), 'clean', 'T361 a run of a later version is an origin, its variables read by name');
+-- A colleague who writes the culture and does not read the irradiation of its sample.
+SAVEPOINT hidden_run;
+INSERT INTO resources (organization_namespace_id, organization_id, namespace_id, id, kind, parent_namespace_id, parent_id, parent_kind)
+  VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000003', 'project', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', 'organization');
+SELECT lives_ok($$SELECT pg_temp.irradiated(9492, 9316, 65, 5);
+  SELECT pg_temp.start_run(pg_temp.u('cc', 9491), pg_temp.u('cb', 9325), 'in_progress', NULL, NULL), pg_temp.takes(94911, 9491, 93251, 9316);
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  UPDATE resources SET parent_id = '50000000-0000-7000-8000-000000000003' WHERE id = pg_temp.u('cc', 9492);
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'a sample irradiated in another project is cultured');
+SET CONSTRAINTS ALL DEFERRED;
+INSERT INTO user_grants (resource_namespace_id, resource_id, resource_kind, organization_namespace_id, organization_id, user_id, role)
+  SELECT '30000000-0000-7000-8000-000000000001', granted.id, granted.kind, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002', granted.role
+    FROM (VALUES (pg_temp.u('cc', 9491), 'ownable'::authz.resource_kind, 'writer'::authz.role), ('50000000-0000-7000-8000-000000000001', 'project', 'writer'), (pg_temp.u('cb', 9325), 'ownable', 'reader'), (pg_temp.u('cb', 9303), 'ownable', 'reader'),
+      (pg_temp.u('da', 9316), 'ownable', 'reader')) granted(id, kind, role);
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
+SET LOCAL ROLE authenticated;
+UPDATE procedures SET performed_by_id = '10000000-0000-7000-8000-000000000002' WHERE id = pg_temp.u('cc', 9491);
+RESET ROLE;
+SAVEPOINT unread;
+SELECT is(pg_temp.judged(9491), 'clean', 'T373 a hidden irradiation changes no answer');
+ROLLBACK TO unread;
+SET CONSTRAINTS ALL DEFERRED;
+INSERT INTO user_grants (resource_namespace_id, resource_id, resource_kind, organization_namespace_id, organization_id, user_id, role)
+  VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('cc', 9492), 'ownable', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002', 'reader');
+SELECT is(pg_temp.judged(9491), 'flagged', 'T373 the irradiation counts for a colleague who reads it');
+ROLLBACK TO hidden_run;
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
+-- Who records an infarct size without reading the group its animal was allocated to.
+SAVEPOINT blinding;
+SELECT lives_ok($$
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_template(pg_temp.u('cb', number), name) FROM (VALUES (9381, 'allocate to group'), (9382, 'measure infarct size'), (9383, 'measure infarct size, guided'), (9384, 'measure a section')) templates(number, name);
+  RESET ROLE;
+  SELECT pg_temp.holds_asset(93811, 9381, 'animal', 'input', 'input'), pg_temp.holds_number(93812, 9381, 'group', 'output', 'mg');
+  SELECT pg_temp.holds_asset(10 * number + 1, number, 'measured', 'input', 'input'), pg_temp.holds_number(10 * number + 2, number, 'size', 'output', 'mg'), pg_temp.holds_number(10 * number + 3, number, 'area', 'output', 'mg') FROM generate_series(9382, 9384) number;
+  SELECT pg_temp.variable(93824, 9382, 'tare', 'output', '{"value_kind_id":"number","storage_id":"float","unit":"mg","quantity_kind_id":"mass","minimum_float":0,"maximum_float":100,"nullable":true}');
+  SELECT pg_temp.insert_row('procedure_template_property_variables', pg_temp.key('variable', declared.id) || pg_temp.key('resource', declared.owner_id) || pg_temp.key('organization', declared.organization_id)
+    || pg_temp.key('asset_variable', pg_temp.u('b1', 93821)) || pg_temp.key('property_model', property.owner_id) || pg_temp.key('property', property.id)
+    || jsonb_build_object('value_kind_id', 'number', 'unit_text', declared.unit_text, 'asset_variable_kind_id', 'asset', 'writes', true))
+    FROM value_declarations declared, value_declarations property WHERE declared.id = pg_temp.u('b1', 93824) AND property.id = pg_temp.u('b6', 2);
+  SELECT pg_temp.requires(9382, 93821, 93811, '{"presence_id":"hidden"}' || pg_temp.key('hidden_variable', pg_temp.u('b1', 93812))),
+    pg_temp.requires(9383, 93831, 93811, '{"presence_id":"hidden","range_enforcement_id":"guideline"}' || pg_temp.key('hidden_variable', pg_temp.u('b1', 93812))),
+    pg_temp.requires(9384, 93841, 93811, '{"presence_id":"hidden","through_sources":true}' || pg_temp.key('hidden_variable', pg_temp.u('b1', 93812)));
+  UPDATE procedure_templates SET state_id = 'published' WHERE id IN (SELECT pg_temp.u('cb', number) FROM generate_series(9381, 9384) number);
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'templates hiding a group are published');
+SET CONSTRAINTS ALL DEFERRED;
+INSERT INTO resources (organization_namespace_id, organization_id, namespace_id, id, kind, parent_namespace_id, parent_id, parent_kind)
+  VALUES ('30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000003', 'project', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', 'organization');
+-- Allocations of the animal 9318 and of 9319, whose group nobody recorded, out of the reach of the colleague, and measurements of the animal and of its section 9317.
+SELECT lives_ok($$
+  SELECT pg_temp.start_run(pg_temp.u('cc', number), pg_temp.u('cb', 9381), 'in_progress', NULL, NULL), pg_temp.takes(10 * number + 1, number, 93811, animal) FROM (VALUES (9501, 9318), (9502, 9319)) allocated(number, animal);
+  SELECT pg_temp.record(95012, 9501, 93812, 1, '{"float_value":1}'), pg_temp.ended_before(9501, 5), pg_temp.ended_before(9502, 5);
+  SELECT pg_temp.start_run(pg_temp.u('cc', 9503), pg_temp.u('cb', 9305), 'in_progress', NULL, NULL), pg_temp.takes(95031, 9503, 9341, 9318), pg_temp.takes(95032, 9503, 9342, 9317), pg_temp.ended_before(9503, 2);
+  SELECT pg_temp.start_run(pg_temp.u('cc', number), pg_temp.u('cb', template), 'in_progress', NULL, NULL)
+    FROM (VALUES (9511, 9382), (9512, 9383), (9513, 9384), (9514, 9382), (9515, 9382), (9516, 9382), (9517, 9382), (9518, 9382)) measured(number, template);
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  UPDATE resources SET parent_id = '50000000-0000-7000-8000-000000000003' WHERE id = pg_temp.u('cc', 9501);
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'two animals are allocated and measurements begin');
+SET CONSTRAINTS ALL DEFERRED;
+INSERT INTO user_grants (resource_namespace_id, resource_id, resource_kind, organization_namespace_id, organization_id, user_id, role)
+  SELECT '30000000-0000-7000-8000-000000000001', granted.id, granted.kind, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002', granted.role
+    FROM (SELECT '50000000-0000-7000-8000-000000000001'::UUID, 'project'::authz.resource_kind, 'writer'::authz.role
+      UNION ALL SELECT pg_temp.u('cc', number), 'ownable', 'writer' FROM generate_series(9511, 9518) number
+      UNION ALL SELECT pg_temp.u('cc', 9503), 'ownable', 'reader'
+      UNION ALL SELECT pg_temp.u('cb', number), 'ownable', 'reader' FROM (VALUES (9305), (9381), (9382), (9383), (9384)) template(number)
+      UNION ALL SELECT pg_temp.u('da', number), 'ownable', 'reader' FROM generate_series(9317, 9319) number) granted(id, kind, role);
+-- Records as `person`, whose rights judge the blinding, the asset a run measures or a size.
+GRANT EXECUTE ON FUNCTION pg_temp.value(UUID, UUID, UUID, TEXT, JSONB) TO authenticated;
+CREATE FUNCTION pg_temp.measures(person INTEGER, value INTEGER, run INTEGER, variable INTEGER, payload JSONB) RETURNS BIGINT LANGUAGE plpgsql AS $$
+DECLARE
+  recorder UUID := ('10000000-0000-7000-8000-00000000000' || person)::UUID;
+BEGIN
+  PERFORM pg_temp.act(recorder::TEXT);
+  SET LOCAL ROLE authenticated;
+  PERFORM pg_temp.value(pg_temp.u('a1', value), pg_temp.u('b1', variable), pg_temp.u('cc', run), 'procedure_values', payload || jsonb_build_object('namespace_id', authz.caller_namespace()));
+  PERFORM pg_temp.insert_row('procedure_values', pg_temp.entity(pg_temp.u('a1', value)) || pg_temp.key('procedure', executed.id) || pg_temp.key('procedure_template', executed.procedure_template_id) || pg_temp.key('variable', pg_temp.u('b1', variable))
+    || jsonb_build_object('namespace_id', authz.caller_namespace(), 'version', 1, 'recorded_by_id', recorder, 'recorded_at', now())) FROM procedures executed WHERE executed.id = pg_temp.u('cc', run);
+  SET CONSTRAINTS ALL IMMEDIATE;
+  RESET ROLE;
+  SET CONSTRAINTS ALL DEFERRED;
+  PERFORM pg_temp.act('10000000-0000-7000-8000-000000000001');
+  RETURN (SELECT count(*) FROM procedure_origin_flags WHERE procedure_id = pg_temp.u('cc', run) AND person_id = recorder);
+END
+$$;
+CREATE FUNCTION pg_temp.held(asset INTEGER) RETURNS JSONB LANGUAGE sql AS $$
+  SELECT pg_temp.key('bound_asset_model', held.model_id) || pg_temp.key('bound_asset', held.id) FROM assets held WHERE held.id = pg_temp.u('da', asset)
+$$;
+CREATE FUNCTION pg_temp.answers(person INTEGER, run INTEGER, template INTEGER, explanation TEXT) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM pg_temp.act('10000000-0000-7000-8000-00000000000' || person);
+  SET LOCAL ROLE authenticated;
+  PERFORM pg_temp.insert_row('procedure_origin_deviations', pg_temp.entity(pg_temp.u('e7', 10 * run + person)) || pg_temp.key('procedure', pg_temp.u('cc', run)) || pg_temp.key('requirement', pg_temp.u('b9', template))
+    || pg_temp.key('requirement_template', pg_temp.u('cb', template)) || jsonb_build_object('namespace_id', authz.caller_namespace(), 'person_id', '10000000-0000-7000-8000-00000000000' || person, 'reason', explanation));
+  RESET ROLE;
+  PERFORM pg_temp.act('10000000-0000-7000-8000-000000000001');
+END
+$$;
+CREATE FUNCTION pg_temp.closes(person INTEGER, run INTEGER) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM pg_temp.act('10000000-0000-7000-8000-00000000000' || person);
+  SET LOCAL ROLE authenticated;
+  UPDATE procedures SET performed_by_id = ('10000000-0000-7000-8000-00000000000' || person)::UUID, status_id = 'completed', ended_at = now() WHERE id = pg_temp.u('cc', run);
+  SET CONSTRAINTS ALL IMMEDIATE;
+  RESET ROLE;
+  SET CONSTRAINTS ALL DEFERRED;
+  PERFORM pg_temp.act('10000000-0000-7000-8000-000000000001');
+END
+$$;
+SELECT is(pg_temp.measures(2, 95111, 9511, 93821, pg_temp.held(9318)), 0::BIGINT, 'T500 a colleague who reads no allocation names the animal blind');
+SELECT is(pg_temp.measures(2, 95112, 9511, 93822, '{"float_value":12}'), 0::BIGINT, 'T500 and records its infarct blind');
+SELECT is_empty($$SELECT 1 FROM procedure_origin_deviations WHERE procedure_id = pg_temp.u('cc', 9511)$$, 'T500 writes no row');
+SAVEPOINT completed_blind;
+SELECT lives_ok('SELECT pg_temp.closes(1, 9511)', 'T502 whoever reads the group completes the run without recording');
+SELECT is_empty($$SELECT 1 FROM procedure_origin_flags WHERE procedure_id = pg_temp.u('cc', 9511)$$, 'T502 and is not named');
+INSERT INTO user_grants (resource_namespace_id, resource_id, resource_kind, organization_namespace_id, organization_id, user_id, role)
+  VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('cc', 9501), 'ownable', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002', 'reader');
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is_empty($$SELECT 1 FROM procedure_origin_flags WHERE procedure_id = pg_temp.u('cc', 9511)$$, 'T504 the run stays blind once the study is unblinded');
+ROLLBACK TO completed_blind;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.measures(1, 95113, 9511, 93823, '{"float_value":3}'), 1::BIGINT, 'T626 the server names a recorder who reads the group, and keeps the value');
+SELECT throws_ok('SELECT pg_temp.closes(2, 9511)', '23514', 'Strict blinding requirement needs a reason', 'T629 the open run waits for the reason of the flag');
+RESET ROLE;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
+SELECT throws_like($$SELECT pg_temp.answers(1, 9511, 9382, NULL); SELECT pg_temp.closes(2, 9511)$$, 'Strict blinding requirement needs a reason', 'T629 a row without a reason does not suffice');
+RESET ROLE;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
+SELECT lives_ok($$SELECT pg_temp.answers(1, 9511, 9382, 'I allocated the animals.'); SELECT pg_temp.closes(2, 9511)$$, 'T629 the reason of the recorder admits the run');
+SELECT is(pg_temp.measures(1, 95121, 9512, 93831, pg_temp.held(9318)), 1::BIGINT, 'T626 a guideline names the recorder as well');
+SELECT is(pg_temp.measures(1, 95122, 9512, 93832, '{"float_value":12}'), 1::BIGINT, 'T627 a second value adds no second flag');
+SELECT lives_ok('SELECT pg_temp.closes(1, 9512)', 'T630 a guideline completes with its flag alone');
+SELECT is(pg_temp.measures(2, 95131, 9513, 93841, pg_temp.held(9317)), 0::BIGINT, 'T506 the colleague measures the section blind');
+SELECT is(pg_temp.measures(1, 95132, 9513, 93842, '{"float_value":12}'), 1::BIGINT, 'T506 a section leads to the allocation of its animal');
+SELECT is(pg_temp.measures(1, 95141, 9514, 93821, pg_temp.held(9317)), 0::BIGINT, 'T506 without its sources a section has no allocation');
+SELECT is(pg_temp.measures(1, 95151, 9515, 93821, pg_temp.held(9319)), 0::BIGINT, 'T500 an allocation without a group hides nothing');
+SELECT is(pg_temp.measures(2, 95181, 9518, 93821, pg_temp.held(9318)), 0::BIGINT, 'the colleague names the animal of another run blind');
+SELECT lives_ok($$
+  SELECT pg_temp.value(pg_temp.u('a1', 95182), pg_temp.u('b1', 93823), pg_temp.u('cc', 9518), 'procedure_values', '{"float_value":3}');
+  SELECT pg_temp.insert_row('procedure_values', pg_temp.entity(pg_temp.u('a1', 95182)) || pg_temp.key('procedure', pg_temp.u('cc', 9518)) || pg_temp.key('procedure_template', pg_temp.u('cb', 9382))
+    || pg_temp.key('variable', pg_temp.u('b1', 93823)) || pg_temp.key('recorded_by_installation', pg_temp.u('f2', 1)) || '{"version":1}');
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'T503 an installation records an area');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is_empty($$SELECT 1 FROM procedure_origin_flags WHERE procedure_id = pg_temp.u('cc', 9518)$$, 'T503 a value no person records names nobody');
+CREATE FUNCTION pg_temp.tares(number INTEGER, value_version INTEGER) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.value(pg_temp.u('a1', number), pg_temp.u('b6', 2), pg_temp.u('da', 9318), 'asset_property_values', '{"float_value":20}');
+  SELECT pg_temp.insert_row('asset_property_values', pg_temp.entity(pg_temp.u('a1', number)) || pg_temp.key('asset', pg_temp.u('da', 9318)) || pg_temp.key('declaration', pg_temp.u('b6', 2)) || pg_temp.key('declaration_model', pg_temp.u('d2', 1))
+    || pg_temp.key('writing_procedure', pg_temp.u('cc', 9518)) || pg_temp.key('writing_procedure_template', pg_temp.u('cb', 9382)) || pg_temp.key('writing_variable', pg_temp.u('b1', 93824)) || jsonb_build_object('holds_from', now(), 'version', value_version))
+$$;
+GRANT EXECUTE ON FUNCTION pg_temp.tares(INTEGER, INTEGER) TO authenticated;
+SELECT lives_ok('SELECT pg_temp.tares(95183, 1); SET CONSTRAINTS ALL IMMEDIATE', 'T503 a session without a person writes the tare of the animal');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is_empty($$SELECT 1 FROM procedure_origin_flags WHERE procedure_id = pg_temp.u('cc', 9518)$$, 'T503 and names nobody');
+SELECT lives_ok('SET LOCAL ROLE authenticated; SELECT pg_temp.tares(95184, 2); SET CONSTRAINTS ALL IMMEDIATE', 'the person who reads the group writes the tare again');
+RESET ROLE;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT results_eq($$SELECT person_id FROM procedure_origin_flags WHERE procedure_id = pg_temp.u('cc', 9518)$$, $$VALUES ('10000000-0000-7000-8000-000000000001'::UUID)$$, 'T626 a property written by a run names its recorder as well');
+-- The rows of a device come with the values, so the server has nothing to add.
+SELECT lives_ok($$SELECT pg_temp.answers(1, 9516, 9382, NULL), pg_temp.answers(2, 9516, 9382, 'The label showed the group.')$$, 'T501 T505 two recorders each answer for themselves');
+INSERT INTO user_grants (resource_namespace_id, resource_id, resource_kind, organization_namespace_id, organization_id, user_id, role)
+  VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('cc', 9501), 'ownable', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002', 'reader');
+SELECT is(pg_temp.measures(1, 95161, 9516, 93821, pg_temp.held(9318)), 0::BIGINT, 'T627 a recorder who answered gets no flag');
+SELECT is(pg_temp.measures(2, 95162, 9516, 93822, '{"float_value":12}'), 0::BIGINT, 'T627 neither does the other');
+SELECT is(pg_temp.measures(2, 95171, 9517, 93821, pg_temp.held(9318)), 1::BIGINT, 'T631 access given before the upload is read at the upload');
+SELECT throws_ok('SELECT pg_temp.closes(2, 9516)', '23514', 'Strict blinding requirement needs a reason', 'T501 the run waits for the reason of its first recorder');
+RESET ROLE;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
+SET LOCAL ROLE authenticated;
+UPDATE procedure_origin_deviations SET reason = 'Not mine.' WHERE procedure_id = pg_temp.u('cc', 9516);
+RESET ROLE;
+SELECT results_eq($$SELECT person_id, reason FROM procedure_origin_deviations WHERE procedure_id = pg_temp.u('cc', 9516) ORDER BY person_id$$,
+  $$VALUES ('10000000-0000-7000-8000-000000000001'::UUID, NULL::TEXT), ('10000000-0000-7000-8000-000000000002', 'The label showed the group.')$$, 'T501 nobody writes the reason of another, and a reason is written once');
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
+SET LOCAL ROLE authenticated;
+UPDATE procedure_origin_deviations SET reason = 'I allocated the animals.' WHERE procedure_id = pg_temp.u('cc', 9516);
+RESET ROLE;
+SELECT lives_ok('SELECT pg_temp.closes(2, 9516)', 'T501 the run completes once every recorder gave a reason');
+SELECT throws_like($$SELECT pg_temp.insert_row('procedure_origin_deviations', to_jsonb(stored) || '{"id":"e7000000-0000-7000-8000-0000000fffff"}') FROM procedure_origin_deviations stored WHERE procedure_id = pg_temp.u('cc', 9516) AND person_id = '10000000-0000-7000-8000-000000000001'$$,
+  '%constraint "procedure_origin_deviations_procedure_requirement_person_key"%', 'T505 refuses a second row of one person');
+SELECT throws_like($$SELECT pg_temp.answers(1, 9401, 9311, 'Not hidden.')$$, '%row-level security policy for table "procedure_origin_deviations"', 'T628 a person answers for a hidden requirement alone');
+RESET ROLE;
+SELECT throws_like($$SELECT pg_temp.explain_origin(9517, 9382)$$, '%row-level security policy for table "procedure_origin_deviations"', 'T628 a hidden requirement is answered by a person');
+RESET ROLE;
+SELECT throws_like($$SELECT pg_temp.insert_row('procedure_origin_flags', to_jsonb(stored) || '{"id":"e7000000-0000-7000-8000-0000000ffffe"}') FROM procedure_origin_flags stored WHERE procedure_id = pg_temp.u('cc', 9517)$$,
+  '%constraint "procedure_origin_flags_procedure_requirement_person_key"%', 'T627 refuses a second flag of one person');
+SELECT throws_like($$UPDATE procedure_origin_flags SET person_id = NULL WHERE procedure_id = pg_temp.u('cc', 9517)$$, '%constraint "procedure_origin_flags_person_hidden"%', 'T628 refuses a hidden flag without a person');
+SELECT throws_like($$UPDATE procedure_origin_flags SET person_id = '10000000-0000-7000-8000-000000000001' WHERE procedure_id = pg_temp.u('cc', 9402)$$, '%constraint "procedure_origin_flags_person_hidden"%', 'T628 refuses a person on another flag');
+ROLLBACK TO blinding;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
+ROLLBACK TO origins;
+SET CONSTRAINTS ALL DEFERRED;
 
 -- A value goes with its owner, and a client deletes the ones of a model or of a draft.
 SAVEPOINT deletions;

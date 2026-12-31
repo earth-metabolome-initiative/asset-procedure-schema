@@ -229,6 +229,11 @@ impl Schema {
         // the visibility helper the scope policies share, so the read scope
         // that filters the walk stays on the trigger path.
         constrainer.allow_table("authorization_in_trigger", TargetName::new("asset_moves", false));
+        // `flag_unblinded_value()` names a recorder through a definer function
+        // that any client may call, which itself refuses a run its caller does
+        // not write.
+        constrainer
+            .allow_table("authorization_in_trigger", TargetName::new("procedure_values", false));
         // A client names the asset of a binding, and `fill_procedure_asset()`
         // names it on the relatives of that binding that still name none.
         constrainer.allow_table(
@@ -256,8 +261,10 @@ impl Schema {
         // its call. The batches of a run are the collections of every step of
         // its template. A decision is paired with the rule of every alternative
         // of its step, and a value a rule read with the versions after it. A
-        // step is paired with the failure statement of its template.
+        // step is paired with the failure statement of its template. A run
+        // reads the sample it is for under every variable its call binds it to.
         for view in [
+            "frame_values_depth_0",
             "frame_values_depth_1",
             "frame_values_depth_2",
             "frame_values_depth_3",
@@ -268,12 +275,28 @@ impl Schema {
             "procedure_decision_flags",
             "procedure_decision_frames",
             "procedure_decision_rules",
+            "procedure_readings",
             "procedure_template_failure_steps",
             "sample_step_batch_values",
             "sample_step_batches",
         ] {
             constrainer.allow_view("join_on_non_key_columns", TargetName::new(view, false));
         }
+        // An origin run is read under every variable of its template, and its
+        // outputs climb every binding of its call.
+        constrainer
+            .allow_function("join_on_non_key_columns", TargetName::new("origin_misses", false));
+        // An input keeps its origin while it holds exactly the passed number,
+        // and `equals` compares with exactly the number the template states.
+        constrainer.allow_view("float_equality", TargetName::new("passed_values", false));
+        constrainer.allow_function("float_equality", TargetName::new("origin_misses", false));
+        // Callers judge with the runs they read, and this function stores what
+        // they found. It runs in a trigger alone and flags a run its caller
+        // writes.
+        constrainer.allow_function(
+            "exposed_definer_over_protected_table",
+            TargetName::new("flag_origin_miss", false).with_schema("authz", false),
+        );
         sql_procedure_rules::register_procedure_constraints(&mut constrainer);
         constrainer.diagnostics(&self.database)
     }
@@ -455,8 +478,11 @@ const RESIDUAL_KEYS: &[(&str, &str, &str)] = &[
     ("pouring_procedure_templates", "namespace_id", "id"),
     ("pouring_procedures", "namespace_id", "id"),
     ("procedure_assets", "procedure_namespace_id", "procedure_id"),
+    ("procedure_bound_values", "procedure_namespace_id", "procedure_id"),
     ("procedure_decisions", "parent_procedure_namespace_id", "parent_procedure_id"),
     ("procedure_load_samples", "load_resource_namespace_id", "load_resource_id"),
+    ("procedure_origin_deviations", "procedure_namespace_id", "procedure_id"),
+    ("procedure_origin_flags", "procedure_namespace_id", "procedure_id"),
     ("procedure_parameter_values", "procedure_namespace_id", "procedure_id"),
     ("procedure_step_stops", "parent_procedure_namespace_id", "parent_procedure_id"),
     ("procedure_template_argument_values", "parent_template_namespace_id", "parent_template_id"),
@@ -604,6 +630,12 @@ const ALLOWED_CASCADES: &[(&str, &str, ReferentialEvent, &str)] = &[
         "procedure_load_samples_organization_namespace_id_organizat_fkey",
         ReferentialEvent::Delete,
         "A sample of a load belongs to the run holding the load",
+    ),
+    (
+        "procedure_origin_deviations",
+        "procedure_origin_deviations_organization_namespace_id_orga_fkey",
+        ReferentialEvent::Delete,
+        "The reason of a missed origin belongs to its run",
     ),
     (
         "procedure_template_argument_values",
