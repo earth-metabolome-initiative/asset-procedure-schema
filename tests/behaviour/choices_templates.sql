@@ -54,7 +54,7 @@ SELECT throws_ok($statement$SELECT pg_temp.publish(pg_temp.u('ca', 10)); SET CON
   'every alternative binds the slots its step binds');
 SET CONSTRAINTS ALL DEFERRED;
 SELECT lives_ok($statement$SELECT pg_temp.new_binding(pg_temp.u('ea', 10), pg_temp.u('da', 2), pg_temp.u('da', 10));
-  SELECT pg_temp.publish(pg_temp.u('ca', 10)); SET CONSTRAINTS ALL IMMEDIATE$statement$, 'an alternative step publishes once every alternative binds its slots');
+  SELECT pg_temp.publish(pg_temp.u('ca', 10)); SET CONSTRAINTS ALL IMMEDIATE$statement$, 'T422 an alternative step publishes once every alternative binds its slots');
 SET CONSTRAINTS ALL DEFERRED;
 
 -- The last alternative is the one taken when no rule holds, so it has none.
@@ -83,7 +83,7 @@ SELECT pg_temp.new_binding(pg_temp.u('ea', 12), pg_temp.u('da', 1), pg_temp.u('d
 SELECT pg_temp.new_binding(pg_temp.u('ea', 12), pg_temp.u('da', 2), pg_temp.u('da', 12));
 SELECT throws_ok($statement$SELECT pg_temp.publish(pg_temp.u('ca', 12)); SET CONSTRAINTS ALL IMMEDIATE$statement$, '23514',
   'procedure template ca000000-0000-7000-8000-000000000012 has an alternative or repeated step without a collection',
-  'an alternative step needs a flow slot');
+  'T422 an alternative step needs a flow slot');
 SET CONSTRAINTS ALL DEFERRED;
 SELECT pg_temp.new_template(pg_temp.u('ca', 13), 'repetition without flow');
 SELECT pg_temp.new_slot(pg_temp.u('da', 13), pg_temp.u('ca', 13), 'samples', pg_temp.u('aa', 1), 'input', 1, 8);
@@ -92,7 +92,7 @@ UPDATE procedure_template_steps SET repeated = TRUE WHERE id = pg_temp.u('ea', 1
 SELECT pg_temp.new_binding(pg_temp.u('ea', 13), pg_temp.u('da', 1), pg_temp.u('da', 13));
 SELECT throws_ok($statement$SELECT pg_temp.publish(pg_temp.u('ca', 13)); SET CONSTRAINTS ALL IMMEDIATE$statement$, '23514',
   'procedure template ca000000-0000-7000-8000-000000000013 has an alternative or repeated step without a collection',
-  'a repeated step needs a flow slot');
+  'T422 a repeated step needs a flow slot');
 SET CONSTRAINTS ALL DEFERRED;
 
 SELECT pg_temp.new_rule(pg_temp.u('6a', 13), pg_temp.u('ca', 12), 'moisture > 10');
@@ -113,7 +113,7 @@ SELECT pg_temp.decision_rule(pg_temp.u('ea', 14), pg_temp.u('6a', 14));
 SELECT pg_temp.new_binding(pg_temp.u('ea', 14), pg_temp.u('da', 1), pg_temp.u('da', 14));
 SELECT pg_temp.new_binding(pg_temp.u('ea', 15), pg_temp.u('da', 3), pg_temp.u('da', 14));
 SELECT lives_ok($statement$SELECT pg_temp.publish(pg_temp.u('ca', 14)); SET CONSTRAINTS ALL IMMEDIATE$statement$,
-  'a repeated step with a decision rule publishes');
+  'T421 T422 a repeated step with a decision rule publishes');
 SET CONSTRAINTS ALL DEFERRED;
 
 -- The sample stack: each iteration of the loop produces one sample of the parent's growing slot.

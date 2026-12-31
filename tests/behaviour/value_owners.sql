@@ -47,7 +47,7 @@ SELECT is(pg_temp.value_owned_by('50000000-0000-7000-8000-000000000001', ', owne
   'a value cannot name its owner a project');
 SELECT is(pg_temp.declaration_of('0e000000-0000-7000-8000-000000000001'), 'accepted', 'a template owns a declaration');
 SET CONSTRAINTS ALL DEFERRED;
-SELECT is(pg_temp.value_owned_by('0e000000-0000-7000-8000-000000000001'), 'accepted', 'a template owns a value');
+SELECT is(pg_temp.value_owned_by('0e000000-0000-7000-8000-000000000001'), 'accepted', 'T664 a template owns a value');
 SET CONSTRAINTS ALL DEFERRED;
 SELECT * FROM finish();
 ROLLBACK;

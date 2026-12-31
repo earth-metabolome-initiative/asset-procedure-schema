@@ -398,8 +398,9 @@ fn store_property(
     Ok(value)
 }
 
+/// Row T1.
 #[test]
-fn t1_kinds_name_their_storage() {
+fn kinds_name_their_storage() {
     let mut replica = Replica::new();
     let kinds = value_kinds::table
         .order(value_kinds::id)
@@ -424,8 +425,9 @@ fn t1_kinds_name_their_storage() {
     assert!(kinds.iter().map(|(kind, storage)| (kind.as_str(), *storage)).eq(expected));
 }
 
+/// Row T2.
 #[test]
-fn t2_later_kind_uses_text_storage() {
+fn later_kind_uses_text_storage() {
     let (mut replica, tenant, model) = lookup_replica();
     let value = replica
         .deliver(|connection| {
@@ -451,8 +453,9 @@ fn t2_later_kind_uses_text_storage() {
     );
 }
 
+/// Row T4.
 #[test]
-fn t4_external_identifier_round_trips() {
+fn external_identifier_round_trips() {
     let (mut replica, tenant, model) = lookup_replica();
     let identifier = Uuid::new_v4();
     let value = replica
@@ -744,8 +747,9 @@ fn assert_publication_refused(replica: &mut Replica, tenant: &Tenant, rule: &Rul
     );
 }
 
+/// Rows T5 and T34.
 #[test]
-fn t5_point_is_stored_but_not_read_by_rules() {
+fn point_is_stored_but_not_read_by_rules() {
     let (mut replica, tenant, model) = lookup_replica();
     let point = GeographyValue(Geometry::Point(Point::new(9.0, 45.0)));
     let (value, rule) = replica
@@ -768,8 +772,9 @@ fn t5_point_is_stored_but_not_read_by_rules() {
     assert_publication_refused(&mut replica, &tenant, &rule);
 }
 
+/// Rows T6 and T34.
 #[test]
-fn t6_uuid_is_stored_but_not_read_by_rules() {
+fn uuid_is_stored_but_not_read_by_rules() {
     let (mut replica, tenant, model) = lookup_replica();
     let identifier = Uuid::new_v4();
     let (value, rule) = replica
@@ -797,8 +802,9 @@ fn t6_uuid_is_stored_but_not_read_by_rules() {
     assert_publication_refused(&mut replica, &tenant, &rule);
 }
 
+/// Row T400.
 #[test]
-fn t400_json_uses_text_storage() {
+fn json_uses_text_storage() {
     let mut replica = Replica::new();
     assert_eq!(
         value_kinds::table
@@ -816,8 +822,9 @@ fn t400_json_uses_text_storage() {
     assert_eq!(storages.len(), 10);
 }
 
+/// Row T401.
 #[test]
-fn t401_json_properties_and_fixed_arguments_are_not_rule_inputs() {
+fn json_properties_and_fixed_arguments_are_not_rule_inputs() {
     let (mut replica, tenant, model) = lookup_replica();
     let document = r#"{"gradient":[10,20]}"#;
     let (property, argument, rule) = replica
@@ -885,8 +892,9 @@ fn t401_json_properties_and_fixed_arguments_are_not_rule_inputs() {
     assert_publication_refused(&mut replica, &tenant, &rule);
 }
 
+/// Row T402.
 #[test]
-fn t402_origin_presences_include_hidden() {
+fn origin_presences_include_hidden() {
     let mut replica = Replica::new();
     assert_eq!(
         origin_presences::table
@@ -898,8 +906,9 @@ fn t402_origin_presences_include_hidden() {
     );
 }
 
+/// Row T403.
 #[test]
-fn t403_catalog_functions_state_their_use() {
+fn catalog_functions_state_their_use() {
     let mut replica = Replica::new();
     for usage in ["constraint", "derived", "recipe_condition", "containment_condition"] {
         replica
@@ -981,8 +990,9 @@ fn insert_parameter(connection: &mut SqliteConnection) -> QueryResult<(Uuid, Uui
     Ok((namespace, owner, namespace, identifier))
 }
 
+/// Row T404.
 #[test]
-fn t404_only_number_parameters_hold_number_bounds() {
+fn only_number_parameters_hold_number_bounds() {
     let mut replica = Replica::new();
     let key = replica.deliver(insert_parameter).expect("number parameter");
     assert_eq!(
@@ -1238,8 +1248,9 @@ fn insert_failure_default(
     insert_statement(connection, tenant, template, None, "failure", "nothing", None, None)
 }
 
+/// Rows T48 and T150.
 #[test]
-fn t150_collection_callees_bind_exactly_one_input() {
+fn collection_callees_bind_exactly_one_input() {
     for count in [0, 2] {
         let (mut replica, tenant, model) = lookup_replica();
         let fixture = replica
@@ -1309,8 +1320,9 @@ fn t150_collection_callees_bind_exactly_one_input() {
     }
 }
 
+/// Row T152.
 #[test]
-fn t152_load_input_roles_are_compatible() {
+fn load_input_roles_are_compatible() {
     let (mut replica, tenant, model) = lookup_replica();
     let fixture = replica
         .deliver(|connection| {
@@ -1629,8 +1641,9 @@ fn insert_second_callee(
     Ok((callee, input))
 }
 
+/// Rows T35, T36, T57, T62 and T372.
 #[test]
-fn t35_t36_t62_rules_read_names_written_before_them() {
+fn rules_read_names_written_before_them() {
     let (mut replica, tenant, model) = lookup_replica();
     let (body, rule) = replica
         .deliver(|connection| {
@@ -1740,8 +1753,9 @@ fn t35_t36_t62_rules_read_names_written_before_them() {
         .expect("rule reads written names");
 }
 
+/// Rows T37 and T50.
 #[test]
-fn t50_called_templates_are_published() {
+fn called_templates_are_published() {
     let (mut replica, tenant, model) = lookup_replica();
     let (body, draft) = replica
         .deliver(|connection| {
@@ -1767,8 +1781,9 @@ fn t50_called_templates_are_published() {
         .expect("plain call of a published callee");
 }
 
+/// Row T38.
 #[test]
-fn t38_edges_follow_positions() {
+fn edges_follow_positions() {
     let (mut replica, tenant, model) = lookup_replica();
     let body =
         replica.deliver(|connection| insert_body(connection, &tenant, model)).expect("protocol");
@@ -1793,8 +1808,9 @@ fn t38_edges_follow_positions() {
         .expect("forward edge");
 }
 
+/// Rows T40, T41, T42, T43, T63 and T424.
 #[test]
-fn t40_t41_t42_t43_t424_bindings_join_two_frames_of_one_kind() {
+fn bindings_join_two_frames_of_one_kind() {
     let (mut replica, tenant, model) = lookup_replica();
     let (body, other, other_mass, spin, length) = replica
         .deliver(|connection| {
@@ -1877,8 +1893,9 @@ fn t40_t41_t42_t43_t424_bindings_join_two_frames_of_one_kind() {
         .expect("mass bound to tissue");
 }
 
+/// Rows T44, T45, T47 and T63.
 #[test]
-fn t44_t45_t47_t63_bindings_keep_roles_writers_and_collections() {
+fn bindings_keep_roles_writers_and_collections() {
     let (mut replica, tenant, model) = lookup_replica();
     let (body, pick, sample, others, step) = replica
         .deliver(|connection| {
@@ -1980,8 +1997,9 @@ fn t44_t45_t47_t63_bindings_keep_roles_writers_and_collections() {
     );
 }
 
+/// Rows T49, T61 and T422.
 #[test]
-fn t49_t61_only_the_last_alternative_is_unguarded() {
+fn only_the_last_alternative_is_unguarded() {
     let (mut replica, tenant, model) = lookup_replica();
     let (body, rule) = replica
         .deliver(|connection| {
@@ -2027,8 +2045,9 @@ fn t49_t61_only_the_last_alternative_is_unguarded() {
         .expect("first alternative guarded by the iteration");
 }
 
+/// Row T422.
 #[test]
-fn t422_repeated_steps_name_a_collection() {
+fn repeated_steps_name_a_collection() {
     let (mut replica, tenant, model) = lookup_replica();
     let body = replica
         .deliver(|connection| {
@@ -2056,8 +2075,9 @@ fn t422_repeated_steps_name_a_collection() {
     );
 }
 
+/// Row T423.
 #[test]
-fn t423_empty_templates_are_refused() {
+fn empty_templates_are_refused() {
     let (mut replica, tenant, _) = lookup_replica();
     let template = replica
         .deliver(|connection| {
@@ -2086,8 +2106,9 @@ fn t423_empty_templates_are_refused() {
         .expect("template holding a scalar variable");
 }
 
+/// Rows T426, T635 and T636.
 #[test]
-fn t426_t635_t636_compared_numbers_share_one_unit() {
+fn compared_numbers_share_one_unit() {
     let length = ("length", "m", "km");
     let speed = ("rotational_speed", "{rpm}", "{rpm}");
     for (buffer_unit, tissue_unit, refusal) in [
@@ -2141,8 +2162,9 @@ fn t426_t635_t636_compared_numbers_share_one_unit() {
     }
 }
 
+/// Row T386.
 #[test]
-fn t386_holder_chains_are_acyclic() {
+fn holder_chains_are_acyclic() {
     for indirect in [false, true] {
         let (mut replica, tenant, model) = lookup_replica();
         let (template, holder) = replica
@@ -2244,8 +2266,9 @@ fn place_into(
     .execute(connection)
 }
 
+/// Row T385.
 #[test]
-fn t385_holders_are_asset_variables_of_one_template() {
+fn holders_are_asset_variables_of_one_template() {
     let (mut replica, tenant, model) = lookup_replica();
     let template = replica
         .deliver(|connection| {
@@ -2277,8 +2300,9 @@ fn insert_failure_step(
     )
 }
 
+/// Row T64.
 #[test]
-fn t64_statement_payload_matches_its_action() {
+fn statement_payload_matches_its_action() {
     let (mut replica, tenant, model) = lookup_replica();
     let fixture = replica
         .deliver(|connection| insert_load_template(connection, &tenant, model))
@@ -2386,18 +2410,21 @@ fn assert_unique_statement(covered_step: bool) {
     );
 }
 
+/// Row T66.
 #[test]
-fn t66_template_statements_are_unique_by_case() {
+fn template_statements_are_unique_by_case() {
     assert_unique_statement(false);
 }
 
+/// Row T67.
 #[test]
-fn t67_step_statements_are_unique_by_case() {
+fn step_statements_are_unique_by_case() {
     assert_unique_statement(true);
 }
 
+/// Row T70.
 #[test]
-fn t70_explicit_no_action_satisfies_a_case() {
+fn explicit_no_action_satisfies_a_case() {
     let (mut replica, tenant, model) = lookup_replica();
     let fixture = replica
         .deliver(|connection| {
@@ -2420,8 +2447,9 @@ fn t70_explicit_no_action_satisfies_a_case() {
         .expect("stated case");
 }
 
+/// Row T71.
 #[test]
-fn t71_statement_steps_iterate_the_covered_collection() {
+fn statement_steps_iterate_the_covered_collection() {
     let (mut replica, tenant, model) = lookup_replica();
     let fixture = replica
         .deliver(|connection| {
@@ -2482,8 +2510,9 @@ fn t71_statement_steps_iterate_the_covered_collection() {
         .expect("same collection");
 }
 
+/// Row T72.
 #[test]
-fn t72_statement_steps_have_no_edges() {
+fn statement_steps_have_no_edges() {
     let (mut replica, tenant, model) = lookup_replica();
     let fixture = replica
         .deliver(|connection| {
@@ -2532,8 +2561,9 @@ fn t72_statement_steps_have_no_edges() {
         .expect("case routes samples");
 }
 
+/// Row T73.
 #[test]
-fn t73_statements_do_not_cover_their_action_step() {
+fn statements_do_not_cover_their_action_step() {
     let (mut replica, tenant, model) = lookup_replica();
     let (fixture, statement) = replica
         .deliver(|connection| {
@@ -2574,8 +2604,9 @@ fn t73_statements_do_not_cover_their_action_step() {
         .expect("action outside coverage");
 }
 
+/// Row T377.
 #[test]
-fn t377_model_property_names_are_unique() {
+fn model_property_names_are_unique() {
     let (mut replica, tenant, model) = lookup_replica();
     replica
         .deliver(|connection| {
@@ -2594,8 +2625,9 @@ fn t377_model_property_names_are_unique() {
     );
 }
 
+/// Rows T378 and T417.
 #[test]
-fn t378_t417_property_names_are_free_along_the_model_line() {
+fn property_names_are_free_along_the_model_line() {
     let (mut replica, tenant, model) = lookup_replica();
     replica
         .deliver(|connection| {
@@ -2647,8 +2679,9 @@ fn t378_t417_property_names_are_free_along_the_model_line() {
     );
 }
 
+/// Rows T24, T25, T26, T28 and T29.
 #[test]
-fn t24_t28_t29_asset_typing_uses_a_model_in_its_template() {
+fn asset_typing_uses_a_model_in_its_template() {
     let (mut replica, tenant, model) = lookup_replica();
     let (template, asset, typing) = replica
         .deliver(|connection| {
@@ -2728,8 +2761,9 @@ fn t24_t28_t29_asset_typing_uses_a_model_in_its_template() {
     );
 }
 
+/// Rows T31, T32, T33 and T416.
 #[test]
-fn t31_t33_previous_variables_keep_kind_and_direction() {
+fn previous_variables_keep_kind_and_direction() {
     let (mut replica, tenant, _) = lookup_replica();
     let (template, source, previous, scalar) = replica
         .deliver(|connection| {
@@ -2863,7 +2897,8 @@ fn insert_choice(
 }
 
 macro_rules! choice_unique {
-    ($name:ident, $change:expr) => {
+    ($(#[$documentation:meta])+ $name:ident, $change:expr) => {
+        $(#[$documentation])+
         #[test]
         fn $name() {
             let (mut replica, tenant, model) = lookup_replica();
@@ -2895,12 +2930,25 @@ macro_rules! choice_unique {
     };
 }
 
-choice_unique!(t20_choice_text_is_unique, aps::declaration_choices::choice.eq("red"));
-choice_unique!(t21_choice_positions_are_unique, aps::declaration_choices::position.eq(1));
-choice_unique!(t22_choice_defaults_are_unique, aps::declaration_choices::is_default.eq(true));
+choice_unique!(
+    /// Rows T20, T23 and T416.
+    choice_text_is_unique,
+    aps::declaration_choices::choice.eq("red")
+);
+choice_unique!(
+    /// Row T21.
+    choice_positions_are_unique,
+    aps::declaration_choices::position.eq(1)
+);
+choice_unique!(
+    /// Row T22.
+    choice_defaults_are_unique,
+    aps::declaration_choices::is_default.eq(true)
+);
 
+/// Rows T8 and T9.
 #[test]
-fn t8_t9_names_are_local_to_templates() {
+fn names_are_local_to_templates() {
     let (mut replica, tenant, _) = lookup_replica();
     let template = replica
         .deliver(|connection| {
@@ -2922,8 +2970,9 @@ fn t8_t9_names_are_local_to_templates() {
     );
 }
 
+/// Rows T408 and T641.
 #[test]
-fn t408_t641_quantity_codes_are_strict_ucum() {
+fn quantity_codes_are_strict_ucum() {
     let mut replica = Replica::new();
     for unit in ["m2", "m", "m.s", "s.m"] {
         replica
@@ -2956,8 +3005,9 @@ fn t408_t641_quantity_codes_are_strict_ucum() {
     }
 }
 
+/// Rows T406, T409 and T641.
 #[test]
-fn t406_t641_number_units_accept_strict_spellings() {
+fn number_units_accept_strict_spellings() {
     let (mut replica, tenant, model) = lookup_replica();
     let declaration = replica
         .deliver(|connection| {
@@ -2980,8 +3030,9 @@ fn t406_t641_number_units_accept_strict_spellings() {
     }
 }
 
+/// Row T407.
 #[test]
-fn t407_number_units_match_named_kinds() {
+fn number_units_match_named_kinds() {
     let (mut replica, tenant, model) = lookup_replica();
     let declaration = replica
         .deliver(|connection| {
@@ -3019,8 +3070,9 @@ fn t407_number_units_match_named_kinds() {
     );
 }
 
+/// Row T609.
 #[test]
-fn t609_parameter_declarations_have_no_owner_and_are_readable() {
+fn parameter_declarations_have_no_owner_and_are_readable() {
     let (mut replica, tenant, model) = lookup_replica();
     let key = replica
         .deliver(|connection| {
@@ -3115,8 +3167,9 @@ fn deliveries_are_stored_as_sent() {
         .expect("a property delivered before its model");
 }
 
+/// Row T659.
 #[test]
-fn t659_declarations_are_deleted_through_value_declarations() {
+fn declarations_are_deleted_through_value_declarations() {
     let (mut replica, tenant, model) = lookup_replica();
     let (draft, draft_variable, published, published_variable, property) = replica
         .deliver(|connection| {
@@ -3316,8 +3369,9 @@ fn bind_shared_callee(
         .execute(connection)
 }
 
+/// Rows T661 and T662.
 #[test]
-fn t661_t662_bindings_read_an_unblocked_callee() {
+fn bindings_read_an_unblocked_callee() {
     let (mut replica, owner, _) = lookup_replica();
     let (author, shared) = replica
         .deliver(|connection| {
@@ -3377,8 +3431,9 @@ fn t661_t662_bindings_read_an_unblocked_callee() {
     );
 }
 
+/// Row T418.
 #[test]
-fn t418_model_declarations_require_model_reader_access() {
+fn model_declarations_require_model_reader_access() {
     let (mut replica, owner, model) = lookup_replica();
     let (author, template) = replica
         .deliver(|connection| {
@@ -3423,8 +3478,9 @@ fn t418_model_declarations_require_model_reader_access() {
         .expect("readable model from another organization");
 }
 
+/// Rows T378, T415 and T419.
 #[test]
-fn t419_declarations_are_read_with_templates_and_models() {
+fn declarations_are_read_with_templates_and_models() {
     let (mut replica, tenant, model) = lookup_replica();
     let (reader, parent, child, descendant, run, property) = replica
         .deliver(|connection| {
@@ -3596,7 +3652,8 @@ fn t419_declarations_are_read_with_templates_and_models() {
 }
 
 macro_rules! declaration_check {
-    ($name:ident, $kind:literal, $storage:ident, $accepted:expr, [$($rejected:expr),+], $constraint:literal) => {
+    ($(#[$documentation:meta])+ $name:ident, $kind:literal, $storage:ident, $accepted:expr, [$($rejected:expr),+], $constraint:literal) => {
+        $(#[$documentation])+
         #[test]
         fn $name() {
             let (mut replica, tenant, model) = lookup_replica();
@@ -3626,7 +3683,8 @@ macro_rules! declaration_check {
 }
 
 declaration_check!(
-    t8_declaration_kinds_share_limits,
+    /// Row T8.
+    declaration_kinds_share_limits,
     "text",
     Text,
     value_declarations::maximum_length.eq(64),
@@ -3634,7 +3692,8 @@ declaration_check!(
     "value_declarations_number_columns"
 );
 declaration_check!(
-    t10_number_bounds_are_ordered,
+    /// Row T10.
+    number_bounds_are_ordered,
     "number",
     Float,
     (
@@ -3645,7 +3704,8 @@ declaration_check!(
     "value_declarations_float_bounds"
 );
 declaration_check!(
-    t11_number_defaults_respect_bounds,
+    /// Row T11.
+    number_defaults_respect_bounds,
     "number",
     Float,
     value_declarations::default_float.eq(50.0),
@@ -3653,7 +3713,8 @@ declaration_check!(
     "value_declarations_float_default"
 );
 declaration_check!(
-    t12_number_defaults_are_finite,
+    /// Row T12.
+    number_defaults_are_finite,
     "number",
     Float,
     value_declarations::default_float.eq(50.0),
@@ -3661,7 +3722,8 @@ declaration_check!(
     "value_declarations_float_default"
 );
 declaration_check!(
-    t13_integer_bounds_are_ordered,
+    /// Row T13.
+    integer_bounds_are_ordered,
     "integer",
     Integer,
     (
@@ -3675,7 +3737,8 @@ declaration_check!(
     "value_declarations_integer_bounds"
 );
 declaration_check!(
-    t14_integer_defaults_respect_bounds,
+    /// Row T14.
+    integer_defaults_respect_bounds,
     "integer",
     Integer,
     (
@@ -3687,7 +3750,8 @@ declaration_check!(
     "value_declarations_integer_default"
 );
 declaration_check!(
-    t15_boolean_defaults_use_their_kind,
+    /// Row T15.
+    boolean_defaults_use_their_kind,
     "boolean",
     Boolean,
     value_declarations::default_boolean.eq(true),
@@ -3698,7 +3762,8 @@ declaration_check!(
     "value_declarations_boolean_columns"
 );
 declaration_check!(
-    t16_text_limits_have_bounded_size,
+    /// Row T16.
+    text_limits_have_bounded_size,
     "text",
     Text,
     value_declarations::maximum_length.eq(65536),
@@ -3706,7 +3771,8 @@ declaration_check!(
     "value_declarations_maximum_length"
 );
 declaration_check!(
-    t16_t17_text_defaults_fit,
+    /// Rows T16 and T17.
+    text_defaults_fit,
     "text",
     Text,
     (value_declarations::maximum_length.eq(1), value_declarations::default_text.eq("a")),
@@ -3714,7 +3780,8 @@ declaration_check!(
     "value_declarations_text_default"
 );
 declaration_check!(
-    t19_instants_carry_clock_policy,
+    /// Row T19.
+    instants_carry_clock_policy,
     "instant",
     Instant,
     value_declarations::clock_checked.eq(false),
@@ -3728,7 +3795,8 @@ declaration_check!(
     "value_declarations_instant_columns"
 );
 declaration_check!(
-    t24_asset_typing_requires_one_source,
+    /// Row T24.
+    asset_typing_requires_one_source,
     "asset",
     Asset,
     value_declarations::requires_asset.eq(false),
@@ -3741,7 +3809,8 @@ declaration_check!(
     "value_declarations_model_columns"
 );
 declaration_check!(
-    t27_asset_roles_are_present,
+    /// Row T27.
+    asset_roles_are_present,
     "asset",
     Asset,
     value_declarations::role_id.eq("input"),
@@ -3749,7 +3818,8 @@ declaration_check!(
     "value_declarations_role_columns"
 );
 declaration_check!(
-    t27_collection_roles_are_present,
+    /// Rows T27 and T29.
+    collection_roles_are_present,
     "asset_collection",
     AssetCollection,
     value_declarations::role_id.eq("input"),
@@ -3757,7 +3827,8 @@ declaration_check!(
     "value_declarations_role_columns"
 );
 declaration_check!(
-    t27_scalar_declarations_have_no_role,
+    /// Row T27.
+    scalar_declarations_have_no_role,
     "text",
     Text,
     value_declarations::maximum_length.eq(64),
@@ -3765,7 +3836,8 @@ declaration_check!(
     "value_declarations_role_columns"
 );
 declaration_check!(
-    t28_asset_requirement_is_kind_specific,
+    /// Row T28.
+    asset_requirement_is_kind_specific,
     "text",
     Text,
     value_declarations::maximum_length.eq(1),
@@ -3773,7 +3845,8 @@ declaration_check!(
     "value_declarations_role_columns"
 );
 declaration_check!(
-    t30_collection_counts_are_ordered,
+    /// Row T30.
+    collection_counts_are_ordered,
     "asset_collection",
     AssetCollection,
     (value_declarations::minimum_count.eq(0), value_declarations::maximum_count.eq(8)),
@@ -3781,7 +3854,8 @@ declaration_check!(
     "value_declarations_counts"
 );
 declaration_check!(
-    t34_formula_declarations_have_no_default,
+    /// Row T34.
+    formula_declarations_have_no_default,
     "molecular_formula",
     Text,
     value_declarations::default_text.eq(None::<&str>),
@@ -3789,7 +3863,8 @@ declaration_check!(
     "value_declarations_text_columns"
 );
 declaration_check!(
-    t405_json_declarations_have_text_limits_without_defaults,
+    /// Row T405.
+    json_declarations_have_text_limits_without_defaults,
     "json",
     Text,
     value_declarations::maximum_length.eq(4096),
@@ -3797,7 +3872,8 @@ declaration_check!(
     "value_declarations_text_columns"
 );
 declaration_check!(
-    t406_number_units_are_ucum,
+    /// Row T406.
+    number_units_are_ucum,
     "number",
     Float,
     value_declarations::unit.eq("uL"),
@@ -3805,7 +3881,8 @@ declaration_check!(
     "value_declarations_unit_ucum"
 );
 declaration_check!(
-    t409_integers_have_no_unit,
+    /// Row T409.
+    integers_have_no_unit,
     "integer",
     Integer,
     value_declarations::unit.eq(None::<&str>),
@@ -3813,7 +3890,8 @@ declaration_check!(
     "value_declarations_number_columns"
 );
 declaration_check!(
-    t412_strict_numbers_need_a_finite_bound,
+    /// Row T412.
+    strict_numbers_need_a_finite_bound,
     "number",
     Float,
     value_declarations::range_enforcement_id.eq("strict"),
@@ -3824,7 +3902,8 @@ declaration_check!(
     "value_declarations_strict_bound"
 );
 declaration_check!(
-    t413_tolerances_belong_to_numbers,
+    /// Row T413.
+    tolerances_belong_to_numbers,
     "number",
     Float,
     value_declarations::tolerance_percentage.eq(5.0),
@@ -3837,7 +3916,8 @@ declaration_check!(
     "value_declarations_number_columns"
 );
 declaration_check!(
-    t414_tolerances_are_positive,
+    /// Row T414.
+    tolerances_are_positive,
     "number",
     Float,
     value_declarations::tolerance_percentage.eq(5.0),
@@ -3848,7 +3928,8 @@ declaration_check!(
     "value_declarations_tolerance_positive"
 );
 declaration_check!(
-    t608_numbers_have_both_bounds,
+    /// Row T608.
+    numbers_have_both_bounds,
     "number",
     Float,
     (
@@ -3862,7 +3943,8 @@ declaration_check!(
     "value_declarations_number_columns"
 );
 declaration_check!(
-    t608_integers_have_both_bounds,
+    /// Row T608.
+    integers_have_both_bounds,
     "integer",
     Integer,
     (
@@ -3876,7 +3958,8 @@ declaration_check!(
     "value_declarations_integer_columns"
 );
 declaration_check!(
-    t641_number_units_use_strict_spelling,
+    /// Row T641.
+    number_units_use_strict_spelling,
     "number",
     Float,
     value_declarations::unit.eq("m2"),
@@ -3889,8 +3972,9 @@ declaration_check!(
     "value_declarations_unit_ucum"
 );
 
+/// Row T607.
 #[test]
-fn t607_unit_rules_are_declared_lookup_rows() {
+fn unit_rules_are_declared_lookup_rows() {
     let mut replica = Replica::new();
     assert_eq!(
         unit_rules::table
@@ -3989,8 +4073,9 @@ fn insert_function(
     Ok(())
 }
 
+/// Rows T614, T615, T616 and T639.
 #[test]
-fn t614_t615_t616_t639_functions_state_units_for_numbers_alone() {
+fn functions_state_units_for_numbers_alone() {
     let mut replica = Replica::new();
     replica
         .deliver(|connection| {
@@ -4065,8 +4150,9 @@ fn t614_t615_t616_t639_functions_state_units_for_numbers_alone() {
         .expect("result in the product of the units");
 }
 
+/// Row T324.
 #[test]
-fn t324_clients_read_the_function_catalog_and_never_write_it() {
+fn clients_read_the_function_catalog_and_never_write_it() {
     let (mut replica, _, _) = lookup_replica();
     let insert = |connection: &mut SqliteConnection| {
         insert_function(connection, "added", "constraint", ("boolean", None, None), &[])
@@ -4086,8 +4172,9 @@ fn t324_clients_read_the_function_catalog_and_never_write_it() {
     );
 }
 
+/// Row T474.
 #[test]
-fn t474_the_replica_agrees_with_the_server_on_units() {
+fn the_replica_agrees_with_the_server_on_units() {
     let mut replica = Replica::new();
     for (expression, expected) in [
         ("ucum_is_strict('mg')", true),
@@ -4304,8 +4391,9 @@ fn insert_property_variable(
         .execute(connection)
 }
 
+/// Rows T507, T510 and T511.
 #[test]
-fn t507_t510_t511_property_variables_read_into_locals_and_write_assets() {
+fn property_variables_read_into_locals_and_write_assets() {
     let (mut replica, tenant, model) = lookup_replica();
     let insert_number = |connection: &mut SqliteConnection, template, name: &str, direction| {
         let variable =
@@ -4486,8 +4574,9 @@ fn insert_derived_variable(
         .execute(connection)
 }
 
+/// Row T617.
 #[test]
-fn t617_an_input_has_one_instruction() {
+fn an_input_has_one_instruction() {
     let (mut replica, tenant, _) = lookup_replica();
     let (template, [first, second, target]) = replica
         .deliver(|connection| {
@@ -4649,8 +4738,9 @@ fn weight_requirement<'a>(tenant: &'a Tenant, origin: &Origin) -> Requirement<'a
     }
 }
 
+/// Rows T90, T336, T337, T338, T339, T340, T341, T342, T343, T496 and T498.
 #[test]
-fn t336_to_t343_t496_t498_origin_requirements_fit_the_variables_they_name() {
+fn origin_requirements_fit_the_variables_they_name() {
     let (mut replica, tenant, model) = lookup_replica();
     let origin =
         replica.deliver(|connection| insert_origin(connection, &tenant, model)).expect("templates");
@@ -4744,8 +4834,9 @@ fn t336_to_t343_t496_t498_origin_requirements_fit_the_variables_they_name() {
         .expect("a required value, a forbidden and a hidden history");
 }
 
+/// Rows T375 and T480.
 #[test]
-fn t375_t480_authors_require_templates_they_read() {
+fn authors_require_templates_they_read() {
     let (mut replica, tenant, model) = lookup_replica();
     let (origin, other, other_weight, stranger, unread, unread_weight) = replica
         .deliver(|connection| {
@@ -4862,8 +4953,9 @@ fn insert_condition_argument(
         .execute(connection)
 }
 
+/// Rows T344, T346, T347 and T348.
 #[test]
-fn t344_t346_t347_t348_origin_conditions_compare_the_two_runs() {
+fn origin_conditions_compare_the_two_runs() {
     let (mut replica, tenant, model) = lookup_replica();
     let (origin, foreign, requirement) = replica
         .deliver(|connection| {
@@ -4945,8 +5037,9 @@ fn t344_t346_t347_t348_origin_conditions_compare_the_two_runs() {
         .expect("the origin weight compared with the load");
 }
 
+/// Row T349.
 #[test]
-fn t349_fixed_origin_arguments_are_finite() {
+fn fixed_origin_arguments_are_finite() {
     let (mut replica, tenant, _) = lookup_replica();
     assert_message(
         replica
@@ -4978,8 +5071,9 @@ fn t349_fixed_origin_arguments_are_finite() {
     );
 }
 
+/// Row T350.
 #[test]
-fn t350_versions_keep_the_first_version_of_their_chain() {
+fn versions_keep_the_first_version_of_their_chain() {
     let (mut replica, tenant, _) = lookup_replica();
     let (first, unrelated) = replica
         .deliver(|connection| {
@@ -5040,8 +5134,10 @@ fn t350_versions_keep_the_first_version_of_their_chain() {
 
 /// The server alone judges origins, so a publication it refuses stands on the
 /// device until the server sends the draft back.
+///
+/// Row T353.
 #[test]
-fn t353_a_publication_the_server_refuses_returns_to_a_draft() {
+fn a_publication_the_server_refuses_returns_to_a_draft() {
     let (mut replica, tenant, model) = lookup_replica();
     let (study, dose) = replica
         .deliver(|connection| {
@@ -5109,8 +5205,9 @@ fn t353_a_publication_the_server_refuses_returns_to_a_draft() {
     assert_eq!(replica.write(bindings).expect("bindings after the correction"), 0);
 }
 
+/// Row T372.
 #[test]
-fn t372_rules_do_not_read_the_origin_run() {
+fn rules_do_not_read_the_origin_run() {
     let (mut replica, tenant, model) = lookup_replica();
     let body = replica
         .deliver(|connection| {
@@ -5526,8 +5623,9 @@ fn assert_walks_refused(refused: &[(&[Change], u8, &str, &str)]) {
     }
 }
 
+/// Rows T61 and T76.
 #[test]
-fn t76_reads_name_what_the_template_declares() {
+fn reads_name_what_the_template_declares() {
     assert_walks_published(&[&[Change::Read(0, "iteration")], &[Change::Read(0, "now")]]);
     assert_message(
         publish_walk(&[Change::Read(0, "absent")]).expect_err("undeclared name"),
@@ -5535,8 +5633,9 @@ fn t76_reads_name_what_the_template_declares() {
     );
 }
 
+/// Rows T45, T77, T78, T79, T80, T81, T88, T93, T432, T433 and T434.
 #[test]
-fn t77_to_t81_t432_to_t434_rules_read_what_every_path_writes() {
+fn rules_read_what_every_path_writes() {
     use Change::{Default, Nullable, Read, SecondBranchWrites};
     assert_walks_published(&[
         &[],
@@ -5570,8 +5669,9 @@ fn t77_to_t81_t432_to_t434_rules_read_what_every_path_writes() {
     ]);
 }
 
+/// Rows T82 and T643.
 #[test]
-fn t82_outputs_are_written_on_every_path() {
+fn outputs_are_written_on_every_path() {
     use Change::{Default, Nullable, Output};
     assert_walks_published(&[
         &[Output("mass")],
@@ -5589,8 +5689,9 @@ fn t82_outputs_are_written_on_every_path() {
     );
 }
 
+/// Rows T643 and T644.
 #[test]
-fn t643_t644_derived_values_need_their_arguments() {
+fn derived_values_need_their_arguments() {
     use Change::{Default, Nullable, Read};
     assert_walks_published(&[
         &[Read(0, "total_mass")],
@@ -5615,8 +5716,9 @@ fn t643_t644_derived_values_need_their_arguments() {
     ]);
 }
 
+/// Rows T7 and T88.
 #[test]
-fn t88_steps_over_a_collection_state_their_failure() {
+fn steps_over_a_collection_state_their_failure() {
     let (mut replica, tenant, model) = lookup_replica();
     let walk = replica
         .deliver(|connection| {
@@ -5658,8 +5760,9 @@ fn t88_steps_over_a_collection_state_their_failure() {
         .expect("each step states its failure");
 }
 
+/// Row T90.
 #[test]
-fn t90_a_published_definition_stays_as_published() {
+fn a_published_definition_stays_as_published() {
     type Write = fn(&mut SqliteConnection, &Tenant, &Walk) -> QueryResult<usize>;
     let writes: [(&str, Write); 5] = [
         ("deleting a read", |connection, _, walk| {
@@ -5723,8 +5826,9 @@ fn t90_a_published_definition_stays_as_published() {
     }
 }
 
+/// Row T653.
 #[test]
-fn t653_a_run_of_one_sample_binds_one_value() {
+fn a_run_of_one_sample_binds_one_value() {
     for (output, refused) in [("mean", false), ("masses", true)] {
         let (mut replica, tenant, model) = lookup_replica();
         let tubes = replica
@@ -5791,8 +5895,9 @@ fn t653_a_run_of_one_sample_binds_one_value() {
     }
 }
 
+/// Row T657.
 #[test]
-fn t657_templates_call_at_most_four_deep() {
+fn templates_call_at_most_four_deep() {
     let (mut replica, tenant, model) = lookup_replica();
     let mut callee = replica
         .deliver(|connection| insert_weighing(connection, &tenant, model, "weigh", false))
@@ -6135,8 +6240,10 @@ fn replica_with_run<const N: usize>(
     (replica, tenant, model, run, variables)
 }
 
+/// Rows T94, T95, T96, T102, T103, T104, T105, T106, T107, T108, T112, T113,
+/// T114, T115, T116, T117, T118, T435, T436 and T642.
 #[test]
-fn t94_to_t96_t101_to_t106_t435_t436_t642_values_hold_the_payload_of_their_kind() {
+fn values_hold_the_payload_of_their_kind() {
     let kinds = [
         ("number", ValueStorage::Float),
         ("integer", ValueStorage::Integer),
@@ -6226,8 +6333,10 @@ fn t94_to_t96_t101_to_t106_t435_t436_t642_values_hold_the_payload_of_their_kind(
 }
 
 /// The server alone judges the clock, so a device stores what its own says.
+///
+/// Rows T101 and T111.
 #[test]
-fn t101_clock_checked_instants_are_stored_unjudged() {
+fn clock_checked_instants_are_stored_unjudged() {
     let (mut replica, tenant, _) = lookup_replica();
     let (run, variable) = replica
         .deliver(|connection| {
@@ -6259,8 +6368,9 @@ fn t101_clock_checked_instants_are_stored_unjudged() {
     assert_eq!(read_value(&mut replica, &tenant, run, value), reading);
 }
 
+/// Rows T22, T94 and T99.
 #[test]
-fn t99_a_declared_choice_is_recorded() {
+fn a_declared_choice_is_recorded() {
     let (mut replica, tenant, _) = lookup_replica();
     let (run, variable) = replica
         .deliver(|connection| {
@@ -6305,8 +6415,9 @@ fn a_molecular_formula_is_recorded_only_when_it_parses() {
     assert_eq!(read_value(&mut replica, &tenant, run, value), text("C6H12O6"));
 }
 
+/// Row T120.
 #[test]
-fn t120_a_correction_appends_a_version() {
+fn a_correction_appends_a_version() {
     let (mut replica, tenant, _, run, [variable]) =
         replica_with_run([("number", ValueStorage::Float)]);
     let [first, second] = [(1, 12.0), (2, 13.0)].map(|(version, reading)| {
@@ -6339,8 +6450,9 @@ fn t120_a_correction_appends_a_version() {
     }
 }
 
+/// Rows T121 and T122.
 #[test]
-fn t121_t122_a_run_completes_with_its_output_and_takes_a_late_value() {
+fn a_run_completes_with_its_output_and_takes_a_late_value() {
     let (mut replica, tenant, _) = lookup_replica();
     let (run, mass, late) = replica
         .deliver(|connection| {
@@ -6394,8 +6506,9 @@ diesel::table! {
 
 allow_tables_to_appear_in_same_query!(frame_values, values);
 
+/// Rows T36 and T658.
 #[test]
-fn t658_a_value_is_read_through_four_calls() {
+fn a_value_is_read_through_four_calls() {
     let (mut replica, tenant, model) = lookup_replica();
     let runs = replica
         .deliver(|connection| {
@@ -6513,8 +6626,10 @@ fn measure(
     Ok(value)
 }
 
+/// Rows T114, T115, T118, T124, T376, T380, T512, T513, T514, T515, T516 and
+/// T517.
 #[test]
-fn t512_to_t517_a_run_reads_the_properties_of_its_asset() {
+fn a_run_reads_the_properties_of_its_asset() {
     let (mut replica, tenant, model) = lookup_replica();
     let namespace = tenant.namespace();
     let organization = tenant.organization();
@@ -6643,8 +6758,9 @@ fn t512_to_t517_a_run_reads_the_properties_of_its_asset() {
     assert_eq!(read(&mut replica, next, capacity), [(Some(15.0), None)]);
 }
 
+/// Row T443.
 #[test]
-fn t443_the_recorder_of_a_value_is_its_caller() {
+fn the_recorder_of_a_value_is_its_caller() {
     let (mut replica, tenant, _, run, [variable]) =
         replica_with_run([("boolean", ValueStorage::Boolean)]);
     let (caller, other) = (tenant.user(), Uuid::new_v4());
@@ -6667,8 +6783,9 @@ fn t443_the_recorder_of_a_value_is_its_caller() {
     record((caller, None)).expect("the caller");
 }
 
+/// Row T438.
 #[test]
-fn t438_a_client_deletes_values_of_a_model_and_none_of_a_run() {
+fn a_client_deletes_values_of_a_model_and_none_of_a_run() {
     let (mut replica, tenant, model) = lookup_replica();
     let (run, recorded, property) = replica
         .deliver(|connection| {
@@ -6701,8 +6818,9 @@ fn t438_a_client_deletes_values_of_a_model_and_none_of_a_run() {
     }
 }
 
+/// Rows T114, T115, T118, T381, T482 and T483.
 #[test]
-fn t381_t482_t483_an_unused_model_takes_one_value_of_a_property() {
+fn an_unused_model_takes_one_value_of_a_property() {
     let (mut replica, tenant, model) = lookup_replica();
     let [declaration, later] = replica
         .deliver(|connection| {
@@ -6771,8 +6889,9 @@ fn t381_t482_t483_an_unused_model_takes_one_value_of_a_property() {
     assert_eq!(count(&mut replica), 1);
 }
 
+/// Rows T654 and T655.
 #[test]
-fn t654_t655_a_digital_asset_names_a_file_of_32_bytes() {
+fn a_digital_asset_names_a_file_of_32_bytes() {
     let (mut replica, tenant, model) = lookup_replica();
     let organization = tenant.organization();
     let mut name_file = |length: usize| {
@@ -6831,8 +6950,9 @@ macro_rules! assert_kept {
     )+};
 }
 
+/// Row T439.
 #[test]
-fn t439_rows_that_stay_take_no_update_and_no_delete() {
+fn rows_that_stay_take_no_update_and_no_delete() {
     let mut replica = Replica::new();
     assert_kept!(
         replica,
@@ -6882,8 +7002,9 @@ fn insert_owned_number(
     Ok(value)
 }
 
+/// Rows T46, T349, T382 and T613.
 #[test]
-fn t46_t382_t613_properties_and_arguments_stay_in_their_range() {
+fn properties_and_arguments_stay_in_their_range() {
     let (mut replica, tenant, model) = lookup_replica();
     let (template, asset, variable, property, parameter) = replica
         .deliver(|connection| {
@@ -6932,8 +7053,9 @@ fn t46_t382_t613_properties_and_arguments_stay_in_their_range() {
     }
 }
 
+/// Rows T114, T611 and T612.
 #[test]
-fn t612_fixed_constraint_arguments_freeze_at_publication() {
+fn fixed_constraint_arguments_freeze_at_publication() {
     let (mut replica, tenant, _) = lookup_replica();
     let (template, declared) = replica
         .deliver(|connection| {
@@ -7048,8 +7170,10 @@ fn load_sample(
 }
 
 /// One load is aborted, and its samples dry in a second one that weighs each.
+///
+/// Rows T149, T160, T161, T437, T441 and T442.
 #[test]
-fn t160_t161_t441_t442_an_output_of_a_load_holds_one_value_per_sample() {
+fn an_output_of_a_load_holds_one_value_per_sample() {
     let (mut replica, tenant, model) = lookup_replica();
     let samples = [(Uuid::new_v4(), 1), (Uuid::new_v4(), 1), (Uuid::new_v4(), 2)];
     let (batch, dry_mass, speed) = replica
@@ -7412,8 +7536,9 @@ impl BatchRun {
     }
 }
 
+/// Rows T149, T168 and T230.
 #[test]
-fn t149_t168_t231_t234_each_tube_moves_on_as_its_run_completes() {
+fn each_tube_moves_on_as_its_run_completes() {
     let mut batch = BatchRun::new(3);
     let (weigh, dry) = (batch.weigh, batch.dry);
     batch.assert_states(weigh, "S1.1 S1.1 S1.1");
@@ -7434,8 +7559,9 @@ fn t149_t168_t231_t234_each_tube_moves_on_as_its_run_completes() {
     batch.assert_states(dry, "S1.1 S0.1 S0.1");
 }
 
+/// Row T666.
 #[test]
-fn t666_a_planned_load_changes_nothing_until_it_starts() {
+fn a_planned_load_changes_nothing_until_it_starts() {
     let mut batch = BatchRun::new(5);
     let dry = batch.dry;
     let (first, _) =
@@ -7451,8 +7577,9 @@ fn t666_a_planned_load_changes_nothing_until_it_starts() {
     batch.assert_states(dry, "S2.1 S2.1 S2.1 S1.1 S1.1");
 }
 
+/// Rows T153, T154, T155, T156, T158, T166, T168, T170, T239 and T652.
 #[test]
-fn t153_t156_t158_t166_t170_tubes_of_an_aborted_load_enter_a_new_one() {
+fn tubes_of_an_aborted_load_enter_a_new_one() {
     let mut batch = BatchRun::new(7);
     let dry = batch.dry;
     batch.weigh(0..6);
@@ -7470,8 +7597,10 @@ fn t153_t156_t158_t166_t170_tubes_of_an_aborted_load_enter_a_new_one() {
     batch.assert_states(dry, "S2.1 S2.1 S2.1 S2.1 S2.1 S2.1 S0.1");
 }
 
+/// Rows T159, T162, T163, T167, T169, T195, T241, T272, T448, T449, T649 and
+/// T667.
 #[test]
-fn t159_t162_t163_t167_t169_t232_t237_t448_a_batch_dries_and_is_read() {
+fn a_batch_dries_and_is_read() {
     let mut batch = BatchRun::new(7);
     let (dry, read) = (batch.dry, batch.read);
     batch.weigh(0..7);
@@ -7619,8 +7748,9 @@ fn evaluate_loop(
     Ok(evaluation)
 }
 
+/// Rows T171, T172, T173, T174, T437 and T439.
 #[test]
-fn t171_t173_t174_a_correction_states_its_reason_once_per_version() {
+fn a_correction_states_its_reason_once_per_version() {
     let (mut replica, tenant, _, run, [mass]) = replica_with_run([("number", ValueStorage::Float)]);
     replica
         .write(|connection| record_number(connection, &tenant, run, mass, 1, 12.0))
@@ -7642,8 +7772,9 @@ fn t171_t173_t174_a_correction_states_its_reason_once_per_version() {
         .expect("explained version");
 }
 
+/// Rows T177, T178, T437, T439, T450, T451, T452, T453 and T454.
 #[test]
-fn t177_t178_t450_to_t454_a_correction_evaluates_again_what_read_its_value() {
+fn a_correction_evaluates_again_what_read_its_value() {
     let mut batch = BatchRun::new(3);
     let (weigh, dry, mass) = (batch.weigh, batch.dry, batch.mass);
     let weighing = batch.sample(weigh, Some(batch.tubes[0])).expect("weighing");
@@ -7786,8 +7917,10 @@ fn insert_deviation(
         .execute(connection)
 }
 
+/// Rows T55, T175, T179, T180, T181, T182, T183, T184, T185, T186, T437 and
+/// T439.
 #[test]
-fn t175_t179_to_t186_a_run_compares_its_inputs_with_what_its_call_instructed() {
+fn a_run_compares_its_inputs_with_what_its_call_instructed() {
     let (mut replica, tenant, _) = lookup_replica();
     let (caller, planned, dry_mass, [fixed, bound, open], [amount, loose, mass]) = replica
         .deliver(|connection| {
@@ -7934,8 +8067,9 @@ fn insert_element(
         .execute(connection)
 }
 
+/// Rows T127 and T129.
 #[test]
-fn t129_a_device_names_the_asset_of_a_value_known_by_its_model() {
+fn a_device_names_the_asset_of_a_value_known_by_its_model() {
     let (mut replica, tenant, model, run, [tube]) =
         replica_with_run([("asset", ValueStorage::Asset)]);
     let namespace = tenant.namespace();
@@ -7975,8 +8109,9 @@ fn t129_a_device_names_the_asset_of_a_value_known_by_its_model() {
     assert_eq!(versions, 1);
 }
 
+/// Rows T94, T137, T138, T139, T140, T141 and T437.
 #[test]
-fn t137_t139_t141_a_collection_starts_empty_and_lists_each_asset_once() {
+fn a_collection_starts_empty_and_lists_each_asset_once() {
     let (mut replica, tenant, model) = lookup_replica();
     let (run, tubes, [first, second]) = replica
         .deliver(|connection| {
@@ -8050,8 +8185,10 @@ fn hold_asset(
 
 /// One run pools two tubes and a dosed salt on a mixer into a lot, and the
 /// next run takes that lot.
+///
+/// Rows T135, T145, T444 and T445.
 #[test]
-fn t145_t444_t445_a_product_is_traced_to_what_its_run_consumed_or_took() {
+fn a_product_is_traced_to_what_its_run_consumed_or_took() {
     let (mut replica, tenant, model) = lookup_replica();
     let (runs, [tubes, salt, mixer, lot, taken, extract], assets) = replica
         .deliver(|connection| {
@@ -8496,8 +8633,10 @@ impl DecisionRun {
     }
 }
 
+/// Rows T7, T188, T189, T190, T192, T194, T196, T200, T230, T437, T443, T455,
+/// T457, T458, T459, T460 and T461.
 #[test]
-fn t188_to_t190_t194_t196_t455_t457_t459_a_grinding_follows_the_choice_for_its_tube() {
+fn a_grinding_follows_the_choice_for_its_tube() {
     let mut run = DecisionRun::new();
     let weigh = (run.weigh.template, run.weigh.mass);
     let [hand, mill] = [&run.hand, &run.mill].map(|taken| (taken.template, taken.mass));
@@ -8548,8 +8687,10 @@ fn t188_to_t190_t194_t196_t455_t457_t459_a_grinding_follows_the_choice_for_its_t
     assert_eq!(run.flags(), [(first, corrected)]);
 }
 
+/// Rows T191, T193, T194, T197, T198, T199, T247, T455, T458, T459, T461 and
+/// T462.
 #[test]
-fn t191_t193_t197_to_t199_t458_t461_t462_a_tube_dries_again_ends_or_fails() {
+fn a_tube_dries_again_ends_or_fails() {
     let mut run = DecisionRun::new();
     let weigh = (run.weigh.template, run.weigh.mass);
     let hand = (run.hand.template, run.hand.mass);
@@ -8632,8 +8773,9 @@ diesel::table! {
     }
 }
 
+/// Rows T33, T56, T57, T58, T238, T422, T441, T668 and T669.
 #[test]
-fn t56_to_t58_t669_rules_and_calls_read_the_pass_before() {
+fn rules_and_calls_read_the_pass_before() {
     let (mut replica, tenant, model) = lookup_replica();
     let (dry, before, [mass, previous], run, batch, tubes, steps) = replica
         .deliver(|connection| {
@@ -8853,8 +8995,9 @@ fn read_frame(replica: &mut Replica, run: Run, variable: Uuid) -> HashSet<(Uuid,
         .collect()
 }
 
+/// Rows T363, T365, T366, T439, T443, T679, T680 and T681.
 #[test]
-fn t363_t365_t366_t679_to_t681_a_run_reads_the_value_of_an_earlier_one() {
+fn a_run_reads_the_value_of_an_earlier_one() {
     let (mut replica, tenant, model) = lookup_replica();
     let (weigh, limit, run, step, batch, tube) = replica
         .deliver(|connection| {
@@ -8989,8 +9132,9 @@ fn t363_t365_t366_t679_to_t681_a_run_reads_the_value_of_an_earlier_one() {
     );
 }
 
+/// Rows T490 and T682.
 #[test]
-fn t682_a_bound_value_is_read_without_its_run() {
+fn a_bound_value_is_read_without_its_run() {
     let (mut replica, tenant, model) = lookup_replica();
     let (run, limit, unread, mass) = replica
         .deliver(|connection| {
@@ -9042,8 +9186,9 @@ const MISSED_ORIGIN: &str = "Strict origin requirement needs a reason";
 const CHECKED_BY_HAND: (Option<Uuid>, Option<&str>) =
     (None, Some("The label was checked by hand."));
 
+/// Rows T357, T361, T370 and T475.
 #[test]
-fn t357_t361_t370_t475_a_device_asks_for_the_reason_of_a_missed_origin() {
+fn a_device_asks_for_the_reason_of_a_missed_origin() {
     let (mut replica, tenant, model) = lookup_replica();
     let (origin, requirement, weighed, weight) = replica
         .deliver(|connection| {
@@ -9145,8 +9290,9 @@ fn insert_same_asset(connection: &mut SqliteConnection) -> QueryResult<usize> {
         .execute(connection)
 }
 
+/// Rows T343, T362, T371, T478 and T479.
 #[test]
-fn t362_t371_t478_t479_a_device_compares_the_origin_with_its_run() {
+fn a_device_compares_the_origin_with_its_run() {
     let (mut replica, tenant, model) = lookup_replica();
     let (origin, requirement, sources, [animal, other], late) = replica
         .deliver(|connection| {
@@ -9234,8 +9380,9 @@ fn t362_t371_t478_t479_a_device_compares_the_origin_with_its_run() {
     }
 }
 
+/// Rows T339, T367, T368, T374 and T445.
 #[test]
-fn t367_t368_t374_a_device_judges_the_history_of_an_asset() {
+fn a_device_judges_the_history_of_an_asset() {
     let (mut replica, tenant, model) = lookup_replica();
     let (templates, inputs, [plain, irradiated, extracted]) = replica
         .deliver(|connection| {
@@ -9308,8 +9455,9 @@ fn t367_t368_t374_a_device_judges_the_history_of_an_asset() {
     }
 }
 
+/// Row T668.
 #[test]
-fn t668_a_step_takes_no_variable_it_writes() {
+fn a_step_takes_no_variable_it_writes() {
     let (mut replica, tenant, _) = lookup_replica();
     let (child, before, mass, parent, [first, second], steps) = replica
         .deliver(|connection| {
@@ -9349,8 +9497,9 @@ fn t668_a_step_takes_no_variable_it_writes() {
     }
 }
 
+/// Rows T114, T118, T430 and T438.
 #[test]
-fn t430_fixed_arguments_freeze_at_publication() {
+fn fixed_arguments_freeze_at_publication() {
     let (mut replica, tenant, _) = lookup_replica();
     let (child, amount, parent, steps) = replica
         .deliver(|connection| {
@@ -9401,8 +9550,9 @@ fn t430_fixed_arguments_freeze_at_publication() {
     }
 }
 
+/// Rows T69 and T75.
 #[test]
-fn t69_t75_the_statement_of_a_step_overrides_that_of_its_template() {
+fn the_statement_of_a_step_overrides_that_of_its_template() {
     const WEIGH: usize = 0;
     const DRY: usize = 1;
     const DISCARD: usize = 2;
@@ -9720,8 +9870,13 @@ impl EndedRun {
 
 /// The replica judges no decision by where its tube stands, which reads the
 /// batch past row-level security. It shows the performer where each tube is.
+///
+/// Rows T142, T144, T199, T233, T235, T238, T241, T260, T265, T269, T271, T277,
+/// T280, T282, T283, T284, T285, T315, T316, T317, T318, T319, T320, T321,
+/// T322, T323, T447, T580, T581, T582, T583, T585, T587, T588, T589, T590 and
+/// T645.
 #[test]
-fn t233_t235_t238_to_t285_t315_to_t323_t580_to_t597_t645_each_event_moves_the_tube_it_names() {
+fn each_event_moves_the_tube_it_names() {
     let mut day = EndedRun::new();
     for tube in 0..8 {
         let weighing = day.handle(WEIGH, tube, "in_progress").expect("weighing");
@@ -9783,8 +9938,9 @@ fn t233_t235_t238_to_t285_t315_to_t323_t580_to_t597_t645_each_event_moves_the_tu
     day.assert_states(DRY, "S7.1 S3.2 S7.1 S6.1 S8.1 S5.1 S7.1 S8.1 S0.1");
 }
 
+/// Rows T178, T248, T249, T250, T252, T255, T256, T258 and T306.
 #[test]
-fn t248_to_t258_t305_to_t307_a_correction_flags_the_decisions_that_read_it() {
+fn a_correction_flags_the_decisions_that_read_it() {
     let mut run = DecisionRun::new();
     let weigh = (run.weigh.template, run.weigh.mass);
     let hand = (run.hand.template, run.hand.mass);
@@ -9844,8 +10000,12 @@ fn t248_to_t258_t305_to_t307_a_correction_flags_the_decisions_that_read_it() {
     assert_eq!(flags, flagged);
 }
 
+/// Rows T7, T194, T201, T202, T204, T205, T209, T210, T211, T212, T213, T214,
+/// T217, T218, T219, T220, T221, T222, T225, T227, T228, T239, T263, T286,
+/// T287, T288, T289, T290, T291, T292, T304, T314, T323, T439, T443, T464,
+/// T466, T647 and T648.
 #[test]
-fn t201_to_t222_t225_t227_t464_t466_t647_t648_an_end_fails_the_ready_tubes_until_reversed() {
+fn an_end_fails_the_ready_tubes_until_reversed() {
     let mut day = EndedRun::new();
     let (parent, dry, check) = (day.run, day.steps[DRY], day.steps[CHECK]);
     for tube in 0..8 {
@@ -9974,8 +10134,9 @@ fn allocate_group(
     Ok(())
 }
 
+/// Rows T498, T500, T501, T502, T504, T505 and T506.
 #[test]
-fn t500_to_t506_t629_a_device_asks_whether_its_recorder_was_blind() {
+fn a_device_asks_whether_its_recorder_was_blind() {
     let (mut replica, tenant, model) = lookup_replica();
     let (allocate, [strict, guided, sourced], [animal, unallocated, section]) = replica
         .deliver(|connection| {
@@ -10101,8 +10262,9 @@ fn t500_to_t506_t629_a_device_asks_whether_its_recorder_was_blind() {
     assert_eq!(answers, 0);
 }
 
+/// Rows T439 and T629.
 #[test]
-fn t629_a_device_waits_for_the_reason_of_a_flagged_recorder() {
+fn a_device_waits_for_the_reason_of_a_flagged_recorder() {
     let (mut replica, tenant, model) = lookup_replica();
     let (blinded, run) = replica
         .deliver(|connection| {
@@ -10255,8 +10417,9 @@ fn insert_timed_protocol(
     Ok(TimedProtocol { template, handling: handling.template, tubes, steps, dried, washed })
 }
 
+/// Rows T90, T670, T671, T672, T675 and T678.
 #[test]
-fn t670_to_t672_t675_t678_a_draft_limits_the_time_before_a_step() {
+fn a_draft_limits_the_time_before_a_step() {
     let (mut replica, tenant, model) = lookup_replica();
     let protocol = replica
         .deliver(|connection| insert_timed_protocol(connection, &tenant, model))
@@ -10350,8 +10513,9 @@ fn minutes_left(
         .collect()
 }
 
+/// Rows T198, T305, T673, T674, T675, T676 and T677.
 #[test]
-fn t673_to_t677_the_time_of_each_tube_runs_out() {
+fn the_time_of_each_tube_runs_out() {
     let (mut replica, tenant, model) = lookup_replica();
     let now = TimestampUTC::now();
     let before =
@@ -10487,8 +10651,9 @@ fn t673_to_t677_the_time_of_each_tube_runs_out() {
     assert_eq!(left(&mut replica), [None, None, Some(8), Some(35), None]);
 }
 
+/// Row T674.
 #[test]
-fn t674_a_call_sets_the_time_before_a_step() {
+fn a_call_sets_the_time_before_a_step() {
     let (mut replica, tenant, model) = lookup_replica();
     let now = TimestampUTC::now();
     let before =
@@ -10619,8 +10784,9 @@ fn read_masses(replica: &mut Replica, variable: Uuid) -> Vec<Option<f64>> {
         .expect("masses")
 }
 
+/// Rows T392, T393, T398 and T488.
 #[test]
-fn t392_t393_t398_t488_a_colleague_records_in_a_shared_run() {
+fn a_colleague_records_in_a_shared_run() {
     let (mut replica, owner, model) = lookup_replica();
     let (colleague, stranger, run, [mass, tare, flask], asset, number, holder) = replica
         .deliver(|connection| {
@@ -10737,8 +10903,9 @@ fn insert_laboratory_run(
     Ok(run)
 }
 
+/// Rows T394 and T395.
 #[test]
-fn t394_t395_a_laboratory_runs_a_shared_template() {
+fn a_laboratory_runs_a_shared_template() {
     let (mut replica, owner, model) = lookup_replica();
     let (laboratory, shared, unshared, [mass, design], number, [named, unread]) = replica
         .deliver(|connection| {
@@ -10809,8 +10976,9 @@ fn t394_t395_a_laboratory_runs_a_shared_template() {
         .expect("the model the shared template names");
 }
 
+/// Rows T399 and T494.
 #[test]
-fn t399_t494_a_shared_template_or_run_opens_what_it_names() {
+fn a_shared_template_or_run_opens_what_it_names() {
     let (mut replica, owner, model) = lookup_replica();
     let (reader, parent, child, run, design, descendant) = replica
         .deliver(|connection| {
@@ -10908,8 +11076,9 @@ fn insert_inheritance(
         .execute(connection)
 }
 
+/// Row T489.
 #[test]
-fn t489_an_inheritance_reads_the_run_it_inherits_from() {
+fn an_inheritance_reads_the_run_it_inherits_from() {
     let (mut replica, owner, model) = lookup_replica();
     let (colleague, held, inherited) = replica
         .deliver(|connection| {
@@ -10946,8 +11115,9 @@ fn t489_an_inheritance_reads_the_run_it_inherits_from() {
     inherit(&mut replica).expect("the tube of a readable caller");
 }
 
+/// Rows T491 and T492.
 #[test]
-fn t491_t492_a_binding_reads_its_source_once() {
+fn a_binding_reads_its_source_once() {
     let (mut replica, owner, model) = lookup_replica();
     let (colleague, limit, source, mass) = replica
         .deliver(|connection| {
@@ -11005,8 +11175,9 @@ fn t491_t492_a_binding_reads_its_source_once() {
     );
 }
 
+/// Row T396.
 #[test]
-fn t396_a_hidden_run_changes_no_origin_answer() {
+fn a_hidden_run_changes_no_origin_answer() {
     let (mut replica, owner, model) = lookup_replica();
     let (colleague, run) = replica
         .deliver(|connection| {
@@ -11099,8 +11270,9 @@ fn t396_a_hidden_run_changes_no_origin_answer() {
     );
 }
 
+/// Row T397.
 #[test]
-fn t397_a_writer_of_the_run_reverses_an_end() {
+fn a_writer_of_the_run_reverses_an_end() {
     let mut day = EndedRun::new();
     let (run, dry) = (day.run, day.steps[DRY]);
     let weighing = day.handle(WEIGH, 0, "in_progress").expect("weighing");
@@ -11129,8 +11301,9 @@ fn t397_a_writer_of_the_run_reverses_an_end() {
     reverse(replica).expect("a writer of the day");
 }
 
+/// Rows T493 and T495.
 #[test]
-fn t493_t495_a_reader_of_a_run_reads_its_child_runs_alone() {
+fn a_reader_of_a_run_reads_its_child_runs_alone() {
     let mut batch = BatchRun::new(3);
     batch.weigh([0]);
     let (run, weigh, tubes) = (batch.run, batch.weigh, batch.tubes.clone());

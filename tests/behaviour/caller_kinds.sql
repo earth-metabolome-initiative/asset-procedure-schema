@@ -106,23 +106,23 @@ FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'procedure_template_
 SAVEPOINT publication_scope;
 SET ROLE bot_installation;
 SELECT throws_ok($$UPDATE procedure_templates SET state_id = 'published' WHERE id = 'c0000000-0000-7000-8000-000000000001'$$,
-  '42501', NULL, 'installation publication requires rules read scope');
+  '42501', NULL, 'T665 installation publication requires rules read scope');
 ROLLBACK TO publication_scope;
 SET ROLE delegated;
 SELECT throws_ok($$UPDATE procedure_templates SET state_id = 'published' WHERE id = 'c0000000-0000-7000-8000-000000000001'$$,
-  '42501', NULL, 'delegated publication requires rules read scope');
+  '42501', NULL, 'T665 delegated publication requires rules read scope');
 ROLLBACK TO publication_scope;
 SELECT set_config('app.bot_list', current_setting('app.bot_list') || ',procedure_template_rules:read', true);
 SET ROLE bot_installation;
 SELECT lives_ok($$UPDATE procedure_templates SET state_id = 'published' WHERE id = 'c0000000-0000-7000-8000-000000000001'$$,
-  'installation publishes with rules read scope');
+  'T665 installation publishes with rules read scope');
 SELECT is((SELECT state_id FROM procedure_templates WHERE id = 'c0000000-0000-7000-8000-000000000001'), 'published',
   'installation publication persists');
 ROLLBACK TO publication_scope;
 SELECT set_config('app.bot_list', current_setting('app.bot_list') || ',procedure_template_rules:read', true);
 SET ROLE delegated;
 SELECT lives_ok($$UPDATE procedure_templates SET state_id = 'published' WHERE id = 'c0000000-0000-7000-8000-000000000001'$$,
-  'delegated caller publishes with rules read scope');
+  'T665 delegated caller publishes with rules read scope');
 SELECT is((SELECT state_id FROM procedure_templates WHERE id = 'c0000000-0000-7000-8000-000000000001'), 'published',
   'delegated publication persists');
 ROLLBACK TO publication_scope;

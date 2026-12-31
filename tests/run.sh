@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Runs the pgTAP, isolation and Rust fixture tests on the PostgreSQL 18 image of tests/Dockerfile.
+# Checks that the tests name the rows of tests/rows.tsv, then runs the pgTAP, isolation and Rust fixture tests on the PostgreSQL 18 image of tests/Dockerfile.
 set -euo pipefail
 shopt -s nullglob
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+
+bash "$root/tests/rows.sh"
 
 container=
 cleanup() {
