@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(776);
+SELECT plan(823);
 
 -- A scan model and one scan, whose file the founder attaches before the scan names it.
 SELECT pg_temp.new_model('d1000000-0000-7000-8000-000000000001', 'scan model', NULL, 'digital_asset_models');
@@ -1205,6 +1205,20 @@ SELECT results_eq($$SELECT float_value FROM public.values WHERE resource_id = pg
 SELECT is((SELECT count(*) FROM frame_values WHERE procedure_id = pg_temp.u('cc', 9203)), 2::BIGINT, 'T682 the reader finds both versions in the frame of the follow-up');
 SELECT is((SELECT count(*) FROM procedures WHERE id = pg_temp.u('cc', 9201)), 0::BIGINT, 'T682 the reader does not read the earlier run');
 RESET ROLE;
+UPDATE user_grants SET role = 'writer' WHERE resource_id = pg_temp.u('cc', 9203);
+INSERT INTO user_grants (resource_namespace_id, resource_id, resource_kind, organization_namespace_id, organization_id, user_id, role)
+  SELECT '30000000-0000-7000-8000-000000000001', executed.procedure_template_id, 'ownable', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002', 'reader' FROM procedures executed WHERE executed.id IN (pg_temp.u('cc', 9201), pg_temp.u('cc', 9203)) GROUP BY executed.procedure_template_id;
+SELECT throws_ok($$SELECT pg_temp.bind_value(5, 9203, 51, 9201, 1, 2)$$, '23514', 'Bound value needs a completed run of another root procedure', 'T491 refuses binding a value of a run the binder does not read');
+INSERT INTO user_grants (resource_namespace_id, resource_id, resource_kind, organization_namespace_id, organization_id, user_id, role)
+  VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('cc', 9201), 'ownable', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002', 'reader');
+SELECT lives_ok($$SELECT pg_temp.bind_value(5, 9203, 51, 9201, 1, 2); SET CONSTRAINTS ALL IMMEDIATE$$, 'T491 lets a reader of the earlier run bind its mass');
+SET CONSTRAINTS ALL DEFERRED;
+DELETE FROM user_grants WHERE resource_id = pg_temp.u('cc', 9201);
+DELETE FROM procedure_bound_values WHERE procedure_id = pg_temp.u('cc', 9203) AND version = 1;
+SET LOCAL ROLE authenticated;
+SELECT is((SELECT count(*) FROM procedures WHERE id = pg_temp.u('cc', 9201)), 0::BIGINT, 'T492 the binder loses the earlier run');
+SELECT results_eq($$SELECT float_value FROM public.values WHERE resource_id = pg_temp.u('cc', 9201) ORDER BY float_value$$, 'VALUES (20::DOUBLE PRECISION), (21)', 'T492 and still reads the mass bound from it');
+RESET ROLE;
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
 ROLLBACK TO bound_reader;
 -- A colleague who reads the batch run alone.
@@ -1222,6 +1236,38 @@ SELECT set_eq('SELECT id FROM asset_collection_elements',
 RESET ROLE;
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
 ROLLBACK TO element_reader;
+SET CONSTRAINTS ALL DEFERRED;
+-- A colleague granted the run above two protocol runs reads what was decided, stopped and explained in them.
+SAVEPOINT nested_reader;
+CREATE FUNCTION pg_temp.run_records() RETURNS TABLE (kind TEXT, id UUID, run_id UUID) LANGUAGE sql AS $$
+  SELECT 'procedure_branch_decisions', recorded.id, recorded.parent_procedure_id FROM procedure_branch_decisions recorded
+  UNION ALL SELECT 'procedure_loop_decisions', recorded.id, recorded.parent_procedure_id FROM procedure_loop_decisions recorded
+  UNION ALL SELECT 'procedure_failure_decisions', recorded.id, recorded.parent_procedure_id FROM procedure_failure_decisions recorded
+  UNION ALL SELECT 'procedure_skip_decisions', recorded.id, recorded.parent_procedure_id FROM procedure_skip_decisions recorded
+  UNION ALL SELECT 'procedure_decision_inputs', recorded.id, recorded.parent_procedure_id FROM procedure_decision_inputs recorded
+  UNION ALL SELECT 'procedure_decision_evaluations', recorded.id, recorded.parent_procedure_id FROM procedure_decision_evaluations recorded
+  UNION ALL SELECT 'procedure_decision_evaluation_inputs', recorded.id, recorded.parent_procedure_id FROM procedure_decision_evaluation_inputs recorded
+  UNION ALL SELECT 'procedure_step_stop_samples', recorded.id, recorded.parent_procedure_id FROM procedure_step_stop_samples recorded
+  UNION ALL SELECT 'procedure_stop_reversals', recorded.id, recorded.parent_procedure_id FROM procedure_stop_reversals recorded
+  UNION ALL SELECT 'value_deviations', recorded.id, recorded.resource_id FROM value_deviations recorded
+$$;
+GRANT EXECUTE ON FUNCTION pg_temp.run_records() TO authenticated;
+SET LOCAL session_replication_role = replica;
+UPDATE procedures SET parent_procedure_namespace_id = '30000000-0000-7000-8000-000000000001', parent_procedure_id = pg_temp.u('cc', 11), parent_template_namespace_id = '30000000-0000-7000-8000-000000000001',
+  parent_template_id = pg_temp.u('cb', 11), step_namespace_id = '30000000-0000-7000-8000-000000000001', step_id = pg_temp.u('b3', 1), root_procedure_id = pg_temp.u('cc', 11) WHERE id IN (pg_temp.u('cc', 10), pg_temp.u('cc', 860));
+SET LOCAL session_replication_role = origin;
+CREATE TEMP TABLE nested_records AS SELECT recorded.kind, recorded.id FROM pg_temp.run_records() recorded JOIN procedures run ON run.id = recorded.run_id
+  WHERE run.id IN (pg_temp.u('cc', 10), pg_temp.u('cc', 860)) OR run.parent_procedure_id = pg_temp.u('cc', 10);
+GRANT SELECT ON nested_records TO authenticated;
+SELECT is((SELECT count(DISTINCT kind) FROM nested_records), 10::BIGINT, 'T495 the runs below hold a row of each table under a run');
+INSERT INTO user_grants (resource_namespace_id, resource_id, resource_kind, organization_namespace_id, organization_id, user_id, role)
+  VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('cc', 11), 'ownable', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002', 'reader');
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
+SET LOCAL ROLE authenticated;
+SELECT set_eq('SELECT kind, id FROM pg_temp.run_records()', 'SELECT kind, id FROM nested_records', 'T495 a reader of a run reads the decisions, stops and deviations of the runs below it and of no other');
+RESET ROLE;
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
+ROLLBACK TO nested_reader;
 SET CONSTRAINTS ALL DEFERRED;
 SELECT lives_ok($$SELECT pg_temp.complete(9202); SELECT pg_temp.bind_value(3, 9203, 51, 9202, 1, 2), pg_temp.bind_value(4, 10, 34, 9202, 1, 2); SET CONSTRAINTS ALL IMMEDIATE$$,
   'T680 bind again, to the run that was meant');
@@ -1663,6 +1709,27 @@ SET CONSTRAINTS ALL DEFERRED;
 SELECT lives_ok($$SELECT pg_temp.hold(1301, 301, 301), pg_temp.hold(1311, 311, 311), pg_temp.hold(1312, 312, 311);
   SELECT pg_temp.inherit(1311, 311, 1301, 301), pg_temp.inherit(1312, 312, 1301, 301); SET CONSTRAINTS ALL IMMEDIATE$$, 'T131, T132 and T133 let two weighings inherit a tube known by its model');
 SET CONSTRAINTS ALL DEFERRED;
+SAVEPOINT colleague_inherits;
+INSERT INTO user_grants (resource_namespace_id, resource_id, resource_kind, organization_namespace_id, organization_id, user_id, role)
+  VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('cc', 311), 'ownable', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002', 'writer');
+SELECT pg_temp.hold(1313, 311, 312);
+CREATE FUNCTION pg_temp.colleague_inherits() RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  SET LOCAL ROLE authenticated;
+  PERFORM pg_temp.insert_row('asset_value_inheritances', pg_temp.entity(gen_random_uuid()) || pg_temp.key('value', pg_temp.u('a1', 1313)) || pg_temp.key('resource', pg_temp.u('cc', 311))
+    || pg_temp.key('parent_value', pg_temp.u('a1', 1301)) || pg_temp.key('parent_resource', pg_temp.u('cc', 301)) || jsonb_build_object('namespace_id', authz.caller_namespace()));
+  RESET ROLE;
+END
+$$;
+GRANT EXECUTE ON FUNCTION pg_temp.entity(UUID), pg_temp.key(TEXT, UUID), pg_temp.insert_row(REGCLASS, JSONB) TO authenticated;
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
+SELECT throws_ok('SELECT pg_temp.colleague_inherits()', '42501', 'new row violates row-level security policy for table "asset_value_inheritances"', 'T489 refuses a writer of the weighing who does not read its caller');
+INSERT INTO user_grants (resource_namespace_id, resource_id, resource_kind, organization_namespace_id, organization_id, user_id, role)
+  VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('cc', 301), 'ownable', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002', 'reader');
+SELECT lives_ok('SELECT pg_temp.colleague_inherits(); SET CONSTRAINTS ALL IMMEDIATE', 'T489 lets a reader of the caller inherit its tube');
+ROLLBACK TO colleague_inherits;
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
+SET CONSTRAINTS ALL DEFERRED;
 SELECT throws_ok($$SELECT pg_temp.hold(1313, 311, 312); SELECT pg_temp.hold(1314, 302, 301); SELECT pg_temp.inherit(1313, 311, 1314, 302)$$,
   '23514', 'Inherited value is outside the frame of the caller', 'T131 refuses a value of a run that is no caller');
 SELECT throws_ok($$SELECT pg_temp.record(1313, 311, 312, 1, pg_temp.key('bound_asset_model', pg_temp.u('d2', 1))); SELECT pg_temp.inherit(1313, 311, 1301, 301)$$,
@@ -2052,6 +2119,10 @@ UPDATE procedures SET performed_by_id = '10000000-0000-7000-8000-000000000002' W
 RESET ROLE;
 SAVEPOINT unread;
 SELECT is(pg_temp.judged(9491), 'clean', 'T373 a hidden irradiation changes no answer');
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
+SELECT pg_temp.start_run(pg_temp.u('cc', 9493), pg_temp.u('cb', 9325), 'in_progress', NULL, NULL), pg_temp.takes(94931, 9493, 93251, 9318);
+SELECT is(pg_temp.judged(9493), 'clean', 'T396 a sample nobody irradiated gets the answer of the hidden irradiation');
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
 ROLLBACK TO unread;
 SET CONSTRAINTS ALL DEFERRED;
 INSERT INTO user_grants (resource_namespace_id, resource_id, resource_kind, organization_namespace_id, organization_id, user_id, role)
@@ -3199,6 +3270,39 @@ SELECT lives_ok($$
   SET CONSTRAINTS ALL IMMEDIATE$$, 'the pieces reach every situation of the drying step');
 SET CONSTRAINTS ALL DEFERRED;
 SELECT is(pg_temp.situations(9901, 9902), '1:S1.1 2:S4.1 3:S6.1 4:S2.1 5:S3.1 6:S5.1 7:S7.1 8:S8.1 9:S2.1 10:S0.1 11:S2.1 12:S1.1', 'T221 reads the situation of each piece from what was recorded');
+-- A colleague granted the parent run alone reads its child runs, so a refusal names nothing hidden, while a run elsewhere stays unseen.
+SAVEPOINT hidden_rows;
+INSERT INTO user_grants (resource_namespace_id, resource_id, resource_kind, organization_namespace_id, organization_id, user_id, role)
+  SELECT '30000000-0000-7000-8000-000000000001', granted.id, 'ownable', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002', granted.role
+    FROM (VALUES (pg_temp.u('cc', 9901), 'writer'::authz.role), (pg_temp.u('cb', 9902), 'reader'), (pg_temp.u('da', 9601), 'reader')) granted(id, role);
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
+SET LOCAL ROLE authenticated;
+SELECT is((SELECT count(*) FROM procedures WHERE parent_procedure_id = pg_temp.u('cc', 9901)), 18::BIGINT, 'T495 a reader of a run reads its child runs');
+SELECT is((SELECT string_agg(format('%s:%s.%s', right(state.asset_id::TEXT, 3)::INTEGER - 600, state.situation_id, state.iteration), ' ' ORDER BY state.asset_id) FROM sample_step_states state WHERE state.step_id = pg_temp.u('b3', 9902)),
+  '1:S1.1 2:S4.1 3:S6.1 4:S2.1 5:S3.1 6:S5.1 7:S7.1 8:S8.1 9:S2.1 10:S0.1 11:S2.1 12:S1.1', 'T495 and the situations its founder reads');
+RESET ROLE;
+CREATE FUNCTION pg_temp.colleague_skips(number INTEGER, piece INTEGER) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.act('procedure_decisions', pg_temp.entity(pg_temp.u('de', number)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 9901)) || pg_temp.key('parent_template', pg_temp.u('cb', 9902))
+    || pg_temp.key('step', pg_temp.u('b3', 9902)) || pg_temp.key('for_each_value', pg_temp.u('a1', 9901)) || pg_temp.key('for_each_asset', pg_temp.u('da', 9600 + piece))
+    || jsonb_build_object('namespace_id', '30000000-0000-7000-8000-000000000002', 'decision_kind_id', 'skip', 'iteration', 1, 'attempt', 1, 'decided_by_id', '10000000-0000-7000-8000-000000000002', 'decided_at', now()));
+  SELECT pg_temp.act('procedure_skip_decisions', pg_temp.entity(pg_temp.u('de', number)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 9901)) || jsonb_build_object('namespace_id', '30000000-0000-7000-8000-000000000002', 'note', 'The day is over.'))
+$$;
+SELECT throws_ok($$SELECT pg_temp.colleague_skips(9995, 4)$$, '23514', 'Sample is not ready at this step', 'T495 refuses the colleague what it refuses the founder, a piece in an open run');
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
+SELECT lives_ok($$SELECT pg_temp.start_run(pg_temp.u('cc', 9971), pg_temp.u('cb', 9902), 'in_progress', NULL, NULL), pg_temp.record(9971, 9971, 99020, 1, '{}'), pg_temp.element(9971, 9601, 1),
+    pg_temp.sampled_run(9972, 9971, 9901, 9601, 9601, 9971); SET CONSTRAINTS ALL IMMEDIATE$$, 'the first piece is in a run of another protocol run');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
+SET LOCAL ROLE authenticated;
+SELECT is_empty($$SELECT 1 FROM procedures WHERE id IN (pg_temp.u('cc', 9971), pg_temp.u('cc', 9972))$$, 'T495 the colleague reads neither run');
+SELECT results_eq('SELECT DISTINCT parent_procedure_id FROM sample_step_states', $$VALUES (pg_temp.u('cc', 9901))$$, 'T493 the situations show the readable run alone');
+SELECT results_eq('SELECT DISTINCT procedure_id FROM frame_values WHERE variable_id = pg_temp.u(''b1'', 99020)', $$VALUES (pg_temp.u('cc', 9901))$$, 'T493 and so do the values of a frame');
+RESET ROLE;
+SELECT lives_ok($$SELECT pg_temp.colleague_skips(9996, 1); SET CONSTRAINTS ALL IMMEDIATE$$, 'T495 the hidden runs refuse the colleague nothing');
+ROLLBACK TO hidden_rows;
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
+SET CONSTRAINTS ALL DEFERRED;
+
 SAVEPOINT cells;
 -- Each decision against each situation of the drying step, S0 to S8 as pieces 10, 1, 4, 5, 2, 6, 3, 7 and 8.
 SELECT throws_ok($$SELECT pg_temp.conclude(9971, 9902, 10, 'loop', '{"outcome_id":"done"}', 1); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample awaits no decision at this step', 'T650 refuses deciding a piece that has not arrived');
@@ -3383,6 +3487,20 @@ SELECT lives_ok($$SELECT pg_temp.complete(9934), pg_temp.conclude(9904, 9902, 4,
 SET CONSTRAINTS ALL DEFERRED;
 SELECT is(pg_temp.situations(9901, 9902), '1:S8.1 2:S8.1 3:S8.1 4:S5.1 5:S4.1 6:S5.1 7:S7.1 8:S8.1 9:S6.1 10:S1.1 11:S6.1 12:S1.1', 'T210, T211, T212, T466 and T648 leave the other pieces to go on after the end');
 SELECT throws_like($$SELECT pg_temp.reverse_end(9902, 9902, ''); SET CONSTRAINTS ALL IMMEDIATE$$, '%"procedure_stop_reversals_reason"%', 'T213 refuses reversing without a reason');
+SET CONSTRAINTS ALL DEFERRED;
+SAVEPOINT colleague_reverses;
+CREATE FUNCTION pg_temp.colleague_reverses(number INTEGER, stop_sample INTEGER) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.act('procedure_stop_reversals', pg_temp.entity(pg_temp.u('e5', number)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 9901)) || pg_temp.key('stop_sample', pg_temp.u('e4', stop_sample))
+    || jsonb_build_object('namespace_id', '30000000-0000-7000-8000-000000000002', 'reason', 'The oven works again.', 'reversed_by_id', '10000000-0000-7000-8000-000000000002', 'reversed_at', now()))
+$$;
+INSERT INTO user_grants (resource_namespace_id, resource_id, resource_kind, organization_namespace_id, organization_id, user_id, role)
+  VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('cc', 9901), 'ownable', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002', 'reader');
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
+SELECT throws_ok($$SELECT pg_temp.colleague_reverses(9909, 9902)$$, '42501', 'new row violates row-level security policy for table "procedure_stop_reversals"', 'T397 refuses a reader of the run reversing an end');
+UPDATE user_grants SET role = 'writer' WHERE resource_id = pg_temp.u('cc', 9901);
+SELECT lives_ok($$SELECT pg_temp.colleague_reverses(9909, 9902); SET CONSTRAINTS ALL IMMEDIATE$$, 'T397 lets a writer of the run reverse it');
+ROLLBACK TO colleague_reverses;
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
 SET CONSTRAINTS ALL DEFERRED;
 SELECT lives_ok($$SELECT pg_temp.reverse_end(9902, 9902); SET CONSTRAINTS ALL IMMEDIATE$$, 'T213 reverses the end of one piece');
 SET CONSTRAINTS ALL DEFERRED;
@@ -3612,6 +3730,182 @@ SELECT lives_ok($$SELECT pg_temp.record(9973, 9970, 99541, 1, '{"float_value":90
 SET CONSTRAINTS ALL DEFERRED;
 SELECT is(pg_temp.minutes_left(9970, 9958), '1:5 2:5 3:5 4:5 5:20', 'T673 and T675 count the end of the load for the tubes it held');
 ROLLBACK TO loads;
+-- Who reads and records values. The founder shares single rows with a colleague, and with a laboratory of another organization.
+SAVEPOINT access;
+CREATE FUNCTION pg_temp.share(member INTEGER, shared UUID, member_role authz.role) RETURNS VOID LANGUAGE sql AS $$
+  INSERT INTO user_grants (resource_namespace_id, resource_id, resource_kind, organization_namespace_id, organization_id, user_id, role)
+    SELECT resource.namespace_id, resource.id, resource.kind, resource.organization_namespace_id, resource.organization_id, ('10000000-0000-7000-8000-00000000000' || member)::UUID, member_role
+      FROM resources resource WHERE resource.id = shared
+$$;
+CREATE FUNCTION pg_temp.person(member INTEGER) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.act('10000000-0000-7000-8000-00000000000' || member)
+$$;
+-- Records a value as the acting person, by default under the person's namespace and name.
+CREATE FUNCTION pg_temp.records(value INTEGER, run INTEGER, variable INTEGER, payload JSONB, altered JSONB DEFAULT '{}') RETURNS VOID LANGUAGE plpgsql AS $$
+DECLARE
+  executed procedures := (SELECT candidate FROM procedures candidate WHERE candidate.id = pg_temp.u('cc', run));
+  declared value_declarations := (SELECT candidate FROM value_declarations candidate WHERE candidate.id = pg_temp.u('b1', variable));
+  shared JSONB;
+BEGIN
+  SET LOCAL ROLE authenticated;
+  shared := jsonb_build_object('namespace_id', authz.caller_namespace(), 'id', pg_temp.u('a1', value),
+    'organization_namespace_id', executed.organization_namespace_id, 'organization_id', executed.organization_id);
+  PERFORM pg_temp.insert_row('public.values', shared || jsonb_build_object('resource_namespace_id', executed.namespace_id, 'resource_id', executed.id, 'table_name_id', 'procedure_values',
+    'declaration_namespace_id', declared.namespace_id, 'declaration_id', declared.id, 'declaration_owner_namespace_id', declared.owner_namespace_id, 'declaration_owner_id', declared.owner_id,
+    'value_kind_id', declared.value_kind_id, 'storage_id', declared.storage_id, 'role_id', declared.role_id, 'maximum_length', declared.maximum_length, 'clock_checked', declared.clock_checked) || payload
+    || CASE WHEN altered ? 'namespace_id' THEN jsonb_build_object('namespace_id', altered->'namespace_id') ELSE '{}' END);
+  PERFORM pg_temp.insert_row('procedure_values', shared || jsonb_build_object('procedure_namespace_id', executed.namespace_id, 'procedure_id', executed.id,
+    'procedure_template_namespace_id', declared.owner_namespace_id, 'procedure_template_id', declared.owner_id, 'variable_namespace_id', declared.namespace_id, 'variable_id', declared.id,
+    'version', 1, 'recorded_by_id', authz.user_id(), 'recorded_at', now()) || altered);
+  RESET ROLE;
+END
+$$;
+CREATE FUNCTION pg_temp.collects(element INTEGER, collection INTEGER, asset INTEGER) RETURNS VOID LANGUAGE plpgsql AS $$
+DECLARE
+  resource UUID := (SELECT stored.resource_id FROM public.values stored WHERE stored.id = pg_temp.u('a1', collection));
+BEGIN
+  SET LOCAL ROLE authenticated;
+  PERFORM pg_temp.insert_row('asset_collection_elements', pg_temp.entity(pg_temp.u('ae', element)) || pg_temp.key('collection', pg_temp.u('a1', collection)) || pg_temp.key('collection_resource', resource)
+    || pg_temp.key('asset', pg_temp.u('da', asset)) || jsonb_build_object('namespace_id', authz.caller_namespace(), 'position', element));
+  RESET ROLE;
+END
+$$;
+CREATE FUNCTION pg_temp.fills(value INTEGER, asset INTEGER) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  SET LOCAL ROLE authenticated;
+  UPDATE public.values SET bound_asset_namespace_id = '30000000-0000-7000-8000-000000000001', bound_asset_id = pg_temp.u('da', asset) WHERE id = pg_temp.u('a1', value);
+  RESET ROLE;
+END
+$$;
+GRANT EXECUTE ON FUNCTION pg_temp.entity(UUID), pg_temp.key(TEXT, UUID), pg_temp.insert_row(REGCLASS, JSONB) TO authenticated;
+SELECT lives_ok($$
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_asset(pg_temp.u('da', number), 'flask ' || number, pg_temp.u('d2', 1)) FROM generate_series(9971, 9972) number;
+  SELECT pg_temp.new_template(pg_temp.u('cb', 9971), 'weigh a flask'), pg_temp.new_template(pg_temp.u('cb', 9972), 'weigh in secret');
+  RESET ROLE;
+  SELECT pg_temp.variable(number, template, name, 'output', '{"value_kind_id":"number","storage_id":"float","unit":"mg","minimum_float":0,"maximum_float":100,"nullable":true}')
+    FROM (VALUES (99712, 9971, 'mass'), (99713, 9971, 'tare'), (99721, 9972, 'mass')) numbers(number, template, name);
+  SELECT pg_temp.variable(99711, 9971, 'flask', 'output', '{"value_kind_id":"asset","storage_id":"asset","role_id":"input","requires_asset":false,"nullable":true}' || pg_temp.key('asset_model', pg_temp.u('d2', 1))),
+    pg_temp.variable(99714, 9971, 'design', 'output', '{"value_kind_id":"asset_model","storage_id":"asset_model","nullable":true}' || pg_temp.key('asset_model', pg_temp.u('d2', 1))),
+    pg_temp.variable(99715, 9971, 'batch', 'input', '{"value_kind_id":"asset_collection","storage_id":"asset_collection","role_id":"input","minimum_count":1,"maximum_count":14,"shortfall_fails":false}' || pg_temp.key('asset_model', pg_temp.u('d2', 1)));
+  UPDATE procedure_templates SET state_id = 'published' WHERE id IN (pg_temp.u('cb', 9971), pg_temp.u('cb', 9972));
+  SELECT pg_temp.start_run(pg_temp.u('cc', number), pg_temp.u('cb', 9971), 'in_progress', NULL, NULL) FROM generate_series(9971, 9972) number;
+  SELECT pg_temp.record(99711, 9971, 99712, 1, '{"float_value":12}'), pg_temp.record(99721, 9972, 99712, 1, '{"float_value":13}');
+  SELECT pg_temp.record(99710, 9971, 99715, 1, '{}');
+  SELECT pg_temp.share(2, pg_temp.u('cc', 9971), 'reader'), pg_temp.share(2, pg_temp.u('cb', 9971), 'reader');
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'two flasks are weighed and one run is shared with a colleague');
+SET CONSTRAINTS ALL DEFERRED;
+INSERT INTO users (id, owned_namespace_id) VALUES ('10000000-0000-7000-8000-000000000004', '30000000-0000-7000-8000-000000000004');
+SELECT pg_temp.person(4);
+SET LOCAL ROLE authenticated;
+INSERT INTO organizations (namespace_id, id, created_by_id) VALUES ('30000000-0000-7000-8000-000000000004', '20000000-0000-7000-8000-000000000003', authz.caller_id());
+INSERT INTO resources (namespace_id, id, kind, organization_namespace_id, organization_id)
+  VALUES ('30000000-0000-7000-8000-000000000004', '20000000-0000-7000-8000-000000000003', 'organization', '30000000-0000-7000-8000-000000000004', '20000000-0000-7000-8000-000000000003');
+INSERT INTO memberships (organization_namespace_id, organization_id, user_id, state) VALUES ('30000000-0000-7000-8000-000000000004', '20000000-0000-7000-8000-000000000003', authz.caller_id(), 'active');
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+INSERT INTO resources (organization_namespace_id, organization_id, namespace_id, id, kind, parent_namespace_id, parent_id, parent_kind)
+  VALUES ('30000000-0000-7000-8000-000000000004', '20000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000004', '50000000-0000-7000-8000-000000000005', 'project', '30000000-0000-7000-8000-000000000004', '20000000-0000-7000-8000-000000000003', 'organization');
+RESET ROLE;
+
+SELECT pg_temp.person(2);
+SET LOCAL ROLE authenticated;
+SELECT results_eq($$SELECT float_value FROM public.values WHERE declaration_id = pg_temp.u('b1', 99712)$$, 'VALUES (12::DOUBLE PRECISION)', 'T392 a reader of one run reads its mass and not that of the other');
+RESET ROLE;
+SELECT throws_ok($$SELECT pg_temp.records(99712, 9971, 99713, '{"float_value":2}')$$, '42501', 'new row violates row-level security policy for table "values"', 'T392 refuses a reader recording');
+SELECT pg_temp.person(4);
+SET LOCAL ROLE authenticated;
+SELECT is_empty($$SELECT 1 FROM public.values WHERE declaration_id = pg_temp.u('b1', 99712)$$, 'T392 an unrelated person reads neither');
+RESET ROLE;
+SELECT throws_ok($$SELECT pg_temp.records(99712, 9971, 99713, '{"float_value":2}')$$, '42501', 'new row violates row-level security policy for table "values"', 'T392 refuses an unrelated person recording');
+UPDATE user_grants SET role = 'writer' WHERE resource_id = pg_temp.u('cc', 9971);
+SELECT pg_temp.person(2);
+SELECT throws_ok($$SELECT pg_temp.records(99712, 9971, 99713, '{"float_value":2}', '{"namespace_id":"30000000-0000-7000-8000-000000000001"}')$$, '42501', 'new row violates row-level security policy for table "values"',
+  'T393 refuses a value minted in the namespace of the founder');
+SELECT throws_like($$SELECT pg_temp.records(99712, 9971, 99713, '{"float_value":2}', '{"recorded_by_id":"10000000-0000-7000-8000-000000000001"}')$$, 'new row violates row-level security policy % for table "procedure_values"',
+  'T398 refuses a value recorded in the name of the founder');
+SELECT lives_ok($$SELECT pg_temp.records(99712, 9971, 99713, '{"float_value":2}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'T392 and T393 a writer of the run records under the own namespace');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT results_eq($$SELECT namespace_id, recorded_by_id FROM procedure_values WHERE procedure_id = pg_temp.u('cc', 9971) AND variable_id <> pg_temp.u('b1', 99715) ORDER BY id$$,
+  $$VALUES ('30000000-0000-7000-8000-000000000001'::UUID, '10000000-0000-7000-8000-000000000001'::UUID), ('30000000-0000-7000-8000-000000000002', '10000000-0000-7000-8000-000000000002')$$, 'T398 each value of the run keeps who recorded it');
+
+SELECT pg_temp.share(2, pg_temp.u('da', 9971), 'reader');
+SELECT throws_ok($$SELECT pg_temp.records(99713, 9971, 99711, pg_temp.key('bound_asset_model', pg_temp.u('d2', 1)) || pg_temp.key('bound_asset', pg_temp.u('da', 9971)))$$, '42501',
+  'new row violates row-level security policy "values_run_asset_insert" for table "values"', 'T488 refuses naming a flask the recorder reads and cannot write');
+SELECT throws_ok($$SELECT pg_temp.collects(1, 99710, 9971)$$, '42501',
+  'new row violates row-level security policy "asset_collection_elements_run_asset_insert" for table "asset_collection_elements"', 'T488 refuses adding it to a batch');
+SAVEPOINT flask_by_model;
+SELECT lives_ok($$SELECT pg_temp.records(99713, 9971, 99711, pg_temp.key('bound_asset_model', pg_temp.u('d2', 1))); SET CONSTRAINTS ALL IMMEDIATE$$, 'T488 records the model alone');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.fills(99713, 9971)$$, '42501', 'new row violates row-level security policy "values_run_asset_update" for table "values"', 'T488 refuses filling in the flask later');
+UPDATE user_grants SET role = 'writer' WHERE resource_id = pg_temp.u('da', 9971);
+SELECT lives_ok($$SELECT pg_temp.fills(99713, 9971); SET CONSTRAINTS ALL IMMEDIATE$$, 'T488 lets a writer of the flask fill it in');
+ROLLBACK TO flask_by_model;
+SET CONSTRAINTS ALL DEFERRED;
+UPDATE user_grants SET role = 'writer' WHERE resource_id = pg_temp.u('da', 9971);
+SELECT lives_ok($$SELECT pg_temp.records(99713, 9971, 99711, pg_temp.key('bound_asset_model', pg_temp.u('d2', 1)) || pg_temp.key('bound_asset', pg_temp.u('da', 9971))), pg_temp.collects(1, 99710, 9971); SET CONSTRAINTS ALL IMMEDIATE$$,
+  'T488 lets a writer of the flask name it and add it to a batch');
+SET CONSTRAINTS ALL DEFERRED;
+
+-- The laboratory runs the shared template in its own organization.
+CREATE FUNCTION pg_temp.laboratory_run(run INTEGER, template INTEGER) RETURNS VOID LANGUAGE plpgsql AS $$
+DECLARE
+  owned JSONB := jsonb_build_object('namespace_id', '30000000-0000-7000-8000-000000000004', 'id', pg_temp.u('cc', run),
+    'organization_namespace_id', '30000000-0000-7000-8000-000000000004', 'organization_id', '20000000-0000-7000-8000-000000000003');
+BEGIN
+  SET LOCAL ROLE authenticated;
+  PERFORM pg_temp.insert_row('resources', owned || jsonb_build_object('parent_namespace_id', '30000000-0000-7000-8000-000000000004', 'parent_id', '50000000-0000-7000-8000-000000000005',
+    'created_by_id', authz.caller_id(), 'kind', 'ownable', 'parent_kind', 'project'));
+  PERFORM pg_temp.insert_row('procedures', owned || pg_temp.key('procedure_template', pg_temp.u('cb', template)) || jsonb_build_object('project_namespace_id', '30000000-0000-7000-8000-000000000004', 'project_id', '50000000-0000-7000-8000-000000000005',
+    'table_name_id', 'procedures', 'status_id', 'in_progress', 'root_procedure_namespace_id', '30000000-0000-7000-8000-000000000004', 'root_procedure_id', pg_temp.u('cc', run), 'started_at', now(), 'performed_by_id', authz.caller_id()));
+  RESET ROLE;
+END
+$$;
+SELECT pg_temp.share(4, pg_temp.u('cb', 9971), 'reader');
+SELECT pg_temp.person(4);
+SELECT throws_ok('SELECT pg_temp.laboratory_run(9973, 9972)', '42501', 'new row violates row-level security policy for table "procedures"', 'T394 refuses running a template the laboratory does not read');
+SELECT lives_ok($$SELECT pg_temp.laboratory_run(9973, 9971), pg_temp.records(99731, 9973, 99712, '{"float_value":14}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'T394 the laboratory records a mass declared by the shared template');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.records(99732, 9973, 99714, pg_temp.key('bound_asset_model', pg_temp.u('d2', 2)))$$, '42501', 'new row violates row-level security policy for table "values"',
+  'T395 refuses a model the laboratory does not read');
+SELECT lives_ok($$SELECT pg_temp.records(99732, 9973, 99714, pg_temp.key('bound_asset_model', pg_temp.u('d2', 1))); SET CONSTRAINTS ALL IMMEDIATE$$, 'T395 records the external model the shared template names');
+SET CONSTRAINTS ALL DEFERRED;
+
+-- What a readable template or run names is read with it.
+SELECT pg_temp.share(4, pg_temp.u('cb', 10), 'reader');
+CREATE FUNCTION pg_temp.nested_reads() RETURNS TEXT LANGUAGE sql AS $$
+  SELECT format('%s fixed arguments, %s variables', (SELECT count(*) FROM procedure_template_argument_values fixed JOIN public.values stored ON (stored.namespace_id, stored.id) = (fixed.namespace_id, fixed.id) WHERE fixed.parent_template_id = pg_temp.u('cb', 10)),
+    (SELECT count(*) FROM procedure_template_variables named WHERE named.procedure_template_id IN (SELECT called.child_template_id FROM procedure_template_step_alternatives called WHERE called.parent_template_id = pg_temp.u('cb', 10))))
+$$;
+GRANT EXECUTE ON FUNCTION pg_temp.nested_reads() TO authenticated;
+CREATE TEMPORARY TABLE nested AS SELECT pg_temp.nested_reads() AS founder;
+GRANT SELECT ON nested TO authenticated;
+SELECT matches((SELECT founder FROM nested), '^[1-9]\d* fixed arguments, [1-9]\d* variables$', 'the shared template fixes arguments of the templates it calls');
+SET LOCAL ROLE authenticated;
+SELECT is(pg_temp.nested_reads(), (SELECT founder FROM nested), 'T399 a reader of the template reads its fixed arguments and the variables of the templates it calls');
+SELECT is((SELECT count(*) FROM readable_models() WHERE id = pg_temp.u('d2', 1)), 1::BIGINT, 'T494 a declaration of a readable template opens the model it names');
+RESET ROLE;
+SELECT pg_temp.person(1);
+SELECT lives_ok($$SELECT pg_temp.record(99714, 9971, 99714, 1, pg_temp.key('bound_asset_model', pg_temp.u('d2', 2))); SET CONSTRAINTS ALL IMMEDIATE$$, 'the founder records the design of the flask');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.person(2);
+SET LOCAL ROLE authenticated;
+SELECT is((SELECT count(*) FROM asset_models WHERE id = pg_temp.u('d2', 2)), 1::BIGINT, 'T494 a value of a readable run opens the model it names');
+RESET ROLE;
+INSERT INTO user_blocks (organization_namespace_id, organization_id, user_id)
+  SELECT '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', ('10000000-0000-7000-8000-00000000000' || member)::UUID FROM unnest(ARRAY[2, 4]) member;
+SET LOCAL ROLE authenticated;
+SELECT is_empty('SELECT 1 FROM asset_models', 'T494 a blocked colleague reads no model through a run');
+SELECT is_empty('SELECT 1 FROM readable_runs()', 'T495 nor any run below a shared one');
+RESET ROLE;
+SELECT pg_temp.person(4);
+SET LOCAL ROLE authenticated;
+SELECT is(pg_temp.nested_reads(), '0 fixed arguments, 0 variables', 'T399 a blocked laboratory reads nothing of the shared template');
+SELECT is_empty('SELECT 1 FROM asset_models', 'T494 and no model through it');
+RESET ROLE;
+ROLLBACK TO access;
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
+SET CONSTRAINTS ALL DEFERRED;
 -- Archiving the topmost run and a model reaches their values, and leaves what was recorded as it was.
 SELECT lives_ok($$
   UPDATE resources SET archived_at = now() WHERE id IN (pg_temp.u('cc', 41), pg_temp.u('d2', 1), pg_temp.u('da', 1), pg_temp.u('cb', 10), pg_temp.u('cb', 11));
