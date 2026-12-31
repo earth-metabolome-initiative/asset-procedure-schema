@@ -45,7 +45,7 @@ CREATE FUNCTION tools.batch(number INTEGER, template INTEGER, minimum INTEGER) R
 $$;
 -- A step of `template` running `child`, over each tube of the variable `batch` when given.
 CREATE FUNCTION tools.step(number INTEGER, template INTEGER, child INTEGER, step_name TEXT, step_position INTEGER, batch INTEGER, details JSONB DEFAULT '{}') RETURNS VOID LANGUAGE sql AS $$
-  SELECT tools.insert_row('public.procedure_template_steps', tools.entity(tools.u('b3', number)) || tools.key('parent_template', tools.u('cb', template)) || tools.key('for_each_variable', tools.u('b1', batch))
+  SELECT tools.insert_row('public.procedure_template_steps', tools.entity(tools.u('b3', number)) || tools.key('parent_template', tools.u('cb', template)) || CASE WHEN batch IS NOT NULL THEN tools.key('for_each_variable', tools.u('b1', batch)) ELSE '{}' END
     || jsonb_build_object('name', step_name, 'position', step_position) || details);
   SELECT tools.insert_row('public.procedure_template_step_alternatives', tools.entity(NULL) - 'id' - 'namespace_id' || tools.key('step', tools.u('b3', number)) || tools.key('parent_template', tools.u('cb', template))
     || tools.key('child_template', tools.u('cb', child)) || tools.key('child_template_organization', '20000000-0000-7000-8000-000000000001') || '{"position":0}')
@@ -81,6 +81,18 @@ CREATE FUNCTION tools.forbid_origin(number INTEGER, template INTEGER, input INTE
     || tools.key('required_template', declared.owner_id) || tools.key('required_template_organization', declared.organization_id) || tools.key('required_variable', declared.id)
     || '{"input_value_kind_id":"asset","presence_id":"forbidden","through_sources":false,"range_enforcement_id":"strict"}')
     FROM public.value_declarations declared WHERE declared.id = tools.u('b1', origin)
+$$;
+-- A draft, ready for publication, that weighs each tube of a batch until its mass is low.
+CREATE FUNCTION tools.draft() RETURNS VOID LANGUAGE sql AS $$
+  SELECT tools.template(8, 'weigh until dry'), tools.batch(81, 8, 1), tools.number(82, 8, 'mass', 'local'), tools.tube(83, 8, 'reference', 'input', 'input'), tools.step(81, 8, 1, 'weigh', 0, 81);
+  SELECT tools.bind(81, 81, 11, 81), tools.repeat_while(8, 8, 81, 'mass > 5'), tools.state_failure(8)
+$$;
+CREATE FUNCTION tools.state_step_failure(number INTEGER, step INTEGER) RETURNS VOID LANGUAGE sql AS $$
+  SELECT tools.insert_row('public.procedure_template_statements', tools.entity(tools.u('b6', number)) || tools.key('procedure_template', stated.parent_template_id) || tools.key('step', stated.id) || '{"case_id":"failure","action_id":"nothing"}')
+    FROM public.procedure_template_steps stated WHERE stated.id = tools.u('b3', step)
+$$;
+CREATE FUNCTION tools.read(number INTEGER, template INTEGER, rule INTEGER, read_name TEXT) RETURNS VOID LANGUAGE sql AS $$
+  SELECT tools.insert_row('public.procedure_template_rule_reads', tools.entity(tools.u('b5', number)) || tools.key('procedure_template', tools.u('cb', template)) || tools.key('rule', tools.u('b2', rule)) || jsonb_build_object('name', read_name))
 $$;
 CREATE FUNCTION tools.publish(template INTEGER) RETURNS VOID LANGUAGE sql AS $$
   UPDATE public.procedure_templates SET state_id = 'published' WHERE id = tools.u('cb', template)
