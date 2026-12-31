@@ -1260,6 +1260,7 @@ CREATE TABLE procedure_template_origin_requirements (
     CHECK ((hidden_variable_namespace_id IS NULL) = (hidden_variable_id IS NULL)),
     CONSTRAINT procedure_template_origin_requirements_hidden_variable_fkey FOREIGN KEY (required_template_namespace_id, required_template_id, hidden_variable_namespace_id, hidden_variable_id)
         REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id) DEFERRABLE INITIALLY DEFERRED,
+    CONSTRAINT procedure_template_origin_requirements_presence_key UNIQUE (procedure_template_namespace_id, procedure_template_id, namespace_id, id, presence_id),
     UNIQUE (namespace_id, id, procedure_template_namespace_id, procedure_template_id, required_template_namespace_id, required_template_id,
         required_template_organization_namespace_id, required_template_organization_id, organization_namespace_id, organization_id)
 );

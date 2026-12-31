@@ -349,7 +349,6 @@ pub mod procedure_origin_deviations_model {
 pub use procedure_origin_deviations_model::*;
 pub mod procedure_origin_flags_model {
     #[derive(
-        Copy,
         Clone,
         Debug,
         Hash,
@@ -367,6 +366,8 @@ pub mod procedure_origin_flags_model {
     )]
     /// A run flagged by the server for an origin requirement it misses, for
     /// every recorder or, under `hidden`, for one person.
+    #[table_model(error = ::validation_errors::ValidationError)]
+    #[table_model(record_error = ::validation_errors::ValidationError)]
     #[diesel(belongs_to(aps_users::User, foreign_key = person_id))]
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
@@ -391,13 +392,15 @@ pub mod procedure_origin_flags_model {
                 requirement_template_namespace_id,
                 requirement_template_id,
                 requirement_namespace_id,
-                requirement_id
+                requirement_id,
+                presence_id
             ),
             (
                 ::aps_procedure_template_origin_requirements::procedure_template_origin_requirements::procedure_template_namespace_id,
                 ::aps_procedure_template_origin_requirements::procedure_template_origin_requirements::procedure_template_id,
                 ::aps_procedure_template_origin_requirements::procedure_template_origin_requirements::namespace_id,
-                ::aps_procedure_template_origin_requirements::procedure_template_origin_requirements::id
+                ::aps_procedure_template_origin_requirements::procedure_template_origin_requirements::id,
+                ::aps_procedure_template_origin_requirements::procedure_template_origin_requirements::presence_id
             )
         )
     )]
@@ -405,36 +408,50 @@ pub mod procedure_origin_flags_model {
     #[diesel(table_name = procedure_origin_flags)]
     pub struct ProcedureOriginFlag {
         /// Namespace this row's identifier lives in.
+        #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         namespace_id: ::rosetta_uuid::Uuid,
         /// Identifier of the flag.
+        #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
+        #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// connetto organization owning the run.
+        #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
         /// Namespace of `procedure_id`.
+        #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         procedure_namespace_id: ::rosetta_uuid::Uuid,
         /// Run flagged.
+        #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         procedure_id: ::rosetta_uuid::Uuid,
         /// Namespace of `requirement_template_id`.
+        #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         requirement_template_namespace_id: ::rosetta_uuid::Uuid,
         /// Template owning `requirement_id`.
+        #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         requirement_template_id: ::rosetta_uuid::Uuid,
         /// Namespace of `requirement_id`.
+        #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         requirement_namespace_id: ::rosetta_uuid::Uuid,
         /// Origin requirement the run misses.
+        #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         requirement_id: ::rosetta_uuid::Uuid,
+        /// Presence of the requirement, whose `hidden` names a person.
+        #[infallible]
+        presence_id: String,
         /// connetto user the flag is for under `hidden`.
+        #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         person_id: Option<::rosetta_uuid::Uuid>,
         /// When the server flagged the run.
@@ -451,32 +468,41 @@ pub mod procedure_origin_flags_model {
         procedure_origin_flags::requirement_id,
         procedure_origin_flags::person_id
     );
+    impl ::diesel_builders::ValidateRecord<procedure_origin_flags::table>
+        for <procedure_origin_flags::table as ::diesel_builders::TableExt>::NewValues
+    {
+        #[inline]
+        fn validate_record(&self) -> Result<(), ::validation_errors::ValidationError> {
+            use diesel::Column;
+            if let (Some(presence_id), Some(person_id)) = (
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_origin_flags::presence_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_origin_flags::person_id,
+                >>::may_get_column_ref(self),
+            ) && (presence_id.as_str() == "hidden") != (*person_id).is_some()
+            {
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::procedure_origin_flags::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[
+                            crate::procedure_origin_flags::presence_id::NAME,
+                            crate::procedure_origin_flags::person_id::NAME,
+                        ],
+                        "(presence_id = 'hidden'::TEXT) = (person_id IS NOT NULL)",
+                    ),
+                );
+            }
+            Ok(())
+        }
+    }
     impl ProcedureOriginFlag {
         /// Returns the primary key of this row.
         #[inline]
         #[must_use]
         pub fn key(&self) -> ProcedureOriginFlagKey {
             ProcedureOriginFlagKey { namespace_id: self.namespace_id, id: self.id }
-        }
-        /// Returns the key of the `procedure_template_origin_requirements` row
-        /// that foreign key `procedure_origin_flags
-        /// (requirement_template_namespace_id, requirement_template_id,
-        /// requirement_namespace_id, requirement_id) REFERENCES
-        /// procedure_template_origin_requirements
-        /// (procedure_template_namespace_id, procedure_template_id,
-        /// namespace_id, id)` references.
-        #[inline]
-        #[must_use]
-        pub fn requirement_key(
-            &self,
-        ) -> ::aps_procedure_template_origin_requirements::ProcedureTemplateOriginRequirementKey
-        {
-            ::aps_procedure_template_origin_requirements::ProcedureTemplateOriginRequirementKey {
-                procedure_template_namespace_id: self.requirement_template_namespace_id,
-                procedure_template_id: self.requirement_template_id,
-                namespace_id: self.requirement_namespace_id,
-                id: self.requirement_id,
-            }
         }
     }
     /// The primary key of a row of `procedure_origin_flags`.
@@ -539,55 +565,6 @@ pub mod procedure_origin_flags_model {
         #[inline]
         fn eq_all(self, key: ProcedureOriginFlagKey) -> Self::Output {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
-        }
-    }
-    /// Sets the `requirement_template_namespace_id, requirement_template_id,
-    /// requirement_namespace_id, requirement_id` columns of a
-    /// `procedure_origin_flags` row from one key on its builder.
-    pub trait SetProcedureOriginFlagRequirementKey: Sized {
-        /// Sets `requirement_template_namespace_id`, `requirement_template_id`,
-        /// `requirement_namespace_id`, `requirement_id` from `key`.
-        fn requirement_key_ref(
-            &mut self,
-            key: ::aps_procedure_template_origin_requirements::ProcedureTemplateOriginRequirementKey,
-        ) -> &mut Self;
-        /// Sets `requirement_template_namespace_id`, `requirement_template_id`,
-        /// `requirement_namespace_id`, `requirement_id` from `key`.
-        #[inline]
-        #[must_use]
-        fn requirement_key(
-            mut self,
-            key: ::aps_procedure_template_origin_requirements::ProcedureTemplateOriginRequirementKey,
-        ) -> Self {
-            self.requirement_key_ref(key);
-            self
-        }
-    }
-    impl<T> SetProcedureOriginFlagRequirementKey for T
-    where
-        T: ::diesel_builders::SetColumn<procedure_origin_flags::requirement_template_namespace_id>
-            + ::diesel_builders::SetColumn<procedure_origin_flags::requirement_template_id>
-            + ::diesel_builders::SetColumn<procedure_origin_flags::requirement_namespace_id>
-            + ::diesel_builders::SetColumn<procedure_origin_flags::requirement_id>,
-    {
-        #[inline]
-        fn requirement_key_ref(
-            &mut self,
-            key: ::aps_procedure_template_origin_requirements::ProcedureTemplateOriginRequirementKey,
-        ) -> &mut Self {
-            ::diesel_builders::SetColumn::<
-                procedure_origin_flags::requirement_template_namespace_id,
-            >::set_column(self, key.procedure_template_namespace_id);
-            ::diesel_builders::SetColumn::<
-                procedure_origin_flags::requirement_template_id,
-            >::set_column(self, key.procedure_template_id);
-            ::diesel_builders::SetColumn::<
-                procedure_origin_flags::requirement_namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<procedure_origin_flags::requirement_id>::set_column(
-                self, key.id,
-            );
-            self
         }
     }
     ::diesel::allow_tables_to_appear_in_same_query!(
@@ -2027,6 +2004,13 @@ pub mod procedure_template_origin_requirements_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         hidden_variable_id: Option<::rosetta_uuid::Uuid>,
     }
+    ::diesel_builders::prelude::unique_index!(
+        procedure_template_origin_requirements::procedure_template_namespace_id,
+        procedure_template_origin_requirements::procedure_template_id,
+        procedure_template_origin_requirements::namespace_id,
+        procedure_template_origin_requirements::id,
+        procedure_template_origin_requirements::presence_id
+    );
     ::diesel_builders::prelude::unique_index!(
         procedure_template_origin_requirements::namespace_id,
         procedure_template_origin_requirements::id,

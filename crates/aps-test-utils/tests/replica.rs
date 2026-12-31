@@ -8806,12 +8806,14 @@ fn t682_a_bound_value_is_read_without_its_run() {
     assert_eq!(read_frame(&mut replica, run, limit), HashSet::from([(mass, Some(unread.id))]));
 }
 
-/// Explains why `run` goes without the origin `requirement` asks for.
+/// Explains why `run` goes without the origin `requirement` asks for, or names
+/// the `person` who reads what it hides.
 fn insert_origin_deviation(
     connection: &mut SqliteConnection,
     tenant: &Tenant,
     run: Run,
     requirement: Uuid,
+    (person, reason): (Option<Uuid>, Option<&str>),
 ) -> QueryResult<usize> {
     let namespace = tenant.namespace();
     let organization = tenant.organization();
@@ -8828,12 +8830,15 @@ fn insert_origin_deviation(
             aps::procedure_origin_deviations::requirement_template_id.eq(run.template),
             aps::procedure_origin_deviations::requirement_namespace_id.eq(namespace),
             aps::procedure_origin_deviations::requirement_id.eq(requirement),
-            aps::procedure_origin_deviations::reason.eq("The label was checked by hand."),
+            aps::procedure_origin_deviations::person_id.eq(person),
+            aps::procedure_origin_deviations::reason.eq(reason),
         ))
         .execute(connection)
 }
 
 const MISSED_ORIGIN: &str = "Strict origin requirement needs a reason";
+const CHECKED_BY_HAND: (Option<Uuid>, Option<&str>) =
+    (None, Some("The label was checked by hand."));
 
 #[test]
 fn t357_t361_t370_t475_a_device_asks_for_the_reason_of_a_missed_origin() {
@@ -8898,7 +8903,7 @@ fn t357_t361_t370_t475_a_device_asks_for_the_reason_of_a_missed_origin() {
         );
         replica
             .write(|connection| {
-                insert_origin_deviation(connection, &tenant, run, requirement)?;
+                insert_origin_deviation(connection, &tenant, run, requirement, CHECKED_BY_HAND)?;
                 complete_run(connection, &tenant, run)
             })
             .expect("surgery with a reason");
@@ -9006,7 +9011,9 @@ fn t362_t371_t478_t479_a_device_compares_the_origin_with_its_run() {
         );
     }
     replica
-        .write(|connection| insert_origin_deviation(connection, &tenant, late, requirement))
+        .write(|connection| {
+            insert_origin_deviation(connection, &tenant, late, requirement, CHECKED_BY_HAND)
+        })
         .expect("reason of a completed run");
     replica
         .deliver(|connection| {
@@ -9734,4 +9741,230 @@ fn t201_to_t222_t225_t227_t464_t466_t647_t648_an_end_fails_the_ready_tubes_until
         day.reverse(ended[2], works).expect_err("reversal after the day"),
         "is completed, so its stops cannot change",
     );
+}
+
+const UNBLINDED: &str = "Recorder reads the hidden value";
+const UNEXPLAINED_BLINDING: &str = "Strict blinding requirement needs a reason";
+
+/// A procedure measuring the infarct of an animal whose group is hidden.
+struct Blinded {
+    template: Uuid,
+    animal: Uuid,
+    size: Uuid,
+    requirement: Uuid,
+}
+
+/// Starts a run of `blinded` on `animal` and records its infarct size, with the
+/// answer of its recorder where one is given.
+fn measure_infarct(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    blinded: &Blinded,
+    animal: (Uuid, Uuid),
+    answer: Option<(Option<Uuid>, Option<&str>)>,
+) -> QueryResult<Run> {
+    let run = insert_run(connection, tenant, blinded.template, None)?;
+    hold_asset(connection, tenant, run, blinded.animal, animal)?;
+    record_number(connection, tenant, run, blinded.size, 1, 12.0)?;
+    if let Some(answer) = answer {
+        insert_origin_deviation(connection, tenant, run, blinded.requirement, answer)?;
+    }
+    Ok(run)
+}
+
+/// Allocates `animal` to a group in a run of `allocate`.
+fn allocate_group(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    (allocate, held, group): (Uuid, Uuid, Uuid),
+    animal: (Uuid, Uuid),
+) -> QueryResult<()> {
+    let run = insert_run(connection, tenant, allocate, None)?;
+    hold_asset(connection, tenant, run, held, animal)?;
+    record_number(connection, tenant, run, group, 1, 1.0)?;
+    complete_run(connection, tenant, run)?;
+    Ok(())
+}
+
+#[test]
+fn t500_to_t506_t629_a_device_asks_whether_its_recorder_was_blind() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (allocate, [strict, guided, sourced], [animal, unallocated, section]) = replica
+        .deliver(|connection| {
+            let allocate = insert_template(connection, &tenant, "allocate to group")?;
+            let held =
+                insert_asset_variable(connection, &tenant, allocate, model, "animal", false)?;
+            let group = insert_number_variable(
+                connection, &tenant, allocate, "group", "output", MILLIGRAMS,
+            )?;
+            let cut = insert_template(connection, &tenant, "cut a section")?;
+            let held_in_cut = [("whole", "consumed", false), ("slice", "produced", false)];
+            let whole = insert_held_variable(connection, &tenant, cut, model, held_in_cut[0])?;
+            let slice = insert_held_variable(connection, &tenant, cut, model, held_in_cut[1])?;
+            let mut measure = |name, enforcement: &str, through_sources| {
+                let template = insert_template(connection, &tenant, name)?;
+                let animal =
+                    insert_asset_variable(connection, &tenant, template, model, "measured", false)?;
+                let size = insert_number_variable(
+                    connection, &tenant, template, "size", "output", MILLIGRAMS,
+                )?;
+                let requirement = Requirement {
+                    template,
+                    input: (animal, "asset"),
+                    owner: &tenant,
+                    required: (allocate, held),
+                    presence: "hidden",
+                    through_sources,
+                    maximum_age: None,
+                    hidden: Some(group),
+                };
+                let requirement = insert_requirement(connection, &tenant, requirement)?;
+                update(
+                    procedure_template_origin_requirements::table
+                        .filter(procedure_template_origin_requirements::id.eq(requirement)),
+                )
+                .set(procedure_template_origin_requirements::range_enforcement_id.eq(enforcement))
+                .execute(connection)?;
+                Ok::<_, Error>(Blinded { template, animal, size, requirement })
+            };
+            let measured = [
+                measure("measure infarct size", "strict", false)?,
+                measure("measure infarct size, guided", "guideline", false)?,
+                measure("measure a section", "strict", true)?,
+            ];
+            let templates = measured.iter().map(|measured| measured.template);
+            for template in [allocate, cut].into_iter().chain(templates) {
+                publish_template(connection, &tenant, template)?;
+            }
+            let animal = insert_asset(connection, &tenant, model, "animal")?;
+            let unallocated = insert_asset(connection, &tenant, model, "unallocated animal")?;
+            let section = insert_asset(connection, &tenant, model, "section")?;
+            allocate_group(connection, &tenant, (allocate, held, group), (model, animal))?;
+            let run = insert_run(connection, &tenant, cut, None)?;
+            hold_asset(connection, &tenant, run, whole, (model, animal))?;
+            hold_asset(connection, &tenant, run, slice, (model, section))?;
+            complete_run(connection, &tenant, run)?;
+            Ok(((allocate, held, group), measured, [animal, unallocated, section]))
+        })
+        .expect("an allocated animal and its section");
+    let me = tenant.user();
+    let mut measure = |blinded: &Blinded, animal: Uuid, answer| {
+        replica.write(|connection| {
+            measure_infarct(connection, &tenant, blinded, (model, animal), answer)
+        })
+    };
+    let blind = measure(&strict, unallocated, None).expect("infarct of an animal without a group");
+    measure(&strict, section, None).expect("section whose sources nobody asks about");
+    for (blinded, animal) in [(&strict, animal), (&guided, animal), (&sourced, section)] {
+        assert_message(
+            measure(blinded, animal, None).map(|run| run.id).expect_err("unblinded recorder"),
+            UNBLINDED,
+        );
+    }
+    let unexplained = Some((Some(me), None));
+    let waiting = measure(&strict, animal, unexplained).expect("infarct with an answer");
+    let guided = measure(&guided, animal, unexplained).expect("guided infarct with an answer");
+    measure(&sourced, section, unexplained).expect("section with an answer");
+    assert_message(
+        replica
+            .write(|connection| {
+                insert_origin_deviation(
+                    connection,
+                    &tenant,
+                    waiting,
+                    strict.requirement,
+                    (Some(me), Some("Asked twice.")),
+                )
+            })
+            .expect_err("second answer of one person"),
+        "procedure_origin_deviations",
+    );
+    replica
+        .write(|connection| complete_run(connection, &tenant, guided))
+        .expect("a guideline asks for no reason");
+    let complete = |replica: &mut Replica, run: Run| {
+        replica.write(|connection| complete_run(connection, &tenant, run))
+    };
+    assert_message(
+        complete(&mut replica, waiting).expect_err("answer without a reason"),
+        UNEXPLAINED_BLINDING,
+    );
+    replica
+        .write(|connection| {
+            update(
+                aps::procedure_origin_deviations::table
+                    .filter(aps::procedure_origin_deviations::procedure_id.eq(waiting.id)),
+            )
+            .set(aps::procedure_origin_deviations::reason.eq("I allocated the animals."))
+            .execute(connection)
+        })
+        .expect("reason of the recorder");
+    complete(&mut replica, waiting).expect("explained infarct");
+
+    replica
+        .deliver(|connection| allocate_group(connection, &tenant, allocate, (model, unallocated)))
+        .expect("the study is unblinded");
+    complete(&mut replica, blind).expect("infarct measured before");
+    let answers = aps::procedure_origin_deviations::table
+        .filter(aps::procedure_origin_deviations::procedure_id.eq(blind.id))
+        .count()
+        .get_result::<i64>(replica.connection())
+        .expect("answers");
+    assert_eq!(answers, 0);
+}
+
+#[test]
+fn t629_a_device_waits_for_the_reason_of_a_flagged_recorder() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (blinded, run) = replica
+        .deliver(|connection| {
+            let origin = insert_origin(connection, &tenant, model)?;
+            let requirement = Requirement {
+                input: (origin.patient, "asset"),
+                required: (origin.required, origin.animal),
+                presence: "hidden",
+                hidden: Some(origin.weight),
+                ..weight_requirement(&tenant, &origin)
+            };
+            let requirement = insert_requirement(connection, &tenant, requirement)?;
+            publish_template(connection, &tenant, origin.required)?;
+            publish_template(connection, &tenant, origin.requiring)?;
+            let run = insert_run(connection, &tenant, origin.requiring, None)?;
+            record_number(connection, &tenant, run, origin.load, 1, 20.0)?;
+            let namespace = tenant.namespace();
+            let organization = tenant.organization();
+            insert_into(aps::procedure_origin_flags::table)
+                .values((
+                    aps::procedure_origin_flags::namespace_id.eq(namespace),
+                    aps::procedure_origin_flags::id.eq(Uuid::new_v4()),
+                    aps::procedure_origin_flags::organization_namespace_id
+                        .eq(organization.namespace_id),
+                    aps::procedure_origin_flags::organization_id.eq(organization.id),
+                    aps::procedure_origin_flags::procedure_namespace_id.eq(namespace),
+                    aps::procedure_origin_flags::procedure_id.eq(run.id),
+                    aps::procedure_origin_flags::requirement_template_namespace_id.eq(namespace),
+                    aps::procedure_origin_flags::requirement_template_id.eq(run.template),
+                    aps::procedure_origin_flags::requirement_namespace_id.eq(namespace),
+                    aps::procedure_origin_flags::requirement_id.eq(requirement),
+                    aps::procedure_origin_flags::presence_id.eq("hidden"),
+                    aps::procedure_origin_flags::person_id.eq(tenant.user()),
+                    aps::procedure_origin_flags::flagged_at.eq(TimestampUTC::now()),
+                ))
+                .execute(connection)?;
+            Ok((requirement, run))
+        })
+        .expect("a run whose recorder the server names");
+    assert_message(
+        replica
+            .write(|connection| complete_run(connection, &tenant, run))
+            .expect_err("flag without a reason"),
+        UNEXPLAINED_BLINDING,
+    );
+    replica
+        .write(|connection| {
+            let answer = (Some(tenant.user()), Some("I allocated the animals."));
+            insert_origin_deviation(connection, &tenant, run, blinded, answer)?;
+            complete_run(connection, &tenant, run)
+        })
+        .expect("reason of the flagged recorder");
 }

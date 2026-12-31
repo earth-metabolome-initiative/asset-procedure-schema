@@ -229,6 +229,11 @@ impl Schema {
         // the visibility helper the scope policies share, so the read scope
         // that filters the walk stays on the trigger path.
         constrainer.allow_table("authorization_in_trigger", TargetName::new("asset_moves", false));
+        // `flag_unblinded_value()` names a recorder through a definer function
+        // that any client may call, which itself refuses a run its caller does
+        // not write.
+        constrainer
+            .allow_table("authorization_in_trigger", TargetName::new("procedure_values", false));
         // A client names the asset of a binding, and `fill_procedure_asset()`
         // names it on the relatives of that binding that still name none.
         constrainer.allow_table(

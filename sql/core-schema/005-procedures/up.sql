@@ -1700,9 +1700,11 @@ CREATE TABLE procedure_origin_flags (
     requirement_template_id UUID NOT NULL,
     requirement_namespace_id UUID NOT NULL,
     requirement_id UUID NOT NULL,
-    CONSTRAINT procedure_origin_flags_requirement_fkey FOREIGN KEY (requirement_template_namespace_id, requirement_template_id, requirement_namespace_id, requirement_id)
-        REFERENCES procedure_template_origin_requirements (procedure_template_namespace_id, procedure_template_id, namespace_id, id) DEFERRABLE INITIALLY DEFERRED,
+    presence_id TEXT NOT NULL,
+    CONSTRAINT procedure_origin_flags_requirement_fkey FOREIGN KEY (requirement_template_namespace_id, requirement_template_id, requirement_namespace_id, requirement_id, presence_id)
+        REFERENCES procedure_template_origin_requirements (procedure_template_namespace_id, procedure_template_id, namespace_id, id, presence_id) DEFERRABLE INITIALLY DEFERRED,
     person_id UUID REFERENCES users (id),
+    CONSTRAINT procedure_origin_flags_person_hidden CHECK ((presence_id = 'hidden') = (person_id IS NOT NULL)),
     flagged_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT procedure_origin_flags_procedure_requirement_person_key UNIQUE NULLS NOT DISTINCT (procedure_namespace_id, procedure_id, requirement_template_namespace_id,
         requirement_template_id, requirement_namespace_id, requirement_id, person_id)
@@ -1718,10 +1720,11 @@ COMMENT ON COLUMN procedure_origin_flags.requirement_template_namespace_id IS 'N
 COMMENT ON COLUMN procedure_origin_flags.requirement_template_id IS 'Template owning `requirement_id`.';
 COMMENT ON COLUMN procedure_origin_flags.requirement_namespace_id IS 'Namespace of `requirement_id`.';
 COMMENT ON COLUMN procedure_origin_flags.requirement_id IS 'Origin requirement the run misses.';
+COMMENT ON COLUMN procedure_origin_flags.presence_id IS 'Presence of the requirement, whose `hidden` names a person.';
 COMMENT ON COLUMN procedure_origin_flags.person_id IS 'connetto user the flag is for under `hidden`.';
 COMMENT ON COLUMN procedure_origin_flags.flagged_at IS 'When the server flagged the run.';
 -- Supports lookups by `requirement_id` and its foreign key check.
-CREATE INDEX ON procedure_origin_flags (requirement_template_namespace_id, requirement_template_id, requirement_namespace_id, requirement_id);
+CREATE INDEX ON procedure_origin_flags (requirement_template_namespace_id, requirement_template_id, requirement_namespace_id, requirement_id, presence_id);
 -- Supports lookups by `person_id` and the foreign key check from `users`.
 CREATE INDEX ON procedure_origin_flags (person_id);
 
@@ -5020,20 +5023,21 @@ COMMENT ON VIEW procedure_readings IS 'What each variable of a run holds in its 
 REVOKE ALL ON passed_values, procedure_readings FROM PUBLIC;
 GRANT SELECT ON passed_values, procedure_readings TO authenticated, bot_installation, delegated;
 
--- Lists the origin requirements a run misses by the runs the caller reads. Under `required` the latest origin run counts, under `forbidden` any.
+-- Lists the origin requirements a run misses by the runs the caller reads. Under `required` the latest origin run counts, under `forbidden` any, under `hidden` any whose hidden variable the caller reads.
 -- A condition counts once it is shown to hold, so a missing reading and a function not listed here do not.
 CREATE FUNCTION origin_misses(judged_namespace_id UUID, judged_id UUID)
-RETURNS TABLE (requirement_template_namespace_id UUID, requirement_template_id UUID, requirement_namespace_id UUID, requirement_id UUID, range_enforcement_id TEXT)
+RETURNS TABLE (requirement_template_namespace_id UUID, requirement_template_id UUID, requirement_namespace_id UUID, requirement_id UUID, presence_id TEXT, range_enforcement_id TEXT)
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp SET jit = off SET plan_cache_mode = force_generic_plan AS $$
     WITH RECURSIVE asked AS (
         SELECT run.namespace_id AS run_namespace_id, run.id AS run_id, run.started_at, run.ended_at,
             requirement.procedure_template_namespace_id, requirement.procedure_template_id, requirement.namespace_id, requirement.id, requirement.presence_id, requirement.range_enforcement_id,
             requirement.input_variable_namespace_id, requirement.input_variable_id, requirement.input_value_kind_id, requirement.through_sources, requirement.maximum_age,
-            requirement.required_template_namespace_id, requirement.required_template_id, requirement.required_variable_namespace_id, requirement.required_variable_id
+            requirement.required_template_namespace_id, requirement.required_template_id, requirement.required_variable_namespace_id, requirement.required_variable_id,
+            requirement.hidden_variable_namespace_id, requirement.hidden_variable_id
         FROM public.procedures run
         JOIN public.procedure_template_origin_requirements requirement ON (requirement.procedure_template_namespace_id, requirement.procedure_template_id)
             = (run.procedure_template_namespace_id, run.procedure_template_id)
-        WHERE (run.namespace_id, run.id) = (judged_namespace_id, judged_id) AND requirement.presence_id IN ('required', 'forbidden')
+        WHERE (run.namespace_id, run.id) = (judged_namespace_id, judged_id)
     ),
     -- The value an input holds and every equal value passed down to it.
     passed (requirement_namespace_id, requirement_id, resource_namespace_id, resource_id, value_namespace_id, value_id) AS (
@@ -5091,7 +5095,7 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp SET jit = off SET plan
         FROM traced
         JOIN public.held_assets treated ON (treated.asset_namespace_id, treated.asset_id) = (traced.asset_namespace_id, traced.asset_id)
     ),
-    -- The completed runs of any version of the required template that hold or wrote it in the variable of that name.
+    -- The completed runs of any version of the required template that hold or wrote it in the variable of that name, or the runs that tell what is hidden.
     origins AS (
         SELECT asked.namespace_id AS requirement_namespace_id, asked.id AS requirement_id, asked.presence_id, asked.run_namespace_id, asked.run_id, origin.namespace_id AS origin_namespace_id, origin.id AS origin_id,
             asked.maximum_age IS NULL OR extract(epoch FROM asked.started_at)::DOUBLE PRECISION - extract(epoch FROM origin.ended_at)::DOUBLE PRECISION <= asked.maximum_age::DOUBLE PRECISION AS recent,
@@ -5106,8 +5110,13 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp SET jit = off SET plan
             AND (edition.first_version_namespace_id, edition.first_version_id) = (named.first_version_namespace_id, named.first_version_id)
         JOIN public.procedure_template_variables held ON (held.procedure_template_namespace_id, held.procedure_template_id, held.namespace_id, held.id)
             = (origin.procedure_template_namespace_id, origin.procedure_template_id, reached.variable_namespace_id, reached.variable_id) AND held.name = wanted.name
-        WHERE origin.status_id = 'completed' AND (origin.namespace_id, origin.id) <> (asked.run_namespace_id, asked.run_id)
-          AND (asked.ended_at IS NULL OR origin.ended_at <= asked.ended_at)
+        LEFT JOIN public.procedure_template_variables hidden ON (hidden.procedure_template_namespace_id, hidden.procedure_template_id, hidden.namespace_id, hidden.id)
+            = (asked.required_template_namespace_id, asked.required_template_id, asked.hidden_variable_namespace_id, asked.hidden_variable_id)
+        WHERE (origin.namespace_id, origin.id) <> (asked.run_namespace_id, asked.run_id)
+          AND CASE WHEN asked.presence_id = 'hidden' THEN EXISTS (
+                SELECT 1 FROM public.procedure_readings shown
+                WHERE (shown.procedure_namespace_id, shown.procedure_id) = (origin.namespace_id, origin.id) AND shown.name = hidden.name)
+            ELSE origin.status_id = 'completed' AND (asked.ended_at IS NULL OR origin.ended_at <= asked.ended_at) END
     ),
     conditions AS (
         SELECT asked.namespace_id AS requirement_namespace_id, asked.id AS requirement_id, condition.namespace_id, condition.id, condition.catalog_function_id
@@ -5161,7 +5170,7 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp SET jit = off SET plan
         LEFT JOIN public.procedure_readings bound_reading ON bound_reading.name = bound.name
             AND (bound_reading.procedure_namespace_id, bound_reading.procedure_id)
                 = (CASE WHEN bound.of_origin THEN origins.origin_namespace_id ELSE origins.run_namespace_id END, CASE WHEN bound.of_origin THEN origins.origin_id ELSE origins.run_id END)
-        WHERE origins.recent AND (origins.latest OR origins.presence_id = 'forbidden')
+        WHERE origins.recent AND (origins.latest OR origins.presence_id <> 'required')
     ),
     -- The requirements with an origin run that proves every condition.
     fitting AS (
@@ -5183,36 +5192,38 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp SET jit = off SET plan
             ELSE FALSE
         END THEN compared.condition_id END)
     )
-    SELECT asked.procedure_template_namespace_id, asked.procedure_template_id, asked.namespace_id, asked.id, asked.range_enforcement_id
+    SELECT asked.procedure_template_namespace_id, asked.procedure_template_id, asked.namespace_id, asked.id, asked.presence_id, asked.range_enforcement_id
     FROM asked
     LEFT JOIN fitting ON (fitting.requirement_namespace_id, fitting.requirement_id) = (asked.namespace_id, asked.id)
-    WHERE (asked.presence_id = 'forbidden') = (fitting.requirement_id IS NOT NULL)
+    WHERE (asked.presence_id <> 'required') = (fitting.requirement_id IS NOT NULL)
 $$;
 ALTER FUNCTION origin_misses(UUID, UUID) OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION origin_misses(UUID, UUID) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION origin_misses(UUID, UUID) TO authenticated, bot_installation, delegated;
 
--- Stores the judgement of the server on a strict requirement of a run its caller writes. Clients judge as themselves, and only a trigger may store what they found. It lives in `authz` because a device registers every function clients may call in `public`.
-CREATE FUNCTION authz.flag_origin_miss(flagged_namespace_id UUID, flagged_id UUID, missed_template_namespace_id UUID, missed_template_id UUID, missed_namespace_id UUID, missed_id UUID) RETURNS VOID
+-- Stores the judgement of the server on a requirement of a run its caller writes, naming the recorder under `hidden`. Clients judge as themselves, and only a trigger may store what they found. It lives in `authz` because a device registers every function clients may call in `public`.
+CREATE FUNCTION authz.flag_origin_miss(flagged_namespace_id UUID, flagged_id UUID, missed_template_namespace_id UUID, missed_template_id UUID, missed_namespace_id UUID, missed_id UUID, recorder_id UUID) RETURNS VOID
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     IF pg_trigger_depth() = 0 THEN
         RAISE EXCEPTION 'Origin flags are written by the server' USING ERRCODE = 'insufficient_privilege';
     END IF;
     INSERT INTO public.procedure_origin_flags (namespace_id, id, organization_namespace_id, organization_id, procedure_namespace_id, procedure_id,
-        requirement_template_namespace_id, requirement_template_id, requirement_namespace_id, requirement_id)
+        requirement_template_namespace_id, requirement_template_id, requirement_namespace_id, requirement_id, presence_id, person_id)
     SELECT run.namespace_id, gen_random_uuid(), run.organization_namespace_id, run.organization_id, run.namespace_id, run.id,
-        missed_template_namespace_id, missed_template_id, missed_namespace_id, missed_id
+        missed_template_namespace_id, missed_template_id, missed_namespace_id, missed_id, requirement.presence_id, recorder_id
     FROM public.procedures run
+    JOIN public.procedure_template_origin_requirements requirement ON (requirement.procedure_template_namespace_id, requirement.procedure_template_id, requirement.namespace_id, requirement.id)
+        = (missed_template_namespace_id, missed_template_id, missed_namespace_id, missed_id)
     WHERE (run.namespace_id, run.id) = (flagged_namespace_id, flagged_id)
       AND ((run.organization_namespace_id, run.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
         OR (run.namespace_id, run.id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
     ON CONFLICT DO NOTHING;
 END;
 $$;
-ALTER FUNCTION authz.flag_origin_miss(UUID, UUID, UUID, UUID, UUID, UUID) OWNER TO aps_writer;
-REVOKE EXECUTE ON FUNCTION authz.flag_origin_miss(UUID, UUID, UUID, UUID, UUID, UUID) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION authz.flag_origin_miss(UUID, UUID, UUID, UUID, UUID, UUID) TO authenticated, bot_installation, delegated;
+ALTER FUNCTION authz.flag_origin_miss(UUID, UUID, UUID, UUID, UUID, UUID, UUID) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION authz.flag_origin_miss(UUID, UUID, UUID, UUID, UUID, UUID, UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION authz.flag_origin_miss(UUID, UUID, UUID, UUID, UUID, UUID, UUID) TO authenticated, bot_installation, delegated;
 GRANT SELECT, INSERT ON procedure_origin_flags TO aps_writer;
 
 -- Flags each strict origin requirement a completed run misses without a reason, by the runs its writer reads.
@@ -5226,9 +5237,9 @@ BEGIN
         RETURN NULL;
     END IF;
     PERFORM authz.flag_origin_miss(NEW.namespace_id, NEW.id, missed.requirement_template_namespace_id, missed.requirement_template_id,
-        missed.requirement_namespace_id, missed.requirement_id)
+        missed.requirement_namespace_id, missed.requirement_id, NULL::UUID)
     FROM public.origin_misses(NEW.namespace_id, NEW.id) missed
-    WHERE missed.range_enforcement_id = 'strict'
+    WHERE missed.presence_id <> 'hidden' AND missed.range_enforcement_id = 'strict'
       AND NOT EXISTS (
             SELECT 1 FROM public.procedure_origin_deviations explained
             WHERE (explained.procedure_namespace_id, explained.procedure_id) = (NEW.namespace_id, NEW.id)
@@ -5253,7 +5264,7 @@ BEGIN
     END IF;
     IF EXISTS (
         SELECT 1 FROM public.origin_misses(NEW.namespace_id, NEW.id) missed
-        WHERE missed.range_enforcement_id = 'strict'
+        WHERE missed.presence_id <> 'hidden' AND missed.range_enforcement_id = 'strict'
           AND NOT EXISTS (
             SELECT 1 FROM public.procedure_origin_deviations explained
             WHERE (explained.procedure_namespace_id, explained.procedure_id) = (NEW.namespace_id, NEW.id)
@@ -5273,6 +5284,144 @@ $$;
 -- Asks on the device for the reason of a missed strict origin. Its name sorts after the trigger that flags, whose flag satisfies it on the server.
 CREATE CONSTRAINT TRIGGER procedures_origins AFTER UPDATE OF status_id ON procedures DEFERRABLE INITIALLY DEFERRED
     FOR EACH ROW WHEN (NEW.status_id = 'completed') EXECUTE FUNCTION check_missed_origins();
+
+-- Names, on the server, the recorder of a value who reads what a requirement hides and did not answer for it.
+CREATE FUNCTION flag_unblinded_value() RETURNS TRIGGER LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM public.procedure_template_origin_requirements requirement
+        WHERE (requirement.procedure_template_namespace_id, requirement.procedure_template_id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id) AND requirement.presence_id = 'hidden'
+    ) THEN
+        RETURN NULL;
+    END IF;
+    PERFORM authz.flag_origin_miss(NEW.procedure_namespace_id, NEW.procedure_id, missed.requirement_template_namespace_id, missed.requirement_template_id,
+        missed.requirement_namespace_id, missed.requirement_id, NEW.recorded_by_id)
+    FROM public.origin_misses(NEW.procedure_namespace_id, NEW.procedure_id) missed
+    WHERE missed.presence_id = 'hidden'
+          AND NOT EXISTS (
+            SELECT 1 FROM public.procedure_origin_deviations answered
+            WHERE (answered.procedure_namespace_id, answered.procedure_id) = (NEW.procedure_namespace_id, NEW.procedure_id) AND answered.person_id = NEW.recorded_by_id
+              AND (answered.requirement_template_namespace_id, answered.requirement_template_id, answered.requirement_namespace_id, answered.requirement_id)
+                  = (missed.requirement_template_namespace_id, missed.requirement_template_id, missed.requirement_namespace_id, missed.requirement_id));
+    RETURN NULL;
+END;
+$$;
+CREATE CONSTRAINT TRIGGER procedure_values_blinding_flags AFTER INSERT ON procedure_values DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW WHEN (NEW.recorded_by_id IS NOT NULL) EXECUTE FUNCTION flag_unblinded_value();
+-- Refuses a value whose recorder reads what a requirement hides and is named by neither an answer nor a flag, so on a device, where nothing flags. The answer is stored with the value because access changes later.
+CREATE FUNCTION check_unblinded_value() RETURNS TRIGGER LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM public.procedure_template_origin_requirements requirement
+        WHERE (requirement.procedure_template_namespace_id, requirement.procedure_template_id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id) AND requirement.presence_id = 'hidden'
+    ) THEN
+        RETURN NULL;
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.origin_misses(NEW.procedure_namespace_id, NEW.procedure_id) missed
+        WHERE missed.presence_id = 'hidden'
+          AND NOT EXISTS (
+            SELECT 1 FROM public.procedure_origin_deviations answered
+            WHERE (answered.procedure_namespace_id, answered.procedure_id) = (NEW.procedure_namespace_id, NEW.procedure_id) AND answered.person_id = NEW.recorded_by_id
+              AND (answered.requirement_template_namespace_id, answered.requirement_template_id, answered.requirement_namespace_id, answered.requirement_id)
+                  = (missed.requirement_template_namespace_id, missed.requirement_template_id, missed.requirement_namespace_id, missed.requirement_id))
+          AND NOT EXISTS (
+            SELECT 1 FROM public.procedure_origin_flags flagged
+            WHERE (flagged.procedure_namespace_id, flagged.procedure_id) = (NEW.procedure_namespace_id, NEW.procedure_id) AND flagged.person_id = NEW.recorded_by_id
+              AND (flagged.requirement_template_namespace_id, flagged.requirement_template_id, flagged.requirement_namespace_id, flagged.requirement_id)
+                  = (missed.requirement_template_namespace_id, missed.requirement_template_id, missed.requirement_namespace_id, missed.requirement_id))
+    ) THEN
+        RAISE EXCEPTION 'Recorder reads the hidden value' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+-- Its name sorts after the trigger that flags, whose flag satisfies it on the server.
+CREATE CONSTRAINT TRIGGER procedure_values_blindings AFTER INSERT ON procedure_values DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW WHEN (NEW.recorded_by_id IS NOT NULL) EXECUTE FUNCTION check_unblinded_value();
+
+-- Names, on the server, the recorder of a property a run writes who reads what a requirement hides and did not answer for it.
+CREATE FUNCTION flag_unblinded_property() RETURNS TRIGGER LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF (SELECT authz.user_id()) IS NULL OR NOT EXISTS (
+        SELECT 1 FROM public.procedure_template_origin_requirements requirement
+        WHERE (requirement.procedure_template_namespace_id, requirement.procedure_template_id) = (NEW.writing_procedure_template_namespace_id, NEW.writing_procedure_template_id) AND requirement.presence_id = 'hidden'
+    ) THEN
+        RETURN NULL;
+    END IF;
+    PERFORM authz.flag_origin_miss(NEW.writing_procedure_namespace_id, NEW.writing_procedure_id, missed.requirement_template_namespace_id, missed.requirement_template_id,
+        missed.requirement_namespace_id, missed.requirement_id, (SELECT authz.user_id()))
+    FROM public.origin_misses(NEW.writing_procedure_namespace_id, NEW.writing_procedure_id) missed
+    WHERE missed.presence_id = 'hidden'
+          AND NOT EXISTS (
+            SELECT 1 FROM public.procedure_origin_deviations answered
+            WHERE (answered.procedure_namespace_id, answered.procedure_id) = (NEW.writing_procedure_namespace_id, NEW.writing_procedure_id) AND answered.person_id = (SELECT authz.user_id())
+              AND (answered.requirement_template_namespace_id, answered.requirement_template_id, answered.requirement_namespace_id, answered.requirement_id)
+                  = (missed.requirement_template_namespace_id, missed.requirement_template_id, missed.requirement_namespace_id, missed.requirement_id));
+    RETURN NULL;
+END;
+$$;
+CREATE CONSTRAINT TRIGGER asset_property_values_blinding_flags AFTER INSERT ON asset_property_values DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW WHEN (NEW.writing_procedure_id IS NOT NULL) EXECUTE FUNCTION flag_unblinded_property();
+-- Refuses a property a run writes whose recorder reads what a requirement hides and is named by neither an answer nor a flag, so on a device, where nothing flags. The answer is stored with the value because access changes later.
+CREATE FUNCTION check_unblinded_property() RETURNS TRIGGER LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF (SELECT authz.user_id()) IS NULL OR NOT EXISTS (
+        SELECT 1 FROM public.procedure_template_origin_requirements requirement
+        WHERE (requirement.procedure_template_namespace_id, requirement.procedure_template_id) = (NEW.writing_procedure_template_namespace_id, NEW.writing_procedure_template_id) AND requirement.presence_id = 'hidden'
+    ) THEN
+        RETURN NULL;
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.origin_misses(NEW.writing_procedure_namespace_id, NEW.writing_procedure_id) missed
+        WHERE missed.presence_id = 'hidden'
+          AND NOT EXISTS (
+            SELECT 1 FROM public.procedure_origin_deviations answered
+            WHERE (answered.procedure_namespace_id, answered.procedure_id) = (NEW.writing_procedure_namespace_id, NEW.writing_procedure_id) AND answered.person_id = (SELECT authz.user_id())
+              AND (answered.requirement_template_namespace_id, answered.requirement_template_id, answered.requirement_namespace_id, answered.requirement_id)
+                  = (missed.requirement_template_namespace_id, missed.requirement_template_id, missed.requirement_namespace_id, missed.requirement_id))
+          AND NOT EXISTS (
+            SELECT 1 FROM public.procedure_origin_flags flagged
+            WHERE (flagged.procedure_namespace_id, flagged.procedure_id) = (NEW.writing_procedure_namespace_id, NEW.writing_procedure_id) AND flagged.person_id = (SELECT authz.user_id())
+              AND (flagged.requirement_template_namespace_id, flagged.requirement_template_id, flagged.requirement_namespace_id, flagged.requirement_id)
+                  = (missed.requirement_template_namespace_id, missed.requirement_template_id, missed.requirement_namespace_id, missed.requirement_id))
+    ) THEN
+        RAISE EXCEPTION 'Recorder reads the hidden value' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+-- Its name sorts after the trigger that flags, whose flag satisfies it on the server.
+CREATE CONSTRAINT TRIGGER asset_property_values_blindings AFTER INSERT ON asset_property_values DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW WHEN (NEW.writing_procedure_id IS NOT NULL) EXECUTE FUNCTION check_unblinded_property();
+
+-- Refuses completing a run while a recorder who read what a strict requirement hides gave no reason. It is judged at once, so a flag raised by the same upload refuses nothing.
+CREATE FUNCTION check_blinding_reasons() RETURNS TRIGGER LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_template_origin_requirements requirement
+        WHERE (requirement.procedure_template_namespace_id, requirement.procedure_template_id) = (NEW.procedure_template_namespace_id, NEW.procedure_template_id)
+          AND requirement.presence_id = 'hidden' AND requirement.range_enforcement_id = 'strict'
+          AND (EXISTS (
+                SELECT 1 FROM public.procedure_origin_deviations unexplained
+                WHERE (unexplained.procedure_namespace_id, unexplained.procedure_id) = (NEW.namespace_id, NEW.id) AND unexplained.reason IS NULL
+                  AND (unexplained.requirement_namespace_id, unexplained.requirement_id) = (requirement.namespace_id, requirement.id))
+            OR EXISTS (
+                SELECT 1 FROM public.procedure_origin_flags flagged
+                WHERE (flagged.procedure_namespace_id, flagged.procedure_id) = (NEW.namespace_id, NEW.id)
+                  AND (flagged.requirement_namespace_id, flagged.requirement_id) = (requirement.namespace_id, requirement.id)
+                  AND NOT EXISTS (
+                    SELECT 1 FROM public.procedure_origin_deviations explained
+                    WHERE (explained.procedure_namespace_id, explained.procedure_id, explained.requirement_namespace_id, explained.requirement_id, explained.person_id)
+                          = (flagged.procedure_namespace_id, flagged.procedure_id, flagged.requirement_namespace_id, flagged.requirement_id, flagged.person_id) AND explained.reason IS NOT NULL)))
+    ) THEN
+        RAISE EXCEPTION 'Strict blinding requirement needs a reason' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+CREATE TRIGGER procedures_blindings AFTER UPDATE OF status_id ON procedures
+    FOR EACH ROW WHEN (OLD.status_id <> 'completed' AND NEW.status_id = 'completed') EXECUTE FUNCTION check_blinding_reasons();
 
 -- Refuses a run that ends completed while an output that is neither nullable nor defaulted has no value outside an aborted attempt.
 CREATE FUNCTION check_required_outputs() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -7525,12 +7674,18 @@ CREATE POLICY procedure_origin_deviations_insert ON procedure_origin_deviations 
         AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
             OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
         AND (procedure_namespace_id, procedure_id) IN (SELECT run.namespace_id, run.id FROM public.resources run)
-        AND person_id IS NULL AND reason IS NOT NULL
+        AND (person_id IS NULL OR (person_id = (SELECT authz.user_id())
+            AND person_id IN (SELECT recorder.id FROM public.users recorder)))
+        AND (person_id IS NOT NULL OR reason IS NOT NULL)
         AND (procedure_namespace_id, procedure_id, requirement_template_namespace_id, requirement_template_id)
             IN (SELECT run.namespace_id, run.id, run.procedure_template_namespace_id, run.procedure_template_id FROM public.procedures run WHERE NOT run.archived)
-        AND (requirement_template_namespace_id, requirement_template_id, requirement_namespace_id, requirement_id)
-            IN (SELECT requirement.procedure_template_namespace_id, requirement.procedure_template_id, requirement.namespace_id, requirement.id
+        AND (requirement_template_namespace_id, requirement_template_id, requirement_namespace_id, requirement_id, person_id IS NOT NULL)
+            IN (SELECT requirement.procedure_template_namespace_id, requirement.procedure_template_id, requirement.namespace_id, requirement.id, requirement.presence_id = 'hidden'
                 FROM public.procedure_template_origin_requirements requirement));
+GRANT UPDATE (reason) ON procedure_origin_deviations TO authenticated, bot_installation, delegated;
+CREATE POLICY procedure_origin_deviations_update ON procedure_origin_deviations FOR UPDATE TO authenticated, bot_installation, delegated
+    USING (person_id = (SELECT authz.user_id()) AND reason IS NULL)
+    WITH CHECK (person_id = (SELECT authz.user_id()) AND reason IS NOT NULL);
 CREATE POLICY procedure_origin_deviations_blocked ON procedure_origin_deviations AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
@@ -7764,6 +7919,12 @@ CREATE TRIGGER procedure_bound_values_audit AFTER INSERT OR DELETE ON procedure_
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
 -- Records each changed `procedure_bound_values` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_bound_values_update_audit AFTER UPDATE ON procedure_bound_values
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records each inserted or deleted `procedure_origin_deviations` row in connetto's `audit_events`.
+CREATE TRIGGER procedure_origin_deviations_audit AFTER INSERT OR DELETE ON procedure_origin_deviations
+    FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records each changed `procedure_origin_deviations` row in connetto's `audit_events`.
+CREATE TRIGGER procedure_origin_deviations_update_audit AFTER UPDATE ON procedure_origin_deviations
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 -- Records each inserted or deleted `procedure_loop_decisions` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_loop_decisions_audit AFTER INSERT OR DELETE ON procedure_loop_decisions
