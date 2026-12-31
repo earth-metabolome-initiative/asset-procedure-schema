@@ -3521,12 +3521,11 @@ COMMENT ON VIEW frame_values IS 'Each value a run reads under a variable of its 
 REVOKE ALL ON frame_values_depth_0, frame_values_depth_1, frame_values_depth_2, frame_values_depth_3, frame_values_depth_4, frame_values_recorded, frame_values_read, frame_values FROM PUBLIC;
 GRANT SELECT ON frame_values_depth_0, frame_values_depth_1, frame_values_depth_2, frame_values_depth_3, frame_values_depth_4, frame_values_recorded, frame_values_read, frame_values TO aps_writer;
 
--- The collections a run holds, recorded by the run itself or handed up as an output by a run up to four calls below, in any version and outside aborted attempts.
+-- The collections a run holds, recorded by the run itself or handed up as an output by a run up to four calls below, in any version. An aborted run hands nothing up and keeps its own.
 CREATE VIEW sample_step_batch_values WITH (security_invoker = true) AS
 SELECT recorded.procedure_namespace_id, recorded.procedure_id, recorded.variable_namespace_id, recorded.variable_id, recorded.namespace_id AS value_namespace_id, recorded.id AS value_id,
     recorded.procedure_namespace_id AS value_resource_namespace_id, recorded.procedure_id AS value_resource_id
 FROM public.procedure_values recorded
-JOIN public.procedures run ON (run.namespace_id, run.id) = (recorded.procedure_namespace_id, recorded.procedure_id) AND run.status_id <> 'aborted'
 UNION ALL
 SELECT run_1.parent_procedure_namespace_id, run_1.parent_procedure_id, binding_1.parent_variable_namespace_id, binding_1.parent_variable_id, recorded.namespace_id, recorded.id,
     recorded.procedure_namespace_id, recorded.procedure_id
@@ -4717,7 +4716,7 @@ REVOKE EXECUTE ON FUNCTION check_value_strict_range() FROM PUBLIC;
 CREATE CONSTRAINT TRIGGER procedure_values_strict_range AFTER INSERT ON procedure_values DEFERRABLE INITIALLY DEFERRED
     FOR EACH ROW EXECUTE FUNCTION check_value_strict_range();
 
--- The value a call instructed for each input its run recorded, a fixed argument, else the bound value of the caller, else the default.
+-- The value a call instructed for each input its run recorded, a fixed argument, else the bound value of the caller, one pass earlier for a previous variable, else the default.
 CREATE VIEW instructed_values WITH (security_invoker = true) AS
 SELECT effective.procedure_namespace_id, effective.procedure_id, effective.variable_namespace_id, effective.variable_id, effective.value_namespace_id, effective.value_id,
     effective.instructed_float, effective.instructed_integer, effective.instructed_boolean, effective.instructed_text, effective.instructed_instant, effective.instructed_uuid,
@@ -4752,17 +4751,29 @@ FROM (
             binding.child_variable_namespace_id, binding.child_variable_id)
         = (run.step_namespace_id, run.step_id, run.parent_template_namespace_id, run.parent_template_id, run.procedure_template_namespace_id, run.procedure_template_id,
             recorded.variable_namespace_id, recorded.variable_id)
+    LEFT JOIN public.procedure_template_variables given ON (given.procedure_template_namespace_id, given.procedure_template_id, given.namespace_id, given.id)
+        = (run.parent_template_namespace_id, run.parent_template_id, binding.parent_variable_namespace_id, binding.parent_variable_id)
+    LEFT JOIN (SELECT DISTINCT bound.step_namespace_id, bound.step_id, bound.parent_variable_namespace_id, bound.parent_variable_id
+            FROM public.procedure_template_call_bindings bound WHERE bound.child_direction_id = 'output') written
+        ON (written.step_namespace_id, written.step_id, written.parent_variable_namespace_id, written.parent_variable_id)
+            = (run.step_namespace_id, run.step_id, given.previous_of_variable_namespace_id, given.previous_of_variable_id)
     LEFT JOIN public.frame_values passed
         ON (passed.procedure_namespace_id, passed.procedure_id, passed.variable_namespace_id, passed.variable_id)
-            = (run.parent_procedure_namespace_id, run.parent_procedure_id, binding.parent_variable_namespace_id, binding.parent_variable_id)
+            = (run.parent_procedure_namespace_id, run.parent_procedure_id, coalesce(given.previous_of_variable_namespace_id, given.namespace_id), coalesce(given.previous_of_variable_id, given.id))
         AND NOT passed.aborted
-        AND (passed.sample_asset_id IS NULL OR (passed.sample_asset_namespace_id, passed.sample_asset_id) = (run.for_each_asset_namespace_id, run.for_each_asset_id))
+        AND ((passed.sample_asset_id IS NULL AND given.previous_of_variable_id IS NULL)
+            OR (passed.sample_asset_namespace_id, passed.sample_asset_id) = (run.for_each_asset_namespace_id, run.for_each_asset_id))
+        AND (given.previous_of_variable_id IS NULL OR passed.iteration + 1 = CASE WHEN written.step_id IS NOT NULL THEN run.iteration ELSE (
+            SELECT max(latest.iteration) FROM public.frame_values latest
+            WHERE (latest.procedure_namespace_id, latest.procedure_id, latest.variable_namespace_id, latest.variable_id, latest.sample_asset_namespace_id, latest.sample_asset_id)
+                = (passed.procedure_namespace_id, passed.procedure_id, passed.variable_namespace_id, passed.variable_id, passed.sample_asset_namespace_id, passed.sample_asset_id)
+              AND NOT latest.aborted) END)
         AND NOT EXISTS (
             SELECT 1 FROM public.frame_values newer
             WHERE (newer.procedure_namespace_id, newer.procedure_id, newer.variable_namespace_id, newer.variable_id)
                 = (passed.procedure_namespace_id, passed.procedure_id, passed.variable_namespace_id, passed.variable_id) AND NOT newer.aborted
               AND (newer.sample_asset_id IS NULL OR (newer.sample_asset_namespace_id, newer.sample_asset_id) = (run.for_each_asset_namespace_id, run.for_each_asset_id))
-              AND (coalesce(newer.iteration, 0) > coalesce(passed.iteration, 0)
+              AND ((given.previous_of_variable_id IS NULL AND coalesce(newer.iteration, 0) > coalesce(passed.iteration, 0))
                   OR (coalesce(newer.iteration, 0) = coalesce(passed.iteration, 0) AND newer.version > passed.version)))
     LEFT JOIN public.values instructed ON (instructed.resource_namespace_id, instructed.resource_id, instructed.namespace_id, instructed.id)
         = (CASE WHEN fixed.id IS NOT NULL THEN fixed.parent_template_namespace_id ELSE passed.value_resource_namespace_id END,
@@ -5622,18 +5633,26 @@ REVOKE EXECUTE ON FUNCTION check_parameter_value_deviations() FROM PUBLIC;
 CREATE CONSTRAINT TRIGGER procedure_parameter_values_deviations AFTER INSERT OR UPDATE OF number_value, text_value, boolean_value, deviation_reason ON procedure_parameter_values
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.status_id = 'completed') EXECUTE FUNCTION check_parameter_value_deviations();
 
--- The values the frame of a decision holds for its sample. A loop decision reads what its own step wrote at the pass it decides.
+-- The values the frame of a decision holds for its sample. A loop decision reads what its own step wrote at the pass it decides, any other decision what the last pass wrote.
+-- A previous variable reads the variable it follows one pass earlier.
 CREATE VIEW procedure_decision_frames WITH (security_invoker = true) AS
-SELECT decision.namespace_id, decision.id, held.variable_namespace_id, held.variable_id, held.value_namespace_id, held.value_id, held.value_resource_namespace_id, held.value_resource_id, held.version
+SELECT decision.namespace_id, decision.id, reading.namespace_id AS variable_namespace_id, reading.id AS variable_id, held.value_namespace_id, held.value_id, held.value_resource_namespace_id, held.value_resource_id, held.version
 FROM public.procedure_decisions decision
+JOIN public.procedure_template_variables reading ON (reading.procedure_template_namespace_id, reading.procedure_template_id) = (decision.parent_template_namespace_id, decision.parent_template_id)
 JOIN public.frame_values held ON (held.procedure_namespace_id, held.procedure_id) = (decision.parent_procedure_namespace_id, decision.parent_procedure_id)
+    AND (held.variable_namespace_id, held.variable_id) = (coalesce(reading.previous_of_variable_namespace_id, reading.namespace_id), coalesce(reading.previous_of_variable_id, reading.id))
     AND NOT held.aborted AND held.status_id <> 'failed'
-WHERE held.sample_asset_id IS NULL
+LEFT JOIN (SELECT DISTINCT binding.step_namespace_id, binding.step_id, binding.parent_variable_namespace_id, binding.parent_variable_id
+        FROM public.procedure_template_call_bindings binding WHERE binding.child_direction_id = 'output') written
+    ON (written.step_namespace_id, written.step_id, written.parent_variable_namespace_id, written.parent_variable_id)
+        = (decision.step_namespace_id, decision.step_id, held.variable_namespace_id, held.variable_id)
+WHERE (held.sample_asset_id IS NULL AND reading.previous_of_variable_id IS NULL)
     OR ((held.sample_asset_namespace_id, held.sample_asset_id) = (decision.for_each_asset_namespace_id, decision.for_each_asset_id)
-        AND (decision.decision_kind_id <> 'loop' OR held.iteration = decision.iteration OR NOT EXISTS (
-            SELECT 1 FROM public.procedure_template_call_bindings written
-            WHERE (written.step_namespace_id, written.step_id, written.parent_variable_namespace_id, written.parent_variable_id)
-                = (decision.step_namespace_id, decision.step_id, held.variable_namespace_id, held.variable_id) AND written.child_direction_id = 'output')));
+        AND held.iteration + (CASE WHEN reading.previous_of_variable_id IS NULL THEN 0 ELSE 1 END)::BIGINT = CASE WHEN written.step_id IS NOT NULL AND decision.decision_kind_id = 'loop' THEN decision.iteration ELSE (
+            SELECT max(latest.iteration) FROM public.frame_values latest
+            WHERE (latest.procedure_namespace_id, latest.procedure_id, latest.variable_namespace_id, latest.variable_id, latest.sample_asset_namespace_id, latest.sample_asset_id)
+                = (held.procedure_namespace_id, held.procedure_id, held.variable_namespace_id, held.variable_id, held.sample_asset_namespace_id, held.sample_asset_id)
+              AND NOT latest.aborted AND latest.status_id <> 'failed' AND (written.step_id IS NULL OR latest.iteration <= decision.iteration)) END);
 COMMENT ON VIEW procedure_decision_frames IS 'Each value a rule reads for the sample and pass of a decision, by the variable that holds it.';
 -- The rules that propose each branch or loop decision, the rule of the repeated step or those of its alternatives.
 CREATE VIEW procedure_decision_rules WITH (security_invoker = true) AS
@@ -5736,6 +5755,58 @@ REVOKE EXECUTE ON FUNCTION guard_decision_input() FROM PUBLIC;
 CREATE TRIGGER procedure_decision_inputs_guard BEFORE INSERT ON procedure_decision_inputs
     FOR EACH ROW WHEN (NEW.unwritten_variable_id IS NOT NULL) EXECUTE FUNCTION guard_decision_input();
 
+-- Refuses a loop, skip or failure decision that the situation of its sample does not allow. Called before the row is stored, so that it does not count itself.
+CREATE FUNCTION require_sample_decidable(decision public.procedure_decisions) RETURNS VOID LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp SET plan_cache_mode = force_generic_plan AS $$
+DECLARE
+    situation TEXT;
+    current_pass BIGINT;
+    taking_run RECORD;
+BEGIN
+    SELECT state.situation_id, state.iteration + (CASE WHEN state.situation_id = 'S4' AND decision.decision_kind_id <> 'loop' THEN 1 ELSE 0 END)::BIGINT INTO situation, current_pass
+    FROM public.sample_step_states state
+    WHERE (state.parent_procedure_namespace_id, state.parent_procedure_id, state.step_namespace_id, state.step_id, state.asset_namespace_id, state.asset_id)
+        = (decision.parent_procedure_namespace_id, decision.parent_procedure_id, decision.step_namespace_id, decision.step_id, decision.for_each_asset_namespace_id, decision.for_each_asset_id);
+    IF situation = 'S7' THEN
+        RAISE EXCEPTION 'Sample skipped at this step' USING ERRCODE = 'check_violation';
+    ELSIF situation = 'S8' THEN
+        RAISE EXCEPTION 'Sample failed at this step' USING ERRCODE = 'check_violation';
+    ELSIF EXISTS (
+        SELECT 1 FROM public.procedure_decisions earlier
+        WHERE (earlier.parent_procedure_namespace_id, earlier.parent_procedure_id, earlier.step_namespace_id, earlier.step_id, earlier.for_each_asset_namespace_id, earlier.for_each_asset_id,
+                earlier.iteration, earlier.decision_kind_id, earlier.attempt)
+            = (decision.parent_procedure_namespace_id, decision.parent_procedure_id, decision.step_namespace_id, decision.step_id, decision.for_each_asset_namespace_id, decision.for_each_asset_id,
+                decision.iteration, decision.decision_kind_id, decision.attempt)
+    ) THEN
+        -- The unique key refuses the row.
+        RETURN;
+    ELSIF decision.decision_kind_id = 'loop' THEN
+        IF situation IN ('S2', 'S6') AND current_pass = decision.iteration THEN
+            SELECT run.id, run.status_id INTO taking_run FROM public.procedures run
+            WHERE (run.parent_procedure_namespace_id, run.parent_procedure_id, run.step_namespace_id, run.step_id)
+                    = (decision.parent_procedure_namespace_id, decision.parent_procedure_id, decision.step_namespace_id, decision.step_id)
+              AND run.started_at IS NOT NULL
+              AND ((run.for_each_asset_namespace_id, run.for_each_asset_id, run.iteration) = (decision.for_each_asset_namespace_id, decision.for_each_asset_id, decision.iteration)
+                OR EXISTS (
+                    SELECT 1 FROM public.procedure_load_samples held
+                    WHERE (held.load_resource_namespace_id, held.load_resource_id, held.asset_namespace_id, held.asset_id, held.iteration)
+                        = (run.namespace_id, run.id, decision.for_each_asset_namespace_id, decision.for_each_asset_id, decision.iteration)))
+            ORDER BY run.status_id = 'in_progress' DESC, run.started_at DESC, run.id LIMIT 1;
+            RAISE EXCEPTION 'procedure % is %, and only a completed run decides its samples', taking_run.id, taking_run.status_id USING ERRCODE = 'check_violation';
+        ELSIF situation <> 'S3' OR current_pass <> decision.iteration THEN
+            RAISE EXCEPTION 'Sample awaits no decision at this step' USING ERRCODE = 'check_violation';
+        END IF;
+    ELSIF situation = 'S5' THEN
+        RAISE EXCEPTION 'Sample is closed at this step' USING ERRCODE = 'check_violation';
+    ELSIF decision.decision_kind_id = 'skip' AND (situation NOT IN ('S1', 'S4', 'S6') OR current_pass <> decision.iteration) THEN
+        RAISE EXCEPTION 'Sample is not ready at this step' USING ERRCODE = 'check_violation';
+    ELSIF decision.decision_kind_id = 'failure' AND (situation = 'S0' OR current_pass <> decision.iteration) THEN
+        RAISE EXCEPTION 'Sample has not reached this step' USING ERRCODE = 'check_violation';
+    END IF;
+END;
+$$;
+ALTER FUNCTION require_sample_decidable(public.procedure_decisions) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION require_sample_decidable(public.procedure_decisions) FROM PUBLIC;
+
 -- Checks the sample of a decision, and the iteration and decider of a flow-slot one.
 CREATE FUNCTION guard_procedure_decision() RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -5751,6 +5822,9 @@ BEGIN
                 = (NEW.parent_procedure_namespace_id, NEW.parent_procedure_id, NEW.step_namespace_id, NEW.step_id, NEW.for_each_asset_namespace_id, NEW.for_each_asset_id)
         ) THEN
             RAISE EXCEPTION 'Decision element is outside its frame' USING ERRCODE = 'check_violation';
+        END IF;
+        IF NEW.for_each_asset_id IS NOT NULL AND (NEW.decision_kind_id = 'failure' OR (NEW.decision_kind_id IN ('loop', 'skip') AND NEW.attempt = 1)) THEN
+            PERFORM public.require_sample_decidable(NEW);
         END IF;
         RETURN NEW;
     END IF;
@@ -5793,6 +5867,27 @@ $$;
 -- Rejects a later attempt at a failure that skips one.
 CREATE TRIGGER procedure_decisions_later_attempt BEFORE INSERT ON procedure_decisions
     FOR EACH ROW WHEN (NEW.decision_kind_id = 'failure' AND NEW.attempt > 1) EXECUTE FUNCTION guard_failure_attempt();
+
+-- Checks that no open run of the step still holds a failed sample. It runs at the end of the transaction, which may complete the run.
+CREATE FUNCTION check_failed_sample_released() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET plan_cache_mode = force_generic_plan AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.procedure_decisions decision
+        JOIN public.sample_step_progress sample
+            ON (sample.parent_procedure_namespace_id, sample.parent_procedure_id, sample.step_namespace_id, sample.step_id, sample.asset_namespace_id, sample.asset_id)
+                = (decision.parent_procedure_namespace_id, decision.parent_procedure_id, decision.step_namespace_id, decision.step_id, decision.for_each_asset_namespace_id, decision.for_each_asset_id)
+        WHERE (decision.namespace_id, decision.id) = (NEW.namespace_id, NEW.id) AND sample.attempt % 4 = 3
+    ) THEN
+        RAISE EXCEPTION 'Sample is in an open run of this step, so it fails when the run completes' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION check_failed_sample_released() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION check_failed_sample_released() FROM PUBLIC;
+-- Rejects failing a sample that an open run of the step holds.
+CREATE CONSTRAINT TRIGGER procedure_failure_decisions_released AFTER INSERT ON procedure_failure_decisions
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.failed) EXECUTE FUNCTION check_failed_sample_released();
 
 -- Rejects an outcome under a parent that is not in progress, for a binding
 -- that does not flow through the step, `again` or `done` on a step that

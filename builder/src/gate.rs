@@ -266,6 +266,7 @@ impl Schema {
             "held_assets",
             "instructed_values",
             "procedure_decision_flags",
+            "procedure_decision_frames",
             "procedure_decision_rules",
             "procedure_template_failure_steps",
             "sample_step_batch_values",

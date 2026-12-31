@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(469);
+SELECT plan(603);
 
 -- A scan model and one scan, whose file the founder attaches before the scan names it.
 SELECT pg_temp.new_model('d1000000-0000-7000-8000-000000000001', 'scan model', NULL, 'digital_asset_models');
@@ -565,6 +565,7 @@ SELECT lives_ok($$
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'the aborted load remains recorded beside a new attempt for its four samples');
 SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.complete(204);
 
 CREATE FUNCTION pg_temp.decision(number INTEGER, kind TEXT, step INTEGER, sample INTEGER, pass BIGINT, attempt INTEGER,
     reason TEXT DEFAULT NULL) RETURNS VOID LANGUAGE sql AS $$
@@ -574,6 +575,18 @@ CREATE FUNCTION pg_temp.decision(number INTEGER, kind TEXT, step INTEGER, sample
     || pg_temp.key('for_each_asset', pg_temp.u('da', sample))
     || jsonb_build_object('decision_kind_id', kind, 'iteration', pass, 'attempt', attempt, 'override_reason', reason,
       'decided_by_id', '10000000-0000-7000-8000-000000000001', 'decided_at', now()))
+$$;
+-- Dries tube 1 alone at a pass, and decides that it needs another.
+CREATE FUNCTION pg_temp.dry_once(run INTEGER, pass INTEGER) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.start_run(pg_temp.u('cc', run), pg_temp.u('cb', 3), 'in_progress', pg_temp.u('cc', 10), pg_temp.u('b3', 2), pass);
+  UPDATE procedures SET for_each_value_namespace_id = '30000000-0000-7000-8000-000000000001', for_each_value_id = pg_temp.u('a1', 36),
+    for_each_asset_namespace_id = '30000000-0000-7000-8000-000000000001', for_each_asset_id = pg_temp.u('da', 1) WHERE id = pg_temp.u('cc', run);
+  SELECT pg_temp.complete(run)
+$$;
+CREATE FUNCTION pg_temp.dry_again(run INTEGER, pass INTEGER) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.dry_once(run, pass);
+  SELECT pg_temp.decision(run, 'loop', 2, 1, pass, 1);
+  SELECT pg_temp.insert_row('procedure_loop_decisions', pg_temp.entity(pg_temp.u('de', run)) || '{"outcome_id":"again","proposed_outcome_id":"again"}')
 $$;
 SELECT lives_ok($$
   SELECT pg_temp.decision(1, 'branch', 1, 1, 1, 1, 'The calibrated balance is available.');
@@ -592,6 +605,8 @@ SELECT lives_ok($$
   SELECT pg_temp.decision(4, 'loop', 2, 3, 1, 1);
   SELECT pg_temp.insert_row('procedure_loop_decisions', pg_temp.entity(pg_temp.u('de', 4))
     || '{"outcome_id":"failed","proposed_outcome_id":"failed","note":"The tube cracked."}');
+  SELECT pg_temp.dry_again(603 + pass, pass) FROM generate_series(2, 5) pass;
+  SELECT pg_temp.dry_once(609, 6);
   SELECT pg_temp.decision(5, 'loop', 2, 1, 6, 1);
   SELECT pg_temp.insert_row('procedure_loop_decisions', pg_temp.entity(pg_temp.u('de', 5))
     || '{"outcome_id":"again","proposed_outcome_id":"again"}');
@@ -604,14 +619,14 @@ SELECT lives_ok($$
   SELECT pg_temp.decision(7, 'failure', 2, 4, 1, 2);
   SELECT pg_temp.insert_row('procedure_failure_decisions', pg_temp.entity(pg_temp.u('de', 7))
     || '{"failed":true,"note":"Contamination was observed."}');
-  SELECT pg_temp.decision(8, 'failure', 2, 5, 1, 1);
+  SELECT pg_temp.decision(8, 'failure', 2, 9, 1, 1);
   SELECT pg_temp.insert_row('procedure_failure_decisions', pg_temp.entity(pg_temp.u('de', 8))
     || '{"failed":true,"proposed_failed":true,"note":"The sample exceeded its storage time."}');
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'failure decisions store a declined proposal, a later manual failure and a confirmed proposal for another sample');
 SELECT lives_ok($$
-  SELECT pg_temp.decision(9, 'skip', 1, 6, 1, 1);
-  SELECT pg_temp.insert_row('procedure_skip_decisions', pg_temp.entity(pg_temp.u('de', 9)) || '{"note":"Insufficient material for weighing."}');
+  SELECT pg_temp.decision(9, 'skip', 3, 6, 1, 1);
+  SELECT pg_temp.insert_row('procedure_skip_decisions', pg_temp.entity(pg_temp.u('de', 9)) || '{"note":"Insufficient material for storage."}');
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'a skipped sample stores its note under a skip decision at attempt one');
 SET CONSTRAINTS ALL DEFERRED;
@@ -872,7 +887,13 @@ SELECT lives_ok($$
 SELECT lives_ok($$
   SET LOCAL ROLE authenticated;
   UPDATE procedures SET status_id = 'failed', ended_at = now(), note = 'The sample leaked.'
-    WHERE id IN (pg_temp.u('cc', 604), pg_temp.u('cc', 204));
+    WHERE id = pg_temp.u('cc', 604);
+  RESET ROLE;
+  SELECT pg_temp.start_run(pg_temp.u('cc', 205), pg_temp.u('cb', 3), 'in_progress', pg_temp.u('cc', 10), pg_temp.u('b3', 2));
+  SELECT pg_temp.record(205, 205, 41, 1, '{}');
+  SELECT pg_temp.element(205, 1, 1), pg_temp.load_sample(205, 1, 7);
+  SET LOCAL ROLE authenticated;
+  UPDATE procedures SET status_id = 'failed', ended_at = now(), note = 'The sample leaked.' WHERE id = pg_temp.u('cc', 205);
   RESET ROLE;
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'a sampled run and a load retain their performer, start and end when recorded as failed');
@@ -930,10 +951,10 @@ SELECT lives_ok($$
     || pg_temp.key('variable', pg_temp.u('b1', 2)) || pg_temp.key('recorded_by_installation', pg_temp.u('f2', 1)) || '{"version":1}');
   SELECT pg_temp.insert_row('procedure_decisions', pg_temp.entity(pg_temp.u('de', 20))
     || pg_temp.key('parent_procedure', pg_temp.u('cc', 10)) || pg_temp.key('parent_template', pg_temp.u('cb', 10))
-    || pg_temp.key('step', pg_temp.u('b3', 1)) || pg_temp.key('for_each_value', pg_temp.u('a1', 36))
+    || pg_temp.key('step', pg_temp.u('b3', 4)) || pg_temp.key('for_each_value', pg_temp.u('a1', 36))
     || pg_temp.key('for_each_asset', pg_temp.u('da', 10)) || pg_temp.key('decided_by_installation', pg_temp.u('f2', 1))
     || jsonb_build_object('decision_kind_id', 'skip', 'iteration', 1, 'attempt', 1, 'decided_at', now()));
-  SELECT pg_temp.insert_row('procedure_skip_decisions', pg_temp.entity(pg_temp.u('de', 20)) || '{"note":"The automatic balance has no reading."}');
+  SELECT pg_temp.insert_row('procedure_skip_decisions', pg_temp.entity(pg_temp.u('de', 20)) || '{"note":"The automatic store has no such tube."}');
   SELECT pg_temp.insert_row('procedure_step_stops', pg_temp.entity(pg_temp.u('e3', 4))
     || pg_temp.key('parent_procedure', pg_temp.u('cc', 10)) || pg_temp.key('parent_template', pg_temp.u('cb', 10))
     || pg_temp.key('step', pg_temp.u('b3', 2)) || pg_temp.key('stopped_by_installation', pg_temp.u('f2', 1))
@@ -1952,7 +1973,7 @@ SELECT lives_ok($$
   RESET ROLE;
   SELECT pg_temp.iterate(9604, 9601, 96040);
   UPDATE procedure_template_steps SET for_each_variable_namespace_id = '30000000-0000-7000-8000-000000000001', for_each_variable_id = pg_temp.u('b1', 96040),
-    waits_for_batch = id = pg_temp.u('b3', 9603), repeated = id = pg_temp.u('b3', 9602) WHERE parent_template_id = pg_temp.u('cb', 9604);
+    waits_for_batch = id = pg_temp.u('b3', 9603), repeated = id <> pg_temp.u('b3', 9601) WHERE parent_template_id = pg_temp.u('cb', 9604);
   SELECT pg_temp.bind(step, step, step * 10, 96040) FROM generate_series(9601, 9603) step;
   UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 9604);
   SELECT pg_temp.start_run(pg_temp.u('cc', 9600 + number), pg_temp.u('cb', 9604), 'in_progress', NULL, NULL) FROM generate_series(1, 2) number;
@@ -2077,6 +2098,38 @@ SET CONSTRAINTS ALL DEFERRED;
 SELECT lives_ok($$SELECT pg_temp.decide(9610 + number, 9601, 9602, 9601, 9600 + number, CASE WHEN number < 3 THEN 2 ELSE 1 END, 'loop', '{"outcome_id":"done"}') FROM unnest(ARRAY[1, 2, 8, 9]) number; SELECT pg_temp.decide(9620, 9601, 9602, 9601, 9610, 1, 'failure', '{"failed":true,"note":"The piece was lost."}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'the last pieces are done and one is lost');
 SET CONSTRAINTS ALL DEFERRED;
 SELECT is(pg_temp.situations(9601, 9603), '1:S1.1 2:S1.1 3:S1.1 4:S1.1 5:S1.1 6:S1.1 7:S0.1 8:S1.1 9:S1.1 10:S0.1', 'T169 hands on every piece but the failed ones');
+SAVEPOINT plates;
+CREATE FUNCTION pg_temp.regroup(run INTEGER, variable INTEGER, pieces INTEGER[]) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.record(9989, run, variable, 2, '{}');
+  SELECT pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(pg_temp.u('ac', 9989)) || pg_temp.key('procedure', pg_temp.u('cc', run)) || pg_temp.key('variable', pg_temp.u('b1', variable))
+    || '{"version":2,"reason":"The batch changed.","flips_decisions":false}');
+  SELECT pg_temp.element(9989, 9600 + piece, place::INTEGER) FROM unnest(pieces) WITH ORDINALITY listed(piece, place)
+$$;
+SAVEPOINT plate;
+SELECT lives_ok($$SELECT pg_temp.regroup(9601, 96040, ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]); SET CONSTRAINTS ALL IMMEDIATE$$, 'T580 and T581 add a piece before any plate was read');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.situations(9601, 9603), '1:S1.1 2:S1.1 3:S1.1 4:S1.1 5:S1.1 6:S1.1 7:S0.1 8:S1.1 9:S1.1 10:S0.1 11:S0.1', 'T580 and T581 let the added piece hold no reading of the others back until a plate starts');
+SELECT throws_ok($$SELECT pg_temp.loaded_run(9629, 9601, 9603, 9601, ARRAY[9601, 9603, 9608]); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'procedure cc000000-0000-7000-8000-000000009629 takes a sample before every sample of its batch closed at the predecessor steps', 'T580 and T581 let the plate wait for the added piece');
+SET CONSTRAINTS ALL DEFERRED;
+ROLLBACK TO plate;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.decide(9680, 9601, 9603, 9601, 9601, 1, 'skip', '{"note":"The well is dirty."}'), pg_temp.decide(9681, 9601, 9603, 9601, 9602, 1, 'failure', '{"failed":true,"note":"It leaked."}'), pg_temp.regroup(9601, 96040, ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]); SET CONSTRAINTS ALL IMMEDIATE$$, 'T587 and T588 add a piece after one was skipped and one failed without a plate');
+SET CONSTRAINTS ALL DEFERRED;
+ROLLBACK TO plate;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.loaded_run(9629, 9601, 9603, 9601, ARRAY[9601, 9603, 9608]), pg_temp.regroup(9601, 96040, ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Batch step already started', 'T582 refuses adding a piece once another is being read');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.loaded_run(9629, 9601, 9603, 9601, ARRAY[9601, 9603, 9608]), pg_temp.complete(9629), pg_temp.regroup(9601, 96040, ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Batch step already started', 'T583 refuses adding a piece once another awaits its decision');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.loaded_run(9629, 9601, 9603, 9601, ARRAY[9601, 9603, 9608]), pg_temp.complete(9629); SELECT pg_temp.decide(9680, 9601, 9603, 9601, 9601, 1, 'loop', '{"outcome_id":"again"}'), pg_temp.regroup(9601, 96040, ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Batch step already started', 'T584 refuses adding a piece once another is read again');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.loaded_run(9629, 9601, 9603, 9601, ARRAY[9601, 9603, 9608]), pg_temp.complete(9629); SELECT pg_temp.decide(9680, 9601, 9603, 9601, 9601, 1, 'loop', '{"outcome_id":"done"}'), pg_temp.regroup(9601, 96040, ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Batch step already started', 'T585 refuses adding a piece once another is done');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.loaded_run(9629, 9601, 9603, 9601, ARRAY[9601, 9603, 9608]), pg_temp.set_status(9629, 'aborted'), pg_temp.regroup(9601, 96040, ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Batch step already started', 'T586 refuses adding a piece once another was on an aborted plate');
+SET CONSTRAINTS ALL DEFERRED;
+ROLLBACK TO plates;
+SET CONSTRAINTS ALL DEFERRED;
+RELEASE SAVEPOINT plates;
 SELECT lives_ok($$SELECT pg_temp.loaded_run(9629, 9601, 9603, 9601, ARRAY[9609, 9601, 9603, 9608]), pg_temp.loaded_run(9630, 9601, 9603, 9601, ARRAY[9602, 9604, 9605, 9606]); SET CONSTRAINTS ALL IMMEDIATE$$, 'T162 and T169 regroup the pieces into plates once each closed or failed');
 SET CONSTRAINTS ALL DEFERRED;
 SELECT throws_ok($$SELECT pg_temp.decide(9631, 9601, 9603, 9601, 9601, 1, 'failure', '{"failed":true,"note":"The well leaked."}'), pg_temp.decide(9632, 9601, 9603, 9601, 9603, 1, 'failure', '{"failed":true,"note":"The well leaked."}'), pg_temp.complete(9629); SET CONSTRAINTS ALL IMMEDIATE$$, '23514',
@@ -2086,6 +2139,7 @@ SELECT lives_ok($$SELECT pg_temp.decide(9631, 9601, 9603, 9601, 9601, 1, 'failur
 SET CONSTRAINTS ALL DEFERRED;
 SELECT lives_ok($$SELECT pg_temp.decide(9633, 9601, 9603, 9601, 9603, 1, 'failure', '{"failed":true,"note":"The well leaked."}'), pg_temp.decide(9634, 9601, 9603, 9601, 9608, 1, 'failure', '{"failed":true,"note":"The well leaked."}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'T646 keeps a completed plate when pieces fail later');
 SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.decide(9640 + number, 9601, 9603, 9601, 9600 + number, 1, 'loop', '{"outcome_id":"done"}') FROM unnest(ARRAY[2, 4, 5, 6, 9]) number;
 SELECT lives_ok($$SELECT pg_temp.complete(9601); SET CONSTRAINTS ALL IMMEDIATE$$, 'T167 completes the parent once every piece closed or failed');
 SET CONSTRAINTS ALL DEFERRED;
 SELECT lives_ok($$SELECT pg_temp.record(9603, 9602, 96040, 2, '{}'), pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(pg_temp.u('ac', 9602)) || pg_temp.key('procedure', pg_temp.u('cc', 9602)) || pg_temp.key('variable', pg_temp.u('b1', 96040)) || '{"version":2,"reason":"Seven pieces went elsewhere.","flips_decisions":false}'); SELECT pg_temp.element(9603, 9600 + number, number) FROM generate_series(1, 3) number; SET CONSTRAINTS ALL IMMEDIATE$$, 'a new version of the batch keeps three pieces');
@@ -2266,6 +2320,55 @@ SET CONSTRAINTS ALL DEFERRED;
 SELECT lives_ok($$SELECT pg_temp.settle(21, 3, 1, 'loop', '{"outcome_id":"again","proposed_outcome_id":"done"}', 'It feels wet.'), pg_temp.settle(22, 3, 2, 'loop', '{"outcome_id":"done","proposed_outcome_id":"done"}'),
     pg_temp.settle(23, 3, 3, 'loop', '{"outcome_id":"failed","proposed_outcome_id":"again","note":"It burnt."}', 'Nothing is left.'), pg_temp.settle(24, 3, 4, 'loop', '{"outcome_id":"again","proposed_outcome_id":"again"}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'T191, T193 and T195 repeat two fragments, finish one and fail one');
 SET CONSTRAINTS ALL DEFERRED;
+SAVEPOINT reads;
+CREATE FUNCTION pg_temp.amend(number INTEGER, run INTEGER, variable INTEGER, version INTEGER) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.record(number, run, variable, version, '{"float_value":33}');
+  SELECT pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(pg_temp.u('ac', number)) || pg_temp.key('procedure', pg_temp.u('cc', run)) || pg_temp.key('variable', pg_temp.u('b1', variable))
+    || jsonb_build_object('version', version, 'reason', 'The tare was off.', 'flips_decisions', false))
+$$;
+CREATE FUNCTION pg_temp.fragments() RETURNS TEXT LANGUAGE sql AS $$
+  SELECT string_agg(format('%s:%s.%s', right(state.asset_id::TEXT, 1), state.situation_id, state.iteration), ' ' ORDER BY state.asset_id) FROM sample_step_states state
+    WHERE state.parent_procedure_id = pg_temp.u('cc', 9801) AND state.step_id = pg_temp.u('b3', 9803)
+$$;
+SELECT is(pg_temp.fragments(), '1:S4.1 2:S5.1 3:S8.1 4:S4.1 5:S8.1 6:S8.1 7:S2.1 8:S0.1', 'the decided fragments are to dry again, done or failed');
+SELECT throws_ok($$SELECT pg_temp.decision_input(21, 21, 'moisture', pg_temp.unwritten(98073)); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Unwritten read names a written variable', 'T248 checks the read of an uploaded decision on a fragment to dry again');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.decision_input(22, 22, 'moisture', pg_temp.unwritten(98073)); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Unwritten read names a written variable', 'T249 checks the read of an uploaded decision on a fragment that is done');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.decision_input(23, 23, 'moisture', pg_temp.unwritten(98073)); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Unwritten read names a written variable', 'T250 checks the read of an uploaded decision on a fragment that failed');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.decision_input(20 + number, 20 + number, 'moisture', pg_temp.stored(9860 + number, 9860 + number)) FROM generate_series(1, 3) number; SET CONSTRAINTS ALL IMMEDIATE$$, 'T248, T249 and T250 store what the three uploaded decisions read');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.amend(9880 + number, 9860 + number, 98041, 2) FROM generate_series(1, 3) number; SET CONSTRAINTS ALL IMMEDIATE$$, 'T255, T256 and T258 correct the moisture of a fragment to dry again, one done and one failed');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.flagged(), '9801 by 9851, 9821 by 9881, 9822 by 9882, 9823 by 9883', 'T255, T256 and T258 flag the decision that read each corrected moisture');
+SELECT lives_ok($$SELECT pg_temp.settle(41, 3, 4, 'failure', '{"failed":false,"proposed_failed":true}', 'It was kept cold.', 2), pg_temp.settle(42, 3, 1, 'failure', '{"failed":true,"proposed_failed":true}', NULL, 2); SET CONSTRAINTS ALL IMMEDIATE$$, 'T306 declines and confirms a proposed failure before the next pass');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.fragments(), '1:S8.1 2:S5.1 3:S8.1 4:S4.1 5:S8.1 6:S8.1 7:S2.1 8:S0.1', 'T306 fails the confirmed fragment and leaves the declined one');
+SELECT lives_ok($$SELECT pg_temp.sampled_run(9874, 9801, 9803, 9804, 9804, 9801, 2), pg_temp.amend(9884, 9814, 98011, 2); SET CONSTRAINTS ALL IMMEDIATE$$, 'T253 corrects the mass of a fragment in an open run');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.set_status(9874, 'aborted'), pg_temp.amend(9885, 9814, 98011, 3); SET CONSTRAINTS ALL IMMEDIATE$$, 'T257 corrects the mass of a fragment whose run was aborted');
+SET CONSTRAINTS ALL DEFERRED;
+SAVEPOINT aborted_pass;
+SELECT lives_ok($$SELECT pg_temp.settle(43, 3, 4, 'failure', '{"failed":false,"proposed_failed":true}', 'It was kept cold.', 2, 2); SET CONSTRAINTS ALL IMMEDIATE$$, 'T307 declines a proposed failure after an aborted run');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.fragments(), '1:S8.1 2:S5.1 3:S8.1 4:S6.2 5:S8.1 6:S8.1 7:S2.1 8:S0.1', 'T307 leaves the declined fragment for a new attempt');
+SELECT lives_ok($$SELECT pg_temp.settle(44, 3, 4, 'failure', '{"failed":true,"proposed_failed":true}', NULL, 2, 3); SET CONSTRAINTS ALL IMMEDIATE$$, 'T307 confirms a proposed failure after an aborted run');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.fragments(), '1:S8.1 2:S5.1 3:S8.1 4:S8.2 5:S8.1 6:S8.1 7:S2.1 8:S0.1', 'T307 fails the confirmed fragment');
+ROLLBACK TO aborted_pass;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.sampled_run(9875, 9801, 9803, 9804, 9804, 9801, 2), pg_temp.complete(9875), pg_temp.amend(9886, 9814, 98011, 4); SET CONSTRAINTS ALL IMMEDIATE$$, 'T254 corrects the mass of a fragment that awaits its decision');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.sampled_run(9818, 9801, 9801, 9801, 9808, 9801), pg_temp.record(9818, 9818, 98011, 1, '{"float_value":160}'), pg_temp.record(9828, 9818, 98012, 1, pg_temp.key('bound_asset_model', pg_temp.u('d2', 2))), pg_temp.complete(9818), pg_temp.amend(9887, 9818, 98011, 2); SET CONSTRAINTS ALL IMMEDIATE$$, 'T251 corrects the mass of a fragment that has not reached the drying');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.settle(8, 2, 8, 'branch', pg_temp.grinding(9803, 9803)), pg_temp.sampled_run(9838, 9801, 9802, 9803, 9808, 9801), pg_temp.complete(9838), pg_temp.amend(9888, 9818, 98011, 3); SET CONSTRAINTS ALL IMMEDIATE$$, 'T252 corrects the mass of a fragment that is ready to dry');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.fragments(), '1:S8.1 2:S5.1 3:S8.1 4:S3.2 5:S8.1 6:S8.1 7:S2.1 8:S1.1', 'T251 to T254 and T257 move no fragment by a correction');
+SELECT is(pg_temp.flagged(), '9801 by 9851, 9821 by 9881, 9822 by 9882, 9823 by 9883', 'T251 to T254 and T257 flag no decision that did not read the corrected mass');
+ROLLBACK TO reads;
+SET CONSTRAINTS ALL DEFERRED;
+RELEASE SAVEPOINT reads;
 SELECT throws_ok($$SELECT pg_temp.sampled_run(9872, 9801, 9803, 9804, 9802, 9801, 2); SET CONSTRAINTS ALL IMMEDIATE$$, '23514',
   'Sample is closed at this step', 'T195 refuses another pass of a finished fragment');
 SET CONSTRAINTS ALL DEFERRED;
@@ -2278,6 +2381,186 @@ SET CONSTRAINTS ALL DEFERRED;
 SELECT throws_ok($$SELECT pg_temp.record(9802, 9801, 98070, 2, '{}'), pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(pg_temp.u('ac', 9802)) || pg_temp.key('procedure', pg_temp.u('cc', 9801)) || pg_temp.key('variable', pg_temp.u('b1', 98070))
     || '{"version":2,"reason":"The last fragment went elsewhere.","flips_decisions":false}'); SELECT pg_temp.element(9802, 9800 + number, number) FROM generate_series(1, 7) number; SET CONSTRAINTS ALL IMMEDIATE$$, '23514',
   'Sample has a history in this run', 'T447 refuses a batch that drops a fragment with a decision');
+SET CONSTRAINTS ALL DEFERRED;
+-- A protocol dries fragments in passes until their mass is stable, then stores them, and holds three steps for the room beside.
+SAVEPOINT passes;
+CREATE FUNCTION pg_temp.conclude_pass(number INTEGER, step INTEGER, piece INTEGER, pass BIGINT, kind TEXT, outcome JSONB, reason TEXT DEFAULT NULL) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.insert_row('procedure_decisions', pg_temp.entity(pg_temp.u('de', 9800 + number)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 9820)) || pg_temp.key('parent_template', pg_temp.u('cb', 9813))
+    || pg_temp.key('step', pg_temp.u('b3', step)) || pg_temp.key('for_each_value', pg_temp.u('a1', 9880)) || pg_temp.key('for_each_asset', pg_temp.u('da', 9800 + piece))
+    || jsonb_build_object('decision_kind_id', kind, 'iteration', pass, 'attempt', 1, 'override_reason', reason, 'decided_at', now(), 'decided_by_id', '10000000-0000-7000-8000-000000000001'));
+  SELECT pg_temp.insert_row(format('procedure_%s_decisions', kind)::REGCLASS, pg_temp.entity(pg_temp.u('de', 9800 + number)) || outcome)
+$$;
+-- Dries a fragment at `pass` in the run numbered 98800 + 10 * fragment + pass, down to `reading`.
+CREATE FUNCTION pg_temp.dry_pass(piece INTEGER, pass INTEGER, reading DOUBLE PRECISION) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.sampled_run(98800 + 10 * piece + pass, 9820, 9821, 9811, 9800 + piece, 9880, pass);
+  SELECT pg_temp.record(98800 + 10 * piece + pass, 98800 + 10 * piece + pass, 98111, 1, jsonb_build_object('float_value', reading)) WHERE reading IS NOT NULL;
+  SELECT pg_temp.record(98900 + 10 * piece + pass, 98800 + 10 * piece + pass, 98112, 1, '{"float_value":100}');
+  SELECT pg_temp.complete(98800 + 10 * piece + pass)
+$$;
+CREATE FUNCTION pg_temp.reads(number INTEGER) RETURNS TEXT LANGUAGE sql AS $$
+  SELECT string_agg(format('%s %s', variable.name, stored.float_value), ', ' ORDER BY variable.name, stored.float_value) FROM procedure_decision_frames held
+    JOIN procedure_template_variables variable ON variable.id = held.variable_id JOIN public.values stored ON (stored.resource_id, stored.id) = (held.value_resource_id, held.value_id)
+    WHERE held.id = pg_temp.u('de', 9800 + number) AND stored.float_value IS NOT NULL
+$$;
+SELECT lives_ok($$
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_template(pg_temp.u('cb', number), name) FROM (VALUES (9811, 'dry and weigh'), (9812, 'air the room'), (9813, 'dry to a stable mass')) templates(number, name);
+  RESET ROLE;
+  SELECT pg_temp.variable(98110, 9811, 'sample', 'input', '{"value_kind_id":"asset","storage_id":"asset","role_id":"input","requires_asset":false}' || pg_temp.key('asset_model', pg_temp.u('d2', 1))),
+    pg_temp.variable(98111, 9811, 'mass', 'output', '{"value_kind_id":"number","storage_id":"float","unit":"mg","minimum_float":0,"maximum_float":1000,"nullable":true}'),
+    pg_temp.variable(98112, 9811, 'mass before', 'input', '{"value_kind_id":"number","storage_id":"float","unit":"mg","minimum_float":0,"maximum_float":1000,"nullable":true}'),
+    pg_temp.variable(98120, 9812, 'temperature', 'output', '{"value_kind_id":"number","storage_id":"float","unit":"K","minimum_float":0,"maximum_float":400,"nullable":true}'),
+    pg_temp.variable(98121, 9812, 'duration', 'input', '{"value_kind_id":"number","storage_id":"float","unit":"h","minimum_float":0,"maximum_float":24,"nullable":true}');
+  SELECT pg_temp.collection(98130, 9813, 'batch'), pg_temp.variable(98131, 9813, 'mass', 'local', '{"value_kind_id":"number","storage_id":"float","unit":"mg","minimum_float":0,"maximum_float":1000,"nullable":true}'),
+    pg_temp.variable(98132, 9813, 'previous mass', 'local', '{"value_kind_id":"number","storage_id":"float","unit":"mg","minimum_float":0,"maximum_float":1000,"nullable":true}');
+  UPDATE procedure_template_variables SET previous_of_variable_namespace_id = namespace_id, previous_of_variable_id = pg_temp.u('b1', 98131) WHERE id = pg_temp.u('b1', 98132);
+  UPDATE procedure_templates SET state_id = 'published' WHERE id IN (pg_temp.u('cb', 9811), pg_temp.u('cb', 9812));
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_step(pg_temp.u('b3', 9821 + place), pg_temp.u('cb', 9813), pg_temp.u('cb', template), name, place)
+    FROM (VALUES (0, 9811, 'dry'), (1, 9811, 'store'), (2, 9812, 'air'), (3, 9812, 'sweep'), (4, 9812, 'lock')) steps(place, template, name);
+  SELECT pg_temp.new_edge(pg_temp.u('b3', 9821), pg_temp.u('b3', 9822)), pg_temp.new_edge(pg_temp.u('b3', 9823), pg_temp.u('b3', 9825));
+  RESET ROLE;
+  SELECT pg_temp.new_rule(pg_temp.u('b2', 9811), pg_temp.u('cb', 9813), 'previous mass - mass > 1'), pg_temp.new_rule(pg_temp.u('b2', 9812), pg_temp.u('cb', 9813), 'mass < 10');
+  SELECT pg_temp.rule_read(9811, 9811, 9813, 'mass'), pg_temp.rule_read(9812, 9811, 9813, 'previous mass'), pg_temp.rule_read(9813, 9812, 9813, 'mass');
+  SELECT pg_temp.iterate(9813, 9821, 98130);
+  UPDATE procedure_template_steps SET for_each_variable_namespace_id = '30000000-0000-7000-8000-000000000001', for_each_variable_id = pg_temp.u('b1', 98130), waits_for_batch = FALSE WHERE id = pg_temp.u('b3', 9822);
+  UPDATE procedure_template_steps SET repeated = TRUE, decision_rule_namespace_id = '30000000-0000-7000-8000-000000000001', decision_rule_id = pg_temp.u('b2', 9811) WHERE id = pg_temp.u('b3', 9821);
+  UPDATE procedure_template_steps SET failure_rule_namespace_id = '30000000-0000-7000-8000-000000000001', failure_rule_id = pg_temp.u('b2', 9812) WHERE id = pg_temp.u('b3', 9822);
+  SELECT pg_temp.bind(9821, 9821, 98110, 98130), pg_temp.bind(9822, 9821, 98111, 98131), pg_temp.bind(9824, 9821, 98112, 98132), pg_temp.bind(9825, 9822, 98112, 98132), pg_temp.bind(9823, 9822, 98110, 98130);
+  UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 9813);
+  SELECT pg_temp.start_run(pg_temp.u('cc', 9820), pg_temp.u('cb', 9813), 'in_progress', NULL, NULL), pg_temp.record(9880, 9820, 98130, 1, '{}');
+  SELECT pg_temp.element(9880, 9800 + number, number) FROM generate_series(1, 3) number; SET CONSTRAINTS ALL IMMEDIATE$$, 'a protocol dries three fragments to a stable mass');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.start_run(pg_temp.u('cc', 9824), pg_temp.u('cb', 9812), 'in_progress', pg_temp.u('cc', 9820), pg_temp.u('b3', 9824)); SET CONSTRAINTS ALL IMMEDIATE$$, 'T39 starts a step before the one placed ahead of it');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.start_run(pg_temp.u('cc', 9825), pg_temp.u('cb', 9812), 'in_progress', pg_temp.u('cc', 9820), pg_temp.u('b3', 9825)); SET CONSTRAINTS ALL IMMEDIATE$$, '23514',
+  'procedure cc000000-0000-7000-8000-000000009825 starts before a predecessor step closed', 'T39 refuses a step whose edge names an open step');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.start_run(pg_temp.u('cc', 9823), pg_temp.u('cb', 9812), 'in_progress', pg_temp.u('cc', 9820), pg_temp.u('b3', 9823)); SET CONSTRAINTS ALL IMMEDIATE$$, 'T39 starts the earlier placed step afterwards');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.dry_pass(1, 1, 100), pg_temp.dry_pass(2, 1, 500); SELECT pg_temp.conclude_pass(100, 9821, 1, 1, 'loop', '{"outcome_id":"again","proposed_outcome_id":"again"}'), pg_temp.conclude_pass(200, 9821, 2, 1, 'loop', '{"outcome_id":"again","proposed_outcome_id":"again"}');
+  SELECT pg_temp.decision_input(100, 100, 'previous mass', pg_temp.key('unwritten_variable', pg_temp.u('b1', 98132)) || pg_temp.key('unwritten_variable_template', pg_temp.u('cb', 9813))); SET CONSTRAINTS ALL IMMEDIATE$$, 'T57 finds no previous mass on the first pass');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.dry_pass(1, 2, 80), pg_temp.dry_pass(2, 2, 400); SELECT pg_temp.conclude_pass(101, 9821, 1, 2, 'loop', '{"outcome_id":"again","proposed_outcome_id":"again"}'), pg_temp.conclude_pass(201, 9821, 2, 2, 'loop', '{"outcome_id":"done","proposed_outcome_id":"done"}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'two fragments dry a second time');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.reads(100), 'mass 100', 'T57 reads the mass of the first pass alone');
+SELECT is(pg_temp.reads(101), 'mass 80, previous mass 100', 'T57 reads the mass of the pass before');
+SELECT is(pg_temp.reads(201), 'mass 400, previous mass 500', 'T57 reads the previous mass of each fragment');
+SELECT throws_ok($$SELECT pg_temp.decision_input(101, 101, 'previous mass', pg_temp.key('unwritten_variable', pg_temp.u('b1', 98132)) || pg_temp.key('unwritten_variable_template', pg_temp.u('cb', 9813))); SET CONSTRAINTS ALL IMMEDIATE$$, '23514',
+  'Unwritten read names a written variable', 'T57 refuses finding no previous mass on the second pass');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.dry_pass(1, pass, CASE WHEN pass <> 4 THEN 80 - pass END), pg_temp.conclude_pass(99 + pass, 9821, 1, pass, 'loop', CASE WHEN pass = 7 THEN '{"outcome_id":"done","proposed_outcome_id":"done"}' ELSE '{"outcome_id":"again","proposed_outcome_id":"again"}' END::JSONB) FROM generate_series(3, 7) pass; SET CONSTRAINTS ALL IMMEDIATE$$, 'T56 dries a fragment seven times');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.reads(103), 'previous mass 77', 'T57 reads the pass before when this pass wrote no mass');
+SELECT is(pg_temp.reads(104), 'mass 75', 'T57 reads no previous mass when the pass before wrote none');
+SELECT is(pg_temp.reads(101), 'mass 80, previous mass 100', 'T57 keeps what an earlier decision read');
+SELECT is((SELECT count(*) FROM procedure_decision_flags WHERE decision_id IN (pg_temp.u('de', 9900), pg_temp.u('de', 9901))), 0::BIGINT, 'T57 flags no decision because a later pass wrote a mass');
+SELECT lives_ok($$SELECT pg_temp.conclude_pass(110, 9822, 1, 1, 'failure', '{"failed":false,"proposed_failed":false}'), pg_temp.conclude_pass(210, 9822, 2, 1, 'failure', '{"failed":false,"proposed_failed":false}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'two dried fragments are judged before the storing');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.reads(110), 'mass 73, previous mass 74', 'T58 reads the mass of the last pass after the loop');
+SELECT is(pg_temp.reads(210), 'mass 400, previous mass 500', 'T58 reads the last pass of each fragment');
+SELECT is((SELECT string_agg(format('%s:%s', right(procedure_id::TEXT, 2), coalesce(instructed_float::TEXT, 'none')), ' ' ORDER BY procedure_id) FROM instructed_values
+    WHERE variable_id = pg_temp.u('b1', 98112)), '11:none 12:100 13:80 14:77 15:none 16:75 17:74 21:none 22:500', 'T669 instructs each pass with the mass of the pass before');
+SELECT lives_ok($$SELECT pg_temp.sampled_run(9899, 9820, 9822, 9811, 9801, 9880), pg_temp.record(9899, 9899, 98112, 1, '{"float_value":74}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'the first fragment is stored');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is((SELECT format('%s %s', instructed_float, deviates) FROM instructed_values WHERE procedure_id = pg_temp.u('cc', 9899)), '74 f', 'T669 instructs a later step with the mass before the last');
+SELECT lives_ok($$SELECT pg_temp.record(9889, 98817, 98111, 2, '{"float_value":60}'), pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(pg_temp.u('ac', 9889)) || pg_temp.key('procedure', pg_temp.u('cc', 98817))
+    || pg_temp.key('variable', pg_temp.u('b1', 98111)) || '{"version":2,"reason":"The tare was off.","flips_decisions":false}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'the last mass is corrected');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.reads(110), 'mass 60, mass 73, previous mass 74', 'T58 holds both versions of the last mass');
+-- Fixes how long the room is aired, as the caller.
+CREATE FUNCTION pg_temp.fix_duration(number INTEGER, step INTEGER, reading DOUBLE PRECISION) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  SET LOCAL ROLE authenticated;
+  PERFORM pg_temp.value(pg_temp.u('a1', number), pg_temp.u('b1', 98121), pg_temp.u('cb', 9814), 'procedure_template_argument_values', jsonb_build_object('float_value', reading));
+  PERFORM pg_temp.insert_row('procedure_template_argument_values', pg_temp.entity(pg_temp.u('a1', number)) || pg_temp.key('parent_template', pg_temp.u('cb', 9814)) || pg_temp.key('step', pg_temp.u('b3', step))
+    || pg_temp.key('child_template', pg_temp.u('cb', 9812)) || pg_temp.key('child_variable', pg_temp.u('b1', 98121)));
+  RESET ROLE;
+END
+$$;
+SELECT lives_ok($$SET LOCAL ROLE authenticated; SELECT pg_temp.new_template(pg_temp.u('cb', 9814), 'air twice'); SELECT pg_temp.new_step(pg_temp.u('b3', 9830 + place), pg_temp.u('cb', 9814), pg_temp.u('cb', 9812), 'air ' || place, place) FROM generate_series(0, 1) place; RESET ROLE;
+  SELECT pg_temp.fix_duration(9891, 9830, 6); SET CONSTRAINTS ALL IMMEDIATE$$, 'T430 writes a fixed argument of a draft');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SET LOCAL ROLE authenticated; DELETE FROM public.values WHERE id = pg_temp.u('a1', 9891); RESET ROLE; SELECT pg_temp.fix_duration(9892, 9830, 8); SET CONSTRAINTS ALL IMMEDIATE$$, 'T430 replaces a fixed argument of a draft');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT results_eq($$SELECT stored.float_value FROM procedure_template_argument_values argument JOIN public.values stored USING (namespace_id, id) WHERE argument.parent_template_id = pg_temp.u('cb', 9814)$$, 'VALUES (8::DOUBLE PRECISION)', 'T430 keeps the argument written last');
+SELECT lives_ok($$UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 9814); SET CONSTRAINTS ALL IMMEDIATE$$, 'the plan is published with its argument');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.fix_duration(9893, 9831, 4); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'procedure template cb000000-0000-7000-8000-000000009814 is not a draft, so its definition cannot change', 'T430 refuses another argument once published');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SET LOCAL ROLE authenticated; DELETE FROM public.values WHERE id = pg_temp.u('a1', 9892)$$, '23514', 'procedure template cb000000-0000-7000-8000-000000009814 is not a draft, so its definition cannot change', 'T430 refuses replacing the argument once published');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SET LOCAL ROLE authenticated; SELECT pg_temp.new_template(pg_temp.u('cb', 9817), 'dry from its own mass'); SELECT pg_temp.new_step(pg_temp.u('b3', 9861 + place), pg_temp.u('cb', 9817), pg_temp.u('cb', 9811), 'dry ' || place, place) FROM generate_series(0, 1) place; RESET ROLE;
+  SELECT pg_temp.variable(98170 + number, 9817, 'mass ' || number, 'local', '{"value_kind_id":"number","storage_id":"float","unit":"mg","minimum_float":0,"maximum_float":1000,"nullable":true}') FROM generate_series(0, 1) number;
+  SELECT pg_temp.bind(9861, 9861, 98111, 98170), pg_temp.bind(9862, 9862, 98112, 98171); SET CONSTRAINTS ALL IMMEDIATE$$, 'a draft writes one mass and takes another');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.bind(9863, 9861, 98112, 98170)$$, '23514', 'step takes a variable it writes, so declare a previous variable to take the pass before', 'T668 refuses taking the mass the step writes');
+SELECT throws_ok($$SELECT pg_temp.bind(9863, 9862, 98111, 98171)$$, '23514', 'step takes a variable it writes, so declare a previous variable to take the pass before', 'T668 refuses writing the mass the step takes');
+SELECT lives_ok($$SELECT pg_temp.bind(9863, 9862, 98111, 98172) FROM (SELECT pg_temp.variable(98172, 9817, 'mass 2', 'local', '{"value_kind_id":"number","storage_id":"float","unit":"mg","minimum_float":0,"maximum_float":1000,"nullable":true}')) declared$$, 'T668 accepts writing a mass the step does not take');
+-- A protocol whose drying step keeps its lost fragments for inspection while the template discards the others.
+CREATE FUNCTION pg_temp.fail_at(number INTEGER, caller INTEGER, step INTEGER, piece INTEGER, batch INTEGER) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.insert_row('procedure_decisions', pg_temp.entity(pg_temp.u('de', number)) || pg_temp.key('parent_procedure', pg_temp.u('cc', caller)) || pg_temp.key('parent_template', pg_temp.u('cb', 9815))
+    || pg_temp.key('step', pg_temp.u('b3', step)) || pg_temp.key('for_each_value', pg_temp.u('a1', batch)) || pg_temp.key('for_each_asset', pg_temp.u('da', piece))
+    || jsonb_build_object('decision_kind_id', 'failure', 'iteration', 1, 'attempt', 1, 'decided_at', now(), 'decided_by_id', '10000000-0000-7000-8000-000000000001'));
+  SELECT pg_temp.insert_row('procedure_failure_decisions', pg_temp.entity(pg_temp.u('de', number)) || '{"failed":true,"note":"The fragment broke."}')
+$$;
+SELECT lives_ok($$
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_template(pg_temp.u('cb', 9815), 'dry or inspect');
+  SELECT pg_temp.new_step(pg_temp.u('b3', 9841 + place), pg_temp.u('cb', 9815), pg_temp.u('cb', 9811), name, place) FROM (VALUES (0, 'weigh'), (1, 'dry'), (2, 'discard'), (3, 'inspect')) steps(place, name);
+  SELECT pg_temp.new_edge(pg_temp.u('b3', 9841), pg_temp.u('b3', 9842));
+  RESET ROLE;
+  SELECT pg_temp.collection(98150, 9815, 'batch');
+  UPDATE procedure_template_steps SET waits_for_batch = FALSE, for_each_variable_namespace_id = '30000000-0000-7000-8000-000000000001', for_each_variable_id = pg_temp.u('b1', 98150) WHERE parent_template_id = pg_temp.u('cb', 9815);
+  SELECT pg_temp.bind(9841 + place, 9841 + place, 98110, 98150) FROM generate_series(0, 3) place;
+  SELECT pg_temp.insert_row('procedure_template_statements', pg_temp.entity(pg_temp.u('b6', 9841)) || pg_temp.key('procedure_template', pg_temp.u('cb', 9815)) || pg_temp.key('statement_step', pg_temp.u('b3', 9843)) || '{"case_id":"failure","action_id":"step"}'),
+    pg_temp.insert_row('procedure_template_statements', pg_temp.entity(pg_temp.u('b6', 9842)) || pg_temp.key('procedure_template', pg_temp.u('cb', 9815)) || pg_temp.key('step', pg_temp.u('b3', 9842)) || pg_temp.key('statement_step', pg_temp.u('b3', 9844)) || '{"case_id":"failure","action_id":"step"}');
+  SELECT pg_temp.insert_row('procedure_template_statements', pg_temp.entity(pg_temp.u('b6', number)) || pg_temp.key('procedure_template', pg_temp.u('cb', 9815)) || pg_temp.key('step', pg_temp.u('b3', number)) || '{"case_id":"failure","action_id":"nothing"}') FROM generate_series(9843, 9844) number;
+  UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 9815);
+  SELECT pg_temp.start_run(pg_temp.u('cc', run), pg_temp.u('cb', 9815), 'in_progress', NULL, NULL), pg_temp.record(run, run, 98150, 1, '{}') FROM generate_series(98400, 98401) run;
+  SELECT pg_temp.element(run, 9800 + piece, piece) FROM generate_series(98400, 98401) run, generate_series(1, 3) piece; SET CONSTRAINTS ALL IMMEDIATE$$, 'two runs of a protocol with two failure steps');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.sampled_run(99400 + piece, 98400, 9841, 9811, 9800 + piece, 98400), pg_temp.complete(99400 + piece) FROM generate_series(2, 3) piece; SELECT pg_temp.fail_at(9940, 98400, 9841, 9801, 98400), pg_temp.fail_at(9941, 98400, 9842, 9802, 98400); SET CONSTRAINTS ALL IMMEDIATE$$, 'one fragment is lost at the weighing and one at the drying');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.sampled_run(99411, 98400, 9844, 9811, 9801, 98400); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample failed at no step this step answers', 'T69 keeps a fragment lost at the weighing out of the inspection');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.sampled_run(99412, 98400, 9843, 9811, 9802, 98400); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample failed at no step this step answers', 'T69 keeps a fragment lost at the drying out of the discarding');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.sampled_run(99411, 98400, 9843, 9811, 9801, 98400), pg_temp.sampled_run(99412, 98400, 9844, 9811, 9802, 98400); SET CONSTRAINTS ALL IMMEDIATE$$, 'T69 discards by the statement of the template and inspects by the statement of the step');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.sampled_run(99420 + 10 * step + piece, 98401, 9841 + step, 9811, 9800 + piece, 98401), pg_temp.complete(99420 + 10 * step + piece) FROM generate_series(0, 1) step, generate_series(1, 3) piece; SELECT pg_temp.complete(98401); SET CONSTRAINTS ALL IMMEDIATE$$, 'T75 completes a run whose failure steps took no fragment');
+SET CONSTRAINTS ALL DEFERRED;
+-- A collection event whose altitude does not hold it back, neither the label that follows nor the end of the event.
+SELECT lives_ok($$
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_template(pg_temp.u('cb', 9816), 'collection event');
+  SELECT pg_temp.new_step(pg_temp.u('b3', 9851 + place), pg_temp.u('cb', 9816), pg_temp.u('cb', 9812), name, place) FROM (VALUES (0, 'photograph'), (1, 'read altitude'), (2, 'label')) steps(place, name);
+  SELECT pg_temp.new_edge(pg_temp.u('b3', 9852), pg_temp.u('b3', 9853));
+  UPDATE procedure_template_steps SET blocking = FALSE WHERE id = pg_temp.u('b3', 9852);
+  RESET ROLE;
+  SELECT pg_temp.insert_row('procedure_template_statements', pg_temp.entity(pg_temp.u('b6', 9851)) || pg_temp.key('procedure_template', pg_temp.u('cb', 9816)) || '{"case_id":"failure","action_id":"nothing"}');
+  UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 9816);
+  SELECT pg_temp.start_run(pg_temp.u('cc', 9850), pg_temp.u('cb', 9816), 'in_progress', NULL, NULL);
+  SELECT pg_temp.start_run(pg_temp.u('cc', 9851), pg_temp.u('cb', 9812), 'in_progress', pg_temp.u('cc', 9850), pg_temp.u('b3', 9851)), pg_temp.complete(9851);
+  SELECT pg_temp.start_run(pg_temp.u('cc', 9852), pg_temp.u('cb', 9812), 'planned', pg_temp.u('cc', 9850), pg_temp.u('b3', 9852)); SET CONSTRAINTS ALL IMMEDIATE$$, 'a collection event plans its altitude');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.start_run(pg_temp.u('cc', 9853), pg_temp.u('cb', 9812), 'in_progress', pg_temp.u('cc', 9850), pg_temp.u('b3', 9853)), pg_temp.complete(9853); SET CONSTRAINTS ALL IMMEDIATE$$, 'T573 labels while the altitude is open');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.complete(9850); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'procedure cc000000-0000-7000-8000-000000009850 has children that are still open', 'T574 refuses completing over a planned altitude');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.set_status(9852, 'in_progress'); SET CONSTRAINTS ALL IMMEDIATE$$, 'the altitude is being read');
+SET CONSTRAINTS ALL DEFERRED;
+SAVEPOINT event_fails;
+SELECT lives_ok($$SELECT pg_temp.set_status(9850, 'failed'); SET CONSTRAINTS ALL IMMEDIATE$$, 'T575 fails the event while the altitude is being read');
+SELECT is((SELECT status_id FROM procedures WHERE id = pg_temp.u('cc', 9852)), 'in_progress', 'T575 keeps the altitude open once the event failed');
+ROLLBACK TO event_fails;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.complete(9850); SET CONSTRAINTS ALL IMMEDIATE$$, 'T574 completes the event once the altitude started');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is((SELECT status_id FROM procedures WHERE id = pg_temp.u('cc', 9852)), 'in_progress', 'T575 keeps the altitude open once the event completed');
+SELECT lives_ok($$SELECT pg_temp.record(9859, 9852, 98120, 1, '{"float_value":281}'), pg_temp.complete(9852); SET CONSTRAINTS ALL IMMEDIATE$$, 'T575 takes the late value of the altitude');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.start_run(pg_temp.u('cc', 9854), pg_temp.u('cb', 9812), 'planned', pg_temp.u('cc', 9850), pg_temp.u('b3', 9852)); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'procedure cc000000-0000-7000-8000-000000009854 cannot be planned under a parent that is completed', 'T576 refuses planning an altitude under a completed event');
 SET CONSTRAINTS ALL DEFERRED;
 ROLLBACK TO decisions;
 -- Ends of a drying step, their reversals and the discarding of what they failed.
@@ -2345,6 +2628,142 @@ SELECT lives_ok($$
   SET CONSTRAINTS ALL IMMEDIATE$$, 'the pieces reach every situation of the drying step');
 SET CONSTRAINTS ALL DEFERRED;
 SELECT is(pg_temp.situations(9901, 9902), '1:S1.1 2:S4.1 3:S6.1 4:S2.1 5:S3.1 6:S5.1 7:S7.1 8:S8.1 9:S2.1 10:S0.1 11:S2.1 12:S1.1', 'T221 reads the situation of each piece from what was recorded');
+SAVEPOINT cells;
+-- Each decision against each situation of the drying step, S0 to S8 as pieces 10, 1, 4, 5, 2, 6, 3, 7 and 8.
+SELECT throws_ok($$SELECT pg_temp.conclude(9971, 9902, 10, 'loop', '{"outcome_id":"done"}', 1); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample awaits no decision at this step', 'T650 refuses deciding a piece that has not arrived');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.conclude(9972, 9902, 1, 'loop', '{"outcome_id":"done"}', 1); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample awaits no decision at this step', 'T651 refuses deciding a piece no run took');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.conclude(9973, 9902, 4, 'loop', '{"outcome_id":"done"}', 1); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'procedure cc000000-0000-7000-8000-000000009934 is in_progress, and only a completed run decides its samples', 'T240 refuses deciding a piece in an open run');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.conclude(9974, 9902, 5, 'loop', '{"outcome_id":"done"}', 2); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample awaits no decision at this step', 'T241 refuses deciding a pass the piece has not reached');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_like($$SELECT pg_temp.conclude(9975, 9902, 2, 'loop', '{"outcome_id":"done"}', 1); SET CONSTRAINTS ALL IMMEDIATE$$, '%"procedure_decisions_sample_pass_kind_attempt_key"%', 'T242 refuses deciding a piece twice at one pass');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.conclude(9976, 9902, 2, 'loop', '{"outcome_id":"done"}', 2); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample awaits no decision at this step', 'T242 refuses deciding the next pass before its run');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_like($$SELECT pg_temp.conclude(9977, 9902, 6, 'loop', '{"outcome_id":"done"}', 1); SET CONSTRAINTS ALL IMMEDIATE$$, '%"procedure_decisions_sample_pass_kind_attempt_key"%', 'T243 refuses deciding a piece that is done');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.conclude(9978, 9902, 3, 'loop', '{"outcome_id":"done"}', 1); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'procedure cc000000-0000-7000-8000-000000009933 is aborted, and only a completed run decides its samples', 'T244 refuses deciding a piece whose run was aborted');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.conclude(9979, 9902, 7, 'loop', '{"outcome_id":"done"}', 1); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample skipped at this step', 'T245 refuses deciding a skipped piece');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.conclude(9980, 9902, 8, 'loop', '{"outcome_id":"done"}', 1); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample failed at this step', 'T246 refuses deciding a failed piece');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.conclude(9981, 9902, 10, 'skip', '{"note":"The day is over."}', 1); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample is not ready at this step', 'T259 refuses skipping a piece that has not arrived');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.conclude(9982, 9902, 4, 'skip', '{"note":"The day is over."}', 1); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample is not ready at this step', 'T261 refuses skipping a piece in an open run');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.conclude(9983, 9902, 5, 'skip', '{"note":"The day is over."}', 1); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample is not ready at this step', 'T262 refuses skipping a piece that awaits its decision');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.conclude(9984, 9902, 6, 'skip', '{"note":"The day is over."}', 1); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample is closed at this step', 'T264 refuses skipping a piece that is done');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.conclude(9985, 9902, 7, 'skip', '{"note":"The day is over."}', 1); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample skipped at this step', 'T266 refuses skipping a piece twice');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.conclude(9986, 9902, 8, 'skip', '{"note":"The day is over."}', 1); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample failed at this step', 'T267 refuses skipping a failed piece');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.conclude(9987, 9902, 1, 'skip', '{"note":"The day is over."}', 2); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample is not ready at this step', 'T260 refuses skipping a pass the piece has not reached');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.conclude(9988, 9902, 10, 'failure', '{"failed":true,"note":"It burst."}', 1); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample has not reached this step', 'T268 refuses failing a piece that has not arrived');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.conclude(9989, 9902, 4, 'failure', '{"failed":true,"note":"It burst."}', 1); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample is in an open run of this step, so it fails when the run completes', 'T270 refuses failing a piece in an open run');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.conclude(9990, 9902, 6, 'failure', '{"failed":true,"note":"It burst."}', 1); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample is closed at this step', 'T273 refuses failing a piece that is done');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.conclude(9991, 9902, 7, 'failure', '{"failed":true,"note":"It burst."}', 1); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample skipped at this step', 'T275 refuses failing a skipped piece');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.conclude(9992, 9902, 8, 'failure', '{"failed":true,"note":"It burst."}', 1); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample failed at this step', 'T276 refuses failing a piece twice');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.conclude(9993, 9902, 1, 'failure', '{"failed":true,"note":"It burst."}', 2); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample has not reached this step', 'T269 refuses failing a pass the piece has not reached');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.conclude(9990, 9902, 1, 'skip', '{"note":"The day is over."}', 1), pg_temp.conclude(9991, 9902, 2, 'skip', '{"note":"The day is over."}', 2), pg_temp.conclude(9992, 9902, 3, 'skip', '{"note":"The day is over."}', 1); SET CONSTRAINTS ALL IMMEDIATE$$, 'T260, T263 and T265 skip a piece that is ready, dried once and aborted once');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.situations(9901, 9902), '1:S7.1 2:S7.1 3:S7.1 4:S2.1 5:S3.1 6:S5.1 7:S7.1 8:S8.1 9:S2.1 10:S0.1 11:S2.1 12:S1.1', 'T260, T263 and T265 leave the three pieces skipped');
+ROLLBACK TO cells;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.conclude(9990, 9902, 1, 'failure', '{"failed":true,"note":"It burst."}', 1), pg_temp.conclude(9991, 9902, 2, 'failure', '{"failed":true,"note":"It burst."}', 2), pg_temp.conclude(9992, 9902, 3, 'failure', '{"failed":true,"note":"It burst."}', 1), pg_temp.conclude(9993, 9902, 5, 'failure', '{"failed":true,"note":"It burst."}', 1); SET CONSTRAINTS ALL IMMEDIATE$$, 'T269, T271, T272 and T274 fail a piece that is ready, awaits its decision, was dried once and was aborted once');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.situations(9901, 9902), '1:S8.1 2:S8.1 3:S8.1 4:S2.1 5:S8.1 6:S5.1 7:S7.1 8:S8.1 9:S2.1 10:S0.1 11:S2.1 12:S1.1', 'T269, T271, T272 and T274 leave the four pieces failed');
+ROLLBACK TO cells;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.conclude(9990, 9902, 4, 'failure', '{"failed":true,"note":"It burst."}', 1), pg_temp.complete(9934); SET CONSTRAINTS ALL IMMEDIATE$$, 'T270 fails a piece as its run completes');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.situations(9901, 9902), '1:S1.1 2:S4.1 3:S6.1 4:S8.1 5:S3.1 6:S5.1 7:S7.1 8:S8.1 9:S2.1 10:S0.1 11:S2.1 12:S1.1', 'T270 leaves the piece failed');
+ROLLBACK TO cells;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.conclude(9990, 9902, 5, 'loop', '{"outcome_id":"failed","note":"It burst."}', 1); SET CONSTRAINTS ALL IMMEDIATE$$, 'T241 decides that a piece failed');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.situations(9901, 9902), '1:S1.1 2:S4.1 3:S6.1 4:S2.1 5:S8.1 6:S5.1 7:S7.1 8:S8.1 9:S2.1 10:S0.1 11:S2.1 12:S1.1', 'T241 leaves the piece failed');
+ROLLBACK TO cells;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.handle(9990, 9902, 2, 2), pg_temp.handle(9991, 9902, 3); SET CONSTRAINTS ALL IMMEDIATE$$, 'T233 and T235 start the second pass of one piece and a new attempt of another');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.situations(9901, 9902), '1:S1.1 2:S2.2 3:S2.1 4:S2.1 5:S3.1 6:S5.1 7:S7.1 8:S8.1 9:S2.1 10:S0.1 11:S2.1 12:S1.1', 'T233 and T235 leave both pieces in a run, the second at the same pass');
+ROLLBACK TO cells;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.set_status(9901, 'aborted'); SET CONSTRAINTS ALL IMMEDIATE$$, 'T277 to T285 abort the parent run');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.situations(9901, 9902), '1:S1.1 2:S4.1 3:S6.1 4:S6.1 5:S3.1 6:S5.1 7:S7.1 8:S8.1 9:S6.1 10:S0.1 11:S6.1 12:S1.1', 'T277 to T285 move the pieces in an open run alone');
+ROLLBACK TO cells;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.complete(9934), pg_temp.set_status(9939, 'aborted'), pg_temp.set_status(9941, 'failed'); SET CONSTRAINTS ALL IMMEDIATE$$, 'T238, T239 and T645 complete, abort and fail three open runs');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.situations(9901, 9902), '1:S1.1 2:S4.1 3:S6.1 4:S3.1 5:S3.1 6:S5.1 7:S7.1 8:S8.1 9:S6.1 10:S0.1 11:S6.1 12:S1.1', 'T238, T239 and T645 leave one piece to decide and two for a new attempt');
+ROLLBACK TO cells;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_like($$SELECT pg_temp.handle(9970, 9903, 10); SET CONSTRAINTS ALL IMMEDIATE$$, '%takes a sample before a predecessor step closed for it%', 'T315 refuses storing a piece in S0 at the drying');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_like($$SELECT pg_temp.handle(9971, 9903, 1); SET CONSTRAINTS ALL IMMEDIATE$$, '%takes a sample before a predecessor step closed for it%', 'T316 refuses storing a piece in S1 at the drying');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_like($$SELECT pg_temp.handle(9972, 9903, 4); SET CONSTRAINTS ALL IMMEDIATE$$, '%takes a sample before a predecessor step closed for it%', 'T317 refuses storing a piece in S2 at the drying');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_like($$SELECT pg_temp.handle(9973, 9903, 5); SET CONSTRAINTS ALL IMMEDIATE$$, '%takes a sample before a predecessor step closed for it%', 'T318 refuses storing a piece in S3 at the drying');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_like($$SELECT pg_temp.handle(9974, 9903, 2); SET CONSTRAINTS ALL IMMEDIATE$$, '%takes a sample before a predecessor step closed for it%', 'T319 refuses storing a piece in S4 at the drying');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.handle(9975, 9903, 6); SET CONSTRAINTS ALL IMMEDIATE$$, 'T320 stores a piece done at the drying');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_like($$SELECT pg_temp.handle(9976, 9903, 3); SET CONSTRAINTS ALL IMMEDIATE$$, '%takes a sample before a predecessor step closed for it%', 'T321 refuses storing a piece in S6 at the drying');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.handle(9977, 9903, 7); SET CONSTRAINTS ALL IMMEDIATE$$, 'T322 stores a piece skipped at the drying');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.handle(9978, 9903, 8); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample failed at a predecessor step', 'T323 refuses storing a piece that failed at the drying');
+SET CONSTRAINTS ALL DEFERRED;
+ROLLBACK TO cells;
+SET CONSTRAINTS ALL DEFERRED;
+CREATE FUNCTION pg_temp.regroup(run INTEGER, variable INTEGER, pieces INTEGER[]) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.record(9989, run, variable, 2, '{}');
+  SELECT pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(pg_temp.u('ac', 9989)) || pg_temp.key('procedure', pg_temp.u('cc', run)) || pg_temp.key('variable', pg_temp.u('b1', variable))
+    || '{"version":2,"reason":"The batch changed.","flips_decisions":false}');
+  SELECT pg_temp.element(9989, 9600 + piece, place::INTEGER) FROM unnest(pieces) WITH ORDINALITY listed(piece, place)
+$$;
+SAVEPOINT regrouping;
+SELECT lives_ok($$SELECT pg_temp.regroup(9901, 99020, ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]); SET CONSTRAINTS ALL IMMEDIATE$$, 'T580 to T588 add a piece while the drying holds others in every situation');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.situations(9901, 9902), '1:S1.1 2:S4.1 3:S6.1 4:S2.1 5:S3.1 6:S5.1 7:S7.1 8:S8.1 9:S2.1 10:S0.1 11:S2.1 12:S1.1 13:S0.1', 'T580 to T588 let the new piece wait for its weighing and move no other');
+ROLLBACK TO regrouping;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.regroup(9901, 99020, ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12]); SET CONSTRAINTS ALL IMMEDIATE$$, 'T589 and T590 drop a piece that is ready to weigh and has not reached the drying');
+SET CONSTRAINTS ALL DEFERRED;
+ROLLBACK TO regrouping;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.handle(9980, 9901, 10), pg_temp.regroup(9901, 99020, ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12]); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample has a history in this run', 'T591 refuses dropping a piece whose first run is open');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.regroup(9901, 99020, ARRAY[1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12]); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample has a history in this run', 'T592 refuses dropping a piece that awaits its decision');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.regroup(9901, 99020, ARRAY[1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample has a history in this run', 'T593 refuses dropping a piece that dries again');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.regroup(9901, 99020, ARRAY[1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12]); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample has a history in this run', 'T594 refuses dropping a piece that is done');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.regroup(9901, 99020, ARRAY[1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12]); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample has a history in this run', 'T595 refuses dropping a piece whose run was aborted');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.conclude(9980, 9901, 10, 'skip', '{"note":"The day is over."}'), pg_temp.regroup(9901, 99020, ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12]); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample has a history in this run', 'T596 refuses dropping a piece that was only skipped');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.conclude(9980, 9901, 10, 'failure', '{"failed":true,"note":"It burst."}'), pg_temp.regroup(9901, 99020, ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12]); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Sample has a history in this run', 'T597 refuses dropping a piece that only failed');
+SET CONSTRAINTS ALL DEFERRED;
+ROLLBACK TO cells;
+SET CONSTRAINTS ALL DEFERRED;
+RELEASE SAVEPOINT cells;
 SELECT throws_ok($$SELECT pg_temp.end_step(9901, 9905); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Step does not iterate a collection', 'T201 refuses ending a step without a collection');
 SET CONSTRAINTS ALL DEFERRED;
 SELECT throws_ok($$SELECT pg_temp.end_step(9901, 9601); SET CONSTRAINTS ALL IMMEDIATE$$, '42501', 'new row violates row-level security policy for table "procedure_step_stops"', 'T201 refuses ending a step of another protocol');
@@ -2425,7 +2844,7 @@ SELECT throws_ok($$SELECT pg_temp.complete(9901); SET CONSTRAINTS ALL IMMEDIATE$
 SET CONSTRAINTS ALL DEFERRED;
 SELECT throws_ok($$SELECT pg_temp.set_status(9901, 'failed'), pg_temp.end_piece(9905, 9901, 9); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'procedure cc000000-0000-7000-8000-000000009901 is failed, so its steps cannot stop', 'T225 refuses naming a piece under an end once the parent failed');
 SET CONSTRAINTS ALL DEFERRED;
-SELECT lives_ok($$SELECT pg_temp.conclude(9920 + piece, 9902, piece, 'skip', '{"note":"The day is over."}') FROM unnest(ARRAY[5, 9, 10, 11]) piece; SET CONSTRAINTS ALL IMMEDIATE$$, 'T222 skips the remaining pieces under no end');
+SELECT lives_ok($$SELECT pg_temp.conclude(9920 + piece, 9902, piece, 'skip', '{"note":"The day is over."}', CASE piece WHEN 5 THEN 2 ELSE 1 END) FROM unnest(ARRAY[5, 9, 10, 11]) piece; SET CONSTRAINTS ALL IMMEDIATE$$, 'T222 skips the remaining pieces under no end');
 SET CONSTRAINTS ALL DEFERRED;
 SELECT lives_ok($$SELECT pg_temp.complete(9901); SET CONSTRAINTS ALL IMMEDIATE$$, 'T217 completes the parent, two failed pieces never discarded');
 SET CONSTRAINTS ALL DEFERRED;
