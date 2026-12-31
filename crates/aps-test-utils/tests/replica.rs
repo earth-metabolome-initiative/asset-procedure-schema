@@ -3207,15 +3207,29 @@ fn grant_reader(
     resource: Uuid,
     reader: Uuid,
 ) -> QueryResult<usize> {
+    grant(connection, owner, resource, reader, aps_authz_role::Role::Reader)
+}
+
+fn grant(
+    connection: &mut SqliteConnection,
+    owner: &Tenant,
+    resource: Uuid,
+    user: Uuid,
+    role: aps_authz_role::Role,
+) -> QueryResult<usize> {
+    let kind = resources::table
+        .find((owner.namespace(), resource))
+        .select(resources::kind)
+        .first::<ResourceKind>(connection)?;
     insert_into(aps::user_grants::table)
         .values((
             aps::user_grants::organization_namespace_id.eq(owner.organization().namespace_id),
             aps::user_grants::organization_id.eq(owner.organization().id),
             aps::user_grants::resource_namespace_id.eq(owner.namespace()),
             aps::user_grants::resource_id.eq(resource),
-            aps::user_grants::resource_kind.eq(ResourceKind::Ownable),
-            aps::user_grants::user_id.eq(reader),
-            aps::user_grants::role.eq(aps_authz_role::Role::Reader),
+            aps::user_grants::resource_kind.eq(kind),
+            aps::user_grants::user_id.eq(user),
+            aps::user_grants::role.eq(role),
         ))
         .execute(connection)
 }
@@ -5794,6 +5808,19 @@ struct NewValue {
     maximum_length: Option<i32>,
     clock_checked: Option<bool>,
     reading: Reading,
+    asset: Option<Uuid>,
+}
+
+/// Who records the values of a run, and where the template of the run lies.
+struct Recorder<'a> {
+    /// The tenant of the run.
+    owner: &'a Tenant,
+    /// Namespace of the template, and of the models and assets a value names.
+    declarer: Uuid,
+    /// Namespace the recorder creates in.
+    namespace: Uuid,
+    user: Uuid,
+    installation: Option<Uuid>,
 }
 
 fn new_value(
@@ -5813,31 +5840,31 @@ fn new_value(
             value_declarations::clock_checked,
         ))
         .first(connection)?;
-    Ok(NewValue { kind, storage, role, maximum_length, clock_checked, reading })
+    Ok(NewValue { kind, storage, role, maximum_length, clock_checked, reading, asset: None })
 }
 
 fn insert_value(
     connection: &mut SqliteConnection,
-    tenant: &Tenant,
+    recorder: &Recorder<'_>,
     run: Run,
     variable: Uuid,
     new: &NewValue,
 ) -> QueryResult<Uuid> {
     let value = Uuid::new_v4();
-    let namespace = tenant.namespace();
-    let organization = tenant.organization();
+    let organization = recorder.owner.organization();
+    let declarer = recorder.declarer;
     insert_into(values::table)
         .values((
-            values::namespace_id.eq(namespace),
+            values::namespace_id.eq(recorder.namespace),
             values::id.eq(value),
             values::organization_namespace_id.eq(organization.namespace_id),
             values::organization_id.eq(organization.id),
-            values::resource_namespace_id.eq(namespace),
+            values::resource_namespace_id.eq(recorder.owner.namespace()),
             values::resource_id.eq(run.id),
             values::table_name_id.eq(TableKind::ProcedureValues),
-            values::declaration_namespace_id.eq(namespace),
+            values::declaration_namespace_id.eq(declarer),
             values::declaration_id.eq(variable),
-            values::declaration_owner_namespace_id.eq(namespace),
+            values::declaration_owner_namespace_id.eq(declarer),
             values::declaration_owner_id.eq(run.template),
             values::value_kind_id.eq(&new.kind),
             values::storage_id.eq(new.storage),
@@ -5851,8 +5878,10 @@ fn insert_value(
             values::instant_value.eq(new.reading.instant),
             values::point_value.eq(new.reading.point.as_ref()),
             values::uuid_value.eq(new.reading.uuid),
-            values::bound_asset_model_namespace_id.eq(new.reading.model.map(|_| namespace)),
+            values::bound_asset_model_namespace_id.eq(new.reading.model.map(|_| declarer)),
             values::bound_asset_model_id.eq(new.reading.model),
+            values::bound_asset_namespace_id.eq(new.asset.map(|_| declarer)),
+            values::bound_asset_id.eq(new.asset),
         ))
         .execute(connection)?;
     Ok(value)
@@ -5881,26 +5910,45 @@ fn record_value_as(
     new: &NewValue,
     (user, installation): (Uuid, Option<Uuid>),
 ) -> QueryResult<Uuid> {
-    let value = insert_value(connection, tenant, run, variable, new)?;
-    let namespace = tenant.namespace();
-    let organization = tenant.organization();
+    let recorder = Recorder {
+        owner: tenant,
+        declarer: tenant.namespace(),
+        namespace: tenant.namespace(),
+        user,
+        installation,
+    };
+    record_by(connection, &recorder, run, variable, version, new)
+}
+
+/// Records `new` as the `version` of `variable` in `run`, as `recorder`.
+fn record_by(
+    connection: &mut SqliteConnection,
+    recorder: &Recorder<'_>,
+    run: Run,
+    variable: Uuid,
+    version: i32,
+    new: &NewValue,
+) -> QueryResult<Uuid> {
+    let value = insert_value(connection, recorder, run, variable, new)?;
+    let organization = recorder.owner.organization();
+    let declarer = recorder.declarer;
     insert_into(procedure_values::table)
         .values((
-            procedure_values::namespace_id.eq(namespace),
+            procedure_values::namespace_id.eq(recorder.namespace),
             procedure_values::id.eq(value),
             procedure_values::organization_namespace_id.eq(organization.namespace_id),
             procedure_values::organization_id.eq(organization.id),
-            procedure_values::procedure_namespace_id.eq(namespace),
+            procedure_values::procedure_namespace_id.eq(recorder.owner.namespace()),
             procedure_values::procedure_id.eq(run.id),
-            procedure_values::procedure_template_namespace_id.eq(namespace),
+            procedure_values::procedure_template_namespace_id.eq(declarer),
             procedure_values::procedure_template_id.eq(run.template),
-            procedure_values::variable_namespace_id.eq(namespace),
+            procedure_values::variable_namespace_id.eq(declarer),
             procedure_values::variable_id.eq(variable),
             procedure_values::version.eq(version),
-            procedure_values::recorded_by_id.eq(user),
+            procedure_values::recorded_by_id.eq(recorder.user),
             procedure_values::recorded_by_installation_namespace_id
-                .eq(installation.map(|_| namespace)),
-            procedure_values::recorded_by_installation_id.eq(installation),
+                .eq(recorder.installation.map(|_| recorder.namespace)),
+            procedure_values::recorded_by_installation_id.eq(recorder.installation),
         ))
         .execute(connection)?;
     Ok(value)
@@ -8609,6 +8657,19 @@ fn t56_to_t58_t669_rules_and_calls_read_the_pass_before() {
 fn bind_value(
     connection: &mut SqliteConnection,
     tenant: &Tenant,
+    target: (Run, Uuid),
+    source: (Run, Uuid),
+    version: i32,
+) -> QueryResult<usize> {
+    let binder = (tenant.namespace(), tenant.user());
+    bind_value_as(connection, tenant, binder, target, source, version)
+}
+
+/// Binds as the person `user`, whose rows lie in the namespace `minted`.
+fn bind_value_as(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    (minted, user): (Uuid, Uuid),
     (run, taking): (Run, Uuid),
     (source_run, source): (Run, Uuid),
     version: i32,
@@ -8617,7 +8678,7 @@ fn bind_value(
     let organization = tenant.organization();
     insert_into(aps::procedure_bound_values::table)
         .values((
-            aps::procedure_bound_values::namespace_id.eq(namespace),
+            aps::procedure_bound_values::namespace_id.eq(minted),
             aps::procedure_bound_values::id.eq(Uuid::new_v4()),
             aps::procedure_bound_values::organization_namespace_id.eq(organization.namespace_id),
             aps::procedure_bound_values::organization_id.eq(organization.id),
@@ -8633,7 +8694,7 @@ fn bind_value(
             aps::procedure_bound_values::source_procedure_template_id.eq(source_run.template),
             aps::procedure_bound_values::source_variable_namespace_id.eq(namespace),
             aps::procedure_bound_values::source_variable_id.eq(source),
-            aps::procedure_bound_values::bound_by_id.eq(tenant.user()),
+            aps::procedure_bound_values::bound_by_id.eq(user),
             aps::procedure_bound_values::bound_at.eq(TimestampUTC::now()),
             aps::procedure_bound_values::version.eq(version),
         ))
@@ -9505,24 +9566,8 @@ impl EndedRun {
     /// Reverses the end of the tube that `ended` names.
     fn reverse(&mut self, ended: Uuid, reason: &str) -> QueryResult<usize> {
         let Self { replica, tenant, .. } = self;
-        let namespace = tenant.namespace();
-        let organization = tenant.organization();
-        replica.write(|connection| {
-            insert_into(aps::procedure_stop_reversals::table)
-                .values((
-                    aps::procedure_stop_reversals::namespace_id.eq(namespace),
-                    aps::procedure_stop_reversals::id.eq(Uuid::new_v4()),
-                    aps::procedure_stop_reversals::organization_namespace_id
-                        .eq(organization.namespace_id),
-                    aps::procedure_stop_reversals::organization_id.eq(organization.id),
-                    aps::procedure_stop_reversals::stop_sample_namespace_id.eq(namespace),
-                    aps::procedure_stop_reversals::stop_sample_id.eq(ended),
-                    aps::procedure_stop_reversals::reason.eq(reason),
-                    aps::procedure_stop_reversals::reversed_by_id.eq(tenant.user()),
-                    aps::procedure_stop_reversals::reversed_at.eq(TimestampUTC::now()),
-                ))
-                .execute(connection)
-        })
+        let person = (tenant.namespace(), tenant.user());
+        replica.write(|connection| insert_reversal(connection, tenant, person, ended, reason))
     }
 
     fn assert_states(&mut self, step: usize, expected: &str) {
@@ -10362,4 +10407,635 @@ fn t674_a_call_sets_the_time_before_a_step() {
         .write(|connection| record_number(connection, &tenant, run, protocol.dried, 1, 2700.0))
         .expect("the time the call set");
     assert_eq!(minutes_left(replica.connection(), called, &[tube], now), [Some(25)]);
+}
+
+/// Reverses an end as the person `user`, whose rows lie in the namespace
+/// `minted`.
+fn insert_reversal(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    (minted, user): (Uuid, Uuid),
+    ended: Uuid,
+    reason: &str,
+) -> QueryResult<usize> {
+    let organization = tenant.organization();
+    insert_into(aps::procedure_stop_reversals::table)
+        .values((
+            aps::procedure_stop_reversals::namespace_id.eq(minted),
+            aps::procedure_stop_reversals::id.eq(Uuid::new_v4()),
+            aps::procedure_stop_reversals::organization_namespace_id.eq(organization.namespace_id),
+            aps::procedure_stop_reversals::organization_id.eq(organization.id),
+            aps::procedure_stop_reversals::stop_sample_namespace_id.eq(tenant.namespace()),
+            aps::procedure_stop_reversals::stop_sample_id.eq(ended),
+            aps::procedure_stop_reversals::reason.eq(reason),
+            aps::procedure_stop_reversals::reversed_by_id.eq(user),
+            aps::procedure_stop_reversals::reversed_at.eq(TimestampUTC::now()),
+        ))
+        .execute(connection)
+}
+
+const REFUSED_ROW: &str = "new row violates row-level security policy";
+
+/// Makes `user` a writer of a resource the user reads.
+fn raise_to_writer(replica: &mut Replica, resource: Uuid, user: Uuid) {
+    replica
+        .deliver(|connection| {
+            update(
+                aps::user_grants::table
+                    .filter(aps::user_grants::resource_id.eq(resource))
+                    .filter(aps::user_grants::user_id.eq(user)),
+            )
+            .set(aps::user_grants::role.eq(aps_authz_role::Role::Writer))
+            .execute(connection)
+        })
+        .expect("writer grant");
+}
+
+fn block_user(replica: &mut Replica, owner: &Tenant, user: Uuid) {
+    replica
+        .deliver(|connection| {
+            insert_into(aps::user_blocks::table)
+                .values((
+                    aps::user_blocks::organization_namespace_id
+                        .eq(owner.organization().namespace_id),
+                    aps::user_blocks::organization_id.eq(owner.organization().id),
+                    aps::user_blocks::user_id.eq(user),
+                ))
+                .execute(connection)
+        })
+        .expect("block");
+}
+
+/// The masses `variable` holds that the caller reads.
+fn read_masses(replica: &mut Replica, variable: Uuid) -> Vec<Option<f64>> {
+    values::table
+        .filter(values::declaration_id.eq(variable))
+        .select(values::float_value)
+        .load(replica.connection())
+        .expect("masses")
+}
+
+#[test]
+fn t392_t393_t398_t488_a_colleague_records_in_a_shared_run() {
+    let (mut replica, owner, model) = lookup_replica();
+    let (colleague, stranger, run, [mass, tare, flask], asset, number, holder) = replica
+        .deliver(|connection| {
+            let colleague = Tenant::insert(connection);
+            let stranger = Tenant::insert(connection);
+            let template = insert_template(connection, &owner, "weigh a flask")?;
+            let mass = insert_required_number(connection, &owner, template, "mass", "output")?;
+            let tare = insert_required_number(connection, &owner, template, "tare", "output")?;
+            let flask = insert_asset_variable(connection, &owner, template, model, "flask", false)?;
+            publish_template(connection, &owner, template)?;
+            let run = insert_run(connection, &owner, template, None)?;
+            let unshared = insert_run(connection, &owner, template, None)?;
+            record_number(connection, &owner, run, mass, 1, 12.0)?;
+            record_number(connection, &owner, unshared, mass, 1, 13.0)?;
+            let asset = insert_asset(connection, &owner, model, "flask")?;
+            for shared in [template, run.id, asset] {
+                grant_reader(connection, &owner, shared, colleague.user())?;
+            }
+            let reading = Reading { float: Some(2.0), ..Reading::default() };
+            let number = new_value(connection, &owner, template, tare, reading)?;
+            let reading = Reading { model: Some(model), ..Reading::default() };
+            let mut holder = new_value(connection, &owner, template, flask, reading)?;
+            holder.asset = Some(asset);
+            Ok((colleague, stranger, run, [mass, tare, flask], asset, number, holder))
+        })
+        .expect("two weighings, one of them shared");
+    let recorder = |person: &Tenant| {
+        Recorder {
+            owner: &owner,
+            declarer: owner.namespace(),
+            namespace: person.namespace(),
+            user: person.user(),
+            installation: None,
+        }
+    };
+    for (person, masses) in [(&colleague, vec![Some(12.0)]), (&stranger, vec![])] {
+        replica.act_as(Some(person.user()));
+        assert_eq!(read_masses(&mut replica, mass), masses);
+        assert_message(
+            replica
+                .write(|connection| record_by(connection, &recorder(person), run, tare, 1, &number))
+                .expect_err("a person who does not write the run"),
+            REFUSED_ROW,
+        );
+    }
+    raise_to_writer(&mut replica, run.id, colleague.user());
+    replica.act_as(Some(colleague.user()));
+    for forged in [
+        Recorder { namespace: owner.namespace(), ..recorder(&colleague) },
+        Recorder { user: owner.user(), ..recorder(&colleague) },
+    ] {
+        assert_message(
+            replica
+                .write(|connection| record_by(connection, &forged, run, tare, 1, &number))
+                .expect_err("a value in the name of the founder"),
+            REFUSED_ROW,
+        );
+    }
+    replica
+        .write(|connection| record_by(connection, &recorder(&colleague), run, tare, 1, &number))
+        .expect("a writer of the run");
+    let recorders = procedure_values::table
+        .filter(procedure_values::procedure_id.eq(run.id))
+        .select((procedure_values::variable_id, procedure_values::recorded_by_id))
+        .load::<(Uuid, Option<Uuid>)>(replica.connection())
+        .expect("recorders");
+    assert_eq!(
+        recorders.into_iter().collect::<HashSet<_>>(),
+        HashSet::from([(mass, Some(owner.user())), (tare, Some(colleague.user()))])
+    );
+
+    let name_flask = |replica: &mut Replica| {
+        replica.write(|connection| {
+            record_by(connection, &recorder(&colleague), run, flask, 1, &holder)
+        })
+    };
+    assert_message(
+        name_flask(&mut replica).expect_err("a flask the colleague only reads"),
+        REFUSED_ROW,
+    );
+    raise_to_writer(&mut replica, asset, colleague.user());
+    name_flask(&mut replica).expect("a flask the colleague writes");
+}
+
+/// Starts a run of a template of `owner` in the organization of `laboratory`.
+fn insert_laboratory_run(
+    connection: &mut SqliteConnection,
+    laboratory: &Tenant,
+    owner: &Tenant,
+    template: Uuid,
+) -> QueryResult<Run> {
+    let run = Run { id: Uuid::new_v4(), template };
+    let namespace = laboratory.namespace();
+    let organization = laboratory.organization();
+    insert_resource(connection, laboratory, run.id)?;
+    insert_into(aps::procedures::table)
+        .values((
+            aps::procedures::namespace_id.eq(namespace),
+            aps::procedures::id.eq(run.id),
+            aps::procedures::organization_namespace_id.eq(organization.namespace_id),
+            aps::procedures::organization_id.eq(organization.id),
+            aps::procedures::project_namespace_id.eq(laboratory.project().namespace_id),
+            aps::procedures::project_id.eq(laboratory.project().id),
+            aps::procedures::table_name_id.eq(TableKind::Procedures),
+            aps::procedures::procedure_template_namespace_id.eq(owner.namespace()),
+            aps::procedures::procedure_template_id.eq(template),
+            aps::procedures::root_procedure_namespace_id.eq(namespace),
+            aps::procedures::root_procedure_id.eq(run.id),
+            aps::procedures::status_id.eq("in_progress"),
+            aps::procedures::started_at.eq(TimestampUTC::now()),
+            aps::procedures::performed_by_id.eq(laboratory.user()),
+        ))
+        .execute(connection)?;
+    Ok(run)
+}
+
+#[test]
+fn t394_t395_a_laboratory_runs_a_shared_template() {
+    let (mut replica, owner, model) = lookup_replica();
+    let (laboratory, shared, unshared, [mass, design], number, [named, unread]) = replica
+        .deliver(|connection| {
+            let laboratory = Tenant::insert(connection);
+            let shared = insert_template(connection, &owner, "weigh a flask")?;
+            let mass = insert_required_number(connection, &owner, shared, "mass", "output")?;
+            let design = insert_declaration(
+                connection,
+                &owner,
+                shared,
+                TableKind::ProcedureTemplateVariables,
+                "asset_model",
+                ValueStorage::AssetModel,
+                Some((&owner, model)),
+            )?;
+            insert_variable_row(connection, &owner, shared, design, "design")?;
+            let unshared = insert_template(connection, &owner, "weigh in secret")?;
+            for template in [shared, unshared] {
+                publish_template(connection, &owner, template)?;
+            }
+            let descendant = insert_model(connection, &owner, "secret flask", Some(model))?;
+            insert_ancestor(connection, &owner, model, model, None)?;
+            insert_ancestor(connection, &owner, descendant, descendant, None)?;
+            insert_ancestor(connection, &owner, descendant, model, Some(model))?;
+            grant_reader(connection, &owner, shared, laboratory.user())?;
+            let reading = Reading { float: Some(14.0), ..Reading::default() };
+            let number = new_value(connection, &owner, shared, mass, reading)?;
+            let mut design_of = |model| {
+                let reading = Reading { model: Some(model), ..Reading::default() };
+                new_value(connection, &owner, shared, design, reading)
+            };
+            let designs = [design_of(model)?, design_of(descendant)?];
+            Ok((laboratory, shared, unshared, [mass, design], number, designs))
+        })
+        .expect("a template shared with a laboratory");
+    replica.act_as(Some(laboratory.user()));
+    assert_message(
+        replica
+            .write(|connection| {
+                insert_laboratory_run(connection, &laboratory, &owner, unshared).map(|run| run.id)
+            })
+            .expect_err("a template the laboratory does not read"),
+        REFUSED_ROW,
+    );
+    let recorder = Recorder {
+        owner: &laboratory,
+        declarer: owner.namespace(),
+        namespace: laboratory.namespace(),
+        user: laboratory.user(),
+        installation: None,
+    };
+    let run = replica
+        .write(|connection| {
+            let run = insert_laboratory_run(connection, &laboratory, &owner, shared)?;
+            record_by(connection, &recorder, run, mass, 1, &number)?;
+            Ok(run)
+        })
+        .expect("a mass the shared template declares");
+    assert_eq!(read_masses(&mut replica, mass), [Some(14.0)]);
+    assert_message(
+        replica
+            .write(|connection| record_by(connection, &recorder, run, design, 1, &unread))
+            .expect_err("a model the laboratory does not read"),
+        REFUSED_ROW,
+    );
+    replica
+        .write(|connection| record_by(connection, &recorder, run, design, 1, &named))
+        .expect("the model the shared template names");
+}
+
+#[test]
+fn t399_t494_a_shared_template_or_run_opens_what_it_names() {
+    let (mut replica, owner, model) = lookup_replica();
+    let (reader, parent, child, run, design, descendant) = replica
+        .deliver(|connection| {
+            let reader = Tenant::insert(connection);
+            let child = insert_template(connection, &owner, "weigh")?;
+            let amount = insert_required_number(connection, &owner, child, "amount", "input")?;
+            let design = insert_declaration(
+                connection,
+                &owner,
+                child,
+                TableKind::ProcedureTemplateVariables,
+                "asset_model",
+                ValueStorage::AssetModel,
+                Some((&owner, model)),
+            )?;
+            insert_variable_row(connection, &owner, child, design, "design")?;
+            publish_template(connection, &owner, child)?;
+            let parent = insert_template(connection, &owner, "prepare")?;
+            let step = insert_call(connection, &owner, parent, child, 0, None, &[])?;
+            insert_fixed_argument(connection, &owner, (parent, step), (child, amount), 20.0)?;
+            publish_template(connection, &owner, parent)?;
+            let descendant = insert_model(connection, &owner, "flask", Some(model))?;
+            insert_ancestor(connection, &owner, model, model, None)?;
+            insert_ancestor(connection, &owner, descendant, descendant, None)?;
+            insert_ancestor(connection, &owner, descendant, model, Some(model))?;
+            let run = insert_run(connection, &owner, child, None)?;
+            Ok((reader, parent, child, run, design, descendant))
+        })
+        .expect("a template calling another with a fixed amount");
+    let opened = |replica: &mut Replica| {
+        let fixed = procedure_template_argument_values::table
+            .filter(procedure_template_argument_values::parent_template_id.eq(parent))
+            .count()
+            .get_result::<i64>(replica.connection())
+            .expect("fixed arguments");
+        let variables = procedure_template_variables::table
+            .filter(procedure_template_variables::procedure_template_id.eq(child))
+            .count()
+            .get_result::<i64>(replica.connection())
+            .expect("variables of the called template");
+        let mut read = |model| {
+            asset_models::table
+                .filter(asset_models::id.eq(model))
+                .count()
+                .get_result::<i64>(replica.connection())
+                .expect("models")
+        };
+        (fixed, variables, read(model), read(descendant))
+    };
+    replica.act_as(Some(reader.user()));
+    assert_eq!(opened(&mut replica), (0, 0, 0, 0));
+    replica
+        .deliver(|connection| grant_reader(connection, &owner, parent, reader.user()))
+        .expect("share the calling template");
+    assert_eq!(opened(&mut replica), (1, 2, 1, 0));
+    replica
+        .deliver(|connection| {
+            let reading = Reading { model: Some(descendant), ..Reading::default() };
+            let new = new_value(connection, &owner, child, design, reading)?;
+            record_value(connection, &owner, run, design, 1, &new)?;
+            grant_reader(connection, &owner, run.id, reader.user())
+        })
+        .expect("share a run that names the flask");
+    assert_eq!(opened(&mut replica), (1, 2, 1, 1));
+    block_user(&mut replica, &owner, reader.user());
+    assert_eq!(opened(&mut replica), (0, 0, 0, 0));
+}
+
+/// Inherits the asset of `parent` into `child`, as a person whose rows lie in
+/// the namespace `minted`.
+fn insert_inheritance(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    minted: Uuid,
+    (run, value): (Run, Uuid),
+    (parent_run, parent): (Run, Uuid),
+) -> QueryResult<usize> {
+    let namespace = tenant.namespace();
+    let organization = tenant.organization();
+    insert_into(aps::asset_value_inheritances::table)
+        .values((
+            aps::asset_value_inheritances::namespace_id.eq(minted),
+            aps::asset_value_inheritances::id.eq(Uuid::new_v4()),
+            aps::asset_value_inheritances::organization_namespace_id.eq(organization.namespace_id),
+            aps::asset_value_inheritances::organization_id.eq(organization.id),
+            aps::asset_value_inheritances::value_namespace_id.eq(namespace),
+            aps::asset_value_inheritances::value_id.eq(value),
+            aps::asset_value_inheritances::resource_namespace_id.eq(namespace),
+            aps::asset_value_inheritances::resource_id.eq(run.id),
+            aps::asset_value_inheritances::parent_value_namespace_id.eq(namespace),
+            aps::asset_value_inheritances::parent_value_id.eq(parent),
+            aps::asset_value_inheritances::parent_resource_namespace_id.eq(namespace),
+            aps::asset_value_inheritances::parent_resource_id.eq(parent_run.id),
+        ))
+        .execute(connection)
+}
+
+#[test]
+fn t489_an_inheritance_reads_the_run_it_inherits_from() {
+    let (mut replica, owner, model) = lookup_replica();
+    let (colleague, held, inherited) = replica
+        .deliver(|connection| {
+            let colleague = Tenant::insert(connection);
+            let weigh = insert_weighing(connection, &owner, model, "weigh", false)?;
+            let caller = insert_template(connection, &owner, "prepare")?;
+            let tube = insert_asset_variable(connection, &owner, caller, model, "tube", false)?;
+            let bindings = [(weigh.tube, tube)];
+            let step = insert_call(connection, &owner, caller, weigh.template, 0, None, &bindings)?;
+            publish_template(connection, &owner, caller)?;
+            let asset = insert_asset(connection, &owner, model, "tube")?;
+            let parent = insert_run(connection, &owner, caller, None)?;
+            let inherited = hold_asset(connection, &owner, parent, tube, (model, asset))?;
+            let child = insert_run(connection, &owner, weigh.template, Some((parent, step)))?;
+            let held = hold_asset(connection, &owner, child, weigh.tube, (model, asset))?;
+            for template in [caller, weigh.template] {
+                grant_reader(connection, &owner, template, colleague.user())?;
+            }
+            let writer = aps_authz_role::Role::Writer;
+            grant(connection, &owner, child.id, colleague.user(), writer)?;
+            Ok((colleague, (child, held), (parent, inherited)))
+        })
+        .expect("a weighing shared without its caller");
+    replica.act_as(Some(colleague.user()));
+    let inherit = |replica: &mut Replica| {
+        replica.write(|connection| {
+            insert_inheritance(connection, &owner, colleague.namespace(), held, inherited)
+        })
+    };
+    assert_message(inherit(&mut replica).expect_err("a caller nobody shared"), REFUSED_ROW);
+    replica
+        .deliver(|connection| grant_reader(connection, &owner, inherited.0.id, colleague.user()))
+        .expect("share the caller");
+    inherit(&mut replica).expect("the tube of a readable caller");
+}
+
+#[test]
+fn t491_t492_a_binding_reads_its_source_once() {
+    let (mut replica, owner, model) = lookup_replica();
+    let (colleague, limit, source, mass) = replica
+        .deliver(|connection| {
+            let colleague = Tenant::insert(connection);
+            let weigh = insert_weighing(connection, &owner, model, "weigh", false)?;
+            let template = insert_template(connection, &owner, "follow up")?;
+            let limit = insert_required_number(connection, &owner, template, "limit", "input")?;
+            publish_template(connection, &owner, template)?;
+            let run = insert_run(connection, &owner, template, None)?;
+            let weighed = insert_run(connection, &owner, weigh.template, None)?;
+            let mass = record_number(connection, &owner, weighed, weigh.mass, 1, 20.0)?;
+            complete_run(connection, &owner, weighed)?;
+            for shared in [template, weigh.template] {
+                grant_reader(connection, &owner, shared, colleague.user())?;
+            }
+            let writer = aps_authz_role::Role::Writer;
+            grant(connection, &owner, run.id, colleague.user(), writer)?;
+            Ok((colleague, (run, limit), (weighed, weigh.mass), mass))
+        })
+        .expect("a follow-up shared without the weighing");
+    replica.act_as(Some(colleague.user()));
+    let binder = (colleague.namespace(), colleague.user());
+    let bind = |replica: &mut Replica| {
+        replica.write(|connection| bind_value_as(connection, &owner, binder, limit, source, 1))
+    };
+    assert_message(
+        bind(&mut replica).expect_err("a run the binder does not read"),
+        "Bound value needs a completed run of another root procedure",
+    );
+    replica
+        .deliver(|connection| grant_reader(connection, &owner, source.0.id, colleague.user()))
+        .expect("share the weighing");
+    bind(&mut replica).expect("a mass of a readable run");
+    replica
+        .deliver(|connection| {
+            diesel::delete(
+                aps::user_grants::table
+                    .filter(aps::user_grants::resource_id.eq(source.0.id))
+                    .filter(aps::user_grants::user_id.eq(colleague.user())),
+            )
+            .execute(connection)
+        })
+        .expect("take the weighing back");
+    assert_eq!(
+        aps::procedures::table
+            .filter(aps::procedures::id.eq(source.0.id))
+            .count()
+            .get_result::<i64>(replica.connection())
+            .expect("weighing"),
+        0
+    );
+    assert_eq!(
+        read_frame(&mut replica, limit.0, limit.1),
+        HashSet::from([(mass, Some(source.0.id))])
+    );
+}
+
+#[test]
+fn t396_a_hidden_run_changes_no_origin_answer() {
+    let (mut replica, owner, model) = lookup_replica();
+    let (colleague, run) = replica
+        .deliver(|connection| {
+            let colleague = Tenant::insert(connection);
+            let irradiate = insert_template(connection, &owner, "irradiate")?;
+            let treated =
+                insert_asset_variable(connection, &owner, irradiate, model, "treated", false)?;
+            let culture = insert_template(connection, &owner, "culture")?;
+            let sample =
+                insert_asset_variable(connection, &owner, culture, model, "sample", false)?;
+            let requirement = Requirement {
+                template: culture,
+                input: (sample, "asset"),
+                owner: &owner,
+                required: (irradiate, treated),
+                presence: "forbidden",
+                through_sources: false,
+                maximum_age: None,
+                hidden: None,
+            };
+            insert_requirement(connection, &owner, requirement)?;
+            for template in [irradiate, culture] {
+                publish_template(connection, &owner, template)?;
+                grant_reader(connection, &owner, template, colleague.user())?;
+            }
+            let tube = insert_asset(connection, &owner, model, "tube")?;
+            let irradiation = insert_run(connection, &owner, irradiate, None)?;
+            hold_asset(connection, &owner, irradiation, treated, (model, tube))?;
+            complete_run(connection, &owner, irradiation)?;
+            let organization = owner.organization();
+            let elsewhere = Uuid::new_v4();
+            insert_into(resources::table)
+                .values((
+                    resources::namespace_id.eq(owner.namespace()),
+                    resources::id.eq(elsewhere),
+                    resources::organization_namespace_id.eq(organization.namespace_id),
+                    resources::organization_id.eq(organization.id),
+                    resources::parent_namespace_id.eq(organization.namespace_id),
+                    resources::parent_id.eq(organization.id),
+                    resources::parent_kind.eq(ResourceKind::Organization),
+                    resources::kind.eq(ResourceKind::Project),
+                ))
+                .execute(connection)?;
+            update(resources::table.find((owner.namespace(), irradiation.id)))
+                .set(resources::parent_id.eq(elsewhere))
+                .execute(connection)?;
+            update(aps::procedures::table.find((owner.namespace(), irradiation.id)))
+                .set(aps::procedures::project_id.eq(elsewhere))
+                .execute(connection)?;
+            let run = insert_run(connection, &owner, culture, None)?;
+            hold_asset(connection, &owner, run, sample, (model, tube))?;
+            let writer = aps_authz_role::Role::Writer;
+            for shared in [run.id, owner.project().id] {
+                grant(connection, &owner, shared, colleague.user(), writer)?;
+            }
+            Ok((colleague, run))
+        })
+        .expect("a culture of an irradiated tube");
+    assert_message(
+        replica
+            .write(|connection| complete_run(connection, &owner, run))
+            .expect_err("the founder reads the irradiation"),
+        MISSED_ORIGIN,
+    );
+    replica
+        .deliver(|connection| {
+            update(aps::procedures::table.find((owner.namespace(), run.id)))
+                .set(aps::procedures::performed_by_id.eq(colleague.user()))
+                .execute(connection)
+        })
+        .expect("the colleague takes the culture over");
+    replica.act_as(Some(colleague.user()));
+    replica
+        .write(|connection| complete_run(connection, &owner, run))
+        .expect("the colleague does not");
+    assert_eq!(
+        aps::procedures::table
+            .select(aps::procedures::id)
+            .load::<Uuid>(replica.connection())
+            .expect("runs the colleague reads"),
+        [run.id]
+    );
+    assert_eq!(
+        aps::procedures::table
+            .find((owner.namespace(), run.id))
+            .select(aps::procedures::status_id)
+            .first::<String>(replica.connection())
+            .expect("status"),
+        "completed"
+    );
+}
+
+#[test]
+fn t397_a_writer_of_the_run_reverses_an_end() {
+    let mut day = EndedRun::new();
+    let (run, dry) = (day.run, day.steps[DRY]);
+    let weighing = day.handle(WEIGH, 0, "in_progress").expect("weighing");
+    day.close(weighing, "completed", None).expect("weighed tube");
+    let stop = day.end(dry, "The oven broke.").expect("end of the drying");
+    let ended = day.end_tube(stop, 0, 1).expect("ended tube");
+    let EndedRun { replica, tenant, .. } = &mut day;
+    let colleague = replica
+        .deliver(|connection| {
+            let colleague = Tenant::insert(connection);
+            for shared in [run.id, run.template] {
+                grant_reader(connection, tenant, shared, colleague.user())?;
+            }
+            Ok(colleague)
+        })
+        .expect("a colleague who reads the day");
+    replica.act_as(Some(colleague.user()));
+    let person = (colleague.namespace(), colleague.user());
+    let reverse = |replica: &mut Replica| {
+        replica.write(|connection| {
+            insert_reversal(connection, tenant, person, ended, "The oven works again.")
+        })
+    };
+    assert_message(reverse(replica).expect_err("a reader of the day"), REFUSED_ROW);
+    raise_to_writer(replica, run.id, colleague.user());
+    reverse(replica).expect("a writer of the day");
+}
+
+#[test]
+fn t493_t495_a_reader_of_a_run_reads_its_child_runs_alone() {
+    let mut batch = BatchRun::new(3);
+    batch.weigh([0]);
+    let (run, weigh, tubes) = (batch.run, batch.weigh, batch.tubes.clone());
+    let founded = situations(batch.replica.connection(), (run, weigh.step), &tubes);
+    let BatchRun { replica, tenant, .. } = &mut batch;
+    let (reader, other) = replica
+        .deliver(|connection| {
+            let reader = Tenant::insert(connection);
+            let all = values::table
+                .filter(values::resource_id.eq(run.id))
+                .select(values::declaration_id)
+                .first::<Uuid>(connection)?;
+            let other = insert_run(connection, tenant, run.template, None)?;
+            let new = new_value(connection, tenant, run.template, all, Reading::default())?;
+            let held = record_value(connection, tenant, other, all, 1, &new)?;
+            insert_element(connection, tenant, (other, held), Some(tubes[0]), 1)?;
+            let caller = Some((other, weigh.step));
+            let sample = Some((held, tubes[0]));
+            insert_run_over(connection, tenant, weigh.template, caller, sample, 1, "in_progress")?;
+            for shared in [run.id, run.template] {
+                grant_reader(connection, tenant, shared, reader.user())?;
+            }
+            Ok((reader, other))
+        })
+        .expect("a second run nobody shared");
+    replica.act_as(Some(reader.user()));
+    assert_eq!(situations(replica.connection(), (run, weigh.step), &tubes), founded);
+    let runs = |replica: &mut Replica| {
+        aps::procedures::table
+            .select((aps::procedures::id, aps::procedures::parent_procedure_id))
+            .load::<(Uuid, Option<Uuid>)>(replica.connection())
+            .expect("runs")
+            .into_iter()
+            .map(|(id, parent)| parent.unwrap_or(id))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(runs(replica), [run.id, run.id]);
+    let framed = sample_step_states::table
+        .select(sample_step_states::parent_procedure_id)
+        .load::<Uuid>(replica.connection())
+        .expect("situations")
+        .into_iter()
+        .collect::<HashSet<_>>();
+    assert_eq!(framed, HashSet::from([run.id]));
+    let read = frame_values::table
+        .select(frame_values::procedure_id)
+        .load::<Uuid>(replica.connection())
+        .expect("frames");
+    assert!(read.contains(&run.id) && !read.contains(&other.id));
+    block_user(replica, tenant, reader.user());
+    assert!(runs(replica).is_empty());
 }

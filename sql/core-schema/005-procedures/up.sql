@@ -321,6 +321,30 @@ INSERT INTO table_names (id) VALUES ('procedures');
 INSERT INTO table_name_ancestors (descendant_table_name_id, ancestor_table_name_id) VALUES ('procedures', 'procedures');
 UPDATE table_names SET instance_table_name_id = 'procedures' WHERE id = 'procedure_templates';
 
+-- Lists the runs below those connetto grants the caller, at every depth, through
+-- runs outside the organizations blocking the caller and within the caller's
+-- read scope. A reader of a run reads its child runs, while an organization's
+-- readers already read all of them through its grant.
+CREATE FUNCTION readable_runs() RETURNS TABLE (namespace_id UUID, id UUID)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    WITH RECURSIVE readable (namespace_id, id) AS (
+        SELECT run.namespace_id, run.id FROM public.procedures run
+        WHERE (run.namespace_id, run.id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))
+          AND NOT ((run.organization_namespace_id, run.organization_id) IN (SELECT * FROM authz.blocking_organizations()))
+          AND (SELECT authz.scope_allows('procedures', 'read'::authz.list_verb))
+        UNION
+        SELECT child.namespace_id, child.id FROM public.procedures child
+        JOIN readable ON (readable.namespace_id, readable.id) = (child.parent_procedure_namespace_id, child.parent_procedure_id)
+        WHERE child.parent_procedure_namespace_id IS NOT NULL
+          AND NOT ((child.organization_namespace_id, child.organization_id) IN (SELECT * FROM authz.blocking_organizations()))
+          AND (SELECT authz.scope_allows('procedures', 'read'::authz.list_verb))
+    )
+    SELECT readable.namespace_id, readable.id FROM readable
+$$;
+ALTER FUNCTION readable_runs() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION readable_runs() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION readable_runs() TO authenticated, bot_installation, delegated;
+
 CREATE TABLE procedure_assets (
     namespace_id UUID NOT NULL,
     id UUID NOT NULL,
@@ -5861,7 +5885,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT binding.asset_namespace_id, binding.asset_id FROM public.procedure_assets binding
     WHERE binding.asset_id IS NOT NULL
       AND ((binding.organization_namespace_id, binding.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
-          OR (binding.procedure_namespace_id, binding.procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+          OR (binding.procedure_namespace_id, binding.procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))
+          OR (binding.procedure_namespace_id, binding.procedure_id) IN (SELECT * FROM public.readable_runs()))
       AND NOT ((binding.organization_namespace_id, binding.organization_id) IN (SELECT * FROM authz.blocking_organizations()))
       AND (SELECT authz.scope_allows('procedure_assets', 'read'::authz.list_verb))
 $$;
@@ -7006,7 +7031,8 @@ ALTER TABLE procedure_decisions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_decisions FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedure_decisions_select ON procedure_decisions FOR SELECT TO authenticated, bot_installation, delegated
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
-        OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+        OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))
+        OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM public.readable_runs())));
 CREATE POLICY procedure_decisions_insert ON procedure_decisions FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND (for_each_value_id IS NULL OR (for_each_value_namespace_id, for_each_value_id, parent_procedure_namespace_id, parent_procedure_id,
@@ -7084,7 +7110,8 @@ ALTER TABLE procedures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedures FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedures_select ON procedures FOR SELECT TO authenticated, bot_installation, delegated
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
-        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        OR (namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))
+        OR (namespace_id, id) IN (SELECT * FROM public.readable_runs()))
         OR ((organization_namespace_id, organization_id, 'project'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
             OR (project_namespace_id, project_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY procedures_insert ON procedures FOR INSERT TO authenticated, bot_installation, delegated
@@ -7171,7 +7198,8 @@ ALTER TABLE procedure_assets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_assets FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedure_assets_select ON procedure_assets FOR SELECT TO authenticated, bot_installation, delegated
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
-        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM public.readable_runs())));
 CREATE POLICY procedure_assets_insert ON procedure_assets FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
@@ -7249,7 +7277,8 @@ ALTER TABLE procedure_parameter_values ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_parameter_values FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedure_parameter_values_select ON procedure_parameter_values FOR SELECT TO authenticated, bot_installation, delegated
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
-        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM public.readable_runs())));
 CREATE POLICY procedure_parameter_values_insert ON procedure_parameter_values FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
         OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
@@ -7286,9 +7315,9 @@ CREATE POLICY asset_uses_blocked_select ON asset_uses AS RESTRICTIVE FOR SELECT 
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
 -- Lists the models the caller reads through connetto grants, procedures the
--- caller reads that bind them, and slots of templates the caller reads,
--- through bindings and slots outside the organizations blocking the caller
--- and within the caller's read scope.
+-- caller reads that bind them, slots of templates the caller reads, and the
+-- values and variables of those procedures and templates, through rows outside
+-- the organizations blocking the caller and within the caller's read scope.
 CREATE FUNCTION named_models() RETURNS TABLE (namespace_id UUID, id UUID)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT model.namespace_id, model.id FROM public.asset_models model
@@ -7299,7 +7328,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     UNION
     SELECT binding.asset_model_namespace_id, binding.asset_model_id FROM public.procedure_assets binding
     WHERE ((binding.organization_namespace_id, binding.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
-          OR (binding.procedure_namespace_id, binding.procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+          OR (binding.procedure_namespace_id, binding.procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))
+          OR (binding.procedure_namespace_id, binding.procedure_id) IN (SELECT * FROM public.readable_runs()))
       AND NOT ((binding.organization_namespace_id, binding.organization_id) IN (SELECT * FROM authz.blocking_organizations()))
       AND (SELECT authz.scope_allows('procedure_assets', 'read'::authz.list_verb))
     UNION
@@ -7307,6 +7337,21 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     WHERE (slot.procedure_template_namespace_id, slot.procedure_template_id) IN (SELECT * FROM public.readable_templates())
       AND NOT ((slot.organization_namespace_id, slot.organization_id) IN (SELECT * FROM authz.blocking_organizations()))
       AND (SELECT authz.scope_allows('procedure_template_slots', 'read'::authz.list_verb))
+    UNION
+    SELECT declaration.asset_model_namespace_id, declaration.asset_model_id FROM public.value_declarations declaration
+    WHERE declaration.asset_model_id IS NOT NULL AND declaration.table_name_id = 'procedure_template_variables'::public.table_kind
+      AND (declaration.owner_namespace_id, declaration.owner_id) IN (SELECT * FROM public.readable_templates())
+      AND NOT ((declaration.organization_namespace_id, declaration.organization_id) IN (SELECT * FROM authz.blocking_organizations()))
+      AND (SELECT authz.scope_allows('value_declarations', 'read'::authz.list_verb))
+    UNION
+    SELECT held.bound_asset_model_namespace_id, held.bound_asset_model_id FROM public.values held
+    WHERE held.bound_asset_model_id IS NOT NULL
+      AND (((held.organization_namespace_id, held.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+              OR (held.resource_namespace_id, held.resource_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))
+              OR (held.resource_namespace_id, held.resource_id) IN (SELECT * FROM public.readable_runs()))
+          OR (held.resource_namespace_id, held.resource_id) IN (SELECT * FROM public.readable_templates()))
+      AND NOT ((held.organization_namespace_id, held.organization_id) IN (SELECT * FROM authz.blocking_organizations()))
+      AND (SELECT authz.scope_allows('values', 'read'::authz.list_verb))
 $$;
 ALTER FUNCTION named_models() OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION named_models() FROM PUBLIC;
@@ -7477,7 +7522,8 @@ CREATE POLICY declaration_choices_blocked ON declaration_choices AS RESTRICTIVE 
 GRANT SELECT, INSERT, DELETE ON public.values TO authenticated, bot_installation, delegated;
 CREATE POLICY values_select ON public.values FOR SELECT TO authenticated, bot_installation, delegated
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
-            OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+            OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))
+            OR (resource_namespace_id, resource_id) IN (SELECT * FROM public.readable_runs()))
         OR (resource_namespace_id, resource_id) IN (SELECT * FROM public.readable_templates())
         OR (resource_namespace_id, resource_id) IN (SELECT * FROM public.readable_models())
         OR (resource_namespace_id, resource_id, declaration_namespace_id, declaration_id) IN (
@@ -7492,6 +7538,12 @@ CREATE POLICY values_insert ON public.values FOR INSERT TO authenticated, bot_in
         AND (bound_asset_model_id IS NULL
             OR (bound_asset_model_namespace_id, bound_asset_model_id) IN (SELECT model.namespace_id, model.id FROM public.asset_models model))
         AND (bound_asset_id IS NULL OR (bound_asset_namespace_id, bound_asset_id) IN (SELECT asset.namespace_id, asset.id FROM public.assets asset)));
+-- An asset named by a run is one the caller writes, while a template names any asset its author reads.
+CREATE POLICY values_run_asset_insert ON public.values AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (table_name_id <> 'procedure_values' OR bound_asset_id IS NULL
+        OR (bound_asset_namespace_id, bound_asset_id) IN (SELECT asset.namespace_id, asset.id FROM public.assets asset
+            WHERE (asset.organization_namespace_id, asset.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+                OR (asset.namespace_id, asset.id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY values_delete ON public.values FOR DELETE TO authenticated, bot_installation, delegated
     USING (table_name_id NOT IN ('procedure_values', 'asset_property_values')
         AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
@@ -7507,7 +7559,8 @@ CREATE POLICY values_blocked ON public.values AS RESTRICTIVE FOR ALL TO authenti
 GRANT SELECT, INSERT ON procedure_values TO authenticated, bot_installation, delegated;
 CREATE POLICY procedure_values_select ON procedure_values FOR SELECT TO authenticated, bot_installation, delegated
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
-        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM public.readable_runs()))
         OR (procedure_namespace_id, procedure_id, variable_namespace_id, variable_id) IN (
             SELECT bound.source_procedure_namespace_id, bound.source_procedure_id, bound.source_variable_namespace_id, bound.source_variable_id FROM public.procedure_bound_values bound));
 CREATE POLICY procedure_values_insert ON procedure_values FOR INSERT TO authenticated, bot_installation, delegated
@@ -7540,6 +7593,12 @@ CREATE POLICY values_update ON public.values FOR UPDATE TO authenticated, bot_in
         AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
         OR (resource_namespace_id, resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
         AND (bound_asset_id IS NULL OR (bound_asset_namespace_id, bound_asset_id) IN (SELECT asset.namespace_id, asset.id FROM public.assets asset)));
+CREATE POLICY values_run_asset_update ON public.values AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
+    USING (TRUE)
+    WITH CHECK (bound_asset_id IS NULL
+        OR (bound_asset_namespace_id, bound_asset_id) IN (SELECT asset.namespace_id, asset.id FROM public.assets asset
+            WHERE (asset.organization_namespace_id, asset.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+                OR (asset.namespace_id, asset.id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 
 GRANT SELECT, INSERT ON asset_collection_elements TO authenticated, bot_installation, delegated;
 CREATE POLICY asset_collection_elements_select ON asset_collection_elements FOR SELECT TO authenticated, bot_installation, delegated
@@ -7551,6 +7610,12 @@ CREATE POLICY asset_collection_elements_insert ON asset_collection_elements FOR 
         AND (collection_resource_namespace_id, collection_resource_id) IN (SELECT run.namespace_id, run.id FROM public.resources run)
         AND (collection_resource_namespace_id, collection_resource_id, collection_namespace_id, collection_id) IN (SELECT owner.resource_namespace_id, owner.resource_id, owner.namespace_id, owner.id FROM public.values owner WHERE NOT owner.archived)
         AND (asset_namespace_id, asset_id) IN (SELECT asset.namespace_id, asset.id FROM public.assets asset));
+CREATE POLICY asset_collection_elements_run_asset_insert ON asset_collection_elements AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK ((collection_resource_namespace_id, collection_resource_id, collection_namespace_id, collection_id)
+            IN (SELECT owner.resource_namespace_id, owner.resource_id, owner.namespace_id, owner.id FROM public.values owner WHERE owner.table_name_id <> 'procedure_values')
+        OR (asset_namespace_id, asset_id) IN (SELECT asset.namespace_id, asset.id FROM public.assets asset
+            WHERE (asset.organization_namespace_id, asset.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+                OR (asset.namespace_id, asset.id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
 CREATE POLICY asset_collection_elements_blocked ON asset_collection_elements AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
@@ -7573,7 +7638,8 @@ CREATE POLICY asset_value_inheritances_blocked ON asset_value_inheritances AS RE
 GRANT SELECT, INSERT ON procedure_load_samples TO authenticated, bot_installation, delegated;
 CREATE POLICY procedure_load_samples_select ON procedure_load_samples FOR SELECT TO authenticated, bot_installation, delegated
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
-        OR (load_resource_namespace_id, load_resource_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+        OR (load_resource_namespace_id, load_resource_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))
+        OR (load_resource_namespace_id, load_resource_id) IN (SELECT * FROM public.readable_runs())));
 CREATE POLICY procedure_load_samples_insert ON procedure_load_samples FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
@@ -7638,7 +7704,8 @@ CREATE POLICY procedure_decision_inputs_blocked ON procedure_decision_inputs AS 
 GRANT SELECT, INSERT ON procedure_step_stops TO authenticated, bot_installation, delegated;
 CREATE POLICY procedure_step_stops_select ON procedure_step_stops FOR SELECT TO authenticated, bot_installation, delegated
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
-        OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+        OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))
+        OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM public.readable_runs())));
 CREATE POLICY procedure_step_stops_insert ON procedure_step_stops FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
@@ -7707,7 +7774,8 @@ CREATE POLICY procedure_stop_reversals_blocked ON procedure_stop_reversals AS RE
 GRANT SELECT, INSERT ON procedure_bound_values TO authenticated, bot_installation, delegated;
 CREATE POLICY procedure_bound_values_select ON procedure_bound_values FOR SELECT TO authenticated, bot_installation, delegated
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
-        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM public.readable_runs())));
 CREATE POLICY procedure_bound_values_insert ON procedure_bound_values FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
@@ -7735,7 +7803,8 @@ CREATE POLICY procedure_bound_values_blocked ON procedure_bound_values AS RESTRI
 GRANT SELECT, INSERT ON procedure_origin_deviations TO authenticated, bot_installation, delegated;
 CREATE POLICY procedure_origin_deviations_select ON procedure_origin_deviations FOR SELECT TO authenticated, bot_installation, delegated
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
-        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM public.readable_runs())));
 CREATE POLICY procedure_origin_deviations_insert ON procedure_origin_deviations FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
@@ -7759,14 +7828,16 @@ CREATE POLICY procedure_origin_deviations_blocked ON procedure_origin_deviations
 GRANT SELECT ON procedure_origin_flags TO authenticated, bot_installation, delegated;
 CREATE POLICY procedure_origin_flags_select ON procedure_origin_flags FOR SELECT TO authenticated, bot_installation, delegated
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
-        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM public.readable_runs())));
 CREATE POLICY procedure_origin_flags_blocked_select ON procedure_origin_flags AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 -- A correction and a deviation belong to the run of their value, and an evaluation to the run of its decision.
 GRANT SELECT, INSERT ON procedure_value_corrections TO authenticated, bot_installation, delegated;
 CREATE POLICY procedure_value_corrections_select ON procedure_value_corrections FOR SELECT TO authenticated, bot_installation, delegated
     USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
-        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))
+        OR (procedure_namespace_id, procedure_id) IN (SELECT * FROM public.readable_runs())));
 CREATE POLICY procedure_value_corrections_insert ON procedure_value_corrections FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
         AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
