@@ -1066,10 +1066,10 @@ CREATE TABLE procedure_decisions (
     decided_at TIMESTAMPTZ NOT NULL CHECK (decided_at <= now() + interval '5 minutes'),
     CONSTRAINT procedure_decisions_sample_pass_kind_attempt_key UNIQUE NULLS NOT DISTINCT (parent_procedure_namespace_id, parent_procedure_id, step_namespace_id, step_id, iteration,
         for_each_asset_namespace_id, for_each_asset_id, decision_kind_id, attempt, organization_namespace_id, organization_id),
-    UNIQUE (namespace_id, id, organization_namespace_id, organization_id),
-    UNIQUE (namespace_id, id, decision_kind_id, organization_namespace_id, organization_id),
-    UNIQUE (namespace_id, id, step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id),
-    UNIQUE (namespace_id, id, decision_kind_id, step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id)
+    UNIQUE (namespace_id, id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, decision_kind_id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, decision_kind_id, step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_decisions IS 'A decision of a parent run at a step, for a sample or for the step as a whole, at a pass and an attempt. Its table by kind holds the outcome.';
 COMMENT ON COLUMN procedure_decisions.namespace_id IS 'Namespace this row''s identifier lives in.';
@@ -1120,13 +1120,16 @@ CREATE TABLE procedure_branch_decisions (
     decision_kind_id TEXT NOT NULL GENERATED ALWAYS AS ('branch') STORED,
     organization_namespace_id UUID NOT NULL,
     organization_id UUID NOT NULL,
+    parent_procedure_namespace_id UUID NOT NULL,
+    parent_procedure_id UUID NOT NULL,
     step_namespace_id UUID NOT NULL,
     step_id UUID NOT NULL,
     parent_template_namespace_id UUID NOT NULL,
     parent_template_id UUID NOT NULL,
-    FOREIGN KEY (namespace_id, id, decision_kind_id, step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id)
+    FOREIGN KEY (namespace_id, id, decision_kind_id, step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, parent_procedure_namespace_id, parent_procedure_id,
+        organization_namespace_id, organization_id)
         REFERENCES procedure_decisions (namespace_id, id, decision_kind_id, step_namespace_id, step_id, parent_template_namespace_id, parent_template_id,
-            organization_namespace_id, organization_id) ON DELETE CASCADE,
+            parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     chosen_template_namespace_id UUID NOT NULL,
     chosen_template_id UUID NOT NULL,
     CONSTRAINT procedure_branch_decisions_chosen_template_fkey FOREIGN KEY (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id,
@@ -1147,6 +1150,8 @@ COMMENT ON COLUMN procedure_branch_decisions.id IS 'Identifier of the decision t
 COMMENT ON COLUMN procedure_branch_decisions.decision_kind_id IS 'Constant `branch`, the kind of the decision.';
 COMMENT ON COLUMN procedure_branch_decisions.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN procedure_branch_decisions.organization_id IS 'connetto organization owning the parent run.';
+COMMENT ON COLUMN procedure_branch_decisions.parent_procedure_namespace_id IS 'Namespace of `parent_procedure_id`.';
+COMMENT ON COLUMN procedure_branch_decisions.parent_procedure_id IS 'Parent run deciding.';
 COMMENT ON COLUMN procedure_branch_decisions.step_namespace_id IS 'Namespace of `step_id`.';
 COMMENT ON COLUMN procedure_branch_decisions.step_id IS 'Step of the decision.';
 COMMENT ON COLUMN procedure_branch_decisions.parent_template_namespace_id IS 'Namespace of `parent_template_id`.';
@@ -1169,8 +1174,10 @@ CREATE TABLE procedure_loop_decisions (
     decision_kind_id TEXT NOT NULL GENERATED ALWAYS AS ('loop') STORED,
     organization_namespace_id UUID NOT NULL,
     organization_id UUID NOT NULL,
-    FOREIGN KEY (namespace_id, id, decision_kind_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_decisions (namespace_id, id, decision_kind_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
+    parent_procedure_namespace_id UUID NOT NULL,
+    parent_procedure_id UUID NOT NULL,
+    FOREIGN KEY (namespace_id, id, decision_kind_id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_decisions (namespace_id, id, decision_kind_id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     outcome_id TEXT NOT NULL REFERENCES asset_outcome_kinds (id),
     proposed_outcome_id TEXT REFERENCES asset_outcome_kinds (id),
     note TEXT CHECK (note <> '' AND length(note) <= 65536),
@@ -1182,6 +1189,8 @@ COMMENT ON COLUMN procedure_loop_decisions.id IS 'Identifier of the decision thi
 COMMENT ON COLUMN procedure_loop_decisions.decision_kind_id IS 'Constant `loop`, the kind of the decision.';
 COMMENT ON COLUMN procedure_loop_decisions.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN procedure_loop_decisions.organization_id IS 'connetto organization owning the parent run.';
+COMMENT ON COLUMN procedure_loop_decisions.parent_procedure_namespace_id IS 'Namespace of `parent_procedure_id`.';
+COMMENT ON COLUMN procedure_loop_decisions.parent_procedure_id IS 'Parent run deciding.';
 COMMENT ON COLUMN procedure_loop_decisions.outcome_id IS '`again`, `done` or `failed`.';
 COMMENT ON COLUMN procedure_loop_decisions.proposed_outcome_id IS 'Outcome the decision rule proposed, absent when it proposed none.';
 COMMENT ON COLUMN procedure_loop_decisions.note IS 'Free-text note, the reason of a failure.';
@@ -1197,8 +1206,10 @@ CREATE TABLE procedure_failure_decisions (
     decision_kind_id TEXT NOT NULL GENERATED ALWAYS AS ('failure') STORED,
     organization_namespace_id UUID NOT NULL,
     organization_id UUID NOT NULL,
-    FOREIGN KEY (namespace_id, id, decision_kind_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_decisions (namespace_id, id, decision_kind_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
+    parent_procedure_namespace_id UUID NOT NULL,
+    parent_procedure_id UUID NOT NULL,
+    FOREIGN KEY (namespace_id, id, decision_kind_id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_decisions (namespace_id, id, decision_kind_id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     failed BOOLEAN NOT NULL,
     proposed_failed BOOLEAN,
     note TEXT CHECK (note <> '' AND length(note) <= 65536),
@@ -1210,6 +1221,8 @@ COMMENT ON COLUMN procedure_failure_decisions.id IS 'Identifier of the decision 
 COMMENT ON COLUMN procedure_failure_decisions.decision_kind_id IS 'Constant `failure`, the kind of the decision.';
 COMMENT ON COLUMN procedure_failure_decisions.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN procedure_failure_decisions.organization_id IS 'connetto organization owning the parent run.';
+COMMENT ON COLUMN procedure_failure_decisions.parent_procedure_namespace_id IS 'Namespace of `parent_procedure_id`.';
+COMMENT ON COLUMN procedure_failure_decisions.parent_procedure_id IS 'Parent run deciding.';
 COMMENT ON COLUMN procedure_failure_decisions.failed IS 'Whether the sample fails.';
 COMMENT ON COLUMN procedure_failure_decisions.proposed_failed IS 'What the failure rule or a passed time limit proposed, absent for a failure decided by hand.';
 COMMENT ON COLUMN procedure_failure_decisions.note IS 'Free-text note, the reason of a failure decided by hand.';
@@ -1221,8 +1234,10 @@ CREATE TABLE procedure_skip_decisions (
     decision_kind_id TEXT NOT NULL GENERATED ALWAYS AS ('skip') STORED,
     organization_namespace_id UUID NOT NULL,
     organization_id UUID NOT NULL,
-    FOREIGN KEY (namespace_id, id, decision_kind_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_decisions (namespace_id, id, decision_kind_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
+    parent_procedure_namespace_id UUID NOT NULL,
+    parent_procedure_id UUID NOT NULL,
+    FOREIGN KEY (namespace_id, id, decision_kind_id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_decisions (namespace_id, id, decision_kind_id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     note TEXT CHECK (note <> '' AND length(note) <= 65536)
 );
 COMMENT ON TABLE procedure_skip_decisions IS 'A sample skipping a step.';
@@ -1231,6 +1246,8 @@ COMMENT ON COLUMN procedure_skip_decisions.id IS 'Identifier of the decision thi
 COMMENT ON COLUMN procedure_skip_decisions.decision_kind_id IS 'Constant `skip`, the kind of the decision.';
 COMMENT ON COLUMN procedure_skip_decisions.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN procedure_skip_decisions.organization_id IS 'connetto organization owning the parent run.';
+COMMENT ON COLUMN procedure_skip_decisions.parent_procedure_namespace_id IS 'Namespace of `parent_procedure_id`.';
+COMMENT ON COLUMN procedure_skip_decisions.parent_procedure_id IS 'Parent run deciding.';
 COMMENT ON COLUMN procedure_skip_decisions.note IS 'Free-text note, why the step is skipped.';
 
 CREATE TABLE procedure_decision_inputs (
@@ -1239,10 +1256,12 @@ CREATE TABLE procedure_decision_inputs (
     PRIMARY KEY (namespace_id, id),
     organization_namespace_id UUID NOT NULL,
     organization_id UUID NOT NULL,
+    parent_procedure_namespace_id UUID NOT NULL,
+    parent_procedure_id UUID NOT NULL,
     decision_namespace_id UUID NOT NULL,
     decision_id UUID NOT NULL,
-    FOREIGN KEY (decision_namespace_id, decision_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_decisions (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
+    FOREIGN KEY (decision_namespace_id, decision_id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_decisions (namespace_id, id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     read_name TEXT NOT NULL CHECK (read_name <> '' AND length(read_name) <= 255),
     value_namespace_id UUID,
     value_id UUID,
@@ -1264,13 +1283,16 @@ CREATE TABLE procedure_decision_inputs (
         OR (value_id IS NULL AND now_instant IS NULL AND unwritten_variable_id IS NOT NULL)),
     CONSTRAINT procedure_decision_inputs_unwritten_variable_fkey FOREIGN KEY (unwritten_variable_template_namespace_id, unwritten_variable_template_id, unwritten_variable_namespace_id, unwritten_variable_id)
         REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id) DEFERRABLE INITIALLY DEFERRED,
-    CONSTRAINT procedure_decision_inputs_decision_read_name_key UNIQUE (decision_namespace_id, decision_id, read_name, organization_namespace_id, organization_id)
+    CONSTRAINT procedure_decision_inputs_decision_read_name_key UNIQUE (decision_namespace_id, decision_id, read_name, parent_procedure_namespace_id, parent_procedure_id,
+        organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_decision_inputs IS 'A name a decision read, with the stored value, the device instant of `now` or the variable it found unwritten.';
 COMMENT ON COLUMN procedure_decision_inputs.namespace_id IS 'Namespace this row''s identifier lives in.';
 COMMENT ON COLUMN procedure_decision_inputs.id IS 'Identifier of the input.';
 COMMENT ON COLUMN procedure_decision_inputs.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN procedure_decision_inputs.organization_id IS 'connetto organization owning the parent run.';
+COMMENT ON COLUMN procedure_decision_inputs.parent_procedure_namespace_id IS 'Namespace of `parent_procedure_id`.';
+COMMENT ON COLUMN procedure_decision_inputs.parent_procedure_id IS 'Parent run deciding.';
 COMMENT ON COLUMN procedure_decision_inputs.decision_namespace_id IS 'Namespace of `decision_id`.';
 COMMENT ON COLUMN procedure_decision_inputs.decision_id IS 'Decision reading the name.';
 COMMENT ON COLUMN procedure_decision_inputs.read_name IS 'Name the rule read.';
@@ -1294,15 +1316,18 @@ CREATE TABLE procedure_decision_evaluations (
     PRIMARY KEY (namespace_id, id),
     organization_namespace_id UUID NOT NULL,
     organization_id UUID NOT NULL,
+    parent_procedure_namespace_id UUID NOT NULL,
+    parent_procedure_id UUID NOT NULL,
     decision_namespace_id UUID NOT NULL,
     decision_id UUID NOT NULL,
     step_namespace_id UUID NOT NULL,
     step_id UUID NOT NULL,
     parent_template_namespace_id UUID NOT NULL,
     parent_template_id UUID NOT NULL,
-    FOREIGN KEY (decision_namespace_id, decision_id, step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_decisions (namespace_id, id, step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, organization_namespace_id,
-            organization_id) ON DELETE CASCADE,
+    FOREIGN KEY (decision_namespace_id, decision_id, step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, parent_procedure_namespace_id, parent_procedure_id,
+        organization_namespace_id, organization_id)
+        REFERENCES procedure_decisions (namespace_id, id, step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, parent_procedure_namespace_id, parent_procedure_id,
+            organization_namespace_id, organization_id) ON DELETE CASCADE,
     value_namespace_id UUID NOT NULL,
     value_id UUID NOT NULL,
     value_resource_namespace_id UUID NOT NULL,
@@ -1327,14 +1352,17 @@ CREATE TABLE procedure_decision_evaluations (
         REFERENCES app_installations (organization_namespace_id, organization_id, namespace_id, id),
     CONSTRAINT procedure_decision_evaluations_one_confirmer CHECK ((confirmed_by_id IS NOT NULL) <> (confirmed_by_installation_id IS NOT NULL)),
     confirmed_at TIMESTAMPTZ NOT NULL CHECK (confirmed_at <= now() + interval '5 minutes'),
-    CONSTRAINT procedure_decision_evaluations_decision_correction_key UNIQUE (decision_namespace_id, decision_id, value_resource_namespace_id, value_resource_id, value_namespace_id, value_id, organization_namespace_id, organization_id),
-    UNIQUE (namespace_id, id, organization_namespace_id, organization_id)
+    CONSTRAINT procedure_decision_evaluations_decision_correction_key UNIQUE (decision_namespace_id, decision_id, value_resource_namespace_id, value_resource_id, value_namespace_id, value_id,
+        parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_decision_evaluations IS 'A decision evaluated again on a corrected value, with the outcome confirmed.';
 COMMENT ON COLUMN procedure_decision_evaluations.namespace_id IS 'Namespace this row''s identifier lives in.';
 COMMENT ON COLUMN procedure_decision_evaluations.id IS 'Identifier of the evaluation.';
 COMMENT ON COLUMN procedure_decision_evaluations.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN procedure_decision_evaluations.organization_id IS 'connetto organization owning the parent run.';
+COMMENT ON COLUMN procedure_decision_evaluations.parent_procedure_namespace_id IS 'Namespace of `parent_procedure_id`.';
+COMMENT ON COLUMN procedure_decision_evaluations.parent_procedure_id IS 'Parent run deciding.';
 COMMENT ON COLUMN procedure_decision_evaluations.decision_namespace_id IS 'Namespace of `decision_id`.';
 COMMENT ON COLUMN procedure_decision_evaluations.decision_id IS 'Decision evaluated again.';
 COMMENT ON COLUMN procedure_decision_evaluations.step_namespace_id IS 'Namespace of `step_id`.';
@@ -1356,7 +1384,7 @@ COMMENT ON COLUMN procedure_decision_evaluations.confirmed_by_installation_id IS
 COMMENT ON COLUMN procedure_decision_evaluations.confirmed_at IS 'When the outcome was confirmed, by the clock of the device that recorded it.';
 -- Supports lookups by `decision_id` and the cascade from `procedure_decisions`.
 CREATE INDEX ON procedure_decision_evaluations (decision_namespace_id, decision_id, step_namespace_id, step_id, parent_template_namespace_id, parent_template_id,
-    organization_namespace_id, organization_id);
+    parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id);
 -- Supports lookups by `value_id` and its foreign key check.
 CREATE INDEX ON procedure_decision_evaluations (value_resource_namespace_id, value_resource_id, value_namespace_id, value_id, organization_namespace_id, organization_id);
 -- Supports lookups by `chosen_template_id` and its foreign key check.
@@ -1375,10 +1403,12 @@ CREATE TABLE procedure_decision_evaluation_inputs (
     PRIMARY KEY (namespace_id, id),
     organization_namespace_id UUID NOT NULL,
     organization_id UUID NOT NULL,
+    parent_procedure_namespace_id UUID NOT NULL,
+    parent_procedure_id UUID NOT NULL,
     evaluation_namespace_id UUID NOT NULL,
     evaluation_id UUID NOT NULL,
-    FOREIGN KEY (evaluation_namespace_id, evaluation_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_decision_evaluations (namespace_id, id, organization_namespace_id, organization_id) ON DELETE CASCADE,
+    FOREIGN KEY (evaluation_namespace_id, evaluation_id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_decision_evaluations (namespace_id, id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     read_name TEXT NOT NULL CHECK (read_name <> '' AND length(read_name) <= 255),
     value_namespace_id UUID,
     value_id UUID,
@@ -1400,13 +1430,16 @@ CREATE TABLE procedure_decision_evaluation_inputs (
         OR (value_id IS NULL AND now_instant IS NULL AND unwritten_variable_id IS NOT NULL)),
     CONSTRAINT procedure_decision_evaluation_inputs_unwritten_variable_fkey FOREIGN KEY (unwritten_variable_template_namespace_id, unwritten_variable_template_id, unwritten_variable_namespace_id, unwritten_variable_id)
         REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id) DEFERRABLE INITIALLY DEFERRED,
-    CONSTRAINT procedure_decision_evaluation_inputs_evaluation_read_name_key UNIQUE (evaluation_namespace_id, evaluation_id, read_name, organization_namespace_id, organization_id)
+    CONSTRAINT procedure_decision_evaluation_inputs_evaluation_read_name_key UNIQUE (evaluation_namespace_id, evaluation_id, read_name,
+        parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_decision_evaluation_inputs IS 'A name an evaluation read, in the three forms of a decision input.';
 COMMENT ON COLUMN procedure_decision_evaluation_inputs.namespace_id IS 'Namespace this row''s identifier lives in.';
 COMMENT ON COLUMN procedure_decision_evaluation_inputs.id IS 'Identifier of the input.';
 COMMENT ON COLUMN procedure_decision_evaluation_inputs.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN procedure_decision_evaluation_inputs.organization_id IS 'connetto organization owning the parent run.';
+COMMENT ON COLUMN procedure_decision_evaluation_inputs.parent_procedure_namespace_id IS 'Namespace of `parent_procedure_id`.';
+COMMENT ON COLUMN procedure_decision_evaluation_inputs.parent_procedure_id IS 'Parent run deciding.';
 COMMENT ON COLUMN procedure_decision_evaluation_inputs.evaluation_namespace_id IS 'Namespace of `evaluation_id`.';
 COMMENT ON COLUMN procedure_decision_evaluation_inputs.evaluation_id IS 'Evaluation reading the name.';
 COMMENT ON COLUMN procedure_decision_evaluation_inputs.read_name IS 'Name the rule read.';
@@ -1508,8 +1541,9 @@ CREATE TABLE procedure_step_stop_samples (
         REFERENCES asset_collection_elements (collection_namespace_id, collection_id, collection_resource_namespace_id, collection_resource_id, asset_namespace_id,
             asset_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
     iteration BIGINT NOT NULL DEFAULT 1,
-    CONSTRAINT procedure_step_stop_samples_stop_asset_key UNIQUE (stop_namespace_id, stop_id, asset_namespace_id, asset_id, organization_namespace_id, organization_id),
-    UNIQUE (namespace_id, id, stop_kind_id, organization_namespace_id, organization_id)
+    CONSTRAINT procedure_step_stop_samples_stop_asset_key UNIQUE (stop_namespace_id, stop_id, asset_namespace_id, asset_id, parent_procedure_namespace_id, parent_procedure_id,
+        organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, stop_kind_id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_step_stop_samples IS 'A sample a stop holds, at the pass of the step for it.';
 COMMENT ON COLUMN procedure_step_stop_samples.namespace_id IS 'Namespace this row''s identifier lives in.';
@@ -1539,11 +1573,14 @@ CREATE TABLE procedure_stop_reversals (
     PRIMARY KEY (namespace_id, id),
     organization_namespace_id UUID NOT NULL,
     organization_id UUID NOT NULL,
+    parent_procedure_namespace_id UUID NOT NULL,
+    parent_procedure_id UUID NOT NULL,
     stop_sample_namespace_id UUID NOT NULL,
     stop_sample_id UUID NOT NULL,
     stop_kind_id TEXT NOT NULL GENERATED ALWAYS AS ('ended') STORED,
-    CONSTRAINT procedure_stop_reversals_stop_sample_fkey FOREIGN KEY (stop_sample_namespace_id, stop_sample_id, stop_kind_id, organization_namespace_id, organization_id)
-        REFERENCES procedure_step_stop_samples (namespace_id, id, stop_kind_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
+    CONSTRAINT procedure_stop_reversals_stop_sample_fkey FOREIGN KEY (stop_sample_namespace_id, stop_sample_id, stop_kind_id, parent_procedure_namespace_id, parent_procedure_id,
+        organization_namespace_id, organization_id)
+        REFERENCES procedure_step_stop_samples (namespace_id, id, stop_kind_id, parent_procedure_namespace_id, parent_procedure_id, organization_namespace_id, organization_id) ON DELETE CASCADE,
     reason TEXT NOT NULL CONSTRAINT procedure_stop_reversals_reason CHECK (reason <> '' AND length(reason) <= 8192),
     reversed_by_id UUID REFERENCES users (id),
     reversed_by_installation_namespace_id UUID,
@@ -1552,13 +1589,16 @@ CREATE TABLE procedure_stop_reversals (
     FOREIGN KEY (organization_namespace_id, organization_id, reversed_by_installation_namespace_id, reversed_by_installation_id)
         REFERENCES app_installations (organization_namespace_id, organization_id, namespace_id, id),
     reversed_at TIMESTAMPTZ NOT NULL CHECK (reversed_at <= now() + interval '5 minutes'),
-    CONSTRAINT procedure_stop_reversals_stop_sample_key UNIQUE (stop_sample_namespace_id, stop_sample_id, organization_namespace_id, organization_id)
+    CONSTRAINT procedure_stop_reversals_stop_sample_key UNIQUE (stop_sample_namespace_id, stop_sample_id, parent_procedure_namespace_id, parent_procedure_id,
+        organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_stop_reversals IS 'The reversal of an end for one sample, which returns it to its step.';
 COMMENT ON COLUMN procedure_stop_reversals.namespace_id IS 'Namespace this row''s identifier lives in.';
 COMMENT ON COLUMN procedure_stop_reversals.id IS 'Identifier of the reversal.';
 COMMENT ON COLUMN procedure_stop_reversals.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN procedure_stop_reversals.organization_id IS 'connetto organization owning the parent run.';
+COMMENT ON COLUMN procedure_stop_reversals.parent_procedure_namespace_id IS 'Namespace of `parent_procedure_id`.';
+COMMENT ON COLUMN procedure_stop_reversals.parent_procedure_id IS 'Parent run whose stop is reversed.';
 COMMENT ON COLUMN procedure_stop_reversals.stop_sample_namespace_id IS 'Namespace of `stop_sample_id`.';
 COMMENT ON COLUMN procedure_stop_reversals.stop_sample_id IS 'Sample of an ended stop the reversal returns.';
 COMMENT ON COLUMN procedure_stop_reversals.stop_kind_id IS 'Constant `ended`, the only kind of stop reversed.';
@@ -7046,16 +7086,15 @@ GRANT SELECT, INSERT ON procedure_loop_decisions TO authenticated, bot_installat
 ALTER TABLE procedure_loop_decisions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_loop_decisions FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedure_loop_decisions_select ON procedure_loop_decisions FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY procedure_loop_decisions_insert ON procedure_loop_decisions FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision)
-        AND (namespace_id, id) IN (
-        SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision
-        WHERE EXISTS (SELECT 1 FROM public.procedures parent
-            WHERE (parent.namespace_id, parent.id) = (decision.parent_procedure_namespace_id, decision.parent_procedure_id) AND NOT parent.archived)
-          AND ((decision.organization_namespace_id, decision.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-            OR (decision.parent_procedure_namespace_id, decision.parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT parent.namespace_id, parent.id FROM public.procedures parent WHERE NOT parent.archived));
 CREATE POLICY procedure_loop_decisions_blocked ON procedure_loop_decisions AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
@@ -7064,16 +7103,15 @@ GRANT SELECT, INSERT ON procedure_branch_decisions TO authenticated, bot_install
 ALTER TABLE procedure_branch_decisions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_branch_decisions FORCE ROW LEVEL SECURITY;
 CREATE POLICY procedure_branch_decisions_select ON procedure_branch_decisions FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY procedure_branch_decisions_insert ON procedure_branch_decisions FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision)
-        AND (namespace_id, id) IN (
-        SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision
-        WHERE EXISTS (SELECT 1 FROM public.procedures parent
-            WHERE (parent.namespace_id, parent.id) = (decision.parent_procedure_namespace_id, decision.parent_procedure_id) AND NOT parent.archived)
-          AND ((decision.organization_namespace_id, decision.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-            OR (decision.parent_procedure_namespace_id, decision.parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT parent.namespace_id, parent.id FROM public.procedures parent WHERE NOT parent.archived));
 CREATE POLICY procedure_branch_decisions_alternatives_insert ON procedure_branch_decisions AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK ((step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, chosen_template_namespace_id, chosen_template_id)
         IN (SELECT alternative.step_namespace_id, alternative.step_id, alternative.parent_template_namespace_id, alternative.parent_template_id, alternative.child_template_namespace_id, alternative.child_template_id FROM public.procedure_template_step_alternatives alternative)
@@ -7603,45 +7641,43 @@ CREATE POLICY procedure_load_samples_blocked ON procedure_load_samples AS RESTRI
 -- The views of a batch read these tables, and each step granting a write on one brings its insert policy.
 GRANT SELECT, INSERT ON procedure_failure_decisions TO authenticated, bot_installation, delegated;
 CREATE POLICY procedure_failure_decisions_select ON procedure_failure_decisions FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY procedure_failure_decisions_insert ON procedure_failure_decisions FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision)
-        AND (namespace_id, id) IN (
-        SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision
-        WHERE EXISTS (SELECT 1 FROM public.procedures parent
-            WHERE (parent.namespace_id, parent.id) = (decision.parent_procedure_namespace_id, decision.parent_procedure_id) AND NOT parent.archived)
-          AND ((decision.organization_namespace_id, decision.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-            OR (decision.parent_procedure_namespace_id, decision.parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT parent.namespace_id, parent.id FROM public.procedures parent WHERE NOT parent.archived));
 CREATE POLICY procedure_failure_decisions_blocked ON procedure_failure_decisions AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 GRANT SELECT, INSERT ON procedure_skip_decisions TO authenticated, bot_installation, delegated;
 CREATE POLICY procedure_skip_decisions_select ON procedure_skip_decisions FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((namespace_id, id) IN (SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY procedure_skip_decisions_insert ON procedure_skip_decisions FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (namespace_id, id) IN (SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision)
-        AND (namespace_id, id) IN (
-        SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision
-        WHERE EXISTS (SELECT 1 FROM public.procedures parent
-            WHERE (parent.namespace_id, parent.id) = (decision.parent_procedure_namespace_id, decision.parent_procedure_id) AND NOT parent.archived)
-          AND ((decision.organization_namespace_id, decision.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-            OR (decision.parent_procedure_namespace_id, decision.parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT parent.namespace_id, parent.id FROM public.procedures parent WHERE NOT parent.archived));
 CREATE POLICY procedure_skip_decisions_blocked ON procedure_skip_decisions AS RESTRICTIVE FOR ALL TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 GRANT SELECT, INSERT ON procedure_decision_inputs TO authenticated, bot_installation, delegated;
 CREATE POLICY procedure_decision_inputs_select ON procedure_decision_inputs FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((decision_namespace_id, decision_id) IN (SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY procedure_decision_inputs_insert ON procedure_decision_inputs FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (decision_namespace_id, decision_id) IN (
-        SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision
-        WHERE EXISTS (SELECT 1 FROM public.procedures parent
-            WHERE (parent.namespace_id, parent.id) = (decision.parent_procedure_namespace_id, decision.parent_procedure_id) AND NOT parent.archived)
-          AND ((decision.organization_namespace_id, decision.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-            OR (decision.parent_procedure_namespace_id, decision.parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT parent.namespace_id, parent.id FROM public.procedures parent WHERE NOT parent.archived)
         AND (value_id IS NULL OR (value_resource_namespace_id, value_resource_id, value_namespace_id, value_id)
             IN (SELECT held.resource_namespace_id, held.resource_id, held.namespace_id, held.id FROM public.values held))
         AND (unwritten_variable_id IS NULL OR (unwritten_variable_template_namespace_id, unwritten_variable_template_id, unwritten_variable_namespace_id, unwritten_variable_id)
@@ -7675,15 +7711,15 @@ CREATE POLICY procedure_step_stops_blocked ON procedure_step_stops AS RESTRICTIV
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 GRANT SELECT, INSERT ON procedure_step_stop_samples TO authenticated, bot_installation, delegated;
 CREATE POLICY procedure_step_stop_samples_select ON procedure_step_stop_samples FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((stop_namespace_id, stop_id) IN (SELECT stop.namespace_id, stop.id FROM public.procedure_step_stops stop));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY procedure_step_stop_samples_insert ON procedure_step_stop_samples FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (stop_namespace_id, stop_id) IN (
-        SELECT stop.namespace_id, stop.id FROM public.procedure_step_stops stop
-        WHERE EXISTS (SELECT 1 FROM public.procedures parent
-            WHERE (parent.namespace_id, parent.id) = (stop.parent_procedure_namespace_id, stop.parent_procedure_id) AND NOT parent.archived)
-          AND ((stop.organization_namespace_id, stop.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-            OR (stop.parent_procedure_namespace_id, stop.parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT parent.namespace_id, parent.id FROM public.procedures parent WHERE NOT parent.archived)
         AND (for_each_value_namespace_id, for_each_value_id, parent_procedure_namespace_id, parent_procedure_id, asset_namespace_id, asset_id, organization_namespace_id, organization_id)
             IN (SELECT element.collection_namespace_id, element.collection_id, element.collection_resource_namespace_id, element.collection_resource_id,
                 element.asset_namespace_id, element.asset_id, element.organization_namespace_id, element.organization_id
@@ -7693,17 +7729,15 @@ CREATE POLICY procedure_step_stop_samples_blocked ON procedure_step_stop_samples
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 GRANT SELECT, INSERT ON procedure_stop_reversals TO authenticated, bot_installation, delegated;
 CREATE POLICY procedure_stop_reversals_select ON procedure_stop_reversals FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((stop_sample_namespace_id, stop_sample_id) IN (SELECT stopped.namespace_id, stopped.id FROM public.procedure_step_stop_samples stopped));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY procedure_stop_reversals_insert ON procedure_stop_reversals FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (stop_sample_namespace_id, stop_sample_id) IN (
-        SELECT stopped.namespace_id, stopped.id FROM public.procedure_step_stop_samples stopped
-        WHERE (stopped.stop_namespace_id, stopped.stop_id) IN (
-        SELECT stop.namespace_id, stop.id FROM public.procedure_step_stops stop
-        WHERE EXISTS (SELECT 1 FROM public.procedures parent
-            WHERE (parent.namespace_id, parent.id) = (stop.parent_procedure_namespace_id, stop.parent_procedure_id) AND NOT parent.archived)
-          AND ((stop.organization_namespace_id, stop.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-            OR (stop.parent_procedure_namespace_id, stop.parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))));
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT parent.namespace_id, parent.id FROM public.procedures parent WHERE NOT parent.archived));
 CREATE POLICY procedure_stop_reversals_user_insert ON procedure_stop_reversals AS RESTRICTIVE FOR INSERT TO authenticated, delegated
     WITH CHECK (reversed_by_id = (SELECT authz.user_id())
         AND reversed_by_installation_namespace_id IS NULL
@@ -7811,14 +7845,15 @@ CREATE POLICY value_deviations_blocked ON value_deviations AS RESTRICTIVE FOR AL
 
 GRANT SELECT, INSERT ON procedure_decision_evaluations TO authenticated, bot_installation, delegated;
 CREATE POLICY procedure_decision_evaluations_select ON procedure_decision_evaluations FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((decision_namespace_id, decision_id) IN (SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY procedure_decision_evaluations_insert ON procedure_decision_evaluations FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (decision_namespace_id, decision_id) IN (SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision
-            WHERE EXISTS (SELECT 1 FROM public.procedures parent
-                WHERE (parent.namespace_id, parent.id) = (decision.parent_procedure_namespace_id, decision.parent_procedure_id) AND NOT parent.archived)
-              AND ((decision.organization_namespace_id, decision.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-                OR (decision.parent_procedure_namespace_id, decision.parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT parent.namespace_id, parent.id FROM public.procedures parent WHERE NOT parent.archived)
         AND (value_resource_namespace_id, value_resource_id, value_namespace_id, value_id)
             IN (SELECT held.resource_namespace_id, held.resource_id, held.namespace_id, held.id FROM public.values held)
         AND (chosen_template_id IS NULL OR (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, chosen_template_namespace_id, chosen_template_id)
@@ -7839,15 +7874,15 @@ CREATE POLICY procedure_decision_evaluations_installation_insert ON procedure_de
 
 GRANT SELECT, INSERT ON procedure_decision_evaluation_inputs TO authenticated, bot_installation, delegated;
 CREATE POLICY procedure_decision_evaluation_inputs_select ON procedure_decision_evaluation_inputs FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((evaluation_namespace_id, evaluation_id) IN (SELECT evaluation.namespace_id, evaluation.id FROM public.procedure_decision_evaluations evaluation));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+        OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY procedure_decision_evaluation_inputs_insert ON procedure_decision_evaluation_inputs FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
-        AND (evaluation_namespace_id, evaluation_id) IN (SELECT evaluation.namespace_id, evaluation.id FROM public.procedure_decision_evaluations evaluation
-            WHERE (evaluation.decision_namespace_id, evaluation.decision_id) IN (SELECT decision.namespace_id, decision.id FROM public.procedure_decisions decision
-            WHERE EXISTS (SELECT 1 FROM public.procedures parent
-                WHERE (parent.namespace_id, parent.id) = (decision.parent_procedure_namespace_id, decision.parent_procedure_id) AND NOT parent.archived)
-              AND ((decision.organization_namespace_id, decision.organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
-                OR (decision.parent_procedure_namespace_id, decision.parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))))
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+            OR (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (parent_procedure_namespace_id, parent_procedure_id) IN (SELECT parent.namespace_id, parent.id FROM public.procedures parent WHERE NOT parent.archived)
         AND (value_id IS NULL OR (value_resource_namespace_id, value_resource_id, value_namespace_id, value_id)
             IN (SELECT held.resource_namespace_id, held.resource_id, held.namespace_id, held.id FROM public.values held))
         AND (unwritten_variable_id IS NULL OR (unwritten_variable_template_namespace_id, unwritten_variable_template_id, unwritten_variable_namespace_id, unwritten_variable_id)
