@@ -47,7 +47,7 @@ aps-traits.workspace = true
 
 [dev-dependencies]
 aps-assets.workspace = true
-aps-procedure_statuses.workspace = true
+aps-procedures.workspace = true
 aps = { path = "../../aps/aps" }
 aps-public-value_storage.workspace = true
 procedure-like.workspace = true

@@ -14,9 +14,9 @@ aps-public-table_kind.workspace = true
 rosetta-utc.workspace = true
 aps-resources.workspace = true
 aps-app_installations.workspace = true
-aps-procedure_statuses.workspace = true
+aps-procedures.workspace = true
 aps-users.workspace = true
-aps-value_kinds.workspace = true
+aps-quantity_kinds.workspace = true
 aps-values.workspace = true
 
 [lints]

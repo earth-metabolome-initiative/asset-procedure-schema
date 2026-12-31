@@ -2,11 +2,11 @@
 SET search_path = public, postgis, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(15);
+SELECT plan(18);
 
 -- An INSERT grant alone does not open a catalog table, whose policies only let `authenticated` read it.
 RESET ROLE;
-GRANT INSERT ON table_names, slot_roles, slot_role_pairs, drawing_views, parameter_value_kinds, procedure_template_states, procedure_statuses TO authenticated, bot_installation, delegated;
+GRANT INSERT ON table_names, slot_roles, slot_role_pairs, drawing_views, drawing_materials, parameter_value_kinds, procedure_template_states, procedure_statuses TO authenticated, bot_installation, delegated;
 SET ROLE authenticated;
 
 SELECT isnt_empty($query$SELECT id FROM table_names$query$, 'table_names is readable');
@@ -23,6 +23,12 @@ SELECT throws_ok($statement$INSERT INTO slot_role_pairs (child_role_id, parent_r
 SELECT isnt_empty($query$SELECT id FROM drawing_views$query$, 'drawing_views is readable');
 SELECT throws_ok($statement$INSERT INTO drawing_views (id) VALUES ('forbidden')$statement$, '42501',
   'new row violates row-level security policy for table "drawing_views"', 'drawing_views refuses authenticated inserts');
+SELECT isnt_empty($query$SELECT id FROM drawing_materials$query$, 'drawing_materials is readable');
+SELECT throws_ok($statement$INSERT INTO drawing_materials (id, toughness, smallest, uptake_s) VALUES ('forbidden', 1, 1, 1)$statement$, '42501',
+  'new row violates row-level security policy for table "drawing_materials"', 'drawing_materials refuses authenticated inserts');
+RESET ROLE;
+SELECT throws_ok($statement$INSERT INTO drawing_materials (id, toughness, smallest, uptake_s) VALUES ('weightless', 0, 1, 1)$statement$, '23514', NULL, 'a drawing material takes energy to crack');
+SET ROLE authenticated;
 SELECT isnt_empty($query$SELECT id FROM parameter_value_kinds$query$, 'parameter_value_kinds is readable');
 SELECT throws_ok($statement$INSERT INTO parameter_value_kinds (id) VALUES ('forbidden')$statement$, '42501',
   'new row violates row-level security policy for table "parameter_value_kinds"', 'parameter_value_kinds refuses authenticated inserts');

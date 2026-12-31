@@ -1164,6 +1164,19 @@ CREATE POLICY disposal_procedures_scope_update ON disposal_procedures AS RESTRIC
   WITH CHECK ((SELECT authz.scope_allows('disposal_procedures', 'update'::authz.list_verb))
     AND (SELECT authz.scope_allows('disposal_procedures', 'read'::authz.list_verb)));
 
+CREATE POLICY drawing_materials_scope_read ON drawing_materials AS RESTRICTIVE FOR SELECT TO bot_installation, delegated
+  USING ((SELECT authz.scope_allows('drawing_materials', 'read'::authz.list_verb)));
+
+CREATE POLICY drawing_materials_scope_insert ON drawing_materials AS RESTRICTIVE FOR INSERT TO bot_installation, delegated
+  WITH CHECK ((SELECT authz.scope_allows('drawing_materials', 'insert'::authz.list_verb))
+    AND (SELECT authz.scope_allows('drawing_materials', 'read'::authz.list_verb)));
+
+CREATE POLICY drawing_materials_scope_update ON drawing_materials AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
+  USING ((SELECT authz.scope_allows('drawing_materials', 'update'::authz.list_verb))
+    AND (SELECT authz.scope_allows('drawing_materials', 'read'::authz.list_verb)))
+  WITH CHECK ((SELECT authz.scope_allows('drawing_materials', 'update'::authz.list_verb))
+    AND (SELECT authz.scope_allows('drawing_materials', 'read'::authz.list_verb)));
+
 CREATE POLICY drawing_views_scope_read ON drawing_views AS RESTRICTIVE FOR SELECT TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('drawing_views', 'read'::authz.list_verb)));
 
