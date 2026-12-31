@@ -1,7 +1,7 @@
 //! The slots and steps a procedure template declares.
 
-use aps_asset_model_ancestors::*;
 use aps_asset_models::*;
+use aps_procedure_template_step_alternatives::*;
 use aps_procedure_template_steps::*;
 use aps_procedure_templates::*;
 use aps_slot_roles::*;

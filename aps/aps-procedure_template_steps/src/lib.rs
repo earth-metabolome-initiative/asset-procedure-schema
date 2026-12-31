@@ -725,6 +725,319 @@ pub mod procedure_template_step_edges_model {
     );
 }
 pub use procedure_template_step_edges_model::*;
+pub mod procedure_template_step_time_limits_model {
+    #[derive(
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+        ::diesel::Queryable,
+        ::diesel::Selectable,
+        ::diesel::Identifiable,
+        ::diesel_builders::prelude::TableModel,
+    )]
+    /// How long after an earlier step a sample may start a step. A passed limit
+    /// proposes the failure of the sample and refuses nothing.
+    #[diesel(primary_key(
+        parent_template_namespace_id,
+        parent_template_id,
+        step_namespace_id,
+        step_id,
+        from_step_namespace_id,
+        from_step_id
+    ))]
+    #[table_model(
+        foreign_key(
+            (
+                step_namespace_id,
+                step_id,
+                parent_template_namespace_id,
+                parent_template_id,
+                step_value_kind_id,
+                organization_namespace_id,
+                organization_id
+            ),
+            (
+                ::aps_procedure_template_steps::procedure_template_steps::namespace_id,
+                ::aps_procedure_template_steps::procedure_template_steps::id,
+                ::aps_procedure_template_steps::procedure_template_steps::parent_template_namespace_id,
+                ::aps_procedure_template_steps::procedure_template_steps::parent_template_id,
+                ::aps_procedure_template_steps::procedure_template_steps::for_each_variable_value_kind_id,
+                ::aps_procedure_template_steps::procedure_template_steps::organization_namespace_id,
+                ::aps_procedure_template_steps::procedure_template_steps::organization_id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                from_step_namespace_id,
+                from_step_id,
+                parent_template_namespace_id,
+                parent_template_id,
+                organization_namespace_id,
+                organization_id
+            ),
+            (
+                ::aps_procedure_template_steps::procedure_template_steps::namespace_id,
+                ::aps_procedure_template_steps::procedure_template_steps::id,
+                ::aps_procedure_template_steps::procedure_template_steps::parent_template_namespace_id,
+                ::aps_procedure_template_steps::procedure_template_steps::parent_template_id,
+                ::aps_procedure_template_steps::procedure_template_steps::organization_namespace_id,
+                ::aps_procedure_template_steps::procedure_template_steps::organization_id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                parent_template_namespace_id,
+                parent_template_id,
+                root_kind,
+                organization_namespace_id,
+                organization_id
+            ),
+            (
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::kind,
+                ::aps_procedure_templates::procedure_templates::organization_namespace_id,
+                ::aps_procedure_templates::procedure_templates::organization_id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                parent_template_namespace_id,
+                parent_template_id,
+                duration_variable_namespace_id,
+                duration_variable_id,
+                organization_namespace_id,
+                organization_id
+            ),
+            (
+                ::aps_value_declarations::value_declarations::owner_namespace_id,
+                ::aps_value_declarations::value_declarations::owner_id,
+                ::aps_value_declarations::value_declarations::namespace_id,
+                ::aps_value_declarations::value_declarations::id,
+                ::aps_value_declarations::value_declarations::organization_namespace_id,
+                ::aps_value_declarations::value_declarations::organization_id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                parent_template_namespace_id,
+                parent_template_id,
+                archived,
+                organization_namespace_id,
+                organization_id
+            ),
+            (
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::archived,
+                ::aps_procedure_templates::procedure_templates::organization_namespace_id,
+                ::aps_procedure_templates::procedure_templates::organization_id
+            )
+        )
+    )]
+    #[diesel(table_name = procedure_template_step_time_limits)]
+    pub struct ProcedureTemplateStepTimeLimit {
+        /// Namespace of `step_id`.
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        step_namespace_id: ::rosetta_uuid::Uuid,
+        /// Step whose start is limited, one that iterates samples.
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        step_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `from_step_id`.
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        from_step_namespace_id: ::rosetta_uuid::Uuid,
+        /// Earlier step whose completed run starts the clock of a sample.
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        from_step_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `parent_template_id`.
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_template_namespace_id: ::rosetta_uuid::Uuid,
+        /// Template both steps and the duration belong to.
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_template_id: ::rosetta_uuid::Uuid,
+        /// Resource kind of the template copy holding this row, `ownable` for a
+        /// live template.
+        #[table_model(database_default)]
+        #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
+        root_kind: ::aps_authz_resource_kind::ResourceKind,
+        /// Namespace of `organization_id`.
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// connetto organization owning the parent template.
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_id: ::rosetta_uuid::Uuid,
+        /// Value kind the limited step iterates, always a collection of assets.
+        #[table_model(generated)]
+        step_value_kind_id: String,
+        /// Namespace of `duration_variable_id`.
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        duration_variable_namespace_id: ::rosetta_uuid::Uuid,
+        /// Variable holding the duration, a number of the quantity kind
+        /// `duration`.
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        duration_variable_id: ::rosetta_uuid::Uuid,
+        /// Archive state inherited from this resource.
+        #[table_model(database_default)]
+        archived: bool,
+    }
+    impl ProcedureTemplateStepTimeLimit {
+        /// Returns the primary key of this row.
+        #[inline]
+        #[must_use]
+        pub fn key(&self) -> ProcedureTemplateStepTimeLimitKey {
+            ProcedureTemplateStepTimeLimitKey {
+                parent_template_namespace_id: self.parent_template_namespace_id,
+                parent_template_id: self.parent_template_id,
+                step_namespace_id: self.step_namespace_id,
+                step_id: self.step_id,
+                from_step_namespace_id: self.from_step_namespace_id,
+                from_step_id: self.from_step_id,
+            }
+        }
+    }
+    /// The primary key of a row of `procedure_template_step_time_limits`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
+    pub struct ProcedureTemplateStepTimeLimitKey {
+        /// The `parent_template_namespace_id` column of the key.
+        pub parent_template_namespace_id: ::rosetta_uuid::Uuid,
+        /// The `parent_template_id` column of the key.
+        pub parent_template_id: ::rosetta_uuid::Uuid,
+        /// The `step_namespace_id` column of the key.
+        pub step_namespace_id: ::rosetta_uuid::Uuid,
+        /// The `step_id` column of the key.
+        pub step_id: ::rosetta_uuid::Uuid,
+        /// The `from_step_namespace_id` column of the key.
+        pub from_step_namespace_id: ::rosetta_uuid::Uuid,
+        /// The `from_step_id` column of the key.
+        pub from_step_id: ::rosetta_uuid::Uuid,
+    }
+    /// Sets the primary key of a `procedure_template_step_time_limits` row from
+    /// one key on its builder.
+    pub trait SetProcedureTemplateStepTimeLimitKey: Sized {
+        /// Sets every column of the primary key from `key`.
+        fn key_ref(&mut self, key: ProcedureTemplateStepTimeLimitKey) -> &mut Self;
+        /// Sets every column of the primary key from `key`.
+        #[inline]
+        #[must_use]
+        fn key(mut self, key: ProcedureTemplateStepTimeLimitKey) -> Self {
+            self.key_ref(key);
+            self
+        }
+    }
+    impl<T> SetProcedureTemplateStepTimeLimitKey for T
+    where
+        T: ::diesel::associations::HasTable<Table = procedure_template_step_time_limits::table>
+            + ::diesel_builders::SetColumn<
+                procedure_template_step_time_limits::parent_template_namespace_id,
+            > + ::diesel_builders::SetColumn<procedure_template_step_time_limits::parent_template_id>
+            + ::diesel_builders::SetColumn<procedure_template_step_time_limits::step_namespace_id>
+            + ::diesel_builders::SetColumn<procedure_template_step_time_limits::step_id>
+            + ::diesel_builders::SetColumn<
+                procedure_template_step_time_limits::from_step_namespace_id,
+            > + ::diesel_builders::SetColumn<procedure_template_step_time_limits::from_step_id>,
+    {
+        #[inline]
+        fn key_ref(&mut self, key: ProcedureTemplateStepTimeLimitKey) -> &mut Self {
+            ::diesel_builders::SetColumn::<
+                procedure_template_step_time_limits::parent_template_namespace_id,
+            >::set_column(self, key.parent_template_namespace_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_step_time_limits::parent_template_id,
+            >::set_column(self, key.parent_template_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_step_time_limits::step_namespace_id,
+            >::set_column(self, key.step_namespace_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_step_time_limits::step_id,
+            >::set_column(self, key.step_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_step_time_limits::from_step_namespace_id,
+            >::set_column(self, key.from_step_namespace_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_step_time_limits::from_step_id,
+            >::set_column(self, key.from_step_id);
+            self
+        }
+    }
+    impl ::diesel::expression_methods::EqAll<ProcedureTemplateStepTimeLimitKey>
+        for (
+            procedure_template_step_time_limits::parent_template_namespace_id,
+            procedure_template_step_time_limits::parent_template_id,
+            procedure_template_step_time_limits::step_namespace_id,
+            procedure_template_step_time_limits::step_id,
+            procedure_template_step_time_limits::from_step_namespace_id,
+            procedure_template_step_time_limits::from_step_id,
+        )
+    {
+        type Output = <(
+            procedure_template_step_time_limits::parent_template_namespace_id,
+            procedure_template_step_time_limits::parent_template_id,
+            procedure_template_step_time_limits::step_namespace_id,
+            procedure_template_step_time_limits::step_id,
+            procedure_template_step_time_limits::from_step_namespace_id,
+            procedure_template_step_time_limits::from_step_id,
+        ) as ::diesel::expression_methods::EqAll<(
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+        )>>::Output;
+        #[inline]
+        fn eq_all(self, key: ProcedureTemplateStepTimeLimitKey) -> Self::Output {
+            ::diesel::expression_methods::EqAll::eq_all(
+                self,
+                (
+                    key.parent_template_namespace_id,
+                    key.parent_template_id,
+                    key.step_namespace_id,
+                    key.step_id,
+                    key.from_step_namespace_id,
+                    key.from_step_id,
+                ),
+            )
+        }
+    }
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        procedure_template_step_time_limits,
+        ::aps_procedure_template_steps::procedure_template_steps
+    );
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        procedure_template_step_time_limits,
+        ::aps_procedure_templates::procedure_templates
+    );
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        procedure_template_step_time_limits,
+        ::aps_value_declarations::value_declarations
+    );
+}
+pub use procedure_template_step_time_limits_model::*;
 pub mod procedure_template_steps_model {
     #[derive(
         Clone,
@@ -995,6 +1308,15 @@ pub mod procedure_template_steps_model {
         procedure_template_steps::id,
         procedure_template_steps::parent_template_namespace_id,
         procedure_template_steps::parent_template_id,
+        procedure_template_steps::organization_namespace_id,
+        procedure_template_steps::organization_id
+    );
+    ::diesel_builders::prelude::unique_index!(
+        procedure_template_steps::namespace_id,
+        procedure_template_steps::id,
+        procedure_template_steps::parent_template_namespace_id,
+        procedure_template_steps::parent_template_id,
+        procedure_template_steps::for_each_variable_value_kind_id,
         procedure_template_steps::organization_namespace_id,
         procedure_template_steps::organization_id
     );

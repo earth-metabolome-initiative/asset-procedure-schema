@@ -18,7 +18,7 @@ members = [
   "aps/aps-organizations",
   "aps/aps-values",
   "aps/aps-assets",
-  "aps/aps-asset_model_ancestors",
+  "aps/aps-procedure_template_step_alternatives",
   "aps/aps-asset_models",
   "aps/aps-procedure_assets",
   "aps/aps-procedure_decisions",
@@ -75,13 +75,12 @@ members = [
   "aps/aps-procedure_template_origin_requirements",
   "aps/aps-packaging_models",
   "aps/aps-panel_models",
-  "aps/aps-procedure_template_parameters",
   "aps/aps-personal_protective_equipment_models",
   "aps/aps-physical_asset_models",
   "aps/aps-pipette_tip_models",
   "aps/aps-platform_audit_events",
   "aps/aps-platform_user_blocks",
-  "aps/aps-procedure_statuses",
+  "aps/aps-procedures",
   "aps/aps-stop_kinds",
   "aps/aps-procedure_templates",
   "aps/aps-slot_roles",
@@ -140,7 +139,7 @@ aps-app_blocks = { version = "=0.1.0", path = "aps/aps-app_blocks" }
 aps-organizations = { version = "=0.1.0", path = "aps/aps-organizations" }
 aps-values = { version = "=0.1.0", path = "aps/aps-values" }
 aps-assets = { version = "=0.1.0", path = "aps/aps-assets" }
-aps-asset_model_ancestors = { version = "=0.1.0", path = "aps/aps-asset_model_ancestors" }
+aps-procedure_template_step_alternatives = { version = "=0.1.0", path = "aps/aps-procedure_template_step_alternatives" }
 aps-asset_models = { version = "=0.1.0", path = "aps/aps-asset_models" }
 aps-procedure_assets = { version = "=0.1.0", path = "aps/aps-procedure_assets" }
 aps-procedure_decisions = { version = "=0.1.0", path = "aps/aps-procedure_decisions" }
@@ -197,13 +196,12 @@ aps-marker_models = { version = "=0.1.0", path = "aps/aps-marker_models" }
 aps-procedure_template_origin_requirements = { version = "=0.1.0", path = "aps/aps-procedure_template_origin_requirements" }
 aps-packaging_models = { version = "=0.1.0", path = "aps/aps-packaging_models" }
 aps-panel_models = { version = "=0.1.0", path = "aps/aps-panel_models" }
-aps-procedure_template_parameters = { version = "=0.1.0", path = "aps/aps-procedure_template_parameters" }
 aps-personal_protective_equipment_models = { version = "=0.1.0", path = "aps/aps-personal_protective_equipment_models" }
 aps-physical_asset_models = { version = "=0.1.0", path = "aps/aps-physical_asset_models" }
 aps-pipette_tip_models = { version = "=0.1.0", path = "aps/aps-pipette_tip_models" }
 aps-platform_audit_events = { version = "=0.1.0", path = "aps/aps-platform_audit_events" }
 aps-platform_user_blocks = { version = "=0.1.0", path = "aps/aps-platform_user_blocks" }
-aps-procedure_statuses = { version = "=0.1.0", path = "aps/aps-procedure_statuses" }
+aps-procedures = { version = "=0.1.0", path = "aps/aps-procedures" }
 aps-stop_kinds = { version = "=0.1.0", path = "aps/aps-stop_kinds" }
 aps-procedure_templates = { version = "=0.1.0", path = "aps/aps-procedure_templates" }
 aps-slot_roles = { version = "=0.1.0", path = "aps/aps-slot_roles" }

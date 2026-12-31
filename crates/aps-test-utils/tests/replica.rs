@@ -16,9 +16,10 @@ use aps::{
     procedure_template_origin_requirements, procedure_template_parameters,
     procedure_template_property_variables, procedure_template_rule_number_pairs,
     procedure_template_rule_reads, procedure_template_rules, procedure_template_statements,
-    procedure_template_step_alternatives, procedure_template_step_edges, procedure_template_steps,
-    procedure_template_variables, procedure_templates, procedure_values, resources, unit_rules,
-    value_declarations, value_kinds, values,
+    procedure_template_step_alternatives, procedure_template_step_edges,
+    procedure_template_step_time_limits, procedure_template_steps, procedure_template_variables,
+    procedure_templates, procedure_values, resources, unit_rules, value_declarations, value_kinds,
+    values,
 };
 use aps_authz_resource_kind::ResourceKind;
 use aps_public_value_storage::ValueStorage;
@@ -9967,4 +9968,398 @@ fn t629_a_device_waits_for_the_reason_of_a_flagged_recorder() {
             complete_run(connection, &tenant, run)
         })
         .expect("reason of the flagged recorder");
+}
+
+diesel::table! {
+    /// The view `sample_time_limits`.
+    sample_time_limits (parent_procedure_id, step_id, asset_id) {
+        parent_procedure_id -> rosetta_uuid::diesel_impls::Uuid,
+        step_id -> rosetta_uuid::diesel_impls::Uuid,
+        asset_id -> rosetta_uuid::diesel_impls::Uuid,
+        runs_out_at -> rosetta_utc::diesel_impls::TimestampUTC,
+    }
+}
+
+const SECONDS: (&str, &str, &str) = ("duration", "s", "s");
+
+/// Limits the start of `step` of `template` to the time `duration` holds after
+/// `from_step` ended.
+fn insert_time_limit(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    template: Uuid,
+    (step, from_step): (Uuid, Uuid),
+    duration: Uuid,
+) -> QueryResult<usize> {
+    let organization = tenant.organization();
+    let namespace = tenant.namespace();
+    insert_into(procedure_template_step_time_limits::table)
+        .values((
+            procedure_template_step_time_limits::step_namespace_id.eq(namespace),
+            procedure_template_step_time_limits::step_id.eq(step),
+            procedure_template_step_time_limits::from_step_namespace_id.eq(namespace),
+            procedure_template_step_time_limits::from_step_id.eq(from_step),
+            procedure_template_step_time_limits::parent_template_namespace_id.eq(namespace),
+            procedure_template_step_time_limits::parent_template_id.eq(template),
+            procedure_template_step_time_limits::organization_namespace_id
+                .eq(organization.namespace_id),
+            procedure_template_step_time_limits::organization_id.eq(organization.id),
+            procedure_template_step_time_limits::duration_variable_namespace_id.eq(namespace),
+            procedure_template_step_time_limits::duration_variable_id.eq(duration),
+        ))
+        .execute(connection)
+}
+
+/// A draft that washes, dries, weighs and stores each tube. It limits nothing
+/// yet.
+struct TimedProtocol {
+    template: Uuid,
+    /// The template the steps over the tubes call.
+    handling: Uuid,
+    tubes: Uuid,
+    /// The washing, drying, weighing and storing.
+    steps: [Uuid; 4],
+    /// The time after the drying, 30 minutes by default.
+    dried: Uuid,
+    /// The time after the washing, 60 minutes by default.
+    washed: Uuid,
+}
+
+fn insert_timed_protocol(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    model: Uuid,
+) -> QueryResult<TimedProtocol> {
+    let handling = insert_weighing(connection, tenant, model, "handle", true)?;
+    let template = insert_template(connection, tenant, "weigh in time")?;
+    let tubes = insert_asset_variable(connection, tenant, template, model, "tubes", true)?;
+    let mut durations = [tubes; 2];
+    for (duration, (name, seconds)) in
+        durations.iter_mut().zip([("time after drying", 1800.0), ("time after washing", 3600.0)])
+    {
+        *duration = insert_number_variable(connection, tenant, template, name, "input", SECONDS)?;
+        update(value_declarations::table.filter(value_declarations::id.eq(*duration)))
+            .set(value_declarations::maximum_float.eq(86_400.0))
+            .execute(connection)?;
+        set_optional_value(connection, tenant, template, *duration, true, Some(seconds))?;
+    }
+    let mut steps = [tubes; 4];
+    for (step, position) in steps.iter_mut().zip(0..) {
+        let bound = [(handling.tube, tubes)];
+        let called = handling.template;
+        *step = insert_call(connection, tenant, template, called, position, Some(tubes), &bound)?;
+    }
+    for (before, after) in [(0, 1), (1, 2)] {
+        let [edge, next] =
+            [before, after].map(|place| (steps[place], i32::try_from(place).unwrap()));
+        insert_edge(connection, tenant, template, edge, next)?;
+    }
+    update(
+        procedure_template_steps::table
+            .filter(procedure_template_steps::parent_template_id.eq(template)),
+    )
+    .set(procedure_template_steps::waits_for_batch.eq(false))
+    .execute(connection)?;
+    update(procedure_template_steps::table.filter(procedure_template_steps::id.eq(steps[1])))
+        .set(procedure_template_steps::repeated.eq(true))
+        .execute(connection)?;
+    insert_failure_default(connection, tenant, template)?;
+    let [dried, washed] = durations;
+    Ok(TimedProtocol { template, handling: handling.template, tubes, steps, dried, washed })
+}
+
+#[test]
+fn t670_to_t672_t675_t678_a_draft_limits_the_time_before_a_step() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let protocol = replica
+        .deliver(|connection| insert_timed_protocol(connection, &tenant, model))
+        .expect("draft");
+    let TimedProtocol { template, tubes, steps, dried, washed, .. } = protocol;
+    let [wash, dry, weigh, store] = steps;
+    for (limited, duration, message) in [
+        ((weigh, store), dried, "has a time limit from a step that does not precede it"),
+        ((dry, weigh), dried, "has a time limit from a step that does not precede it"),
+        ((weigh, dry), tubes, "time limit takes a number of the quantity kind duration"),
+    ] {
+        let refused = replica
+            .write(|connection| {
+                insert_time_limit(connection, &tenant, template, limited, duration)?;
+                publish_template(connection, &tenant, template)
+            })
+            .expect_err("limit of no use");
+        assert_message(refused, message);
+    }
+    replica
+        .write(|connection| {
+            insert_time_limit(connection, &tenant, template, (weigh, dry), dried)?;
+            insert_time_limit(connection, &tenant, template, (weigh, wash), dried)?;
+            insert_time_limit(connection, &tenant, template, (store, wash), dried)
+        })
+        .expect("limits of a draft");
+    let refused = replica
+        .write(|connection| insert_time_limit(connection, &tenant, template, (weigh, dry), washed))
+        .expect_err("second limit from the drying");
+    assert_message(refused, "UNIQUE constraint failed");
+    let from = |step: Uuid, from_step: Uuid| {
+        procedure_template_step_time_limits::table
+            .filter(procedure_template_step_time_limits::step_id.eq(step))
+            .filter(procedure_template_step_time_limits::from_step_id.eq(from_step))
+    };
+    let duration = procedure_template_step_time_limits::duration_variable_id;
+    replica
+        .write(|connection| {
+            update(from(weigh, wash)).set(duration.eq(washed)).execute(connection)?;
+            diesel::delete(from(store, wash)).execute(connection)
+        })
+        .expect("changed limits of a draft");
+    replica
+        .write(|connection| publish_template(connection, &tenant, template))
+        .expect("limits from two earlier steps");
+    let frozen = "is not a draft, so its definition cannot change";
+    let refused = replica
+        .write(|connection| insert_time_limit(connection, &tenant, template, (store, wash), dried))
+        .expect_err("new limit of a published template");
+    assert_message(refused, frozen);
+    let refused = replica
+        .write(|connection| update(from(weigh, wash)).set(duration.eq(dried)).execute(connection))
+        .expect_err("changed limit of a published template");
+    assert_message(refused, frozen);
+    let refused = replica
+        .write(|connection| diesel::delete(from(weigh, wash)).execute(connection))
+        .expect_err("deleted limit of a published template");
+    assert_message(refused, frozen);
+    let mut kept = procedure_template_step_time_limits::table
+        .select((procedure_template_step_time_limits::from_step_id, duration))
+        .load::<(Uuid, Uuid)>(replica.connection())
+        .expect("limits");
+    kept.sort_unstable();
+    let mut expected = vec![(dry, dried), (wash, washed)];
+    expected.sort_unstable();
+    assert_eq!(kept, expected);
+}
+
+/// The whole minutes from `now` until the time of each of `tubes` at `called`
+/// runs out.
+fn minutes_left(
+    connection: &mut SqliteConnection,
+    (run, step): (Run, Uuid),
+    tubes: &[Uuid],
+    now: TimestampUTC,
+) -> Vec<Option<i64>> {
+    let instants = sample_time_limits::table
+        .filter(sample_time_limits::parent_procedure_id.eq(run.id))
+        .filter(sample_time_limits::step_id.eq(step))
+        .select((sample_time_limits::asset_id, sample_time_limits::runs_out_at))
+        .load::<(Uuid, TimestampUTC)>(connection)
+        .expect("time limits");
+    tubes
+        .iter()
+        .map(|tube| {
+            let (_, instant) = instants.iter().find(|(asset, _)| asset == tube)?;
+            // The view adds seconds as floating point, so the nearest minute.
+            let milliseconds = instant.as_millisecond() - now.as_millisecond();
+            Some((milliseconds + 30_000).div_euclid(60_000))
+        })
+        .collect()
+}
+
+#[test]
+fn t673_to_t677_the_time_of_each_tube_runs_out() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let now = TimestampUTC::now();
+    let before =
+        |minutes: u64| TimestampUTC::from(*now - std::time::Duration::from_secs(minutes * 60));
+    let namespace = tenant.namespace();
+    let start = |connection: &mut SqliteConnection, run: Run| {
+        update(aps::procedures::table.find((namespace, run.id)))
+            .set(aps::procedures::started_at.eq(before(120)))
+            .execute(connection)
+    };
+    let (protocol, run, batch, tubes) = replica
+        .deliver(|connection| {
+            let protocol = insert_timed_protocol(connection, &tenant, model)?;
+            let TimedProtocol { template, steps: [wash, dry, weigh, ..], .. } = protocol;
+            insert_time_limit(connection, &tenant, template, (weigh, dry), protocol.dried)?;
+            insert_time_limit(connection, &tenant, template, (weigh, wash), protocol.washed)?;
+            publish_template(connection, &tenant, template)?;
+            let run = insert_run(connection, &tenant, template, None)?;
+            start(connection, run)?;
+            let new = new_value(connection, &tenant, template, protocol.tubes, Reading::default())?;
+            let batch = record_value(connection, &tenant, run, protocol.tubes, 1, &new)?;
+            let mut tubes = Vec::new();
+            for position in 1..=5 {
+                let name = format!("tube {position}");
+                let tube = insert_asset(connection, &tenant, model, &name)?;
+                insert_element(connection, &tenant, (run, batch), Some(tube), position)?;
+                tubes.push(tube);
+            }
+            Ok((protocol, run, batch, tubes))
+        })
+        .expect("run over five tubes");
+    let [wash, dry, weigh, ..] = protocol.steps;
+    let handle = |connection: &mut SqliteConnection, step, tube, pass, status, minutes: u64| {
+        let caller = Some((run, step));
+        let sample = Some((batch, tubes[tube]));
+        let handled = insert_run_over(
+            connection,
+            &tenant,
+            protocol.handling,
+            caller,
+            sample,
+            pass,
+            "in_progress",
+        )?;
+        update(aps::procedures::table.find((namespace, handled.id)))
+            .set((
+                aps::procedures::status_id.eq(status),
+                aps::procedures::started_at.eq(before(minutes)),
+                aps::procedures::ended_at.eq(before(minutes)),
+                aps::procedures::note.eq("The tube was handled."),
+            ))
+            .execute(connection)
+    };
+    let left =
+        |replica: &mut Replica| minutes_left(replica.connection(), (run, weigh), &tubes, now);
+    assert_eq!(left(&mut replica), [None; 5]);
+    replica
+        .deliver(|connection| {
+            for (tube, minutes) in [(0, 25), (1, 55), (2, 25), (3, 25), (4, 25)] {
+                handle(connection, wash, tube, 1, "completed", minutes)?;
+            }
+            for (tube, status) in
+                [(0, "completed"), (1, "completed"), (2, "completed"), (3, "aborted")]
+            {
+                handle(connection, dry, tube, 1, status, 20)?;
+            }
+            let sample = (tubes[2], 1, 1);
+            let again = Outcome::Loop("again", None, None);
+            insert_decision(connection, &tenant, (run, dry), batch, sample, again, None)?;
+            handle(connection, dry, 2, 2, "completed", 2)?;
+            let sample = (tubes[4], 1, 1);
+            let lost = Outcome::Failure(true, None, Some("The tube broke."));
+            insert_decision(connection, &tenant, (run, dry), batch, sample, lost, None)
+        })
+        .expect("washed and dried tubes");
+    // The third tube counts from its second pass, and an aborted drying leaves
+    // the time after the washing.
+    assert_eq!(left(&mut replica), [Some(10), Some(5), Some(28), Some(35), None]);
+    let duration = replica
+        .write(|connection| record_number(connection, &tenant, run, protocol.dried, 1, 600.0))
+        .expect("a shorter time after the drying");
+    assert_eq!(left(&mut replica), [Some(-10), Some(-10), Some(8), Some(35), None]);
+
+    let called = (run, weigh);
+    let kept = Outcome::Failure(false, Some(true), None);
+    let refused = replica
+        .write(|connection| {
+            let sample = (tubes[0], 1, 1);
+            insert_decision(connection, &tenant, called, batch, sample, kept, None)
+        })
+        .expect_err("tube kept without a reason");
+    assert_message(refused, "Decision override requires a reason");
+    replica
+        .deliver(|connection| {
+            let done = Outcome::Loop("done", None, None);
+            for tube in [0, 1] {
+                let sample = (tubes[tube], 1, 1);
+                insert_decision(connection, &tenant, (run, dry), batch, sample, done, None)?;
+            }
+            Ok(())
+        })
+        .expect("two dried tubes");
+    replica
+        .write(|connection| {
+            let sample = (tubes[0], 1, 1);
+            let failed = Outcome::Failure(true, Some(true), None);
+            let decision =
+                insert_decision(connection, &tenant, called, batch, sample, failed, None)?;
+            insert_decision_input(connection, &tenant, run, decision, "now", &[Form::Now])?;
+            let read = [Form::Stored(run, duration)];
+            insert_decision_input(connection, &tenant, run, decision, "time after drying", &read)?;
+            let sample = (tubes[1], 1, 1);
+            let reason = Some("It was kept cold.");
+            insert_decision(connection, &tenant, called, batch, sample, kept, reason)
+        })
+        .expect("one tube failed and one kept with a reason");
+    assert_eq!(left(&mut replica), [None, Some(-10), Some(8), Some(35), None]);
+    replica
+        .write(|connection| {
+            let sample = Some((batch, tubes[1]));
+            let caller = Some((run, weigh));
+            insert_run_over(
+                connection,
+                &tenant,
+                protocol.handling,
+                caller,
+                sample,
+                1,
+                "in_progress",
+            )
+        })
+        .expect("weighing past the limit");
+    assert_eq!(left(&mut replica), [None, None, Some(8), Some(35), None]);
+}
+
+#[test]
+fn t674_a_call_sets_the_time_before_a_step() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let now = TimestampUTC::now();
+    let before =
+        |minutes: u64| TimestampUTC::from(*now - std::time::Duration::from_secs(minutes * 60));
+    let (protocol, run, tube) = replica
+        .deliver(|connection| {
+            let protocol = insert_timed_protocol(connection, &tenant, model)?;
+            let TimedProtocol { template, tubes, steps: [wash, dry, weigh, ..], dried, .. } =
+                protocol;
+            insert_time_limit(connection, &tenant, template, (weigh, dry), dried)?;
+            publish_template(connection, &tenant, template)?;
+            let caller = insert_template(connection, &tenant, "call the weighing")?;
+            let all = insert_asset_variable(connection, &tenant, caller, model, "tubes", true)?;
+            let bound = [(tubes, all)];
+            let step = insert_call(connection, &tenant, caller, template, 0, None, &bound)?;
+            insert_fixed_argument(connection, &tenant, (caller, step), (template, dried), 2700.0)?;
+            publish_template(connection, &tenant, caller)?;
+            let tube = insert_asset(connection, &tenant, model, "tube")?;
+            let outer = insert_run(connection, &tenant, caller, None)?;
+            let run = insert_run(connection, &tenant, template, Some((outer, step)))?;
+            let mut batch = None;
+            for (held, variable) in [(outer, all), (run, tubes)] {
+                update(aps::procedures::table.find((tenant.namespace(), held.id)))
+                    .set(aps::procedures::started_at.eq(before(120)))
+                    .execute(connection)?;
+                let new =
+                    new_value(connection, &tenant, held.template, variable, Reading::default())?;
+                let value = record_value(connection, &tenant, held, variable, 1, &new)?;
+                insert_element(connection, &tenant, (held, value), Some(tube), 1)?;
+                batch = Some((value, tube));
+            }
+            for (step, minutes) in [(wash, 25), (dry, 20)] {
+                let caller = Some((run, step));
+                let handled = insert_run_over(
+                    connection,
+                    &tenant,
+                    protocol.handling,
+                    caller,
+                    batch,
+                    1,
+                    "in_progress",
+                )?;
+                update(aps::procedures::table.find((tenant.namespace(), handled.id)))
+                    .set((
+                        aps::procedures::status_id.eq("completed"),
+                        aps::procedures::started_at.eq(before(minutes)),
+                        aps::procedures::ended_at.eq(before(minutes)),
+                    ))
+                    .execute(connection)?;
+            }
+            Ok((protocol, run, tube))
+        })
+        .expect("called protocol");
+    let called = (run, protocol.steps[2]);
+    // The default would be wrong while the 45 minutes are still to be recorded.
+    assert_eq!(minutes_left(replica.connection(), called, &[tube], now), [None]);
+    replica
+        .write(|connection| record_number(connection, &tenant, run, protocol.dried, 1, 2700.0))
+        .expect("the time the call set");
+    assert_eq!(minutes_left(replica.connection(), called, &[tube], now), [Some(25)]);
 }

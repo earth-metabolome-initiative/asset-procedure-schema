@@ -526,15 +526,15 @@ pub mod retrieval_procedures_model {
         ::diesel_builders::prelude::TableModel,
     )]
     /// Recorded execution of a retrieval template.
-    #[table_model(ancestors(aps_resources::resources, aps_procedure_statuses::procedures))]
+    #[table_model(ancestors(aps_resources::resources, aps_procedures::procedures))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
             (namespace_id, id),
             (
-                ::aps_procedure_statuses::procedures::namespace_id,
-                ::aps_procedure_statuses::procedures::id
+                ::aps_procedures::procedures::namespace_id,
+                ::aps_procedures::procedures::id
             )
         )
     )]
@@ -587,22 +587,22 @@ pub mod retrieval_procedures_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
-        #[same_as(aps_procedure_statuses::procedures::organization_namespace_id)]
+        #[same_as(aps_procedures::procedures::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing the parent resource.
-        #[same_as(aps_procedure_statuses::procedures::organization_id)]
+        #[same_as(aps_procedures::procedures::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
         /// Namespace of `retrieval_procedure_template_id`.
-        #[same_as(aps_procedure_statuses::procedures::procedure_template_namespace_id)]
+        #[same_as(aps_procedures::procedures::procedure_template_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         retrieval_procedure_template_namespace_id: ::rosetta_uuid::Uuid,
         /// Typed template executed by this procedure.
-        #[same_as(aps_procedure_statuses::procedures::procedure_template_id)]
+        #[same_as(aps_procedures::procedures::procedure_template_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         retrieval_procedure_template_id: ::rosetta_uuid::Uuid,
@@ -616,12 +616,12 @@ pub mod retrieval_procedures_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         retrieval_procedure_template_organization_id: ::rosetta_uuid::Uuid,
         /// Execution status copied from the parent procedure.
-        #[same_as(aps_procedure_statuses::procedures::status_id)]
+        #[same_as(aps_procedures::procedures::status_id)]
         #[table_model(database_default)]
         #[infallible]
         status_id: String,
         /// Archive state inherited from this resource.
-        #[same_as(aps_procedure_statuses::procedures::archived)]
+        #[same_as(aps_procedures::procedures::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -630,9 +630,7 @@ pub mod retrieval_procedures_model {
         #[infallible]
         retrieval_procedure_template_archived: bool,
     }
-    impl ::diesel_builders::GetColumn<aps_procedure_statuses::procedures::namespace_id>
-        for RetrievalProcedure
-    {
+    impl ::diesel_builders::GetColumn<aps_procedures::procedures::namespace_id> for RetrievalProcedure {
         fn get_column_ref(
             &self,
         ) -> &<retrieval_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
@@ -640,7 +638,7 @@ pub mod retrieval_procedures_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_procedure_statuses::procedures::id> for RetrievalProcedure {
+    impl ::diesel_builders::GetColumn<aps_procedures::procedures::id> for RetrievalProcedure {
         fn get_column_ref(
             &self,
         ) -> &<retrieval_procedures::id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -707,8 +705,8 @@ pub mod retrieval_procedures_model {
         T: ::diesel::associations::HasTable<Table = retrieval_procedures::table>
             + ::diesel_builders::SetColumn<retrieval_procedures::namespace_id>
             + ::diesel_builders::SetColumn<retrieval_procedures::id>
-            + ::diesel_builders::SetColumn<::aps_procedure_statuses::procedures::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_procedure_statuses::procedures::id>
+            + ::diesel_builders::SetColumn<::aps_procedures::procedures::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_procedures::procedures::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
@@ -719,10 +717,11 @@ pub mod retrieval_procedures_model {
                 key.namespace_id,
             );
             ::diesel_builders::SetColumn::<retrieval_procedures::id>::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_procedure_statuses::procedures::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<::aps_procedure_statuses::procedures::id>::set_column(
+            ::diesel_builders::SetColumn::<::aps_procedures::procedures::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_procedures::procedures::id>::set_column(
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
@@ -735,7 +734,7 @@ pub mod retrieval_procedures_model {
             self
         }
     }
-    impl From<RetrievalProcedureKey> for ::aps_procedure_statuses::ProcedureKey {
+    impl From<RetrievalProcedureKey> for ::aps_procedures::ProcedureKey {
         #[inline]
         fn from(key: RetrievalProcedureKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -774,7 +773,7 @@ pub mod retrieval_procedures_model {
         };
     ::diesel::allow_tables_to_appear_in_same_query!(
         retrieval_procedures,
-        ::aps_procedure_statuses::procedures
+        ::aps_procedures::procedures
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         retrieval_procedures,

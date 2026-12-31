@@ -4,11 +4,11 @@ version = "0.1.0"
 edition.workspace = true
 
 [dependencies]
-aps-asset_model_ancestors.workspace = true
 aps-asset_models.workspace = true
 aps-container_models.workspace = true
 aps-organizations.workspace = true
 aps-physical_asset_models.workspace = true
+aps-procedure_template_step_alternatives.workspace = true
 aps-procedure_template_steps.workspace = true
 aps-procedure_templates.workspace = true
 aps-resources.workspace = true
@@ -38,15 +38,15 @@ diesel = { workspace = true, features = [
   "sqlite",
   "returning_clauses_for_sqlite_3_35",
 ] }
-aps-public-table_kind.workspace = true
 aps-authz-membership_state.workspace = true
 aps-authz-resource_kind.workspace = true
 aps-authz-role.workspace = true
+aps-public-table_kind.workspace = true
 aps-traits.workspace = true
 
 [dev-dependencies]
 aps-assets.workspace = true
-aps-procedure_statuses.workspace = true
+aps-procedures.workspace = true
 aps = { path = "../../aps/aps" }
 aps-public-value_storage.workspace = true
 procedure-like.workspace = true

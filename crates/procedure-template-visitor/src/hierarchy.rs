@@ -3,15 +3,14 @@
 
 use std::collections::BTreeMap;
 
-use aps_asset_model_ancestors::{
+use aps_procedure_template_step_alternatives::{
     procedure_template_slot_bindings, procedure_template_step_alternatives,
-};
-use aps_procedure_template_parameters::{
-    ProcedureTemplateParameter, procedure_template_parameters, procedure_template_step_parameters,
+    procedure_template_step_parameters,
 };
 use aps_procedure_template_steps::{procedure_template_step_edges, procedure_template_steps};
 use aps_procedure_templates::{ProcedureTemplate, ProcedureTemplateKey, procedure_templates};
 use aps_slot_roles::{ProcedureTemplateSlot, ProcedureTemplateSlotKey, procedure_template_slots};
+use aps_value_declarations::{ProcedureTemplateParameter, procedure_template_parameters};
 use diesel_builders::{GetColumnExt, GetModel, LoadFirst, LoadMany};
 
 use crate::{StepNode, TaskGraph, task_graph::alternative_child_template};

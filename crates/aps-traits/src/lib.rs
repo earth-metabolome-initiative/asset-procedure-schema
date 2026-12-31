@@ -158,6 +158,7 @@ table_kind_labels! {
     ProcedureTemplateStepAlternatives => "procedure_template_step_alternatives",
     ProcedureTemplateStepEdges => "procedure_template_step_edges",
     ProcedureTemplateStepParameters => "procedure_template_step_parameters",
+    ProcedureTemplateStepTimeLimits => "procedure_template_step_time_limits",
     ProcedureTemplateSteps => "procedure_template_steps",
     ProcedureTemplateVariables => "procedure_template_variables",
     ProcedureTemplates => "procedure_templates",

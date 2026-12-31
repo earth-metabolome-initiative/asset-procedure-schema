@@ -357,6 +357,7 @@ CREATE TABLE procedure_template_steps (
     UNIQUE (parent_template_namespace_id, parent_template_id, name, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, parent_template_namespace_id, parent_template_id),
     UNIQUE (namespace_id, id, parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id),
+    UNIQUE (namespace_id, id, parent_template_namespace_id, parent_template_id, for_each_variable_value_kind_id, organization_namespace_id, organization_id),
     UNIQUE (namespace_id, id, parent_template_namespace_id, parent_template_id, position, organization_namespace_id, organization_id),
     FOREIGN KEY (flow_slot_namespace_id, flow_slot_id, parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id)
         REFERENCES procedure_template_slots (namespace_id, id, procedure_template_namespace_id, procedure_template_id, organization_namespace_id, organization_id),
@@ -503,6 +504,54 @@ CREATE INDEX ON procedure_template_step_edges (successor_step_namespace_id, succ
 -- Supports lookups by `organization_id` and `parent_template_id`, and the foreign key check from `resources`.
 CREATE INDEX ON procedure_template_step_edges (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id);
 INSERT INTO table_names (id) VALUES ('procedure_template_step_edges');
+
+CREATE TABLE procedure_template_step_time_limits (
+    step_namespace_id UUID NOT NULL,
+    step_id UUID NOT NULL,
+    from_step_namespace_id UUID NOT NULL,
+    from_step_id UUID NOT NULL,
+    parent_template_namespace_id UUID NOT NULL,
+    parent_template_id UUID NOT NULL,
+    root_kind authz.resource_kind NOT NULL DEFAULT 'ownable',
+    FOREIGN KEY (parent_template_namespace_id, parent_template_id, root_kind, organization_namespace_id, organization_id) REFERENCES procedure_templates (namespace_id, id, kind, organization_namespace_id, organization_id) ON DELETE CASCADE,
+    organization_namespace_id UUID NOT NULL,
+    organization_id UUID NOT NULL,
+    PRIMARY KEY (parent_template_namespace_id, parent_template_id, step_namespace_id, step_id, from_step_namespace_id, from_step_id),
+    step_value_kind_id TEXT NOT NULL GENERATED ALWAYS AS ('asset_collection') STORED,
+    CONSTRAINT procedure_template_step_time_limits_for_each FOREIGN KEY (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, step_value_kind_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_steps (namespace_id, id, parent_template_namespace_id, parent_template_id, for_each_variable_value_kind_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
+    CONSTRAINT procedure_template_step_time_limits_from_step_fkey FOREIGN KEY (from_step_namespace_id, from_step_id, parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_steps (namespace_id, id, parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
+    duration_variable_namespace_id UUID NOT NULL,
+    duration_variable_id UUID NOT NULL,
+    CONSTRAINT procedure_template_step_time_limits_duration_variable_fkey FOREIGN KEY (parent_template_namespace_id, parent_template_id, duration_variable_namespace_id, duration_variable_id, organization_namespace_id, organization_id)
+        REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id, organization_namespace_id, organization_id) DEFERRABLE INITIALLY DEFERRED,
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    FOREIGN KEY (parent_template_namespace_id, parent_template_id, archived, organization_namespace_id, organization_id) REFERENCES procedure_templates (namespace_id, id, archived, organization_namespace_id, organization_id) ON UPDATE CASCADE ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED
+);
+COMMENT ON TABLE procedure_template_step_time_limits IS 'How long after an earlier step a sample may start a step. A passed limit proposes the failure of the sample and refuses nothing.';
+COMMENT ON COLUMN procedure_template_step_time_limits.step_namespace_id IS 'Namespace of `step_id`.';
+COMMENT ON COLUMN procedure_template_step_time_limits.step_id IS 'Step whose start is limited, one that iterates samples.';
+COMMENT ON COLUMN procedure_template_step_time_limits.from_step_namespace_id IS 'Namespace of `from_step_id`.';
+COMMENT ON COLUMN procedure_template_step_time_limits.from_step_id IS 'Earlier step whose completed run starts the clock of a sample.';
+COMMENT ON COLUMN procedure_template_step_time_limits.parent_template_namespace_id IS 'Namespace of `parent_template_id`.';
+COMMENT ON COLUMN procedure_template_step_time_limits.parent_template_id IS 'Template both steps and the duration belong to.';
+COMMENT ON COLUMN procedure_template_step_time_limits.root_kind IS 'Resource kind of the template copy holding this row, `ownable` for a live template.';
+COMMENT ON COLUMN procedure_template_step_time_limits.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN procedure_template_step_time_limits.organization_id IS 'connetto organization owning the parent template.';
+COMMENT ON COLUMN procedure_template_step_time_limits.step_value_kind_id IS 'Value kind the limited step iterates, always a collection of assets.';
+COMMENT ON COLUMN procedure_template_step_time_limits.duration_variable_namespace_id IS 'Namespace of `duration_variable_id`.';
+COMMENT ON COLUMN procedure_template_step_time_limits.duration_variable_id IS 'Variable holding the duration, a number of the quantity kind `duration`.';
+COMMENT ON COLUMN procedure_template_step_time_limits.archived IS 'Archive state inherited from this resource.';
+-- Supports lookups by `step_id` and the foreign key check from `procedure_template_steps`.
+CREATE INDEX ON procedure_template_step_time_limits (step_namespace_id, step_id, parent_template_namespace_id, parent_template_id);
+-- Supports lookups by `from_step_id` and the foreign key check from `procedure_template_steps`.
+CREATE INDEX ON procedure_template_step_time_limits (from_step_namespace_id, from_step_id, parent_template_namespace_id, parent_template_id);
+-- Supports lookups by `duration_variable_id` and the foreign key check from `value_declarations`.
+CREATE INDEX ON procedure_template_step_time_limits (duration_variable_namespace_id, duration_variable_id, parent_template_namespace_id, parent_template_id);
+-- Supports lookups by `organization_id` and `parent_template_id`, and the foreign key check from `resources`.
+CREATE INDEX ON procedure_template_step_time_limits (organization_namespace_id, organization_id, parent_template_namespace_id, parent_template_id);
+INSERT INTO table_names (id) VALUES ('procedure_template_step_time_limits');
 
 CREATE TABLE procedure_template_slot_bindings (
     step_namespace_id UUID NOT NULL,
@@ -1705,6 +1754,22 @@ BEGIN
         WHERE left_variable.value_kind_id <> 'number' OR right_variable.value_kind_id <> 'number'
             OR public.ucum_is_same_unit(coalesce(left_variable.unit, '1'), coalesce(right_variable.unit, '1')) IS NOT TRUE
             OR left_variable.quantity_kind_id <> right_variable.quantity_kind_id
+        UNION ALL
+        SELECT FALSE, step.name, 'Time limit', variable.name, variable.name, CASE
+                WHEN variable.quantity_kind_id IS DISTINCT FROM 'duration' THEN 'time limit takes a number of the quantity kind duration'
+                ELSE 'procedure template ' || template_id::TEXT || ' has a time limit from a step that does not precede it'
+            END
+        FROM public.procedure_template_step_time_limits time_limit
+        JOIN public.procedure_template_steps step ON (step.namespace_id, step.id) = (time_limit.step_namespace_id, time_limit.step_id)
+          AND (step.organization_namespace_id, step.organization_id) = (template_organization_namespace_id, template_organization_id)
+          AND (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
+        JOIN frame variable ON (variable.namespace_id, variable.id) = (time_limit.duration_variable_namespace_id, time_limit.duration_variable_id)
+        WHERE (time_limit.parent_template_namespace_id, time_limit.parent_template_id) = (template_namespace_id, template_id)
+          AND (time_limit.organization_namespace_id, time_limit.organization_id) = (template_organization_namespace_id, template_organization_id)
+          AND (variable.quantity_kind_id IS DISTINCT FROM 'duration' OR NOT EXISTS (
+              SELECT 1 FROM precedences precedence
+              WHERE (precedence.predecessor_step_namespace_id, precedence.predecessor_step_id) = (time_limit.from_step_namespace_id, time_limit.from_step_id)
+                AND (precedence.successor_step_namespace_id, precedence.successor_step_id) = (time_limit.step_namespace_id, time_limit.step_id)))
     )
     SELECT refused.message INTO refusal
     FROM refusals refused
@@ -2254,10 +2319,11 @@ REVOKE ALL ON procedure_template_slots FROM PUBLIC, anon, bot, app_registrar, au
 REVOKE ALL ON procedure_template_steps FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 REVOKE ALL ON procedure_template_step_alternatives FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 REVOKE ALL ON procedure_template_step_edges FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
+REVOKE ALL ON procedure_template_step_time_limits FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 REVOKE ALL ON procedure_template_slot_bindings FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 REVOKE ALL ON procedure_template_parameters FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 REVOKE ALL ON procedure_template_step_parameters FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
-GRANT SELECT ON procedure_template_slots, procedure_template_steps, procedure_template_step_alternatives, procedure_template_step_edges, procedure_template_slot_bindings,
+GRANT SELECT ON procedure_template_slots, procedure_template_steps, procedure_template_step_alternatives, procedure_template_step_edges, procedure_template_step_time_limits, procedure_template_slot_bindings,
     procedure_template_parameters, procedure_template_step_parameters TO aps_writer;
 ALTER FUNCTION lock_procedure_template(UUID, UUID) OWNER TO aps_writer;
 REVOKE EXECUTE ON FUNCTION lock_procedure_template(UUID, UUID) FROM PUBLIC;
@@ -2435,6 +2501,15 @@ CREATE TRIGGER procedure_template_step_edges_guard_update AFTER UPDATE OF predec
         OR (OLD.parent_template_namespace_id, OLD.parent_template_id) IS DISTINCT FROM (NEW.parent_template_namespace_id, NEW.parent_template_id)
         OR OLD.predecessor_position IS DISTINCT FROM NEW.predecessor_position
         OR OLD.successor_position IS DISTINCT FROM NEW.successor_position) EXECUTE FUNCTION guard_procedure_template_step_relation();
+-- Rejects a time limit added to or removed from a template that is not a draft.
+CREATE TRIGGER procedure_template_step_time_limits_guard AFTER INSERT OR DELETE ON procedure_template_step_time_limits
+    FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_step_relation();
+-- Rejects a changed time limit of a template that is not a draft.
+CREATE TRIGGER procedure_template_step_time_limits_guard_update AFTER UPDATE OF step_namespace_id, step_id, from_step_namespace_id, from_step_id, parent_template_namespace_id, parent_template_id, duration_variable_namespace_id, duration_variable_id ON procedure_template_step_time_limits
+    FOR EACH ROW WHEN ((OLD.step_namespace_id, OLD.step_id) IS DISTINCT FROM (NEW.step_namespace_id, NEW.step_id)
+        OR (OLD.from_step_namespace_id, OLD.from_step_id) IS DISTINCT FROM (NEW.from_step_namespace_id, NEW.from_step_id)
+        OR (OLD.parent_template_namespace_id, OLD.parent_template_id) IS DISTINCT FROM (NEW.parent_template_namespace_id, NEW.parent_template_id)
+        OR (OLD.duration_variable_namespace_id, OLD.duration_variable_id) IS DISTINCT FROM (NEW.duration_variable_namespace_id, NEW.duration_variable_id)) EXECUTE FUNCTION guard_procedure_template_step_relation();
 -- Rejects a slot binding added to or removed from a template that is not a draft.
 CREATE TRIGGER procedure_template_slot_bindings_guard AFTER INSERT OR DELETE ON procedure_template_slot_bindings
     FOR EACH ROW EXECUTE FUNCTION guard_procedure_template_step_relation();
@@ -3067,6 +3142,43 @@ CREATE POLICY procedure_template_step_edges_blocked_insert ON procedure_template
 CREATE POLICY procedure_template_step_edges_blocked_delete ON procedure_template_step_edges AS RESTRICTIVE FOR DELETE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
 
+GRANT SELECT, INSERT, UPDATE (duration_variable_namespace_id, duration_variable_id), DELETE ON procedure_template_step_time_limits TO authenticated, bot_installation, delegated;
+ALTER TABLE procedure_template_step_time_limits ENABLE ROW LEVEL SECURITY;
+ALTER TABLE procedure_template_step_time_limits FORCE ROW LEVEL SECURITY;
+CREATE POLICY procedure_template_step_time_limits_select ON procedure_template_step_time_limits FOR SELECT TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        OR (parent_template_namespace_id, parent_template_id) IN (SELECT * FROM public.readable_templates()));
+CREATE POLICY procedure_template_step_time_limits_insert ON procedure_template_step_time_limits FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
+        AND (parent_template_namespace_id, parent_template_id, organization_namespace_id, organization_id)
+            IN (SELECT template.namespace_id, template.id, template.organization_namespace_id, template.organization_id FROM public.procedure_templates template));
+CREATE POLICY procedure_template_step_time_limits_update ON procedure_template_step_time_limits FOR UPDATE TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))))
+    WITH CHECK (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
+CREATE POLICY procedure_template_step_time_limits_delete ON procedure_template_step_time_limits FOR DELETE TO authenticated, bot_installation, delegated
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
+        OR (parent_template_namespace_id, parent_template_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))));
+CREATE POLICY procedure_template_step_time_limits_archived_insert ON procedure_template_step_time_limits AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (NOT archived);
+CREATE POLICY procedure_template_step_time_limits_archived_update ON procedure_template_step_time_limits AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
+    USING (NOT archived)
+    WITH CHECK (NOT archived);
+CREATE POLICY procedure_template_step_time_limits_archived_delete ON procedure_template_step_time_limits AS RESTRICTIVE FOR DELETE TO authenticated, bot_installation, delegated
+    USING (NOT archived);
+CREATE POLICY procedure_template_step_time_limits_blocked_select ON procedure_template_step_time_limits AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY procedure_template_step_time_limits_blocked_insert ON procedure_template_step_time_limits AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY procedure_template_step_time_limits_blocked_update ON procedure_template_step_time_limits AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY procedure_template_step_time_limits_blocked_delete ON procedure_template_step_time_limits AS RESTRICTIVE FOR DELETE TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
 GRANT SELECT, INSERT, DELETE ON procedure_template_slot_bindings TO authenticated, bot_installation, delegated;
 ALTER TABLE procedure_template_slot_bindings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procedure_template_slot_bindings FORCE ROW LEVEL SECURITY;
@@ -3402,6 +3514,12 @@ CREATE TRIGGER procedure_template_step_edges_audit AFTER INSERT OR DELETE ON pro
     FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
 -- Records every changed `procedure_template_step_edges` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_template_step_edges_update_audit AFTER UPDATE ON procedure_template_step_edges
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every new or deleted `procedure_template_step_time_limits` row in connetto's `audit_events`.
+CREATE TRIGGER procedure_template_step_time_limits_audit AFTER INSERT OR DELETE ON procedure_template_step_time_limits
+    FOR EACH ROW EXECUTE FUNCTION authz_write.record_audit_event();
+-- Records every changed `procedure_template_step_time_limits` row in connetto's `audit_events`.
+CREATE TRIGGER procedure_template_step_time_limits_update_audit AFTER UPDATE ON procedure_template_step_time_limits
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION authz_write.record_audit_event();
 -- Records every new or deleted `procedure_template_slot_bindings` row in connetto's `audit_events`.
 CREATE TRIGGER procedure_template_slot_bindings_audit AFTER INSERT OR DELETE ON procedure_template_slot_bindings

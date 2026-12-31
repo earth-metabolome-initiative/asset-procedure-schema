@@ -263,6 +263,7 @@ impl Schema {
         // of its step, and a value a rule read with the versions after it. A
         // step is paired with the failure statement of its template. A run
         // reads the sample it is for under every variable its call binds it to.
+        // A run is paired with every time limit of its template.
         for view in [
             "frame_values_depth_0",
             "frame_values_depth_1",
@@ -279,6 +280,7 @@ impl Schema {
             "procedure_template_failure_steps",
             "sample_step_batch_values",
             "sample_step_batches",
+            "sample_time_limits",
         ] {
             constrainer.allow_view("join_on_non_key_columns", TargetName::new(view, false));
         }
@@ -529,6 +531,7 @@ const RESIDUAL_KEYS: &[(&str, &str, &str)] = &[
     ("procedure_template_step_alternatives", "parent_template_namespace_id", "parent_template_id"),
     ("procedure_template_step_edges", "parent_template_namespace_id", "parent_template_id"),
     ("procedure_template_step_parameters", "parent_template_namespace_id", "parent_template_id"),
+    ("procedure_template_step_time_limits", "parent_template_namespace_id", "parent_template_id"),
     ("procedure_template_steps", "parent_template_namespace_id", "parent_template_id"),
     ("procedure_template_variables", "procedure_template_namespace_id", "procedure_template_id"),
     ("procedure_templates", "namespace_id", "id"),
