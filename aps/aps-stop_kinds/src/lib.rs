@@ -113,6 +113,8 @@ pub mod procedure_step_stop_samples_model {
         procedure_step_stop_samples::stop_id,
         procedure_step_stop_samples::asset_namespace_id,
         procedure_step_stop_samples::asset_id,
+        procedure_step_stop_samples::parent_procedure_namespace_id,
+        procedure_step_stop_samples::parent_procedure_id,
         procedure_step_stop_samples::organization_namespace_id,
         procedure_step_stop_samples::organization_id
     );
@@ -120,6 +122,8 @@ pub mod procedure_step_stop_samples_model {
         procedure_step_stop_samples::namespace_id,
         procedure_step_stop_samples::id,
         procedure_step_stop_samples::stop_kind_id,
+        procedure_step_stop_samples::parent_procedure_namespace_id,
+        procedure_step_stop_samples::parent_procedure_id,
         procedure_step_stop_samples::organization_namespace_id,
         procedure_step_stop_samples::organization_id
     );
@@ -627,6 +631,8 @@ pub mod procedure_stop_reversals_model {
                 stop_sample_namespace_id,
                 stop_sample_id,
                 stop_kind_id,
+                parent_procedure_namespace_id,
+                parent_procedure_id,
                 organization_namespace_id,
                 organization_id
             ),
@@ -634,6 +640,8 @@ pub mod procedure_stop_reversals_model {
                 ::aps_stop_kinds::procedure_step_stop_samples::namespace_id,
                 ::aps_stop_kinds::procedure_step_stop_samples::id,
                 ::aps_stop_kinds::procedure_step_stop_samples::stop_kind_id,
+                ::aps_stop_kinds::procedure_step_stop_samples::parent_procedure_namespace_id,
+                ::aps_stop_kinds::procedure_step_stop_samples::parent_procedure_id,
                 ::aps_stop_kinds::procedure_step_stop_samples::organization_namespace_id,
                 ::aps_stop_kinds::procedure_step_stop_samples::organization_id
             )
@@ -658,6 +666,14 @@ pub mod procedure_stop_reversals_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `parent_procedure_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_procedure_namespace_id: ::rosetta_uuid::Uuid,
+        /// Parent run whose stop is reversed.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_procedure_id: ::rosetta_uuid::Uuid,
         /// Namespace of `stop_sample_id`.
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
@@ -691,6 +707,8 @@ pub mod procedure_stop_reversals_model {
     ::diesel_builders::prelude::unique_index!(
         procedure_stop_reversals::stop_sample_namespace_id,
         procedure_stop_reversals::stop_sample_id,
+        procedure_stop_reversals::parent_procedure_namespace_id,
+        procedure_stop_reversals::parent_procedure_id,
         procedure_stop_reversals::organization_namespace_id,
         procedure_stop_reversals::organization_id
     );

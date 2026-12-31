@@ -57,7 +57,7 @@ setup
 session first
 setup { SET statement_timeout = '20s'; SET app.user_id = '10000000-0000-7000-8000-000000000001'; SET ROLE authenticated; }
 step first_begin { BEGIN ISOLATION LEVEL READ COMMITTED; }
-step first_write { INSERT INTO procedure_stop_reversals (namespace_id, id, organization_namespace_id, organization_id, stop_sample_namespace_id, stop_sample_id, reason, reversed_by_id, reversed_at) VALUES ('30000000-0000-7000-8000-000000000001', '40000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '40000000-0000-7000-8000-000000000002', 'The oven works again.', '10000000-0000-7000-8000-000000000001', now()); }
+step first_write { INSERT INTO procedure_stop_reversals (namespace_id, id, organization_namespace_id, organization_id, parent_procedure_namespace_id, parent_procedure_id, stop_sample_namespace_id, stop_sample_id, reason, reversed_by_id, reversed_at) VALUES ('30000000-0000-7000-8000-000000000001', '40000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'f0000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '40000000-0000-7000-8000-000000000002', 'The oven works again.', '10000000-0000-7000-8000-000000000001', now()); }
 step first_finish { COMMIT; }
 
 session second

@@ -317,6 +317,20 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ))
                     .into(),
             )
+            .external_crate(
+                ExternalCrate::new("molecular-formulas")
+                    .expect("molecular-formulas is a valid crate name")
+                    .version("0.4.0")?
+                    .git(
+                        "https://github.com/earth-metabolome-initiative/molecular-formulas",
+                        "main",
+                    )?
+                    .function(ExternalFunction::new(
+                        "must_be_molecular_formula",
+                        syn::parse_quote!(::molecular_formulas::validate_molecular_formula),
+                    ))
+                    .into(),
+            )
             // pg2sqlite, which `aps-test-utils` builds, registers its runtime
             // functions through diesel's table-valued function branch.
             .crates_io_patch(
