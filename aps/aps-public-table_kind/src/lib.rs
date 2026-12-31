@@ -256,6 +256,8 @@ pub enum TableKind {
     ProcedureTemplateStepEdges,
     #[serde(rename = "procedure_template_step_parameters")]
     ProcedureTemplateStepParameters,
+    #[serde(rename = "procedure_template_step_time_limits")]
+    ProcedureTemplateStepTimeLimits,
     #[serde(rename = "procedure_template_steps")]
     ProcedureTemplateSteps,
     #[serde(rename = "procedure_template_variables")]
@@ -446,6 +448,7 @@ impl ::diesel::serialize::ToSql<self::sql_types::TableKind, ::diesel::pg::Pg> fo
             Self::ProcedureTemplateStepAlternatives => b"procedure_template_step_alternatives",
             Self::ProcedureTemplateStepEdges => b"procedure_template_step_edges",
             Self::ProcedureTemplateStepParameters => b"procedure_template_step_parameters",
+            Self::ProcedureTemplateStepTimeLimits => b"procedure_template_step_time_limits",
             Self::ProcedureTemplateSteps => b"procedure_template_steps",
             Self::ProcedureTemplateVariables => b"procedure_template_variables",
             Self::ProcedureTemplates => b"procedure_templates",
@@ -616,6 +619,7 @@ impl ::diesel::deserialize::FromSql<self::sql_types::TableKind, ::diesel::pg::Pg
             b"procedure_template_step_alternatives" => Ok(Self::ProcedureTemplateStepAlternatives),
             b"procedure_template_step_edges" => Ok(Self::ProcedureTemplateStepEdges),
             b"procedure_template_step_parameters" => Ok(Self::ProcedureTemplateStepParameters),
+            b"procedure_template_step_time_limits" => Ok(Self::ProcedureTemplateStepTimeLimits),
             b"procedure_template_steps" => Ok(Self::ProcedureTemplateSteps),
             b"procedure_template_variables" => Ok(Self::ProcedureTemplateVariables),
             b"procedure_templates" => Ok(Self::ProcedureTemplates),
@@ -790,6 +794,7 @@ impl ::diesel::serialize::ToSql<self::sql_types::TableKind, ::diesel::sqlite::Sq
             Self::ProcedureTemplateStepAlternatives => "procedure_template_step_alternatives",
             Self::ProcedureTemplateStepEdges => "procedure_template_step_edges",
             Self::ProcedureTemplateStepParameters => "procedure_template_step_parameters",
+            Self::ProcedureTemplateStepTimeLimits => "procedure_template_step_time_limits",
             Self::ProcedureTemplateSteps => "procedure_template_steps",
             Self::ProcedureTemplateVariables => "procedure_template_variables",
             Self::ProcedureTemplates => "procedure_templates",
@@ -960,6 +965,7 @@ impl ::diesel::deserialize::FromSql<self::sql_types::TableKind, ::diesel::sqlite
             "procedure_template_step_alternatives" => Ok(Self::ProcedureTemplateStepAlternatives),
             "procedure_template_step_edges" => Ok(Self::ProcedureTemplateStepEdges),
             "procedure_template_step_parameters" => Ok(Self::ProcedureTemplateStepParameters),
+            "procedure_template_step_time_limits" => Ok(Self::ProcedureTemplateStepTimeLimits),
             "procedure_template_steps" => Ok(Self::ProcedureTemplateSteps),
             "procedure_template_variables" => Ok(Self::ProcedureTemplateVariables),
             "procedure_templates" => Ok(Self::ProcedureTemplates),

@@ -1,6 +1,6 @@
 //! The order of the steps of a procedure template and the slots they bind.
 
-use aps_asset_model_ancestors::*;
+use aps_procedure_template_step_alternatives::*;
 use aps_procedure_template_steps::*;
 use aps_slot_roles::*;
 use diesel_builders::{BuildableTable, BuilderResult, Insert, TableBuilder};

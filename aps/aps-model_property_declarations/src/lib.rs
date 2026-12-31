@@ -77,12 +77,12 @@ pub mod asset_property_values_model {
                 organization_id
             ),
             (
-                ::aps_procedure_statuses::procedures::namespace_id,
-                ::aps_procedure_statuses::procedures::id,
-                ::aps_procedure_statuses::procedures::procedure_template_namespace_id,
-                ::aps_procedure_statuses::procedures::procedure_template_id,
-                ::aps_procedure_statuses::procedures::organization_namespace_id,
-                ::aps_procedure_statuses::procedures::organization_id
+                ::aps_procedures::procedures::namespace_id,
+                ::aps_procedures::procedures::id,
+                ::aps_procedures::procedures::procedure_template_namespace_id,
+                ::aps_procedures::procedures::procedure_template_id,
+                ::aps_procedures::procedures::organization_namespace_id,
+                ::aps_procedures::procedures::organization_id
             )
         )
     )]
@@ -684,7 +684,7 @@ pub mod asset_property_values_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         asset_property_values,
-        ::aps_procedure_statuses::procedures
+        ::aps_procedures::procedures
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         asset_property_values,

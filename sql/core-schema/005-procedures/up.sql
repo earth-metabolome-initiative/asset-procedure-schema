@@ -1210,7 +1210,7 @@ COMMENT ON COLUMN procedure_failure_decisions.decision_kind_id IS 'Constant `fai
 COMMENT ON COLUMN procedure_failure_decisions.organization_namespace_id IS 'Namespace of `organization_id`.';
 COMMENT ON COLUMN procedure_failure_decisions.organization_id IS 'connetto organization owning the parent run.';
 COMMENT ON COLUMN procedure_failure_decisions.failed IS 'Whether the sample fails.';
-COMMENT ON COLUMN procedure_failure_decisions.proposed_failed IS 'What the failure rule proposed, absent for a failure decided by hand.';
+COMMENT ON COLUMN procedure_failure_decisions.proposed_failed IS 'What the failure rule or a passed time limit proposed, absent for a failure decided by hand.';
 COMMENT ON COLUMN procedure_failure_decisions.note IS 'Free-text note, the reason of a failure decided by hand.';
 
 CREATE TABLE procedure_skip_decisions (
@@ -3787,8 +3787,75 @@ SELECT sample.parent_procedure_namespace_id, sample.parent_procedure_id, sample.
     sample.lost, sample.closed
 FROM public.sample_step_outcomes sample;
 COMMENT ON VIEW sample_step_states IS 'Where each sample of the batch of a step stands at that step under a run, with its pass, from not reached to closed, skipped or failed.';
-REVOKE ALL ON sample_step_batch_values, sample_step_batches, sample_step_progress, sample_step_outcomes, sample_step_states FROM PUBLIC;
-GRANT SELECT ON sample_step_batch_values, sample_step_batches, sample_step_progress, sample_step_outcomes, sample_step_states TO aps_writer;
+-- When the time of each sample not yet taken at a limited step runs out, the
+-- earliest over the limits of the step. A limit counts from the end of the
+-- completed run that took the sample at its earlier step, in the last pass. A
+-- duration the call hands over but nobody recorded yet gives no instant, since
+-- the default would be the wrong one. Neither does one of over a thousand years,
+-- which no instant can hold.
+CREATE VIEW sample_time_limits WITH (security_invoker = true) AS
+SELECT clock.parent_procedure_namespace_id, clock.parent_procedure_id, clock.step_namespace_id, clock.step_id, clock.asset_namespace_id, clock.asset_id,
+    to_timestamp(min(extract(epoch FROM clock.ended_at)::DOUBLE PRECISION + clock.seconds)) AS runs_out_at
+FROM (
+    SELECT sample.parent_procedure_namespace_id, sample.parent_procedure_id, sample.step_namespace_id, sample.step_id, sample.asset_namespace_id, sample.asset_id,
+        CASE WHEN earlier.for_each_variable_id IS NULL THEN (
+            SELECT max(run.ended_at) FROM public.procedures run
+            WHERE (run.parent_procedure_namespace_id, run.parent_procedure_id, run.step_namespace_id, run.step_id)
+                = (parent.namespace_id, parent.id, earlier.namespace_id, earlier.id) AND run.status_id = 'completed')
+        ELSE (
+            SELECT max(run.ended_at) FROM public.sample_step_progress progress
+            JOIN public.procedures run ON (run.parent_procedure_namespace_id, run.parent_procedure_id, run.step_namespace_id, run.step_id)
+                = (progress.parent_procedure_namespace_id, progress.parent_procedure_id, progress.step_namespace_id, progress.step_id) AND run.status_id = 'completed'
+            WHERE (progress.parent_procedure_namespace_id, progress.parent_procedure_id, progress.step_namespace_id, progress.step_id, progress.asset_namespace_id, progress.asset_id)
+                = (parent.namespace_id, parent.id, earlier.namespace_id, earlier.id, sample.asset_namespace_id, sample.asset_id)
+              AND progress.attempt % 4 = 2 AND NOT progress.skipped
+              AND (((run.for_each_asset_namespace_id, run.for_each_asset_id) = (sample.asset_namespace_id, sample.asset_id) AND run.iteration = progress.attempt / 4)
+                OR (run.for_each_asset_id IS NULL AND EXISTS (
+                    SELECT 1 FROM public.procedure_load_samples held
+                    WHERE (held.load_resource_namespace_id, held.load_resource_id) = (run.namespace_id, run.id)
+                      AND (held.asset_namespace_id, held.asset_id) = (sample.asset_namespace_id, sample.asset_id) AND held.iteration = progress.attempt / 4
+                      AND NOT EXISTS (
+                          SELECT 1 FROM public.procedure_values current
+                          JOIN public.procedure_values corrected ON (corrected.procedure_namespace_id, corrected.procedure_id, corrected.variable_namespace_id, corrected.variable_id)
+                              = (current.procedure_namespace_id, current.procedure_id, current.variable_namespace_id, current.variable_id) AND corrected.version > current.version
+                          WHERE (current.procedure_namespace_id, current.procedure_id, current.namespace_id, current.id)
+                              = (held.load_resource_namespace_id, held.load_resource_id, held.load_namespace_id, held.load_id)))))
+        ) END AS ended_at,
+        coalesce((
+            SELECT stored.float_value FROM public.frame_values frame
+            JOIN public.values stored ON (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
+                = (frame.value_resource_namespace_id, frame.value_resource_id, frame.value_namespace_id, frame.value_id)
+            WHERE (frame.procedure_namespace_id, frame.procedure_id, frame.variable_namespace_id, frame.variable_id)
+                = (parent.namespace_id, parent.id, time_limit.duration_variable_namespace_id, time_limit.duration_variable_id)
+              AND NOT frame.aborted AND frame.status_id <> 'failed'
+              AND (frame.sample_asset_id IS NULL OR (frame.sample_asset_namespace_id, frame.sample_asset_id) = (sample.asset_namespace_id, sample.asset_id))
+            ORDER BY frame.iteration DESC, frame.version DESC LIMIT 1),
+        (
+            SELECT declared.default_float FROM public.value_declarations declared
+            WHERE (declared.namespace_id, declared.id) = (time_limit.duration_variable_namespace_id, time_limit.duration_variable_id)
+              AND NOT EXISTS (
+                  SELECT 1 FROM public.procedure_template_call_bindings binding
+                  WHERE (binding.step_namespace_id, binding.step_id, binding.parent_template_namespace_id, binding.parent_template_id, binding.child_template_namespace_id, binding.child_template_id)
+                      = (parent.step_namespace_id, parent.step_id, parent.parent_template_namespace_id, parent.parent_template_id, parent.procedure_template_namespace_id, parent.procedure_template_id)
+                    AND (binding.child_variable_namespace_id, binding.child_variable_id) = (declared.namespace_id, declared.id) AND binding.child_direction_id = 'input')
+              AND NOT EXISTS (
+                  SELECT 1 FROM public.procedure_template_argument_values fixed
+                  WHERE (fixed.step_namespace_id, fixed.step_id, fixed.parent_template_namespace_id, fixed.parent_template_id, fixed.child_template_namespace_id, fixed.child_template_id)
+                      = (parent.step_namespace_id, parent.step_id, parent.parent_template_namespace_id, parent.parent_template_id, parent.procedure_template_namespace_id, parent.procedure_template_id)
+                    AND (fixed.child_variable_namespace_id, fixed.child_variable_id) = (declared.namespace_id, declared.id)))) AS seconds
+    FROM public.sample_step_outcomes sample
+    JOIN public.procedures parent ON (parent.namespace_id, parent.id) = (sample.parent_procedure_namespace_id, sample.parent_procedure_id)
+    JOIN public.procedure_template_step_time_limits time_limit ON (time_limit.parent_template_namespace_id, time_limit.parent_template_id, time_limit.step_namespace_id, time_limit.step_id)
+        = (parent.procedure_template_namespace_id, parent.procedure_template_id, sample.step_namespace_id, sample.step_id)
+    JOIN public.procedure_template_steps earlier ON (earlier.parent_template_namespace_id, earlier.parent_template_id, earlier.namespace_id, earlier.id)
+        = (time_limit.parent_template_namespace_id, time_limit.parent_template_id, time_limit.from_step_namespace_id, time_limit.from_step_id)
+    WHERE sample.attempt IN (0, 5) AND NOT sample.failed AND NOT sample.skipped AND NOT sample.lost
+) clock
+WHERE clock.ended_at IS NOT NULL AND clock.seconds BETWEEN 0 AND 31557600000
+GROUP BY clock.parent_procedure_namespace_id, clock.parent_procedure_id, clock.step_namespace_id, clock.step_id, clock.asset_namespace_id, clock.asset_id;
+COMMENT ON VIEW sample_time_limits IS 'When the time to start each limited step runs out for each sample, whether that instant is ahead or past. A sample already taken, failed or skipped there has none.';
+REVOKE ALL ON sample_step_batch_values, sample_step_batches, sample_step_progress, sample_step_outcomes, sample_step_states, sample_time_limits FROM PUBLIC;
+GRANT SELECT ON sample_step_batch_values, sample_step_batches, sample_step_progress, sample_step_outcomes, sample_step_states, sample_time_limits TO aps_writer;
 GRANT SELECT ON procedure_step_stops, procedure_stop_reversals TO aps_writer;
 
 -- Whether the step closed under the parent. A step without a flow slot
@@ -7777,7 +7844,7 @@ CREATE POLICY procedure_decision_evaluation_inputs_blocked ON procedure_decision
 
 GRANT SELECT ON instructed_values, procedure_decision_flips, procedure_decision_frames, procedure_decision_rules, procedure_decision_flags TO authenticated, bot_installation, delegated;
 GRANT SELECT ON frame_values_depth_0, frame_values_depth_1, frame_values_depth_2, frame_values_depth_3, frame_values_depth_4, frame_values_recorded, frame_values_read, frame_values,
-    sample_step_batch_values, sample_step_batches, sample_step_progress, sample_step_outcomes, sample_step_states, procedure_template_failure_steps TO authenticated, bot_installation, delegated;
+    sample_step_batch_values, sample_step_batches, sample_step_progress, sample_step_outcomes, sample_step_states, sample_time_limits, procedure_template_failure_steps TO authenticated, bot_installation, delegated;
 
 GRANT SELECT, INSERT ON model_property_values TO authenticated, bot_installation, delegated;
 CREATE POLICY model_property_values_select ON model_property_values FOR SELECT TO authenticated, bot_installation, delegated

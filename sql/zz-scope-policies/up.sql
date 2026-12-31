@@ -2665,6 +2665,27 @@ CREATE POLICY procedure_template_step_parameters_scope_delete ON procedure_templ
   USING ((SELECT authz.scope_allows('procedure_template_step_parameters', 'delete'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_step_parameters', 'read'::authz.list_verb)));
 
+CREATE POLICY procedure_template_step_time_limits_scope_read ON procedure_template_step_time_limits AS RESTRICTIVE FOR SELECT TO bot_installation, delegated
+  USING ((SELECT authz.scope_allows('procedure_template_step_time_limits', 'read'::authz.list_verb)));
+
+CREATE POLICY procedure_template_step_time_limits_scope_insert ON procedure_template_step_time_limits AS RESTRICTIVE FOR INSERT TO bot_installation, delegated
+  WITH CHECK ((SELECT authz.scope_allows('procedure_template_step_time_limits', 'insert'::authz.list_verb))
+    AND (SELECT authz.scope_allows('procedure_template_step_time_limits', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('procedure_template_steps', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('procedure_templates', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('value_declarations', 'read'::authz.list_verb)));
+
+CREATE POLICY procedure_template_step_time_limits_scope_update ON procedure_template_step_time_limits AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
+  USING ((SELECT authz.scope_allows('procedure_template_step_time_limits', 'update'::authz.list_verb))
+    AND (SELECT authz.scope_allows('procedure_template_step_time_limits', 'read'::authz.list_verb)))
+  WITH CHECK ((SELECT authz.scope_allows('procedure_template_step_time_limits', 'update'::authz.list_verb))
+    AND (SELECT authz.scope_allows('procedure_template_step_time_limits', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('value_declarations', 'read'::authz.list_verb)));
+
+CREATE POLICY procedure_template_step_time_limits_scope_delete ON procedure_template_step_time_limits AS RESTRICTIVE FOR DELETE TO bot_installation, delegated
+  USING ((SELECT authz.scope_allows('procedure_template_step_time_limits', 'delete'::authz.list_verb))
+    AND (SELECT authz.scope_allows('procedure_template_step_time_limits', 'read'::authz.list_verb)));
+
 CREATE POLICY procedure_template_steps_scope_read ON procedure_template_steps AS RESTRICTIVE FOR SELECT TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('procedure_template_steps', 'read'::authz.list_verb)));
 
@@ -2745,6 +2766,7 @@ CREATE POLICY procedure_templates_scope_update ON procedure_templates AS RESTRIC
     AND (SELECT authz.scope_allows('procedure_template_states', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_step_alternatives', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_step_edges', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('procedure_template_step_time_limits', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_steps', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_variables', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('slot_role_pairs', 'read'::authz.list_verb))

@@ -14,7 +14,7 @@ rosetta-utc.workspace = true
 aps-values.workspace = true
 aps-app_installations.workspace = true
 aps-procedure_template_steps.workspace = true
-aps-procedure_statuses.workspace = true
+aps-procedures.workspace = true
 aps-users.workspace = true
 
 [lints]

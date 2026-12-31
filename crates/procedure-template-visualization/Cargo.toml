@@ -4,7 +4,7 @@ version = "0.1.0"
 edition.workspace = true
 
 [dependencies]
-aps-asset_model_ancestors.workspace = true
+aps-procedure_template_step_alternatives.workspace = true
 aps-procedure_template_steps.workspace = true
 aps-procedure_templates.workspace = true
 aps-slot_roles.workspace = true

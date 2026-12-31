@@ -159,14 +159,14 @@ pub mod procedure_branch_decisions_model {
                 organization_id
             ),
             (
-                ::aps_asset_model_ancestors::procedure_template_step_alternatives::step_namespace_id,
-                ::aps_asset_model_ancestors::procedure_template_step_alternatives::step_id,
-                ::aps_asset_model_ancestors::procedure_template_step_alternatives::parent_template_namespace_id,
-                ::aps_asset_model_ancestors::procedure_template_step_alternatives::parent_template_id,
-                ::aps_asset_model_ancestors::procedure_template_step_alternatives::child_template_namespace_id,
-                ::aps_asset_model_ancestors::procedure_template_step_alternatives::child_template_id,
-                ::aps_asset_model_ancestors::procedure_template_step_alternatives::organization_namespace_id,
-                ::aps_asset_model_ancestors::procedure_template_step_alternatives::organization_id
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::step_namespace_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::step_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::parent_template_namespace_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::parent_template_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::child_template_namespace_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::child_template_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::organization_namespace_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::organization_id
             )
         )
     )]
@@ -183,14 +183,14 @@ pub mod procedure_branch_decisions_model {
                 organization_id
             ),
             (
-                ::aps_asset_model_ancestors::procedure_template_step_alternatives::step_namespace_id,
-                ::aps_asset_model_ancestors::procedure_template_step_alternatives::step_id,
-                ::aps_asset_model_ancestors::procedure_template_step_alternatives::parent_template_namespace_id,
-                ::aps_asset_model_ancestors::procedure_template_step_alternatives::parent_template_id,
-                ::aps_asset_model_ancestors::procedure_template_step_alternatives::child_template_namespace_id,
-                ::aps_asset_model_ancestors::procedure_template_step_alternatives::child_template_id,
-                ::aps_asset_model_ancestors::procedure_template_step_alternatives::organization_namespace_id,
-                ::aps_asset_model_ancestors::procedure_template_step_alternatives::organization_id
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::step_namespace_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::step_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::parent_template_namespace_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::parent_template_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::child_template_namespace_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::child_template_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::organization_namespace_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::organization_id
             )
         )
     )]
@@ -356,7 +356,7 @@ pub mod procedure_branch_decisions_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_branch_decisions,
-        ::aps_asset_model_ancestors::procedure_template_step_alternatives
+        ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives
     );
 }
 pub use procedure_branch_decisions_model::*;
@@ -930,12 +930,12 @@ pub mod procedure_decision_evaluations_model {
                 chosen_template_id
             ),
             (
-                ::aps_asset_model_ancestors::procedure_template_step_alternatives::parent_template_namespace_id,
-                ::aps_asset_model_ancestors::procedure_template_step_alternatives::parent_template_id,
-                ::aps_asset_model_ancestors::procedure_template_step_alternatives::step_namespace_id,
-                ::aps_asset_model_ancestors::procedure_template_step_alternatives::step_id,
-                ::aps_asset_model_ancestors::procedure_template_step_alternatives::child_template_namespace_id,
-                ::aps_asset_model_ancestors::procedure_template_step_alternatives::child_template_id
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::parent_template_namespace_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::parent_template_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::step_namespace_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::step_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::child_template_namespace_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::child_template_id
             )
         )
     )]
@@ -1212,8 +1212,9 @@ pub mod procedure_decision_evaluations_model {
         #[must_use]
         pub fn procedure_template_step_alternative_key(
             &self,
-        ) -> Option<::aps_asset_model_ancestors::ProcedureTemplateStepAlternativeKey> {
-            Some(::aps_asset_model_ancestors::ProcedureTemplateStepAlternativeKey {
+        ) -> Option<::aps_procedure_template_step_alternatives::ProcedureTemplateStepAlternativeKey>
+        {
+            Some(::aps_procedure_template_step_alternatives::ProcedureTemplateStepAlternativeKey {
                 parent_template_namespace_id: self.parent_template_namespace_id,
                 parent_template_id: self.parent_template_id,
                 step_namespace_id: self.step_namespace_id,
@@ -1296,7 +1297,7 @@ pub mod procedure_decision_evaluations_model {
         /// `chosen_template_id` from `key`.
         fn procedure_template_step_alternative_key_ref(
             &mut self,
-            key: ::aps_asset_model_ancestors::ProcedureTemplateStepAlternativeKey,
+            key: ::aps_procedure_template_step_alternatives::ProcedureTemplateStepAlternativeKey,
         ) -> &mut Self;
         /// Sets `parent_template_namespace_id`, `parent_template_id`,
         /// `step_namespace_id`, `step_id`, `chosen_template_namespace_id`,
@@ -1305,7 +1306,7 @@ pub mod procedure_decision_evaluations_model {
         #[must_use]
         fn procedure_template_step_alternative_key(
             mut self,
-            key: ::aps_asset_model_ancestors::ProcedureTemplateStepAlternativeKey,
+            key: ::aps_procedure_template_step_alternatives::ProcedureTemplateStepAlternativeKey,
         ) -> Self {
             self.procedure_template_step_alternative_key_ref(key);
             self
@@ -1325,7 +1326,7 @@ pub mod procedure_decision_evaluations_model {
         #[inline]
         fn procedure_template_step_alternative_key_ref(
             &mut self,
-            key: ::aps_asset_model_ancestors::ProcedureTemplateStepAlternativeKey,
+            key: ::aps_procedure_template_step_alternatives::ProcedureTemplateStepAlternativeKey,
         ) -> &mut Self {
             ::diesel_builders::SetColumn::<
                 procedure_decision_evaluations::parent_template_namespace_id,
@@ -1363,7 +1364,7 @@ pub mod procedure_decision_evaluations_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_decision_evaluations,
-        ::aps_asset_model_ancestors::procedure_template_step_alternatives
+        ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_decision_evaluations,
@@ -1915,12 +1916,12 @@ pub mod procedure_decisions_model {
                 organization_id
             ),
             (
-                ::aps_procedure_statuses::procedures::namespace_id,
-                ::aps_procedure_statuses::procedures::id,
-                ::aps_procedure_statuses::procedures::procedure_template_namespace_id,
-                ::aps_procedure_statuses::procedures::procedure_template_id,
-                ::aps_procedure_statuses::procedures::organization_namespace_id,
-                ::aps_procedure_statuses::procedures::organization_id
+                ::aps_procedures::procedures::namespace_id,
+                ::aps_procedures::procedures::id,
+                ::aps_procedures::procedures::procedure_template_namespace_id,
+                ::aps_procedures::procedures::procedure_template_id,
+                ::aps_procedures::procedures::organization_namespace_id,
+                ::aps_procedures::procedures::organization_id
             )
         )
     )]
@@ -2448,7 +2449,7 @@ pub mod procedure_decisions_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_decisions,
-        ::aps_procedure_statuses::procedures
+        ::aps_procedures::procedures
     );
     ::diesel::allow_tables_to_appear_in_same_query!(procedure_decisions, ::aps_users::users);
 }
@@ -2515,8 +2516,8 @@ pub mod procedure_failure_decisions_model {
         /// Whether the sample fails.
         #[infallible]
         failed: bool,
-        /// What the failure rule proposed, absent for a failure decided by
-        /// hand.
+        /// What the failure rule or a passed time limit proposed, absent for a
+        /// failure decided by hand.
         #[infallible]
         proposed_failed: Option<bool>,
         /// Free-text note, the reason of a failure decided by hand.

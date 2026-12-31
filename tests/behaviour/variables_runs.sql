@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(724);
+SELECT plan(765);
 
 -- A scan model and one scan, whose file the founder attaches before the scan names it.
 SELECT pg_temp.new_model('d1000000-0000-7000-8000-000000000001', 'scan model', NULL, 'digital_asset_models');
@@ -3380,6 +3380,193 @@ SET CONSTRAINTS ALL DEFERRED;
 SELECT throws_ok($$SELECT pg_temp.end_step(9904, 9902); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'procedure cc000000-0000-7000-8000-000000009901 is completed, so its steps cannot stop', 'T225 refuses ending a step once the parent completed');
 SET CONSTRAINTS ALL DEFERRED;
 ROLLBACK TO stops;
+-- A tube is washed, dried and weighed, and the weighing has to start 30 minutes after the drying and 60 after the washing.
+CREATE FUNCTION pg_temp.time_limit(template INTEGER, step INTEGER, from_step INTEGER, duration INTEGER) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  SET LOCAL ROLE authenticated;
+  PERFORM pg_temp.insert_row('procedure_template_step_time_limits', jsonb_build_object('organization_namespace_id', template_row.organization_namespace_id, 'organization_id', template_row.organization_id)
+    || pg_temp.key('parent_template', template_row.id) || pg_temp.key('step', pg_temp.u('b3', step)) || pg_temp.key('from_step', pg_temp.u('b3', from_step))
+    || pg_temp.key('duration_variable', pg_temp.u('b1', duration))) FROM procedure_templates template_row WHERE template_row.id = pg_temp.u('cb', template);
+  RESET ROLE;
+END
+$$;
+-- Runs `step` over a tube, ended the given number of minutes ago.
+CREATE FUNCTION pg_temp.timed_run(run INTEGER, caller INTEGER, step INTEGER, tube INTEGER, minutes INTEGER, pass BIGINT DEFAULT 1, status TEXT DEFAULT 'completed') RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM pg_temp.sampled_run(run, caller, step, 9951, tube, caller, pass, 'planned');
+  SET LOCAL ROLE authenticated;
+  UPDATE procedures SET status_id = 'in_progress', started_at = now() - make_interval(mins => minutes + 1) WHERE id = pg_temp.u('cc', run);
+  UPDATE procedures SET status_id = status, ended_at = now() - make_interval(mins => minutes), note = 'The drying ended.' WHERE id = pg_temp.u('cc', run) AND status <> 'in_progress';
+  RESET ROLE;
+END
+$$;
+-- The minutes left to each tube at the weighing, negative once they passed.
+CREATE FUNCTION pg_temp.minutes_left(caller INTEGER, step INTEGER DEFAULT 9953) RETURNS TEXT LANGUAGE sql AS $$
+  SELECT string_agg(format('%s:%s', right(limited.asset_id::TEXT, 3)::INTEGER - 950, round(extract(epoch FROM limited.runs_out_at - now()) / 60)), ' ' ORDER BY limited.asset_id)
+    FROM sample_time_limits limited WHERE limited.parent_procedure_id = pg_temp.u('cc', caller) AND limited.step_id = pg_temp.u('b3', step)
+$$;
+CREATE FUNCTION pg_temp.conclude_tube(number INTEGER, caller INTEGER, step INTEGER, tube INTEGER, decision_kind TEXT, outcome JSONB, pass BIGINT DEFAULT 1, reason TEXT DEFAULT NULL) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.insert_row('procedure_decisions', pg_temp.entity(pg_temp.u('de', number)) || pg_temp.key('parent_procedure', called.id) || pg_temp.key('parent_template', called.procedure_template_id)
+    || pg_temp.key('step', pg_temp.u('b3', step)) || pg_temp.key('for_each_value', pg_temp.u('a1', caller)) || pg_temp.key('for_each_asset', pg_temp.u('da', tube))
+    || jsonb_build_object('decision_kind_id', decision_kind, 'iteration', pass, 'attempt', 1, 'override_reason', reason, 'decided_by_id', '10000000-0000-7000-8000-000000000001', 'decided_at', now()))
+    FROM procedures called WHERE called.id = pg_temp.u('cc', caller);
+  SELECT pg_temp.insert_row(format('procedure_%s_decisions', decision_kind)::REGCLASS, pg_temp.entity(pg_temp.u('de', number)) || outcome)
+$$;
+SELECT lives_ok($$
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_asset(pg_temp.u('da', number), 'timed tube ' || number, pg_temp.u('d2', 2)) FROM generate_series(9951, 9960) number;
+  SELECT pg_temp.new_template(pg_temp.u('cb', number), name) FROM (VALUES (9951, 'handle a tube'), (9952, 'process timed tubes'), (9953, 'call the timed process'), (9954, 'dry tubes together'), (9955, 'heat the oven')) templates(number, name);
+  RESET ROLE;
+  SELECT pg_temp.variable(99510, 9951, 'sample', 'input', '{"value_kind_id":"asset","storage_id":"asset","role_id":"input","requires_asset":false}' || pg_temp.key('asset_model', pg_temp.u('d2', 1)));
+  SELECT pg_temp.variable(99550, 9955, 'temperature', 'local', '{"value_kind_id":"number","storage_id":"float","unit":"K","minimum_float":0,"maximum_float":1000}');
+  UPDATE procedure_templates SET state_id = 'published' WHERE id IN (pg_temp.u('cb', 9951), pg_temp.u('cb', 9955));
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_step(pg_temp.u('b3', 9951 + place), pg_temp.u('cb', 9952), pg_temp.u('cb', 9951), name, place) FROM (VALUES (0, 'wash'), (1, 'dry'), (2, 'weigh'), (3, 'store')) steps(place, name);
+  SELECT pg_temp.new_edge(pg_temp.u('b3', 9951), pg_temp.u('b3', 9952)), pg_temp.new_edge(pg_temp.u('b3', 9952), pg_temp.u('b3', 9953));
+  RESET ROLE;
+  SELECT pg_temp.collection(99520, 9952, 'batch'), pg_temp.variable(99521, 9952, 'time after drying', 'input', '{"value_kind_id":"number","storage_id":"float","quantity_kind_id":"duration","ucum_code":"s","unit":"s","minimum_float":0,"maximum_float":100000,"default_float":1800}'), pg_temp.variable(99522, 9952, 'time after washing', 'input', '{"value_kind_id":"number","storage_id":"float","quantity_kind_id":"duration","ucum_code":"s","unit":"s","minimum_float":0,"maximum_float":100000,"default_float":3600}'),
+    pg_temp.variable(99523, 9952, 'speed', 'input', '{"value_kind_id":"number","storage_id":"float","unit":"{rpm}","minimum_float":0,"maximum_float":10000,"default_float":5}');
+  SELECT pg_temp.iterate(9952, 9951, 99520);
+  UPDATE procedure_template_steps SET waits_for_batch = FALSE, repeated = id = pg_temp.u('b3', 9952), for_each_variable_namespace_id = '30000000-0000-7000-8000-000000000001', for_each_variable_id = pg_temp.u('b1', 99520)
+    WHERE parent_template_id = pg_temp.u('cb', 9952);
+  SELECT pg_temp.bind(9951 + place, 9951 + place, 99510, 99520) FROM generate_series(0, 3) place; SET CONSTRAINTS ALL IMMEDIATE$$, 'a protocol washes, dries, weighs and stores tubes');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.time_limit(9952, 9953, 9954, 99521); UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 9952); SET CONSTRAINTS ALL IMMEDIATE$$, '23514',
+  'procedure template cb000000-0000-7000-8000-000000009952 has a time limit from a step that does not precede it', 'T670 refuses a limit from the storing, which follows no edge to the weighing');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.time_limit(9952, 9952, 9953, 99521); UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 9952); SET CONSTRAINTS ALL IMMEDIATE$$, '23514',
+  'procedure template cb000000-0000-7000-8000-000000009952 has a time limit from a step that does not precede it', 'T670 refuses a limit from the weighing on the drying before it');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.time_limit(9952, 9953, 9952, 99523); UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 9952); SET CONSTRAINTS ALL IMMEDIATE$$, '23514',
+  'time limit takes a number of the quantity kind duration', 'T671 refuses a speed as the duration');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.time_limit(9952, 9953, 9952, 99520); UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 9952); SET CONSTRAINTS ALL IMMEDIATE$$, '23514',
+  'time limit takes a number of the quantity kind duration', 'T671 refuses a collection as the duration');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_like($$SELECT pg_temp.time_limit(9952, 9953, 9952, 99521); UPDATE procedure_template_steps SET for_each_variable_namespace_id = NULL, for_each_variable_id = NULL WHERE id = pg_temp.u('b3', 9953); SET CONSTRAINTS ALL IMMEDIATE$$,
+  '%"procedure_template_step_time_limits_for_each"%', 'T672 refuses a limit on a step that iterates no tube');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.time_limit(9952, 9953, 9952, 99521); SET CONSTRAINTS ALL IMMEDIATE$$, 'T670, T671 and T672 limit the weighing from the end of the drying');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_like($$SELECT pg_temp.time_limit(9952, 9953, 9952, 99522)$$, '%"procedure_template_step_time_limits_pkey"%', 'T675 refuses a second limit from the drying');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.time_limit(9952, 9953, 9951, 99521); SET LOCAL ROLE authenticated; UPDATE procedure_template_step_time_limits SET duration_variable_id = pg_temp.u('b1', 99522) WHERE from_step_id = pg_temp.u('b3', 9951); RESET ROLE; SET CONSTRAINTS ALL IMMEDIATE$$, 'T675 and T678 limit the weighing from the washing too, and change its duration in the draft');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.time_limit(9952, 9954, 9951, 99521); SET LOCAL ROLE authenticated; DELETE FROM procedure_template_step_time_limits WHERE step_id = pg_temp.u('b3', 9954); RESET ROLE; SET CONSTRAINTS ALL IMMEDIATE$$, 'T678 adds and deletes a limit of a draft');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 9952); SET CONSTRAINTS ALL IMMEDIATE$$, 'T670 and T675 publish the two limits');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.time_limit(9952, 9954, 9951, 99521); SET CONSTRAINTS ALL IMMEDIATE$$, '23514',
+  'procedure template cb000000-0000-7000-8000-000000009952 is not a draft, so its definition cannot change', 'T678 refuses a new limit once published');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SET LOCAL ROLE authenticated; UPDATE procedure_template_step_time_limits SET duration_variable_id = pg_temp.u('b1', 99521) WHERE from_step_id = pg_temp.u('b3', 9951); SET CONSTRAINTS ALL IMMEDIATE$$, '23514',
+  'procedure template cb000000-0000-7000-8000-000000009952 is not a draft, so its definition cannot change', 'T678 refuses a changed limit once published');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SET LOCAL ROLE authenticated; DELETE FROM procedure_template_step_time_limits WHERE from_step_id = pg_temp.u('b3', 9951); SET CONSTRAINTS ALL IMMEDIATE$$, '23514',
+  'procedure template cb000000-0000-7000-8000-000000009952 is not a draft, so its definition cannot change', 'T678 refuses a deleted limit once published');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.start_run(pg_temp.u('cc', 9950), pg_temp.u('cb', 9952), 'planned', NULL, NULL);
+  SET LOCAL ROLE authenticated;
+  UPDATE procedures SET status_id = 'in_progress', started_at = now() - interval '2 hours' WHERE id = pg_temp.u('cc', 9950);
+  RESET ROLE;
+  SELECT pg_temp.record(9950, 9950, 99520, 1, '{}');
+  SELECT pg_temp.element(9950, 9950 + number, number) FROM generate_series(1, 10) number; SET CONSTRAINTS ALL IMMEDIATE$$, 'a run processes ten tubes');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.minutes_left(9950), NULL, 'T673 gives no instant before a drying ended');
+SELECT lives_ok($$SELECT pg_temp.timed_run(995000 + tube, 9950, 9951, 9950 + tube, CASE tube WHEN 2 THEN 55 ELSE 25 END) FROM generate_series(1, 9) tube; SET CONSTRAINTS ALL IMMEDIATE$$, 'nine tubes are washed, the second one 55 minutes ago');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.minutes_left(9950), '1:35 2:5 3:35 4:35 5:35 6:35 7:35 8:35 9:35', 'T675 counts from the washing alone before the drying');
+SELECT lives_ok($$SELECT pg_temp.timed_run(995100 + tube, 9950, 9952, 9950 + tube, CASE tube WHEN 3 THEN 24 ELSE 20 END, 1, CASE tube WHEN 4 THEN 'aborted' WHEN 5 THEN 'failed' WHEN 8 THEN 'in_progress' ELSE 'completed' END) FROM generate_series(1, 9) tube WHERE tube <> 6;
+  SELECT pg_temp.conclude_tube(995006, 9950, 9952, 9956, 'skip', '{"note":"The tube is dry."}'), pg_temp.conclude_tube(995007, 9950, 9952, 9957, 'loop', '{"outcome_id":"failed","note":"The tube broke."}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'the tubes are dried, one aborted, one failed, one skipped, one lost and one still in the oven');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.minutes_left(9950), '1:10 2:5 3:6 4:35 5:35 6:35 8:35 9:10', 'T673 and T675 count the earliest limit from the completed runs alone, and give a lost tube none');
+SELECT lives_ok($$SELECT pg_temp.conclude_tube(995100 + tube, 9950, 9952, 9950 + tube, 'loop', CASE tube WHEN 3 THEN '{"outcome_id":"again"}' ELSE '{"outcome_id":"done"}' END::JSONB) FROM unnest(ARRAY[1, 2, 3, 9]) tube;
+  SELECT pg_temp.timed_run(995203, 9950, 9952, 9953, 2, 2); SET CONSTRAINTS ALL IMMEDIATE$$, 'the third tube is dried again, two minutes ago');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.minutes_left(9950), '1:10 2:5 3:28 4:35 5:35 6:35 8:35 9:10', 'T676 counts from the end of the second pass');
+SELECT lives_ok($$SELECT pg_temp.sampled_run(995301, 9950, 9953, 9951, 9951, 9950); SET CONSTRAINTS ALL IMMEDIATE$$, 'the weighing of the first tube starts, before its limit');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.minutes_left(9950), '2:5 3:28 4:35 5:35 6:35 8:35 9:10', 'T676 gives a tube in its weighing no instant');
+SELECT lives_ok($$SELECT pg_temp.set_status(995301, 'aborted'); SET CONSTRAINTS ALL IMMEDIATE$$, 'the weighing is aborted');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.minutes_left(9950), '1:10 2:5 3:28 4:35 5:35 6:35 8:35 9:10', 'T676 lets the clock run on once the weighing was aborted');
+SELECT lives_ok($$SELECT pg_temp.record(99521, 9950, 99521, 1, '{"float_value":600}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'T674 records a shorter duration on the run');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.minutes_left(9950), '1:-10 2:-10 3:8 4:35 5:35 6:35 8:35 9:-10', 'T673 and T674 count the recorded duration, and keep an instant that passed');
+SELECT throws_ok($$SELECT pg_temp.conclude_tube(995400, 9950, 9953, 9951, 'failure', '{"failed":false,"proposed_failed":true}'); SET CONSTRAINTS ALL IMMEDIATE$$, '23514',
+  'Decision override requires a reason', 'T677 refuses keeping a tube past its limit without a reason');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.conclude_tube(995400, 9950, 9953, 9951, 'failure', '{"failed":true,"proposed_failed":true}');
+  SELECT pg_temp.insert_row('procedure_decision_inputs', pg_temp.entity(pg_temp.u('df', 995400)) || pg_temp.key('decision', pg_temp.u('de', 995400)) || jsonb_build_object('read_name', 'now') || jsonb_build_object('now_instant', now())), pg_temp.insert_row('procedure_decision_inputs', pg_temp.entity(pg_temp.u('df', 995401)) || pg_temp.key('decision', pg_temp.u('de', 995400)) || jsonb_build_object('read_name', 'time after drying') || pg_temp.key('value', pg_temp.u('a1', 99521)) || pg_temp.key('value_resource', pg_temp.u('cc', 9950))); SET CONSTRAINTS ALL IMMEDIATE$$, 'T677 confirms the proposal with the instant and the duration it read');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.conclude_tube(995401, 9950, 9953, 9952, 'failure', '{"failed":false,"proposed_failed":true}', 1, 'It was kept cold.'); SET CONSTRAINTS ALL IMMEDIATE$$, 'T677 keeps a tube past its limit with a reason');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.minutes_left(9950), '2:-10 3:8 4:35 5:35 6:35 8:35 9:-10', 'T673 gives a tube failed at the weighing no instant');
+SELECT lives_ok($$SELECT pg_temp.sampled_run(995302, 9950, 9953, 9951, 9952, 9950), pg_temp.sampled_run(995303, 9950, 9953, 9951, 9959, 9950); SET CONSTRAINTS ALL IMMEDIATE$$, 'T677 weighs two tubes past their limit, one of them without a decision');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_step(pg_temp.u('b3', 9955), pg_temp.u('cb', 9953), pg_temp.u('cb', 9952), 'process', 0);
+  RESET ROLE;
+  SELECT pg_temp.collection(99530, 9953, 'batch'), pg_temp.bind(9955, 9955, 99520, 99530);
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.value(pg_temp.u('a1', 99530), pg_temp.u('b1', 99521), pg_temp.u('cb', 9953), 'procedure_template_argument_values', '{"float_value":2700}');
+  SELECT pg_temp.insert_row('procedure_template_argument_values', pg_temp.entity(pg_temp.u('a1', 99530)) || pg_temp.key('parent_template', pg_temp.u('cb', 9953)) || pg_temp.key('step', pg_temp.u('b3', 9955))
+    || pg_temp.key('child_template', pg_temp.u('cb', 9952)) || pg_temp.key('child_variable', pg_temp.u('b1', 99521)));
+  UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 9953);
+  RESET ROLE;
+  SELECT pg_temp.start_run(pg_temp.u('cc', 9960), pg_temp.u('cb', 9953), 'planned', NULL, NULL);
+  SET LOCAL ROLE authenticated;
+  UPDATE procedures SET status_id = 'in_progress', started_at = now() - interval '2 hours' WHERE id = pg_temp.u('cc', 9960);
+  RESET ROLE;
+  SELECT pg_temp.start_run(pg_temp.u('cc', 9961), pg_temp.u('cb', 9952), 'planned', pg_temp.u('cc', 9960), pg_temp.u('b3', 9955));
+  SET LOCAL ROLE authenticated;
+  UPDATE procedures SET status_id = 'in_progress', started_at = now() - interval '2 hours' WHERE id = pg_temp.u('cc', 9961);
+  RESET ROLE;
+  SELECT pg_temp.record(9960, 9960, 99530, 1, '{}'), pg_temp.record(9961, 9961, 99520, 1, '{}');
+  SELECT pg_temp.element(run, 9951, 1) FROM generate_series(9960, 9961) run;
+  SELECT pg_temp.timed_run(996101, 9961, 9951, 9951, 25), pg_temp.timed_run(996102, 9961, 9952, 9951, 20); SET CONSTRAINTS ALL IMMEDIATE$$, 'T674 calls the protocol with 45 minutes after the drying');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.minutes_left(9961), '1:35', 'T674 counts the washing alone until the run records the 45 minutes its call set');
+SELECT lives_ok($$SELECT pg_temp.record(99612, 9961, 99521, 1, '{"float_value":2700}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'T674 records the 45 minutes');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.minutes_left(9961), '1:25', 'T674 counts the 45 minutes the call set');
+SELECT lives_ok($$
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_step(pg_temp.u('b3', 9956), pg_temp.u('cb', 9954), pg_temp.u('cb', 9955), 'heat', 0), pg_temp.new_step(pg_temp.u('b3', 9957), pg_temp.u('cb', 9954), pg_temp.u('cb', 9602), 'dry', 1),
+    pg_temp.new_step(pg_temp.u('b3', 9958), pg_temp.u('cb', 9954), pg_temp.u('cb', 9951), 'weigh', 2);
+  SELECT pg_temp.new_edge(pg_temp.u('b3', 9956), pg_temp.u('b3', 9957)), pg_temp.new_edge(pg_temp.u('b3', 9957), pg_temp.u('b3', 9958));
+  RESET ROLE;
+  SELECT pg_temp.collection(99540, 9954, 'batch'), pg_temp.variable(99541, 9954, 'time after drying', 'input', '{"value_kind_id":"number","storage_id":"float","quantity_kind_id":"duration","ucum_code":"s","unit":"s","minimum_float":0,"maximum_float":100000}'), pg_temp.variable(99542, 9954, 'time after heating', 'input', '{"value_kind_id":"number","storage_id":"float","quantity_kind_id":"duration","ucum_code":"s","unit":"s","minimum_float":0,"maximum_float":100000,"default_float":3600}');
+  SELECT pg_temp.iterate(9954, 9957, 99540);
+  UPDATE procedure_template_steps SET waits_for_batch = FALSE, for_each_variable_namespace_id = '30000000-0000-7000-8000-000000000001', for_each_variable_id = pg_temp.u('b1', 99540) WHERE id IN (pg_temp.u('b3', 9957), pg_temp.u('b3', 9958));
+  SELECT pg_temp.bind(9957, 9957, 96020, 99540), pg_temp.bind(9958, 9958, 99510, 99540);
+  SELECT pg_temp.time_limit(9954, 9958, 9957, 99541), pg_temp.time_limit(9954, 9958, 9956, 99542);
+  UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 9954);
+  SELECT pg_temp.start_run(pg_temp.u('cc', 9970), pg_temp.u('cb', 9954), 'planned', NULL, NULL);
+  SET LOCAL ROLE authenticated;
+  UPDATE procedures SET status_id = 'in_progress', started_at = now() - interval '2 hours' WHERE id = pg_temp.u('cc', 9970);
+  RESET ROLE;
+  SELECT pg_temp.record(9970, 9970, 99540, 1, '{}');
+  SELECT pg_temp.element(9970, 9950 + number, number) FROM generate_series(1, 5) number;
+  SELECT pg_temp.start_run(pg_temp.u('cc', 9971), pg_temp.u('cb', 9955), 'planned', pg_temp.u('cc', 9970), pg_temp.u('b3', 9956));
+  SET LOCAL ROLE authenticated;
+  UPDATE procedures SET status_id = 'in_progress', started_at = now() - interval '45 minutes' WHERE id = pg_temp.u('cc', 9971);
+  UPDATE procedures SET status_id = 'completed', ended_at = now() - interval '40 minutes' WHERE id = pg_temp.u('cc', 9971);
+  RESET ROLE;
+  SELECT pg_temp.start_run(pg_temp.u('cc', 9972), pg_temp.u('cb', 9602), 'planned', pg_temp.u('cc', 9970), pg_temp.u('b3', 9957));
+  SELECT pg_temp.record(9972, 9972, 96020, 1, '{}');
+  SELECT pg_temp.element(9972, 9950 + number, number) FROM generate_series(1, 4) number;
+  SELECT pg_temp.loaded_sample(9972, 9950 + number, 9970, 9970) FROM generate_series(1, 4) number;
+  SET LOCAL ROLE authenticated;
+  UPDATE procedures SET status_id = 'in_progress', started_at = now() - interval '30 minutes' WHERE id = pg_temp.u('cc', 9972);
+  UPDATE procedures SET status_id = 'completed', ended_at = now() - interval '10 minutes' WHERE id = pg_temp.u('cc', 9972);
+  RESET ROLE; SET CONSTRAINTS ALL IMMEDIATE$$, 'four of five tubes are dried together in the heated oven');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.minutes_left(9970, 9958), '1:20 2:20 3:20 4:20 5:20', 'T674 and T675 count the heating alone while the time after the drying is unwritten');
+SELECT lives_ok($$SELECT pg_temp.record(9973, 9970, 99541, 1, '{"float_value":900}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'T674 records the time after the drying');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.minutes_left(9970, 9958), '1:5 2:5 3:5 4:5 5:20', 'T673 and T675 count the end of the load for the tubes it held');
 ROLLBACK TO loads;
 -- Archiving the topmost run and a model reaches their values, and leaves what was recorded as it was.
 SELECT lives_ok($$

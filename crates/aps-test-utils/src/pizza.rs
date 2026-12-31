@@ -3,10 +3,10 @@
 
 use std::fmt::Debug;
 
-use aps_asset_model_ancestors::{
+use aps_physical_asset_models::physical_asset_models;
+use aps_procedure_template_step_alternatives::{
     procedure_template_slot_bindings, procedure_template_step_alternatives,
 };
-use aps_physical_asset_models::physical_asset_models;
 use aps_procedure_template_steps::{procedure_template_step_edges, procedure_template_steps};
 use aps_procedure_templates::procedure_templates;
 use aps_resources::resources;

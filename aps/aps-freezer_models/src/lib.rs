@@ -927,7 +927,7 @@ pub mod freezing_procedures_model {
         ::diesel_builders::prelude::TableModel,
     )]
     /// Recorded execution of a freezing template.
-    #[table_model(ancestors(aps_resources::resources, aps_procedure_statuses::procedures))]
+    #[table_model(ancestors(aps_resources::resources, aps_procedures::procedures))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
@@ -935,8 +935,8 @@ pub mod freezing_procedures_model {
         foreign_key(
             (namespace_id, id),
             (
-                ::aps_procedure_statuses::procedures::namespace_id,
-                ::aps_procedure_statuses::procedures::id
+                ::aps_procedures::procedures::namespace_id,
+                ::aps_procedures::procedures::id
             )
         )
     )]
@@ -989,22 +989,22 @@ pub mod freezing_procedures_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
-        #[same_as(aps_procedure_statuses::procedures::organization_namespace_id)]
+        #[same_as(aps_procedures::procedures::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing the parent resource.
-        #[same_as(aps_procedure_statuses::procedures::organization_id)]
+        #[same_as(aps_procedures::procedures::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
         /// Namespace of `freezing_procedure_template_id`.
-        #[same_as(aps_procedure_statuses::procedures::procedure_template_namespace_id)]
+        #[same_as(aps_procedures::procedures::procedure_template_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         freezing_procedure_template_namespace_id: ::rosetta_uuid::Uuid,
         /// Typed template executed by this procedure.
-        #[same_as(aps_procedure_statuses::procedures::procedure_template_id)]
+        #[same_as(aps_procedures::procedures::procedure_template_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         freezing_procedure_template_id: ::rosetta_uuid::Uuid,
@@ -1018,14 +1018,14 @@ pub mod freezing_procedures_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         freezing_procedure_template_organization_id: ::rosetta_uuid::Uuid,
         /// Execution status copied from the parent procedure.
-        #[same_as(aps_procedure_statuses::procedures::status_id)]
+        #[same_as(aps_procedures::procedures::status_id)]
         #[table_model(database_default)]
         #[infallible]
         status_id: String,
         /// Measured temperature k.
         temperature_k: Option<f64>,
         /// Archive state inherited from this resource.
-        #[same_as(aps_procedure_statuses::procedures::archived)]
+        #[same_as(aps_procedures::procedures::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
@@ -1091,9 +1091,7 @@ pub mod freezing_procedures_model {
             Ok(())
         }
     }
-    impl ::diesel_builders::GetColumn<aps_procedure_statuses::procedures::namespace_id>
-        for FreezingProcedure
-    {
+    impl ::diesel_builders::GetColumn<aps_procedures::procedures::namespace_id> for FreezingProcedure {
         fn get_column_ref(
             &self,
         ) -> &<freezing_procedures::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType
@@ -1101,7 +1099,7 @@ pub mod freezing_procedures_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_procedure_statuses::procedures::id> for FreezingProcedure {
+    impl ::diesel_builders::GetColumn<aps_procedures::procedures::id> for FreezingProcedure {
         fn get_column_ref(
             &self,
         ) -> &<freezing_procedures::id as ::diesel_builders::ColumnTyped>::ColumnType {
@@ -1168,8 +1166,8 @@ pub mod freezing_procedures_model {
         T: ::diesel::associations::HasTable<Table = freezing_procedures::table>
             + ::diesel_builders::SetColumn<freezing_procedures::namespace_id>
             + ::diesel_builders::SetColumn<freezing_procedures::id>
-            + ::diesel_builders::SetColumn<::aps_procedure_statuses::procedures::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_procedure_statuses::procedures::id>
+            + ::diesel_builders::SetColumn<::aps_procedures::procedures::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_procedures::procedures::id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::namespace_id>
             + ::diesel_builders::SetColumn<::aps_resources::resources::id>,
     {
@@ -1180,10 +1178,11 @@ pub mod freezing_procedures_model {
                 key.namespace_id,
             );
             ::diesel_builders::SetColumn::<freezing_procedures::id>::set_column(self, key.id);
-            ::diesel_builders::SetColumn::<
-                ::aps_procedure_statuses::procedures::namespace_id,
-            >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<::aps_procedure_statuses::procedures::id>::set_column(
+            ::diesel_builders::SetColumn::<::aps_procedures::procedures::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<::aps_procedures::procedures::id>::set_column(
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<::aps_resources::resources::namespace_id>::set_column(
@@ -1196,7 +1195,7 @@ pub mod freezing_procedures_model {
             self
         }
     }
-    impl From<FreezingProcedureKey> for ::aps_procedure_statuses::ProcedureKey {
+    impl From<FreezingProcedureKey> for ::aps_procedures::ProcedureKey {
         #[inline]
         fn from(key: FreezingProcedureKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -1244,7 +1243,7 @@ pub mod freezing_procedures_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         freezing_procedures,
-        ::aps_procedure_statuses::procedures
+        ::aps_procedures::procedures
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         freezing_procedures,

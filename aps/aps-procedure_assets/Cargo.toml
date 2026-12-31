@@ -14,13 +14,13 @@ rosetta-uuid.workspace = true
 aps-authz-resource_kind.workspace = true
 aps-public-table_kind.workspace = true
 aps-assets.workspace = true
-aps-procedure_statuses.workspace = true
+aps-procedures.workspace = true
 aps-asset_models.workspace = true
 aps-container_models.workspace = true
 aps-physical_asset_models.workspace = true
 aps-resources.workspace = true
 aps-table_names.workspace = true
-aps-asset_model_ancestors.workspace = true
+aps-procedure_template_step_alternatives.workspace = true
 aps-slot_roles.workspace = true
 
 [lints]

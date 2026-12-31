@@ -288,12 +288,12 @@ pub mod procedure_values_model {
                 organization_id
             ),
             (
-                ::aps_procedure_statuses::procedures::namespace_id,
-                ::aps_procedure_statuses::procedures::id,
-                ::aps_procedure_statuses::procedures::procedure_template_namespace_id,
-                ::aps_procedure_statuses::procedures::procedure_template_id,
-                ::aps_procedure_statuses::procedures::organization_namespace_id,
-                ::aps_procedure_statuses::procedures::organization_id
+                ::aps_procedures::procedures::namespace_id,
+                ::aps_procedures::procedures::id,
+                ::aps_procedures::procedures::procedure_template_namespace_id,
+                ::aps_procedures::procedures::procedure_template_id,
+                ::aps_procedures::procedures::organization_namespace_id,
+                ::aps_procedures::procedures::organization_id
             )
         )
     )]
@@ -679,10 +679,7 @@ pub mod procedure_values_model {
         procedure_values,
         ::aps_app_installations::app_installations
     );
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        procedure_values,
-        ::aps_procedure_statuses::procedures
-    );
+    ::diesel::allow_tables_to_appear_in_same_query!(procedure_values, ::aps_procedures::procedures);
     ::diesel::allow_tables_to_appear_in_same_query!(procedure_values, ::aps_users::users);
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_values,

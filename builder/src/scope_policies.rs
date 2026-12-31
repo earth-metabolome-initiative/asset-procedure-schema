@@ -79,6 +79,7 @@ const GUARD_READS: [GuardReads; 7] = [
             "procedure_template_statements",
             "procedure_template_step_alternatives",
             "procedure_template_step_edges",
+            "procedure_template_step_time_limits",
             "procedure_template_steps",
             "procedure_template_variables",
             "slot_role_pairs",

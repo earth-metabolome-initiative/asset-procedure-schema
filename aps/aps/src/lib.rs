@@ -41,28 +41,6 @@ pub use aps_app_installations::installation_optional_tables;
 #[doc(no_inline)]
 pub use aps_app_installations::installation_permissions;
 #[doc(no_inline)]
-pub use aps_asset_model_ancestors;
-#[doc(no_inline)]
-pub use aps_asset_model_ancestors::AssetModelAncestor;
-#[doc(no_inline)]
-pub use aps_asset_model_ancestors::ProcedureTemplateCallBinding;
-#[doc(no_inline)]
-pub use aps_asset_model_ancestors::ProcedureTemplateSlotBinding;
-#[doc(no_inline)]
-pub use aps_asset_model_ancestors::ProcedureTemplateStepAlternative;
-#[doc(no_inline)]
-pub use aps_asset_model_ancestors::SlotRolePair;
-#[doc(no_inline)]
-pub use aps_asset_model_ancestors::asset_model_ancestors;
-#[doc(no_inline)]
-pub use aps_asset_model_ancestors::procedure_template_call_bindings;
-#[doc(no_inline)]
-pub use aps_asset_model_ancestors::procedure_template_slot_bindings;
-#[doc(no_inline)]
-pub use aps_asset_model_ancestors::procedure_template_step_alternatives;
-#[doc(no_inline)]
-pub use aps_asset_model_ancestors::slot_role_pairs;
-#[doc(no_inline)]
 pub use aps_asset_models;
 #[doc(no_inline)]
 pub use aps_asset_models::AssetModel;
@@ -775,20 +753,6 @@ pub use aps_procedure_decisions::procedure_loop_decisions;
 #[doc(no_inline)]
 pub use aps_procedure_decisions::procedure_skip_decisions;
 #[doc(no_inline)]
-pub use aps_procedure_statuses;
-#[doc(no_inline)]
-pub use aps_procedure_statuses::Procedure;
-#[doc(no_inline)]
-pub use aps_procedure_statuses::ProcedureBoundValue;
-#[doc(no_inline)]
-pub use aps_procedure_statuses::ProcedureStatus;
-#[doc(no_inline)]
-pub use aps_procedure_statuses::procedure_bound_values;
-#[doc(no_inline)]
-pub use aps_procedure_statuses::procedure_statuses;
-#[doc(no_inline)]
-pub use aps_procedure_statuses::procedures;
-#[doc(no_inline)]
 pub use aps_procedure_template_constraints;
 #[doc(no_inline)]
 pub use aps_procedure_template_constraints::CatalogFunctionParameter;
@@ -837,23 +801,31 @@ pub use aps_procedure_template_origin_requirements::procedure_template_origin_co
 #[doc(no_inline)]
 pub use aps_procedure_template_origin_requirements::procedure_template_origin_requirements;
 #[doc(no_inline)]
-pub use aps_procedure_template_parameters;
+pub use aps_procedure_template_step_alternatives;
 #[doc(no_inline)]
-pub use aps_procedure_template_parameters::ParameterValueKind;
+pub use aps_procedure_template_step_alternatives::AssetModelAncestor;
 #[doc(no_inline)]
-pub use aps_procedure_template_parameters::ProcedureParameterValue;
+pub use aps_procedure_template_step_alternatives::ProcedureTemplateArgumentValue;
 #[doc(no_inline)]
-pub use aps_procedure_template_parameters::ProcedureTemplateParameter;
+pub use aps_procedure_template_step_alternatives::ProcedureTemplateCallBinding;
 #[doc(no_inline)]
-pub use aps_procedure_template_parameters::ProcedureTemplateStepParameter;
+pub use aps_procedure_template_step_alternatives::ProcedureTemplateSlotBinding;
 #[doc(no_inline)]
-pub use aps_procedure_template_parameters::parameter_value_kinds;
+pub use aps_procedure_template_step_alternatives::ProcedureTemplateStepAlternative;
 #[doc(no_inline)]
-pub use aps_procedure_template_parameters::procedure_parameter_values;
+pub use aps_procedure_template_step_alternatives::ProcedureTemplateStepParameter;
 #[doc(no_inline)]
-pub use aps_procedure_template_parameters::procedure_template_parameters;
+pub use aps_procedure_template_step_alternatives::asset_model_ancestors;
 #[doc(no_inline)]
-pub use aps_procedure_template_parameters::procedure_template_step_parameters;
+pub use aps_procedure_template_step_alternatives::procedure_template_argument_values;
+#[doc(no_inline)]
+pub use aps_procedure_template_step_alternatives::procedure_template_call_bindings;
+#[doc(no_inline)]
+pub use aps_procedure_template_step_alternatives::procedure_template_slot_bindings;
+#[doc(no_inline)]
+pub use aps_procedure_template_step_alternatives::procedure_template_step_alternatives;
+#[doc(no_inline)]
+pub use aps_procedure_template_step_alternatives::procedure_template_step_parameters;
 #[doc(no_inline)]
 pub use aps_procedure_template_steps;
 #[doc(no_inline)]
@@ -863,6 +835,8 @@ pub use aps_procedure_template_steps::ProcedureTemplateStep;
 #[doc(no_inline)]
 pub use aps_procedure_template_steps::ProcedureTemplateStepEdge;
 #[doc(no_inline)]
+pub use aps_procedure_template_steps::ProcedureTemplateStepTimeLimit;
+#[doc(no_inline)]
 pub use aps_procedure_template_steps::StatementAction;
 #[doc(no_inline)]
 pub use aps_procedure_template_steps::StepCase;
@@ -870,6 +844,8 @@ pub use aps_procedure_template_steps::StepCase;
 pub use aps_procedure_template_steps::procedure_template_statements;
 #[doc(no_inline)]
 pub use aps_procedure_template_steps::procedure_template_step_edges;
+#[doc(no_inline)]
+pub use aps_procedure_template_steps::procedure_template_step_time_limits;
 #[doc(no_inline)]
 pub use aps_procedure_template_steps::procedure_template_steps;
 #[doc(no_inline)]
@@ -908,6 +884,24 @@ pub use aps_procedure_values::ProcedureValueCorrection;
 pub use aps_procedure_values::procedure_value_corrections;
 #[doc(no_inline)]
 pub use aps_procedure_values::procedure_values;
+#[doc(no_inline)]
+pub use aps_procedures;
+#[doc(no_inline)]
+pub use aps_procedures::Procedure;
+#[doc(no_inline)]
+pub use aps_procedures::ProcedureBoundValue;
+#[doc(no_inline)]
+pub use aps_procedures::ProcedureParameterValue;
+#[doc(no_inline)]
+pub use aps_procedures::ProcedureStatus;
+#[doc(no_inline)]
+pub use aps_procedures::procedure_bound_values;
+#[doc(no_inline)]
+pub use aps_procedures::procedure_parameter_values;
+#[doc(no_inline)]
+pub use aps_procedures::procedure_statuses;
+#[doc(no_inline)]
+pub use aps_procedures::procedures;
 #[doc(no_inline)]
 pub use aps_resources;
 #[doc(no_inline)]
@@ -979,7 +973,11 @@ pub use aps_slot_roles::ProcedureTemplateSlot;
 #[doc(no_inline)]
 pub use aps_slot_roles::SlotRole;
 #[doc(no_inline)]
+pub use aps_slot_roles::SlotRolePair;
+#[doc(no_inline)]
 pub use aps_slot_roles::procedure_template_slots;
+#[doc(no_inline)]
+pub use aps_slot_roles::slot_role_pairs;
 #[doc(no_inline)]
 pub use aps_slot_roles::slot_roles;
 #[doc(no_inline)]
@@ -1095,9 +1093,13 @@ pub use aps_value_declarations::CatalogFunctionUse;
 #[doc(no_inline)]
 pub use aps_value_declarations::DeclarationChoice;
 #[doc(no_inline)]
+pub use aps_value_declarations::ParameterValueKind;
+#[doc(no_inline)]
 pub use aps_value_declarations::ProcedureTemplateDerivedArgument;
 #[doc(no_inline)]
 pub use aps_value_declarations::ProcedureTemplateDerivedVariable;
+#[doc(no_inline)]
+pub use aps_value_declarations::ProcedureTemplateParameter;
 #[doc(no_inline)]
 pub use aps_value_declarations::ProcedureTemplateVariable;
 #[doc(no_inline)]
@@ -1119,9 +1121,13 @@ pub use aps_value_declarations::catalog_functions;
 #[doc(no_inline)]
 pub use aps_value_declarations::declaration_choices;
 #[doc(no_inline)]
+pub use aps_value_declarations::parameter_value_kinds;
+#[doc(no_inline)]
 pub use aps_value_declarations::procedure_template_derived_arguments;
 #[doc(no_inline)]
 pub use aps_value_declarations::procedure_template_derived_variables;
+#[doc(no_inline)]
+pub use aps_value_declarations::procedure_template_parameters;
 #[doc(no_inline)]
 pub use aps_value_declarations::procedure_template_variables;
 #[doc(no_inline)]
@@ -1145,8 +1151,6 @@ pub use aps_values::AssetValueInheritance;
 #[doc(no_inline)]
 pub use aps_values::ProcedureLoadSample;
 #[doc(no_inline)]
-pub use aps_values::ProcedureTemplateArgumentValue;
-#[doc(no_inline)]
 pub use aps_values::Value;
 #[doc(no_inline)]
 pub use aps_values::ValueDeviation;
@@ -1156,8 +1160,6 @@ pub use aps_values::asset_collection_elements;
 pub use aps_values::asset_value_inheritances;
 #[doc(no_inline)]
 pub use aps_values::procedure_load_samples;
-#[doc(no_inline)]
-pub use aps_values::procedure_template_argument_values;
 #[doc(no_inline)]
 pub use aps_values::value_deviations;
 #[doc(no_inline)]
@@ -1535,7 +1537,7 @@ pub fn asset_model_shape(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProcedureColumns {
     /// Key of the procedure.
-    pub key: crate::aps_procedure_statuses::ProcedureKey,
+    pub key: crate::aps_procedures::ProcedureKey,
     /// Organization holding the procedure.
     pub organization: crate::aps_organizations::OrganizationKey,
     /// Project holding the procedure.
@@ -1549,13 +1551,13 @@ pub struct ProcedureColumns {
     /// Status of the procedure.
     pub status_id: String,
     /// Procedure running the step this procedure executes.
-    pub parent_procedure: Option<crate::aps_procedure_statuses::ProcedureKey>,
+    pub parent_procedure: Option<crate::aps_procedures::ProcedureKey>,
     /// Template of the parent procedure.
     pub parent_template: Option<crate::aps_procedure_templates::ProcedureTemplateKey>,
     /// Step of the parent template this procedure executes.
     pub step: Option<crate::aps_procedure_template_steps::ProcedureTemplateStepKey>,
     /// Root of the procedure tree.
-    pub root_procedure: crate::aps_procedure_statuses::ProcedureKey,
+    pub root_procedure: crate::aps_procedures::ProcedureKey,
     /// Iteration of the step this procedure runs, from 1.
     pub iteration: i64,
     /// When the procedure is planned for.
@@ -1617,7 +1619,7 @@ pub trait TypedRows {
     fn set_measurements(
         &mut self,
         table_name_id: &str,
-        key: crate::aps_procedure_statuses::ProcedureKey,
+        key: crate::aps_procedures::ProcedureKey,
         values: &[(&str, Option<::procedure_like::rows::ColumnValue>)],
     ) -> Result<(), ::procedure_like::rows::TypedRowError>;
     /// The measurements of procedure `key` of the typed procedure table
@@ -3649,7 +3651,7 @@ where
     fn set_measurements(
         &mut self,
         table_name_id: &str,
-        key: crate::aps_procedure_statuses::ProcedureKey,
+        key: crate::aps_procedures::ProcedureKey,
         values: &[(&str, Option<::procedure_like::rows::ColumnValue>)],
     ) -> Result<(), ::procedure_like::rows::TypedRowError> {
         use ::diesel::{BoolExpressionMethods, ExpressionMethods, QueryDsl};
