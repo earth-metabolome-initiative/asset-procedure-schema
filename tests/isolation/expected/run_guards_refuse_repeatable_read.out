@@ -1,0 +1,52 @@
+Parsed test spec with 1 sessions
+
+starting permutation: begin record rollback begin fill rollback begin complete rollback begin gather rollback begin start_child rollback begin start_sample rollback begin add rollback begin skip rollback begin fail rollback begin inherit rollback begin produce rollback
+run|hold|run|run|hold|run|hold|run
+---+----+---+---+----+---+----+---
+   |    |   |   |    |   |    |   
+(1 row)
+
+step begin: BEGIN ISOLATION LEVEL REPEATABLE READ;
+step record: SELECT tools.measure(21, 2, 12, 10);
+ERROR:  row-lock checks require read committed or serializable
+step rollback: ROLLBACK;
+step begin: BEGIN ISOLATION LEVEL REPEATABLE READ;
+step fill: SELECT tools.fill(20, 1);
+ERROR:  row-lock checks require read committed or serializable
+step rollback: ROLLBACK;
+step begin: BEGIN ISOLATION LEVEL REPEATABLE READ;
+step complete: SELECT tools.complete(2);
+ERROR:  row-lock checks require read committed or serializable
+step rollback: ROLLBACK;
+step begin: BEGIN ISOLATION LEVEL REPEATABLE READ;
+step gather: SELECT tools.gather(30, 3, 41, 2);
+ERROR:  row-lock checks require read committed or serializable
+step rollback: ROLLBACK;
+step begin: BEGIN ISOLATION LEVEL REPEATABLE READ;
+step start_child: SELECT tools.run(5, 1, 4, 51);
+ERROR:  row-lock checks require read committed or serializable
+step rollback: ROLLBACK;
+step begin: BEGIN ISOLATION LEVEL REPEATABLE READ;
+step start_sample: SELECT tools.run(5, 1, 1, 21, 1);
+ERROR:  row-lock checks require read committed or serializable
+step rollback: ROLLBACK;
+step begin: BEGIN ISOLATION LEVEL REPEATABLE READ;
+step add: SELECT tools.gather(2, 1, 21, 3, 2);
+ERROR:  row-lock checks require read committed or serializable
+step rollback: ROLLBACK;
+step begin: BEGIN ISOLATION LEVEL REPEATABLE READ;
+step skip: SELECT tools.skip(1, 1, 21, 1);
+ERROR:  row-lock checks require read committed or serializable
+step rollback: ROLLBACK;
+step begin: BEGIN ISOLATION LEVEL REPEATABLE READ;
+step fail: SELECT tools.fail(1, 1, 21, 1);
+ERROR:  row-lock checks require read committed or serializable
+step rollback: ROLLBACK;
+step begin: BEGIN ISOLATION LEVEL REPEATABLE READ;
+step inherit: SELECT tools.inherit(70, 7, 40, 4);
+ERROR:  row-lock checks require read committed or serializable
+step rollback: ROLLBACK;
+step begin: BEGIN ISOLATION LEVEL REPEATABLE READ;
+step produce: SELECT tools.hold(60, 6, 31, 3);
+ERROR:  row-lock checks require read committed or serializable
+step rollback: ROLLBACK;

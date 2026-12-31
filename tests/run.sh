@@ -62,11 +62,13 @@ for file in "$root"/tests/behaviour/*.sql; do
 done
 in_container pg_prove -d schema_tests --failures "${behaviour[@]}"
 
+psql -d postgres -c 'CREATE DATABASE isolation_template TEMPLATE schema_template'
+psql -d isolation_template -f /schema/tests/isolation/tools.sql
 specs=()
 for spec in "$root"/tests/isolation/specs/*.spec; do
   name=$(basename "$spec" .spec)
   specs+=("$name")
-  psql -d postgres -c "CREATE DATABASE \"$name\" TEMPLATE schema_template"
+  psql -d postgres -c "CREATE DATABASE \"$name\" TEMPLATE isolation_template"
 done
 isolation=/usr/lib/postgresql/18/lib/pgxs/src/test/isolation
 in_container mkdir -p /tmp/isolation

@@ -1,0 +1,61 @@
+Parsed test spec with 3 sessions
+
+starting permutation: weigh_begin weigh open_begin open weigh_commit open_commit invariant
+run|hold|run|hold
+---+----+---+----
+   |    |   |    
+(1 row)
+
+step weigh_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step weigh: SELECT tools.complete(2);
+complete
+--------
+        
+(1 row)
+
+step open_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step open: SELECT tools.complete(3);
+complete
+--------
+        
+(1 row)
+
+step weigh_commit: COMMIT;
+step open_commit: COMMIT;
+step invariant: SELECT run.id, run.status_id, flag.presence_id AS flagged FROM procedures run LEFT JOIN procedure_origin_flags flag ON flag.procedure_id = run.id WHERE run.id IN (tools.u('cc', 2), tools.u('cc', 3)) ORDER BY run.id;
+id                                  |status_id|flagged  
+------------------------------------+---------+---------
+cc000000-0000-7000-8000-000000000002|completed|         
+cc000000-0000-7000-8000-000000000003|completed|forbidden
+(2 rows)
+
+
+starting permutation: open_begin open weigh_begin weigh open_commit weigh_commit invariant
+run|hold|run|hold
+---+----+---+----
+   |    |   |    
+(1 row)
+
+step open_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step open: SELECT tools.complete(3);
+complete
+--------
+        
+(1 row)
+
+step weigh_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step weigh: SELECT tools.complete(2);
+complete
+--------
+        
+(1 row)
+
+step open_commit: COMMIT;
+step weigh_commit: COMMIT;
+step invariant: SELECT run.id, run.status_id, flag.presence_id AS flagged FROM procedures run LEFT JOIN procedure_origin_flags flag ON flag.procedure_id = run.id WHERE run.id IN (tools.u('cc', 2), tools.u('cc', 3)) ORDER BY run.id;
+id                                  |status_id|flagged
+------------------------------------+---------+-------
+cc000000-0000-7000-8000-000000000002|completed|       
+cc000000-0000-7000-8000-000000000003|completed|       
+(2 rows)
+

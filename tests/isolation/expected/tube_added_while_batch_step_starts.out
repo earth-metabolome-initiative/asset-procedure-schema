@@ -1,0 +1,63 @@
+Parsed test spec with 3 sessions
+
+starting permutation: add_begin add start_begin start add_commit start_commit invariant
+run|hold|complete
+---+----+--------
+   |    |        
+   |    |        
+(2 rows)
+
+step add_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step add: SELECT tools.gather(2, 1, 21, 3, 2);
+gather
+------
+      
+(1 row)
+
+step start_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step start: SELECT tools.run(2, 1, 1, 22, 1), tools.hold(20, 2, 11, 1); <waiting ...>
+step add_commit: COMMIT;
+step start: <... completed>
+ERROR:  procedure cc000000-0000-7000-8000-000000000002 takes a sample before every sample of its batch closed at the predecessor steps
+step start_commit: COMMIT;
+step invariant: SELECT step_id, asset_id, situation_id FROM sample_step_states ORDER BY step_id, asset_id;
+step_id                             |asset_id                            |situation_id
+------------------------------------+------------------------------------+------------
+b3000000-0000-7000-8000-000000000021|da000000-0000-7000-8000-000000000001|S5          
+b3000000-0000-7000-8000-000000000021|da000000-0000-7000-8000-000000000002|S5          
+b3000000-0000-7000-8000-000000000021|da000000-0000-7000-8000-000000000003|S1          
+b3000000-0000-7000-8000-000000000022|da000000-0000-7000-8000-000000000001|S1          
+b3000000-0000-7000-8000-000000000022|da000000-0000-7000-8000-000000000002|S1          
+b3000000-0000-7000-8000-000000000022|da000000-0000-7000-8000-000000000003|S0          
+(6 rows)
+
+
+starting permutation: start_begin start add_begin add start_commit add_commit invariant
+run|hold|complete
+---+----+--------
+   |    |        
+   |    |        
+(2 rows)
+
+step start_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step start: SELECT tools.run(2, 1, 1, 22, 1), tools.hold(20, 2, 11, 1);
+run|hold
+---+----
+   |    
+(1 row)
+
+step add_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step add: SELECT tools.gather(2, 1, 21, 3, 2); <waiting ...>
+step start_commit: COMMIT;
+step add: <... completed>
+ERROR:  Batch step already started
+step add_commit: COMMIT;
+step invariant: SELECT step_id, asset_id, situation_id FROM sample_step_states ORDER BY step_id, asset_id;
+step_id                             |asset_id                            |situation_id
+------------------------------------+------------------------------------+------------
+b3000000-0000-7000-8000-000000000021|da000000-0000-7000-8000-000000000001|S5          
+b3000000-0000-7000-8000-000000000021|da000000-0000-7000-8000-000000000002|S5          
+b3000000-0000-7000-8000-000000000022|da000000-0000-7000-8000-000000000001|S2          
+b3000000-0000-7000-8000-000000000022|da000000-0000-7000-8000-000000000002|S1          
+(4 rows)
+

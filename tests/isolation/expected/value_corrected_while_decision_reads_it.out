@@ -1,0 +1,59 @@
+Parsed test spec with 3 sessions
+
+starting permutation: correct_begin correct decide_begin decide correct_commit decide_commit invariant
+run|gather|run|hold|measure|complete
+---+------+---+----+-------+--------
+   |      |   |    |       |        
+(1 row)
+
+step correct_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step correct: SELECT tools.measure(32, 3, 12, 11, 2);
+measure
+-------
+       
+(1 row)
+
+step decide_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step decide: SELECT tools.repeat_step(1, 2, 71, 1, 31, 3);
+repeat_step
+-----------
+           
+(1 row)
+
+step correct_commit: COMMIT;
+step decide_commit: COMMIT;
+step invariant: SELECT decision.id, decided.outcome_id, flag.value_id AS flagged_by FROM procedure_decisions decision JOIN procedure_loop_decisions decided ON decided.id = decision.id LEFT JOIN procedure_decision_flags flag ON flag.decision_id = decision.id;
+id                                  |outcome_id|flagged_by                          
+------------------------------------+----------+------------------------------------
+de000000-0000-7000-8000-000000000001|again     |a1000000-0000-7000-8000-000000000032
+(1 row)
+
+
+starting permutation: decide_begin decide correct_begin correct decide_commit correct_commit invariant
+run|gather|run|hold|measure|complete
+---+------+---+----+-------+--------
+   |      |   |    |       |        
+(1 row)
+
+step decide_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step decide: SELECT tools.repeat_step(1, 2, 71, 1, 31, 3);
+repeat_step
+-----------
+           
+(1 row)
+
+step correct_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step correct: SELECT tools.measure(32, 3, 12, 11, 2);
+measure
+-------
+       
+(1 row)
+
+step decide_commit: COMMIT;
+step correct_commit: COMMIT;
+step invariant: SELECT decision.id, decided.outcome_id, flag.value_id AS flagged_by FROM procedure_decisions decision JOIN procedure_loop_decisions decided ON decided.id = decision.id LEFT JOIN procedure_decision_flags flag ON flag.decision_id = decision.id;
+id                                  |outcome_id|flagged_by                          
+------------------------------------+----------+------------------------------------
+de000000-0000-7000-8000-000000000001|again     |a1000000-0000-7000-8000-000000000032
+(1 row)
+

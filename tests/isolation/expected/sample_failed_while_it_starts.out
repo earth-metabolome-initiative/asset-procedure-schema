@@ -1,0 +1,50 @@
+Parsed test spec with 3 sessions
+
+starting permutation: fail_begin fail start_begin start fail_commit start_commit invariant
+step fail_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step fail: SELECT tools.fail(1, 1, 21, 1);
+fail
+----
+    
+(1 row)
+
+step start_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step start: SELECT tools.run(2, 1, 1, 21, 1), tools.hold(20, 2, 11, 1); <waiting ...>
+step fail_commit: COMMIT;
+step start: <... completed>
+ERROR:  Sample failed at this step
+step start_commit: COMMIT;
+step invariant: SELECT asset_id, situation_id FROM sample_step_states WHERE step_id = tools.u('b3', 21) ORDER BY asset_id;
+asset_id                            |situation_id
+------------------------------------+------------
+da000000-0000-7000-8000-000000000001|S8          
+da000000-0000-7000-8000-000000000002|S1          
+(2 rows)
+
+
+starting permutation: start_begin start fail_begin fail start_commit fail_commit invariant
+step start_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step start: SELECT tools.run(2, 1, 1, 21, 1), tools.hold(20, 2, 11, 1);
+run|hold
+---+----
+   |    
+(1 row)
+
+step fail_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step fail: SELECT tools.fail(1, 1, 21, 1); <waiting ...>
+step start_commit: COMMIT;
+step fail: <... completed>
+fail
+----
+    
+(1 row)
+
+step fail_commit: COMMIT;
+ERROR:  Sample is in an open run of this step, so it fails when the run completes
+step invariant: SELECT asset_id, situation_id FROM sample_step_states WHERE step_id = tools.u('b3', 21) ORDER BY asset_id;
+asset_id                            |situation_id
+------------------------------------+------------
+da000000-0000-7000-8000-000000000001|S2          
+da000000-0000-7000-8000-000000000002|S1          
+(2 rows)
+
