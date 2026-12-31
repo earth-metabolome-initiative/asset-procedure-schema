@@ -217,6 +217,19 @@ impl Schema {
             TargetName::new("procedure_templates", false),
             "live_kind",
         );
+        // The self-reference of a drawing row through this constant keeps a
+        // `front` row on every model with drawings. The primary key leads with
+        // the model, which has at most one row per view.
+        constrainer.allow_column(
+            "homogeneous_column",
+            TargetName::new("asset_model_drawings", false),
+            "front_view_id",
+        );
+        constrainer.allow_foreign_key(
+            "unindexed_foreign_key",
+            TargetName::new("asset_model_drawings", false),
+            "asset_model_drawings_front_fkey",
+        );
         for &(table, foreign_key, event, _reason) in ALLOWED_CASCADES {
             constrainer.allow_referential_action(
                 "cascade_into_row_level_security_table",
@@ -263,8 +276,10 @@ impl Schema {
         // of its step, and a value a rule read with the versions after it. A
         // step is paired with the failure statement of its template. A run
         // reads the sample it is for under every variable its call binds it to.
-        // A run is paired with every time limit of its template.
+        // A run is paired with every time limit of its template. A model takes
+        // every view of an ancestor that many models descend from.
         for view in [
+            "asset_model_views",
             "frame_values_depth_0",
             "frame_values_depth_1",
             "frame_values_depth_2",
@@ -328,6 +343,7 @@ const SHARED: &[(&str, &str)] = &[
         "asset_model_ancestors",
         "A model may extend a model another organization shares, whose ancestry rows belong to that organization",
     ),
+    ("drawings", "A model may be shown by a drawing another organization shares"),
     ("assets", "A run may bind, move or use an asset or container another organization shares"),
     ("asset_moves", "A run may close a placement of a shared asset made by another organization"),
     (
@@ -376,6 +392,7 @@ const RESIDUAL_KEYS: &[(&str, &str, &str)] = &[
     ("aliquoting_procedures", "namespace_id", "id"),
     ("asset_lifecycle_facts", "asset_namespace_id", "asset_id"),
     ("asset_model_ancestors", "descendant_model_namespace_id", "descendant_model_id"),
+    ("asset_model_drawings", "asset_model_namespace_id", "asset_model_id"),
     ("asset_models", "namespace_id", "id"),
     ("asset_models", "project_namespace_id", "project_id"),
     ("asset_property_values", "asset_namespace_id", "asset_id"),

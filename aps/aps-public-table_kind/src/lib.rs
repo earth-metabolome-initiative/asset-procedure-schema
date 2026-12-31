@@ -30,6 +30,8 @@ pub enum TableKind {
     AssetLifecycleFacts,
     #[serde(rename = "asset_model_ancestors")]
     AssetModelAncestors,
+    #[serde(rename = "asset_model_drawings")]
+    AssetModelDrawings,
     #[serde(rename = "asset_models")]
     AssetModels,
     #[serde(rename = "asset_move_kinds")]
@@ -323,6 +325,7 @@ impl ::diesel::serialize::ToSql<self::sql_types::TableKind, ::diesel::pg::Pg> fo
             Self::AliquotingProcedures => b"aliquoting_procedures",
             Self::AssetLifecycleFacts => b"asset_lifecycle_facts",
             Self::AssetModelAncestors => b"asset_model_ancestors",
+            Self::AssetModelDrawings => b"asset_model_drawings",
             Self::AssetModels => b"asset_models",
             Self::AssetMoveKinds => b"asset_move_kinds",
             Self::AssetMoves => b"asset_moves",
@@ -488,6 +491,7 @@ impl ::diesel::deserialize::FromSql<self::sql_types::TableKind, ::diesel::pg::Pg
             b"aliquoting_procedures" => Ok(Self::AliquotingProcedures),
             b"asset_lifecycle_facts" => Ok(Self::AssetLifecycleFacts),
             b"asset_model_ancestors" => Ok(Self::AssetModelAncestors),
+            b"asset_model_drawings" => Ok(Self::AssetModelDrawings),
             b"asset_models" => Ok(Self::AssetModels),
             b"asset_move_kinds" => Ok(Self::AssetMoveKinds),
             b"asset_moves" => Ok(Self::AssetMoves),
@@ -671,6 +675,7 @@ impl ::diesel::serialize::ToSql<self::sql_types::TableKind, ::diesel::sqlite::Sq
             Self::AliquotingProcedures => "aliquoting_procedures",
             Self::AssetLifecycleFacts => "asset_lifecycle_facts",
             Self::AssetModelAncestors => "asset_model_ancestors",
+            Self::AssetModelDrawings => "asset_model_drawings",
             Self::AssetModels => "asset_models",
             Self::AssetMoveKinds => "asset_move_kinds",
             Self::AssetMoves => "asset_moves",
@@ -838,6 +843,7 @@ impl ::diesel::deserialize::FromSql<self::sql_types::TableKind, ::diesel::sqlite
             "aliquoting_procedures" => Ok(Self::AliquotingProcedures),
             "asset_lifecycle_facts" => Ok(Self::AssetLifecycleFacts),
             "asset_model_ancestors" => Ok(Self::AssetModelAncestors),
+            "asset_model_drawings" => Ok(Self::AssetModelDrawings),
             "asset_models" => Ok(Self::AssetModels),
             "asset_move_kinds" => Ok(Self::AssetMoveKinds),
             "asset_moves" => Ok(Self::AssetMoves),

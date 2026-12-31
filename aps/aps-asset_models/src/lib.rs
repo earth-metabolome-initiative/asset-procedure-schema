@@ -32,22 +32,6 @@
 #[table_model(foreign_key((table_name_id), (::aps_table_names::table_names::id)))]
 #[table_model(
     foreign_key(
-        (drawing_namespace_id, drawing_id),
-        (::aps_table_names::drawings::namespace_id, ::aps_table_names::drawings::id)
-    )
-)]
-#[table_model(
-    foreign_key(
-        (drawing_namespace_id, drawing_id, drawing_archived),
-        (
-            ::aps_table_names::drawings::namespace_id,
-            ::aps_table_names::drawings::id,
-            ::aps_table_names::drawings::archived
-        )
-    )
-)]
-#[table_model(
-    foreign_key(
         (
             parent_model_namespace_id,
             parent_model_id,
@@ -123,18 +107,9 @@ pub struct AssetModel {
     name: String,
     /// Free-text description.
     description: Option<String>,
-    /// Namespace of `drawing_id`.
-    #[infallible]
-    #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-    drawing_namespace_id: Option<::rosetta_uuid::Uuid>,
-    /// Drawing showing the model, absent when the nearest ancestor setting one
-    /// shows it.
-    #[infallible]
-    #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-    drawing_id: Option<::rosetta_uuid::Uuid>,
-    /// `part-NAME` group of the drawing showing the model alone, absent when
-    /// the nearest ancestor setting one names it or the whole drawing shows the
-    /// model.
+    /// `part-NAME` group showing the model alone in every view of it, absent
+    /// when the nearest ancestor setting one names it or the whole drawings
+    /// show the model.
     drawing_part: Option<String>,
     /// Namespace of `parent_model_id`.
     #[infallible]
@@ -167,10 +142,6 @@ pub struct AssetModel {
     #[table_model(database_default)]
     #[infallible]
     parent_model_archived: bool,
-    /// Archive state of the row named by `drawing_id`.
-    #[table_model(database_default)]
-    #[infallible]
-    drawing_archived: bool,
     /// Whether a published template named or a run bound the model or one below
     /// it, which freezes its property values.
     #[table_model(database_default)]
@@ -336,26 +307,6 @@ impl ::diesel_builders::ValidateRecord<asset_models::table>
     #[inline]
     fn validate_record(&self) -> Result<(), ::validation_errors::ValidationError> {
         use diesel::Column;
-        if let (Some(drawing_namespace_id), Some(drawing_id)) = (
-            <Self as diesel_builders::MayGetColumn<
-                asset_models::drawing_namespace_id,
-            >>::may_get_column_ref(self),
-            <Self as diesel_builders::MayGetColumn<
-                asset_models::drawing_id,
-            >>::may_get_column_ref(self),
-        ) && (*drawing_namespace_id).is_none() != (*drawing_id).is_none()
-        {
-            return Err(
-                ::validation_errors::ValidationError::check_violated(
-                    <crate::asset_models::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                    &[
-                        crate::asset_models::drawing_namespace_id::NAME,
-                        crate::asset_models::drawing_id::NAME,
-                    ],
-                    "(drawing_namespace_id IS NULL) = (drawing_id IS NULL)",
-                ),
-            );
-        }
         if let (Some(parent_model_id), Some(parent_model_organization_namespace_id)) = (
             <Self as diesel_builders::MayGetColumn<
                 asset_models::parent_model_id,
@@ -483,17 +434,6 @@ impl AssetModel {
     pub fn key(&self) -> AssetModelKey {
         AssetModelKey { namespace_id: self.namespace_id, id: self.id }
     }
-    /// Returns the key of the `drawings` row that foreign key `asset_models
-    /// (drawing_namespace_id, drawing_id) REFERENCES drawings (namespace_id,
-    /// id)` references, or `None` while one of its columns is null.
-    #[inline]
-    #[must_use]
-    pub fn drawing_key(&self) -> Option<::aps_table_names::DrawingKey> {
-        Some(::aps_table_names::DrawingKey {
-            namespace_id: self.drawing_namespace_id?,
-            id: self.drawing_id?,
-        })
-    }
 }
 /// The primary key of a row of `asset_models`.
 #[derive(
@@ -567,34 +507,5 @@ impl ::diesel::expression_methods::EqAll<AssetModelKey>
         ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
     }
 }
-/// Sets the `drawing_namespace_id, drawing_id` columns of a `asset_models` row
-/// from one key on its builder.
-pub trait SetAssetModelDrawingKey: Sized {
-    /// Sets `drawing_namespace_id`, `drawing_id` from `key`.
-    fn drawing_key_ref(&mut self, key: ::aps_table_names::DrawingKey) -> &mut Self;
-    /// Sets `drawing_namespace_id`, `drawing_id` from `key`.
-    #[inline]
-    #[must_use]
-    fn drawing_key(mut self, key: ::aps_table_names::DrawingKey) -> Self {
-        self.drawing_key_ref(key);
-        self
-    }
-}
-impl<T> SetAssetModelDrawingKey for T
-where
-    T: ::diesel_builders::SetColumn<asset_models::drawing_namespace_id>
-        + ::diesel_builders::SetColumn<asset_models::drawing_id>,
-{
-    #[inline]
-    fn drawing_key_ref(&mut self, key: ::aps_table_names::DrawingKey) -> &mut Self {
-        ::diesel_builders::SetColumn::<asset_models::drawing_namespace_id>::set_column(
-            self,
-            key.namespace_id,
-        );
-        ::diesel_builders::SetColumn::<asset_models::drawing_id>::set_column(self, key.id);
-        self
-    }
-}
-::diesel::allow_tables_to_appear_in_same_query!(asset_models, ::aps_table_names::drawings);
 ::diesel::allow_tables_to_appear_in_same_query!(asset_models, ::aps_resources::resources);
 ::diesel::allow_tables_to_appear_in_same_query!(asset_models, ::aps_table_names::table_names);

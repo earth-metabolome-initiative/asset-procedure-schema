@@ -819,8 +819,8 @@ pub mod commercial_camera_models_model {
     #[table_model(ancestors(
         aps_resources::resources,
         aps_asset_models::asset_models,
-        aps_mass_spectrometer_models::commercial_products,
         aps_physical_asset_models::physical_asset_models,
+        aps_mass_spectrometer_models::commercial_products,
         aps_camera_models::camera_models
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
@@ -1285,8 +1285,8 @@ pub mod commercial_geopositioning_device_lots_model {
         aps_resources::resources,
         aps_asset_models::asset_models,
         aps_physical_asset_models::physical_asset_models,
-        aps_commercial_product_lots::commercial_product_lots,
-        aps_geolocation_methods::geopositioning_device_models
+        aps_geolocation_methods::geopositioning_device_models,
+        aps_commercial_product_lots::commercial_product_lots
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
@@ -1777,8 +1777,8 @@ pub mod commercial_geopositioning_device_models_model {
     #[table_model(ancestors(
         aps_resources::resources,
         aps_asset_models::asset_models,
-        aps_mass_spectrometer_models::commercial_products,
         aps_physical_asset_models::physical_asset_models,
+        aps_mass_spectrometer_models::commercial_products,
         aps_geolocation_methods::geopositioning_device_models
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
@@ -2260,8 +2260,8 @@ pub mod commercial_phone_device_lots_model {
         aps_asset_models::asset_models,
         aps_physical_asset_models::physical_asset_models,
         aps_camera_models::camera_models,
-        aps_commercial_product_lots::commercial_product_lots,
         aps_geolocation_methods::geopositioning_device_models,
+        aps_commercial_product_lots::commercial_product_lots,
         aps_camera_models::commercial_camera_lots,
         aps_camera_models::commercial_geopositioning_device_lots
     ))]
@@ -2791,8 +2791,8 @@ pub mod commercial_phone_device_models_model {
     #[table_model(ancestors(
         aps_resources::resources,
         aps_asset_models::asset_models,
-        aps_mass_spectrometer_models::commercial_products,
         aps_physical_asset_models::physical_asset_models,
+        aps_mass_spectrometer_models::commercial_products,
         aps_camera_models::camera_models,
         aps_geolocation_methods::geopositioning_device_models,
         aps_camera_models::commercial_camera_models,

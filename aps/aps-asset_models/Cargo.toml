@@ -13,8 +13,8 @@ aps-authz-resource_kind.workspace = true
 aps-public-table_kind.workspace = true
 regex.workspace = true
 rosetta-uuid.workspace = true
-aps-table_names.workspace = true
 aps-resources.workspace = true
+aps-table_names.workspace = true
 
 [lints]
 workspace = true

@@ -7,10 +7,10 @@ static ALLOCATOR: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 use std::collections::HashSet;
 
 use aps::{
-    TableKind, agent_consents, asset_model_ancestors, asset_models, asset_property_values, assets,
-    catalog_function_parameters, catalog_functions, installation_optional_tables,
-    model_property_declarations, model_property_values, origin_presences,
-    procedure_template_argument_values, procedure_template_call_bindings,
+    TableKind, agent_consents, asset_model_ancestors, asset_model_drawings, asset_models,
+    asset_property_values, assets, catalog_function_parameters, catalog_functions, drawings,
+    installation_optional_tables, model_property_declarations, model_property_values,
+    origin_presences, procedure_template_argument_values, procedure_template_call_bindings,
     procedure_template_derived_arguments, procedure_template_derived_variables,
     procedure_template_origin_condition_arguments, procedure_template_origin_conditions,
     procedure_template_origin_requirements, procedure_template_parameters,
@@ -4152,6 +4152,114 @@ fn insert_model(
         ))
         .execute(connection)?;
     Ok(model)
+}
+
+/// Inserts the drawing `name` in the project of `tenant`.
+fn insert_drawing(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    name: &str,
+) -> QueryResult<Uuid> {
+    let drawing = Uuid::new_v4();
+    let organization = tenant.organization();
+    let project = tenant.project();
+    insert_resource(connection, tenant, drawing)?;
+    insert_into(drawings::table)
+        .values((
+            drawings::namespace_id.eq(tenant.namespace()),
+            drawings::id.eq(drawing),
+            drawings::organization_namespace_id.eq(organization.namespace_id),
+            drawings::organization_id.eq(organization.id),
+            drawings::project_namespace_id.eq(project.namespace_id),
+            drawings::project_id.eq(project.id),
+            drawings::table_name_id.eq(TableKind::Drawings),
+            drawings::name.eq(name),
+            drawings::svg.eq("<svg/>"),
+        ))
+        .execute(connection)?;
+    Ok(drawing)
+}
+
+/// Shows `model` by `drawing` in `view`.
+fn show_model(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    model: Uuid,
+    view: &str,
+    drawing: Uuid,
+) -> QueryResult<usize> {
+    let organization = tenant.organization();
+    insert_into(asset_model_drawings::table)
+        .values((
+            asset_model_drawings::asset_model_namespace_id.eq(tenant.namespace()),
+            asset_model_drawings::asset_model_id.eq(model),
+            asset_model_drawings::view_id.eq(view),
+            asset_model_drawings::organization_namespace_id.eq(organization.namespace_id),
+            asset_model_drawings::organization_id.eq(organization.id),
+            asset_model_drawings::drawing_namespace_id.eq(tenant.namespace()),
+            asset_model_drawings::drawing_id.eq(drawing),
+        ))
+        .execute(connection)
+}
+
+/// A drawing of a model in one view, as `asset_model_views` lists it.
+#[derive(Debug, PartialEq, Eq, diesel::QueryableByName)]
+struct ModelView {
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    view_id: String,
+    #[diesel(sql_type = UuidSql)]
+    drawing_id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    drawing_part: Option<String>,
+}
+
+fn model_views(connection: &mut SqliteConnection, model: Uuid) -> Vec<ModelView> {
+    sql_query(
+        "SELECT view_id, drawing_id, drawing_part FROM asset_model_views WHERE asset_model_id = ? ORDER BY view_id",
+    )
+    .bind::<UuidSql, _>(model)
+    .load(connection)
+    .expect("views of a model")
+}
+
+#[test]
+fn a_device_shows_a_model_by_the_views_of_its_nearest_drawn_ancestor() {
+    let mut replica = Replica::new();
+    let tenant = replica.deliver(|connection| Ok(Tenant::insert(connection))).expect("tenant");
+    replica.act_as(Some(tenant.user()));
+    let (sample, leaf, front, above) = replica
+        .write(|connection| {
+            let sample = insert_model(connection, &tenant, "plant part", None)?;
+            let leaf = insert_model(connection, &tenant, "leaf", Some(sample))?;
+            update(asset_models::table.filter(asset_models::id.eq(leaf)))
+                .set(asset_models::drawing_part.eq("leaf"))
+                .execute(connection)?;
+            let front = insert_drawing(connection, &tenant, "plant")?;
+            let above = insert_drawing(connection, &tenant, "plant from above")?;
+            show_model(connection, &tenant, sample, "above", above)?;
+            show_model(connection, &tenant, sample, "front", front)?;
+            Ok((sample, leaf, front, above))
+        })
+        .expect("drawn model line");
+    let view = |view: &str, drawing: Uuid, part: Option<&str>| {
+        ModelView {
+            view_id: view.to_owned(),
+            drawing_id: drawing,
+            drawing_part: part.map(str::to_owned),
+        }
+    };
+    assert_eq!(
+        model_views(replica.connection(), sample),
+        [view("above", above, None), view("front", front, None)]
+    );
+    assert_eq!(
+        model_views(replica.connection(), leaf),
+        [view("above", above, Some("leaf")), view("front", front, Some("leaf"))]
+    );
+    replica
+        .write(|connection| show_model(connection, &tenant, leaf, "front", above))
+        .expect("drawing of the leaf");
+    assert_eq!(model_views(replica.connection(), leaf), [view("front", above, Some("leaf"))]);
 }
 
 /// A variable reading or writing a property through an asset variable, each

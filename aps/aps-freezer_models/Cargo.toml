@@ -18,7 +18,7 @@ aps-resources.workspace = true
 aps-slot_roles.workspace = true
 aps-procedure_templates.workspace = true
 aps-container_models.workspace = true
-aps-procedures.workspace = true
+aps-procedure_statuses.workspace = true
 procedure-like = { path = "../../crates/procedure-like" }
 
 [lints]

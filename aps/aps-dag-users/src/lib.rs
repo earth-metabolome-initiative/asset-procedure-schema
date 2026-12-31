@@ -121,15 +121,31 @@ pub use aps_procedure_decisions::procedure_loop_decisions;
 #[doc(no_inline)]
 pub use aps_procedure_decisions::procedure_skip_decisions;
 #[doc(no_inline)]
-pub use aps_procedure_template_origin_requirements;
+pub use aps_procedure_statuses;
 #[doc(no_inline)]
-pub use aps_procedure_template_origin_requirements::ProcedureOriginDeviation;
+pub use aps_procedure_statuses::Procedure;
 #[doc(no_inline)]
-pub use aps_procedure_template_origin_requirements::ProcedureOriginFlag;
+pub use aps_procedure_statuses::ProcedureBoundValue;
 #[doc(no_inline)]
-pub use aps_procedure_template_origin_requirements::procedure_origin_deviations;
+pub use aps_procedure_statuses::procedure_bound_values;
 #[doc(no_inline)]
-pub use aps_procedure_template_origin_requirements::procedure_origin_flags;
+pub use aps_procedure_statuses::procedures;
+#[doc(no_inline)]
+pub use aps_procedure_template_parameters;
+#[doc(no_inline)]
+pub use aps_procedure_template_parameters::ProcedureParameterValue;
+#[doc(no_inline)]
+pub use aps_procedure_template_parameters::procedure_parameter_values;
+#[doc(no_inline)]
+pub use aps_procedure_template_variables;
+#[doc(no_inline)]
+pub use aps_procedure_template_variables::ProcedureOriginDeviation;
+#[doc(no_inline)]
+pub use aps_procedure_template_variables::ProcedureOriginFlag;
+#[doc(no_inline)]
+pub use aps_procedure_template_variables::procedure_origin_deviations;
+#[doc(no_inline)]
+pub use aps_procedure_template_variables::procedure_origin_flags;
 #[doc(no_inline)]
 pub use aps_procedure_values;
 #[doc(no_inline)]
@@ -140,20 +156,6 @@ pub use aps_procedure_values::ProcedureValueCorrection;
 pub use aps_procedure_values::procedure_value_corrections;
 #[doc(no_inline)]
 pub use aps_procedure_values::procedure_values;
-#[doc(no_inline)]
-pub use aps_procedures;
-#[doc(no_inline)]
-pub use aps_procedures::Procedure;
-#[doc(no_inline)]
-pub use aps_procedures::ProcedureBoundValue;
-#[doc(no_inline)]
-pub use aps_procedures::ProcedureParameterValue;
-#[doc(no_inline)]
-pub use aps_procedures::procedure_bound_values;
-#[doc(no_inline)]
-pub use aps_procedures::procedure_parameter_values;
-#[doc(no_inline)]
-pub use aps_procedures::procedures;
 #[doc(no_inline)]
 pub use aps_retrieval_procedure_templates;
 #[doc(no_inline)]

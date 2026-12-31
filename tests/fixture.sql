@@ -73,6 +73,12 @@ CREATE FUNCTION pg_temp.new_drawing(drawing UUID, drawing_name TEXT, drawing_svg
     VALUES ((SELECT authz.caller_namespace()), drawing, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
       '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'drawings', drawing_name, drawing_svg);
 $$;
+-- Shows `model` by `drawing` in the view `view_name`.
+CREATE FUNCTION pg_temp.show_model(model UUID, view_name TEXT, drawing UUID) RETURNS VOID LANGUAGE sql AS $$
+  INSERT INTO public.asset_model_drawings (asset_model_namespace_id, asset_model_id, view_id, organization_namespace_id, organization_id,
+      drawing_namespace_id, drawing_id)
+    VALUES (pg_temp.ns(model), model, view_name, pg_temp.organization_ns(model), pg_temp.organization(model), pg_temp.ns(drawing), drawing);
+$$;
 CREATE FUNCTION pg_temp.new_asset(asset UUID, asset_name TEXT, model UUID, asset_table public.table_kind DEFAULT 'assets')
 RETURNS VOID LANGUAGE sql AS $$
   SELECT pg_temp.create_ownable(asset);
@@ -253,7 +259,7 @@ END;
 $$;
 GRANT EXECUTE ON FUNCTION pg_temp.ns(UUID), pg_temp.organization_ns(UUID), pg_temp.organization(UUID), pg_temp.create_ownable(UUID),
   pg_temp.add_member(UUID, UUID),
-  pg_temp.new_model(UUID, TEXT, UUID, public.table_kind), pg_temp.new_drawing(UUID, TEXT, TEXT), pg_temp.new_asset(UUID, TEXT, UUID, public.table_kind),
+  pg_temp.new_model(UUID, TEXT, UUID, public.table_kind), pg_temp.new_drawing(UUID, TEXT, TEXT), pg_temp.show_model(UUID, TEXT, UUID), pg_temp.new_asset(UUID, TEXT, UUID, public.table_kind),
   pg_temp.file_id(UUID), pg_temp.attach_file(UUID),
   pg_temp.new_template(UUID, TEXT, public.table_kind), pg_temp.new_slot(UUID, UUID, TEXT, UUID, TEXT, INTEGER, INTEGER),
   pg_temp.new_rule(UUID, UUID, TEXT), pg_temp.alternative_rule(UUID, INTEGER, UUID), pg_temp.decision_rule(UUID, UUID),
