@@ -1,0 +1,31 @@
+Parsed test spec with 1 sessions
+
+starting permutation: begin publish rollback begin declare rollback begin add_step rollback begin bind rollback begin read rollback begin state rollback begin require rollback
+step begin: BEGIN ISOLATION LEVEL REPEATABLE READ;
+step publish: SELECT tools.publish(8);
+ERROR:  row-lock checks require read committed or serializable
+step rollback: ROLLBACK;
+step begin: BEGIN ISOLATION LEVEL REPEATABLE READ;
+step declare: SELECT tools.number(84, 8, 'humidity', 'local');
+ERROR:  row-lock checks require read committed or serializable
+step rollback: ROLLBACK;
+step begin: BEGIN ISOLATION LEVEL REPEATABLE READ;
+step add_step: SELECT tools.step(82, 8, 1, 'weigh again', 1, NULL);
+ERROR:  row-lock checks require read committed or serializable
+step rollback: ROLLBACK;
+step begin: BEGIN ISOLATION LEVEL REPEATABLE READ;
+step bind: SELECT tools.bind(82, 81, 12, 82);
+ERROR:  row-lock checks require read committed or serializable
+step rollback: ROLLBACK;
+step begin: BEGIN ISOLATION LEVEL REPEATABLE READ;
+step read: SELECT tools.read(9, 8, 8, 'humidity');
+ERROR:  row-lock checks require read committed or serializable
+step rollback: ROLLBACK;
+step begin: BEGIN ISOLATION LEVEL REPEATABLE READ;
+step state: SELECT tools.state_step_failure(81, 81);
+ERROR:  row-lock checks require read committed or serializable
+step rollback: ROLLBACK;
+step begin: BEGIN ISOLATION LEVEL REPEATABLE READ;
+step require: SELECT tools.forbid_origin(8, 8, 83, 11);
+ERROR:  row-lock checks require read committed or serializable
+step rollback: ROLLBACK;

@@ -1,0 +1,47 @@
+Parsed test spec with 3 sessions
+
+starting permutation: state_begin state publish_begin publish state_commit publish_commit invariant
+step state_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step state: SELECT tools.state_step_failure(81, 81);
+state_step_failure
+------------------
+                  
+(1 row)
+
+step publish_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step publish: SELECT tools.publish(8); <waiting ...>
+step state_commit: COMMIT;
+step publish: <... completed>
+publish
+-------
+       
+(1 row)
+
+step publish_commit: COMMIT;
+step invariant: SELECT template.state_id, (SELECT count(*) FROM procedure_template_statements written WHERE written.procedure_template_id = template.id) AS statements FROM procedure_templates template WHERE template.id = tools.u('cb', 8);
+state_id |statements
+---------+----------
+published|         2
+(1 row)
+
+
+starting permutation: publish_begin publish state_begin state publish_commit state_commit invariant
+step publish_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step publish: SELECT tools.publish(8);
+publish
+-------
+       
+(1 row)
+
+step state_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step state: SELECT tools.state_step_failure(81, 81); <waiting ...>
+step publish_commit: COMMIT;
+step state: <... completed>
+ERROR:  procedure template cb000000-0000-7000-8000-000000000008 is not a draft, so its definition cannot change
+step state_commit: COMMIT;
+step invariant: SELECT template.state_id, (SELECT count(*) FROM procedure_template_statements written WHERE written.procedure_template_id = template.id) AS statements FROM procedure_templates template WHERE template.id = tools.u('cb', 8);
+state_id |statements
+---------+----------
+published|         1
+(1 row)
+

@@ -1,0 +1,43 @@
+Parsed test spec with 3 sessions
+
+starting permutation: read_begin read publish_begin publish read_commit publish_commit invariant
+step read_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step read: SELECT tools.read(9, 8, 8, 'humidity');
+read
+----
+    
+(1 row)
+
+step publish_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step publish: SELECT tools.publish(8); <waiting ...>
+step read_commit: COMMIT;
+step publish: <... completed>
+ERROR:  Decision rule of step weigh of procedure template weigh until dry reads humidity, which the template does not declare
+step publish_commit: COMMIT;
+step invariant: SELECT template.state_id, (SELECT count(*) FROM procedure_template_rule_reads written WHERE written.procedure_template_id = template.id) AS reads FROM procedure_templates template WHERE template.id = tools.u('cb', 8);
+state_id|reads
+--------+-----
+draft   |    2
+(1 row)
+
+
+starting permutation: publish_begin publish read_begin read publish_commit read_commit invariant
+step publish_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step publish: SELECT tools.publish(8);
+publish
+-------
+       
+(1 row)
+
+step read_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step read: SELECT tools.read(9, 8, 8, 'humidity'); <waiting ...>
+step publish_commit: COMMIT;
+step read: <... completed>
+ERROR:  procedure template cb000000-0000-7000-8000-000000000008 is not a draft, so its definition cannot change
+step read_commit: COMMIT;
+step invariant: SELECT template.state_id, (SELECT count(*) FROM procedure_template_rule_reads written WHERE written.procedure_template_id = template.id) AS reads FROM procedure_templates template WHERE template.id = tools.u('cb', 8);
+state_id |reads
+---------+-----
+published|    1
+(1 row)
+

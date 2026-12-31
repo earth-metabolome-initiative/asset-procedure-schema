@@ -1,0 +1,47 @@
+Parsed test spec with 3 sessions
+
+starting permutation: require_begin require publish_begin publish require_commit publish_commit invariant
+step require_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step require: SELECT tools.forbid_origin(8, 8, 83, 11);
+forbid_origin
+-------------
+             
+(1 row)
+
+step publish_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step publish: SELECT tools.publish(8); <waiting ...>
+step require_commit: COMMIT;
+step publish: <... completed>
+publish
+-------
+       
+(1 row)
+
+step publish_commit: COMMIT;
+step invariant: SELECT template.state_id, (SELECT count(*) FROM procedure_template_origin_requirements written WHERE written.procedure_template_id = template.id) AS requirements FROM procedure_templates template WHERE template.id = tools.u('cb', 8);
+state_id |requirements
+---------+------------
+published|           1
+(1 row)
+
+
+starting permutation: publish_begin publish require_begin require publish_commit require_commit invariant
+step publish_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step publish: SELECT tools.publish(8);
+publish
+-------
+       
+(1 row)
+
+step require_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step require: SELECT tools.forbid_origin(8, 8, 83, 11); <waiting ...>
+step publish_commit: COMMIT;
+step require: <... completed>
+ERROR:  procedure template cb000000-0000-7000-8000-000000000008 is not a draft, so its definition cannot change
+step require_commit: COMMIT;
+step invariant: SELECT template.state_id, (SELECT count(*) FROM procedure_template_origin_requirements written WHERE written.procedure_template_id = template.id) AS requirements FROM procedure_templates template WHERE template.id = tools.u('cb', 8);
+state_id |requirements
+---------+------------
+published|           0
+(1 row)
+
