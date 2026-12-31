@@ -52,3 +52,4 @@ All notable changes to this project will be documented in this file.
 * A step over a collection is skipped by a decision per asset. Skipping a required step, or an optional one that already ran for the asset, needs a note.
 * A failure is decided again by a following attempt, and a failure decided by hand states a note.
 * The outcomes, inputs and evaluations of a decision and the reversal of a stop name the run they belong to.
+* An asset model has one drawing per view of `drawing_views`, with `front` among them once it has any. `asset_model_views` lists the views of a model, all taken from its nearest ancestor that has drawings when it has none.

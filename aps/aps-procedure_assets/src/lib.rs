@@ -75,7 +75,9 @@ pub mod asset_moves_model {
     /// status and times on them.
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(belongs_to(aps_procedure_assets::AssetMoveKind, foreign_key = kind_id))]
-    #[diesel(belongs_to(aps_procedures::ProcedureStatus, foreign_key = status_id))]
+    #[diesel(
+        belongs_to(aps_procedure_statuses::ProcedureStatus, foreign_key = status_id)
+    )]
     #[diesel(primary_key(
         contained_binding_namespace_id,
         contained_binding_id,
@@ -130,7 +132,9 @@ pub mod asset_moves_model {
             (::aps_assets::assets::namespace_id, ::aps_assets::assets::id)
         )
     )]
-    #[table_model(foreign_key((status_id), (::aps_procedures::procedure_statuses::id)))]
+    #[table_model(
+        foreign_key((status_id), (::aps_procedure_statuses::procedure_statuses::id))
+    )]
     #[diesel(table_name = asset_moves)]
     pub struct AssetMove {
         /// Namespace of `contained_binding_id`.
@@ -432,7 +436,7 @@ pub mod asset_moves_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         asset_moves,
-        ::aps_procedures::procedure_statuses
+        ::aps_procedure_statuses::procedure_statuses
     );
 }
 pub use asset_moves_model::*;
@@ -1911,11 +1915,11 @@ pub mod procedure_assets_model {
                 archived
             ),
             (
-                ::aps_procedures::procedures::organization_namespace_id,
-                ::aps_procedures::procedures::organization_id,
-                ::aps_procedures::procedures::namespace_id,
-                ::aps_procedures::procedures::id,
-                ::aps_procedures::procedures::archived
+                ::aps_procedure_statuses::procedures::organization_namespace_id,
+                ::aps_procedure_statuses::procedures::organization_id,
+                ::aps_procedure_statuses::procedures::namespace_id,
+                ::aps_procedure_statuses::procedures::id,
+                ::aps_procedure_statuses::procedures::archived
             )
         )
     )]
@@ -1931,13 +1935,13 @@ pub mod procedure_assets_model {
                 organization_id
             ),
             (
-                ::aps_procedures::procedures::namespace_id,
-                ::aps_procedures::procedures::id,
-                ::aps_procedures::procedures::procedure_template_namespace_id,
-                ::aps_procedures::procedures::procedure_template_id,
-                ::aps_procedures::procedures::status_id,
-                ::aps_procedures::procedures::organization_namespace_id,
-                ::aps_procedures::procedures::organization_id
+                ::aps_procedure_statuses::procedures::namespace_id,
+                ::aps_procedure_statuses::procedures::id,
+                ::aps_procedure_statuses::procedures::procedure_template_namespace_id,
+                ::aps_procedure_statuses::procedures::procedure_template_id,
+                ::aps_procedure_statuses::procedures::status_id,
+                ::aps_procedure_statuses::procedures::organization_namespace_id,
+                ::aps_procedure_statuses::procedures::organization_id
             )
         )
     )]
@@ -1952,12 +1956,12 @@ pub mod procedure_assets_model {
                 organization_id
             ),
             (
-                ::aps_procedures::procedures::namespace_id,
-                ::aps_procedures::procedures::id,
-                ::aps_procedures::procedures::parent_procedure_namespace_id,
-                ::aps_procedures::procedures::parent_procedure_id,
-                ::aps_procedures::procedures::organization_namespace_id,
-                ::aps_procedures::procedures::organization_id
+                ::aps_procedure_statuses::procedures::namespace_id,
+                ::aps_procedure_statuses::procedures::id,
+                ::aps_procedure_statuses::procedures::parent_procedure_namespace_id,
+                ::aps_procedure_statuses::procedures::parent_procedure_id,
+                ::aps_procedure_statuses::procedures::organization_namespace_id,
+                ::aps_procedure_statuses::procedures::organization_id
             )
         )
     )]
@@ -2490,6 +2494,9 @@ pub mod procedure_assets_model {
         procedure_assets,
         ::aps_slot_roles::procedure_template_slots
     );
-    ::diesel::allow_tables_to_appear_in_same_query!(procedure_assets, ::aps_procedures::procedures);
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        procedure_assets,
+        ::aps_procedure_statuses::procedures
+    );
 }
 pub use procedure_assets_model::*;

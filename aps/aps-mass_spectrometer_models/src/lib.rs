@@ -21,8 +21,8 @@ pub mod commercial_mass_spectrometer_models_model {
     #[table_model(ancestors(
         aps_resources::resources,
         aps_asset_models::asset_models,
-        aps_mass_spectrometer_models::commercial_products,
         aps_physical_asset_models::physical_asset_models,
+        aps_mass_spectrometer_models::commercial_products,
         aps_mass_spectrometer_models::mass_spectrometer_models
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]

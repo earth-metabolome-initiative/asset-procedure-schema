@@ -22,8 +22,8 @@ pub mod commercial_freezer_lots_model {
         aps_resources::resources,
         aps_asset_models::asset_models,
         aps_physical_asset_models::physical_asset_models,
-        aps_commercial_product_lots::commercial_product_lots,
-        aps_freezer_models::freezer_models
+        aps_freezer_models::freezer_models,
+        aps_commercial_product_lots::commercial_product_lots
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
@@ -489,8 +489,8 @@ pub mod commercial_freezer_models_model {
     #[table_model(ancestors(
         aps_resources::resources,
         aps_asset_models::asset_models,
-        aps_mass_spectrometer_models::commercial_products,
         aps_physical_asset_models::physical_asset_models,
+        aps_mass_spectrometer_models::commercial_products,
         aps_freezer_models::freezer_models
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]

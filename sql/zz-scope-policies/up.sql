@@ -75,13 +75,33 @@ CREATE POLICY asset_model_ancestors_scope_update ON asset_model_ancestors AS RES
   WITH CHECK ((SELECT authz.scope_allows('asset_model_ancestors', 'update'::authz.list_verb))
     AND (SELECT authz.scope_allows('asset_model_ancestors', 'read'::authz.list_verb)));
 
+CREATE POLICY asset_model_drawings_scope_read ON asset_model_drawings AS RESTRICTIVE FOR SELECT TO bot_installation, delegated
+  USING ((SELECT authz.scope_allows('asset_model_drawings', 'read'::authz.list_verb)));
+
+CREATE POLICY asset_model_drawings_scope_insert ON asset_model_drawings AS RESTRICTIVE FOR INSERT TO bot_installation, delegated
+  WITH CHECK ((SELECT authz.scope_allows('asset_model_drawings', 'insert'::authz.list_verb))
+    AND (SELECT authz.scope_allows('asset_model_drawings', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('asset_models', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('drawing_views', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('drawings', 'read'::authz.list_verb)));
+
+CREATE POLICY asset_model_drawings_scope_update ON asset_model_drawings AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
+  USING ((SELECT authz.scope_allows('asset_model_drawings', 'update'::authz.list_verb))
+    AND (SELECT authz.scope_allows('asset_model_drawings', 'read'::authz.list_verb)))
+  WITH CHECK ((SELECT authz.scope_allows('asset_model_drawings', 'update'::authz.list_verb))
+    AND (SELECT authz.scope_allows('asset_model_drawings', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('drawings', 'read'::authz.list_verb)));
+
+CREATE POLICY asset_model_drawings_scope_delete ON asset_model_drawings AS RESTRICTIVE FOR DELETE TO bot_installation, delegated
+  USING ((SELECT authz.scope_allows('asset_model_drawings', 'delete'::authz.list_verb))
+    AND (SELECT authz.scope_allows('asset_model_drawings', 'read'::authz.list_verb)));
+
 CREATE POLICY asset_models_scope_read ON asset_models AS RESTRICTIVE FOR SELECT TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('asset_models', 'read'::authz.list_verb)));
 
 CREATE POLICY asset_models_scope_insert ON asset_models AS RESTRICTIVE FOR INSERT TO bot_installation, delegated
   WITH CHECK ((SELECT authz.scope_allows('asset_models', 'insert'::authz.list_verb))
     AND (SELECT authz.scope_allows('asset_models', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('drawings', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('resources', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('table_names', 'read'::authz.list_verb)));
 
@@ -89,8 +109,7 @@ CREATE POLICY asset_models_scope_update ON asset_models AS RESTRICTIVE FOR UPDAT
   USING ((SELECT authz.scope_allows('asset_models', 'update'::authz.list_verb))
     AND (SELECT authz.scope_allows('asset_models', 'read'::authz.list_verb)))
   WITH CHECK ((SELECT authz.scope_allows('asset_models', 'update'::authz.list_verb))
-    AND (SELECT authz.scope_allows('asset_models', 'read'::authz.list_verb))
-    AND (SELECT authz.scope_allows('drawings', 'read'::authz.list_verb)));
+    AND (SELECT authz.scope_allows('asset_models', 'read'::authz.list_verb)));
 
 CREATE POLICY asset_move_kinds_scope_read ON asset_move_kinds AS RESTRICTIVE FOR SELECT TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('asset_move_kinds', 'read'::authz.list_verb)));
@@ -1144,6 +1163,19 @@ CREATE POLICY disposal_procedures_scope_update ON disposal_procedures AS RESTRIC
     AND (SELECT authz.scope_allows('disposal_procedures', 'read'::authz.list_verb)))
   WITH CHECK ((SELECT authz.scope_allows('disposal_procedures', 'update'::authz.list_verb))
     AND (SELECT authz.scope_allows('disposal_procedures', 'read'::authz.list_verb)));
+
+CREATE POLICY drawing_views_scope_read ON drawing_views AS RESTRICTIVE FOR SELECT TO bot_installation, delegated
+  USING ((SELECT authz.scope_allows('drawing_views', 'read'::authz.list_verb)));
+
+CREATE POLICY drawing_views_scope_insert ON drawing_views AS RESTRICTIVE FOR INSERT TO bot_installation, delegated
+  WITH CHECK ((SELECT authz.scope_allows('drawing_views', 'insert'::authz.list_verb))
+    AND (SELECT authz.scope_allows('drawing_views', 'read'::authz.list_verb)));
+
+CREATE POLICY drawing_views_scope_update ON drawing_views AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
+  USING ((SELECT authz.scope_allows('drawing_views', 'update'::authz.list_verb))
+    AND (SELECT authz.scope_allows('drawing_views', 'read'::authz.list_verb)))
+  WITH CHECK ((SELECT authz.scope_allows('drawing_views', 'update'::authz.list_verb))
+    AND (SELECT authz.scope_allows('drawing_views', 'read'::authz.list_verb)));
 
 CREATE POLICY drawings_scope_read ON drawings AS RESTRICTIVE FOR SELECT TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('drawings', 'read'::authz.list_verb)));

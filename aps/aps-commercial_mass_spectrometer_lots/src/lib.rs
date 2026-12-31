@@ -22,8 +22,8 @@ pub mod commercial_mass_spectrometer_lots_model {
         aps_resources::resources,
         aps_asset_models::asset_models,
         aps_physical_asset_models::physical_asset_models,
-        aps_commercial_product_lots::commercial_product_lots,
-        aps_mass_spectrometer_models::mass_spectrometer_models
+        aps_mass_spectrometer_models::mass_spectrometer_models,
+        aps_commercial_product_lots::commercial_product_lots
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]

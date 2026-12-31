@@ -49,7 +49,7 @@ VALUES ('30000000-0000-7000-8000-000000000003', 'a0000000-0000-7000-8000-0000000
 SET LOCAL app.bot_list = 'resources:read,asset_models:read,asset_models:insert';
 SELECT throws_ok($$INSERT INTO asset_models (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name)
 VALUES ('30000000-0000-7000-8000-000000000003', 'a0000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'asset_models', 'installation model')$$, '42501', NULL, 'installation insert requires catalog read scope');
-SET LOCAL app.bot_list = 'resources:read,asset_models:read,asset_models:insert,table_names:read,drawings:read';
+SET LOCAL app.bot_list = 'resources:read,asset_models:read,asset_models:insert,table_names:read';
 SELECT lives_ok($$INSERT INTO asset_models (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name)
 VALUES ('30000000-0000-7000-8000-000000000003', 'a0000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'asset_models', 'installation model')$$, 'installation read and insert scopes authorize a model');
 
@@ -70,9 +70,30 @@ VALUES ('30000000-0000-7000-8000-000000000001', 'a0000000-0000-7000-8000-0000000
 SET LOCAL app.bot_list = 'resources:read,asset_models:insert';
 SELECT throws_ok($$INSERT INTO asset_models (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name)
 VALUES ('30000000-0000-7000-8000-000000000001', 'a0000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'asset_models', 'delegated model')$$, '42501', NULL, 'delegated insert scope also needs read scope');
-SET LOCAL app.bot_list = 'resources:read,asset_models:read,asset_models:insert,table_names:read,drawings:read';
+SET LOCAL app.bot_list = 'resources:read,asset_models:read,asset_models:insert,table_names:read';
 SELECT lives_ok($$INSERT INTO asset_models (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id, table_name_id, name)
 VALUES ('30000000-0000-7000-8000-000000000001', 'a0000000-0000-7000-8000-000000000003', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '50000000-0000-7000-8000-000000000001', 'asset_models', 'delegated model')$$, 'delegated read and insert scopes authorize a model');
+
+RESET ROLE;
+SELECT set_config('app.installation_namespace_id', '', true), set_config('app.installation_id', '', true);
+SET ROLE authenticated;
+SELECT pg_temp.new_drawing('a8000000-0000-7000-8000-000000000001', 'caller drawing', '<svg/>');
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT set_config('app.installation_namespace_id', :'namespace', true), set_config('app.installation_id', :'installation', true);
+SET ROLE bot_installation;
+SET LOCAL app.bot_list = 'resources:read,asset_models:read,drawings:read,drawing_views:read,asset_model_drawings:read';
+SELECT throws_ok($$INSERT INTO asset_model_drawings (asset_model_namespace_id, asset_model_id, view_id, organization_namespace_id, organization_id, drawing_namespace_id, drawing_id) VALUES ('30000000-0000-7000-8000-000000000001', 'a0000000-0000-7000-8000-000000000001', 'front', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'a8000000-0000-7000-8000-000000000001')$$, '42501', NULL, 'an installation shows a model only with the insert scope');
+SET LOCAL app.bot_list = 'resources:read,asset_models:read,drawing_views:read,asset_model_drawings:read,asset_model_drawings:insert';
+SELECT throws_ok($$INSERT INTO asset_model_drawings (asset_model_namespace_id, asset_model_id, view_id, organization_namespace_id, organization_id, drawing_namespace_id, drawing_id) VALUES ('30000000-0000-7000-8000-000000000001', 'a0000000-0000-7000-8000-000000000001', 'front', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'a8000000-0000-7000-8000-000000000001')$$, '42501', NULL, 'an installation shows a model only with drawing read scope');
+SET LOCAL app.bot_list = 'resources:read,asset_models:read,drawings:read,drawing_views:read,asset_model_drawings:read,asset_model_drawings:insert';
+SELECT lives_ok($$INSERT INTO asset_model_drawings (asset_model_namespace_id, asset_model_id, view_id, organization_namespace_id, organization_id, drawing_namespace_id, drawing_id) VALUES ('30000000-0000-7000-8000-000000000001', 'a0000000-0000-7000-8000-000000000001', 'front', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', 'a8000000-0000-7000-8000-000000000001'); SET CONSTRAINTS ALL IMMEDIATE$$, 'an installation shows a model with every scope it takes');
+SET CONSTRAINTS ALL DEFERRED;
+WITH removed AS (DELETE FROM asset_model_drawings RETURNING view_id) SELECT is((SELECT count(*) FROM removed), 0::bigint, 'an installation without delete scope removes no view');
+SET LOCAL app.bot_list = 'resources:read,asset_models:read,drawings:read,drawing_views:read';
+SELECT is((SELECT count(*) FROM asset_model_drawings), 0::bigint, 'an installation without view read scope reads no view');
+SET LOCAL app.bot_list = 'resources:read,asset_models:read,drawings:read,drawing_views:read,asset_model_drawings:read,asset_model_drawings:delete';
+WITH removed AS (DELETE FROM asset_model_drawings RETURNING view_id) SELECT is((SELECT count(*) FROM removed), 1::bigint, 'an installation with delete scope removes a view');
 
 SELECT set_config('app.installation_namespace_id', '', true), set_config('app.installation_id', '', true);
 SET ROLE authenticated;

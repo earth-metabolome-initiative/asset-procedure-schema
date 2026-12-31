@@ -970,12 +970,12 @@ pub mod values_model {
                 storage_id
             ),
             (
-                ::aps_value_declarations::value_declarations::owner_namespace_id,
-                ::aps_value_declarations::value_declarations::owner_id,
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id,
-                ::aps_value_declarations::value_declarations::value_kind_id,
-                ::aps_value_declarations::value_declarations::storage_id
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::id,
+                ::aps_value_kinds::value_declarations::value_kind_id,
+                ::aps_value_kinds::value_declarations::storage_id
             )
         )
     )]
@@ -989,11 +989,11 @@ pub mod values_model {
                 role_id
             ),
             (
-                ::aps_value_declarations::value_declarations::owner_namespace_id,
-                ::aps_value_declarations::value_declarations::owner_id,
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id,
-                ::aps_value_declarations::value_declarations::role_id
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::id,
+                ::aps_value_kinds::value_declarations::role_id
             )
         )
     )]
@@ -1007,11 +1007,11 @@ pub mod values_model {
                 maximum_length
             ),
             (
-                ::aps_value_declarations::value_declarations::owner_namespace_id,
-                ::aps_value_declarations::value_declarations::owner_id,
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id,
-                ::aps_value_declarations::value_declarations::maximum_length
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::id,
+                ::aps_value_kinds::value_declarations::maximum_length
             )
         )
     )]
@@ -1025,11 +1025,11 @@ pub mod values_model {
                 clock_checked
             ),
             (
-                ::aps_value_declarations::value_declarations::owner_namespace_id,
-                ::aps_value_declarations::value_declarations::owner_id,
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id,
-                ::aps_value_declarations::value_declarations::clock_checked
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::id,
+                ::aps_value_kinds::value_declarations::clock_checked
             )
         )
     )]
@@ -1037,8 +1037,8 @@ pub mod values_model {
         foreign_key(
             (value_kind_id, storage_id),
             (
-                ::aps_value_declarations::value_kinds::id,
-                ::aps_value_declarations::value_kinds::storage_id
+                ::aps_value_kinds::value_kinds::id,
+                ::aps_value_kinds::value_kinds::storage_id
             )
         )
     )]
@@ -1811,10 +1811,7 @@ pub mod values_model {
     ::diesel::allow_tables_to_appear_in_same_query!(values, ::aps_assets::assets);
     ::diesel::allow_tables_to_appear_in_same_query!(values, ::aps_resources::resources);
     ::diesel::allow_tables_to_appear_in_same_query!(values, ::aps_table_names::table_names);
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        values,
-        ::aps_value_declarations::value_declarations
-    );
-    ::diesel::allow_tables_to_appear_in_same_query!(values, ::aps_value_declarations::value_kinds);
+    ::diesel::allow_tables_to_appear_in_same_query!(values, ::aps_value_kinds::value_declarations);
+    ::diesel::allow_tables_to_appear_in_same_query!(values, ::aps_value_kinds::value_kinds);
 }
 pub use values_model::*;

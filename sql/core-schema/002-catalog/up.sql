@@ -13,6 +13,7 @@ CREATE TYPE public.table_kind AS ENUM (
     'aliquoting_procedures',
     'asset_lifecycle_facts',
     'asset_model_ancestors',
+    'asset_model_drawings',
     'asset_models',
     'asset_move_kinds',
     'asset_moves',
@@ -245,6 +246,13 @@ COMMENT ON TABLE slot_roles IS 'How a procedure treats the asset bound to a slot
 COMMENT ON COLUMN slot_roles.id IS 'Role name.';
 INSERT INTO slot_roles (id) VALUES ('input'), ('consumed'), ('produced'), ('intermediate'), ('instrument');
 
+CREATE TABLE drawing_views (
+    id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63)
+);
+COMMENT ON TABLE drawing_views IS 'Views an asset model may have a drawing in. `front` is the usual one, `above` looks down on the asset, `folding` and `shut` show a wrap while it is folded and once it is, `lifted`, `fruiting` and `habitat` show a plant out of the ground, in fruit and where it grows, `without-places` shows an instrument without the places it takes vials from, and `piece-0` to `piece-2` show a sample broken small. A state sharing the anchors of a drawing stays inside it.';
+COMMENT ON COLUMN drawing_views.id IS 'View name.';
+INSERT INTO drawing_views (id) VALUES ('front'), ('above'), ('folding'), ('shut'), ('lifted'), ('fruiting'), ('habitat'), ('without-places'), ('piece-0'), ('piece-1'), ('piece-2');
+
 CREATE TABLE slot_role_pairs (
     child_role_id TEXT NOT NULL REFERENCES slot_roles (id),
     parent_role_id TEXT NOT NULL REFERENCES slot_roles (id),
@@ -438,6 +446,9 @@ CREATE POLICY table_names_select ON table_names FOR SELECT TO authenticated, bot
 ALTER TABLE slot_roles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE slot_roles FORCE ROW LEVEL SECURITY;
 CREATE POLICY slot_roles_select ON slot_roles FOR SELECT TO authenticated, bot_installation, delegated USING (true);
+ALTER TABLE drawing_views ENABLE ROW LEVEL SECURITY;
+ALTER TABLE drawing_views FORCE ROW LEVEL SECURITY;
+CREATE POLICY drawing_views_select ON drawing_views FOR SELECT TO authenticated, bot_installation, delegated USING (true);
 ALTER TABLE slot_role_pairs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE slot_role_pairs FORCE ROW LEVEL SECURITY;
 CREATE POLICY slot_role_pairs_select ON slot_role_pairs FOR SELECT TO authenticated, bot_installation, delegated USING (true);
@@ -500,6 +511,7 @@ REVOKE ALL ON table_names FROM PUBLIC, anon, bot, app_registrar, authenticated, 
 REVOKE ALL ON table_name_ancestors FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 REVOKE ALL ON table_name_admitted_parents FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 REVOKE ALL ON slot_roles FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
+REVOKE ALL ON drawing_views FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 REVOKE ALL ON slot_role_pairs FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 REVOKE ALL ON parameter_value_kinds FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 REVOKE ALL ON procedure_template_states FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
@@ -517,7 +529,7 @@ REVOKE ALL ON origin_presences FROM PUBLIC, anon, bot, app_registrar, authentica
 REVOKE ALL ON unit_rules FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 REVOKE ALL ON catalog_function_uses FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
 REVOKE ALL ON catalog_functions FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
-GRANT SELECT ON table_names, table_name_ancestors, table_name_admitted_parents, slot_roles, slot_role_pairs,
+GRANT SELECT ON table_names, table_name_ancestors, table_name_admitted_parents, slot_roles, slot_role_pairs, drawing_views,
     parameter_value_kinds, procedure_template_states, procedure_statuses, asset_outcome_kinds, range_enforcements, geolocation_methods,
     value_kinds, variable_directions, decision_kinds, step_cases, statement_actions, stop_kinds, origin_presences, unit_rules,
     catalog_function_uses, catalog_functions TO authenticated, bot_installation, delegated;

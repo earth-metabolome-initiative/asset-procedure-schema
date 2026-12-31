@@ -45,6 +45,7 @@ table_kind_labels! {
     AliquotingProcedures => "aliquoting_procedures",
     AssetLifecycleFacts => "asset_lifecycle_facts",
     AssetModelAncestors => "asset_model_ancestors",
+    AssetModelDrawings => "asset_model_drawings",
     AssetModels => "asset_models",
     AssetMoveKinds => "asset_move_kinds",
     AssetMoves => "asset_moves",
