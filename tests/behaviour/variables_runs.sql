@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(765);
+SELECT plan(767);
 
 -- A scan model and one scan, whose file the founder attaches before the scan names it.
 SELECT pg_temp.new_model('d1000000-0000-7000-8000-000000000001', 'scan model', NULL, 'digital_asset_models');
@@ -1180,6 +1180,22 @@ SELECT is((SELECT count(*) FROM procedures WHERE id = pg_temp.u('cc', 9201)), 0:
 RESET ROLE;
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
 ROLLBACK TO bound_reader;
+-- A colleague who reads the batch run alone.
+SAVEPOINT element_reader;
+CREATE TEMP TABLE listed_elements AS SELECT id, collection_namespace_id, collection_id FROM asset_collection_elements;
+GRANT SELECT ON listed_elements TO authenticated;
+INSERT INTO user_grants (resource_namespace_id, resource_id, resource_kind, organization_namespace_id, organization_id, user_id, role)
+  VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('cc', 10), 'ownable', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', '10000000-0000-7000-8000-000000000002', 'reader');
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000002');
+SET LOCAL ROLE authenticated;
+SELECT is((SELECT count(*) FROM asset_collection_elements WHERE collection_id = pg_temp.u('a1', 31)), 10::BIGINT, 'T683 a reader of a run reads the samples of its batch');
+SELECT set_eq('SELECT id FROM asset_collection_elements',
+  'SELECT listed.id FROM listed_elements listed JOIN public.values collection ON (collection.namespace_id, collection.id) = (listed.collection_namespace_id, listed.collection_id)',
+  'T683 a reader reads the elements of every collection it reads and of no other');
+RESET ROLE;
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
+ROLLBACK TO element_reader;
+SET CONSTRAINTS ALL DEFERRED;
 SELECT lives_ok($$SELECT pg_temp.complete(9202); SELECT pg_temp.bind_value(3, 9203, 51, 9202, 1, 2), pg_temp.bind_value(4, 10, 34, 9202, 1, 2); SET CONSTRAINTS ALL IMMEDIATE$$,
   'T680 bind again, to the run that was meant');
 SET CONSTRAINTS ALL DEFERRED;

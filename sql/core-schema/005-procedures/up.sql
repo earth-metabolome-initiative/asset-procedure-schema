@@ -4325,7 +4325,7 @@ CREATE TRIGGER asset_collection_elements_guard AFTER INSERT ON asset_collection_
 
 -- Refuses a run taking a sample the step cannot take at that pass. Called before the row is stored, so that it does not count as an attempt itself.
 CREATE FUNCTION require_sample_ready(run_id UUID, checked_parent_namespace_id UUID, checked_parent_id UUID, checked_step_namespace_id UUID, checked_step_id UUID,
-    checked_template_namespace_id UUID, checked_template_id UUID, checked_asset_namespace_id UUID, checked_asset_id UUID, checked_pass BIGINT) RETURNS VOID LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp SET plan_cache_mode = force_generic_plan AS $$
+    checked_template_namespace_id UUID, checked_template_id UUID, checked_asset_namespace_id UUID, checked_asset_id UUID, checked_pass BIGINT) RETURNS VOID LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp SET jit = off SET plan_cache_mode = force_generic_plan AS $$
 DECLARE
     situation TEXT;
     next_pass BIGINT;
@@ -5562,7 +5562,7 @@ BEGIN
     SELECT child.id, parent.id INTO inner_id, outer_id
     FROM public.procedures child
     JOIN public.procedures parent ON (parent.namespace_id, parent.id) = (child.parent_procedure_namespace_id, child.parent_procedure_id) AND (parent.organization_namespace_id, parent.organization_id) = (child.organization_namespace_id, child.organization_id)
-    WHERE ((child.namespace_id, child.id) = (checked_namespace_id, checked_id) OR (parent.namespace_id, parent.id) = (checked_namespace_id, checked_id)) AND child.started_at < parent.started_at
+    WHERE ((child.namespace_id, child.id) = (checked_namespace_id, checked_id) OR (child.parent_procedure_namespace_id, child.parent_procedure_id) = (checked_namespace_id, checked_id)) AND child.started_at < parent.started_at
     LIMIT 1;
     IF inner_id IS NOT NULL THEN
         RAISE EXCEPTION 'procedure % starts before its parent % started', inner_id, outer_id
@@ -5572,46 +5572,50 @@ BEGIN
     FROM public.procedures child
     JOIN public.procedures parent ON (parent.namespace_id, parent.id) = (child.parent_procedure_namespace_id, child.parent_procedure_id) AND (parent.organization_namespace_id, parent.organization_id) = (child.organization_namespace_id, child.organization_id)
     JOIN public.procedure_template_steps step ON (step.parent_template_namespace_id, step.parent_template_id) = (child.parent_template_namespace_id, child.parent_template_id) AND (step.namespace_id, step.id) = (child.step_namespace_id, child.step_id)
-    WHERE ((child.namespace_id, child.id) = (checked_namespace_id, checked_id) OR (parent.namespace_id, parent.id) = (checked_namespace_id, checked_id)) AND child.ended_at > parent.ended_at
+    WHERE ((child.namespace_id, child.id) = (checked_namespace_id, checked_id) OR (child.parent_procedure_namespace_id, child.parent_procedure_id) = (checked_namespace_id, checked_id)) AND child.ended_at > parent.ended_at
       AND step.blocking
     LIMIT 1;
     IF inner_id IS NOT NULL THEN
         RAISE EXCEPTION 'procedure % ends after its parent % ended', inner_id, outer_id
             USING ERRCODE = 'check_violation';
     END IF;
-    SELECT successor.id, violation.id INTO inner_id, outer_id
-    FROM public.procedures successor
-    CROSS JOIN LATERAL (
-        SELECT predecessor.id
-        FROM public.procedures predecessor
-        WHERE (predecessor.parent_procedure_namespace_id, predecessor.parent_procedure_id) = (successor.parent_procedure_namespace_id, successor.parent_procedure_id)
-          AND (predecessor.organization_namespace_id, predecessor.organization_id) = (successor.organization_namespace_id, successor.organization_id)
-          AND ((successor.namespace_id, successor.id) = (checked_namespace_id, checked_id)
-            OR (predecessor.namespace_id, predecessor.id) = (checked_namespace_id, checked_id))
-          AND predecessor.status_id <> 'aborted'
-          AND successor.started_at < predecessor.ended_at
-          AND EXISTS (
-              SELECT 1 FROM public.procedure_template_steps successor_step, public.procedure_template_steps predecessor_step
-              WHERE (successor_step.parent_template_namespace_id, successor_step.parent_template_id) = (successor.parent_template_namespace_id, successor.parent_template_id) AND (successor_step.namespace_id, successor_step.id) = (successor.step_namespace_id, successor.step_id)
-                AND (predecessor_step.parent_template_namespace_id, predecessor_step.parent_template_id) = (predecessor.parent_template_namespace_id, predecessor.parent_template_id) AND (predecessor_step.namespace_id, predecessor_step.id) = (predecessor.step_namespace_id, predecessor.step_id) AND predecessor_step.blocking
-                AND (successor_step.flow_slot_id IS NULL OR predecessor_step.flow_slot_id IS NULL OR EXISTS (
-                    SELECT 1 FROM public.procedure_assets successor_binding
-                    WHERE (successor_binding.procedure_namespace_id, successor_binding.procedure_id) = (successor.namespace_id, successor.id)
-                      AND EXISTS (
-                          SELECT 1 FROM public.procedure_assets predecessor_binding
-                          WHERE (predecessor_binding.procedure_namespace_id, predecessor_binding.procedure_id) = (predecessor.namespace_id, predecessor.id)
-                            AND (predecessor_binding.parent_procedure_asset_namespace_id, predecessor_binding.parent_procedure_asset_id)
-                                = (successor_binding.parent_procedure_asset_namespace_id, successor_binding.parent_procedure_asset_id))
-                ))
-          )
-          AND EXISTS (
-              SELECT 1 FROM public.procedure_template_step_edges edge
-              WHERE (edge.successor_step_namespace_id, edge.successor_step_id) = (successor.step_namespace_id, successor.step_id)
-                AND (edge.parent_template_namespace_id, edge.parent_template_id) = (successor.parent_template_namespace_id, successor.parent_template_id)
-                AND (edge.predecessor_step_namespace_id, edge.predecessor_step_id) = (predecessor.step_namespace_id, predecessor.step_id)
-          )
-        LIMIT 1
-    ) violation
+    -- The checked run is the successor of each pair of the first arm and the predecessor of each pair of the second.
+    SELECT successor.id, predecessor.id INTO inner_id, outer_id
+    FROM (
+        SELECT checked.namespace_id AS successor_namespace_id, checked.id AS successor_id, sibling.namespace_id AS predecessor_namespace_id, sibling.id AS predecessor_id
+        FROM public.procedures checked
+        JOIN public.procedures sibling ON (sibling.parent_procedure_namespace_id, sibling.parent_procedure_id) = (checked.parent_procedure_namespace_id, checked.parent_procedure_id) AND (sibling.organization_namespace_id, sibling.organization_id) = (checked.organization_namespace_id, checked.organization_id)
+        WHERE (checked.namespace_id, checked.id) = (checked_namespace_id, checked_id)
+        UNION ALL
+        SELECT sibling.namespace_id, sibling.id, checked.namespace_id, checked.id
+        FROM public.procedures checked
+        JOIN public.procedures sibling ON (sibling.parent_procedure_namespace_id, sibling.parent_procedure_id) = (checked.parent_procedure_namespace_id, checked.parent_procedure_id) AND (sibling.organization_namespace_id, sibling.organization_id) = (checked.organization_namespace_id, checked.organization_id)
+        WHERE (checked.namespace_id, checked.id) = (checked_namespace_id, checked_id)
+    ) pair
+    JOIN public.procedures successor ON (successor.namespace_id, successor.id) = (pair.successor_namespace_id, pair.successor_id)
+    JOIN public.procedures predecessor ON (predecessor.namespace_id, predecessor.id) = (pair.predecessor_namespace_id, pair.predecessor_id)
+    WHERE predecessor.status_id <> 'aborted'
+      AND successor.started_at < predecessor.ended_at
+      AND EXISTS (
+          SELECT 1 FROM public.procedure_template_steps successor_step, public.procedure_template_steps predecessor_step
+          WHERE (successor_step.parent_template_namespace_id, successor_step.parent_template_id) = (successor.parent_template_namespace_id, successor.parent_template_id) AND (successor_step.namespace_id, successor_step.id) = (successor.step_namespace_id, successor.step_id)
+            AND (predecessor_step.parent_template_namespace_id, predecessor_step.parent_template_id) = (predecessor.parent_template_namespace_id, predecessor.parent_template_id) AND (predecessor_step.namespace_id, predecessor_step.id) = (predecessor.step_namespace_id, predecessor.step_id) AND predecessor_step.blocking
+            AND (successor_step.flow_slot_id IS NULL OR predecessor_step.flow_slot_id IS NULL OR EXISTS (
+                SELECT 1 FROM public.procedure_assets successor_binding
+                WHERE (successor_binding.procedure_namespace_id, successor_binding.procedure_id) = (successor.namespace_id, successor.id)
+                  AND EXISTS (
+                      SELECT 1 FROM public.procedure_assets predecessor_binding
+                      WHERE (predecessor_binding.procedure_namespace_id, predecessor_binding.procedure_id) = (predecessor.namespace_id, predecessor.id)
+                        AND (predecessor_binding.parent_procedure_asset_namespace_id, predecessor_binding.parent_procedure_asset_id)
+                            = (successor_binding.parent_procedure_asset_namespace_id, successor_binding.parent_procedure_asset_id))
+            ))
+      )
+      AND EXISTS (
+          SELECT 1 FROM public.procedure_template_step_edges edge
+          WHERE (edge.successor_step_namespace_id, edge.successor_step_id) = (successor.step_namespace_id, successor.step_id)
+            AND (edge.parent_template_namespace_id, edge.parent_template_id) = (successor.parent_template_namespace_id, successor.parent_template_id)
+            AND (edge.predecessor_step_namespace_id, edge.predecessor_step_id) = (predecessor.step_namespace_id, predecessor.step_id)
+      )
     LIMIT 1;
     IF inner_id IS NOT NULL THEN
         RAISE EXCEPTION 'procedure % starts before its predecessor run % ended', inner_id, outer_id
@@ -6430,7 +6434,7 @@ CREATE TRIGGER procedure_decision_inputs_guard BEFORE INSERT ON procedure_decisi
     FOR EACH ROW WHEN (NEW.unwritten_variable_id IS NOT NULL) EXECUTE FUNCTION guard_decision_input();
 
 -- Refuses a loop, skip or failure decision that the situation of its sample does not allow. Called before the row is stored, so that it does not count itself.
-CREATE FUNCTION require_sample_decidable(decision public.procedure_decisions) RETURNS VOID LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp SET plan_cache_mode = force_generic_plan AS $$
+CREATE FUNCTION require_sample_decidable(decision public.procedure_decisions) RETURNS VOID LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp SET jit = off SET plan_cache_mode = force_generic_plan AS $$
 DECLARE
     situation TEXT;
     current_pass BIGINT;
@@ -6854,7 +6858,7 @@ CREATE TRIGGER procedure_step_stop_samples_parent BEFORE INSERT ON procedure_ste
     FOR EACH ROW EXECUTE FUNCTION guard_stop_parent();
 
 -- Checks that a stopped sample is ready at the step at its pass.
-CREATE FUNCTION guard_stop_sample() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+CREATE FUNCTION guard_stop_sample() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET jit = off SET plan_cache_mode = force_generic_plan AS $$
 DECLARE
     situation TEXT;
     next_pass BIGINT;
@@ -7543,9 +7547,14 @@ CREATE POLICY values_update ON public.values FOR UPDATE TO authenticated, bot_in
 
 GRANT SELECT, INSERT ON asset_collection_elements TO authenticated, bot_installation, delegated;
 CREATE POLICY asset_collection_elements_select ON asset_collection_elements FOR SELECT TO authenticated, bot_installation, delegated
-    USING ((collection_resource_namespace_id, collection_resource_id, collection_namespace_id, collection_id) IN (SELECT owner.resource_namespace_id, owner.resource_id, owner.namespace_id, owner.id FROM public.values owner));
+    USING (((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (collection_resource_namespace_id, collection_resource_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        OR (collection_resource_namespace_id, collection_resource_id) IN (SELECT * FROM public.readable_templates())
+        OR (collection_resource_namespace_id, collection_resource_id) IN (SELECT * FROM public.readable_models()));
 CREATE POLICY asset_collection_elements_insert ON asset_collection_elements FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (collection_resource_namespace_id, collection_resource_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
         AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
         OR (collection_resource_namespace_id, collection_resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
         AND (collection_resource_namespace_id, collection_resource_id) IN (SELECT run.namespace_id, run.id FROM public.resources run)
@@ -7576,6 +7585,10 @@ CREATE POLICY procedure_load_samples_select ON procedure_load_samples FOR SELECT
         OR (load_resource_namespace_id, load_resource_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE))));
 CREATE POLICY procedure_load_samples_insert ON procedure_load_samples FOR INSERT TO authenticated, bot_installation, delegated
     WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (load_resource_namespace_id, load_resource_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
+        AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role))
+            OR (batch_resource_namespace_id, batch_resource_id) IN (SELECT * FROM authz.residual_read_resources('reader'::authz.role, TRUE)))
         AND ((organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('writer'::authz.role))
         OR (load_resource_namespace_id, load_resource_id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE)))
         AND (load_resource_namespace_id, load_resource_id) IN (SELECT run.namespace_id, run.id FROM public.resources run)
