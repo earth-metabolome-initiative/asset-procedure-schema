@@ -6131,6 +6131,24 @@ fn t99_a_declared_choice_is_recorded() {
     assert_eq!(read_value(&mut replica, &tenant, run, value), text("red"));
 }
 
+/// Row T98.
+#[test]
+fn a_molecular_formula_is_recorded_only_when_it_parses() {
+    let (mut replica, tenant, _, run, [variable]) =
+        replica_with_run([("molecular_formula", ValueStorage::Text)]);
+    let mut record = |version, formula: &str| {
+        replica.write(|connection| {
+            let new = new_value(connection, &tenant, run.template, variable, text(formula))?;
+            record_value(connection, &tenant, run, variable, version, &new)
+        })
+    };
+    let value = record(1, "C6H12O6").expect("glucose");
+    for malformed in ["C6H12Ox", "", "glucose"] {
+        assert_message(record(2, malformed).expect_err(malformed), "values_molecular_formula");
+    }
+    assert_eq!(read_value(&mut replica, &tenant, run, value), text("C6H12O6"));
+}
+
 #[test]
 fn t120_a_correction_appends_a_version() {
     let (mut replica, tenant, _, run, [variable]) =

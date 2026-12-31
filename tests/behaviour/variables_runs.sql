@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(767);
+SELECT plan(768);
 
 -- A scan model and one scan, whose file the founder attaches before the scan names it.
 SELECT pg_temp.new_model('d1000000-0000-7000-8000-000000000001', 'scan model', NULL, 'digital_asset_models');
@@ -391,6 +391,7 @@ SELECT pg_temp.refused_value(1, '{"float_value":"Infinity"}', 'values_float_fini
 SELECT pg_temp.refused_value(1, '{"float_value":"NaN"}', 'values_float_finite', 'a number that is not a number is refused');
 SELECT pg_temp.refused_value(4, '{"text_value":"tubes"}', 'values_text_length', 'a text longer than its declared maximum is refused');
 SELECT pg_temp.refused_value(10, '{"text_value":"[1, 2"}', 'values_json', 'a text that is no JSON is refused under the kind json');
+SELECT pg_temp.refused_value(8, '{"text_value":"C6H12Ox"}', 'values_molecular_formula', 'T98 a text that is no molecular formula is refused under its kind');
 SELECT pg_temp.refused_value(4, '{"text_value":"tube","maximum_length":null}', 'values_kind_metadata', 'a text without the copied maximum length is refused');
 SELECT pg_temp.refused_value(1, '{"float_value":1,"maximum_length":4}', 'values_kind_metadata', 'a number with a maximum length is refused');
 SELECT pg_temp.refused_value(5, '{"instant_value":"2026-01-01T00:00:00Z","clock_checked":null}', 'values_kind_metadata', 'an instant without the copied clock flag is refused');
