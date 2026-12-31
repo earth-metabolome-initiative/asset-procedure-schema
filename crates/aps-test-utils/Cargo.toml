@@ -30,6 +30,7 @@ pg2sqlite-runtime = { git = "https://github.com/connetto-rs/pg2sqlite", branch =
 ] }
 sqlitegis = { workspace = true, features = ["diesel-sqlite", "bundled-sqlite"] }
 ucumber = { workspace = true, features = ["diesel-sqlite"] }
+molecular-formulas = { workspace = true, features = ["diesel-sqlite"] }
 serde.workspace = true
 serde_json.workspace = true
 rosetta-uuid.workspace = true

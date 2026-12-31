@@ -65,6 +65,7 @@ CREATE TABLE public.values (
         AND (value_kind_id = 'instant') = (clock_checked IS NOT NULL)),
     CONSTRAINT values_text_length CHECK (length(text_value) <= maximum_length),
     CONSTRAINT values_json CHECK (value_kind_id <> 'json' OR text_value IS JSON),
+    CONSTRAINT values_molecular_formula CHECK (value_kind_id <> 'molecular_formula' OR must_be_molecular_formula(text_value)),
     CONSTRAINT values_declaration_clock_checked_fkey FOREIGN KEY (declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id, clock_checked)
         REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id, clock_checked) DEFERRABLE INITIALLY DEFERRED,
     UNIQUE (resource_namespace_id, resource_id, namespace_id, id, table_name_id),

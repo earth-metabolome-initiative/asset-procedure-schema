@@ -5,6 +5,8 @@ ARG RUST_TOOLCHAIN=1.99.1
 ARG CARGO_PGRX_VERSION=0.20.1
 # The commit of the `v0.2.0` tag, whose `pg_ucumber` is the version `0.1.0` the migrations create.
 ARG UCUMBER_COMMIT=903fb38f0c3e1f44d9bd78e012731fc796f806f5
+# The commit whose `molecular_formulas` is the version `0.4.0` the migrations create.
+ARG MOLECULAR_FORMULAS_COMMIT=43bedcb345b1b04ec5cc1be34a4a6fbea34c14c1
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
     "postgresql-server-dev-18=${PG_VERSION}" \
@@ -19,6 +21,13 @@ RUN git init /ucumber \
   && git -C /ucumber checkout FETCH_HEAD \
   && cargo pgrx install --release \
     --manifest-path /ucumber/extensions/postgres/Cargo.toml \
+    --no-default-features --features pg18 \
+    --pg-config /usr/lib/postgresql/18/bin/pg_config
+RUN git init /molecular-formulas \
+  && git -C /molecular-formulas fetch --depth 1 https://github.com/earth-metabolome-initiative/molecular-formulas "${MOLECULAR_FORMULAS_COMMIT}" \
+  && git -C /molecular-formulas checkout FETCH_HEAD \
+  && cargo pgrx install --release \
+    --manifest-path /molecular-formulas/extensions/postgres/Cargo.toml \
     --no-default-features --features pg18 \
     --pg-config /usr/lib/postgresql/18/bin/pg_config
 
@@ -36,3 +45,5 @@ RUN echo "deb [ signed-by=/usr/local/share/keyrings/postgres.gpg.asc ] http://ap
   && rm -rf /var/lib/apt/lists/*
 COPY --from=extensions /usr/lib/postgresql/18/lib/pg_ucumber.so /usr/lib/postgresql/18/lib/
 COPY --from=extensions /usr/share/postgresql/18/extension/pg_ucumber* /usr/share/postgresql/18/extension/
+COPY --from=extensions /usr/lib/postgresql/18/lib/molecular_formulas.so /usr/lib/postgresql/18/lib/
+COPY --from=extensions /usr/share/postgresql/18/extension/molecular_formulas* /usr/share/postgresql/18/extension/

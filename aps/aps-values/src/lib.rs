@@ -1639,6 +1639,30 @@ pub mod values_model {
                     "(value_kind_id <> 'json'::TEXT) OR (text_value IS JSON)",
                 ));
             }
+            if let (Some(value_kind_id), Some(text_value)) = (
+                <Self as diesel_builders::MayGetColumn<values::value_kind_id>>::may_get_column_ref(
+                    self,
+                ),
+                <Self as diesel_builders::MayGetColumn<values::text_value>>::may_get_column_ref(
+                    self,
+                ),
+            ) && (match (
+                Some(value_kind_id.as_str() != "molecular_formula"),
+                text_value.as_deref().map(|argument0| {
+                    ::molecular_formulas::validate_molecular_formula(argument0).is_ok()
+                }),
+            ) {
+                (Some(true), _) | (_, Some(true)) => Some(true),
+                (Some(_), Some(_)) => Some(!true),
+                _ => None,
+            }) == Some(false)
+            {
+                return Err(::validation_errors::ValidationError::check_violated(
+                    <crate::values::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[crate::values::value_kind_id::NAME, crate::values::text_value::NAME],
+                    "(value_kind_id <> 'molecular_formula'::TEXT) OR must_be_molecular_formula(text_value)",
+                ));
+            }
             Ok(())
         }
     }

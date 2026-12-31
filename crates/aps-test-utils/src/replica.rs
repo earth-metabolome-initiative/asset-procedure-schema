@@ -54,6 +54,9 @@ fn setting_function(setting: &str) -> &'static str {
 
 /// The functions of `pg_ucumber` the schema calls, which `ucumber` registers.
 const UCUM_FUNCTIONS: [&str; 3] = ["ucum_is_strict", "ucum_is_commensurable", "ucum_is_same_unit"];
+/// The function of the `molecular_formulas` extension the schema calls, which
+/// the crate of that name registers.
+const FORMULA_FUNCTION: &str = "must_be_molecular_formula";
 
 const TEMPLATE_WRITERS: &str = "(namespace_id, id) IN (SELECT * FROM authz.residual_read_resources('writer'::authz.role, TRUE))";
 const TEMPLATE_READERS: &str = "(organization_namespace_id, organization_id, 'ownable'::authz.resource_kind) IN (SELECT * FROM authz.organization_kinds_with('reader'::authz.role)) \
@@ -74,7 +77,7 @@ fn options() -> Pg2SqliteOptions {
                 .expect("the procedure_templates row implication"),
         )
         .with_sqlitegis_enabled()
-        .with_user_defined_functions(UCUM_FUNCTIONS)
+        .with_user_defined_functions(UCUM_FUNCTIONS.into_iter().chain([FORMULA_FUNCTION]))
         .with_postgres_major(u16::try_from(MAJOR).expect("the major fits u16"));
     settings().fold(options, |options, (setting, function)| {
         options.with_session_variable(SessionVariableMapping::new(setting, function))
@@ -359,6 +362,7 @@ impl Replica {
         let mut connection =
             SqliteConnection::establish(":memory:").expect("in-memory SQLite database");
         ucumber::sqlite::register(&mut connection).expect("UCUM functions");
+        molecular_formulas::sqlite::register(&mut connection).expect("formula functions");
         connection
             .register_noarg_sql_function::<Binary, _, _>(
                 UUID_FUNCTION,
