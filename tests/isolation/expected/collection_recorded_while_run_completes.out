@@ -1,0 +1,88 @@
+Parsed test spec with 3 sessions
+
+starting permutation: gather_begin gather complete_begin complete gather_commit complete_commit invariant
+run
+---
+   
+(1 row)
+
+step gather_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step gather: SELECT tools.gather(20, 2, 41, 2);
+gather
+------
+      
+(1 row)
+
+step complete_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step complete: SELECT tools.complete(2); <waiting ...>
+step gather_commit: COMMIT;
+step complete: <... completed>
+complete
+--------
+        
+(1 row)
+
+step complete_commit: COMMIT;
+step invariant: SELECT run.status_id, (SELECT count(*) FROM asset_collection_elements listed WHERE listed.collection_resource_id = run.id) AS tubes FROM procedures run WHERE run.id = tools.u('cc', 2);
+status_id|tubes
+---------+-----
+completed|    2
+(1 row)
+
+
+starting permutation: complete_begin complete gather_begin gather complete_commit gather_commit invariant
+run
+---
+   
+(1 row)
+
+step complete_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step complete: SELECT tools.complete(2);
+complete
+--------
+        
+(1 row)
+
+step gather_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step gather: SELECT tools.gather(20, 2, 41, 2); <waiting ...>
+step complete_commit: COMMIT;
+step gather: <... completed>
+ERROR:  Closed frame does not accept this variable
+step gather_commit: COMMIT;
+step invariant: SELECT run.status_id, (SELECT count(*) FROM asset_collection_elements listed WHERE listed.collection_resource_id = run.id) AS tubes FROM procedures run WHERE run.id = tools.u('cc', 2);
+status_id|tubes
+---------+-----
+completed|    0
+(1 row)
+
+
+starting permutation: gather_begin gather_one complete_begin complete gather_commit complete_commit invariant
+run
+---
+   
+(1 row)
+
+step gather_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step gather_one: SELECT tools.gather(20, 2, 41, 1);
+gather
+------
+      
+(1 row)
+
+step complete_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step complete: SELECT tools.complete(2); <waiting ...>
+step gather_commit: COMMIT;
+step complete: <... completed>
+complete
+--------
+        
+(1 row)
+
+step complete_commit: COMMIT;
+ERROR:  Load below its minimum count needs a deviation
+step invariant: SELECT run.status_id, (SELECT count(*) FROM asset_collection_elements listed WHERE listed.collection_resource_id = run.id) AS tubes FROM procedures run WHERE run.id = tools.u('cc', 2);
+status_id  |tubes
+-----------+-----
+in_progress|    1
+(1 row)
+

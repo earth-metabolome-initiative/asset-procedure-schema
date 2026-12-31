@@ -1,0 +1,32 @@
+Parsed test spec with 3 sessions
+
+starting permutation: first_begin first_produce second_begin second_produce first_commit second_commit invariant
+run|run
+---+---
+   |   
+(1 row)
+
+step first_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step first_produce: SELECT tools.hold(20, 2, 31, 3); SET CONSTRAINTS ALL IMMEDIATE;
+hold
+----
+    
+(1 row)
+
+step second_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step second_produce: SELECT tools.hold(30, 3, 31, 3); SET CONSTRAINTS ALL IMMEDIATE; <waiting ...>
+step first_commit: COMMIT;
+step second_produce: <... completed>
+hold
+----
+    
+(1 row)
+
+ERROR:  Asset is produced by another value
+step second_commit: COMMIT;
+step invariant: SELECT resource_id, bound_asset_id FROM values WHERE storage_id = 'asset';
+resource_id                         |bound_asset_id                      
+------------------------------------+------------------------------------
+cc000000-0000-7000-8000-000000000002|da000000-0000-7000-8000-000000000003
+(1 row)
+

@@ -1,0 +1,54 @@
+Parsed test spec with 3 sessions
+
+starting permutation: start_begin start complete_begin complete start_commit complete_commit invariant
+run|hold
+---+----
+   |    
+(1 row)
+
+step start_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step start: SELECT tools.run(3, 1, 2, 51);
+run
+---
+   
+(1 row)
+
+step complete_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step complete: SELECT tools.complete(2); <waiting ...>
+step start_commit: COMMIT;
+step complete: <... completed>
+ERROR:  procedure cc000000-0000-7000-8000-000000000002 has children that are still open
+step complete_commit: COMMIT;
+step invariant: SELECT run.id, run.status_id FROM procedures run WHERE run.root_procedure_id = tools.u('cc', 2) ORDER BY run.id;
+id                                  |status_id  
+------------------------------------+-----------
+cc000000-0000-7000-8000-000000000002|in_progress
+cc000000-0000-7000-8000-000000000003|in_progress
+(2 rows)
+
+
+starting permutation: complete_begin complete start_begin start complete_commit start_commit invariant
+run|hold
+---+----
+   |    
+(1 row)
+
+step complete_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step complete: SELECT tools.complete(2);
+complete
+--------
+        
+(1 row)
+
+step start_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step start: SELECT tools.run(3, 1, 2, 51); <waiting ...>
+step complete_commit: COMMIT;
+step start: <... completed>
+ERROR:  procedure cc000000-0000-7000-8000-000000000003 cannot be in_progress under a parent that is completed
+step start_commit: COMMIT;
+step invariant: SELECT run.id, run.status_id FROM procedures run WHERE run.root_procedure_id = tools.u('cc', 2) ORDER BY run.id;
+id                                  |status_id
+------------------------------------+---------
+cc000000-0000-7000-8000-000000000002|completed
+(1 row)
+

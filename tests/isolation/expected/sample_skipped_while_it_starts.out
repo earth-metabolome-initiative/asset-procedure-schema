@@ -1,0 +1,45 @@
+Parsed test spec with 3 sessions
+
+starting permutation: skip_begin skip start_begin start skip_commit start_commit invariant
+step skip_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step skip: SELECT tools.skip(1, 1, 21, 1);
+skip
+----
+    
+(1 row)
+
+step start_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step start: SELECT tools.run(2, 1, 1, 21, 1), tools.hold(20, 2, 11, 1); <waiting ...>
+step skip_commit: COMMIT;
+step start: <... completed>
+ERROR:  Sample skipped at this step
+step start_commit: COMMIT;
+step invariant: SELECT asset_id, situation_id FROM sample_step_states WHERE step_id = tools.u('b3', 21) ORDER BY asset_id;
+asset_id                            |situation_id
+------------------------------------+------------
+da000000-0000-7000-8000-000000000001|S7          
+da000000-0000-7000-8000-000000000002|S1          
+(2 rows)
+
+
+starting permutation: start_begin start skip_begin skip start_commit skip_commit invariant
+step start_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step start: SELECT tools.run(2, 1, 1, 21, 1), tools.hold(20, 2, 11, 1);
+run|hold
+---+----
+   |    
+(1 row)
+
+step skip_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step skip: SELECT tools.skip(1, 1, 21, 1); <waiting ...>
+step start_commit: COMMIT;
+step skip: <... completed>
+ERROR:  Sample is not ready at this step
+step skip_commit: COMMIT;
+step invariant: SELECT asset_id, situation_id FROM sample_step_states WHERE step_id = tools.u('b3', 21) ORDER BY asset_id;
+asset_id                            |situation_id
+------------------------------------+------------
+da000000-0000-7000-8000-000000000001|S2          
+da000000-0000-7000-8000-000000000002|S1          
+(2 rows)
+

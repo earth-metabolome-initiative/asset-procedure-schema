@@ -1,0 +1,57 @@
+Parsed test spec with 3 sessions
+
+starting permutation: record_begin record complete_begin complete record_commit complete_commit invariant
+run|hold
+---+----
+   |    
+(1 row)
+
+step record_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step record: SELECT tools.measure(21, 2, 12, 10);
+measure
+-------
+       
+(1 row)
+
+step complete_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step complete: SELECT tools.complete(2); <waiting ...>
+step record_commit: COMMIT;
+step complete: <... completed>
+complete
+--------
+        
+(1 row)
+
+step complete_commit: COMMIT;
+step invariant: SELECT run.status_id, stored.float_value FROM procedures run LEFT JOIN values stored ON stored.resource_id = run.id AND stored.storage_id = 'float' WHERE run.id = tools.u('cc', 2);
+status_id|float_value
+---------+-----------
+completed|         10
+(1 row)
+
+
+starting permutation: complete_begin complete record_begin record complete_commit record_commit invariant
+run|hold
+---+----
+   |    
+(1 row)
+
+step complete_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step complete: SELECT tools.complete(2);
+complete
+--------
+        
+(1 row)
+
+step record_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step record: SELECT tools.measure(21, 2, 12, 10); <waiting ...>
+step complete_commit: COMMIT;
+step record: <... completed>
+ERROR:  Closed frame does not accept this variable
+step record_commit: COMMIT;
+step invariant: SELECT run.status_id, stored.float_value FROM procedures run LEFT JOIN values stored ON stored.resource_id = run.id AND stored.storage_id = 'float' WHERE run.id = tools.u('cc', 2);
+status_id|float_value
+---------+-----------
+completed|           
+(1 row)
+

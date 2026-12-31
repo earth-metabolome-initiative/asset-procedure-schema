@@ -1,0 +1,59 @@
+Parsed test spec with 3 sessions
+
+starting permutation: fill_begin fill inherit_begin inherit fill_commit inherit_commit invariant
+run|hold|run|hold
+---+----+---+----
+   |    |   |    
+(1 row)
+
+step fill_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step fill: SELECT tools.fill(20, 1);
+fill
+----
+    
+(1 row)
+
+step inherit_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step inherit: SELECT tools.inherit(30, 3, 20, 2); <waiting ...>
+step fill_commit: COMMIT;
+step inherit: <... completed>
+ERROR:  Inherited value holds another asset
+step inherit_commit: COMMIT;
+step invariant: SELECT resource_id, bound_asset_id FROM values WHERE storage_id = 'asset' ORDER BY resource_id;
+resource_id                         |bound_asset_id                      
+------------------------------------+------------------------------------
+cc000000-0000-7000-8000-000000000002|da000000-0000-7000-8000-000000000001
+cc000000-0000-7000-8000-000000000003|                                    
+(2 rows)
+
+
+starting permutation: inherit_begin inherit fill_begin fill inherit_commit fill_commit invariant
+run|hold|run|hold
+---+----+---+----
+   |    |   |    
+(1 row)
+
+step inherit_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step inherit: SELECT tools.inherit(30, 3, 20, 2);
+inherit
+-------
+       
+(1 row)
+
+step fill_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step fill: SELECT tools.fill(20, 1); <waiting ...>
+step inherit_commit: COMMIT;
+step fill: <... completed>
+fill
+----
+    
+(1 row)
+
+step fill_commit: COMMIT;
+step invariant: SELECT resource_id, bound_asset_id FROM values WHERE storage_id = 'asset' ORDER BY resource_id;
+resource_id                         |bound_asset_id                      
+------------------------------------+------------------------------------
+cc000000-0000-7000-8000-000000000002|da000000-0000-7000-8000-000000000001
+cc000000-0000-7000-8000-000000000003|da000000-0000-7000-8000-000000000001
+(2 rows)
+

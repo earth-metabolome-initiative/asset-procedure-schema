@@ -1,0 +1,57 @@
+Parsed test spec with 3 sessions
+
+starting permutation: fill_begin fill complete_begin complete fill_commit complete_commit invariant
+run|hold
+---+----
+   |    
+(1 row)
+
+step fill_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step fill: SELECT tools.fill(20, 1);
+fill
+----
+    
+(1 row)
+
+step complete_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step complete: SELECT tools.complete(2); <waiting ...>
+step fill_commit: COMMIT;
+step complete: <... completed>
+complete
+--------
+        
+(1 row)
+
+step complete_commit: COMMIT;
+step invariant: SELECT run.status_id, held.bound_asset_id FROM procedures run JOIN values held ON held.resource_id = run.id WHERE run.id = tools.u('cc', 2);
+status_id|bound_asset_id                      
+---------+------------------------------------
+completed|da000000-0000-7000-8000-000000000001
+(1 row)
+
+
+starting permutation: complete_begin complete fill_begin fill complete_commit fill_commit invariant
+run|hold
+---+----
+   |    
+(1 row)
+
+step complete_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step complete: SELECT tools.complete(2);
+complete
+--------
+        
+(1 row)
+
+step fill_begin: BEGIN ISOLATION LEVEL READ COMMITTED;
+step fill: SELECT tools.fill(20, 1); <waiting ...>
+step complete_commit: COMMIT;
+step fill: <... completed>
+ERROR:  Asset is filled only while its run is open
+step fill_commit: COMMIT;
+step invariant: SELECT run.status_id, held.bound_asset_id FROM procedures run JOIN values held ON held.resource_id = run.id WHERE run.id = tools.u('cc', 2);
+status_id|bound_asset_id
+---------+--------------
+completed|              
+(1 row)
+

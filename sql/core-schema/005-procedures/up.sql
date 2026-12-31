@@ -2958,6 +2958,8 @@ BEGIN
         RETURN NEW;
     END IF;
 
+    -- The update holds the row, and the rules below count rows a snapshot older than that lock misses.
+    PERFORM public.lock_procedure(NEW.organization_namespace_id, NEW.organization_id, NEW.namespace_id, NEW.id);
     IF OLD.status_id = 'planned' AND NEW.status_id = 'in_progress' THEN
         PERFORM public.require_executable_template(NEW.id, NEW.procedure_template_namespace_id, NEW.procedure_template_id, NEW.parent_procedure_id IS NOT NULL);
         IF NEW.parent_procedure_id IS NOT NULL THEN
