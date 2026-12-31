@@ -143,7 +143,7 @@ CREATE FUNCTION tools.decide(number INTEGER, run INTEGER, step INTEGER, tube INT
   SELECT tools.insert_row('public.procedure_decisions', tools.entity(tools.u('de', number)) || tools.key('parent_procedure', tools.u('cc', run)) || tools.key('parent_template', (SELECT parent_template_id FROM public.procedure_template_steps WHERE id = tools.u('b3', step)))
     || tools.key('step', tools.u('b3', step)) || tools.key('for_each_value', tools.u('a1', run)) || tools.key('for_each_asset', tools.u('da', tube))
     || jsonb_build_object('decision_kind_id', kind, 'iteration', 1, 'attempt', 1, 'decided_by_id', '10000000-0000-7000-8000-000000000001', 'decided_at', now()));
-  SELECT tools.insert_row(format('public.procedure_%s_decisions', kind)::REGCLASS, tools.entity(tools.u('de', number)) || outcome)
+  SELECT tools.insert_row(format('public.procedure_%s_decisions', kind)::REGCLASS, tools.entity(tools.u('de', number)) || tools.key('parent_procedure', tools.u('cc', run)) || outcome)
 $$;
 CREATE FUNCTION tools.skip(number INTEGER, run INTEGER, step INTEGER, tube INTEGER) RETURNS VOID LANGUAGE sql AS $$
   SELECT tools.decide(number, run, step, tube, 'skip', '{"note":"The day is over."}')
@@ -154,7 +154,7 @@ $$;
 -- Sends a tube through another pass of a repeated step, having read the mass in `value` of the run `weighing`.
 CREATE FUNCTION tools.repeat_step(number INTEGER, run INTEGER, step INTEGER, tube INTEGER, value INTEGER, weighing INTEGER) RETURNS VOID LANGUAGE sql AS $$
   SELECT tools.decide(number, run, step, tube, 'loop', '{"outcome_id":"again","proposed_outcome_id":"again"}');
-  SELECT tools.insert_row('public.procedure_decision_inputs', tools.entity(tools.u('df', number)) || tools.key('decision', tools.u('de', number)) || tools.key('value', tools.u('a1', value))
+  SELECT tools.insert_row('public.procedure_decision_inputs', tools.entity(tools.u('df', number)) || tools.key('parent_procedure', tools.u('cc', run)) || tools.key('decision', tools.u('de', number)) || tools.key('value', tools.u('a1', value))
     || tools.key('value_resource', tools.u('cc', weighing)) || '{"read_name":"mass"}')
 $$;
 CREATE PROCEDURE tools.client() LANGUAGE plpgsql AS $$

@@ -6179,6 +6179,24 @@ fn t99_a_declared_choice_is_recorded() {
     assert_eq!(read_value(&mut replica, &tenant, run, value), text("red"));
 }
 
+/// Row T98.
+#[test]
+fn a_molecular_formula_is_recorded_only_when_it_parses() {
+    let (mut replica, tenant, _, run, [variable]) =
+        replica_with_run([("molecular_formula", ValueStorage::Text)]);
+    let mut record = |version, formula: &str| {
+        replica.write(|connection| {
+            let new = new_value(connection, &tenant, run.template, variable, text(formula))?;
+            record_value(connection, &tenant, run, variable, version, &new)
+        })
+    };
+    let value = record(1, "C6H12O6").expect("glucose");
+    for malformed in ["C6H12Ox", "", "glucose"] {
+        assert_message(record(2, malformed).expect_err(malformed), "values_molecular_formula");
+    }
+    assert_eq!(read_value(&mut replica, &tenant, run, value), text("C6H12O6"));
+}
+
 #[test]
 fn t120_a_correction_appends_a_version() {
     let (mut replica, tenant, _, run, [variable]) =
@@ -7433,13 +7451,13 @@ fn insert_correction(
         .execute(connection)
 }
 
-/// Evaluates the loop `decision` of `step` again on `value` of `read`, as an
-/// `outcome` with its reason.
+/// Evaluates the loop `decision` of the run `deciding` at `step` again on
+/// `value` of `read`, as an `outcome` with its reason.
 fn evaluate_loop(
     connection: &mut SqliteConnection,
     tenant: &Tenant,
     decision: Uuid,
-    (parent, step): (Uuid, Uuid),
+    (deciding, step): (Run, Uuid),
     (read, value): (Run, Uuid),
     outcome: &str,
     reason: Option<&str>,
@@ -7454,12 +7472,14 @@ fn evaluate_loop(
             aps::procedure_decision_evaluations::organization_namespace_id
                 .eq(organization.namespace_id),
             aps::procedure_decision_evaluations::organization_id.eq(organization.id),
+            aps::procedure_decision_evaluations::parent_procedure_namespace_id.eq(namespace),
+            aps::procedure_decision_evaluations::parent_procedure_id.eq(deciding.id),
             aps::procedure_decision_evaluations::decision_namespace_id.eq(namespace),
             aps::procedure_decision_evaluations::decision_id.eq(decision),
             aps::procedure_decision_evaluations::step_namespace_id.eq(namespace),
             aps::procedure_decision_evaluations::step_id.eq(step),
             aps::procedure_decision_evaluations::parent_template_namespace_id.eq(namespace),
-            aps::procedure_decision_evaluations::parent_template_id.eq(parent),
+            aps::procedure_decision_evaluations::parent_template_id.eq(deciding.template),
             aps::procedure_decision_evaluations::value_resource_namespace_id.eq(namespace),
             aps::procedure_decision_evaluations::value_resource_id.eq(read.id),
             aps::procedure_decision_evaluations::value_namespace_id.eq(namespace),
@@ -7477,6 +7497,8 @@ fn evaluate_loop(
             aps::procedure_decision_evaluation_inputs::organization_namespace_id
                 .eq(organization.namespace_id),
             aps::procedure_decision_evaluation_inputs::organization_id.eq(organization.id),
+            aps::procedure_decision_evaluation_inputs::parent_procedure_namespace_id.eq(namespace),
+            aps::procedure_decision_evaluation_inputs::parent_procedure_id.eq(deciding.id),
             aps::procedure_decision_evaluation_inputs::evaluation_namespace_id.eq(namespace),
             aps::procedure_decision_evaluation_inputs::evaluation_id.eq(evaluation),
             aps::procedure_decision_evaluation_inputs::read_name.eq("mass"),
@@ -7530,7 +7552,7 @@ fn t177_t178_t450_to_t454_a_correction_evaluates_again_what_read_its_value() {
     let (load, _) = batch.load(dry, "in_progress", &[(0, 1), (1, 1), (2, 1)], &[]).expect("load");
     batch.complete(load).expect("dried load");
     let decision = batch.decide(dry, 0, 1, Some("again"));
-    let step = (batch.run.template, dry.step);
+    let step = (batch.run, dry.step);
     let BatchRun { replica, tenant, .. } = &mut batch;
     let dry_already = Some("The tube was dry.");
     let mut correct = |version: i32, flips: bool, evaluated: Option<(&str, Option<&str>)>| {
@@ -8098,6 +8120,8 @@ fn insert_decision(
                     aps::procedure_branch_decisions::organization_namespace_id
                         .eq(organization.namespace_id),
                     aps::procedure_branch_decisions::organization_id.eq(organization.id),
+                    aps::procedure_branch_decisions::parent_procedure_namespace_id.eq(namespace),
+                    aps::procedure_branch_decisions::parent_procedure_id.eq(run.id),
                     aps::procedure_branch_decisions::step_namespace_id.eq(namespace),
                     aps::procedure_branch_decisions::step_id.eq(step),
                     aps::procedure_branch_decisions::parent_template_namespace_id.eq(namespace),
@@ -8118,6 +8142,8 @@ fn insert_decision(
                     aps::procedure_loop_decisions::organization_namespace_id
                         .eq(organization.namespace_id),
                     aps::procedure_loop_decisions::organization_id.eq(organization.id),
+                    aps::procedure_loop_decisions::parent_procedure_namespace_id.eq(namespace),
+                    aps::procedure_loop_decisions::parent_procedure_id.eq(run.id),
                     aps::procedure_loop_decisions::outcome_id.eq(outcome),
                     aps::procedure_loop_decisions::proposed_outcome_id.eq(proposed),
                     aps::procedure_loop_decisions::note.eq(note),
@@ -8132,6 +8158,8 @@ fn insert_decision(
                     aps::procedure_failure_decisions::organization_namespace_id
                         .eq(organization.namespace_id),
                     aps::procedure_failure_decisions::organization_id.eq(organization.id),
+                    aps::procedure_failure_decisions::parent_procedure_namespace_id.eq(namespace),
+                    aps::procedure_failure_decisions::parent_procedure_id.eq(run.id),
                     aps::procedure_failure_decisions::failed.eq(failed),
                     aps::procedure_failure_decisions::proposed_failed.eq(proposed),
                     aps::procedure_failure_decisions::note.eq(note),
@@ -8146,6 +8174,8 @@ fn insert_decision(
                     aps::procedure_skip_decisions::organization_namespace_id
                         .eq(organization.namespace_id),
                     aps::procedure_skip_decisions::organization_id.eq(organization.id),
+                    aps::procedure_skip_decisions::parent_procedure_namespace_id.eq(namespace),
+                    aps::procedure_skip_decisions::parent_procedure_id.eq(run.id),
                     aps::procedure_skip_decisions::note.eq(note),
                 ))
                 .execute(connection)
@@ -8184,6 +8214,8 @@ fn insert_decision_input(
             aps::procedure_decision_inputs::id.eq(Uuid::new_v4()),
             aps::procedure_decision_inputs::organization_namespace_id.eq(organization.namespace_id),
             aps::procedure_decision_inputs::organization_id.eq(organization.id),
+            aps::procedure_decision_inputs::parent_procedure_namespace_id.eq(namespace),
+            aps::procedure_decision_inputs::parent_procedure_id.eq(run.id),
             aps::procedure_decision_inputs::decision_namespace_id.eq(namespace),
             aps::procedure_decision_inputs::decision_id.eq(decision),
             aps::procedure_decision_inputs::read_name.eq(name),
@@ -9565,9 +9597,11 @@ impl EndedRun {
 
     /// Reverses the end of the tube that `ended` names.
     fn reverse(&mut self, ended: Uuid, reason: &str) -> QueryResult<usize> {
-        let Self { replica, tenant, .. } = self;
+        let Self { replica, tenant, run, .. } = self;
         let person = (tenant.namespace(), tenant.user());
-        replica.write(|connection| insert_reversal(connection, tenant, person, ended, reason))
+        replica.write(|connection| {
+            insert_reversal(connection, tenant, person, (run.id, ended), reason)
+        })
     }
 
     fn assert_states(&mut self, step: usize, expected: &str) {
@@ -10409,13 +10443,13 @@ fn t674_a_call_sets_the_time_before_a_step() {
     assert_eq!(minutes_left(replica.connection(), called, &[tube], now), [Some(25)]);
 }
 
-/// Reverses an end as the person `user`, whose rows lie in the namespace
-/// `minted`.
+/// Reverses the end `ended` of a sample in `run` as the person `user`, whose
+/// rows lie in the namespace `minted`.
 fn insert_reversal(
     connection: &mut SqliteConnection,
     tenant: &Tenant,
     (minted, user): (Uuid, Uuid),
-    ended: Uuid,
+    (run, ended): (Uuid, Uuid),
     reason: &str,
 ) -> QueryResult<usize> {
     let organization = tenant.organization();
@@ -10425,6 +10459,8 @@ fn insert_reversal(
             aps::procedure_stop_reversals::id.eq(Uuid::new_v4()),
             aps::procedure_stop_reversals::organization_namespace_id.eq(organization.namespace_id),
             aps::procedure_stop_reversals::organization_id.eq(organization.id),
+            aps::procedure_stop_reversals::parent_procedure_namespace_id.eq(tenant.namespace()),
+            aps::procedure_stop_reversals::parent_procedure_id.eq(run),
             aps::procedure_stop_reversals::stop_sample_namespace_id.eq(tenant.namespace()),
             aps::procedure_stop_reversals::stop_sample_id.eq(ended),
             aps::procedure_stop_reversals::reason.eq(reason),
@@ -10977,7 +11013,7 @@ fn t397_a_writer_of_the_run_reverses_an_end() {
     let person = (colleague.namespace(), colleague.user());
     let reverse = |replica: &mut Replica| {
         replica.write(|connection| {
-            insert_reversal(connection, tenant, person, ended, "The oven works again.")
+            insert_reversal(connection, tenant, person, (run.id, ended), "The oven works again.")
         })
     };
     assert_message(reverse(replica).expect_err("a reader of the day"), REFUSED_ROW);
