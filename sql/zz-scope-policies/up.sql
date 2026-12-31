@@ -1933,7 +1933,11 @@ CREATE POLICY procedure_bound_values_scope_read ON procedure_bound_values AS RES
 
 CREATE POLICY procedure_bound_values_scope_insert ON procedure_bound_values AS RESTRICTIVE FOR INSERT TO bot_installation, delegated
   WITH CHECK ((SELECT authz.scope_allows('procedure_bound_values', 'insert'::authz.list_verb))
-    AND (SELECT authz.scope_allows('procedure_bound_values', 'read'::authz.list_verb)));
+    AND (SELECT authz.scope_allows('procedure_bound_values', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('app_installations', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('procedures', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('users', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('value_declarations', 'read'::authz.list_verb)));
 
 CREATE POLICY procedure_bound_values_scope_update ON procedure_bound_values AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('procedure_bound_values', 'update'::authz.list_verb))
@@ -2076,7 +2080,10 @@ CREATE POLICY procedure_origin_deviations_scope_read ON procedure_origin_deviati
 
 CREATE POLICY procedure_origin_deviations_scope_insert ON procedure_origin_deviations AS RESTRICTIVE FOR INSERT TO bot_installation, delegated
   WITH CHECK ((SELECT authz.scope_allows('procedure_origin_deviations', 'insert'::authz.list_verb))
-    AND (SELECT authz.scope_allows('procedure_origin_deviations', 'read'::authz.list_verb)));
+    AND (SELECT authz.scope_allows('procedure_origin_deviations', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('procedure_template_origin_requirements', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('resources', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('users', 'read'::authz.list_verb)));
 
 CREATE POLICY procedure_origin_deviations_scope_update ON procedure_origin_deviations AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('procedure_origin_deviations', 'update'::authz.list_verb))

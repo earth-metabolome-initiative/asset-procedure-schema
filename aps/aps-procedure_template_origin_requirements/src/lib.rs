@@ -160,7 +160,9 @@ pub mod procedure_origin_deviations_model {
         procedure_origin_deviations::requirement_template_id,
         procedure_origin_deviations::requirement_namespace_id,
         procedure_origin_deviations::requirement_id,
-        procedure_origin_deviations::person_id
+        procedure_origin_deviations::person_id,
+        procedure_origin_deviations::organization_namespace_id,
+        procedure_origin_deviations::organization_id
     );
     impl ::diesel_builders::ValidateColumn<procedure_origin_deviations::reason>
         for <procedure_origin_deviations::table as ::diesel_builders::TableExt>::NewValues
