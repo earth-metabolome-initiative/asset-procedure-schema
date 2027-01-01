@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(515);
+SELECT plan(517);
 
 SELECT set_eq($$SELECT id, storage_id::text FROM value_kinds$$,
   $$VALUES ('number', 'float'), ('integer', 'integer'), ('boolean', 'boolean'), ('text', 'text'), ('choice', 'text'), ('molecular_formula', 'text'),
@@ -2117,6 +2117,24 @@ SELECT throws_ok(format('SELECT pg_temp.publication(%L, %L)', format('SELECT pg_
       'T653 refuses one mass per piece of a tube'),
     (25, 14, 142, 151, 15, 'procedure template pieces of tubes binds output masses of a callee of step weigh each tube, which holds one value per element of an inner for each',
       'T653 refuses one mass per piece through a call below')) bound (step, child, output, variable, template, message, description);
+
+-- A tube is cut in one call and its pieces are weighed by the next step.
+SET ROLE authenticated;
+SELECT pg_temp.new_template(pg_temp.u('c7', number), template_name) FROM (VALUES (16, 'cut'), (17, 'cut and weigh')) template (number, template_name);
+RESET ROLE;
+SELECT pg_temp.sample(160, pg_temp.u('c7', 16), 'tube'), pg_temp.sample(170, pg_temp.u('c7', 17), 'tube');
+SELECT pg_temp.samples(161, pg_temp.u('c7', 16), 'pieces'), pg_temp.samples(171, pg_temp.u('c7', 17), 'pieces');
+UPDATE procedure_template_variables SET direction_id = CASE id WHEN pg_temp.u('c1', 161) THEN 'output' ELSE 'local' END
+  WHERE id IN (pg_temp.u('c1', 161), pg_temp.u('c1', 171));
+SELECT pg_temp.failure(pg_temp.u('c7', 17)), pg_temp.publish(pg_temp.u('c7', 16));
+SELECT pg_temp.call(26, 17, pg_temp.u('c7', 16), 'cut the tube', NULL), pg_temp.call(27, 17, pg_temp.u('cb', 1), 'weigh each piece', 171);
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.binds(26, pg_temp.u('c7', 16), pg_temp.u('c1', 160), 170), pg_temp.binds(27, pg_temp.u('cb', 1), pg_temp.u('b1', 1), 171);
+SELECT throws_ok($$SELECT pg_temp.publication('', pg_temp.u('c7', 17))$$, 'P0001', 'published', 'T685 a step iterates a collection its own run records');
+SELECT throws_ok($$SELECT pg_temp.publication('SELECT pg_temp.binds(26, pg_temp.u(''c7'', 16), pg_temp.u(''c1'', 161), 171)', pg_temp.u('c7', 17))$$, '23514',
+  'Step weigh each piece of procedure template cut and weigh iterates pieces, which an output of step cut the tube fills, so no run of the template records it',
+  'T685 refuses iterating a collection that a callee fills');
 
 -- Each template calls the one before it, the first calling a leaf.
 SET ROLE authenticated;

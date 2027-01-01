@@ -6313,6 +6313,55 @@ fn a_run_of_one_sample_binds_one_value() {
     }
 }
 
+/// Row T685.
+#[test]
+fn a_step_iterates_a_collection_its_own_run_records() {
+    for filled in [false, true] {
+        let (mut replica, tenant, model) = lookup_replica();
+        let parent = replica
+            .deliver(|connection| {
+                let weigh = insert_weighing(connection, &tenant, model, "weigh", false)?;
+                let cut = insert_template(connection, &tenant, "cut")?;
+                let cut_tube =
+                    insert_asset_variable(connection, &tenant, cut, model, "tube", false)?;
+                let cut_pieces =
+                    insert_asset_variable(connection, &tenant, cut, model, "pieces", true)?;
+                set_direction(connection, &tenant, cut, cut_pieces, "output")?;
+                publish_template(connection, &tenant, cut)?;
+                let parent = insert_template(connection, &tenant, "cut and weigh")?;
+                let tube =
+                    insert_asset_variable(connection, &tenant, parent, model, "tube", false)?;
+                let pieces =
+                    insert_asset_variable(connection, &tenant, parent, model, "pieces", true)?;
+                set_direction(connection, &tenant, parent, pieces, "local")?;
+                let bound = [(cut_tube, tube), (cut_pieces, pieces)];
+                let bound = if filled { &bound[..] } else { &bound[..1] };
+                insert_call(connection, &tenant, parent, cut, 0, None, bound)?;
+                insert_call(
+                    connection,
+                    &tenant,
+                    parent,
+                    weigh.template,
+                    1,
+                    Some(pieces),
+                    &[(weigh.tube, pieces)],
+                )?;
+                insert_failure_default(connection, &tenant, parent)?;
+                Ok(parent)
+            })
+            .expect("a step that cuts and one that weighs each piece");
+        let outcome = replica.write(|connection| publish_template(connection, &tenant, parent));
+        if filled {
+            assert_message(
+                outcome.expect_err("collection of a callee"),
+                "Step step 1 of procedure template cut and weigh iterates pieces, which an output of step step 0 fills, so no run of the template records it",
+            );
+        } else {
+            outcome.expect("collection of the run itself");
+        }
+    }
+}
+
 /// Row T657.
 #[test]
 fn templates_call_at_most_four_deep() {
