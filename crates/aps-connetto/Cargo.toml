@@ -7,11 +7,11 @@ edition.workspace = true
 aps-asset_models.workspace = true
 aps-assets.workspace = true
 aps-procedure_assets.workspace = true
-aps-procedure_statuses.workspace = true
-aps-procedure_template_parameters.workspace = true
 aps-procedure_template_step_alternatives.workspace = true
 aps-procedure_templates.workspace = true
+aps-procedures.workspace = true
 aps-resources.workspace = true
+aps-quantity_kinds.workspace = true
 connetto-core = { git = "https://github.com/connetto-rs/connetto-rs", branch = "main", default-features = false }
 diesel = { workspace = true, features = ["sqlite"] }
 diesel-builders.workspace = true

@@ -577,6 +577,620 @@ pub mod procedure_origin_flags_model {
     ::diesel::allow_tables_to_appear_in_same_query!(procedure_origin_flags, ::aps_users::users);
 }
 pub use procedure_origin_flags_model::*;
+pub mod procedure_template_call_bindings_model {
+    #[derive(
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+        ::diesel::Queryable,
+        ::diesel::Selectable,
+        ::diesel::Identifiable,
+        ::diesel_builders::prelude::TableModel,
+    )]
+    /// Binds a variable of a template a step calls to a variable of the
+    /// template the step belongs to.
+    #[table_model(error = ::validation_errors::ValidationError)]
+    #[table_model(record_error = ::validation_errors::ValidationError)]
+    #[diesel(primary_key(parent_template_namespace_id, parent_template_id, namespace_id, id))]
+    #[table_model(
+        foreign_key(
+            (
+                step_namespace_id,
+                step_id,
+                parent_template_namespace_id,
+                parent_template_id,
+                child_template_namespace_id,
+                child_template_id,
+                organization_namespace_id,
+                organization_id,
+                child_template_organization_namespace_id,
+                child_template_organization_id
+            ),
+            (
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::step_namespace_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::step_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::parent_template_namespace_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::parent_template_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::child_template_namespace_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::child_template_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::organization_namespace_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::organization_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::child_template_organization_namespace_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives::child_template_organization_id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                parent_template_namespace_id,
+                parent_template_id,
+                root_kind,
+                organization_namespace_id,
+                organization_id
+            ),
+            (
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::kind,
+                ::aps_procedure_templates::procedure_templates::organization_namespace_id,
+                ::aps_procedure_templates::procedure_templates::organization_id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                parent_template_namespace_id,
+                parent_template_id,
+                parent_variable_namespace_id,
+                parent_variable_id,
+                organization_namespace_id,
+                organization_id,
+                parent_value_kind_id
+            ),
+            (
+                ::aps_quantity_kinds::value_declarations::owner_namespace_id,
+                ::aps_quantity_kinds::value_declarations::owner_id,
+                ::aps_quantity_kinds::value_declarations::namespace_id,
+                ::aps_quantity_kinds::value_declarations::id,
+                ::aps_quantity_kinds::value_declarations::organization_namespace_id,
+                ::aps_quantity_kinds::value_declarations::organization_id,
+                ::aps_quantity_kinds::value_declarations::value_kind_id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                parent_template_namespace_id,
+                parent_template_id,
+                parent_variable_namespace_id,
+                parent_variable_id,
+                organization_namespace_id,
+                organization_id,
+                batch_asset_model_namespace_id,
+                batch_asset_model_id,
+                batch_asset_model_organization_namespace_id,
+                batch_asset_model_organization_id
+            ),
+            (
+                ::aps_quantity_kinds::value_declarations::owner_namespace_id,
+                ::aps_quantity_kinds::value_declarations::owner_id,
+                ::aps_quantity_kinds::value_declarations::namespace_id,
+                ::aps_quantity_kinds::value_declarations::id,
+                ::aps_quantity_kinds::value_declarations::organization_namespace_id,
+                ::aps_quantity_kinds::value_declarations::organization_id,
+                ::aps_quantity_kinds::value_declarations::asset_model_namespace_id,
+                ::aps_quantity_kinds::value_declarations::asset_model_id,
+                ::aps_quantity_kinds::value_declarations::asset_model_organization_namespace_id,
+                ::aps_quantity_kinds::value_declarations::asset_model_organization_id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                child_template_namespace_id,
+                child_template_id,
+                child_variable_namespace_id,
+                child_variable_id,
+                child_template_organization_namespace_id,
+                child_template_organization_id,
+                child_value_kind_id
+            ),
+            (
+                ::aps_quantity_kinds::value_declarations::owner_namespace_id,
+                ::aps_quantity_kinds::value_declarations::owner_id,
+                ::aps_quantity_kinds::value_declarations::namespace_id,
+                ::aps_quantity_kinds::value_declarations::id,
+                ::aps_quantity_kinds::value_declarations::organization_namespace_id,
+                ::aps_quantity_kinds::value_declarations::organization_id,
+                ::aps_quantity_kinds::value_declarations::value_kind_id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                child_template_namespace_id,
+                child_template_id,
+                child_variable_namespace_id,
+                child_variable_id,
+                child_template_organization_namespace_id,
+                child_template_organization_id,
+                child_has_asset_model,
+                child_has_role
+            ),
+            (
+                ::aps_quantity_kinds::value_declarations::owner_namespace_id,
+                ::aps_quantity_kinds::value_declarations::owner_id,
+                ::aps_quantity_kinds::value_declarations::namespace_id,
+                ::aps_quantity_kinds::value_declarations::id,
+                ::aps_quantity_kinds::value_declarations::organization_namespace_id,
+                ::aps_quantity_kinds::value_declarations::organization_id,
+                ::aps_quantity_kinds::value_declarations::has_asset_model,
+                ::aps_quantity_kinds::value_declarations::has_role
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                child_template_namespace_id,
+                child_template_id,
+                child_variable_namespace_id,
+                child_variable_id,
+                child_template_organization_namespace_id,
+                child_template_organization_id,
+                child_asset_model_namespace_id,
+                child_asset_model_id
+            ),
+            (
+                ::aps_quantity_kinds::value_declarations::owner_namespace_id,
+                ::aps_quantity_kinds::value_declarations::owner_id,
+                ::aps_quantity_kinds::value_declarations::namespace_id,
+                ::aps_quantity_kinds::value_declarations::id,
+                ::aps_quantity_kinds::value_declarations::organization_namespace_id,
+                ::aps_quantity_kinds::value_declarations::organization_id,
+                ::aps_quantity_kinds::value_declarations::asset_model_namespace_id,
+                ::aps_quantity_kinds::value_declarations::asset_model_id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                child_template_namespace_id,
+                child_template_id,
+                child_variable_namespace_id,
+                child_variable_id,
+                child_template_organization_namespace_id,
+                child_template_organization_id,
+                child_role_id
+            ),
+            (
+                ::aps_quantity_kinds::value_declarations::owner_namespace_id,
+                ::aps_quantity_kinds::value_declarations::owner_id,
+                ::aps_quantity_kinds::value_declarations::namespace_id,
+                ::aps_quantity_kinds::value_declarations::id,
+                ::aps_quantity_kinds::value_declarations::organization_namespace_id,
+                ::aps_quantity_kinds::value_declarations::organization_id,
+                ::aps_quantity_kinds::value_declarations::role_id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                child_variable_namespace_id,
+                child_variable_id,
+                child_template_namespace_id,
+                child_template_id,
+                child_template_organization_namespace_id,
+                child_template_organization_id,
+                child_direction_id
+            ),
+            (
+                ::aps_procedure_template_variables::procedure_template_variables::namespace_id,
+                ::aps_procedure_template_variables::procedure_template_variables::id,
+                ::aps_procedure_template_variables::procedure_template_variables::procedure_template_namespace_id,
+                ::aps_procedure_template_variables::procedure_template_variables::procedure_template_id,
+                ::aps_procedure_template_variables::procedure_template_variables::organization_namespace_id,
+                ::aps_procedure_template_variables::procedure_template_variables::organization_id,
+                ::aps_procedure_template_variables::procedure_template_variables::direction_id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                batch_asset_model_namespace_id,
+                batch_asset_model_id,
+                element_asset_model_namespace_id,
+                element_asset_model_id,
+                batch_asset_model_organization_namespace_id,
+                batch_asset_model_organization_id
+            ),
+            (
+                ::aps_procedure_template_step_alternatives::asset_model_ancestors::descendant_model_namespace_id,
+                ::aps_procedure_template_step_alternatives::asset_model_ancestors::descendant_model_id,
+                ::aps_procedure_template_step_alternatives::asset_model_ancestors::ancestor_model_namespace_id,
+                ::aps_procedure_template_step_alternatives::asset_model_ancestors::ancestor_model_id,
+                ::aps_procedure_template_step_alternatives::asset_model_ancestors::organization_namespace_id,
+                ::aps_procedure_template_step_alternatives::asset_model_ancestors::organization_id
+            )
+        )
+    )]
+    #[diesel(table_name = procedure_template_call_bindings)]
+    pub struct ProcedureTemplateCallBinding {
+        /// Namespace this row's identifier lives in.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        namespace_id: ::rosetta_uuid::Uuid,
+        /// Identifier of the binding.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        id: ::rosetta_uuid::Uuid,
+        /// Namespace of `organization_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// connetto organization owning the parent template.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `step_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        step_namespace_id: ::rosetta_uuid::Uuid,
+        /// Step calling the template.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        step_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `parent_template_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_template_namespace_id: ::rosetta_uuid::Uuid,
+        /// Template the step belongs to.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_template_id: ::rosetta_uuid::Uuid,
+        /// Resource kind of the template copy holding this row, `ownable` for a
+        /// live template.
+        #[table_model(database_default)]
+        #[infallible]
+        #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
+        root_kind: ::aps_authz_resource_kind::ResourceKind,
+        /// Namespace of `child_template_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        child_template_namespace_id: ::rosetta_uuid::Uuid,
+        /// Template the step calls, one of its alternatives.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        child_template_id: ::rosetta_uuid::Uuid,
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        child_template_organization_namespace_id: ::rosetta_uuid::Uuid,
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        child_template_organization_id: ::rosetta_uuid::Uuid,
+        /// Namespace of `child_variable_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        child_variable_namespace_id: ::rosetta_uuid::Uuid,
+        /// Variable of the called template.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        child_variable_id: ::rosetta_uuid::Uuid,
+        /// Kind of the callee declaration.
+        #[infallible]
+        child_value_kind_id: String,
+        /// Kind of the caller declaration.
+        #[infallible]
+        parent_value_kind_id: String,
+        /// Whether this binding passes one collection element.
+        #[table_model(generated)]
+        binds_element: bool,
+        /// Namespace of `batch_asset_model_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        batch_asset_model_namespace_id: Option<::rosetta_uuid::Uuid>,
+        /// Model of the collection an element binding iterates.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        batch_asset_model_id: Option<::rosetta_uuid::Uuid>,
+        /// Namespace of `batch_asset_model_organization_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        batch_asset_model_organization_namespace_id: Option<::rosetta_uuid::Uuid>,
+        /// connetto organization owning `batch_asset_model_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        batch_asset_model_organization_id: Option<::rosetta_uuid::Uuid>,
+        /// Namespace of `element_asset_model_id`.
+        #[table_model(generated)]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        element_asset_model_namespace_id: Option<::rosetta_uuid::Uuid>,
+        /// Callee model required by an element binding.
+        #[table_model(generated)]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        element_asset_model_id: Option<::rosetta_uuid::Uuid>,
+        /// Whether the callee variable names an asset model.
+        #[infallible]
+        child_has_asset_model: bool,
+        /// Whether the callee variable names a role.
+        #[infallible]
+        child_has_role: bool,
+        /// Namespace of `child_asset_model_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        child_asset_model_namespace_id: Option<::rosetta_uuid::Uuid>,
+        /// Asset model copied from the callee declaration.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        child_asset_model_id: Option<::rosetta_uuid::Uuid>,
+        /// Role copied from the callee declaration.
+        #[infallible]
+        child_role_id: Option<String>,
+        /// Direction of `child_variable_id`, copied from it.
+        #[infallible]
+        child_direction_id: String,
+        /// Name of `child_variable_id` when it is an output that may end
+        /// without a value, copied from the callee.
+        child_empty_output_name: Option<String>,
+        /// Namespace of `parent_variable_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_variable_namespace_id: ::rosetta_uuid::Uuid,
+        /// Variable of the template the step belongs to.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        parent_variable_id: ::rosetta_uuid::Uuid,
+    }
+    ::diesel_builders::prelude::unique_index!(
+        procedure_template_call_bindings::step_namespace_id,
+        procedure_template_call_bindings::step_id,
+        procedure_template_call_bindings::child_variable_namespace_id,
+        procedure_template_call_bindings::child_variable_id,
+        procedure_template_call_bindings::parent_template_namespace_id,
+        procedure_template_call_bindings::parent_template_id,
+        procedure_template_call_bindings::organization_namespace_id,
+        procedure_template_call_bindings::organization_id
+    );
+    impl
+        ::diesel_builders::ValidateColumn<procedure_template_call_bindings::child_empty_output_name>
+        for <procedure_template_call_bindings::table as ::diesel_builders::TableExt>::NewValues
+    {
+        type Error = ::validation_errors::ValidationError;
+        #[inline]
+        fn validate_column(child_empty_output_name: &String) -> Result<(), Self::Error> {
+            use diesel::Column;
+            if child_empty_output_name.is_empty() {
+                return Err(
+                    ::validation_errors::ValidationError::empty(
+                        <crate::procedure_template_call_bindings::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        crate::procedure_template_call_bindings::child_empty_output_name::NAME,
+                    ),
+                );
+            }
+            if child_empty_output_name.chars().count() > 255usize {
+                return Err(
+                    ::validation_errors::ValidationError::exceeds_max_length(
+                        <crate::procedure_template_call_bindings::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        crate::procedure_template_call_bindings::child_empty_output_name::NAME,
+                        255usize,
+                    ),
+                );
+            }
+            Ok(())
+        }
+    }
+    impl ::diesel_builders::ValidateRecord<procedure_template_call_bindings::table>
+        for <procedure_template_call_bindings::table as ::diesel_builders::TableExt>::NewValues
+    {
+        #[inline]
+        fn validate_record(&self) -> Result<(), ::validation_errors::ValidationError> {
+            use diesel::Column;
+            if let (
+                Some(child_has_asset_model),
+                Some(child_asset_model_namespace_id),
+                Some(child_asset_model_id),
+            ) = (
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_template_call_bindings::child_has_asset_model,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_template_call_bindings::child_asset_model_namespace_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_template_call_bindings::child_asset_model_id,
+                >>::may_get_column_ref(self),
+            ) {
+                if *child_has_asset_model != (*child_asset_model_namespace_id).is_some() {
+                    return Err(
+                        ::validation_errors::ValidationError::check_violated(
+                            <crate::procedure_template_call_bindings::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                            &[
+                                crate::procedure_template_call_bindings::child_has_asset_model::NAME,
+                                crate::procedure_template_call_bindings::child_asset_model_namespace_id::NAME,
+                            ],
+                            "child_has_asset_model = (child_asset_model_namespace_id IS NOT NULL)",
+                        ),
+                    );
+                }
+                if *child_has_asset_model != (*child_asset_model_id).is_some() {
+                    return Err(
+                        ::validation_errors::ValidationError::check_violated(
+                            <crate::procedure_template_call_bindings::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                            &[
+                                crate::procedure_template_call_bindings::child_has_asset_model::NAME,
+                                crate::procedure_template_call_bindings::child_asset_model_id::NAME,
+                            ],
+                            "child_has_asset_model = (child_asset_model_id IS NOT NULL)",
+                        ),
+                    );
+                }
+            }
+            if let (Some(child_has_role), Some(child_role_id)) = (
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_template_call_bindings::child_has_role,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_template_call_bindings::child_role_id,
+                >>::may_get_column_ref(self),
+            ) && *child_has_role != child_role_id.as_deref().is_some()
+            {
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::procedure_template_call_bindings::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[
+                            crate::procedure_template_call_bindings::child_has_role::NAME,
+                            crate::procedure_template_call_bindings::child_role_id::NAME,
+                        ],
+                        "child_has_role = (child_role_id IS NOT NULL)",
+                    ),
+                );
+            }
+            Ok(())
+        }
+    }
+    impl ProcedureTemplateCallBinding {
+        /// Returns the primary key of this row.
+        #[inline]
+        #[must_use]
+        pub fn key(&self) -> ProcedureTemplateCallBindingKey {
+            ProcedureTemplateCallBindingKey {
+                parent_template_namespace_id: self.parent_template_namespace_id,
+                parent_template_id: self.parent_template_id,
+                namespace_id: self.namespace_id,
+                id: self.id,
+            }
+        }
+    }
+    /// The primary key of a row of `procedure_template_call_bindings`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
+    pub struct ProcedureTemplateCallBindingKey {
+        /// The `parent_template_namespace_id` column of the key.
+        pub parent_template_namespace_id: ::rosetta_uuid::Uuid,
+        /// The `parent_template_id` column of the key.
+        pub parent_template_id: ::rosetta_uuid::Uuid,
+        /// The `namespace_id` column of the key.
+        pub namespace_id: ::rosetta_uuid::Uuid,
+        /// The `id` column of the key.
+        pub id: ::rosetta_uuid::Uuid,
+    }
+    /// Sets the primary key of a `procedure_template_call_bindings` row from
+    /// one key on its builder.
+    pub trait SetProcedureTemplateCallBindingKey: Sized {
+        /// Sets every column of the primary key from `key`.
+        fn key_ref(&mut self, key: ProcedureTemplateCallBindingKey) -> &mut Self;
+        /// Sets every column of the primary key from `key`.
+        #[inline]
+        #[must_use]
+        fn key(mut self, key: ProcedureTemplateCallBindingKey) -> Self {
+            self.key_ref(key);
+            self
+        }
+    }
+    impl<T> SetProcedureTemplateCallBindingKey for T
+    where
+        T: ::diesel::associations::HasTable<Table = procedure_template_call_bindings::table>
+            + ::diesel_builders::SetColumn<
+                procedure_template_call_bindings::parent_template_namespace_id,
+            > + ::diesel_builders::SetColumn<procedure_template_call_bindings::parent_template_id>
+            + ::diesel_builders::SetColumn<procedure_template_call_bindings::namespace_id>
+            + ::diesel_builders::SetColumn<procedure_template_call_bindings::id>,
+    {
+        #[inline]
+        fn key_ref(&mut self, key: ProcedureTemplateCallBindingKey) -> &mut Self {
+            ::diesel_builders::SetColumn::<
+                procedure_template_call_bindings::parent_template_namespace_id,
+            >::set_column(self, key.parent_template_namespace_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_call_bindings::parent_template_id,
+            >::set_column(self, key.parent_template_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_call_bindings::namespace_id,
+            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<procedure_template_call_bindings::id>::set_column(
+                self, key.id,
+            );
+            self
+        }
+    }
+    impl ::diesel::expression_methods::EqAll<ProcedureTemplateCallBindingKey>
+        for (
+            procedure_template_call_bindings::parent_template_namespace_id,
+            procedure_template_call_bindings::parent_template_id,
+            procedure_template_call_bindings::namespace_id,
+            procedure_template_call_bindings::id,
+        )
+    {
+        type Output = <(
+            procedure_template_call_bindings::parent_template_namespace_id,
+            procedure_template_call_bindings::parent_template_id,
+            procedure_template_call_bindings::namespace_id,
+            procedure_template_call_bindings::id,
+        ) as ::diesel::expression_methods::EqAll<(
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+        )>>::Output;
+        #[inline]
+        fn eq_all(self, key: ProcedureTemplateCallBindingKey) -> Self::Output {
+            ::diesel::expression_methods::EqAll::eq_all(
+                self,
+                (
+                    key.parent_template_namespace_id,
+                    key.parent_template_id,
+                    key.namespace_id,
+                    key.id,
+                ),
+            )
+        }
+    }
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        procedure_template_call_bindings,
+        ::aps_procedure_template_step_alternatives::asset_model_ancestors
+    );
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        procedure_template_call_bindings,
+        ::aps_procedure_template_step_alternatives::procedure_template_step_alternatives
+    );
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        procedure_template_call_bindings,
+        ::aps_procedure_template_variables::procedure_template_variables
+    );
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        procedure_template_call_bindings,
+        ::aps_procedure_templates::procedure_templates
+    );
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        procedure_template_call_bindings,
+        ::aps_quantity_kinds::value_declarations
+    );
+}
+pub use procedure_template_call_bindings_model::*;
 pub mod procedure_template_derived_arguments_model {
     #[derive(
         Copy,
@@ -645,12 +1259,12 @@ pub mod procedure_template_derived_arguments_model {
                 organization_id
             ),
             (
-                ::aps_value_kinds::value_declarations::owner_namespace_id,
-                ::aps_value_kinds::value_declarations::owner_id,
-                ::aps_value_kinds::value_declarations::namespace_id,
-                ::aps_value_kinds::value_declarations::id,
-                ::aps_value_kinds::value_declarations::organization_namespace_id,
-                ::aps_value_kinds::value_declarations::organization_id
+                ::aps_quantity_kinds::value_declarations::owner_namespace_id,
+                ::aps_quantity_kinds::value_declarations::owner_id,
+                ::aps_quantity_kinds::value_declarations::namespace_id,
+                ::aps_quantity_kinds::value_declarations::id,
+                ::aps_quantity_kinds::value_declarations::organization_namespace_id,
+                ::aps_quantity_kinds::value_declarations::organization_id
             )
         )
     )]
@@ -815,7 +1429,7 @@ pub mod procedure_template_derived_arguments_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_derived_arguments,
-        ::aps_value_kinds::value_declarations
+        ::aps_quantity_kinds::value_declarations
     );
 }
 pub use procedure_template_derived_arguments_model::*;
@@ -851,12 +1465,12 @@ pub mod procedure_template_derived_variables_model {
                 organization_id
             ),
             (
-                ::aps_value_kinds::value_declarations::owner_namespace_id,
-                ::aps_value_kinds::value_declarations::owner_id,
-                ::aps_value_kinds::value_declarations::namespace_id,
-                ::aps_value_kinds::value_declarations::id,
-                ::aps_value_kinds::value_declarations::organization_namespace_id,
-                ::aps_value_kinds::value_declarations::organization_id
+                ::aps_quantity_kinds::value_declarations::owner_namespace_id,
+                ::aps_quantity_kinds::value_declarations::owner_id,
+                ::aps_quantity_kinds::value_declarations::namespace_id,
+                ::aps_quantity_kinds::value_declarations::id,
+                ::aps_quantity_kinds::value_declarations::organization_namespace_id,
+                ::aps_quantity_kinds::value_declarations::organization_id
             )
         )
     )]
@@ -890,13 +1504,13 @@ pub mod procedure_template_derived_variables_model {
                 result_kind_id
             ),
             (
-                ::aps_value_kinds::value_declarations::owner_namespace_id,
-                ::aps_value_kinds::value_declarations::owner_id,
-                ::aps_value_kinds::value_declarations::namespace_id,
-                ::aps_value_kinds::value_declarations::id,
-                ::aps_value_kinds::value_declarations::organization_namespace_id,
-                ::aps_value_kinds::value_declarations::organization_id,
-                ::aps_value_kinds::value_declarations::value_kind_id
+                ::aps_quantity_kinds::value_declarations::owner_namespace_id,
+                ::aps_quantity_kinds::value_declarations::owner_id,
+                ::aps_quantity_kinds::value_declarations::namespace_id,
+                ::aps_quantity_kinds::value_declarations::id,
+                ::aps_quantity_kinds::value_declarations::organization_namespace_id,
+                ::aps_quantity_kinds::value_declarations::organization_id,
+                ::aps_quantity_kinds::value_declarations::value_kind_id
             )
         )
     )]
@@ -904,8 +1518,8 @@ pub mod procedure_template_derived_variables_model {
         foreign_key(
             (catalog_function_id, result_kind_id),
             (
-                ::aps_value_kinds::catalog_functions::id,
-                ::aps_value_kinds::catalog_functions::result_kind_id
+                ::aps_quantity_kinds::catalog_functions::id,
+                ::aps_quantity_kinds::catalog_functions::result_kind_id
             )
         )
     )]
@@ -1138,7 +1752,7 @@ pub mod procedure_template_derived_variables_model {
     }
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_derived_variables,
-        ::aps_value_kinds::catalog_functions
+        ::aps_quantity_kinds::catalog_functions
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_derived_variables,
@@ -1150,7 +1764,7 @@ pub mod procedure_template_derived_variables_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_derived_variables,
-        ::aps_value_kinds::value_declarations
+        ::aps_quantity_kinds::value_declarations
     );
 }
 pub use procedure_template_derived_variables_model::*;
@@ -1183,7 +1797,10 @@ pub mod procedure_template_origin_requirements_model {
         )
     )]
     #[diesel(
-        belongs_to(aps_value_kinds::RangeEnforcement, foreign_key = range_enforcement_id)
+        belongs_to(
+            aps_quantity_kinds::RangeEnforcement,
+            foreign_key = range_enforcement_id
+        )
     )]
     #[diesel(primary_key(
         procedure_template_namespace_id,
@@ -1221,13 +1838,13 @@ pub mod procedure_template_origin_requirements_model {
                 input_value_kind_id
             ),
             (
-                ::aps_value_kinds::value_declarations::owner_namespace_id,
-                ::aps_value_kinds::value_declarations::owner_id,
-                ::aps_value_kinds::value_declarations::namespace_id,
-                ::aps_value_kinds::value_declarations::id,
-                ::aps_value_kinds::value_declarations::organization_namespace_id,
-                ::aps_value_kinds::value_declarations::organization_id,
-                ::aps_value_kinds::value_declarations::value_kind_id
+                ::aps_quantity_kinds::value_declarations::owner_namespace_id,
+                ::aps_quantity_kinds::value_declarations::owner_id,
+                ::aps_quantity_kinds::value_declarations::namespace_id,
+                ::aps_quantity_kinds::value_declarations::id,
+                ::aps_quantity_kinds::value_declarations::organization_namespace_id,
+                ::aps_quantity_kinds::value_declarations::organization_id,
+                ::aps_quantity_kinds::value_declarations::value_kind_id
             )
         )
     )]
@@ -1264,12 +1881,12 @@ pub mod procedure_template_origin_requirements_model {
                 required_template_organization_id
             ),
             (
-                ::aps_value_kinds::value_declarations::owner_namespace_id,
-                ::aps_value_kinds::value_declarations::owner_id,
-                ::aps_value_kinds::value_declarations::namespace_id,
-                ::aps_value_kinds::value_declarations::id,
-                ::aps_value_kinds::value_declarations::organization_namespace_id,
-                ::aps_value_kinds::value_declarations::organization_id
+                ::aps_quantity_kinds::value_declarations::owner_namespace_id,
+                ::aps_quantity_kinds::value_declarations::owner_id,
+                ::aps_quantity_kinds::value_declarations::namespace_id,
+                ::aps_quantity_kinds::value_declarations::id,
+                ::aps_quantity_kinds::value_declarations::organization_namespace_id,
+                ::aps_quantity_kinds::value_declarations::organization_id
             )
         )
     )]
@@ -1282,10 +1899,10 @@ pub mod procedure_template_origin_requirements_model {
                 hidden_variable_id
             ),
             (
-                ::aps_value_kinds::value_declarations::owner_namespace_id,
-                ::aps_value_kinds::value_declarations::owner_id,
-                ::aps_value_kinds::value_declarations::namespace_id,
-                ::aps_value_kinds::value_declarations::id
+                ::aps_quantity_kinds::value_declarations::owner_namespace_id,
+                ::aps_quantity_kinds::value_declarations::owner_id,
+                ::aps_quantity_kinds::value_declarations::namespace_id,
+                ::aps_quantity_kinds::value_declarations::id
             )
         )
     )]
@@ -1296,7 +1913,10 @@ pub mod procedure_template_origin_requirements_model {
         )
     )]
     #[table_model(
-        foreign_key((range_enforcement_id), (::aps_value_kinds::range_enforcements::id))
+        foreign_key(
+            (range_enforcement_id),
+            (::aps_quantity_kinds::range_enforcements::id)
+        )
     )]
     #[diesel(table_name = procedure_template_origin_requirements)]
     pub struct ProcedureTemplateOriginRequirement {
@@ -1569,8 +2189,8 @@ pub mod procedure_template_origin_requirements_model {
         /// references, or `None` while one of its columns is null.
         #[inline]
         #[must_use]
-        pub fn hidden_variable_key(&self) -> Option<::aps_value_kinds::ValueDeclarationKey> {
-            Some(::aps_value_kinds::ValueDeclarationKey {
+        pub fn hidden_variable_key(&self) -> Option<::aps_quantity_kinds::ValueDeclarationKey> {
+            Some(::aps_quantity_kinds::ValueDeclarationKey {
                 owner_namespace_id: self.required_template_namespace_id,
                 owner_id: self.required_template_id,
                 namespace_id: self.hidden_variable_namespace_id?,
@@ -1682,13 +2302,13 @@ pub mod procedure_template_origin_requirements_model {
         /// `hidden_variable_namespace_id`, `hidden_variable_id` from `key`.
         fn hidden_variable_key_ref(
             &mut self,
-            key: ::aps_value_kinds::ValueDeclarationKey,
+            key: ::aps_quantity_kinds::ValueDeclarationKey,
         ) -> &mut Self;
         /// Sets `required_template_namespace_id`, `required_template_id`,
         /// `hidden_variable_namespace_id`, `hidden_variable_id` from `key`.
         #[inline]
         #[must_use]
-        fn hidden_variable_key(mut self, key: ::aps_value_kinds::ValueDeclarationKey) -> Self {
+        fn hidden_variable_key(mut self, key: ::aps_quantity_kinds::ValueDeclarationKey) -> Self {
             self.hidden_variable_key_ref(key);
             self
         }
@@ -1706,7 +2326,7 @@ pub mod procedure_template_origin_requirements_model {
         #[inline]
         fn hidden_variable_key_ref(
             &mut self,
-            key: ::aps_value_kinds::ValueDeclarationKey,
+            key: ::aps_quantity_kinds::ValueDeclarationKey,
         ) -> &mut Self {
             ::diesel_builders::SetColumn::<
                 procedure_template_origin_requirements::required_template_namespace_id,
@@ -1737,11 +2357,11 @@ pub mod procedure_template_origin_requirements_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_origin_requirements,
-        ::aps_value_kinds::range_enforcements
+        ::aps_quantity_kinds::range_enforcements
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_origin_requirements,
-        ::aps_value_kinds::value_declarations
+        ::aps_quantity_kinds::value_declarations
     );
 }
 pub use procedure_template_origin_requirements_model::*;
@@ -1764,7 +2384,7 @@ pub mod procedure_template_variables_model {
     )]
     /// A variable of a template, which each run of the template holds under its
     /// name.
-    #[table_model(ancestors(aps_value_kinds::value_declarations))]
+    #[table_model(ancestors(aps_quantity_kinds::value_declarations))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
     #[diesel(
@@ -1808,12 +2428,12 @@ pub mod procedure_template_variables_model {
                 organization_id
             ),
             (
-                ::aps_value_kinds::value_declarations::owner_namespace_id,
-                ::aps_value_kinds::value_declarations::owner_id,
-                ::aps_value_kinds::value_declarations::namespace_id,
-                ::aps_value_kinds::value_declarations::id,
-                ::aps_value_kinds::value_declarations::organization_namespace_id,
-                ::aps_value_kinds::value_declarations::organization_id
+                ::aps_quantity_kinds::value_declarations::owner_namespace_id,
+                ::aps_quantity_kinds::value_declarations::owner_id,
+                ::aps_quantity_kinds::value_declarations::namespace_id,
+                ::aps_quantity_kinds::value_declarations::id,
+                ::aps_quantity_kinds::value_declarations::organization_namespace_id,
+                ::aps_quantity_kinds::value_declarations::organization_id
             )
         )
     )]
@@ -1824,7 +2444,7 @@ pub mod procedure_template_variables_model {
         )
     )]
     #[table_model(default(
-        aps_value_kinds::value_declarations::table_name_id,
+        aps_quantity_kinds::value_declarations::table_name_id,
         ::aps_public_table_kind::TableKind::ProcedureTemplateVariables
     ))]
     #[diesel(table_name = procedure_template_variables)]
@@ -1850,17 +2470,17 @@ pub mod procedure_template_variables_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         procedure_template_id: ::rosetta_uuid::Uuid,
         /// Archive state copied from the declaration this row specialises.
-        #[same_as(aps_value_kinds::value_declarations::archived)]
+        #[same_as(aps_quantity_kinds::value_declarations::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Namespace of `organization_id`.
-        #[same_as(aps_value_kinds::value_declarations::organization_namespace_id)]
+        #[same_as(aps_quantity_kinds::value_declarations::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// connetto organization owning the template.
-        #[same_as(aps_value_kinds::value_declarations::organization_id)]
+        #[same_as(aps_quantity_kinds::value_declarations::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
@@ -1991,7 +2611,7 @@ pub mod procedure_template_variables_model {
             Ok(())
         }
     }
-    impl ::diesel_builders::GetColumn<aps_value_kinds::value_declarations::owner_namespace_id>
+    impl ::diesel_builders::GetColumn<aps_quantity_kinds::value_declarations::owner_namespace_id>
         for ProcedureTemplateVariable
     {
         fn get_column_ref(
@@ -2000,7 +2620,7 @@ pub mod procedure_template_variables_model {
             &self.procedure_template_namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_value_kinds::value_declarations::owner_id>
+    impl ::diesel_builders::GetColumn<aps_quantity_kinds::value_declarations::owner_id>
         for ProcedureTemplateVariable
     {
         fn get_column_ref(
@@ -2009,7 +2629,7 @@ pub mod procedure_template_variables_model {
             &self.procedure_template_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_value_kinds::value_declarations::namespace_id>
+    impl ::diesel_builders::GetColumn<aps_quantity_kinds::value_declarations::namespace_id>
         for ProcedureTemplateVariable
     {
         fn get_column_ref(
@@ -2018,7 +2638,7 @@ pub mod procedure_template_variables_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_value_kinds::value_declarations::id>
+    impl ::diesel_builders::GetColumn<aps_quantity_kinds::value_declarations::id>
         for ProcedureTemplateVariable
     {
         fn get_column_ref(
@@ -2085,10 +2705,11 @@ pub mod procedure_template_variables_model {
             > + ::diesel_builders::SetColumn<procedure_template_variables::procedure_template_id>
             + ::diesel_builders::SetColumn<procedure_template_variables::namespace_id>
             + ::diesel_builders::SetColumn<procedure_template_variables::id>
-            + ::diesel_builders::SetColumn<::aps_value_kinds::value_declarations::owner_namespace_id>
-            + ::diesel_builders::SetColumn<::aps_value_kinds::value_declarations::owner_id>
-            + ::diesel_builders::SetColumn<::aps_value_kinds::value_declarations::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_value_kinds::value_declarations::id>,
+            + ::diesel_builders::SetColumn<
+                ::aps_quantity_kinds::value_declarations::owner_namespace_id,
+            > + ::diesel_builders::SetColumn<::aps_quantity_kinds::value_declarations::owner_id>
+            + ::diesel_builders::SetColumn<::aps_quantity_kinds::value_declarations::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_quantity_kinds::value_declarations::id>,
     {
         #[inline]
         fn key_ref(&mut self, key: ProcedureTemplateVariableKey) -> &mut Self {
@@ -2106,21 +2727,21 @@ pub mod procedure_template_variables_model {
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<
-                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_quantity_kinds::value_declarations::owner_namespace_id,
             >::set_column(self, key.procedure_template_namespace_id);
             ::diesel_builders::SetColumn::<
-                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_quantity_kinds::value_declarations::owner_id,
             >::set_column(self, key.procedure_template_id);
             ::diesel_builders::SetColumn::<
-                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_quantity_kinds::value_declarations::namespace_id,
             >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<::aps_value_kinds::value_declarations::id>::set_column(
-                self, key.id,
-            );
+            ::diesel_builders::SetColumn::<
+                ::aps_quantity_kinds::value_declarations::id,
+            >::set_column(self, key.id);
             self
         }
     }
-    impl From<ProcedureTemplateVariableKey> for ::aps_value_kinds::ValueDeclarationKey {
+    impl From<ProcedureTemplateVariableKey> for ::aps_quantity_kinds::ValueDeclarationKey {
         #[inline]
         fn from(key: ProcedureTemplateVariableKey) -> Self {
             Self {
@@ -2169,7 +2790,7 @@ pub mod procedure_template_variables_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_variables,
-        ::aps_value_kinds::value_declarations
+        ::aps_quantity_kinds::value_declarations
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_variables,
