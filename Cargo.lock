@@ -1909,6 +1909,7 @@ dependencies = [
  "aps",
  "aps-asset_models",
  "aps-assets",
+ "aps-authz-grantee_kind",
  "aps-authz-membership_state",
  "aps-authz-resource_kind",
  "aps-authz-role",
