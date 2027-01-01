@@ -292,8 +292,15 @@ pub mod drawing_views_model {
     /// it is folded and once it is, `lifted`, `fruiting` and `habitat` show a
     /// plant out of the ground, in fruit and where it grows, `without-places`
     /// shows an instrument without the places it takes vials from, and
-    /// `piece-0` to `piece-2` show a sample broken small. A state sharing the
-    /// anchors of a drawing stays inside it.
+    /// `piece-0` to `piece-2` show a sample broken small. `detail-flower`,
+    /// `detail-leaf`, `detail-herbivory` and `detail-refuge` show the flower, a
+    /// leaf, an eaten leaf and the eggs under a leaf of a plant from close by,
+    /// `flower-head` shows its flower head alone, `edge` and `habitat-edge`
+    /// show the paper edge around it in `front` and in `habitat`, and `cloud`
+    /// shows the ellipses a gaussian splat renders it with. `shelved-shut` and
+    /// `shelved-packed` show a box of vials, shut and packed, small on the
+    /// shelf of a freezer. A state sharing the anchors of a drawing stays
+    /// inside it.
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(table_name = drawing_views)]
     pub struct DrawingView {
