@@ -149,12 +149,12 @@ SET CONSTRAINTS ALL DEFERRED;
 -- S4, decided again.
 SELECT lives_ok($statement$SELECT pg_temp.new_procedure(pg_temp.u('fa', 2), pg_temp.u('ca', 1), 'in_progress', pg_temp.u('fa', 20), pg_temp.u('ea', 1), 2);
   SELECT pg_temp.flow(pg_temp.u('fa', 2), pg_temp.u('da', 1), n) FROM generate_series(1, 2) n; SET CONSTRAINTS ALL IMMEDIATE$statement$,
-  'S4: an asset decided again starts the next iteration');
+  'T463 S4: an asset decided again starts the next iteration');
 SET CONSTRAINTS ALL DEFERRED;
 SELECT throws_ok($statement$SELECT pg_temp.new_procedure(pg_temp.u('fa', 3), pg_temp.u('ca', 1), 'in_progress', pg_temp.u('fa', 20), pg_temp.u('ea', 1), 2);
   SELECT pg_temp.flow(pg_temp.u('fa', 3), pg_temp.u('da', 1), 4); SET CONSTRAINTS ALL IMMEDIATE$statement$, '23514',
   'binding 9a000000-0000-7000-8000-000000000004 starts iteration 2 of step ea000000-0000-7000-8000-000000000001 without iteration 1 deciding again',
-  'S5: an asset decided done does not iterate again');
+  'T463 S5: an asset decided done does not iterate again');
 SET CONSTRAINTS ALL DEFERRED;
 SELECT throws_ok($statement$SELECT pg_temp.new_procedure(pg_temp.u('fa', 3), pg_temp.u('ca', 1), 'in_progress', pg_temp.u('fa', 20), pg_temp.u('ea', 1), 2);
   SELECT pg_temp.flow(pg_temp.u('fa', 3), pg_temp.u('da', 1), 8); SET CONSTRAINTS ALL IMMEDIATE$statement$, '23514',
