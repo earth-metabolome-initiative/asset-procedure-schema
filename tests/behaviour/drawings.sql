@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(40);
+SELECT plan(41);
 SELECT pg_temp.new_model('b7000000-0000-7000-8000-000000000001', 'liquid nitrogen', NULL, 'coolant_models');
 INSERT INTO physical_asset_models (namespace_id, id, organization_namespace_id, organization_id) VALUES ('30000000-0000-7000-8000-000000000001', 'b7000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001');
 SELECT lives_ok($$INSERT INTO coolant_models (namespace_id, id, organization_namespace_id, organization_id, symbol) VALUES ('30000000-0000-7000-8000-000000000001', 'b7000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', 'N₂'); SET CONSTRAINTS ALL IMMEDIATE$$, 'a coolant model carries the chemical symbol its vessel shows');
@@ -57,6 +57,11 @@ SELECT pg_temp.show_model('b7000000-0000-7000-8000-000000000011', 'front', 'b800
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
 SELECT results_eq($$SELECT view_id, drawing_id, drawing_part FROM asset_model_views WHERE asset_model_namespace_id = '30000000-0000-7000-8000-000000000001' AND asset_model_id = 'b7000000-0000-7000-8000-000000000012' ORDER BY view_id$$, $$VALUES ('front'::text, 'b8000000-0000-7000-8000-000000000005'::uuid, 'leaf'::text)$$, 'the nearest of two drawn ancestors gives every view');
+ROLLBACK TO view_rules;
+SELECT pg_temp.show_model('b7000000-0000-7000-8000-000000000010', added.id, 'b8000000-0000-7000-8000-000000000005')
+  FROM (VALUES ('detail-flower'), ('flower-head'), ('detail-leaf'), ('detail-herbivory'), ('detail-refuge'), ('edge'), ('habitat-edge'), ('cloud'), ('shelved-shut'), ('shelved-packed')) AS added (id);
+SET CONSTRAINTS ALL IMMEDIATE;
+SELECT bag_eq($$SELECT view_id FROM asset_model_views WHERE asset_model_namespace_id = '30000000-0000-7000-8000-000000000001' AND asset_model_id = 'b7000000-0000-7000-8000-000000000012' AND drawing_id = 'b8000000-0000-7000-8000-000000000005'$$, $$VALUES ('detail-flower'::text), ('flower-head'), ('detail-leaf'), ('detail-herbivory'), ('detail-refuge'), ('edge'), ('habitat-edge'), ('cloud'), ('shelved-shut'), ('shelved-packed')$$, 'a model takes the close-up, edge, cloud and shelved views of its ancestor');
 ROLLBACK TO view_rules;
 SELECT throws_ok($$SELECT pg_temp.show_model('b7000000-0000-7000-8000-000000000014', 'above', 'b8000000-0000-7000-8000-000000000005'); SET CONSTRAINTS ALL IMMEDIATE$$, '23503', 'insert or update on table "asset_model_drawings" violates foreign key constraint "asset_model_drawings_front_fkey"', 'a model shown from above alone is refused at commit');
 ROLLBACK TO view_rules;

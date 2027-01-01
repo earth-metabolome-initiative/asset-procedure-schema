@@ -249,9 +249,10 @@ INSERT INTO slot_roles (id) VALUES ('input'), ('consumed'), ('produced'), ('inte
 CREATE TABLE drawing_views (
     id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63)
 );
-COMMENT ON TABLE drawing_views IS 'Views an asset model may have a drawing in. `front` is the usual one, `above` looks down on the asset, `folding` and `shut` show a wrap while it is folded and once it is, `lifted`, `fruiting` and `habitat` show a plant out of the ground, in fruit and where it grows, `without-places` shows an instrument without the places it takes vials from, and `piece-0` to `piece-2` show a sample broken small. A state sharing the anchors of a drawing stays inside it.';
+COMMENT ON TABLE drawing_views IS 'Views an asset model may have a drawing in. `front` is the usual one, `above` looks down on the asset, `folding` and `shut` show a wrap while it is folded and once it is, `lifted`, `fruiting` and `habitat` show a plant out of the ground, in fruit and where it grows, `without-places` shows an instrument without the places it takes vials from, and `piece-0` to `piece-2` show a sample broken small. `detail-flower`, `detail-leaf`, `detail-herbivory` and `detail-refuge` show the flower, a leaf, an eaten leaf and the eggs under a leaf of a plant from close by, `flower-head` shows its flower head alone, `edge` and `habitat-edge` show the paper edge around it in `front` and in `habitat`, and `cloud` shows the ellipses a gaussian splat renders it with. `shelved-shut` and `shelved-packed` show a box of vials, shut and packed, small on the shelf of a freezer. A state sharing the anchors of a drawing stays inside it.';
 COMMENT ON COLUMN drawing_views.id IS 'View name.';
-INSERT INTO drawing_views (id) VALUES ('front'), ('above'), ('folding'), ('shut'), ('lifted'), ('fruiting'), ('habitat'), ('without-places'), ('piece-0'), ('piece-1'), ('piece-2');
+INSERT INTO drawing_views (id) VALUES ('front'), ('above'), ('folding'), ('shut'), ('lifted'), ('fruiting'), ('habitat'), ('without-places'), ('piece-0'), ('piece-1'), ('piece-2'),
+    ('detail-flower'), ('flower-head'), ('detail-leaf'), ('detail-herbivory'), ('detail-refuge'), ('edge'), ('habitat-edge'), ('cloud'), ('shelved-shut'), ('shelved-packed');
 
 CREATE TABLE drawing_materials (
     id TEXT PRIMARY KEY CHECK (id <> '' AND length(id) <= 63),
