@@ -465,6 +465,8 @@ CREATE POLICY drawing_views_select ON drawing_views FOR SELECT TO authenticated,
 ALTER TABLE drawing_materials ENABLE ROW LEVEL SECURITY;
 ALTER TABLE drawing_materials FORCE ROW LEVEL SECURITY;
 CREATE POLICY drawing_materials_select ON drawing_materials FOR SELECT TO authenticated, bot_installation, delegated USING (true);
+CREATE POLICY drawing_materials_pose_service ON drawing_materials FOR SELECT TO pose_service USING (true);
+GRANT SELECT ON drawing_materials TO pose_service;
 ALTER TABLE slot_role_pairs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE slot_role_pairs FORCE ROW LEVEL SECURITY;
 CREATE POLICY slot_role_pairs_select ON slot_role_pairs FOR SELECT TO authenticated, bot_installation, delegated USING (true);

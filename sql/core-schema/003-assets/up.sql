@@ -134,6 +134,85 @@ CREATE INDEX ON asset_model_drawings (view_id);
 CREATE INDEX ON asset_model_drawings (drawing_namespace_id, drawing_id);
 INSERT INTO table_names (id) VALUES ('asset_model_drawings');
 
+CREATE TABLE drawing_poses (
+    organization_namespace_id UUID NOT NULL,
+    organization_id UUID NOT NULL,
+    inputs_digest BYTEA NOT NULL CONSTRAINT drawing_poses_inputs_digest_length CHECK (octet_length(inputs_digest) = 32),
+    PRIMARY KEY (organization_namespace_id, organization_id, inputs_digest),
+    FOREIGN KEY (organization_namespace_id, organization_id) REFERENCES organizations (namespace_id, id) ON DELETE CASCADE,
+    record TEXT NOT NULL CONSTRAINT drawing_poses_record_length CHECK (octet_length(record) <= 65536) CONSTRAINT drawing_poses_record_json CHECK (record IS JSON)
+);
+COMMENT ON TABLE drawing_poses IS 'Where the balls, the powder and the pellet lie at the end of each lab scene, computed once per organization for everything the scenes read. A row never changes, and a deleted one can be computed again.';
+COMMENT ON COLUMN drawing_poses.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN drawing_poses.organization_id IS 'connetto organization whose members read the poses.';
+COMMENT ON COLUMN drawing_poses.inputs_digest IS 'SHA-256 of everything the poses depend on, as `aps-animations` computes it.';
+COMMENT ON COLUMN drawing_poses.record IS 'The `Poses` of `aps-animations` as JSON, at most 64 KiB.';
+
+CREATE TABLE drawing_pose_requests (
+    namespace_id UUID NOT NULL,
+    id UUID NOT NULL,
+    PRIMARY KEY (namespace_id, id),
+    organization_namespace_id UUID NOT NULL,
+    organization_id UUID NOT NULL,
+    FOREIGN KEY (organization_namespace_id, organization_id) REFERENCES organizations (namespace_id, id) ON DELETE CASCADE,
+    ball_model_namespace_id UUID NOT NULL,
+    ball_model_id UUID NOT NULL,
+    FOREIGN KEY (ball_model_namespace_id, ball_model_id) REFERENCES asset_models (namespace_id, id) ON DELETE CASCADE,
+    centrifuge_model_namespace_id UUID NOT NULL,
+    centrifuge_model_id UUID NOT NULL,
+    FOREIGN KEY (centrifuge_model_namespace_id, centrifuge_model_id) REFERENCES asset_models (namespace_id, id) ON DELETE CASCADE,
+    dispenser_model_namespace_id UUID NOT NULL,
+    dispenser_model_id UUID NOT NULL,
+    FOREIGN KEY (dispenser_model_namespace_id, dispenser_model_id) REFERENCES asset_models (namespace_id, id) ON DELETE CASCADE,
+    mill_model_namespace_id UUID NOT NULL,
+    mill_model_id UUID NOT NULL,
+    FOREIGN KEY (mill_model_namespace_id, mill_model_id) REFERENCES asset_models (namespace_id, id) ON DELETE CASCADE,
+    rack_model_namespace_id UUID NOT NULL,
+    rack_model_id UUID NOT NULL,
+    FOREIGN KEY (rack_model_namespace_id, rack_model_id) REFERENCES asset_models (namespace_id, id) ON DELETE CASCADE,
+    sample_model_namespace_id UUID NOT NULL,
+    sample_model_id UUID NOT NULL,
+    FOREIGN KEY (sample_model_namespace_id, sample_model_id) REFERENCES asset_models (namespace_id, id) ON DELETE CASCADE,
+    solvent_model_namespace_id UUID NOT NULL,
+    solvent_model_id UUID NOT NULL,
+    FOREIGN KEY (solvent_model_namespace_id, solvent_model_id) REFERENCES asset_models (namespace_id, id) ON DELETE CASCADE,
+    vial_model_namespace_id UUID NOT NULL,
+    vial_model_id UUID NOT NULL,
+    FOREIGN KEY (vial_model_namespace_id, vial_model_id) REFERENCES asset_models (namespace_id, id) ON DELETE CASCADE
+);
+COMMENT ON TABLE drawing_pose_requests IS 'Requests of devices for poses `drawing_poses` lacks, each naming the models the lab scenes show. The service deletes a request once its poses are stored.';
+COMMENT ON COLUMN drawing_pose_requests.namespace_id IS 'Namespace this row''s identifier lives in.';
+COMMENT ON COLUMN drawing_pose_requests.id IS 'Identifier of the request.';
+COMMENT ON COLUMN drawing_pose_requests.organization_namespace_id IS 'Namespace of `organization_id`.';
+COMMENT ON COLUMN drawing_pose_requests.organization_id IS 'connetto organization the poses are stored for.';
+COMMENT ON COLUMN drawing_pose_requests.ball_model_namespace_id IS 'Namespace of `ball_model_id`.';
+COMMENT ON COLUMN drawing_pose_requests.ball_model_id IS 'Model of the milling balls.';
+COMMENT ON COLUMN drawing_pose_requests.centrifuge_model_namespace_id IS 'Namespace of `centrifuge_model_id`.';
+COMMENT ON COLUMN drawing_pose_requests.centrifuge_model_id IS 'Model of the centrifuge.';
+COMMENT ON COLUMN drawing_pose_requests.dispenser_model_namespace_id IS 'Namespace of `dispenser_model_id`.';
+COMMENT ON COLUMN drawing_pose_requests.dispenser_model_id IS 'Model of the solvent dispenser.';
+COMMENT ON COLUMN drawing_pose_requests.mill_model_namespace_id IS 'Namespace of `mill_model_id`.';
+COMMENT ON COLUMN drawing_pose_requests.mill_model_id IS 'Model of the ball mill.';
+COMMENT ON COLUMN drawing_pose_requests.rack_model_namespace_id IS 'Namespace of `rack_model_id`.';
+COMMENT ON COLUMN drawing_pose_requests.rack_model_id IS 'Model of the vial rack.';
+COMMENT ON COLUMN drawing_pose_requests.sample_model_namespace_id IS 'Namespace of `sample_model_id`.';
+COMMENT ON COLUMN drawing_pose_requests.sample_model_id IS 'Model of the milled sample.';
+COMMENT ON COLUMN drawing_pose_requests.solvent_model_namespace_id IS 'Namespace of `solvent_model_id`.';
+COMMENT ON COLUMN drawing_pose_requests.solvent_model_id IS 'Model of the solvent.';
+COMMENT ON COLUMN drawing_pose_requests.vial_model_namespace_id IS 'Namespace of `vial_model_id`.';
+COMMENT ON COLUMN drawing_pose_requests.vial_model_id IS 'Model of the vial.';
+-- Supports the foreign key check from `organizations`.
+CREATE INDEX ON drawing_pose_requests (organization_namespace_id, organization_id);
+-- The indexes below support the foreign key checks from `asset_models`.
+CREATE INDEX ON drawing_pose_requests (ball_model_namespace_id, ball_model_id);
+CREATE INDEX ON drawing_pose_requests (centrifuge_model_namespace_id, centrifuge_model_id);
+CREATE INDEX ON drawing_pose_requests (dispenser_model_namespace_id, dispenser_model_id);
+CREATE INDEX ON drawing_pose_requests (mill_model_namespace_id, mill_model_id);
+CREATE INDEX ON drawing_pose_requests (rack_model_namespace_id, rack_model_id);
+CREATE INDEX ON drawing_pose_requests (sample_model_namespace_id, sample_model_id);
+CREATE INDEX ON drawing_pose_requests (solvent_model_namespace_id, solvent_model_id);
+CREATE INDEX ON drawing_pose_requests (vial_model_namespace_id, vial_model_id);
+
 CREATE TABLE asset_model_ancestors (
     descendant_model_namespace_id UUID NOT NULL,
     descendant_model_id UUID NOT NULL,
@@ -1237,6 +1316,74 @@ CREATE POLICY drawings_blocked_insert ON drawings AS RESTRICTIVE FOR INSERT TO a
 CREATE POLICY drawings_blocked_update ON drawings AS RESTRICTIVE FOR UPDATE TO authenticated, bot_installation, delegated
     USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())))
     WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+
+REVOKE ALL ON drawing_poses FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
+GRANT SELECT ON drawing_poses TO authenticated, bot_installation, delegated;
+-- The service finds the digests it stored without reading the poses.
+GRANT SELECT (organization_namespace_id, organization_id, inputs_digest), INSERT ON drawing_poses TO pose_service;
+ALTER TABLE drawing_poses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE drawing_poses FORCE ROW LEVEL SECURITY;
+CREATE POLICY drawing_poses_select ON drawing_poses FOR SELECT TO authenticated, bot_installation, delegated
+    USING ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.member_organizations()));
+CREATE POLICY drawing_poses_blocked_select ON drawing_poses AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY drawing_poses_service_select ON drawing_poses FOR SELECT TO pose_service USING (true);
+CREATE POLICY drawing_poses_service_insert ON drawing_poses FOR INSERT TO pose_service WITH CHECK (true);
+
+REVOKE ALL ON drawing_pose_requests FROM PUBLIC, anon, bot, app_registrar, authenticated, bot_installation, delegated, identity_writer, account_service, enrolment_service, account_auditor, abuse_service, connetto_layer_owner, connetto_sync_service, connetto_log_service, connetto_file_service;
+GRANT SELECT, INSERT ON drawing_pose_requests TO authenticated, bot_installation, delegated;
+GRANT SELECT, DELETE ON drawing_pose_requests TO pose_service;
+ALTER TABLE drawing_pose_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE drawing_pose_requests FORCE ROW LEVEL SECURITY;
+CREATE POLICY drawing_pose_requests_select ON drawing_pose_requests FOR SELECT TO authenticated, bot_installation, delegated
+    USING ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.member_organizations()));
+-- The service reads the drawings of the named models for whoever asks, so a
+-- request names only models its writer reads.
+CREATE POLICY drawing_pose_requests_insert ON drawing_pose_requests FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (namespace_id = (SELECT authz.caller_namespace())
+        AND (organization_namespace_id, organization_id) IN (SELECT organization.namespace_id, organization.id FROM public.organizations organization)
+        AND (organization_namespace_id, organization_id) IN (SELECT * FROM authz.member_organizations())
+        AND (organization_namespace_id, organization_id) IN (SELECT * FROM authz.organizations_reaching('writer'::authz.role))
+        AND (ball_model_namespace_id, ball_model_id) IN (SELECT model.namespace_id, model.id FROM public.asset_models model)
+        AND (centrifuge_model_namespace_id, centrifuge_model_id) IN (SELECT model.namespace_id, model.id FROM public.asset_models model)
+        AND (dispenser_model_namespace_id, dispenser_model_id) IN (SELECT model.namespace_id, model.id FROM public.asset_models model)
+        AND (mill_model_namespace_id, mill_model_id) IN (SELECT model.namespace_id, model.id FROM public.asset_models model)
+        AND (rack_model_namespace_id, rack_model_id) IN (SELECT model.namespace_id, model.id FROM public.asset_models model)
+        AND (sample_model_namespace_id, sample_model_id) IN (SELECT model.namespace_id, model.id FROM public.asset_models model)
+        AND (solvent_model_namespace_id, solvent_model_id) IN (SELECT model.namespace_id, model.id FROM public.asset_models model)
+        AND (vial_model_namespace_id, vial_model_id) IN (SELECT model.namespace_id, model.id FROM public.asset_models model));
+CREATE POLICY drawing_pose_requests_blocked_select ON drawing_pose_requests AS RESTRICTIVE FOR SELECT TO authenticated, bot_installation, delegated
+    USING (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY drawing_pose_requests_blocked_insert ON drawing_pose_requests AS RESTRICTIVE FOR INSERT TO authenticated, bot_installation, delegated
+    WITH CHECK (NOT ((organization_namespace_id, organization_id) IN (SELECT * FROM authz.blocking_organizations())));
+CREATE POLICY drawing_pose_requests_service_select ON drawing_pose_requests FOR SELECT TO pose_service USING (true);
+CREATE POLICY drawing_pose_requests_service_delete ON drawing_pose_requests FOR DELETE TO pose_service USING (true);
+
+-- Lists every view of the eight models a request names, under the key each
+-- model fills in the lab scenes. The service reads drawings through it alone.
+CREATE FUNCTION pose_request_drawings(request_namespace_id UUID, request_id UUID)
+RETURNS TABLE (cast_key TEXT, view_id TEXT, drawing_part TEXT, drawing_namespace_id UUID, drawing_id UUID, svg TEXT)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    SELECT filled.cast_key, shown.view_id, shown.drawing_part, drawing.namespace_id, drawing.id, drawing.svg
+    FROM public.drawing_pose_requests request
+    CROSS JOIN LATERAL (VALUES
+        ('balls', request.ball_model_namespace_id, request.ball_model_id),
+        ('centrifuge', request.centrifuge_model_namespace_id, request.centrifuge_model_id),
+        ('dispenser', request.dispenser_model_namespace_id, request.dispenser_model_id),
+        ('mill', request.mill_model_namespace_id, request.mill_model_id),
+        ('rack', request.rack_model_namespace_id, request.rack_model_id),
+        ('sample', request.sample_model_namespace_id, request.sample_model_id),
+        ('solvent', request.solvent_model_namespace_id, request.solvent_model_id),
+        ('vial', request.vial_model_namespace_id, request.vial_model_id)
+    ) AS filled (cast_key, model_namespace_id, model_id)
+    JOIN public.asset_model_views shown ON (shown.asset_model_namespace_id, shown.asset_model_id) = (filled.model_namespace_id, filled.model_id)
+    JOIN public.drawings drawing ON (drawing.namespace_id, drawing.id) = (shown.drawing_namespace_id, shown.drawing_id)
+    WHERE (request.namespace_id, request.id) = (request_namespace_id, request_id)
+$$;
+GRANT SELECT ON drawing_pose_requests, asset_model_views, asset_model_drawings, drawings TO aps_writer;
+ALTER FUNCTION pose_request_drawings(UUID, UUID) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION pose_request_drawings(UUID, UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION pose_request_drawings(UUID, UUID) TO pose_service;
 
 GRANT SELECT ON asset_model_ancestors TO authenticated, bot_installation, delegated;
 ALTER TABLE asset_model_ancestors ENABLE ROW LEVEL SECURITY;
