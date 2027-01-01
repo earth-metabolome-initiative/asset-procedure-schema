@@ -49,6 +49,7 @@ aps-traits.workspace = true
 aps-assets.workspace = true
 aps-procedures.workspace = true
 aps = { path = "../../aps/aps" }
+aps-authz-grantee_kind.workspace = true
 aps-public-value_storage.workspace = true
 procedure-like.workspace = true
 rosetta-utc.workspace = true
