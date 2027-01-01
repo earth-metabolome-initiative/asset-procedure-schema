@@ -201,7 +201,7 @@ CREATE FUNCTION pg_temp.value_of(declaration UUID) RETURNS TEXT LANGUAGE sql AS 
 $$;
 GRANT EXECUTE ON FUNCTION pg_temp.value_of(UUID) TO authenticated;
 SELECT is(pg_temp.require_origin('0e000000-0000-7000-8000-000000000009'), '42501',
-  'T663 an origin requirement cannot name a variable of a template its writer cannot read');
+  'T480 T663 an origin requirement cannot name a variable of a template its writer cannot read');
 SELECT is(pg_temp.require_origin('0e000000-0000-7000-8000-000000000099'), '42501',
   'T663 an origin requirement naming a variable no row holds fails as one naming a hidden variable');
 SELECT is(pg_temp.value_of('0e000000-0000-7000-8000-000000000009'), '42501',
