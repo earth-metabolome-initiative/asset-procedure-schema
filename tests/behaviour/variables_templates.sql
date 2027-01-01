@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(455);
+SELECT plan(477);
 
 SELECT set_eq($$SELECT id, storage_id::text FROM value_kinds$$,
   $$VALUES ('number', 'float'), ('integer', 'integer'), ('boolean', 'boolean'), ('text', 'text'), ('choice', 'text'), ('molecular_formula', 'text'),
@@ -90,6 +90,8 @@ SELECT lives_ok($$SELECT pg_temp.property('a2000000-0000-7000-8000-000000000003'
     '{"value_kind_id": "integer", "storage_id": "integer", "minimum_integer": -9223372036854775808, "maximum_integer": 9223372036854775807,
       "default_integer": 1}')$$,
   'T13 T14 T409 T608 an integer holds the BIGINT limits, a default within them and no unit');
+SELECT is((SELECT (minimum_integer, maximum_integer)::text FROM value_declarations WHERE id = 'a2000000-0000-7000-8000-000000000003'),
+  '(-9223372036854775808,9223372036854775807)', 'T608 an absent integer bound is stored as the BIGINT limit');
 SELECT lives_ok($$SELECT pg_temp.property('a2000000-0000-7000-8000-000000000004', 'a1000000-0000-7000-8000-000000000001', 'sterile',
     '{"value_kind_id": "boolean", "storage_id": "boolean", "default_boolean": true}')$$,
   'T15 a boolean declaration carries its default');
@@ -159,6 +161,8 @@ SELECT lives_ok($$
 SELECT is((SELECT count(*) FROM value_declarations WHERE table_name_id = 'catalog_function_parameters'
     AND organization_id IS NULL), 2::BIGINT,
   'T609 a parameter declaration has no owning resource and belongs to no organization');
+SELECT is((SELECT (value_kind_id, minimum_float, maximum_float, unit)::text FROM value_declarations WHERE id = 'a4000000-0000-7000-8000-000000000002'),
+  '(number,-Infinity,Infinity,)', 'T609 the bound of a catalog function holds its kind, both bounds and no unit of its own');
 
 -- Names a row of the template cases by its kind prefix and number.
 CREATE FUNCTION pg_temp.u(prefix TEXT, number INTEGER) RETURNS UUID LANGUAGE sql IMMUTABLE AS $$
@@ -476,6 +480,18 @@ SELECT lives_ok($$SELECT pg_temp.variable(pg_temp.u('b1', 507), pg_temp.u('cb', 
   SET CONSTRAINTS ALL IMMEDIATE$$,
   'T508 T511 a variable writes a property of assets through the model of its typing variable, and a local reads one of a model');
 SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.variable(pg_temp.u('b1', 512), pg_temp.u('cb', 10), 'typing tall model', 'input',
+    '{"value_kind_id": "asset_model", "storage_id": "asset_model", "asset_model_namespace_id": "30000000-0000-7000-8000-000000000001",
+      "asset_model_id": "a1000000-0000-7000-8000-000000000002"}'),
+  pg_temp.variable(pg_temp.u('b1', 513), pg_temp.u('cb', 10), 'typed tall asset', 'input',
+    '{"value_kind_id": "asset", "storage_id": "asset", "typing_declaration_namespace_id": "30000000-0000-7000-8000-000000000001",
+      "typing_declaration_id": "b1000000-0000-7000-8000-000000000512", "role_id": "input", "requires_asset": false}'),
+  pg_temp.variable(pg_temp.u('b1', 514), pg_temp.u('cb', 10), 'tall volume', 'local',
+    '{"value_kind_id": "number", "storage_id": "float", "quantity_kind_id": "volume", "unit": "mL", "minimum_float": 0, "maximum_float": "Infinity"}');
+  SELECT pg_temp.property_variable(pg_temp.u('b1', 514), pg_temp.u('b1', 513), 'a2000000-0000-7000-8000-000000000001', false);
+  SET CONSTRAINTS ALL IMMEDIATE$$,
+  'T508 a local reads a property declared on an ancestor of the model of a typing variable');
+SET CONSTRAINTS ALL DEFERRED;
 SELECT throws_ok($$UPDATE procedure_template_variables SET direction_id = 'input' WHERE id = pg_temp.u('b1', 501); SET CONSTRAINTS ALL IMMEDIATE$$, '23503',
   'update or delete on table "procedure_template_variables" violates foreign key constraint "procedure_template_property_variables_reading_direction_fkey" on table "procedure_template_property_variables"',
   'T510 keeps a reading variable a local');
@@ -753,10 +769,24 @@ SELECT lives_ok($$SELECT pg_temp.requirement(pg_temp.u('b7', 10 + position), pg_
     FROM (VALUES (1, pg_temp.u('b1', 2)), (2, pg_temp.u('b1', 12))) producer (position, required);
   SET CONSTRAINTS ALL IMMEDIATE$$, 'T375 two producers of one input are two requirements');
 SET CONSTRAINTS ALL DEFERRED;
-GRANT EXECUTE ON FUNCTION pg_temp.requirement(UUID, UUID, UUID, UUID, UUID, TEXT, JSONB) TO authenticated;
+SELECT lives_ok($$SELECT pg_temp.requirement(pg_temp.u('b7', 13), pg_temp.u('cb', 21), pg_temp.u('b1', 61), pg_temp.u('cb', 20), pg_temp.u('b1', 53), 'required',
+    '{"maximum_age": 60}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'T343 a required asset has a maximum age');
+SET CONSTRAINTS ALL DEFERRED;
+DELETE FROM procedure_template_origin_condition_arguments WHERE condition_id = pg_temp.u('b8', 1);
+GRANT EXECUTE ON FUNCTION pg_temp.requirement(UUID, UUID, UUID, UUID, UUID, TEXT, JSONB), pg_temp.condition_argument(INTEGER, UUID, UUID) TO authenticated;
 SET ROLE authenticated;
 SELECT lives_ok($$SELECT pg_temp.requirement(pg_temp.u('b7', 20), pg_temp.u('cb', 21), pg_temp.u('b1', 62), pg_temp.u('cb', 20), pg_temp.u('b1', 52), 'required', '{}');
   SET CONSTRAINTS ALL IMMEDIATE$$, 'T480 T663 an author reading the required template writes the requirement');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.requirement(pg_temp.u('b7', 22), pg_temp.u('cb', 21), pg_temp.u('b1', 61), pg_temp.u('cb', 20), pg_temp.u('b1', 53), 'hidden',
+    '{"hidden_variable_id": "b1000000-0000-7000-8000-000000000051"}'); SET CONSTRAINTS ALL IMMEDIATE$$,
+  'T663 an author reading the required template names one of its variables as the hidden one');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.condition_argument(1, pg_temp.u('b1', 2), NULL)$$, '42501',
+  'new row violates row-level security policy for table "procedure_template_origin_condition_arguments"',
+  'T346 refuses a client naming an origin variable of a third template');
+SELECT lives_ok($$SELECT pg_temp.condition_argument(1, pg_temp.u('b1', 52), NULL); SET CONSTRAINTS ALL IMMEDIATE$$,
+  'T346 a client names an origin variable of the required template');
 SET CONSTRAINTS ALL DEFERRED;
 SELECT throws_ok($$SELECT pg_temp.requirement(pg_temp.u('b7', 21), pg_temp.u('cb', 21), pg_temp.u('b1', 62), pg_temp.u('cb', 99), pg_temp.u('b1', 99), 'required', '{}')$$,
   '42501', 'new row violates row-level security policy for table "procedure_template_origin_requirements"',
@@ -897,6 +927,12 @@ SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10))$$, '23514',
 ROLLBACK TO holder_publication;
 SELECT lives_ok($$SELECT require_publishable_procedure_template('30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10), '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001')$$,
   'T385 a collection input names the rotor variable of its template');
+SELECT lives_ok($$UPDATE value_declarations SET retrieved_from_declaration_namespace_id = namespace_id,
+    retrieved_from_declaration_id = pg_temp.u('b1', 32) WHERE id = pg_temp.u('b1', 31);
+    SET CONSTRAINTS ALL IMMEDIATE$$,
+  'T385 a collection input names the rotor variable of its template as what its samples are retrieved from');
+SET CONSTRAINTS ALL DEFERRED;
+ROLLBACK TO holder_publication;
 SELECT throws_ok($$UPDATE value_declarations SET placed_into_declaration_id = pg_temp.u('b1', 33) WHERE id = pg_temp.u('b1', 31);
     SET CONSTRAINTS ALL IMMEDIATE$$, '23503',
   'insert or update on table "value_declarations" violates foreign key constraint "value_declarations_placed_into_declaration_fkey"',
@@ -1005,6 +1041,9 @@ UPDATE procedure_template_rule_reads SET name = 'weight' WHERE rule_id = pg_temp
 SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10))$$, '23514',
   'Decision rule of step dry until dry of procedure template protocol reads weight, which the template does not declare',
   'T76 T372 refuses a rule reading the origin run of a requirement of its template');
+UPDATE procedure_template_rule_reads SET name = 'amount' WHERE rule_id = pg_temp.u('b2', 3);
+SELECT lives_ok($$SELECT require_publishable_procedure_template('30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10), '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001')$$,
+  'T372 accepts a rule reading the input that takes the weight of the origin run');
 ROLLBACK TO body_checks;
 UPDATE procedure_template_rule_reads SET name = 'sample' WHERE rule_id = pg_temp.u('b2', 3);
 SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10))$$, '23514',
@@ -1032,10 +1071,19 @@ SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10))$$, '23514',
 UPDATE value_declarations SET nullable = true WHERE id = pg_temp.u('e1', 62);
 SELECT lives_ok($$SELECT require_publishable_procedure_template('30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10), '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001')$$,
   'T62 accepts a nullable previous value');
+UPDATE value_declarations SET nullable = false, default_float = 50 WHERE id = pg_temp.u('e1', 62);
+SELECT lives_ok($$SELECT require_publishable_procedure_template('30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10), '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001')$$,
+  'T62 accepts a previous value with a default');
 ROLLBACK TO body_checks;
 UPDATE procedure_templates SET state_id = 'deprecated' WHERE id = pg_temp.u('cb', 3);
 SELECT lives_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 10)); SET CONSTRAINTS ALL IMMEDIATE$$,
   'T37 permits parent publication after callee deprecation');
+ROLLBACK TO body_checks;
+UPDATE procedure_templates SET state_id = 'deprecated' WHERE id = pg_temp.u('cb', 3);
+SET ROLE authenticated;
+SELECT throws_ok($$SELECT pg_temp.new_alternative(pg_temp.u('b3', 1), pg_temp.u('cb', 3), 2)$$, '23514',
+  'step b3000000-0000-7000-8000-000000000001 runs template cb000000-0000-7000-8000-000000000003, which is not published', 'T37 refuses a deprecated callee in a new call');
+RESET ROLE;
 ROLLBACK TO body_checks;
 SET ROLE authenticated;
 SELECT pg_temp.new_template(pg_temp.u('cb', 37), 'draft callee');
@@ -1080,6 +1128,10 @@ SELECT throws_ok($$SELECT pg_temp.call_binding(pg_temp.u('e4', 42), pg_temp.u('b
 ROLLBACK TO unbound_moisture;
 SELECT throws_ok($$SELECT pg_temp.call_binding(pg_temp.u('e4', 43), pg_temp.u('b3', 2), pg_temp.u('cb', 3), pg_temp.u('b1', 22), pg_temp.u('b1', 41))$$,
   '23514', 'binding kinds differ', 'T43 refuses a number bound to a model variable');
+ROLLBACK TO unbound_moisture;
+SELECT pg_temp.variable(pg_temp.u('e1', 43), pg_temp.u('cb', 10), 'remark', 'local', '{"value_kind_id":"text","storage_id":"text","maximum_length":64}');
+SELECT throws_ok($$SELECT pg_temp.call_binding(pg_temp.u('e4', 44), pg_temp.u('b3', 2), pg_temp.u('cb', 3), pg_temp.u('b1', 22), pg_temp.u('e1', 43))$$,
+  '23514', 'binding kinds differ', 'T43 refuses a number bound to a text');
 ROLLBACK TO unbound_moisture;
 SELECT throws_ok($$SELECT pg_temp.call_binding(pg_temp.u('e4', 424), pg_temp.u('b3', 2), pg_temp.u('cb', 3), pg_temp.u('b1', 22), pg_temp.u('b1', 35))$$,
   '23514', 'binding units differ', 'T424 refuses numbers of incommensurable units');
@@ -1237,7 +1289,32 @@ SELECT lives_ok($$
   'T36 a published callee is called and the output its own callee writes crosses the call to the caller');
 SET ROLE authenticated;
 SELECT lives_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 22)); SET CONSTRAINTS ALL IMMEDIATE$$,
-  'T36 T50 T499 one parent calling the allocating and the measuring templates publishes');
+  'T36 T50 one parent calling the allocating and the measuring templates publishes');
+SET CONSTRAINTS ALL DEFERRED;
+
+-- One parent allocates an animal and measures it by a template that hides its group.
+SAVEPOINT blinded_study;
+SELECT pg_temp.new_template(pg_temp.u('cb', 498), 'measure blinded');
+SELECT pg_temp.new_template(pg_temp.u('cb', 499), 'blinded study');
+RESET ROLE;
+SELECT pg_temp.variable(pg_temp.u('b1', number), pg_temp.u('cb', template), 'animal', 'input',
+    '{"value_kind_id": "asset", "storage_id": "asset", "asset_model_namespace_id": "30000000-0000-7000-8000-000000000001",
+      "asset_model_id": "a1000000-0000-7000-8000-000000000001", "role_id": "input", "requires_asset": true}')
+  FROM (VALUES (498, 498), (499, 499)) animal (number, template);
+SELECT pg_temp.requirement(pg_temp.u('b7', 498), pg_temp.u('cb', 498), pg_temp.u('b1', 498), pg_temp.u('cb', 20), pg_temp.u('b1', 53), 'hidden',
+  '{"hidden_variable_id": "b1000000-0000-7000-8000-000000000051"}');
+SET ROLE authenticated;
+SELECT pg_temp.publish(pg_temp.u('cb', 498));
+SELECT pg_temp.new_step(pg_temp.u('b3', 498), pg_temp.u('cb', 499), pg_temp.u('cb', 20), 'allocate', 0);
+SELECT pg_temp.new_step(pg_temp.u('b3', 499), pg_temp.u('cb', 499), pg_temp.u('cb', 498), 'measure', 1);
+SELECT pg_temp.new_edge(pg_temp.u('b3', 498), pg_temp.u('b3', 499));
+RESET ROLE;
+SELECT pg_temp.call_binding(pg_temp.u('b4', 498), pg_temp.u('b3', 498), pg_temp.u('cb', 20), pg_temp.u('b1', 53), pg_temp.u('b1', 499));
+SELECT pg_temp.call_binding(pg_temp.u('b4', 499), pg_temp.u('b3', 499), pg_temp.u('cb', 498), pg_temp.u('b1', 498), pg_temp.u('b1', 499));
+SET ROLE authenticated;
+SELECT lives_ok($$SELECT pg_temp.publish(pg_temp.u('cb', 499)); SET CONSTRAINTS ALL IMMEDIATE$$,
+  'T499 a parent passing one animal to its allocation and to the measurement that hides its group publishes');
+ROLLBACK TO blinded_study;
 SET CONSTRAINTS ALL DEFERRED;
 
 -- A second version of the protocol keeps the first as its first version.
@@ -1489,12 +1566,20 @@ FROM (VALUES
     ('T24', 'b1000000-0000-7000-8000-000000000042', 'typing_declaration_namespace_id = NULL, typing_declaration_id = NULL', 'value_declarations_model_columns', 'an asset without a typing source'),
     ('T24', 'b1000000-0000-7000-8000-000000000042', 'asset_model_namespace_id = namespace_id, asset_model_id = ''a1000000-0000-7000-8000-000000000001'', asset_model_organization_namespace_id = organization_namespace_id, asset_model_organization_id = organization_id', 'value_declarations_model_columns', 'an asset with two typing sources'),
     ('T27', 'b1000000-0000-7000-8000-000000000042', 'role_id = NULL', 'value_declarations_role_columns', 'an asset without a role'),
+    ('T27', 'b1000000-0000-7000-8000-000000000031', 'role_id = NULL', 'value_declarations_role_columns', 'a collection without a role'),
     ('T27', 'a2000000-0000-7000-8000-000000000005', 'role_id = ''input''', 'value_declarations_role_columns', 'a role on text'),
     ('T28', 'a2000000-0000-7000-8000-000000000005', 'requires_asset = false', 'value_declarations_role_columns', 'an asset requirement on text'),
+    ('T28', 'b1000000-0000-7000-8000-000000000042', 'requires_asset = NULL', 'value_declarations_role_columns', 'an asset that does not say whether it requires one'),
     ('T29', 'b1000000-0000-7000-8000-000000000041', 'asset_model_namespace_id = NULL, asset_model_id = NULL, asset_model_organization_namespace_id = NULL, asset_model_organization_id = NULL, typing_declaration_namespace_id = namespace_id, typing_declaration_id = id', 'value_declarations_model_columns', 'a typing variable in place of a model'),
+    ('T29', 'b1000000-0000-7000-8000-000000000031', 'asset_model_namespace_id = NULL, asset_model_id = NULL, asset_model_organization_namespace_id = NULL, asset_model_organization_id = NULL, typing_declaration_namespace_id = namespace_id, typing_declaration_id = ''b1000000-0000-7000-8000-000000000041''', 'value_declarations_model_columns', 'a typing variable in place of the model of a collection'),
     ('T30', 'b1000000-0000-7000-8000-000000000031', 'minimum_count = -1', 'value_declarations_counts', 'a negative collection minimum'),
     ('T30', 'b1000000-0000-7000-8000-000000000031', 'minimum_count = 9', 'value_declarations_counts', 'reversed collection counts'),
     ('T34', 'a2000000-0000-7000-8000-000000000009', 'default_text = ''H2O''', 'value_declarations_text_columns', 'a formula default'),
+    ('T34', 'a2000000-0000-7000-8000-000000000010', 'default_text = ''x''', 'value_declarations_text_columns', 'a default on a point'),
+    ('T34', 'a2000000-0000-7000-8000-000000000011', 'default_text = ''x''', 'value_declarations_text_columns', 'a default on an identifier'),
+    ('T34', 'b1000000-0000-7000-8000-000000000042', 'default_text = ''x''', 'value_declarations_text_columns', 'a default on an asset'),
+    ('T34', 'b1000000-0000-7000-8000-000000000041', 'default_text = ''x''', 'value_declarations_text_columns', 'a default on an asset model'),
+    ('T34', 'b1000000-0000-7000-8000-000000000031', 'default_text = ''x''', 'value_declarations_text_columns', 'a default on a collection'),
     ('T405', 'a2000000-0000-7000-8000-000000000012', 'maximum_length = NULL', 'value_declarations_text_columns', 'JSON without a length limit'),
     ('T405', 'a2000000-0000-7000-8000-000000000012', 'default_text = ''{}''', 'value_declarations_text_columns', 'a JSON default'),
     ('T406', 'a2000000-0000-7000-8000-000000000013', 'unit = ''no-such-unit''', 'value_declarations_unit_ucum', 'an invalid unit'),
@@ -1510,7 +1595,8 @@ FROM (VALUES
     ('T608', 'a2000000-0000-7000-8000-000000000003', 'minimum_integer = NULL', 'value_declarations_integer_columns', 'an absent integer minimum'),
     ('T608', 'a2000000-0000-7000-8000-000000000003', 'maximum_integer = NULL', 'value_declarations_integer_columns', 'an absent integer maximum'),
     ('T609', 'a4000000-0000-7000-8000-000000000001', 'organization_namespace_id = ''30000000-0000-7000-8000-000000000001'', organization_id = ''20000000-0000-7000-8000-000000000001''', 'value_declarations_owner_presence', 'a parameter with an owner'),
-    ('T609', 'a2000000-0000-7000-8000-000000000005', 'organization_namespace_id = NULL, organization_id = NULL', 'value_declarations_owner_presence', 'a property without an owner')
+    ('T609', 'a2000000-0000-7000-8000-000000000005', 'organization_namespace_id = NULL, organization_id = NULL', 'value_declarations_owner_presence', 'a property without an owner'),
+    ('T609', 'b1000000-0000-7000-8000-000000000002', 'organization_namespace_id = NULL, organization_id = NULL', 'value_declarations_owner_presence', 'a variable without an owner')
 ) cases(row_id, declaration, assignment, constraint_name, refusal);
 ROLLBACK TO declaration_limits;
 

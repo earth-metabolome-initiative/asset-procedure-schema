@@ -2,7 +2,7 @@
 SET search_path = public, postgis, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(27);
+SELECT plan(28);
 RESET ROLE;
 -- The SQLSTATE a statement fails with, or `accepted`.
 CREATE FUNCTION pg_temp.refusal(statement TEXT) RETURNS TEXT LANGUAGE plpgsql AS $$
@@ -154,8 +154,8 @@ SELECT lives_ok($$INSERT INTO procedures (namespace_id, id, organization_namespa
 SELECT pg_temp.new_template('0e000000-0000-7000-8000-000000000070', 'caller of the shared callee');
 SELECT pg_temp.text_variable('0e000000-0000-7000-8000-000000000071', '0e000000-0000-7000-8000-000000000070');
 SELECT pg_temp.new_step('0e000000-0000-7000-8000-000000000072', '0e000000-0000-7000-8000-000000000070', '0e000000-0000-7000-8000-000000000007', 'call', 0);
-CREATE FUNCTION pg_temp.bind_shared_callee() RETURNS TEXT LANGUAGE sql AS $$
-  SELECT pg_temp.refusal($statement$INSERT INTO procedure_template_call_bindings (namespace_id, id, organization_namespace_id, organization_id,
+CREATE FUNCTION pg_temp.bind_shared_callee() RETURNS VOID LANGUAGE sql AS $$
+  INSERT INTO public.procedure_template_call_bindings (namespace_id, id, organization_namespace_id, organization_id,
       step_namespace_id, step_id, parent_template_namespace_id, parent_template_id, child_template_namespace_id, child_template_id,
       child_template_organization_namespace_id, child_template_organization_id, child_variable_namespace_id, child_variable_id, child_direction_id,
       child_has_asset_model, child_has_role, parent_variable_namespace_id, parent_variable_id, child_value_kind_id, parent_value_kind_id)
@@ -164,49 +164,54 @@ CREATE FUNCTION pg_temp.bind_shared_callee() RETURNS TEXT LANGUAGE sql AS $$
       '30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000070', '30000000-0000-7000-8000-000000000002',
       '0e000000-0000-7000-8000-000000000007', '30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002',
       '30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000008', 'input', FALSE, FALSE, '30000000-0000-7000-8000-000000000001',
-      '0e000000-0000-7000-8000-000000000071', 'text', 'text')$statement$)
+      '0e000000-0000-7000-8000-000000000071', 'text', 'text');
 $$;
 GRANT EXECUTE ON FUNCTION pg_temp.bind_shared_callee() TO authenticated;
 SAVEPOINT shared_callee;
+SELECT lives_ok('SELECT pg_temp.bind_shared_callee()',
+  'T661 T662 a binding names a callee its writer reads, of an organization that does not block its writer');
+ROLLBACK TO shared_callee;
 RESET ROLE;
 DELETE FROM user_grants WHERE resource_id = '0e000000-0000-7000-8000-000000000007' AND user_id = '10000000-0000-7000-8000-000000000001';
 SET ROLE authenticated;
-SELECT is(pg_temp.bind_shared_callee(), '42501', 'T661 a binding cannot name a callee its writer cannot read');
+SELECT throws_ok('SELECT pg_temp.bind_shared_callee()', '42501',
+  'new row violates row-level security policy for table "procedure_template_call_bindings"', 'T661 a binding cannot name a callee its writer cannot read');
 ROLLBACK TO shared_callee;
 RESET ROLE;
 INSERT INTO user_blocks (organization_namespace_id, organization_id, user_id)
 VALUES ('30000000-0000-7000-8000-000000000002', '20000000-0000-7000-8000-000000000002', '10000000-0000-7000-8000-000000000001');
 SET ROLE authenticated;
-SELECT is(pg_temp.bind_shared_callee(), '42501', 'T662 a binding cannot name a callee of an organization blocking its writer');
+SELECT throws_ok('SELECT pg_temp.bind_shared_callee()', '42501',
+  'new row violates row-level security policy for table "procedure_template_call_bindings"', 'T662 a binding cannot name a callee of an organization blocking its writer');
 ROLLBACK TO shared_callee;
 
 -- Probes naming the variable of the hidden template, or a variable no row holds.
 CREATE FUNCTION pg_temp.require_origin(variable UUID) RETURNS TEXT LANGUAGE sql AS $$
-  SELECT pg_temp.refusal(format($statement$INSERT INTO procedure_template_origin_requirements (namespace_id, id, organization_namespace_id, organization_id,
+  SELECT format($statement$INSERT INTO procedure_template_origin_requirements (namespace_id, id, organization_namespace_id, organization_id,
       procedure_template_namespace_id, procedure_template_id, input_variable_namespace_id, input_variable_id, required_template_namespace_id, required_template_id,
       required_variable_namespace_id, required_variable_id, presence_id, range_enforcement_id)
     VALUES ('30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000075', '30000000-0000-7000-8000-000000000001',
       '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000070',
       '30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000071', '30000000-0000-7000-8000-000000000002',
-      '0e000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', %L, 'required', 'strict'); SET CONSTRAINTS ALL IMMEDIATE$statement$, variable))
+      '0e000000-0000-7000-8000-000000000002', '30000000-0000-7000-8000-000000000002', %L, 'required', 'strict'); SET CONSTRAINTS ALL IMMEDIATE$statement$, variable)
 $$;
 GRANT EXECUTE ON FUNCTION pg_temp.require_origin(UUID) TO authenticated;
 CREATE FUNCTION pg_temp.value_of(declaration UUID) RETURNS TEXT LANGUAGE sql AS $$
-  SELECT pg_temp.refusal(format($statement$INSERT INTO public.values (namespace_id, id, organization_namespace_id, organization_id, resource_namespace_id, resource_id,
+  SELECT format($statement$INSERT INTO public.values (namespace_id, id, organization_namespace_id, organization_id, resource_namespace_id, resource_id,
       table_name_id, declaration_owner_namespace_id, declaration_owner_id, declaration_namespace_id, declaration_id, value_kind_id, storage_id, text_value)
     VALUES ('30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000076', '30000000-0000-7000-8000-000000000001',
       '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', '0e000000-0000-7000-8000-000000000070',
       'procedure_template_argument_values', '30000000-0000-7000-8000-000000000002', '0e000000-0000-7000-8000-000000000002',
-      '30000000-0000-7000-8000-000000000002', %L, 'text', 'text', 'probe'); SET CONSTRAINTS ALL IMMEDIATE$statement$, declaration))
+      '30000000-0000-7000-8000-000000000002', %L, 'text', 'text', 'probe'); SET CONSTRAINTS ALL IMMEDIATE$statement$, declaration)
 $$;
 GRANT EXECUTE ON FUNCTION pg_temp.value_of(UUID) TO authenticated;
-SELECT is(pg_temp.require_origin('0e000000-0000-7000-8000-000000000009'), '42501',
+SELECT throws_ok(pg_temp.require_origin('0e000000-0000-7000-8000-000000000009'), '42501', 'new row violates row-level security policy for table "procedure_template_origin_requirements"',
   'T480 T663 an origin requirement cannot name a variable of a template its writer cannot read');
-SELECT is(pg_temp.require_origin('0e000000-0000-7000-8000-000000000099'), '42501',
+SELECT throws_ok(pg_temp.require_origin('0e000000-0000-7000-8000-000000000099'), '42501', 'new row violates row-level security policy for table "procedure_template_origin_requirements"',
   'T663 an origin requirement naming a variable no row holds fails as one naming a hidden variable');
-SELECT is(pg_temp.value_of('0e000000-0000-7000-8000-000000000009'), '42501',
+SELECT throws_ok(pg_temp.value_of('0e000000-0000-7000-8000-000000000009'), '42501', 'new row violates row-level security policy for table "values"',
   'T664 a value cannot name a declaration its writer cannot read');
-SELECT is(pg_temp.value_of('0e000000-0000-7000-8000-000000000099'), '42501',
+SELECT throws_ok(pg_temp.value_of('0e000000-0000-7000-8000-000000000099'), '42501', 'new row violates row-level security policy for table "values"',
   'T664 a value naming a declaration no row holds fails as one naming a hidden declaration');
 SELECT pg_temp.create_ownable('0e000000-0000-7000-8000-000000000074');
 SELECT is(pg_temp.refusal($$INSERT INTO procedure_templates (namespace_id, id, organization_namespace_id, organization_id, project_namespace_id, project_id,
