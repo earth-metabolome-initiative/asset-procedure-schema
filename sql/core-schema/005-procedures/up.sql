@@ -3786,18 +3786,18 @@ COMMENT ON VIEW procedure_template_failure_steps IS 'The step that takes the sam
 REVOKE ALL ON procedure_template_failure_steps FROM PUBLIC;
 GRANT SELECT ON procedure_template_failure_steps TO aps_writer;
 
+-- `failed_steps` names the steps the sample failed at under the run, so that the batch is read once.
 CREATE VIEW sample_step_outcomes WITH (security_invoker = true) AS
-SELECT progress.*,
+SELECT progress.parent_procedure_namespace_id, progress.parent_procedure_id, progress.step_namespace_id, progress.step_id, progress.repeated, progress.optional, progress.blocking,
+    progress.asset_namespace_id, progress.asset_id, progress.attempt, progress.decided, progress.failed, progress.skipped,
     progress.failed OR (EXISTS (
         SELECT 1 FROM public.procedure_template_failure_steps answer
         WHERE (answer.failure_step_namespace_id, answer.failure_step_id) = (progress.step_namespace_id, progress.step_id)
     ) AND NOT EXISTS (
         SELECT 1 FROM public.procedure_template_failure_steps answer
-        JOIN public.sample_step_progress answered ON (answered.step_namespace_id, answered.step_id) = (answer.step_namespace_id, answer.step_id)
         WHERE (answer.failure_step_namespace_id, answer.failure_step_id) = (progress.step_namespace_id, progress.step_id)
-          AND (answered.parent_procedure_namespace_id, answered.parent_procedure_id) = (progress.parent_procedure_namespace_id, progress.parent_procedure_id)
-          AND (answered.asset_namespace_id, answered.asset_id) = (progress.asset_namespace_id, progress.asset_id) AND answered.failed)
-    ) OR EXISTS (
+          AND (answer.step_namespace_id::TEXT || answer.step_id::TEXT) = ANY (progress.failed_steps))
+    ) OR (progress.failed_steps IS NOT NULL AND EXISTS (
         WITH RECURSIVE upstream (step_namespace_id, step_id) AS (
             SELECT edge.predecessor_step_namespace_id, edge.predecessor_step_id
             FROM public.procedure_template_step_edges edge
@@ -3807,13 +3807,16 @@ SELECT progress.*,
             FROM public.procedure_template_step_edges edge
             JOIN upstream ON (edge.successor_step_namespace_id, edge.successor_step_id) = (upstream.step_namespace_id, upstream.step_id))
         SELECT 1 FROM upstream
-        JOIN public.sample_step_progress earlier ON (earlier.step_namespace_id, earlier.step_id) = (upstream.step_namespace_id, upstream.step_id)
-        WHERE (earlier.parent_procedure_namespace_id, earlier.parent_procedure_id) = (progress.parent_procedure_namespace_id, progress.parent_procedure_id)
-          AND (earlier.asset_namespace_id, earlier.asset_id) = (progress.asset_namespace_id, progress.asset_id) AND earlier.failed) AS lost,
+        WHERE (upstream.step_namespace_id::TEXT || upstream.step_id::TEXT) = ANY (progress.failed_steps))) AS lost,
     progress.skipped OR (progress.attempt % 4 = 2 AND (NOT progress.repeated OR progress.decided = progress.attempt)) AS closed
-FROM public.sample_step_progress progress;
+FROM (
+    SELECT sample.*, array_agg(sample.step_namespace_id::TEXT || sample.step_id::TEXT) FILTER (WHERE sample.failed)
+        OVER (PARTITION BY sample.parent_procedure_namespace_id, sample.parent_procedure_id, sample.asset_namespace_id, sample.asset_id) AS failed_steps
+    FROM public.sample_step_progress sample
+) progress;
 COMMENT ON VIEW sample_step_outcomes IS 'Whether each step closed for each sample, and whether the sample left the flow at that step or before it.';
 -- Where each sample stands at each step, S0 not reached, S1 ready, S2 in a run, S3 awaiting its decision, S4 decided again, S5 closed, S6 ready for a new attempt, S7 skipped and S8 failed.
+-- `batch_steps` names the steps whose batch holds the sample, and `open_steps` those of them still to close for it.
 CREATE VIEW sample_step_states WITH (security_invoker = true) AS
 SELECT sample.parent_procedure_namespace_id, sample.parent_procedure_id, sample.step_namespace_id, sample.step_id, sample.asset_namespace_id, sample.asset_id,
     CASE WHEN sample.attempt > 0 THEN sample.attempt / 4 ELSE 1 END AS iteration,
@@ -3839,12 +3842,8 @@ SELECT sample.parent_procedure_namespace_id, sample.parent_procedure_id, sample.
                   AND (NOT before.optional OR EXISTS (SELECT 1 FROM public.procedures run
                       WHERE (run.parent_procedure_namespace_id, run.parent_procedure_id, run.step_namespace_id, run.step_id) = (sample.parent_procedure_namespace_id, sample.parent_procedure_id, before.namespace_id, before.id)
                         AND run.status_id = 'in_progress'))
-              WHEN EXISTS (SELECT 1 FROM public.sample_step_batches shared
-                  WHERE (shared.parent_procedure_namespace_id, shared.parent_procedure_id, shared.step_namespace_id, shared.step_id, shared.asset_namespace_id, shared.asset_id)
-                      = (sample.parent_procedure_namespace_id, sample.parent_procedure_id, before.namespace_id, before.id, sample.asset_namespace_id, sample.asset_id)) THEN
-                  EXISTS (SELECT 1 FROM public.sample_step_outcomes earlier
-                      WHERE (earlier.parent_procedure_namespace_id, earlier.parent_procedure_id, earlier.step_namespace_id, earlier.step_id) = (sample.parent_procedure_namespace_id, sample.parent_procedure_id, before.namespace_id, before.id)
-                        AND (earlier.asset_namespace_id, earlier.asset_id) = (sample.asset_namespace_id, sample.asset_id) AND NOT earlier.lost AND NOT earlier.closed AND (NOT before.optional OR earlier.attempt % 4 = 3))
+              WHEN (before.namespace_id::TEXT || before.id::TEXT) = ANY (sample.batch_steps) THEN
+                  coalesce((before.namespace_id::TEXT || before.id::TEXT) = ANY (sample.open_steps), FALSE)
               ELSE EXISTS (SELECT 1 FROM public.sample_step_outcomes earlier
                   WHERE (earlier.parent_procedure_namespace_id, earlier.parent_procedure_id, earlier.step_namespace_id, earlier.step_id) = (sample.parent_procedure_namespace_id, sample.parent_procedure_id, before.namespace_id, before.id)
                     AND NOT earlier.lost AND NOT earlier.closed AND (NOT before.optional OR earlier.attempt % 4 = 3))
@@ -3852,7 +3851,14 @@ SELECT sample.parent_procedure_namespace_id, sample.parent_procedure_id, sample.
         ELSE 'S1'
     END AS situation_id,
     sample.lost, sample.closed
-FROM public.sample_step_outcomes sample;
+FROM (
+    SELECT outcome.*,
+        array_agg(outcome.step_namespace_id::TEXT || outcome.step_id::TEXT)
+            OVER (PARTITION BY outcome.parent_procedure_namespace_id, outcome.parent_procedure_id, outcome.asset_namespace_id, outcome.asset_id) AS batch_steps,
+        array_agg(outcome.step_namespace_id::TEXT || outcome.step_id::TEXT) FILTER (WHERE NOT outcome.lost AND NOT outcome.closed AND (NOT outcome.optional OR outcome.attempt % 4 = 3))
+            OVER (PARTITION BY outcome.parent_procedure_namespace_id, outcome.parent_procedure_id, outcome.asset_namespace_id, outcome.asset_id) AS open_steps
+    FROM public.sample_step_outcomes outcome
+) sample;
 COMMENT ON VIEW sample_step_states IS 'Where each sample of the batch of a step stands at that step under a run, with its pass, from not reached to closed, skipped or failed.';
 -- When the time of each sample not yet taken at a limited step runs out, the
 -- earliest over the limits of the step. A limit counts from the end of the
