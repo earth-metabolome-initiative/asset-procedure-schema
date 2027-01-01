@@ -15,7 +15,7 @@ aps-authz-resource_kind.workspace = true
 aps-value_kinds.workspace = true
 aps-procedure_templates.workspace = true
 aps-values.workspace = true
-aps-procedure_template_origin_requirements.workspace = true
+aps-procedure_template_step_alternatives.workspace = true
 
 [lints]
 workspace = true

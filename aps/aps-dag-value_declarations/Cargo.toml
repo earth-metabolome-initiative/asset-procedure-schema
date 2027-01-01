@@ -28,7 +28,6 @@ aps-procedure_template_origin_requirements.workspace = true
 aps-procedure_template_parameters.workspace = true
 aps-stop_kinds.workspace = true
 aps-procedure_template_step_alternatives.workspace = true
-aps-procedure_template_origin_conditions.workspace = true
 aps-procedure_template_steps.workspace = true
 aps-procedure_values.workspace = true
 aps-retrieval_procedure_templates.workspace = true

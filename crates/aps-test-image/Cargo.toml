@@ -4,7 +4,7 @@ version = "0.1.0"
 edition.workspace = true
 
 [dependencies]
-connetto-schema-lint = { git = "https://github.com/connetto-rs/connetto-schema", rev = "62b81108a4b9edbdedc9df7e10b2df1a00a33f46" }
+connetto-schema-lint = { git = "https://github.com/connetto-rs/connetto-schema", rev = "4b497b5f51d68e581db83fe294ce9fd53b94185e" }
 pg_diesel = { git = "https://github.com/connetto-rs/pg_diesel", branch = "main", default-features = false, features = [
   "postgres-18",
   "test-support",

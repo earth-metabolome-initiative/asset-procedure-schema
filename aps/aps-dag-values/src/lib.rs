@@ -135,11 +135,11 @@ pub use aps_procedure_template_constraints::ProcedureTemplateConstraintArgumentV
 #[doc(no_inline)]
 pub use aps_procedure_template_constraints::procedure_template_constraint_argument_values;
 #[doc(no_inline)]
-pub use aps_procedure_template_origin_conditions;
+pub use aps_procedure_template_origin_requirements;
 #[doc(no_inline)]
-pub use aps_procedure_template_origin_conditions::ProcedureTemplateOriginConditionValue;
+pub use aps_procedure_template_origin_requirements::ProcedureTemplateOriginConditionValue;
 #[doc(no_inline)]
-pub use aps_procedure_template_origin_conditions::procedure_template_origin_condition_values;
+pub use aps_procedure_template_origin_requirements::procedure_template_origin_condition_values;
 #[doc(no_inline)]
 pub use aps_procedure_template_parameters;
 #[doc(no_inline)]

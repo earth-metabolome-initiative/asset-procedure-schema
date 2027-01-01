@@ -1059,13 +1059,13 @@ pub mod procedure_template_call_bindings_model {
                 child_direction_id
             ),
             (
-                ::aps_procedure_template_origin_requirements::procedure_template_variables::namespace_id,
-                ::aps_procedure_template_origin_requirements::procedure_template_variables::id,
-                ::aps_procedure_template_origin_requirements::procedure_template_variables::procedure_template_namespace_id,
-                ::aps_procedure_template_origin_requirements::procedure_template_variables::procedure_template_id,
-                ::aps_procedure_template_origin_requirements::procedure_template_variables::organization_namespace_id,
-                ::aps_procedure_template_origin_requirements::procedure_template_variables::organization_id,
-                ::aps_procedure_template_origin_requirements::procedure_template_variables::direction_id
+                ::aps_procedure_template_step_alternatives::procedure_template_variables::namespace_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_variables::id,
+                ::aps_procedure_template_step_alternatives::procedure_template_variables::procedure_template_namespace_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_variables::procedure_template_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_variables::organization_namespace_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_variables::organization_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_variables::direction_id
             )
         )
     )]
@@ -1440,7 +1440,7 @@ pub mod procedure_template_call_bindings_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_call_bindings,
-        ::aps_procedure_template_origin_requirements::procedure_template_variables
+        ::aps_procedure_template_step_alternatives::procedure_template_variables
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_call_bindings,
@@ -2424,3 +2424,484 @@ pub mod procedure_template_step_alternatives_model {
     );
 }
 pub use procedure_template_step_alternatives_model::*;
+pub mod procedure_template_variables_model {
+    #[derive(
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+        ::diesel::Queryable,
+        ::diesel::Selectable,
+        ::diesel::Identifiable,
+        ::diesel::Associations,
+        ::diesel_builders::prelude::TableModel,
+    )]
+    /// A variable of a template, which each run of the template holds under its
+    /// name.
+    #[table_model(ancestors(aps_value_kinds::value_declarations))]
+    #[table_model(error = ::validation_errors::ValidationError)]
+    #[table_model(record_error = ::validation_errors::ValidationError)]
+    #[diesel(
+        belongs_to(
+            aps_procedure_template_step_alternatives::VariableDirection,
+            foreign_key = direction_id
+        )
+    )]
+    #[diesel(primary_key(
+        procedure_template_namespace_id,
+        procedure_template_id,
+        namespace_id,
+        id
+    ))]
+    #[table_model(
+        foreign_key(
+            (
+                procedure_template_namespace_id,
+                procedure_template_id,
+                root_kind,
+                organization_namespace_id,
+                organization_id
+            ),
+            (
+                ::aps_procedure_templates::procedure_templates::namespace_id,
+                ::aps_procedure_templates::procedure_templates::id,
+                ::aps_procedure_templates::procedure_templates::kind,
+                ::aps_procedure_templates::procedure_templates::organization_namespace_id,
+                ::aps_procedure_templates::procedure_templates::organization_id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (
+                procedure_template_namespace_id,
+                procedure_template_id,
+                previous_of_variable_namespace_id,
+                previous_of_variable_id,
+                organization_namespace_id,
+                organization_id
+            ),
+            (
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::id,
+                ::aps_value_kinds::value_declarations::organization_namespace_id,
+                ::aps_value_kinds::value_declarations::organization_id
+            )
+        )
+    )]
+    #[table_model(
+        foreign_key(
+            (direction_id),
+            (::aps_procedure_template_step_alternatives::variable_directions::id)
+        )
+    )]
+    #[table_model(default(
+        aps_value_kinds::value_declarations::table_name_id,
+        ::aps_public_table_kind::TableKind::ProcedureTemplateVariables
+    ))]
+    #[diesel(table_name = procedure_template_variables)]
+    pub struct ProcedureTemplateVariable {
+        /// Namespace this row's identifier lives in.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        namespace_id: ::rosetta_uuid::Uuid,
+        /// Identifier of the declaration this row specialises.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        id: ::rosetta_uuid::Uuid,
+        /// Constant `procedure_template_variables`, the table of this row.
+        #[table_model(generated)]
+        #[diesel(sql_type = ::aps_public_table_kind::sql_types::TableKind)]
+        table_name_id: ::aps_public_table_kind::TableKind,
+        /// Namespace of `procedure_template_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        procedure_template_namespace_id: ::rosetta_uuid::Uuid,
+        /// Template declaring the variable, which owns the declaration.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        procedure_template_id: ::rosetta_uuid::Uuid,
+        /// Archive state copied from the declaration this row specialises.
+        #[same_as(aps_value_kinds::value_declarations::archived)]
+        #[table_model(database_default)]
+        #[infallible]
+        archived: bool,
+        /// Namespace of `organization_id`.
+        #[same_as(aps_value_kinds::value_declarations::organization_namespace_id)]
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// connetto organization owning the template.
+        #[same_as(aps_value_kinds::value_declarations::organization_id)]
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_id: ::rosetta_uuid::Uuid,
+        /// Resource kind of the template copy holding this row, `ownable` for a
+        /// live template.
+        #[table_model(database_default)]
+        #[infallible]
+        #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
+        root_kind: ::aps_authz_resource_kind::ResourceKind,
+        /// Name of the variable, which the rules of the template read.
+        name: String,
+        /// What the variable holds.
+        description: Option<String>,
+        /// Whether the variable is an input, an output or local.
+        #[infallible]
+        direction_id: String,
+        /// Whether the variable may be written once its run closed.
+        #[table_model(database_default)]
+        #[infallible]
+        fillable_after_close: bool,
+        /// Namespace of `previous_of_variable_id`.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        previous_of_variable_namespace_id: Option<::rosetta_uuid::Uuid>,
+        /// Variable of the template whose value on the pass before this
+        /// variable holds on each pass of a repeated step.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        previous_of_variable_id: Option<::rosetta_uuid::Uuid>,
+    }
+    ::diesel_builders::prelude::unique_index!(
+        procedure_template_variables::procedure_template_namespace_id,
+        procedure_template_variables::procedure_template_id,
+        procedure_template_variables::name,
+        procedure_template_variables::organization_namespace_id,
+        procedure_template_variables::organization_id
+    );
+    ::diesel_builders::prelude::unique_index!(
+        procedure_template_variables::namespace_id,
+        procedure_template_variables::id,
+        procedure_template_variables::procedure_template_namespace_id,
+        procedure_template_variables::procedure_template_id,
+        procedure_template_variables::organization_namespace_id,
+        procedure_template_variables::organization_id,
+        procedure_template_variables::direction_id
+    );
+    impl ::diesel_builders::ValidateColumn<procedure_template_variables::name>
+        for <procedure_template_variables::table as ::diesel_builders::TableExt>::NewValues
+    {
+        type Error = ::validation_errors::ValidationError;
+        #[inline]
+        fn validate_column(name: &String) -> Result<(), Self::Error> {
+            use diesel::Column;
+            if name.is_empty() {
+                return Err(
+                    ::validation_errors::ValidationError::empty(
+                        <crate::procedure_template_variables::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        crate::procedure_template_variables::name::NAME,
+                    ),
+                );
+            }
+            if name.chars().count() > 255usize {
+                return Err(
+                    ::validation_errors::ValidationError::exceeds_max_length(
+                        <crate::procedure_template_variables::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        crate::procedure_template_variables::name::NAME,
+                        255usize,
+                    ),
+                );
+            }
+            Ok(())
+        }
+    }
+    impl ::diesel_builders::ValidateColumn<procedure_template_variables::description>
+        for <procedure_template_variables::table as ::diesel_builders::TableExt>::NewValues
+    {
+        type Error = ::validation_errors::ValidationError;
+        #[inline]
+        fn validate_column(description: &String) -> Result<(), Self::Error> {
+            use diesel::Column;
+            if description.is_empty() {
+                return Err(
+                    ::validation_errors::ValidationError::empty(
+                        <crate::procedure_template_variables::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        crate::procedure_template_variables::description::NAME,
+                    ),
+                );
+            }
+            if description.chars().count() > 8192usize {
+                return Err(
+                    ::validation_errors::ValidationError::exceeds_max_length(
+                        <crate::procedure_template_variables::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        crate::procedure_template_variables::description::NAME,
+                        8192usize,
+                    ),
+                );
+            }
+            Ok(())
+        }
+    }
+    impl ::diesel_builders::ValidateRecord<procedure_template_variables::table>
+        for <procedure_template_variables::table as ::diesel_builders::TableExt>::NewValues
+    {
+        #[inline]
+        fn validate_record(&self) -> Result<(), ::validation_errors::ValidationError> {
+            use diesel::Column;
+            if let (Some(previous_of_variable_namespace_id), Some(previous_of_variable_id)) = (
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_template_variables::previous_of_variable_namespace_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    procedure_template_variables::previous_of_variable_id,
+                >>::may_get_column_ref(self),
+            ) && (*previous_of_variable_namespace_id).is_none()
+                != (*previous_of_variable_id).is_none()
+            {
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::procedure_template_variables::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[
+                            crate::procedure_template_variables::previous_of_variable_namespace_id::NAME,
+                            crate::procedure_template_variables::previous_of_variable_id::NAME,
+                        ],
+                        "(previous_of_variable_namespace_id IS NULL) = (previous_of_variable_id IS NULL)",
+                    ),
+                );
+            }
+            Ok(())
+        }
+    }
+    impl ::diesel_builders::GetColumn<aps_value_kinds::value_declarations::owner_namespace_id>
+        for ProcedureTemplateVariable
+    {
+        fn get_column_ref(
+            &self,
+        ) -> &<procedure_template_variables::procedure_template_namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
+            &self.procedure_template_namespace_id
+        }
+    }
+    impl ::diesel_builders::GetColumn<aps_value_kinds::value_declarations::owner_id>
+        for ProcedureTemplateVariable
+    {
+        fn get_column_ref(
+            &self,
+        ) -> &<procedure_template_variables::procedure_template_id as ::diesel_builders::ColumnTyped>::ColumnType{
+            &self.procedure_template_id
+        }
+    }
+    impl ::diesel_builders::GetColumn<aps_value_kinds::value_declarations::namespace_id>
+        for ProcedureTemplateVariable
+    {
+        fn get_column_ref(
+            &self,
+        ) -> &<procedure_template_variables::namespace_id as ::diesel_builders::ColumnTyped>::ColumnType{
+            &self.namespace_id
+        }
+    }
+    impl ::diesel_builders::GetColumn<aps_value_kinds::value_declarations::id>
+        for ProcedureTemplateVariable
+    {
+        fn get_column_ref(
+            &self,
+        ) -> &<procedure_template_variables::id as ::diesel_builders::ColumnTyped>::ColumnType
+        {
+            &self.id
+        }
+    }
+    impl ProcedureTemplateVariable {
+        /// Returns the primary key of this row.
+        #[inline]
+        #[must_use]
+        pub fn key(&self) -> ProcedureTemplateVariableKey {
+            ProcedureTemplateVariableKey {
+                procedure_template_namespace_id: self.procedure_template_namespace_id,
+                procedure_template_id: self.procedure_template_id,
+                namespace_id: self.namespace_id,
+                id: self.id,
+            }
+        }
+    }
+    /// The primary key of a row of `procedure_template_variables`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
+    pub struct ProcedureTemplateVariableKey {
+        /// The `procedure_template_namespace_id` column of the key.
+        pub procedure_template_namespace_id: ::rosetta_uuid::Uuid,
+        /// The `procedure_template_id` column of the key.
+        pub procedure_template_id: ::rosetta_uuid::Uuid,
+        /// The `namespace_id` column of the key.
+        pub namespace_id: ::rosetta_uuid::Uuid,
+        /// The `id` column of the key.
+        pub id: ::rosetta_uuid::Uuid,
+    }
+    /// Sets the primary key of a `procedure_template_variables` row from one
+    /// key on its builder.
+    pub trait SetProcedureTemplateVariableKey: Sized {
+        /// Sets every column of the primary key from `key`.
+        fn key_ref(&mut self, key: ProcedureTemplateVariableKey) -> &mut Self;
+        /// Sets every column of the primary key from `key`.
+        #[inline]
+        #[must_use]
+        fn key(mut self, key: ProcedureTemplateVariableKey) -> Self {
+            self.key_ref(key);
+            self
+        }
+    }
+    impl<T> SetProcedureTemplateVariableKey for T
+    where
+        T: ::diesel::associations::HasTable<Table = procedure_template_variables::table>
+            + ::diesel_builders::SetColumn<
+                procedure_template_variables::procedure_template_namespace_id,
+            > + ::diesel_builders::SetColumn<procedure_template_variables::procedure_template_id>
+            + ::diesel_builders::SetColumn<procedure_template_variables::namespace_id>
+            + ::diesel_builders::SetColumn<procedure_template_variables::id>
+            + ::diesel_builders::SetColumn<::aps_value_kinds::value_declarations::owner_namespace_id>
+            + ::diesel_builders::SetColumn<::aps_value_kinds::value_declarations::owner_id>
+            + ::diesel_builders::SetColumn<::aps_value_kinds::value_declarations::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_value_kinds::value_declarations::id>,
+    {
+        #[inline]
+        fn key_ref(&mut self, key: ProcedureTemplateVariableKey) -> &mut Self {
+            ::diesel_builders::SetColumn::<
+                procedure_template_variables::procedure_template_namespace_id,
+            >::set_column(self, key.procedure_template_namespace_id);
+            ::diesel_builders::SetColumn::<
+                procedure_template_variables::procedure_template_id,
+            >::set_column(self, key.procedure_template_id);
+            ::diesel_builders::SetColumn::<procedure_template_variables::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<procedure_template_variables::id>::set_column(
+                self, key.id,
+            );
+            ::diesel_builders::SetColumn::<
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+            >::set_column(self, key.procedure_template_namespace_id);
+            ::diesel_builders::SetColumn::<
+                ::aps_value_kinds::value_declarations::owner_id,
+            >::set_column(self, key.procedure_template_id);
+            ::diesel_builders::SetColumn::<
+                ::aps_value_kinds::value_declarations::namespace_id,
+            >::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<::aps_value_kinds::value_declarations::id>::set_column(
+                self, key.id,
+            );
+            self
+        }
+    }
+    impl From<ProcedureTemplateVariableKey> for ::aps_value_kinds::ValueDeclarationKey {
+        #[inline]
+        fn from(key: ProcedureTemplateVariableKey) -> Self {
+            Self {
+                owner_namespace_id: key.procedure_template_namespace_id,
+                owner_id: key.procedure_template_id,
+                namespace_id: key.namespace_id,
+                id: key.id,
+            }
+        }
+    }
+    impl ::diesel::expression_methods::EqAll<ProcedureTemplateVariableKey>
+        for (
+            procedure_template_variables::procedure_template_namespace_id,
+            procedure_template_variables::procedure_template_id,
+            procedure_template_variables::namespace_id,
+            procedure_template_variables::id,
+        )
+    {
+        type Output = <(
+            procedure_template_variables::procedure_template_namespace_id,
+            procedure_template_variables::procedure_template_id,
+            procedure_template_variables::namespace_id,
+            procedure_template_variables::id,
+        ) as ::diesel::expression_methods::EqAll<(
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+        )>>::Output;
+        #[inline]
+        fn eq_all(self, key: ProcedureTemplateVariableKey) -> Self::Output {
+            ::diesel::expression_methods::EqAll::eq_all(
+                self,
+                (
+                    key.procedure_template_namespace_id,
+                    key.procedure_template_id,
+                    key.namespace_id,
+                    key.id,
+                ),
+            )
+        }
+    }
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        procedure_template_variables,
+        ::aps_procedure_templates::procedure_templates
+    );
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        procedure_template_variables,
+        ::aps_value_kinds::value_declarations
+    );
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        procedure_template_variables,
+        ::aps_procedure_template_step_alternatives::variable_directions
+    );
+}
+pub use procedure_template_variables_model::*;
+pub mod variable_directions_model {
+    #[derive(
+        Clone,
+        Default,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+        ::diesel::Queryable,
+        ::diesel::Selectable,
+        ::diesel::Identifiable,
+        ::diesel_builders::prelude::TableModel,
+    )]
+    /// Whether a template's caller fills a variable, reads it back, or neither.
+    #[table_model(error = ::validation_errors::ValidationError)]
+    #[diesel(table_name = variable_directions)]
+    pub struct VariableDirection {
+        /// Direction name.
+        id: String,
+    }
+    impl ::diesel_builders::ValidateColumn<variable_directions::id>
+        for <variable_directions::table as ::diesel_builders::TableExt>::NewValues
+    {
+        type Error = ::validation_errors::ValidationError;
+        #[inline]
+        fn validate_column(id: &String) -> Result<(), Self::Error> {
+            use diesel::Column;
+            if id.is_empty() {
+                return Err(::validation_errors::ValidationError::empty(
+                    <crate::variable_directions::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::variable_directions::id::NAME,
+                ));
+            }
+            if id.chars().count() > 63usize {
+                return Err(::validation_errors::ValidationError::exceeds_max_length(
+                    <crate::variable_directions::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::variable_directions::id::NAME,
+                    63usize,
+                ));
+            }
+            Ok(())
+        }
+    }
+}
+pub use variable_directions_model::*;

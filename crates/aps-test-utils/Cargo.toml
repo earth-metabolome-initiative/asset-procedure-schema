@@ -13,7 +13,6 @@ aps-procedure_template_steps.workspace = true
 aps-procedure_templates.workspace = true
 aps-resources.workspace = true
 aps-slot_roles.workspace = true
-aps-user_grants.workspace = true
 aps-users.workspace = true
 aps-test-image = { path = "../aps-test-image" }
 connetto-core = { git = "https://github.com/connetto-rs/connetto-rs", branch = "main", default-features = false, features = [
