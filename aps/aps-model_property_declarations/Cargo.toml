@@ -14,11 +14,10 @@ rosetta-utc.workspace = true
 rosetta-uuid.workspace = true
 aps-authz-resource_kind.workspace = true
 aps-assets.workspace = true
-aps-procedures.workspace = true
-aps-quantity_kinds.workspace = true
+aps-procedure_statuses.workspace = true
+aps-value_declarations.workspace = true
 aps-values.workspace = true
 aps-asset_models.workspace = true
-aps-procedure_template_variables.workspace = true
 aps-procedure_templates.workspace = true
 
 [lints]

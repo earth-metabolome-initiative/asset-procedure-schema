@@ -288,12 +288,12 @@ pub mod procedure_values_model {
                 organization_id
             ),
             (
-                ::aps_procedures::procedures::namespace_id,
-                ::aps_procedures::procedures::id,
-                ::aps_procedures::procedures::procedure_template_namespace_id,
-                ::aps_procedures::procedures::procedure_template_id,
-                ::aps_procedures::procedures::organization_namespace_id,
-                ::aps_procedures::procedures::organization_id
+                ::aps_procedure_statuses::procedures::namespace_id,
+                ::aps_procedure_statuses::procedures::id,
+                ::aps_procedure_statuses::procedures::procedure_template_namespace_id,
+                ::aps_procedure_statuses::procedures::procedure_template_id,
+                ::aps_procedure_statuses::procedures::organization_namespace_id,
+                ::aps_procedure_statuses::procedures::organization_id
             )
         )
     )]
@@ -306,10 +306,10 @@ pub mod procedure_values_model {
                 variable_id
             ),
             (
-                ::aps_quantity_kinds::value_declarations::owner_namespace_id,
-                ::aps_quantity_kinds::value_declarations::owner_id,
-                ::aps_quantity_kinds::value_declarations::namespace_id,
-                ::aps_quantity_kinds::value_declarations::id
+                ::aps_value_declarations::value_declarations::owner_namespace_id,
+                ::aps_value_declarations::value_declarations::owner_id,
+                ::aps_value_declarations::value_declarations::namespace_id,
+                ::aps_value_declarations::value_declarations::id
             )
         )
     )]
@@ -503,8 +503,8 @@ pub mod procedure_values_model {
         /// namespace_id, id)` references.
         #[inline]
         #[must_use]
-        pub fn variable_key(&self) -> ::aps_quantity_kinds::ValueDeclarationKey {
-            ::aps_quantity_kinds::ValueDeclarationKey {
+        pub fn variable_key(&self) -> ::aps_value_declarations::ValueDeclarationKey {
+            ::aps_value_declarations::ValueDeclarationKey {
                 owner_namespace_id: self.procedure_template_namespace_id,
                 owner_id: self.procedure_template_id,
                 namespace_id: self.variable_namespace_id,
@@ -635,13 +635,15 @@ pub mod procedure_values_model {
     pub trait SetProcedureValueVariableKey: Sized {
         /// Sets `procedure_template_namespace_id`, `procedure_template_id`,
         /// `variable_namespace_id`, `variable_id` from `key`.
-        fn variable_key_ref(&mut self, key: ::aps_quantity_kinds::ValueDeclarationKey)
-        -> &mut Self;
+        fn variable_key_ref(
+            &mut self,
+            key: ::aps_value_declarations::ValueDeclarationKey,
+        ) -> &mut Self;
         /// Sets `procedure_template_namespace_id`, `procedure_template_id`,
         /// `variable_namespace_id`, `variable_id` from `key`.
         #[inline]
         #[must_use]
-        fn variable_key(mut self, key: ::aps_quantity_kinds::ValueDeclarationKey) -> Self {
+        fn variable_key(mut self, key: ::aps_value_declarations::ValueDeclarationKey) -> Self {
             self.variable_key_ref(key);
             self
         }
@@ -656,7 +658,7 @@ pub mod procedure_values_model {
         #[inline]
         fn variable_key_ref(
             &mut self,
-            key: ::aps_quantity_kinds::ValueDeclarationKey,
+            key: ::aps_value_declarations::ValueDeclarationKey,
         ) -> &mut Self {
             ::diesel_builders::SetColumn::<
                 procedure_values::procedure_template_namespace_id,
@@ -677,11 +679,14 @@ pub mod procedure_values_model {
         procedure_values,
         ::aps_app_installations::app_installations
     );
-    ::diesel::allow_tables_to_appear_in_same_query!(procedure_values, ::aps_procedures::procedures);
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        procedure_values,
+        ::aps_procedure_statuses::procedures
+    );
     ::diesel::allow_tables_to_appear_in_same_query!(procedure_values, ::aps_users::users);
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_values,
-        ::aps_quantity_kinds::value_declarations
+        ::aps_value_declarations::value_declarations
     );
     ::diesel::allow_tables_to_appear_in_same_query!(procedure_values, ::aps_values::values);
 }

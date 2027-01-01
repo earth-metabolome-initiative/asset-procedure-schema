@@ -441,10 +441,10 @@ pub mod procedure_decision_evaluation_inputs_model {
                 unwritten_variable_id
             ),
             (
-                ::aps_quantity_kinds::value_declarations::owner_namespace_id,
-                ::aps_quantity_kinds::value_declarations::owner_id,
-                ::aps_quantity_kinds::value_declarations::namespace_id,
-                ::aps_quantity_kinds::value_declarations::id
+                ::aps_value_declarations::value_declarations::owner_namespace_id,
+                ::aps_value_declarations::value_declarations::owner_id,
+                ::aps_value_declarations::value_declarations::namespace_id,
+                ::aps_value_declarations::value_declarations::id
             )
         )
     )]
@@ -729,8 +729,10 @@ pub mod procedure_decision_evaluation_inputs_model {
         /// `None` while one of its columns is null.
         #[inline]
         #[must_use]
-        pub fn unwritten_variable_key(&self) -> Option<::aps_quantity_kinds::ValueDeclarationKey> {
-            Some(::aps_quantity_kinds::ValueDeclarationKey {
+        pub fn unwritten_variable_key(
+            &self,
+        ) -> Option<::aps_value_declarations::ValueDeclarationKey> {
+            Some(::aps_value_declarations::ValueDeclarationKey {
                 owner_namespace_id: self.unwritten_variable_template_namespace_id?,
                 owner_id: self.unwritten_variable_template_id?,
                 namespace_id: self.unwritten_variable_namespace_id?,
@@ -816,7 +818,7 @@ pub mod procedure_decision_evaluation_inputs_model {
         /// `unwritten_variable_id` from `key`.
         fn unwritten_variable_key_ref(
             &mut self,
-            key: ::aps_quantity_kinds::ValueDeclarationKey,
+            key: ::aps_value_declarations::ValueDeclarationKey,
         ) -> &mut Self;
         /// Sets `unwritten_variable_template_namespace_id`,
         /// `unwritten_variable_template_id`, `unwritten_variable_namespace_id`,
@@ -825,7 +827,7 @@ pub mod procedure_decision_evaluation_inputs_model {
         #[must_use]
         fn unwritten_variable_key(
             mut self,
-            key: ::aps_quantity_kinds::ValueDeclarationKey,
+            key: ::aps_value_declarations::ValueDeclarationKey,
         ) -> Self {
             self.unwritten_variable_key_ref(key);
             self
@@ -846,7 +848,7 @@ pub mod procedure_decision_evaluation_inputs_model {
         #[inline]
         fn unwritten_variable_key_ref(
             &mut self,
-            key: ::aps_quantity_kinds::ValueDeclarationKey,
+            key: ::aps_value_declarations::ValueDeclarationKey,
         ) -> &mut Self {
             ::diesel_builders::SetColumn::<
                 procedure_decision_evaluation_inputs::unwritten_variable_template_namespace_id,
@@ -869,7 +871,7 @@ pub mod procedure_decision_evaluation_inputs_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_decision_evaluation_inputs,
-        ::aps_quantity_kinds::value_declarations
+        ::aps_value_declarations::value_declarations
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_decision_evaluation_inputs,
@@ -1486,10 +1488,10 @@ pub mod procedure_decision_inputs_model {
                 unwritten_variable_id
             ),
             (
-                ::aps_quantity_kinds::value_declarations::owner_namespace_id,
-                ::aps_quantity_kinds::value_declarations::owner_id,
-                ::aps_quantity_kinds::value_declarations::namespace_id,
-                ::aps_quantity_kinds::value_declarations::id
+                ::aps_value_declarations::value_declarations::owner_namespace_id,
+                ::aps_value_declarations::value_declarations::owner_id,
+                ::aps_value_declarations::value_declarations::namespace_id,
+                ::aps_value_declarations::value_declarations::id
             )
         )
     )]
@@ -1777,8 +1779,10 @@ pub mod procedure_decision_inputs_model {
         /// `None` while one of its columns is null.
         #[inline]
         #[must_use]
-        pub fn unwritten_variable_key(&self) -> Option<::aps_quantity_kinds::ValueDeclarationKey> {
-            Some(::aps_quantity_kinds::ValueDeclarationKey {
+        pub fn unwritten_variable_key(
+            &self,
+        ) -> Option<::aps_value_declarations::ValueDeclarationKey> {
+            Some(::aps_value_declarations::ValueDeclarationKey {
                 owner_namespace_id: self.unwritten_variable_template_namespace_id?,
                 owner_id: self.unwritten_variable_template_id?,
                 namespace_id: self.unwritten_variable_namespace_id?,
@@ -1858,7 +1862,7 @@ pub mod procedure_decision_inputs_model {
         /// `unwritten_variable_id` from `key`.
         fn unwritten_variable_key_ref(
             &mut self,
-            key: ::aps_quantity_kinds::ValueDeclarationKey,
+            key: ::aps_value_declarations::ValueDeclarationKey,
         ) -> &mut Self;
         /// Sets `unwritten_variable_template_namespace_id`,
         /// `unwritten_variable_template_id`, `unwritten_variable_namespace_id`,
@@ -1867,7 +1871,7 @@ pub mod procedure_decision_inputs_model {
         #[must_use]
         fn unwritten_variable_key(
             mut self,
-            key: ::aps_quantity_kinds::ValueDeclarationKey,
+            key: ::aps_value_declarations::ValueDeclarationKey,
         ) -> Self {
             self.unwritten_variable_key_ref(key);
             self
@@ -1884,7 +1888,7 @@ pub mod procedure_decision_inputs_model {
         #[inline]
         fn unwritten_variable_key_ref(
             &mut self,
-            key: ::aps_quantity_kinds::ValueDeclarationKey,
+            key: ::aps_value_declarations::ValueDeclarationKey,
         ) -> &mut Self {
             ::diesel_builders::SetColumn::<
                 procedure_decision_inputs::unwritten_variable_template_namespace_id,
@@ -1907,7 +1911,7 @@ pub mod procedure_decision_inputs_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_decision_inputs,
-        ::aps_quantity_kinds::value_declarations
+        ::aps_value_declarations::value_declarations
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_decision_inputs,
@@ -1968,12 +1972,12 @@ pub mod procedure_decisions_model {
                 organization_id
             ),
             (
-                ::aps_procedures::procedures::namespace_id,
-                ::aps_procedures::procedures::id,
-                ::aps_procedures::procedures::procedure_template_namespace_id,
-                ::aps_procedures::procedures::procedure_template_id,
-                ::aps_procedures::procedures::organization_namespace_id,
-                ::aps_procedures::procedures::organization_id
+                ::aps_procedure_statuses::procedures::namespace_id,
+                ::aps_procedure_statuses::procedures::id,
+                ::aps_procedure_statuses::procedures::procedure_template_namespace_id,
+                ::aps_procedure_statuses::procedures::procedure_template_id,
+                ::aps_procedure_statuses::procedures::organization_namespace_id,
+                ::aps_procedure_statuses::procedures::organization_id
             )
         )
     )]
@@ -2509,7 +2513,7 @@ pub mod procedure_decisions_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_decisions,
-        ::aps_procedures::procedures
+        ::aps_procedure_statuses::procedures
     );
     ::diesel::allow_tables_to_appear_in_same_query!(procedure_decisions, ::aps_users::users);
 }

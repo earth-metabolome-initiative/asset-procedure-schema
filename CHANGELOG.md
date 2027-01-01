@@ -54,3 +54,4 @@ All notable changes to this project will be documented in this file.
 * The outcomes, inputs and evaluations of a decision and the reversal of a stop name the run they belong to.
 * An asset model has one drawing per view of `drawing_views`, with `front` among them once it has any. `asset_model_views` lists the views of a model, all taken from its nearest ancestor that has drawings when it has none.
 * `drawing_materials` lists the materials a drawing may name, with how a procedure animation breaks and mixes each.
+* `drawing_poses` holds where everything lies at the end of each lab scene, found by a digest of what the scenes read. A writer asks for missing ones in `drawing_pose_requests`, and the role `pose_service` alone stores them.

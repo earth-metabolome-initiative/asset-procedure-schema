@@ -1177,6 +1177,34 @@ CREATE POLICY drawing_materials_scope_update ON drawing_materials AS RESTRICTIVE
   WITH CHECK ((SELECT authz.scope_allows('drawing_materials', 'update'::authz.list_verb))
     AND (SELECT authz.scope_allows('drawing_materials', 'read'::authz.list_verb)));
 
+CREATE POLICY drawing_pose_requests_scope_read ON drawing_pose_requests AS RESTRICTIVE FOR SELECT TO bot_installation, delegated
+  USING ((SELECT authz.scope_allows('drawing_pose_requests', 'read'::authz.list_verb)));
+
+CREATE POLICY drawing_pose_requests_scope_insert ON drawing_pose_requests AS RESTRICTIVE FOR INSERT TO bot_installation, delegated
+  WITH CHECK ((SELECT authz.scope_allows('drawing_pose_requests', 'insert'::authz.list_verb))
+    AND (SELECT authz.scope_allows('drawing_pose_requests', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('asset_models', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('organizations', 'read'::authz.list_verb)));
+
+CREATE POLICY drawing_pose_requests_scope_update ON drawing_pose_requests AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
+  USING ((SELECT authz.scope_allows('drawing_pose_requests', 'update'::authz.list_verb))
+    AND (SELECT authz.scope_allows('drawing_pose_requests', 'read'::authz.list_verb)))
+  WITH CHECK ((SELECT authz.scope_allows('drawing_pose_requests', 'update'::authz.list_verb))
+    AND (SELECT authz.scope_allows('drawing_pose_requests', 'read'::authz.list_verb)));
+
+CREATE POLICY drawing_poses_scope_read ON drawing_poses AS RESTRICTIVE FOR SELECT TO bot_installation, delegated
+  USING ((SELECT authz.scope_allows('drawing_poses', 'read'::authz.list_verb)));
+
+CREATE POLICY drawing_poses_scope_insert ON drawing_poses AS RESTRICTIVE FOR INSERT TO bot_installation, delegated
+  WITH CHECK ((SELECT authz.scope_allows('drawing_poses', 'insert'::authz.list_verb))
+    AND (SELECT authz.scope_allows('drawing_poses', 'read'::authz.list_verb)));
+
+CREATE POLICY drawing_poses_scope_update ON drawing_poses AS RESTRICTIVE FOR UPDATE TO bot_installation, delegated
+  USING ((SELECT authz.scope_allows('drawing_poses', 'update'::authz.list_verb))
+    AND (SELECT authz.scope_allows('drawing_poses', 'read'::authz.list_verb)))
+  WITH CHECK ((SELECT authz.scope_allows('drawing_poses', 'update'::authz.list_verb))
+    AND (SELECT authz.scope_allows('drawing_poses', 'read'::authz.list_verb)));
+
 CREATE POLICY drawing_views_scope_read ON drawing_views AS RESTRICTIVE FOR SELECT TO bot_installation, delegated
   USING ((SELECT authz.scope_allows('drawing_views', 'read'::authz.list_verb)));
 

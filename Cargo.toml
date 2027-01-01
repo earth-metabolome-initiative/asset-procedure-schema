@@ -15,7 +15,6 @@ members = [
   "aps/aps-app_installations",
   "aps/aps-volume_measuring_device_models",
   "aps/aps-app_blocks",
-  "aps/aps-organizations",
   "aps/aps-values",
   "aps/aps-assets",
   "aps/aps-procedure_template_step_alternatives",
@@ -30,7 +29,7 @@ members = [
   "aps/aps-camera_models",
   "aps/aps-geopositioning_devices",
   "aps/aps-procedure_template_constraints",
-  "aps/aps-quantity_kinds",
+  "aps/aps-value_declarations",
   "aps/aps-centrifuge_models",
   "aps/aps-commercial_freeze_dryer_models",
   "aps/aps-commercial_freezer_models",
@@ -67,6 +66,8 @@ members = [
   "aps/aps-users",
   "aps/aps-disposal_procedure_templates",
   "aps/aps-drawing_materials",
+  "aps/aps-drawing_pose_requests",
+  "aps/aps-organizations",
   "aps/aps-weighing_device_models",
   "aps/aps-freeze_dryer_models",
   "aps/aps-freezer_models",
@@ -74,15 +75,16 @@ members = [
   "aps/aps-grants",
   "aps/aps-sample_source_models",
   "aps/aps-marker_models",
-  "aps/aps-procedure_template_variables",
+  "aps/aps-procedure_template_origin_requirements",
   "aps/aps-packaging_models",
   "aps/aps-panel_models",
+  "aps/aps-procedure_template_parameters",
   "aps/aps-personal_protective_equipment_models",
   "aps/aps-physical_asset_models",
   "aps/aps-pipette_tip_models",
   "aps/aps-platform_audit_events",
   "aps/aps-platform_user_blocks",
-  "aps/aps-procedures",
+  "aps/aps-procedure_statuses",
   "aps/aps-stop_kinds",
   "aps/aps-procedure_templates",
   "aps/aps-slot_roles",
@@ -96,6 +98,7 @@ members = [
   "aps/aps-storage_procedure_templates",
   "aps/aps-submission_decisions",
   "aps/aps-user_blocks",
+  "aps/aps-user_grants",
   "aps/aps-authz-account_operation",
   "aps/aps-authz-audit_operation",
   "aps/aps-authz-device_attestation",
@@ -138,7 +141,6 @@ aps-account_events = { version = "=0.1.0", path = "aps/aps-account_events" }
 aps-app_installations = { version = "=0.1.0", path = "aps/aps-app_installations" }
 aps-volume_measuring_device_models = { version = "=0.1.0", path = "aps/aps-volume_measuring_device_models" }
 aps-app_blocks = { version = "=0.1.0", path = "aps/aps-app_blocks" }
-aps-organizations = { version = "=0.1.0", path = "aps/aps-organizations" }
 aps-values = { version = "=0.1.0", path = "aps/aps-values" }
 aps-assets = { version = "=0.1.0", path = "aps/aps-assets" }
 aps-procedure_template_step_alternatives = { version = "=0.1.0", path = "aps/aps-procedure_template_step_alternatives" }
@@ -153,7 +155,7 @@ aps-table_names = { version = "=0.1.0", path = "aps/aps-table_names" }
 aps-camera_models = { version = "=0.1.0", path = "aps/aps-camera_models" }
 aps-geopositioning_devices = { version = "=0.1.0", path = "aps/aps-geopositioning_devices" }
 aps-procedure_template_constraints = { version = "=0.1.0", path = "aps/aps-procedure_template_constraints" }
-aps-quantity_kinds = { version = "=0.1.0", path = "aps/aps-quantity_kinds" }
+aps-value_declarations = { version = "=0.1.0", path = "aps/aps-value_declarations" }
 aps-centrifuge_models = { version = "=0.1.0", path = "aps/aps-centrifuge_models" }
 aps-commercial_freeze_dryer_models = { version = "=0.1.0", path = "aps/aps-commercial_freeze_dryer_models" }
 aps-commercial_freezer_models = { version = "=0.1.0", path = "aps/aps-commercial_freezer_models" }
@@ -190,6 +192,8 @@ aps-device_certificate_numbers = { version = "=0.1.0", path = "aps/aps-device_ce
 aps-users = { version = "=0.1.0", path = "aps/aps-users" }
 aps-disposal_procedure_templates = { version = "=0.1.0", path = "aps/aps-disposal_procedure_templates" }
 aps-drawing_materials = { version = "=0.1.0", path = "aps/aps-drawing_materials" }
+aps-drawing_pose_requests = { version = "=0.1.0", path = "aps/aps-drawing_pose_requests" }
+aps-organizations = { version = "=0.1.0", path = "aps/aps-organizations" }
 aps-weighing_device_models = { version = "=0.1.0", path = "aps/aps-weighing_device_models" }
 aps-freeze_dryer_models = { version = "=0.1.0", path = "aps/aps-freeze_dryer_models" }
 aps-freezer_models = { version = "=0.1.0", path = "aps/aps-freezer_models" }
@@ -197,15 +201,16 @@ aps-geolocation_methods = { version = "=0.1.0", path = "aps/aps-geolocation_meth
 aps-grants = { version = "=0.1.0", path = "aps/aps-grants" }
 aps-sample_source_models = { version = "=0.1.0", path = "aps/aps-sample_source_models" }
 aps-marker_models = { version = "=0.1.0", path = "aps/aps-marker_models" }
-aps-procedure_template_variables = { version = "=0.1.0", path = "aps/aps-procedure_template_variables" }
+aps-procedure_template_origin_requirements = { version = "=0.1.0", path = "aps/aps-procedure_template_origin_requirements" }
 aps-packaging_models = { version = "=0.1.0", path = "aps/aps-packaging_models" }
 aps-panel_models = { version = "=0.1.0", path = "aps/aps-panel_models" }
+aps-procedure_template_parameters = { version = "=0.1.0", path = "aps/aps-procedure_template_parameters" }
 aps-personal_protective_equipment_models = { version = "=0.1.0", path = "aps/aps-personal_protective_equipment_models" }
 aps-physical_asset_models = { version = "=0.1.0", path = "aps/aps-physical_asset_models" }
 aps-pipette_tip_models = { version = "=0.1.0", path = "aps/aps-pipette_tip_models" }
 aps-platform_audit_events = { version = "=0.1.0", path = "aps/aps-platform_audit_events" }
 aps-platform_user_blocks = { version = "=0.1.0", path = "aps/aps-platform_user_blocks" }
-aps-procedures = { version = "=0.1.0", path = "aps/aps-procedures" }
+aps-procedure_statuses = { version = "=0.1.0", path = "aps/aps-procedure_statuses" }
 aps-stop_kinds = { version = "=0.1.0", path = "aps/aps-stop_kinds" }
 aps-procedure_templates = { version = "=0.1.0", path = "aps/aps-procedure_templates" }
 aps-slot_roles = { version = "=0.1.0", path = "aps/aps-slot_roles" }
@@ -219,6 +224,7 @@ aps-revoked_device_certificates = { version = "=0.1.0", path = "aps/aps-revoked_
 aps-storage_procedure_templates = { version = "=0.1.0", path = "aps/aps-storage_procedure_templates" }
 aps-submission_decisions = { version = "=0.1.0", path = "aps/aps-submission_decisions" }
 aps-user_blocks = { version = "=0.1.0", path = "aps/aps-user_blocks" }
+aps-user_grants = { version = "=0.1.0", path = "aps/aps-user_grants" }
 aps-authz-account_operation = { version = "=0.1.0", path = "aps/aps-authz-account_operation", features = [
   "sqlite",
 ] }
