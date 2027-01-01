@@ -306,7 +306,7 @@ impl Schema {
         // An input keeps its origin while it holds exactly the passed number,
         // and `equals` compares with exactly the number the template states.
         constrainer.allow_view("float_equality", TargetName::new("passed_values", false));
-        constrainer.allow_function("float_equality", TargetName::new("origin_misses", false));
+        constrainer.allow_function("float_equality", TargetName::new("constraint_holds", false));
         // Callers judge with the runs they read, and this function stores what
         // they found. It runs in a trigger alone and flags a run its caller
         // writes.

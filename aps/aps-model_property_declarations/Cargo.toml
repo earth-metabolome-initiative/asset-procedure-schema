@@ -15,9 +15,10 @@ rosetta-uuid.workspace = true
 aps-authz-resource_kind.workspace = true
 aps-assets.workspace = true
 aps-procedure_statuses.workspace = true
-aps-value_declarations.workspace = true
+aps-value_kinds.workspace = true
 aps-values.workspace = true
 aps-asset_models.workspace = true
+aps-procedure_template_origin_requirements.workspace = true
 aps-procedure_templates.workspace = true
 
 [lints]

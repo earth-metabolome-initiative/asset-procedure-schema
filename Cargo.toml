@@ -29,7 +29,7 @@ members = [
   "aps/aps-camera_models",
   "aps/aps-geopositioning_devices",
   "aps/aps-procedure_template_constraints",
-  "aps/aps-value_declarations",
+  "aps/aps-value_kinds",
   "aps/aps-centrifuge_models",
   "aps/aps-commercial_freeze_dryer_models",
   "aps/aps-commercial_freezer_models",
@@ -86,6 +86,7 @@ members = [
   "aps/aps-platform_user_blocks",
   "aps/aps-procedure_statuses",
   "aps/aps-stop_kinds",
+  "aps/aps-procedure_template_origin_conditions",
   "aps/aps-procedure_templates",
   "aps/aps-slot_roles",
   "aps/aps-procedure_template_steps",
@@ -155,7 +156,7 @@ aps-table_names = { version = "=0.1.0", path = "aps/aps-table_names" }
 aps-camera_models = { version = "=0.1.0", path = "aps/aps-camera_models" }
 aps-geopositioning_devices = { version = "=0.1.0", path = "aps/aps-geopositioning_devices" }
 aps-procedure_template_constraints = { version = "=0.1.0", path = "aps/aps-procedure_template_constraints" }
-aps-value_declarations = { version = "=0.1.0", path = "aps/aps-value_declarations" }
+aps-value_kinds = { version = "=0.1.0", path = "aps/aps-value_kinds" }
 aps-centrifuge_models = { version = "=0.1.0", path = "aps/aps-centrifuge_models" }
 aps-commercial_freeze_dryer_models = { version = "=0.1.0", path = "aps/aps-commercial_freeze_dryer_models" }
 aps-commercial_freezer_models = { version = "=0.1.0", path = "aps/aps-commercial_freezer_models" }
@@ -212,6 +213,7 @@ aps-platform_audit_events = { version = "=0.1.0", path = "aps/aps-platform_audit
 aps-platform_user_blocks = { version = "=0.1.0", path = "aps/aps-platform_user_blocks" }
 aps-procedure_statuses = { version = "=0.1.0", path = "aps/aps-procedure_statuses" }
 aps-stop_kinds = { version = "=0.1.0", path = "aps/aps-stop_kinds" }
+aps-procedure_template_origin_conditions = { version = "=0.1.0", path = "aps/aps-procedure_template_origin_conditions" }
 aps-procedure_templates = { version = "=0.1.0", path = "aps/aps-procedure_templates" }
 aps-slot_roles = { version = "=0.1.0", path = "aps/aps-slot_roles" }
 aps-procedure_template_steps = { version = "=0.1.0", path = "aps/aps-procedure_template_steps" }

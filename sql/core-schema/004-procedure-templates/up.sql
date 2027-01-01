@@ -1072,7 +1072,7 @@ CREATE TABLE procedure_template_derived_variables (
         REFERENCES value_declarations (owner_namespace_id, owner_id, namespace_id, id, organization_namespace_id, organization_id, value_kind_id) DEFERRABLE INITIALLY DEFERRED,
     CONSTRAINT procedure_template_derived_variables_instructs_variable_key UNIQUE (instructs_variable_namespace_id, instructs_variable_id, resource_namespace_id, resource_id,
         organization_namespace_id, organization_id),
-    UNIQUE (resource_namespace_id, resource_id, variable_namespace_id, variable_id, organization_namespace_id, organization_id)
+    CONSTRAINT procedure_template_derived_variables_function_key UNIQUE (resource_namespace_id, resource_id, variable_namespace_id, variable_id, catalog_function_id, organization_namespace_id, organization_id)
 );
 COMMENT ON TABLE procedure_template_derived_variables IS 'A variable whose value a catalog function computes from other variables of its template.';
 COMMENT ON COLUMN procedure_template_derived_variables.root_kind IS 'Resource kind of the template copy holding this row, `ownable` for a live template.';
@@ -1098,7 +1098,10 @@ CREATE TABLE procedure_template_derived_arguments (
     PRIMARY KEY (resource_namespace_id, resource_id, namespace_id, id),
     derived_variable_namespace_id UUID NOT NULL,
     derived_variable_id UUID NOT NULL,
+    catalog_function_id TEXT NOT NULL,
     position INTEGER NOT NULL,
+    CONSTRAINT procedure_template_derived_arguments_position_fkey FOREIGN KEY (catalog_function_id, position)
+        REFERENCES catalog_function_parameters (catalog_function_id, position),
     resource_namespace_id UUID NOT NULL,
     resource_id UUID NOT NULL,
     organization_namespace_id UUID NOT NULL,
@@ -1109,8 +1112,8 @@ CREATE TABLE procedure_template_derived_arguments (
     FOREIGN KEY (resource_namespace_id, resource_id, root_kind, organization_namespace_id, organization_id)
         REFERENCES procedure_templates (namespace_id, id, kind, organization_namespace_id, organization_id) ON DELETE CASCADE,
     CONSTRAINT procedure_template_derived_arguments_derived_variable_fkey FOREIGN KEY (resource_namespace_id, resource_id, derived_variable_namespace_id, derived_variable_id,
-        organization_namespace_id, organization_id)
-        REFERENCES procedure_template_derived_variables (resource_namespace_id, resource_id, variable_namespace_id, variable_id, organization_namespace_id, organization_id)
+        catalog_function_id, organization_namespace_id, organization_id)
+        REFERENCES procedure_template_derived_variables (resource_namespace_id, resource_id, variable_namespace_id, variable_id, catalog_function_id, organization_namespace_id, organization_id)
         ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
     argument_variable_namespace_id UUID NOT NULL,
     argument_variable_id UUID NOT NULL,
@@ -1123,6 +1126,7 @@ COMMENT ON COLUMN procedure_template_derived_arguments.namespace_id IS 'Namespac
 COMMENT ON COLUMN procedure_template_derived_arguments.id IS 'Identifier of the argument.';
 COMMENT ON COLUMN procedure_template_derived_arguments.derived_variable_namespace_id IS 'Namespace of `derived_variable_id`.';
 COMMENT ON COLUMN procedure_template_derived_arguments.derived_variable_id IS 'Derived variable whose function takes the argument.';
+COMMENT ON COLUMN procedure_template_derived_arguments.catalog_function_id IS 'Function of the derived variable, copied from it.';
 COMMENT ON COLUMN procedure_template_derived_arguments.position IS 'Position of the parameter the argument fills.';
 COMMENT ON COLUMN procedure_template_derived_arguments.resource_namespace_id IS 'Namespace of `resource_id`.';
 COMMENT ON COLUMN procedure_template_derived_arguments.resource_id IS 'Template owning the derived variable and the argument.';
@@ -1130,6 +1134,8 @@ COMMENT ON COLUMN procedure_template_derived_arguments.organization_namespace_id
 COMMENT ON COLUMN procedure_template_derived_arguments.organization_id IS 'connetto organization owning the template.';
 COMMENT ON COLUMN procedure_template_derived_arguments.argument_variable_namespace_id IS 'Namespace of `argument_variable_id`.';
 COMMENT ON COLUMN procedure_template_derived_arguments.argument_variable_id IS 'Variable passed as the argument.';
+-- Supports the foreign key check from `catalog_function_parameters`.
+CREATE INDEX ON procedure_template_derived_arguments (catalog_function_id, position);
 -- Supports lookups by `argument_variable_id` and its foreign key check.
 CREATE INDEX ON procedure_template_derived_arguments (argument_variable_namespace_id, argument_variable_id, resource_namespace_id, resource_id);
 -- Supports lookups by `resource_id` and the cascade from `procedure_templates`.
@@ -2240,6 +2246,228 @@ GRANT SELECT ON value_declarations, procedure_template_variables, procedure_temp
     procedure_template_constraint_arguments, procedure_template_origin_condition_arguments TO aps_writer;
 REVOKE EXECUTE ON FUNCTION require_publishable_procedure_template(UUID, UUID, UUID, UUID) FROM PUBLIC;
 
+-- Requires each derived variable and constraint of a template to call a function of its use over arguments of the kinds,
+-- the loops and the units the function takes, and each origin condition to have every argument its function takes.
+CREATE FUNCTION require_fitting_function_calls(template_namespace_id UUID, template_id UUID, template_organization_namespace_id UUID,
+    template_organization_id UUID) RETURNS VOID
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    refusal TEXT;
+BEGIN
+    WITH calls AS (
+        SELECT 'derived' AS use_id, derived.variable_namespace_id AS namespace_id, derived.variable_id AS id, derived.catalog_function_id,
+            variable.direction_id, declaration.value_kind_id AS result_kind_id, coalesce(declaration.unit, '1') AS result_unit, declaration.quantity_kind_id AS result_quantity_kind_id
+        FROM public.procedure_template_derived_variables derived
+        JOIN public.procedure_template_variables variable ON (variable.procedure_template_namespace_id, variable.procedure_template_id, variable.namespace_id, variable.id)
+            = (derived.resource_namespace_id, derived.resource_id, derived.variable_namespace_id, derived.variable_id)
+          AND (variable.organization_namespace_id, variable.organization_id) = (template_organization_namespace_id, template_organization_id)
+        JOIN public.value_declarations declaration ON (declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id)
+            = (template_namespace_id, template_id, derived.variable_namespace_id, derived.variable_id)
+          AND (declaration.organization_namespace_id, declaration.organization_id) = (template_organization_namespace_id, template_organization_id)
+        JOIN public.procedure_templates template ON (template.namespace_id, template.id) = (template_namespace_id, template_id)
+          AND (template.organization_namespace_id, template.organization_id) = (template_organization_namespace_id, template_organization_id)
+        WHERE (derived.resource_namespace_id, derived.resource_id) = (template_namespace_id, template_id)
+          AND (derived.organization_namespace_id, derived.organization_id) = (template_organization_namespace_id, template_organization_id)
+        UNION ALL
+        SELECT 'constraint', held.namespace_id, held.id, held.catalog_function_id, NULL, 'boolean', NULL, NULL
+        FROM public.procedure_template_constraints held
+        WHERE (held.procedure_template_namespace_id, held.procedure_template_id) = (template_namespace_id, template_id)
+          AND (held.organization_namespace_id, held.organization_id) = (template_organization_namespace_id, template_organization_id)
+    ),
+    -- The declaration of the variable each argument names, none for a fixed value.
+    named AS (
+        SELECT argument.derived_variable_namespace_id AS call_namespace_id, argument.derived_variable_id AS call_id, argument.position, TRUE AS of_variable, argument.argument_variable_namespace_id AS variable_namespace_id, argument.argument_variable_id AS variable_id,
+            declaration.value_kind_id, declaration.unit, declaration.quantity_kind_id
+        FROM public.procedure_template_derived_arguments argument
+        JOIN public.value_declarations declaration ON (declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id)
+            = (template_namespace_id, template_id, argument.argument_variable_namespace_id, argument.argument_variable_id)
+          AND (declaration.organization_namespace_id, declaration.organization_id) = (template_organization_namespace_id, template_organization_id)
+        JOIN public.procedure_templates template ON (template.namespace_id, template.id) = (template_namespace_id, template_id)
+          AND (template.organization_namespace_id, template.organization_id) = (template_organization_namespace_id, template_organization_id)
+        WHERE (argument.resource_namespace_id, argument.resource_id) = (template_namespace_id, template_id)
+          AND (argument.organization_namespace_id, argument.organization_id) = (template_organization_namespace_id, template_organization_id)
+        UNION ALL
+        SELECT argument.constraint_namespace_id, argument.constraint_id, argument.position, TRUE, argument.variable_namespace_id, argument.variable_id,
+            declaration.value_kind_id, declaration.unit, declaration.quantity_kind_id
+        FROM public.procedure_template_constraint_arguments argument
+        JOIN public.value_declarations declaration ON (declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id)
+            = (template_namespace_id, template_id, argument.variable_namespace_id, argument.variable_id)
+          AND (declaration.organization_namespace_id, declaration.organization_id) = (template_organization_namespace_id, template_organization_id)
+        JOIN public.procedure_templates template ON (template.namespace_id, template.id) = (template_namespace_id, template_id)
+          AND (template.organization_namespace_id, template.organization_id) = (template_organization_namespace_id, template_organization_id)
+        WHERE (argument.procedure_template_namespace_id, argument.procedure_template_id) = (template_namespace_id, template_id)
+          AND (argument.organization_namespace_id, argument.organization_id) = (template_organization_namespace_id, template_organization_id)
+          AND argument.variable_namespace_id IS NOT NULL
+        UNION ALL
+        SELECT argument.constraint_namespace_id, argument.constraint_id, argument.position, FALSE, NULL::UUID, NULL::UUID, NULL, NULL, NULL
+        FROM public.procedure_template_constraint_arguments argument
+        WHERE (argument.procedure_template_namespace_id, argument.procedure_template_id) = (template_namespace_id, template_id)
+          AND (argument.organization_namespace_id, argument.organization_id) = (template_organization_namespace_id, template_organization_id)
+          AND argument.fixed
+    ),
+    -- Each argument with its parameter. A fixed value is in the unit of its parameter, in that of the argument it follows, or a bare number.
+    filled AS (
+        SELECT call.namespace_id AS call_namespace_id, call.id AS call_id, argument.position, parameter.position IS NOT NULL
+                AND (NOT argument.of_variable OR argument.value_kind_id IS NOT DISTINCT FROM parameter.value_kind_id) AS fits,
+            parameter.over_for_each, parameter.value_kind_id, parameter.unit_rule_id, parameter.unit_text, parameter.unit_position, parameter.ratio_scale,
+            argument.of_variable, argument.variable_namespace_id, argument.variable_id, argument.quantity_kind_id,
+            CASE WHEN argument.of_variable THEN coalesce(argument.unit, '1') WHEN parameter.unit_rule_id = 'unit' THEN parameter.unit_text
+                WHEN parameter.unit_rule_id = 'any' THEN '1' END AS unit
+        FROM calls call
+        JOIN named argument ON (argument.call_namespace_id, argument.call_id) = (call.namespace_id, call.id)
+        LEFT JOIN public.catalog_function_parameters parameter ON (parameter.catalog_function_id, parameter.position) = (call.catalog_function_id, argument.position)
+    ),
+    refusals AS (
+        SELECT 1 AS rank, 'function has incompatible result or use' AS message
+        FROM calls call
+        JOIN public.catalog_functions function ON function.id = call.catalog_function_id
+        WHERE function.use_id <> call.use_id OR function.result_kind_id <> call.result_kind_id
+        UNION ALL
+        SELECT 2, 'derived variable cannot be an input' FROM calls call WHERE call.direction_id = 'input'
+        UNION ALL
+        SELECT 3, 'function argument is incompatible' FROM filled argument WHERE NOT argument.fits
+        UNION ALL
+        SELECT 3, 'function argument is incompatible'
+        FROM calls call
+        JOIN public.catalog_function_parameters parameter ON parameter.catalog_function_id = call.catalog_function_id
+        WHERE NOT EXISTS (
+            SELECT 1 FROM named argument
+            WHERE (argument.call_namespace_id, argument.call_id, argument.position) = (call.namespace_id, call.id, parameter.position))
+        UNION ALL
+        SELECT 3, 'function argument is incompatible'
+        FROM public.procedure_template_origin_conditions condition
+        JOIN public.catalog_functions function ON function.id = condition.catalog_function_id
+        JOIN public.catalog_function_parameters parameter ON parameter.catalog_function_id = function.id
+        WHERE (condition.procedure_template_namespace_id, condition.procedure_template_id) = (template_namespace_id, template_id)
+          AND (condition.organization_namespace_id, condition.organization_id) = (template_organization_namespace_id, template_organization_id)
+          AND NOT EXISTS (
+            SELECT 1 FROM public.procedure_template_origin_condition_arguments argument
+            WHERE (argument.procedure_template_namespace_id, argument.procedure_template_id) = (template_namespace_id, template_id)
+              AND (argument.organization_namespace_id, argument.organization_id) = (template_organization_namespace_id, template_organization_id)
+              AND (argument.condition_namespace_id, argument.condition_id, argument.position) = (condition.namespace_id, condition.id, parameter.position))
+        UNION ALL
+        SELECT 4, 'aggregate argument is not a for each output'
+        FROM filled argument
+        WHERE argument.over_for_each AND NOT EXISTS (
+            SELECT 1 FROM public.procedure_template_call_bindings binding
+            JOIN public.procedure_template_steps step ON (step.parent_template_namespace_id, step.parent_template_id, step.namespace_id, step.id)
+                = (binding.parent_template_namespace_id, binding.parent_template_id, binding.step_namespace_id, binding.step_id)
+              AND (step.organization_namespace_id, step.organization_id) = (template_organization_namespace_id, template_organization_id)
+            JOIN public.procedure_templates template ON (template.namespace_id, template.id) = (template_namespace_id, template_id)
+              AND (template.organization_namespace_id, template.organization_id) = (template_organization_namespace_id, template_organization_id)
+            WHERE (binding.parent_template_namespace_id, binding.parent_template_id) = (template_namespace_id, template_id)
+              AND (binding.organization_namespace_id, binding.organization_id) = (template_organization_namespace_id, template_organization_id)
+              AND (binding.parent_variable_namespace_id, binding.parent_variable_id) = (argument.variable_namespace_id, argument.variable_id)
+              AND binding.child_direction_id = 'output' AND step.for_each_variable_id IS NOT NULL)
+        UNION ALL
+        SELECT 5, 'function argument units are incompatible'
+        FROM filled argument
+        LEFT JOIN filled followed ON (followed.call_namespace_id, followed.call_id, followed.position) = (argument.call_namespace_id, argument.call_id, argument.unit_position)
+        WHERE argument.value_kind_id = 'number' AND argument.of_variable
+          AND ((argument.ratio_scale AND public.ucum_is_ratio_scale(argument.unit) IS NOT TRUE)
+            OR (argument.unit_rule_id = 'unit' AND public.ucum_is_commensurable(argument.unit, argument.unit_text) IS NOT TRUE)
+            OR (argument.unit_rule_id = 'parameter' AND (public.ucum_is_commensurable(argument.unit, followed.unit) IS NOT TRUE
+                OR argument.quantity_kind_id <> followed.quantity_kind_id)))
+        UNION ALL
+        SELECT 5, 'function argument units are incompatible'
+        FROM calls call
+        JOIN public.catalog_functions function ON function.id = call.catalog_function_id
+        JOIN filled followed ON (followed.call_namespace_id, followed.call_id, followed.position) = (call.namespace_id, call.id, function.result_unit_position)
+        WHERE call.use_id = 'derived' AND function.result_unit_rule_id = 'parameter'
+          AND (public.ucum_is_commensurable(call.result_unit, followed.unit) IS NOT TRUE OR call.result_quantity_kind_id <> followed.quantity_kind_id)
+        UNION ALL
+        SELECT 5, 'function argument units are incompatible'
+        FROM calls call
+        JOIN public.catalog_functions function ON function.id = call.catalog_function_id
+        WHERE call.use_id = 'derived' AND function.result_unit_rule_id = 'product' AND public.ucum_is_commensurable(call.result_unit, (
+            -- A unit on no ratio scale stands in no product, and its argument is refused above.
+            SELECT string_agg(CASE WHEN public.ucum_is_ratio_scale(argument.unit) THEN public.ucum_coherent_unit(argument.unit) END, '.')
+            FROM filled argument
+            WHERE (argument.call_namespace_id, argument.call_id) = (call.namespace_id, call.id) AND argument.value_kind_id = 'number')) IS NOT TRUE
+    )
+    SELECT refused.message INTO refusal FROM refusals refused ORDER BY refused.rank LIMIT 1;
+    IF refusal IS NOT NULL THEN
+        RAISE EXCEPTION '%', refusal USING ERRCODE = 'check_violation';
+    END IF;
+END;
+$$;
+ALTER FUNCTION require_fitting_function_calls(UUID, UUID, UUID, UUID) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION require_fitting_function_calls(UUID, UUID, UUID, UUID) FROM PUBLIC;
+GRANT SELECT ON procedure_template_constraints TO aps_writer;
+
+-- Requires the variables each origin condition of a template compares to be in units its function takes, where the caller reads both declarations.
+-- It lives in `authz` because a device registers every function clients may call in `public`.
+CREATE FUNCTION authz.require_fitting_origin_conditions(template_namespace_id UUID, template_id UUID) RETURNS VOID
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        WITH conditions AS (
+            SELECT condition.namespace_id, condition.id, condition.catalog_function_id
+            FROM public.procedure_template_origin_conditions condition
+            WHERE (condition.procedure_template_namespace_id, condition.procedure_template_id) = (template_namespace_id, template_id)
+        ),
+        given AS (
+            SELECT argument.condition_namespace_id, argument.condition_id, argument.position, TRUE AS of_variable, declaration.unit, declaration.quantity_kind_id
+            FROM public.procedure_template_origin_condition_arguments argument
+            JOIN public.value_declarations declaration ON (declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id)
+                = (argument.required_template_namespace_id, argument.required_template_id, argument.origin_variable_namespace_id, argument.origin_variable_id)
+            WHERE (argument.procedure_template_namespace_id, argument.procedure_template_id) = (template_namespace_id, template_id)
+              AND argument.origin_variable_namespace_id IS NOT NULL
+            UNION ALL
+            SELECT argument.condition_namespace_id, argument.condition_id, argument.position, TRUE, declaration.unit, declaration.quantity_kind_id
+            FROM public.procedure_template_origin_condition_arguments argument
+            JOIN public.value_declarations declaration ON (declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id)
+                = (argument.procedure_template_namespace_id, argument.procedure_template_id, argument.requiring_variable_namespace_id, argument.requiring_variable_id)
+            WHERE (argument.procedure_template_namespace_id, argument.procedure_template_id) = (template_namespace_id, template_id)
+              AND argument.requiring_variable_namespace_id IS NOT NULL
+            UNION ALL
+            SELECT argument.condition_namespace_id, argument.condition_id, argument.position, FALSE, NULL, NULL
+            FROM public.procedure_template_origin_condition_arguments argument
+            WHERE (argument.procedure_template_namespace_id, argument.procedure_template_id) = (template_namespace_id, template_id) AND argument.fixed
+        ),
+        -- A fixed value is in the unit of its parameter or a bare number.
+        filled AS (
+            SELECT given.condition_namespace_id, given.condition_id, given.position, given.of_variable, given.quantity_kind_id,
+                parameter.value_kind_id, parameter.unit_rule_id, parameter.unit_text, parameter.unit_position, parameter.ratio_scale,
+                CASE WHEN given.of_variable THEN coalesce(given.unit, '1') WHEN parameter.unit_rule_id = 'unit' THEN parameter.unit_text WHEN parameter.unit_rule_id = 'any' THEN '1' END AS unit
+            FROM given
+            JOIN conditions condition ON (condition.namespace_id, condition.id) = (given.condition_namespace_id, given.condition_id)
+            JOIN public.catalog_function_parameters parameter ON (parameter.catalog_function_id, parameter.position) = (condition.catalog_function_id, given.position)
+        )
+        SELECT 1 FROM filled argument
+        LEFT JOIN filled followed ON (followed.condition_namespace_id, followed.condition_id, followed.position)
+            = (argument.condition_namespace_id, argument.condition_id, argument.unit_position)
+        WHERE argument.value_kind_id = 'number' AND argument.of_variable
+          AND ((argument.ratio_scale AND public.ucum_is_ratio_scale(argument.unit) IS NOT TRUE)
+            OR (argument.unit_rule_id = 'unit' AND public.ucum_is_commensurable(argument.unit, argument.unit_text) IS NOT TRUE)
+            OR (argument.unit_rule_id = 'parameter' AND followed.position IS NOT NULL
+                AND (public.ucum_is_commensurable(argument.unit, followed.unit) IS NOT TRUE OR argument.quantity_kind_id <> followed.quantity_kind_id)))
+    ) THEN
+        RAISE EXCEPTION 'function argument units are incompatible' USING ERRCODE = 'check_violation';
+    END IF;
+END;
+$$;
+ALTER FUNCTION authz.require_fitting_origin_conditions(UUID, UUID) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION authz.require_fitting_origin_conditions(UUID, UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION authz.require_fitting_origin_conditions(UUID, UUID) TO authenticated, bot_installation, delegated;
+
+-- Refuses a publication whose origin conditions compare incompatible units.
+CREATE FUNCTION guard_procedure_template_origin_units() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM authz.require_fitting_origin_conditions(NEW.namespace_id, NEW.id);
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION guard_procedure_template_origin_units() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION guard_procedure_template_origin_units() FROM PUBLIC;
+-- Refuses a publication whose origin conditions compare incompatible units its writer reads.
+CREATE FUNCTION guard_procedure_template_read_origin_units() RETURNS TRIGGER LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM authz.require_fitting_origin_conditions(NEW.namespace_id, NEW.id);
+    RETURN NEW;
+END;
+$$;
+
 -- Guards the life of a template. It is inserted as a draft whose previous
 -- version, if any, is no draft, goes only from draft to published to
 -- deprecated, and once no draft keeps its name, description and instruction.
@@ -2295,6 +2523,7 @@ CREATE FUNCTION guard_procedure_template_publication() RETURNS TRIGGER LANGUAGE 
 BEGIN
     PERFORM public.lock_procedure_template(NEW.namespace_id, NEW.id);
     PERFORM public.require_publishable_procedure_template(NEW.namespace_id, NEW.id, NEW.organization_namespace_id, NEW.organization_id);
+    PERFORM public.require_fitting_function_calls(NEW.namespace_id, NEW.id, NEW.organization_namespace_id, NEW.organization_id);
     RETURN NEW;
 END;
 $$;
@@ -2303,6 +2532,12 @@ REVOKE EXECUTE ON FUNCTION guard_procedure_template_publication() FROM PUBLIC;
 -- Rejects publishing a template that is not publishable.
 CREATE TRIGGER procedure_templates_publication AFTER UPDATE OF state_id ON procedure_templates
     FOR EACH ROW WHEN (OLD.state_id = 'draft' AND NEW.state_id = 'published') EXECUTE FUNCTION guard_procedure_template_publication();
+-- Rejects publishing a template whose origin conditions compare incompatible units.
+CREATE TRIGGER procedure_templates_publication_origin_units AFTER UPDATE OF state_id ON procedure_templates
+    FOR EACH ROW WHEN (OLD.state_id = 'draft' AND NEW.state_id = 'published') EXECUTE FUNCTION guard_procedure_template_origin_units();
+-- Judges the units of the origin conditions on a device, which leaves the trigger reading every declaration to the server.
+CREATE TRIGGER procedure_templates_publication_read_origin_units AFTER UPDATE OF state_id ON procedure_templates
+    FOR EACH ROW WHEN (OLD.state_id = 'draft' AND NEW.state_id = 'published') EXECUTE FUNCTION guard_procedure_template_read_origin_units();
 
 -- Locks a template row, so a change to the template's definition and its
 -- publication run one after the other.

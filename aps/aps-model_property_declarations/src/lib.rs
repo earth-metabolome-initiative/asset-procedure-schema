@@ -59,10 +59,10 @@ pub mod asset_property_values_model {
                 declaration_id
             ),
             (
-                ::aps_value_declarations::value_declarations::owner_namespace_id,
-                ::aps_value_declarations::value_declarations::owner_id,
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::id
             )
         )
     )]
@@ -95,10 +95,10 @@ pub mod asset_property_values_model {
                 writing_variable_id
             ),
             (
-                ::aps_value_declarations::value_declarations::owner_namespace_id,
-                ::aps_value_declarations::value_declarations::owner_id,
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::id
             )
         )
     )]
@@ -380,8 +380,8 @@ pub mod asset_property_values_model {
         /// namespace_id, id)` references.
         #[inline]
         #[must_use]
-        pub fn value_declaration_key(&self) -> ::aps_value_declarations::ValueDeclarationKey {
-            ::aps_value_declarations::ValueDeclarationKey {
+        pub fn value_declaration_key(&self) -> ::aps_value_kinds::ValueDeclarationKey {
+            ::aps_value_kinds::ValueDeclarationKey {
                 owner_namespace_id: self.declaration_model_namespace_id,
                 owner_id: self.declaration_model_id,
                 namespace_id: self.declaration_namespace_id,
@@ -396,10 +396,8 @@ pub mod asset_property_values_model {
         /// `None` while one of its columns is null.
         #[inline]
         #[must_use]
-        pub fn writing_variable_key(
-            &self,
-        ) -> Option<::aps_value_declarations::ValueDeclarationKey> {
-            Some(::aps_value_declarations::ValueDeclarationKey {
+        pub fn writing_variable_key(&self) -> Option<::aps_value_kinds::ValueDeclarationKey> {
+            Some(::aps_value_kinds::ValueDeclarationKey {
                 owner_namespace_id: self.writing_procedure_template_namespace_id?,
                 owner_id: self.writing_procedure_template_id?,
                 namespace_id: self.writing_variable_namespace_id?,
@@ -582,16 +580,13 @@ pub mod asset_property_values_model {
         /// `declaration_namespace_id`, `declaration_id` from `key`.
         fn value_declaration_key_ref(
             &mut self,
-            key: ::aps_value_declarations::ValueDeclarationKey,
+            key: ::aps_value_kinds::ValueDeclarationKey,
         ) -> &mut Self;
         /// Sets `declaration_model_namespace_id`, `declaration_model_id`,
         /// `declaration_namespace_id`, `declaration_id` from `key`.
         #[inline]
         #[must_use]
-        fn value_declaration_key(
-            mut self,
-            key: ::aps_value_declarations::ValueDeclarationKey,
-        ) -> Self {
+        fn value_declaration_key(mut self, key: ::aps_value_kinds::ValueDeclarationKey) -> Self {
             self.value_declaration_key_ref(key);
             self
         }
@@ -606,7 +601,7 @@ pub mod asset_property_values_model {
         #[inline]
         fn value_declaration_key_ref(
             &mut self,
-            key: ::aps_value_declarations::ValueDeclarationKey,
+            key: ::aps_value_kinds::ValueDeclarationKey,
         ) -> &mut Self {
             ::diesel_builders::SetColumn::<
                 asset_property_values::declaration_model_namespace_id,
@@ -634,17 +629,14 @@ pub mod asset_property_values_model {
         /// `writing_variable_id` from `key`.
         fn writing_variable_key_ref(
             &mut self,
-            key: ::aps_value_declarations::ValueDeclarationKey,
+            key: ::aps_value_kinds::ValueDeclarationKey,
         ) -> &mut Self;
         /// Sets `writing_procedure_template_namespace_id`,
         /// `writing_procedure_template_id`, `writing_variable_namespace_id`,
         /// `writing_variable_id` from `key`.
         #[inline]
         #[must_use]
-        fn writing_variable_key(
-            mut self,
-            key: ::aps_value_declarations::ValueDeclarationKey,
-        ) -> Self {
+        fn writing_variable_key(mut self, key: ::aps_value_kinds::ValueDeclarationKey) -> Self {
             self.writing_variable_key_ref(key);
             self
         }
@@ -660,7 +652,7 @@ pub mod asset_property_values_model {
         #[inline]
         fn writing_variable_key_ref(
             &mut self,
-            key: ::aps_value_declarations::ValueDeclarationKey,
+            key: ::aps_value_kinds::ValueDeclarationKey,
         ) -> &mut Self {
             ::diesel_builders::SetColumn::<
                 asset_property_values::writing_procedure_template_namespace_id,
@@ -688,7 +680,7 @@ pub mod asset_property_values_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         asset_property_values,
-        ::aps_value_declarations::value_declarations
+        ::aps_value_kinds::value_declarations
     );
     ::diesel::allow_tables_to_appear_in_same_query!(asset_property_values, ::aps_values::values);
 }
@@ -710,7 +702,7 @@ pub mod model_property_declarations_model {
         ::diesel_builders::prelude::TableModel,
     )]
     /// A property a model declares for itself or for its assets.
-    #[table_model(ancestors(aps_value_declarations::value_declarations))]
+    #[table_model(ancestors(aps_value_kinds::value_declarations))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(model_namespace_id, model_id, namespace_id, id))]
     #[table_model(
@@ -725,7 +717,7 @@ pub mod model_property_declarations_model {
         )
     )]
     #[table_model(default(
-        aps_value_declarations::value_declarations::table_name_id,
+        aps_value_kinds::value_declarations::table_name_id,
         ::aps_public_table_kind::TableKind::ModelPropertyDeclarations
     ))]
     #[diesel(table_name = model_property_declarations)]
@@ -751,17 +743,17 @@ pub mod model_property_declarations_model {
         #[diesel(sql_type = ::aps_public_table_kind::sql_types::TableKind)]
         table_name_id: ::aps_public_table_kind::TableKind,
         /// Archive state copied from the declaration this row specialises.
-        #[same_as(aps_value_declarations::value_declarations::archived)]
+        #[same_as(aps_value_kinds::value_declarations::archived)]
         #[table_model(database_default)]
         #[infallible]
         archived: bool,
         /// Namespace of `organization_id`.
-        #[same_as(aps_value_declarations::value_declarations::organization_namespace_id)]
+        #[same_as(aps_value_kinds::value_declarations::organization_namespace_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// connetto organization owning the model.
-        #[same_as(aps_value_declarations::value_declarations::organization_id)]
+        #[same_as(aps_value_kinds::value_declarations::organization_id)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
@@ -835,8 +827,7 @@ pub mod model_property_declarations_model {
             Ok(())
         }
     }
-    impl
-        ::diesel_builders::GetColumn<aps_value_declarations::value_declarations::owner_namespace_id>
+    impl ::diesel_builders::GetColumn<aps_value_kinds::value_declarations::owner_namespace_id>
         for ModelPropertyDeclaration
     {
         fn get_column_ref(
@@ -845,7 +836,7 @@ pub mod model_property_declarations_model {
             &self.model_namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_value_declarations::value_declarations::owner_id>
+    impl ::diesel_builders::GetColumn<aps_value_kinds::value_declarations::owner_id>
         for ModelPropertyDeclaration
     {
         fn get_column_ref(
@@ -855,7 +846,7 @@ pub mod model_property_declarations_model {
             &self.model_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_value_declarations::value_declarations::namespace_id>
+    impl ::diesel_builders::GetColumn<aps_value_kinds::value_declarations::namespace_id>
         for ModelPropertyDeclaration
     {
         fn get_column_ref(
@@ -864,7 +855,7 @@ pub mod model_property_declarations_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_value_declarations::value_declarations::id>
+    impl ::diesel_builders::GetColumn<aps_value_kinds::value_declarations::id>
         for ModelPropertyDeclaration
     {
         fn get_column_ref(
@@ -930,11 +921,10 @@ pub mod model_property_declarations_model {
             + ::diesel_builders::SetColumn<model_property_declarations::model_id>
             + ::diesel_builders::SetColumn<model_property_declarations::namespace_id>
             + ::diesel_builders::SetColumn<model_property_declarations::id>
-            + ::diesel_builders::SetColumn<
-                ::aps_value_declarations::value_declarations::owner_namespace_id,
-            > + ::diesel_builders::SetColumn<::aps_value_declarations::value_declarations::owner_id>
-            + ::diesel_builders::SetColumn<::aps_value_declarations::value_declarations::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_value_declarations::value_declarations::id>,
+            + ::diesel_builders::SetColumn<::aps_value_kinds::value_declarations::owner_namespace_id>
+            + ::diesel_builders::SetColumn<::aps_value_kinds::value_declarations::owner_id>
+            + ::diesel_builders::SetColumn<::aps_value_kinds::value_declarations::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_value_kinds::value_declarations::id>,
     {
         #[inline]
         fn key_ref(&mut self, key: ModelPropertyDeclarationKey) -> &mut Self {
@@ -953,21 +943,21 @@ pub mod model_property_declarations_model {
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<
-                ::aps_value_declarations::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
             >::set_column(self, key.model_namespace_id);
             ::diesel_builders::SetColumn::<
-                ::aps_value_declarations::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::owner_id,
             >::set_column(self, key.model_id);
             ::diesel_builders::SetColumn::<
-                ::aps_value_declarations::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
             >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_value_declarations::value_declarations::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_value_kinds::value_declarations::id>::set_column(
+                self, key.id,
+            );
             self
         }
     }
-    impl From<ModelPropertyDeclarationKey> for ::aps_value_declarations::ValueDeclarationKey {
+    impl From<ModelPropertyDeclarationKey> for ::aps_value_kinds::ValueDeclarationKey {
         #[inline]
         fn from(key: ModelPropertyDeclarationKey) -> Self {
             Self {
@@ -1011,7 +1001,7 @@ pub mod model_property_declarations_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         model_property_declarations,
-        ::aps_value_declarations::value_declarations
+        ::aps_value_kinds::value_declarations
     );
 }
 pub use model_property_declarations_model::*;
@@ -1078,10 +1068,10 @@ pub mod model_property_values_model {
                 declaration_id
             ),
             (
-                ::aps_value_declarations::value_declarations::owner_namespace_id,
-                ::aps_value_declarations::value_declarations::owner_id,
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::id
             )
         )
     )]
@@ -1224,8 +1214,8 @@ pub mod model_property_values_model {
         /// namespace_id, id)` references.
         #[inline]
         #[must_use]
-        pub fn value_declaration_key(&self) -> ::aps_value_declarations::ValueDeclarationKey {
-            ::aps_value_declarations::ValueDeclarationKey {
+        pub fn value_declaration_key(&self) -> ::aps_value_kinds::ValueDeclarationKey {
+            ::aps_value_kinds::ValueDeclarationKey {
                 owner_namespace_id: self.declaration_model_namespace_id,
                 owner_id: self.declaration_model_id,
                 namespace_id: self.declaration_namespace_id,
@@ -1407,16 +1397,13 @@ pub mod model_property_values_model {
         /// `declaration_namespace_id`, `declaration_id` from `key`.
         fn value_declaration_key_ref(
             &mut self,
-            key: ::aps_value_declarations::ValueDeclarationKey,
+            key: ::aps_value_kinds::ValueDeclarationKey,
         ) -> &mut Self;
         /// Sets `declaration_model_namespace_id`, `declaration_model_id`,
         /// `declaration_namespace_id`, `declaration_id` from `key`.
         #[inline]
         #[must_use]
-        fn value_declaration_key(
-            mut self,
-            key: ::aps_value_declarations::ValueDeclarationKey,
-        ) -> Self {
+        fn value_declaration_key(mut self, key: ::aps_value_kinds::ValueDeclarationKey) -> Self {
             self.value_declaration_key_ref(key);
             self
         }
@@ -1431,7 +1418,7 @@ pub mod model_property_values_model {
         #[inline]
         fn value_declaration_key_ref(
             &mut self,
-            key: ::aps_value_declarations::ValueDeclarationKey,
+            key: ::aps_value_kinds::ValueDeclarationKey,
         ) -> &mut Self {
             ::diesel_builders::SetColumn::<
                 model_property_values::declaration_model_namespace_id,
@@ -1459,7 +1446,7 @@ pub mod model_property_values_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         model_property_values,
-        ::aps_value_declarations::value_declarations
+        ::aps_value_kinds::value_declarations
     );
     ::diesel::allow_tables_to_appear_in_same_query!(model_property_values, ::aps_values::values);
 }
@@ -1496,13 +1483,13 @@ pub mod procedure_template_property_variables_model {
                 reading_direction_id
             ),
             (
-                ::aps_value_declarations::procedure_template_variables::namespace_id,
-                ::aps_value_declarations::procedure_template_variables::id,
-                ::aps_value_declarations::procedure_template_variables::procedure_template_namespace_id,
-                ::aps_value_declarations::procedure_template_variables::procedure_template_id,
-                ::aps_value_declarations::procedure_template_variables::organization_namespace_id,
-                ::aps_value_declarations::procedure_template_variables::organization_id,
-                ::aps_value_declarations::procedure_template_variables::direction_id
+                ::aps_procedure_template_origin_requirements::procedure_template_variables::namespace_id,
+                ::aps_procedure_template_origin_requirements::procedure_template_variables::id,
+                ::aps_procedure_template_origin_requirements::procedure_template_variables::procedure_template_namespace_id,
+                ::aps_procedure_template_origin_requirements::procedure_template_variables::procedure_template_id,
+                ::aps_procedure_template_origin_requirements::procedure_template_variables::organization_namespace_id,
+                ::aps_procedure_template_origin_requirements::procedure_template_variables::organization_id,
+                ::aps_procedure_template_origin_requirements::procedure_template_variables::direction_id
             )
         )
     )]
@@ -1519,14 +1506,14 @@ pub mod procedure_template_property_variables_model {
                 unit_text
             ),
             (
-                ::aps_value_declarations::value_declarations::owner_namespace_id,
-                ::aps_value_declarations::value_declarations::owner_id,
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id,
-                ::aps_value_declarations::value_declarations::organization_namespace_id,
-                ::aps_value_declarations::value_declarations::organization_id,
-                ::aps_value_declarations::value_declarations::value_kind_id,
-                ::aps_value_declarations::value_declarations::unit_text
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::id,
+                ::aps_value_kinds::value_declarations::organization_namespace_id,
+                ::aps_value_kinds::value_declarations::organization_id,
+                ::aps_value_kinds::value_declarations::value_kind_id,
+                ::aps_value_kinds::value_declarations::unit_text
             )
         )
     )]
@@ -1560,13 +1547,13 @@ pub mod procedure_template_property_variables_model {
                 asset_variable_kind_id
             ),
             (
-                ::aps_value_declarations::value_declarations::owner_namespace_id,
-                ::aps_value_declarations::value_declarations::owner_id,
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id,
-                ::aps_value_declarations::value_declarations::organization_namespace_id,
-                ::aps_value_declarations::value_declarations::organization_id,
-                ::aps_value_declarations::value_declarations::value_kind_id
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::id,
+                ::aps_value_kinds::value_declarations::organization_namespace_id,
+                ::aps_value_kinds::value_declarations::organization_id,
+                ::aps_value_kinds::value_declarations::value_kind_id
             )
         )
     )]
@@ -1597,12 +1584,12 @@ pub mod procedure_template_property_variables_model {
                 unit_text
             ),
             (
-                ::aps_value_declarations::value_declarations::owner_namespace_id,
-                ::aps_value_declarations::value_declarations::owner_id,
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id,
-                ::aps_value_declarations::value_declarations::value_kind_id,
-                ::aps_value_declarations::value_declarations::unit_text
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::id,
+                ::aps_value_kinds::value_declarations::value_kind_id,
+                ::aps_value_kinds::value_declarations::unit_text
             )
         )
     )]
@@ -1889,7 +1876,7 @@ pub mod procedure_template_property_variables_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_property_variables,
-        ::aps_value_declarations::procedure_template_variables
+        ::aps_procedure_template_origin_requirements::procedure_template_variables
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_property_variables,
@@ -1897,7 +1884,7 @@ pub mod procedure_template_property_variables_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_property_variables,
-        ::aps_value_declarations::value_declarations
+        ::aps_value_kinds::value_declarations
     );
 }
 pub use procedure_template_property_variables_model::*;

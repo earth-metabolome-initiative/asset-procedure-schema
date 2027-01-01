@@ -491,10 +491,10 @@ pub mod procedure_template_argument_values_model {
                 child_variable_id
             ),
             (
-                ::aps_value_declarations::value_declarations::owner_namespace_id,
-                ::aps_value_declarations::value_declarations::owner_id,
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::id
             )
         )
     )]
@@ -641,8 +641,8 @@ pub mod procedure_template_argument_values_model {
         /// namespace_id, id)` references.
         #[inline]
         #[must_use]
-        pub fn child_variable_key(&self) -> ::aps_value_declarations::ValueDeclarationKey {
-            ::aps_value_declarations::ValueDeclarationKey {
+        pub fn child_variable_key(&self) -> ::aps_value_kinds::ValueDeclarationKey {
+            ::aps_value_kinds::ValueDeclarationKey {
                 owner_namespace_id: self.child_template_namespace_id,
                 owner_id: self.child_template_id,
                 namespace_id: self.child_variable_namespace_id,
@@ -780,16 +780,13 @@ pub mod procedure_template_argument_values_model {
         /// `child_variable_namespace_id`, `child_variable_id` from `key`.
         fn child_variable_key_ref(
             &mut self,
-            key: ::aps_value_declarations::ValueDeclarationKey,
+            key: ::aps_value_kinds::ValueDeclarationKey,
         ) -> &mut Self;
         /// Sets `child_template_namespace_id`, `child_template_id`,
         /// `child_variable_namespace_id`, `child_variable_id` from `key`.
         #[inline]
         #[must_use]
-        fn child_variable_key(
-            mut self,
-            key: ::aps_value_declarations::ValueDeclarationKey,
-        ) -> Self {
+        fn child_variable_key(mut self, key: ::aps_value_kinds::ValueDeclarationKey) -> Self {
             self.child_variable_key_ref(key);
             self
         }
@@ -806,7 +803,7 @@ pub mod procedure_template_argument_values_model {
         #[inline]
         fn child_variable_key_ref(
             &mut self,
-            key: ::aps_value_declarations::ValueDeclarationKey,
+            key: ::aps_value_kinds::ValueDeclarationKey,
         ) -> &mut Self {
             ::diesel_builders::SetColumn::<
                 procedure_template_argument_values::child_template_namespace_id,
@@ -833,7 +830,7 @@ pub mod procedure_template_argument_values_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_argument_values,
-        ::aps_value_declarations::value_declarations
+        ::aps_value_kinds::value_declarations
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_argument_values,
@@ -920,13 +917,13 @@ pub mod procedure_template_call_bindings_model {
                 parent_value_kind_id
             ),
             (
-                ::aps_value_declarations::value_declarations::owner_namespace_id,
-                ::aps_value_declarations::value_declarations::owner_id,
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id,
-                ::aps_value_declarations::value_declarations::organization_namespace_id,
-                ::aps_value_declarations::value_declarations::organization_id,
-                ::aps_value_declarations::value_declarations::value_kind_id
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::id,
+                ::aps_value_kinds::value_declarations::organization_namespace_id,
+                ::aps_value_kinds::value_declarations::organization_id,
+                ::aps_value_kinds::value_declarations::value_kind_id
             )
         )
     )]
@@ -945,16 +942,16 @@ pub mod procedure_template_call_bindings_model {
                 batch_asset_model_organization_id
             ),
             (
-                ::aps_value_declarations::value_declarations::owner_namespace_id,
-                ::aps_value_declarations::value_declarations::owner_id,
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id,
-                ::aps_value_declarations::value_declarations::organization_namespace_id,
-                ::aps_value_declarations::value_declarations::organization_id,
-                ::aps_value_declarations::value_declarations::asset_model_namespace_id,
-                ::aps_value_declarations::value_declarations::asset_model_id,
-                ::aps_value_declarations::value_declarations::asset_model_organization_namespace_id,
-                ::aps_value_declarations::value_declarations::asset_model_organization_id
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::id,
+                ::aps_value_kinds::value_declarations::organization_namespace_id,
+                ::aps_value_kinds::value_declarations::organization_id,
+                ::aps_value_kinds::value_declarations::asset_model_namespace_id,
+                ::aps_value_kinds::value_declarations::asset_model_id,
+                ::aps_value_kinds::value_declarations::asset_model_organization_namespace_id,
+                ::aps_value_kinds::value_declarations::asset_model_organization_id
             )
         )
     )]
@@ -970,13 +967,13 @@ pub mod procedure_template_call_bindings_model {
                 child_value_kind_id
             ),
             (
-                ::aps_value_declarations::value_declarations::owner_namespace_id,
-                ::aps_value_declarations::value_declarations::owner_id,
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id,
-                ::aps_value_declarations::value_declarations::organization_namespace_id,
-                ::aps_value_declarations::value_declarations::organization_id,
-                ::aps_value_declarations::value_declarations::value_kind_id
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::id,
+                ::aps_value_kinds::value_declarations::organization_namespace_id,
+                ::aps_value_kinds::value_declarations::organization_id,
+                ::aps_value_kinds::value_declarations::value_kind_id
             )
         )
     )]
@@ -993,14 +990,14 @@ pub mod procedure_template_call_bindings_model {
                 child_has_role
             ),
             (
-                ::aps_value_declarations::value_declarations::owner_namespace_id,
-                ::aps_value_declarations::value_declarations::owner_id,
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id,
-                ::aps_value_declarations::value_declarations::organization_namespace_id,
-                ::aps_value_declarations::value_declarations::organization_id,
-                ::aps_value_declarations::value_declarations::has_asset_model,
-                ::aps_value_declarations::value_declarations::has_role
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::id,
+                ::aps_value_kinds::value_declarations::organization_namespace_id,
+                ::aps_value_kinds::value_declarations::organization_id,
+                ::aps_value_kinds::value_declarations::has_asset_model,
+                ::aps_value_kinds::value_declarations::has_role
             )
         )
     )]
@@ -1017,14 +1014,14 @@ pub mod procedure_template_call_bindings_model {
                 child_asset_model_id
             ),
             (
-                ::aps_value_declarations::value_declarations::owner_namespace_id,
-                ::aps_value_declarations::value_declarations::owner_id,
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id,
-                ::aps_value_declarations::value_declarations::organization_namespace_id,
-                ::aps_value_declarations::value_declarations::organization_id,
-                ::aps_value_declarations::value_declarations::asset_model_namespace_id,
-                ::aps_value_declarations::value_declarations::asset_model_id
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::id,
+                ::aps_value_kinds::value_declarations::organization_namespace_id,
+                ::aps_value_kinds::value_declarations::organization_id,
+                ::aps_value_kinds::value_declarations::asset_model_namespace_id,
+                ::aps_value_kinds::value_declarations::asset_model_id
             )
         )
     )]
@@ -1040,13 +1037,13 @@ pub mod procedure_template_call_bindings_model {
                 child_role_id
             ),
             (
-                ::aps_value_declarations::value_declarations::owner_namespace_id,
-                ::aps_value_declarations::value_declarations::owner_id,
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id,
-                ::aps_value_declarations::value_declarations::organization_namespace_id,
-                ::aps_value_declarations::value_declarations::organization_id,
-                ::aps_value_declarations::value_declarations::role_id
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::id,
+                ::aps_value_kinds::value_declarations::organization_namespace_id,
+                ::aps_value_kinds::value_declarations::organization_id,
+                ::aps_value_kinds::value_declarations::role_id
             )
         )
     )]
@@ -1062,13 +1059,13 @@ pub mod procedure_template_call_bindings_model {
                 child_direction_id
             ),
             (
-                ::aps_value_declarations::procedure_template_variables::namespace_id,
-                ::aps_value_declarations::procedure_template_variables::id,
-                ::aps_value_declarations::procedure_template_variables::procedure_template_namespace_id,
-                ::aps_value_declarations::procedure_template_variables::procedure_template_id,
-                ::aps_value_declarations::procedure_template_variables::organization_namespace_id,
-                ::aps_value_declarations::procedure_template_variables::organization_id,
-                ::aps_value_declarations::procedure_template_variables::direction_id
+                ::aps_procedure_template_origin_requirements::procedure_template_variables::namespace_id,
+                ::aps_procedure_template_origin_requirements::procedure_template_variables::id,
+                ::aps_procedure_template_origin_requirements::procedure_template_variables::procedure_template_namespace_id,
+                ::aps_procedure_template_origin_requirements::procedure_template_variables::procedure_template_id,
+                ::aps_procedure_template_origin_requirements::procedure_template_variables::organization_namespace_id,
+                ::aps_procedure_template_origin_requirements::procedure_template_variables::organization_id,
+                ::aps_procedure_template_origin_requirements::procedure_template_variables::direction_id
             )
         )
     )]
@@ -1443,7 +1440,7 @@ pub mod procedure_template_call_bindings_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_call_bindings,
-        ::aps_value_declarations::procedure_template_variables
+        ::aps_procedure_template_origin_requirements::procedure_template_variables
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_call_bindings,
@@ -1451,7 +1448,7 @@ pub mod procedure_template_call_bindings_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_call_bindings,
-        ::aps_value_declarations::value_declarations
+        ::aps_value_kinds::value_declarations
     );
 }
 pub use procedure_template_call_bindings_model::*;

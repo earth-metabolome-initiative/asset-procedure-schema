@@ -110,6 +110,7 @@ dependencies = [
  "aps-procedure_decisions",
  "aps-procedure_statuses",
  "aps-procedure_template_constraints",
+ "aps-procedure_template_origin_conditions",
  "aps-procedure_template_origin_requirements",
  "aps-procedure_template_parameters",
  "aps-procedure_template_step_alternatives",
@@ -132,7 +133,7 @@ dependencies = [
  "aps-user_blocks",
  "aps-user_grants",
  "aps-users",
- "aps-value_declarations",
+ "aps-value_kinds",
  "aps-values",
  "aps-volume_measuring_device_models",
  "aps-weighing_device_models",
@@ -897,6 +898,7 @@ dependencies = [
  "aps-procedure_decisions",
  "aps-procedure_statuses",
  "aps-procedure_template_constraints",
+ "aps-procedure_template_origin_conditions",
  "aps-procedure_template_origin_requirements",
  "aps-procedure_template_parameters",
  "aps-procedure_template_step_alternatives",
@@ -914,7 +916,7 @@ dependencies = [
  "aps-submission_decisions",
  "aps-table_names",
  "aps-user_grants",
- "aps-value_declarations",
+ "aps-value_kinds",
  "aps-values",
  "aps-volume_measuring_device_models",
  "aps-weighing_device_models",
@@ -970,6 +972,7 @@ dependencies = [
  "aps-procedure_decisions",
  "aps-procedure_statuses",
  "aps-procedure_template_constraints",
+ "aps-procedure_template_origin_conditions",
  "aps-procedure_template_origin_requirements",
  "aps-procedure_template_parameters",
  "aps-procedure_template_step_alternatives",
@@ -987,7 +990,7 @@ dependencies = [
  "aps-submission_decisions",
  "aps-table_names",
  "aps-user_grants",
- "aps-value_declarations",
+ "aps-value_kinds",
  "aps-values",
  "aps-volume_measuring_device_models",
  "aps-weighing_device_models",
@@ -1043,6 +1046,7 @@ dependencies = [
  "aps-procedure_decisions",
  "aps-procedure_statuses",
  "aps-procedure_template_constraints",
+ "aps-procedure_template_origin_conditions",
  "aps-procedure_template_origin_requirements",
  "aps-procedure_template_parameters",
  "aps-procedure_template_step_alternatives",
@@ -1052,7 +1056,7 @@ dependencies = [
  "aps-sample_source_models",
  "aps-stop_kinds",
  "aps-storage_procedure_templates",
- "aps-value_declarations",
+ "aps-value_kinds",
  "aps-values",
  "aps-volume_measuring_device_models",
  "aps-weighing_device_models",
@@ -1076,7 +1080,7 @@ dependencies = [
  "aps-procedure_decisions",
  "aps-procedure_statuses",
  "aps-procedure_template_constraints",
- "aps-procedure_template_origin_requirements",
+ "aps-procedure_template_origin_conditions",
  "aps-procedure_template_parameters",
  "aps-procedure_template_step_alternatives",
  "aps-procedure_values",
@@ -1325,9 +1329,10 @@ dependencies = [
  "aps-assets",
  "aps-authz-resource_kind",
  "aps-procedure_statuses",
+ "aps-procedure_template_origin_requirements",
  "aps-procedure_templates",
  "aps-public-table_kind",
- "aps-value_declarations",
+ "aps-value_kinds",
  "aps-values",
  "diesel",
  "diesel-builders",
@@ -1518,7 +1523,7 @@ dependencies = [
  "aps-procedure_template_step_alternatives",
  "aps-procedure_template_steps",
  "aps-users",
- "aps-value_declarations",
+ "aps-value_kinds",
  "aps-values",
  "diesel",
  "diesel-builders",
@@ -1540,7 +1545,7 @@ dependencies = [
  "aps-resources",
  "aps-table_names",
  "aps-users",
- "aps-value_declarations",
+ "aps-value_kinds",
  "aps-values",
  "diesel",
  "diesel-builders",
@@ -1557,9 +1562,28 @@ name = "aps-procedure_template_constraints"
 version = "0.1.0"
 dependencies = [
  "aps-authz-resource_kind",
+ "aps-procedure_template_origin_requirements",
  "aps-procedure_templates",
  "aps-public-table_kind",
- "aps-value_declarations",
+ "aps-value_kinds",
+ "aps-values",
+ "diesel",
+ "diesel-builders",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-procedure_template_origin_conditions"
+version = "0.1.0"
+dependencies = [
+ "aps-authz-resource_kind",
+ "aps-procedure_template_constraints",
+ "aps-procedure_template_origin_requirements",
+ "aps-procedure_templates",
+ "aps-public-table_kind",
+ "aps-value_kinds",
  "aps-values",
  "diesel",
  "diesel-builders",
@@ -1573,13 +1597,11 @@ name = "aps-procedure_template_origin_requirements"
 version = "0.1.0"
 dependencies = [
  "aps-authz-resource_kind",
- "aps-procedure_template_constraints",
  "aps-procedure_templates",
  "aps-public-table_kind",
  "aps-resources",
  "aps-users",
- "aps-value_declarations",
- "aps-values",
+ "aps-value_kinds",
  "diesel",
  "diesel-builders",
  "rosetta-utc",
@@ -1596,7 +1618,7 @@ dependencies = [
  "aps-procedure_statuses",
  "aps-procedure_template_step_alternatives",
  "aps-procedure_templates",
- "aps-value_declarations",
+ "aps-value_kinds",
  "diesel",
  "diesel-builders",
  "rosetta-uuid",
@@ -1612,11 +1634,12 @@ dependencies = [
  "aps-asset_models",
  "aps-assets",
  "aps-authz-resource_kind",
+ "aps-procedure_template_origin_requirements",
  "aps-procedure_template_steps",
  "aps-procedure_templates",
  "aps-public-table_kind",
  "aps-slot_roles",
- "aps-value_declarations",
+ "aps-value_kinds",
  "aps-values",
  "diesel",
  "diesel-builders",
@@ -1633,7 +1656,7 @@ dependencies = [
  "aps-procedure_templates",
  "aps-public-value_storage",
  "aps-slot_roles",
- "aps-value_declarations",
+ "aps-value_kinds",
  "diesel",
  "diesel-builders",
  "rosetta-uuid",
@@ -1665,7 +1688,7 @@ dependencies = [
  "aps-public-table_kind",
  "aps-resources",
  "aps-users",
- "aps-value_declarations",
+ "aps-value_kinds",
  "aps-values",
  "diesel",
  "diesel-builders",
@@ -2028,12 +2051,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "aps-value_declarations"
+name = "aps-value_kinds"
 version = "0.1.0"
 dependencies = [
  "aps-asset_models",
  "aps-authz-resource_kind",
- "aps-procedure_templates",
  "aps-public-table_kind",
  "aps-public-value_storage",
  "aps-resources",
@@ -2059,7 +2081,7 @@ dependencies = [
  "aps-public-value_storage",
  "aps-resources",
  "aps-table_names",
- "aps-value_declarations",
+ "aps-value_kinds",
  "diesel",
  "diesel-builders",
  "molecular-formulas",
@@ -3905,7 +3927,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 [[package]]
 name = "pg2sqlite"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#d6494575ec08af53ffe8caea2c1b56c38615f477"
+source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#a73426c71e0b2d8a586f92ea029c6191bd60585f"
 dependencies = [
  "diesel",
  "libsqlite3-sys",
@@ -3926,7 +3948,7 @@ dependencies = [
 [[package]]
 name = "pg2sqlite-runtime"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#d6494575ec08af53ffe8caea2c1b56c38615f477"
+source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#a73426c71e0b2d8a586f92ea029c6191bd60585f"
 dependencies = [
  "diesel",
  "diesel-dynamic-schema",
@@ -4988,7 +5010,7 @@ dependencies = [
 [[package]]
 name = "sqlparser"
 version = "0.64.0"
-source = "git+https://github.com/apache/datafusion-sqlparser-rs?branch=main#67dd7e6916636eb5686702f83655e23bb438f671"
+source = "git+https://github.com/apache/datafusion-sqlparser-rs?branch=main#a45f95a398f4b647bf90d17ddb34b0633f65e867"
 dependencies = [
  "log",
  "recursive",
@@ -5013,7 +5035,7 @@ dependencies = [
 [[package]]
 name = "sqlparser-expr-eval"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/sqlparser-expr-eval?branch=main#accf82d1e589f07e2a496e2fb2fab73a520d5c63"
+source = "git+https://github.com/connetto-rs/sqlparser-expr-eval?branch=main#59a1a8a1c423f4bc72084ddfa6834101afeeb285"
 dependencies = [
  "quine-mc_cluskey",
  "recursive",
@@ -5059,7 +5081,7 @@ dependencies = [
 [[package]]
 name = "sqlparser_derive"
 version = "0.7.0"
-source = "git+https://github.com/apache/datafusion-sqlparser-rs?branch=main#67dd7e6916636eb5686702f83655e23bb438f671"
+source = "git+https://github.com/apache/datafusion-sqlparser-rs?branch=main#a45f95a398f4b647bf90d17ddb34b0633f65e867"
 dependencies = [
  "proc-macro2",
  "quote",

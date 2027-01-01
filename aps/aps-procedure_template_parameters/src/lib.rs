@@ -528,14 +528,9 @@ pub mod procedure_template_parameters_model {
             foreign_key = value_kind_id
         )
     )]
+    #[diesel(belongs_to(aps_value_kinds::QuantityKind, foreign_key = quantity_kind_id))]
     #[diesel(
-        belongs_to(aps_value_declarations::QuantityKind, foreign_key = quantity_kind_id)
-    )]
-    #[diesel(
-        belongs_to(
-            aps_value_declarations::RangeEnforcement,
-            foreign_key = range_enforcement_id
-        )
+        belongs_to(aps_value_kinds::RangeEnforcement, foreign_key = range_enforcement_id)
     )]
     #[diesel(primary_key(
         procedure_template_namespace_id,
@@ -586,13 +581,10 @@ pub mod procedure_template_parameters_model {
         )
     )]
     #[table_model(
-        foreign_key((quantity_kind_id), (::aps_value_declarations::quantity_kinds::id))
+        foreign_key((quantity_kind_id), (::aps_value_kinds::quantity_kinds::id))
     )]
     #[table_model(
-        foreign_key(
-            (range_enforcement_id),
-            (::aps_value_declarations::range_enforcements::id)
-        )
+        foreign_key((range_enforcement_id), (::aps_value_kinds::range_enforcements::id))
     )]
     #[diesel(table_name = procedure_template_parameters)]
     pub struct ProcedureTemplateParameter {
@@ -1242,11 +1234,11 @@ pub mod procedure_template_parameters_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_parameters,
-        ::aps_value_declarations::quantity_kinds
+        ::aps_value_kinds::quantity_kinds
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_parameters,
-        ::aps_value_declarations::range_enforcements
+        ::aps_value_kinds::range_enforcements
     );
 }
 pub use procedure_template_parameters_model::*;

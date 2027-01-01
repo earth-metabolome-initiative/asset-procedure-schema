@@ -334,7 +334,7 @@ CREATE TABLE quantity_kinds (
 COMMENT ON TABLE quantity_kinds IS 'Canonical units for generic numeric parameters.';
 COMMENT ON COLUMN quantity_kinds.id IS 'Quantity name.';
 COMMENT ON COLUMN quantity_kinds.unit_symbol IS 'Symbol displayed beside a stored value.';
-COMMENT ON COLUMN quantity_kinds.ucum_code IS 'UCUM code of the stored unit.';
+COMMENT ON COLUMN quantity_kinds.ucum_code IS 'UCUM code of a unit that measures the kind. A number is stored in the coherent SI unit of its declaration.';
 INSERT INTO quantity_kinds (id, unit_symbol, ucum_code) VALUES
     ('mass', 'kg', 'kg'), ('volume', 'L', 'L'), ('temperature', 'K', 'K'),
     ('pressure', 'Pa', 'Pa'), ('frequency', 'Hz', 'Hz'),
@@ -452,6 +452,17 @@ CREATE INDEX ON catalog_functions (result_kind_id);
 CREATE INDEX ON catalog_functions (use_id);
 -- Supports the foreign key check from `unit_rules`.
 CREATE INDEX ON catalog_functions (result_unit_rule_id);
+INSERT INTO catalog_functions (id, result_kind_id, use_id, label, description, result_unit_rule_id, result_unit_position, owner_namespace_id, owner_id) VALUES
+    ('at_least', 'boolean', 'constraint', 'At least', 'Holds when the value is at least the bound.', NULL, NULL, 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000005'),
+    ('at_most', 'boolean', 'constraint', 'At most', 'Holds when the value is at most the bound.', NULL, NULL, 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000021'),
+    ('equals', 'boolean', 'constraint', 'Equals', 'Holds when the value equals the bound.', NULL, NULL, 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000022'),
+    ('same_asset', 'boolean', 'constraint', 'Same asset', 'Holds when both arguments are one asset.', NULL, NULL, 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000023'),
+    ('is_asset', 'boolean', 'constraint', 'Is the asset', 'Holds when the asset is the one given.', NULL, NULL, 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000024'),
+    ('descends_from', 'boolean', 'constraint', 'Is a', 'Holds when the asset is of the model or of one below it.', NULL, NULL, 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000025'),
+    ('within_capacity', 'boolean', 'constraint', 'Within capacity', 'Holds when the volume fits the property `volume` of the model of the destination.', NULL, NULL, 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000026'),
+    ('mean_of', 'number', 'derived', 'Mean', 'Mean of the numbers a `for each` recorded.', 'parameter', 1, 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000027'),
+    ('sum', 'number', 'derived', 'Sum', 'Sum of two numbers.', 'parameter', 1, 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000028'),
+    ('product', 'number', 'derived', 'Product', 'Product of two numbers.', 'product', NULL, 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000029');
 
 ALTER TABLE table_names ENABLE ROW LEVEL SECURITY;
 ALTER TABLE table_names FORCE ROW LEVEL SECURITY;

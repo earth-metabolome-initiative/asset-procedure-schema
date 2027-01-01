@@ -2383,6 +2383,7 @@ CREATE POLICY procedure_template_derived_arguments_scope_read ON procedure_templ
 CREATE POLICY procedure_template_derived_arguments_scope_insert ON procedure_template_derived_arguments AS RESTRICTIVE FOR INSERT TO bot_installation, delegated
   WITH CHECK ((SELECT authz.scope_allows('procedure_template_derived_arguments', 'insert'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_derived_arguments', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('catalog_function_parameters', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_derived_variables', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_templates', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('value_declarations', 'read'::authz.list_verb)));
@@ -2817,11 +2818,13 @@ CREATE POLICY procedure_templates_scope_update ON procedure_templates AS RESTRIC
     AND (SELECT authz.scope_allows('procedure_templates', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('asset_model_ancestors', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('catalog_function_parameters', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('catalog_functions', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('declaration_choices', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_argument_values', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_call_bindings', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_constraint_argument_values', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_constraint_arguments', 'read'::authz.list_verb))
+    AND (SELECT authz.scope_allows('procedure_template_constraints', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_derived_arguments', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_derived_variables', 'read'::authz.list_verb))
     AND (SELECT authz.scope_allows('procedure_template_origin_condition_arguments', 'read'::authz.list_verb))

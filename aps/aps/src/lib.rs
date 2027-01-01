@@ -811,6 +811,10 @@ pub use aps_procedure_template_constraints::ProcedureTemplateConstraintArgument;
 #[doc(no_inline)]
 pub use aps_procedure_template_constraints::ProcedureTemplateConstraintArgumentValue;
 #[doc(no_inline)]
+pub use aps_procedure_template_constraints::ProcedureTemplateDerivedArgument;
+#[doc(no_inline)]
+pub use aps_procedure_template_constraints::ProcedureTemplateDerivedVariable;
+#[doc(no_inline)]
 pub use aps_procedure_template_constraints::catalog_function_parameters;
 #[doc(no_inline)]
 pub use aps_procedure_template_constraints::procedure_template_constraint_argument_values;
@@ -818,6 +822,24 @@ pub use aps_procedure_template_constraints::procedure_template_constraint_argume
 pub use aps_procedure_template_constraints::procedure_template_constraint_arguments;
 #[doc(no_inline)]
 pub use aps_procedure_template_constraints::procedure_template_constraints;
+#[doc(no_inline)]
+pub use aps_procedure_template_constraints::procedure_template_derived_arguments;
+#[doc(no_inline)]
+pub use aps_procedure_template_constraints::procedure_template_derived_variables;
+#[doc(no_inline)]
+pub use aps_procedure_template_origin_conditions;
+#[doc(no_inline)]
+pub use aps_procedure_template_origin_conditions::ProcedureTemplateOriginCondition;
+#[doc(no_inline)]
+pub use aps_procedure_template_origin_conditions::ProcedureTemplateOriginConditionArgument;
+#[doc(no_inline)]
+pub use aps_procedure_template_origin_conditions::ProcedureTemplateOriginConditionValue;
+#[doc(no_inline)]
+pub use aps_procedure_template_origin_conditions::procedure_template_origin_condition_arguments;
+#[doc(no_inline)]
+pub use aps_procedure_template_origin_conditions::procedure_template_origin_condition_values;
+#[doc(no_inline)]
+pub use aps_procedure_template_origin_conditions::procedure_template_origin_conditions;
 #[doc(no_inline)]
 pub use aps_procedure_template_origin_requirements;
 #[doc(no_inline)]
@@ -827,13 +849,11 @@ pub use aps_procedure_template_origin_requirements::ProcedureOriginDeviation;
 #[doc(no_inline)]
 pub use aps_procedure_template_origin_requirements::ProcedureOriginFlag;
 #[doc(no_inline)]
-pub use aps_procedure_template_origin_requirements::ProcedureTemplateOriginCondition;
-#[doc(no_inline)]
-pub use aps_procedure_template_origin_requirements::ProcedureTemplateOriginConditionArgument;
-#[doc(no_inline)]
-pub use aps_procedure_template_origin_requirements::ProcedureTemplateOriginConditionValue;
-#[doc(no_inline)]
 pub use aps_procedure_template_origin_requirements::ProcedureTemplateOriginRequirement;
+#[doc(no_inline)]
+pub use aps_procedure_template_origin_requirements::ProcedureTemplateVariable;
+#[doc(no_inline)]
+pub use aps_procedure_template_origin_requirements::VariableDirection;
 #[doc(no_inline)]
 pub use aps_procedure_template_origin_requirements::origin_presences;
 #[doc(no_inline)]
@@ -841,13 +861,11 @@ pub use aps_procedure_template_origin_requirements::procedure_origin_deviations;
 #[doc(no_inline)]
 pub use aps_procedure_template_origin_requirements::procedure_origin_flags;
 #[doc(no_inline)]
-pub use aps_procedure_template_origin_requirements::procedure_template_origin_condition_arguments;
-#[doc(no_inline)]
-pub use aps_procedure_template_origin_requirements::procedure_template_origin_condition_values;
-#[doc(no_inline)]
-pub use aps_procedure_template_origin_requirements::procedure_template_origin_conditions;
-#[doc(no_inline)]
 pub use aps_procedure_template_origin_requirements::procedure_template_origin_requirements;
+#[doc(no_inline)]
+pub use aps_procedure_template_origin_requirements::procedure_template_variables;
+#[doc(no_inline)]
+pub use aps_procedure_template_origin_requirements::variable_directions;
 #[doc(no_inline)]
 pub use aps_procedure_template_parameters;
 #[doc(no_inline)]
@@ -1123,55 +1141,39 @@ pub use aps_users::platform_operators;
 #[doc(no_inline)]
 pub use aps_users::users;
 #[doc(no_inline)]
-pub use aps_value_declarations;
+pub use aps_value_kinds;
 #[doc(no_inline)]
-pub use aps_value_declarations::CatalogFunction;
+pub use aps_value_kinds::CatalogFunction;
 #[doc(no_inline)]
-pub use aps_value_declarations::CatalogFunctionUse;
+pub use aps_value_kinds::CatalogFunctionUse;
 #[doc(no_inline)]
-pub use aps_value_declarations::DeclarationChoice;
+pub use aps_value_kinds::DeclarationChoice;
 #[doc(no_inline)]
-pub use aps_value_declarations::ProcedureTemplateDerivedArgument;
+pub use aps_value_kinds::QuantityKind;
 #[doc(no_inline)]
-pub use aps_value_declarations::ProcedureTemplateDerivedVariable;
+pub use aps_value_kinds::RangeEnforcement;
 #[doc(no_inline)]
-pub use aps_value_declarations::ProcedureTemplateVariable;
+pub use aps_value_kinds::UnitRule;
 #[doc(no_inline)]
-pub use aps_value_declarations::QuantityKind;
+pub use aps_value_kinds::ValueDeclaration;
 #[doc(no_inline)]
-pub use aps_value_declarations::RangeEnforcement;
+pub use aps_value_kinds::ValueKind;
 #[doc(no_inline)]
-pub use aps_value_declarations::UnitRule;
+pub use aps_value_kinds::catalog_function_uses;
 #[doc(no_inline)]
-pub use aps_value_declarations::ValueDeclaration;
+pub use aps_value_kinds::catalog_functions;
 #[doc(no_inline)]
-pub use aps_value_declarations::ValueKind;
+pub use aps_value_kinds::declaration_choices;
 #[doc(no_inline)]
-pub use aps_value_declarations::VariableDirection;
+pub use aps_value_kinds::quantity_kinds;
 #[doc(no_inline)]
-pub use aps_value_declarations::catalog_function_uses;
+pub use aps_value_kinds::range_enforcements;
 #[doc(no_inline)]
-pub use aps_value_declarations::catalog_functions;
+pub use aps_value_kinds::unit_rules;
 #[doc(no_inline)]
-pub use aps_value_declarations::declaration_choices;
+pub use aps_value_kinds::value_declarations;
 #[doc(no_inline)]
-pub use aps_value_declarations::procedure_template_derived_arguments;
-#[doc(no_inline)]
-pub use aps_value_declarations::procedure_template_derived_variables;
-#[doc(no_inline)]
-pub use aps_value_declarations::procedure_template_variables;
-#[doc(no_inline)]
-pub use aps_value_declarations::quantity_kinds;
-#[doc(no_inline)]
-pub use aps_value_declarations::range_enforcements;
-#[doc(no_inline)]
-pub use aps_value_declarations::unit_rules;
-#[doc(no_inline)]
-pub use aps_value_declarations::value_declarations;
-#[doc(no_inline)]
-pub use aps_value_declarations::value_kinds;
-#[doc(no_inline)]
-pub use aps_value_declarations::variable_directions;
+pub use aps_value_kinds::value_kinds;
 #[doc(no_inline)]
 pub use aps_values;
 #[doc(no_inline)]

@@ -70,10 +70,10 @@ pub mod procedure_bound_values_model {
                 variable_id
             ),
             (
-                ::aps_value_declarations::value_declarations::owner_namespace_id,
-                ::aps_value_declarations::value_declarations::owner_id,
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::id
             )
         )
     )]
@@ -106,10 +106,10 @@ pub mod procedure_bound_values_model {
                 source_variable_id
             ),
             (
-                ::aps_value_declarations::value_declarations::owner_namespace_id,
-                ::aps_value_declarations::value_declarations::owner_id,
-                ::aps_value_declarations::value_declarations::namespace_id,
-                ::aps_value_declarations::value_declarations::id
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::id
             )
         )
     )]
@@ -295,8 +295,8 @@ pub mod procedure_bound_values_model {
         /// namespace_id, id)` references.
         #[inline]
         #[must_use]
-        pub fn variable_key(&self) -> ::aps_value_declarations::ValueDeclarationKey {
-            ::aps_value_declarations::ValueDeclarationKey {
+        pub fn variable_key(&self) -> ::aps_value_kinds::ValueDeclarationKey {
+            ::aps_value_kinds::ValueDeclarationKey {
                 owner_namespace_id: self.procedure_template_namespace_id,
                 owner_id: self.procedure_template_id,
                 namespace_id: self.variable_namespace_id,
@@ -310,8 +310,8 @@ pub mod procedure_bound_values_model {
         /// (owner_namespace_id, owner_id, namespace_id, id)` references.
         #[inline]
         #[must_use]
-        pub fn source_variable_key(&self) -> ::aps_value_declarations::ValueDeclarationKey {
-            ::aps_value_declarations::ValueDeclarationKey {
+        pub fn source_variable_key(&self) -> ::aps_value_kinds::ValueDeclarationKey {
+            ::aps_value_kinds::ValueDeclarationKey {
                 owner_namespace_id: self.source_procedure_template_namespace_id,
                 owner_id: self.source_procedure_template_id,
                 namespace_id: self.source_variable_namespace_id,
@@ -387,15 +387,12 @@ pub mod procedure_bound_values_model {
     pub trait SetProcedureBoundValueVariableKey: Sized {
         /// Sets `procedure_template_namespace_id`, `procedure_template_id`,
         /// `variable_namespace_id`, `variable_id` from `key`.
-        fn variable_key_ref(
-            &mut self,
-            key: ::aps_value_declarations::ValueDeclarationKey,
-        ) -> &mut Self;
+        fn variable_key_ref(&mut self, key: ::aps_value_kinds::ValueDeclarationKey) -> &mut Self;
         /// Sets `procedure_template_namespace_id`, `procedure_template_id`,
         /// `variable_namespace_id`, `variable_id` from `key`.
         #[inline]
         #[must_use]
-        fn variable_key(mut self, key: ::aps_value_declarations::ValueDeclarationKey) -> Self {
+        fn variable_key(mut self, key: ::aps_value_kinds::ValueDeclarationKey) -> Self {
             self.variable_key_ref(key);
             self
         }
@@ -408,10 +405,7 @@ pub mod procedure_bound_values_model {
             + ::diesel_builders::SetColumn<procedure_bound_values::variable_id>,
     {
         #[inline]
-        fn variable_key_ref(
-            &mut self,
-            key: ::aps_value_declarations::ValueDeclarationKey,
-        ) -> &mut Self {
+        fn variable_key_ref(&mut self, key: ::aps_value_kinds::ValueDeclarationKey) -> &mut Self {
             ::diesel_builders::SetColumn::<
                 procedure_bound_values::procedure_template_namespace_id,
             >::set_column(self, key.owner_namespace_id);
@@ -437,17 +431,14 @@ pub mod procedure_bound_values_model {
         /// `source_variable_id` from `key`.
         fn source_variable_key_ref(
             &mut self,
-            key: ::aps_value_declarations::ValueDeclarationKey,
+            key: ::aps_value_kinds::ValueDeclarationKey,
         ) -> &mut Self;
         /// Sets `source_procedure_template_namespace_id`,
         /// `source_procedure_template_id`, `source_variable_namespace_id`,
         /// `source_variable_id` from `key`.
         #[inline]
         #[must_use]
-        fn source_variable_key(
-            mut self,
-            key: ::aps_value_declarations::ValueDeclarationKey,
-        ) -> Self {
+        fn source_variable_key(mut self, key: ::aps_value_kinds::ValueDeclarationKey) -> Self {
             self.source_variable_key_ref(key);
             self
         }
@@ -463,7 +454,7 @@ pub mod procedure_bound_values_model {
         #[inline]
         fn source_variable_key_ref(
             &mut self,
-            key: ::aps_value_declarations::ValueDeclarationKey,
+            key: ::aps_value_kinds::ValueDeclarationKey,
         ) -> &mut Self {
             ::diesel_builders::SetColumn::<
                 procedure_bound_values::source_procedure_template_namespace_id,
@@ -491,7 +482,7 @@ pub mod procedure_bound_values_model {
     ::diesel::allow_tables_to_appear_in_same_query!(procedure_bound_values, ::aps_users::users);
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_bound_values,
-        ::aps_value_declarations::value_declarations
+        ::aps_value_kinds::value_declarations
     );
 }
 pub use procedure_bound_values_model::*;

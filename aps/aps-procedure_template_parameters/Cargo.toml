@@ -14,7 +14,7 @@ sql-values.workspace = true
 aps-authz-resource_kind.workspace = true
 aps-procedure_statuses.workspace = true
 aps-procedure_templates.workspace = true
-aps-value_declarations.workspace = true
+aps-value_kinds.workspace = true
 aps-procedure_template_step_alternatives.workspace = true
 
 [lints]
