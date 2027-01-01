@@ -8578,7 +8578,7 @@ fn a_batch_dries_and_is_read() {
     batch.complete(mixed).expect("load filled by a blank");
     batch.decide(dry, 0, 2, Some("done"));
     batch.decide(dry, 6, 1, Some("done"));
-    batch.decide(dry, 1, 1, None);
+    batch.decide(dry, 1, 2, None);
     batch.assert_states(dry, "S5.2 S8.1 S5.1 S5.1 S5.1 S8.1 S5.1");
     batch.assert_states(read, "S1.1 S0.1 S1.1 S1.1 S1.1 S0.1 S1.1");
     for samples in [&[(0, 1), (2, 1), (3, 1)][..], &[(4, 1), (6, 1)]] {
@@ -9105,6 +9105,19 @@ fn name_asset(
 fn insert_element(
     connection: &mut SqliteConnection,
     tenant: &Tenant,
+    collection: (Run, Uuid),
+    asset: Option<Uuid>,
+    position: i32,
+) -> QueryResult<usize> {
+    insert_element_in(connection, tenant, tenant.namespace(), collection, asset, position)
+}
+
+/// Lists `asset` at `position` of the collection `value` of `run` with a row in
+/// the namespace `minted`.
+fn insert_element_in(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    minted: Uuid,
     (run, value): (Run, Uuid),
     asset: Option<Uuid>,
     position: i32,
@@ -9113,7 +9126,7 @@ fn insert_element(
     let organization = tenant.organization();
     insert_into(aps::asset_collection_elements::table)
         .values((
-            aps::asset_collection_elements::namespace_id.eq(namespace),
+            aps::asset_collection_elements::namespace_id.eq(minted),
             aps::asset_collection_elements::id.eq(Uuid::new_v4()),
             aps::asset_collection_elements::organization_namespace_id.eq(organization.namespace_id),
             aps::asset_collection_elements::organization_id.eq(organization.id),
@@ -9420,14 +9433,45 @@ enum Outcome<'a> {
 enum Form {
     Stored(Run, Uuid),
     Now,
+    At(TimestampUTC),
     Unwritten(Uuid),
 }
 
-/// Decides on `tube` at `pass` of `step` of `run`, with the reason of an
-/// override.
+/// Who decides in a run of `tenant`.
+struct Decider<'a> {
+    tenant: &'a Tenant,
+    /// Namespace the decider creates in.
+    minted: Uuid,
+    user: Option<Uuid>,
+    /// Identifier of the deciding installation.
+    installation: Option<Uuid>,
+}
+
+/// Decides as the tenant on `tube` at `pass` of `step` of `run`, with the
+/// reason of an override.
 fn insert_decision(
     connection: &mut SqliteConnection,
     tenant: &Tenant,
+    step: (Run, Uuid),
+    batch: Uuid,
+    sample: (Uuid, i64, i32),
+    outcome: Outcome<'_>,
+    reason: Option<&str>,
+) -> QueryResult<Uuid> {
+    let decider = Decider {
+        tenant,
+        minted: tenant.namespace(),
+        user: Some(tenant.user()),
+        installation: None,
+    };
+    insert_decision_by(connection, &decider, step, batch, sample, outcome, reason)
+}
+
+/// Decides as `decider` on `tube` at `pass` of `step` of `run`, with the
+/// reason of an override.
+fn insert_decision_by(
+    connection: &mut SqliteConnection,
+    decider: &Decider<'_>,
     (run, step): (Run, Uuid),
     batch: Uuid,
     (tube, pass, attempt): (Uuid, i64, i32),
@@ -9435,11 +9479,12 @@ fn insert_decision(
     reason: Option<&str>,
 ) -> QueryResult<Uuid> {
     let decision = Uuid::new_v4();
-    let namespace = tenant.namespace();
-    let organization = tenant.organization();
+    let minted = decider.minted;
+    let namespace = decider.tenant.namespace();
+    let organization = decider.tenant.organization();
     insert_into(aps::procedure_decisions::table)
         .values((
-            aps::procedure_decisions::namespace_id.eq(namespace),
+            aps::procedure_decisions::namespace_id.eq(minted),
             aps::procedure_decisions::id.eq(decision),
             aps::procedure_decisions::organization_namespace_id.eq(organization.namespace_id),
             aps::procedure_decisions::organization_id.eq(organization.id),
@@ -9462,7 +9507,10 @@ fn insert_decision(
             }),
             aps::procedure_decisions::attempt.eq(attempt),
             aps::procedure_decisions::override_reason.eq(reason),
-            aps::procedure_decisions::decided_by_id.eq(tenant.user()),
+            aps::procedure_decisions::decided_by_id.eq(decider.user),
+            aps::procedure_decisions::decided_by_installation_namespace_id
+                .eq(decider.installation.map(|_| namespace)),
+            aps::procedure_decisions::decided_by_installation_id.eq(decider.installation),
             aps::procedure_decisions::decided_at.eq(TimestampUTC::now()),
         ))
         .execute(connection)?;
@@ -9470,7 +9518,7 @@ fn insert_decision(
         Outcome::Branch(chosen, proposed) => {
             insert_into(aps::procedure_branch_decisions::table)
                 .values((
-                    aps::procedure_branch_decisions::namespace_id.eq(namespace),
+                    aps::procedure_branch_decisions::namespace_id.eq(minted),
                     aps::procedure_branch_decisions::id.eq(decision),
                     aps::procedure_branch_decisions::organization_namespace_id
                         .eq(organization.namespace_id),
@@ -9492,7 +9540,7 @@ fn insert_decision(
         Outcome::Loop(outcome, proposed, note) => {
             insert_into(aps::procedure_loop_decisions::table)
                 .values((
-                    aps::procedure_loop_decisions::namespace_id.eq(namespace),
+                    aps::procedure_loop_decisions::namespace_id.eq(minted),
                     aps::procedure_loop_decisions::id.eq(decision),
                     aps::procedure_loop_decisions::organization_namespace_id
                         .eq(organization.namespace_id),
@@ -9508,7 +9556,7 @@ fn insert_decision(
         Outcome::Failure(failed, proposed, note) => {
             insert_into(aps::procedure_failure_decisions::table)
                 .values((
-                    aps::procedure_failure_decisions::namespace_id.eq(namespace),
+                    aps::procedure_failure_decisions::namespace_id.eq(minted),
                     aps::procedure_failure_decisions::id.eq(decision),
                     aps::procedure_failure_decisions::organization_namespace_id
                         .eq(organization.namespace_id),
@@ -9524,7 +9572,7 @@ fn insert_decision(
         Outcome::Skip(note) => {
             insert_into(aps::procedure_skip_decisions::table)
                 .values((
-                    aps::procedure_skip_decisions::namespace_id.eq(namespace),
+                    aps::procedure_skip_decisions::namespace_id.eq(minted),
                     aps::procedure_skip_decisions::id.eq(decision),
                     aps::procedure_skip_decisions::organization_namespace_id
                         .eq(organization.namespace_id),
@@ -9562,7 +9610,13 @@ fn insert_decision_input(
             _ => None,
         }
     });
-    let now = forms.iter().any(|form| matches!(form, Form::Now)).then(TimestampUTC::now);
+    let now = forms.iter().find_map(|form| {
+        match form {
+            Form::Now => Some(TimestampUTC::now()),
+            Form::At(instant) => Some(*instant),
+            _ => None,
+        }
+    });
     insert_into(aps::procedure_decision_inputs::table)
         .values((
             aps::procedure_decision_inputs::namespace_id.eq(namespace),
@@ -9594,7 +9648,12 @@ fn insert_decision_input(
 
 impl DecisionRun {
     fn new() -> Self {
-        let (mut replica, tenant, model) = lookup_replica();
+        Self::for_kind(CallerKind::Authenticated)
+    }
+
+    /// The run on a replica that acts as `kind`.
+    fn for_kind(kind: CallerKind) -> Self {
+        let (mut replica, tenant, model) = lookup_replica_for(kind);
         let (run, batch, tubes, [weigh, hand, mill, dry], steps, read) = replica
             .deliver(|connection| {
                 let weigh = insert_weighing(connection, &tenant, model, "weigh", false)?;
@@ -9735,6 +9794,25 @@ impl DecisionRun {
         })
     }
 
+    /// Delivers whether the template lets an installation override at `step`.
+    fn set_overridable(&mut self, step: usize, overridable: bool) {
+        let step = procedure_template_steps::table
+            .filter(procedure_template_steps::id.eq(self.steps[step]));
+        self.replica
+            .deliver(|connection| {
+                update(step)
+                    .set(procedure_template_steps::decision_overridable.eq(overridable))
+                    .execute(connection)
+            })
+            .expect("step of the template");
+    }
+
+    /// Asserts where each tube stands at `step`, as its situation and pass.
+    fn assert_states(&mut self, step: usize, expected: &str) {
+        let called = (self.run, self.steps[step]);
+        assert_eq!(situations(self.replica.connection(), called, &self.tubes), expected);
+    }
+
     fn flags(&mut self) -> Vec<(Uuid, Uuid)> {
         procedure_decision_flags::table
             .select((procedure_decision_flags::decision_id, procedure_decision_flags::value_id))
@@ -9755,6 +9833,7 @@ fn a_grinding_follows_the_choice_for_its_tube() {
     run.perform(0, weigh, (1, 1), Some(60.0)).expect("second weighing");
     run.settle(0, (tubes[2], 1, 1), Outcome::Skip(Some("The balance broke.")), None)
         .expect("skipped weighing");
+    run.set_overridable(1, false);
     let heavy = Outcome::Branch(mill.0, Some(hand.0));
     assert_message(
         run.settle(1, (tubes[0], 1, 1), heavy, None).expect_err("override without a reason"),
@@ -9762,9 +9841,18 @@ fn a_grinding_follows_the_choice_for_its_tube() {
     );
     let light = Outcome::Branch(hand.0, Some(hand.0));
     run.settle(1, (Uuid::new_v4(), 1, 1), light, None).expect_err("tube of no batch");
-    let undeclared = Outcome::Branch(weigh.0, Some(hand.0));
-    run.settle(1, (tubes[0], 1, 1), undeclared, Some("A third way."))
-        .expect_err("undeclared callee");
+    for (chosen, proposed) in [(weigh.0, hand.0), (hand.0, weigh.0)] {
+        let undeclared = Outcome::Branch(chosen, Some(proposed));
+        assert_message(
+            run.settle(1, (tubes[0], 1, 1), undeclared, Some("A third way."))
+                .expect_err("undeclared callee"),
+            REFUSED_ROW,
+        );
+    }
+    assert_message(
+        run.settle(1, (tubes[0], 1, 2), light, None).expect_err("second attempt of a choice"),
+        "procedure_decisions_attempt_failure_only",
+    );
     let first = run.settle(1, (tubes[0], 1, 1), light, None).expect("proposed choice");
     assert_message(
         run.settle(1, (tubes[0], 1, 1), light, None).expect_err("second choice"),
@@ -9786,15 +9874,235 @@ fn a_grinding_follows_the_choice_for_its_tube() {
             "procedure_decision_inputs_one_form",
         );
     }
-    run.read(first, "mass", &[Form::Stored(weighing, Uuid::new_v4())]).expect_err("no such value");
+    assert_message(
+        run.read(first, "mass", &[Form::Stored(weighing, Uuid::new_v4())])
+            .expect_err("no such value"),
+        REFUSED_ROW,
+    );
     run.read(first, "mass", &[stored]).expect("stored input");
     run.read(by_hand, "mass", &[Form::Unwritten(variable)]).expect("unwritten input");
+    let DecisionRun { replica, tenant, run: parent, batch, steps, .. } = &mut run;
+    replica
+        .write(|connection| {
+            let caller = Some((*parent, steps[0]));
+            let sample = Some((*batch, tubes[3]));
+            insert_run_over(connection, tenant, weigh.0, caller, sample, 1, "in_progress")
+        })
+        .expect("weighing under way");
+    let early = run
+        .settle(1, (tubes[3], 1, 1), unweighed, Some("The balance is slow."))
+        .expect("choice before the mass");
+    run.read(early, "mass", &[Form::Unwritten(variable)]).expect("unwritten input");
     assert_eq!(run.flags(), []);
     let DecisionRun { replica, tenant, .. } = &mut run;
     let corrected = replica
         .write(|connection| correct_number(connection, tenant, weighing, weigh.1, 2, 70.0, false))
         .expect("corrected mass");
     assert_eq!(run.flags(), [(first, corrected)]);
+}
+
+/// Rows T192, T247 and T443.
+#[test]
+fn an_installation_overrides_only_where_the_step_allows_it() {
+    let mut run = DecisionRun::for_kind(CallerKind::BotInstallation);
+    run.set_overridable(1, false);
+    run.set_overridable(2, true);
+    let (hand, mill, tube) = (run.hand.template, run.mill.template, run.tubes[0]);
+    let DecisionRun { replica, tenant, run: parent, batch, steps, .. } = &mut run;
+    let (installation, settings) = replica
+        .deliver(|connection| {
+            let installation = insert_installation(connection, tenant)?;
+            let written =
+                ["procedure_decisions", "procedure_branch_decisions", "procedure_loop_decisions"];
+            let settings = installation_settings(connection, tenant, &installation, &written)?;
+            Ok((installation, settings))
+        })
+        .expect("an installed app");
+    replica.set_settings(settings);
+    let decider = Decider {
+        tenant,
+        minted: installation.owned,
+        user: None,
+        installation: Some(installation.id),
+    };
+    let mut decide = |step: usize, outcome, reason| {
+        replica.write(|connection| {
+            let step = (*parent, steps[step]);
+            insert_decision_by(connection, &decider, step, *batch, (tube, 1, 1), outcome, reason)
+        })
+    };
+    assert_message(
+        decide(1, Outcome::Branch(mill, Some(hand)), Some("The tube is hard."))
+            .expect_err("override on a step that allows none"),
+        "which the step does not allow",
+    );
+    decide(1, Outcome::Branch(hand, Some(hand)), None).expect("the proposed choice");
+    decide(2, Outcome::Loop("done", Some("again"), None), Some("It is dry."))
+        .expect("override on a step that allows it");
+}
+
+/// Row T197.
+#[test]
+fn a_time_rule_tells_a_tube_of_20_minutes_from_one_of_40() {
+    let mut run = DecisionRun::new();
+    for (tube, instant, failed) in
+        [(0, "2026-03-01T09:20:00Z", false), (1, "2026-03-01T09:40:00Z", true)]
+    {
+        let instant = instant.parse::<TimestampUTC>().expect("instant");
+        let sample = (run.tubes[tube], 1, 1);
+        let decision = run
+            .settle(2, sample, Outcome::Failure(failed, Some(failed), None), None)
+            .expect("outcome of the time rule");
+        run.read(decision, "now", &[Form::At(instant)]).expect("time of the device");
+        assert_eq!(
+            aps::procedure_decision_inputs::table
+                .filter(aps::procedure_decision_inputs::decision_id.eq(decision))
+                .select(aps::procedure_decision_inputs::now_instant)
+                .first::<Option<TimestampUTC>>(run.replica.connection())
+                .expect("time of a decision"),
+            Some(instant)
+        );
+    }
+    run.assert_states(2, "S0.1 S8.1 S0.1 S0.1");
+}
+
+/// Row T457.
+#[test]
+fn an_unwritten_read_stands_for_the_default_of_its_variable() {
+    let mut run = DecisionRun::new();
+    let dry = (run.dry.template, run.dry.mass);
+    let (tube, [_, moisture]) = (run.tubes[0], run.read);
+    let DecisionRun { replica, tenant, run: parent, .. } = &mut run;
+    replica
+        .deliver(|connection| {
+            set_optional_value(connection, tenant, parent.template, moisture, true, Some(5.0))
+        })
+        .expect("default of the moisture");
+    let (drying, _) = run.perform(2, dry, (0, 1), None).expect("drying without its moisture");
+    let done = Outcome::Loop("done", Some("done"), None);
+    let decision = run.settle(2, (tube, 1, 1), done, None).expect("proposal on the default");
+    run.read(decision, "moisture", &[Form::Unwritten(moisture)]).expect("unwritten input");
+    let unwritten = aps::procedure_decision_inputs::table
+        .filter(aps::procedure_decision_inputs::decision_id.eq(decision))
+        .select(aps::procedure_decision_inputs::unwritten_variable_id.assume_not_null())
+        .first::<Uuid>(run.replica.connection())
+        .expect("variable without a value");
+    assert_eq!(
+        value_declarations::table
+            .filter(value_declarations::id.eq(unwritten))
+            .select(value_declarations::default_float)
+            .first::<Option<f64>>(run.replica.connection())
+            .expect("what the rule read"),
+        Some(5.0)
+    );
+    assert_eq!(run.flags(), []);
+    let DecisionRun { replica, tenant, .. } = &mut run;
+    let late = replica
+        .write(|connection| record_number(connection, tenant, drying, dry.1, 1, 9.0))
+        .expect("late moisture");
+    assert_eq!(run.flags(), [(decision, late)]);
+}
+
+/// Row T460.
+#[test]
+fn a_tube_skips_its_extraction_and_is_weighed() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (run, batch, tube, weigh, [extracting, weighing]) = replica
+        .deliver(|connection| {
+            let extract = insert_template(connection, &tenant, "extract")?;
+            let source = insert_asset_variable(connection, &tenant, extract, model, "tube", false)?;
+            let held = ("extract", "produced", false);
+            let product = insert_held_variable(connection, &tenant, extract, model, held)?;
+            set_direction(connection, &tenant, extract, product, "output")?;
+            publish_template(connection, &tenant, extract)?;
+            let weigh = insert_weighing(connection, &tenant, model, "weigh", true)?;
+            let parent = insert_template(connection, &tenant, "extract and weigh")?;
+            let all = insert_asset_variable(connection, &tenant, parent, model, "tubes", true)?;
+            let extracts = insert_held_variable(connection, &tenant, parent, model, held)?;
+            let bindings = [(source, all), (product, extracts)];
+            let extracting =
+                insert_call(connection, &tenant, parent, extract, 0, Some(all), &bindings)?;
+            let bindings = [(weigh.tube, all)];
+            let weighing =
+                insert_call(connection, &tenant, parent, weigh.template, 1, Some(all), &bindings)?;
+            insert_edge(connection, &tenant, parent, (extracting, 0), (weighing, 1))?;
+            update(
+                procedure_template_steps::table
+                    .filter(procedure_template_steps::parent_template_id.eq(parent)),
+            )
+            .set((
+                procedure_template_steps::optional.eq(true),
+                procedure_template_steps::waits_for_batch.eq(false),
+            ))
+            .execute(connection)?;
+            insert_failure_default(connection, &tenant, parent)?;
+            publish_template(connection, &tenant, parent)?;
+            let run = insert_run(connection, &tenant, parent, None)?;
+            let new = new_value(connection, &tenant, parent, all, Reading::default())?;
+            let batch = record_value(connection, &tenant, run, all, 1, &new)?;
+            let tube = insert_asset(connection, &tenant, model, "tube")?;
+            insert_element(connection, &tenant, (run, batch), Some(tube), 1)?;
+            Ok((run, batch, tube, weigh.template, [extracting, weighing]))
+        })
+        .expect("protocol with an optional extraction");
+    let skipped = Outcome::Skip(Some("The solvent ran out."));
+    replica
+        .write(|connection| {
+            let step = (run, extracting);
+            insert_decision(connection, &tenant, step, batch, (tube, 1, 1), skipped, None)
+        })
+        .expect("skipped extraction");
+    assert_eq!(situations(replica.connection(), (run, extracting), &[tube]), "S7.1");
+    assert_eq!(situations(replica.connection(), (run, weighing), &[tube]), "S1.1");
+    replica
+        .write(|connection| {
+            let (caller, sample) = (Some((run, weighing)), Some((batch, tube)));
+            let weighed =
+                insert_run_over(connection, &tenant, weigh, caller, sample, 1, "in_progress")?;
+            complete_run(connection, &tenant, weighed)
+        })
+        .expect("weighing of the tube itself");
+    assert_eq!(situations(replica.connection(), (run, weighing), &[tube]), "S5.1");
+}
+
+/// Row T645.
+#[test]
+fn a_failed_run_keeps_its_readings_and_no_rule_reads_them() {
+    let mut run = DecisionRun::new();
+    let dry = run.dry.template;
+    let (tube, [_, moisture]) = (run.tubes[0], run.read);
+    let output = run.dry.mass;
+    let DecisionRun { replica, tenant, run: parent, batch, steps, .. } = &mut run;
+    let (drying, reading) = replica
+        .write(|connection| {
+            let caller = Some((*parent, steps[2]));
+            let sample = Some((*batch, tube));
+            let drying =
+                insert_run_over(connection, tenant, dry, caller, sample, 1, "in_progress")?;
+            let reading = record_number(connection, tenant, drying, output, 1, 12.0)?;
+            update(aps::procedures::table.find((tenant.namespace(), drying.id)))
+                .set((
+                    aps::procedures::status_id.eq("failed"),
+                    aps::procedures::ended_at.eq(TimestampUTC::now()),
+                    aps::procedures::note.eq("The oven broke."),
+                ))
+                .execute(connection)?;
+            Ok((drying, reading))
+        })
+        .expect("failed drying");
+    assert_eq!(read_value(replica, tenant, drying, reading).float, Some(12.0));
+    run.assert_states(2, "S6.1 S0.1 S0.1 S0.1");
+    let lost = Outcome::Failure(true, None, Some("The tube broke."));
+    let decision = run.settle(2, (tube, 1, 1), lost, None).expect("failure by hand");
+    assert_eq!(
+        procedure_decision_frames::table
+            .filter(procedure_decision_frames::id.eq(decision))
+            .filter(procedure_decision_frames::variable_id.eq(moisture))
+            .count()
+            .get_result::<i64>(run.replica.connection())
+            .expect("what a rule reads"),
+        0
+    );
 }
 
 /// Rows T191, T193, T194, T197, T198, T199, T247, T455, T458, T459, T461 and
@@ -9837,7 +10145,9 @@ fn a_tube_dries_again_ends_or_fails() {
     let kept =
         run.settle(2, (tubes[3], 1, 1), declined, Some("It was kept cold.")).expect("declined");
     run.read(kept, "now", &[Form::Now]).expect("time of the device");
+    run.assert_states(2, "S1.1 S1.1 S1.1 S1.1");
     run.settle(2, (tubes[3], 1, 2), Outcome::Failure(true, None, broken), None).expect("by hand");
+    run.assert_states(2, "S1.1 S1.1 S1.1 S8.1");
     for tube in 0..3 {
         run.perform(2, dry, (tube, 1), Some(12.0)).expect("drying");
     }
@@ -10139,12 +10449,13 @@ fn read_frame(replica: &mut Replica, run: Run, variable: Uuid) -> HashSet<(Uuid,
 #[test]
 fn a_run_reads_the_value_of_an_earlier_one() {
     let (mut replica, tenant, model) = lookup_replica();
-    let (weigh, limit, run, step, batch, tube) = replica
+    let (weigh, [limit, tare, all], run, elsewhere, step, batch, tube) = replica
         .deliver(|connection| {
             let weigh = insert_weighing(connection, &tenant, model, "weigh", true)?;
             let parent = insert_template(connection, &tenant, "weigh under a limit")?;
             let all = insert_asset_variable(connection, &tenant, parent, model, "tubes", true)?;
             let limit = insert_required_number(connection, &tenant, parent, "limit", "input")?;
+            let tare = insert_required_number(connection, &tenant, parent, "tare", "local")?;
             let bindings = [(weigh.tube, all)];
             let step =
                 insert_call(connection, &tenant, parent, weigh.template, 0, Some(all), &bindings)?;
@@ -10157,7 +10468,9 @@ fn a_run_reads_the_value_of_an_earlier_one() {
             let batch = record_value(connection, &tenant, run, all, 1, &new)?;
             let tube = insert_asset(connection, &tenant, model, "tube")?;
             insert_element(connection, &tenant, (run, batch), Some(tube), 1)?;
-            Ok((weigh, limit, run, step, batch, tube))
+            let elsewhere = insert_run(connection, &tenant, parent, None)?;
+            record_value(connection, &tenant, elsewhere, all, 1, &new)?;
+            Ok((weigh, [limit, tare, all], run, elsewhere, step, batch, tube))
         })
         .expect("protocol with a limit");
     let weigh_at = |replica: &mut Replica, reading: Option<f64>| {
@@ -10194,6 +10507,7 @@ fn a_run_reads_the_value_of_an_earlier_one() {
         ((second, weigh.mass), 1, unfinished),
         ((empty, weigh.mass), 1, "Bound value source holds no value"),
         ((first, weigh.tube), 1, "Bound value cannot be an asset"),
+        ((elsewhere, all), 1, "Bound value cannot be an asset"),
         ((first, weigh.mass), 2, "Version follows no previous version"),
     ] {
         assert_message(bind(&mut replica, source, version).expect_err(refusal), refusal);
@@ -10270,6 +10584,10 @@ fn a_run_reads_the_value_of_an_earlier_one() {
         bind(&mut replica, (first, weigh.mass), 3).expect_err("binding after the own limit"),
         "Bound variable is not one its run records",
     );
+    replica
+        .write(|connection| bind_value(connection, &tenant, (run, tare), (second, weigh.mass), 1))
+        .expect("bound local");
+    assert_eq!(read_frame(&mut replica, run, tare), HashSet::from([(other_mass, Some(second.id))]));
 }
 
 /// Rows T490 and T682.
@@ -10320,6 +10638,15 @@ fn insert_origin_deviation(
             aps::procedure_origin_deviations::reason.eq(reason),
         ))
         .execute(connection)
+}
+
+/// How many origin deviations `run` holds.
+fn count_answers(replica: &mut Replica, run: Run) -> i64 {
+    aps::procedure_origin_deviations::table
+        .filter(aps::procedure_origin_deviations::procedure_id.eq(run.id))
+        .count()
+        .get_result(replica.connection())
+        .expect("origin deviations")
 }
 
 const MISSED_ORIGIN: &str = "Strict origin requirement needs a reason";
@@ -10460,6 +10787,90 @@ fn two_producers_call_the_template_an_input_requires() {
     }
 }
 
+/// Rows T367 and T368.
+#[test]
+fn the_last_weighing_is_required_and_every_one_is_forbidden() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (origin, requirement, animals) = replica
+        .deliver(|connection| {
+            insert_function(
+                connection,
+                "at_least",
+                "constraint",
+                ("boolean", None, None),
+                &[Parameter::number(1), Parameter::number(2)],
+            )?;
+            let origin = insert_origin(connection, &tenant, model)?;
+            let requirement = Requirement {
+                input: (origin.patient, "asset"),
+                required: (origin.required, origin.animal),
+                ..weight_requirement(&tenant, &origin)
+            };
+            let requirement = insert_requirement(connection, &tenant, requirement)?;
+            let condition =
+                insert_condition(connection, &tenant, &origin, requirement, "at_least")?;
+            let weighed = (Some(origin.weight), None);
+            insert_condition_argument(connection, &tenant, &origin, condition, 1, weighed)?;
+            let fixed = (&Reading { float: Some(10.0), ..Reading::default() }, None);
+            let called = (condition, "at_least");
+            insert_fixed_condition_argument(connection, &tenant, &origin, called, 2, fixed)?;
+            publish_template(connection, &tenant, origin.required)?;
+            publish_template(connection, &tenant, origin.requiring)?;
+            let mut animals = Vec::new();
+            for (name, weights) in [
+                ("lost weight", &[20.0, 5.0][..]),
+                ("gained weight", &[5.0, 20.0]),
+                ("always light", &[5.0]),
+            ] {
+                let animal = insert_asset(connection, &tenant, model, name)?;
+                for (weight, hours) in weights.iter().zip([2, 1]) {
+                    let ended = TimestampUTC::from(
+                        *TimestampUTC::now() - std::time::Duration::from_secs(hours * 3600),
+                    );
+                    let run = insert_run(connection, &tenant, origin.required, None)?;
+                    hold_asset(connection, &tenant, run, origin.animal, (model, animal))?;
+                    record_number(connection, &tenant, run, origin.weight, 1, *weight)?;
+                    update(aps::procedures::table.find((tenant.namespace(), run.id)))
+                        .set((
+                            aps::procedures::status_id.eq("completed"),
+                            aps::procedures::started_at.eq(ended),
+                            aps::procedures::ended_at.eq(ended),
+                        ))
+                        .execute(connection)?;
+                }
+                animals.push(animal);
+            }
+            Ok((origin, requirement, animals))
+        })
+        .expect("three animals weighed before");
+    for (presence, admitted) in
+        [("required", [false, true, false]), ("forbidden", [false, false, true])]
+    {
+        replica
+            .deliver(|connection| {
+                update(
+                    procedure_template_origin_requirements::table
+                        .filter(procedure_template_origin_requirements::id.eq(requirement)),
+                )
+                .set(procedure_template_origin_requirements::presence_id.eq(presence))
+                .execute(connection)
+            })
+            .expect("presence of the weighing");
+        for (animal, admitted) in animals.iter().zip(admitted) {
+            let outcome = replica.write(|connection| {
+                let run = insert_run(connection, &tenant, origin.requiring, None)?;
+                hold_asset(connection, &tenant, run, origin.patient, (model, *animal))?;
+                complete_run(connection, &tenant, run)
+            });
+            if admitted {
+                outcome.expect("animal with an admitted history");
+            } else {
+                assert_message(outcome.expect_err("animal with a refused history"), MISSED_ORIGIN);
+            }
+        }
+    }
+}
+
 /// Inserts the catalog function `same_asset` over two assets.
 fn insert_same_asset(connection: &mut SqliteConnection) -> QueryResult<usize> {
     let parameter = |position| {
@@ -10570,6 +10981,80 @@ fn a_device_compares_the_origin_with_its_run() {
         replica
             .write(|connection| complete_run(connection, &tenant, run))
             .expect("surgery missing a guideline");
+        assert_eq!(count_answers(&mut replica, run), 0);
+    }
+}
+
+/// Rows T475 and T479.
+#[test]
+fn a_passed_weight_keeps_its_origin_until_typed_over() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (origin, parent, [first, second], [weigh, operate], [animal, other]) = replica
+        .deliver(|connection| {
+            insert_same_asset(connection)?;
+            let origin = insert_origin(connection, &tenant, model)?;
+            let requirement =
+                insert_requirement(connection, &tenant, weight_requirement(&tenant, &origin))?;
+            let condition =
+                insert_condition(connection, &tenant, &origin, requirement, "same_asset")?;
+            for (position, sources) in
+                [(1, (Some(origin.animal), None)), (2, (None, Some(origin.patient)))]
+            {
+                insert_condition_argument(
+                    connection, &tenant, &origin, condition, position, sources,
+                )?;
+            }
+            publish_template(connection, &tenant, origin.required)?;
+            publish_template(connection, &tenant, origin.requiring)?;
+            let parent = insert_template(connection, &tenant, "weigh and operate")?;
+            let mut animal = |name, collection| {
+                insert_asset_variable(connection, &tenant, parent, model, name, collection)
+            };
+            let [first, second] = [animal("weighed", false)?, animal("operated", false)?];
+            let all = animal("animals", true)?;
+            let weight =
+                insert_number_variable(connection, &tenant, parent, "weight", "local", MILLIGRAMS)?;
+            let bindings = [(origin.animal, first), (origin.weight, weight)];
+            let weigh =
+                insert_call(connection, &tenant, parent, origin.required, 0, None, &bindings)?;
+            let bindings = [(origin.patient, second), (origin.load, weight), (origin.animals, all)];
+            let operate =
+                insert_call(connection, &tenant, parent, origin.requiring, 1, None, &bindings)?;
+            insert_edge(connection, &tenant, parent, (weigh, 0), (operate, 1))?;
+            insert_failure_default(connection, &tenant, parent)?;
+            let animal = insert_asset(connection, &tenant, model, "animal")?;
+            let other = insert_asset(connection, &tenant, model, "other animal")?;
+            Ok((origin, parent, [first, second], [weigh, operate], [animal, other]))
+        })
+        .expect("draft passing a weight");
+    replica
+        .write(|connection| publish_template(connection, &tenant, parent))
+        .expect("protocol passing two animals");
+    for (patient, load, kept) in [(animal, 20.0, true), (animal, 25.0, false), (other, 20.0, false)]
+    {
+        let surgery = replica
+            .write(|connection| {
+                let run = insert_run(connection, &tenant, parent, None)?;
+                hold_asset(connection, &tenant, run, first, (model, animal))?;
+                hold_asset(connection, &tenant, run, second, (model, patient))?;
+                let weighing =
+                    insert_run(connection, &tenant, origin.required, Some((run, weigh)))?;
+                hold_asset(connection, &tenant, weighing, origin.animal, (model, animal))?;
+                record_number(connection, &tenant, weighing, origin.weight, 1, 20.0)?;
+                complete_run(connection, &tenant, weighing)?;
+                let surgery =
+                    insert_run(connection, &tenant, origin.requiring, Some((run, operate)))?;
+                hold_asset(connection, &tenant, surgery, origin.patient, (model, patient))?;
+                record_number(connection, &tenant, surgery, origin.load, 1, load)?;
+                Ok(surgery)
+            })
+            .expect("surgery after its weighing");
+        let outcome = replica.write(|connection| complete_run(connection, &tenant, surgery));
+        if kept {
+            outcome.expect("surgery on the passed weight");
+        } else {
+            assert_message(outcome.expect_err("another weight or animal"), MISSED_ORIGIN);
+        }
     }
 }
 
@@ -10663,42 +11148,64 @@ fn a_device_judges_the_history_of_an_asset() {
 #[test]
 fn a_step_takes_no_variable_it_writes() {
     let (mut replica, tenant, _) = lookup_replica();
-    let (child, before, mass, parent, [first, second], steps) = replica
+    let (child, before, mass, parent, [first, second, previous], steps, other) = replica
         .deliver(|connection| {
             let child = insert_template(connection, &tenant, "dry")?;
             let before = insert_required_number(connection, &tenant, child, "before", "input")?;
+            set_optional_value(connection, &tenant, child, before, true, None)?;
             let mass = insert_required_number(connection, &tenant, child, "mass", "output")?;
             publish_template(connection, &tenant, child)?;
+            let other = insert_template(connection, &tenant, "dry by air")?;
+            let aired = insert_required_number(connection, &tenant, other, "mass", "output")?;
+            publish_template(connection, &tenant, other)?;
             let parent = insert_template(connection, &tenant, "dry twice")?;
             let first = insert_required_number(connection, &tenant, parent, "first", "local")?;
             let second = insert_required_number(connection, &tenant, parent, "second", "local")?;
+            let previous =
+                insert_required_number(connection, &tenant, parent, "previous", "local")?;
+            set_optional_value(connection, &tenant, parent, previous, true, None)?;
+            update(
+                procedure_template_variables::table
+                    .filter(procedure_template_variables::id.eq(previous)),
+            )
+            .set((
+                procedure_template_variables::previous_of_variable_namespace_id
+                    .eq(tenant.namespace()),
+                procedure_template_variables::previous_of_variable_id.eq(first),
+            ))
+            .execute(connection)?;
             let writing = [(mass, first)];
             let taking = [(before, second)];
             let steps = [
                 insert_call(connection, &tenant, parent, child, 0, None, &writing)?,
                 insert_call(connection, &tenant, parent, child, 1, None, &taking)?,
             ];
-            Ok((child, before, mass, parent, [first, second], steps))
+            update(
+                procedure_template_steps::table.filter(procedure_template_steps::id.eq(steps[0])),
+            )
+            .set(procedure_template_steps::repeated.eq(true))
+            .execute(connection)?;
+            insert_alternative(connection, &tenant, steps[1], parent, other, 1)?;
+            Ok((child, before, mass, parent, [first, second, previous], steps, (other, aired)))
         })
         .expect("draft of two dryings");
-    for (step, bound, variable) in [(steps[0], before, first), (steps[1], mass, second)] {
-        let refused = replica
-            .write(|connection| {
-                let child_variable = (child, bound);
-                let parent_variable = (parent, variable);
-                insert_call_binding(
-                    connection,
-                    &tenant,
-                    step,
-                    parent,
-                    child,
-                    child_variable,
-                    parent_variable,
-                )
-            })
-            .expect_err("step taking what it writes");
-        assert_message(refused, "step takes a variable it writes");
+    let mut bind = |step: Uuid, called: (Uuid, Uuid), variable: Uuid| {
+        replica.write(|connection| {
+            let bound = (parent, variable);
+            insert_call_binding(connection, &tenant, step, parent, called.0, called, bound)
+        })
+    };
+    for (step, called, variable) in [
+        (steps[0], (child, before), first),
+        (steps[1], (child, mass), second),
+        (steps[1], other, second),
+    ] {
+        assert_message(
+            bind(step, called, variable).expect_err("step taking what it writes"),
+            "step takes a variable it writes",
+        );
     }
+    bind(steps[0], (child, before), previous).expect("step taking the pass before");
 }
 
 /// Rows T114, T118, T430 and T438.
@@ -10997,6 +11504,16 @@ impl EndedRun {
         })
     }
 
+    /// Skips `step` for `tube` at `pass`.
+    fn skip(&mut self, step: usize, tube: usize, pass: i64, note: &str) -> QueryResult<Uuid> {
+        let Self { replica, tenant, run, batch, tubes, steps, .. } = self;
+        let sample = (tubes[tube], pass, 1);
+        let skipped = Outcome::Skip(Some(note));
+        replica.write(|connection| {
+            insert_decision(connection, tenant, (*run, steps[step]), *batch, sample, skipped, None)
+        })
+    }
+
     /// Ends `step` for the tubes that [`Self::end_tube`] names.
     fn end(&mut self, step: Uuid, reason: &str) -> QueryResult<Uuid> {
         let Self { replica, tenant, run, .. } = self;
@@ -11176,6 +11693,11 @@ fn a_correction_flags_the_decisions_that_read_it() {
     let cold = Some("It was kept cold.");
     run.settle(2, (tubes[3], 1, 1), kept, cold).expect("declined while ready");
     run.settle(2, (tubes[0], 2, 1), kept, cold).expect("declined before the next pass");
+    run.assert_states(2, "S4.1 S5.1 S8.1 S1.1");
+    let confirmed = Outcome::Failure(true, Some(true), None);
+    let confirmed = run.settle(2, (tubes[0], 2, 2), confirmed, None).expect("confirmed failure");
+    run.read(confirmed, "now", &[Form::Now]).expect("cause of the failure");
+    run.assert_states(2, "S8.1 S5.1 S8.1 S1.1");
     assert_eq!(run.flags(), []);
 
     let DecisionRun { replica, tenant, .. } = &mut run;
@@ -11202,6 +11724,34 @@ fn a_correction_flags_the_decisions_that_read_it() {
     flagged.sort_unstable();
     flags.sort_unstable();
     assert_eq!(flags, flagged);
+}
+
+/// Rows T211, T212, T228, T304 and T464.
+#[test]
+fn an_end_leaves_the_tubes_that_come_after_it() {
+    let mut day = EndedRun::new();
+    for tube in 0..2 {
+        let weighing = day.handle(WEIGH, tube, "in_progress").expect("weighing");
+        day.close(weighing, "completed", None).expect("weighed tube");
+    }
+    let drying = day.handle(DRY, 1, "in_progress").expect("drying");
+    day.close(drying, "completed", None).expect("dried tube");
+    let stop = day.end(day.steps[DRY], "The oven broke.").expect("end of the drying");
+    let ended = day.end_tube(stop, 0, 1).expect("ended tube");
+    day.decide(DRY, 1, Outcome::Loop("failed", None, Some("It burnt."))).expect("failed pass");
+    for tube in [2, 3] {
+        let weighing = day.handle(WEIGH, tube, "in_progress").expect("late weighing");
+        day.close(weighing, "completed", None).expect("late tube");
+    }
+    day.assert_states(DRY, "S8.1 S8.1 S1.1 S1.1 S0.1 S0.1 S0.1 S0.1 S0.1");
+    day.handle(DRY, 2, "in_progress").expect("run that takes a late tube");
+    day.end_tube(stop, 3, 1).expect("late tube under the same end");
+    day.assert_states(DRY, "S8.1 S8.1 S2.1 S8.1 S0.1 S0.1 S0.1 S0.1 S0.1");
+    day.close(day.run, "aborted", Some("The day is over.")).expect("aborted day");
+    assert_message(
+        day.reverse(ended, "The oven works again.").expect_err("reversal after the day"),
+        "is aborted, so its stops cannot change",
+    );
 }
 
 /// Rows T7, T194, T201, T202, T204, T205, T209, T210, T211, T212, T213, T214,
@@ -11275,8 +11825,8 @@ fn an_end_fails_the_ready_tubes_until_reversed() {
         "is skipped on a step that takes samples, where a skip decision takes its place",
     );
     day.close(planned, "aborted", Some("The oven is full.")).expect("dropped plan");
-    for tube in [1, 4, 6, 7, 8] {
-        day.decide(DRY, tube, Outcome::Skip(Some("The day is over."))).expect("skipped drying");
+    for (tube, pass) in [(1, 2), (4, 2), (6, 1), (7, 1), (8, 1)] {
+        day.skip(DRY, tube, pass, "The day is over.").expect("skipped drying");
     }
     day.decide(STORE, 5, Outcome::Skip(None)).expect("storage left out");
     day.assert_states(DRY, "S8.1 S7.1 S8.1 S5.1 S7.1 S5.1 S7.1 S7.1 S7.1");
@@ -11430,7 +11980,7 @@ fn a_device_asks_whether_its_recorder_was_blind() {
                 )
             })
             .expect_err("second answer of one person"),
-        "procedure_origin_deviations",
+        "UNIQUE constraint failed",
     );
     replica
         .write(|connection| complete_run(connection, &tenant, guided))
@@ -11458,19 +12008,49 @@ fn a_device_asks_whether_its_recorder_was_blind() {
         .deliver(|connection| allocate_group(connection, &tenant, allocate, (model, unallocated)))
         .expect("the study is unblinded");
     complete(&mut replica, blind).expect("infarct measured before");
-    let answers = aps::procedure_origin_deviations::table
-        .filter(aps::procedure_origin_deviations::procedure_id.eq(blind.id))
-        .count()
-        .get_result::<i64>(replica.connection())
-        .expect("answers");
-    assert_eq!(answers, 0);
+    assert_eq!(count_answers(&mut replica, blind), 0);
+
+    let recorded = replica
+        .deliver(|connection| {
+            let colleague = Uuid::new_v4();
+            insert_user(connection, colleague)?;
+            let recorder = (Some(colleague), None);
+            let mut recorded = Vec::new();
+            for reason in [None, Some("The label showed the group.")] {
+                let run = insert_run(connection, &tenant, strict.template, None)?;
+                let reading = Reading { model: Some(model), ..Reading::default() };
+                let new = new_value(connection, &tenant, run.template, strict.animal, reading)?;
+                let variable = strict.animal;
+                let held = record_value_as(connection, &tenant, run, variable, 1, &new, recorder)?;
+                name_asset(connection, &tenant, run, held, animal)?;
+                let reading = Reading { float: Some(12.0), ..Reading::default() };
+                let new = new_value(connection, &tenant, run.template, strict.size, reading)?;
+                record_value_as(connection, &tenant, run, strict.size, 1, &new, recorder)?;
+                if reason.is_some() {
+                    let answer = (Some(colleague), reason);
+                    insert_origin_deviation(connection, &tenant, run, strict.requirement, answer)?;
+                }
+                recorded.push(run);
+            }
+            Ok(recorded)
+        })
+        .expect("two infarcts a colleague measured");
+    complete(&mut replica, recorded[0]).expect("completion by who records nothing");
+    assert_eq!(count_answers(&mut replica, recorded[0]), 0);
+    replica
+        .write(|connection| {
+            let answer = (Some(me), Some("I allocated the animals."));
+            insert_origin_deviation(connection, &tenant, recorded[1], strict.requirement, answer)
+        })
+        .expect("answer beside the one of the colleague");
+    assert_eq!(count_answers(&mut replica, recorded[1]), 2);
 }
 
 /// Rows T439 and T629.
 #[test]
 fn a_device_waits_for_the_reason_of_a_flagged_recorder() {
     let (mut replica, tenant, model) = lookup_replica();
-    let (blinded, run) = replica
+    let (blinded, run, closed) = replica
         .deliver(|connection| {
             let origin = insert_origin(connection, &tenant, model)?;
             let requirement = Requirement {
@@ -11483,31 +12063,38 @@ fn a_device_waits_for_the_reason_of_a_flagged_recorder() {
             let requirement = insert_requirement(connection, &tenant, requirement)?;
             publish_template(connection, &tenant, origin.required)?;
             publish_template(connection, &tenant, origin.requiring)?;
-            let run = insert_run(connection, &tenant, origin.requiring, None)?;
-            record_number(connection, &tenant, run, origin.load, 1, 20.0)?;
             let namespace = tenant.namespace();
             let organization = tenant.organization();
-            insert_into(aps::procedure_origin_flags::table)
-                .values((
-                    aps::procedure_origin_flags::namespace_id.eq(namespace),
-                    aps::procedure_origin_flags::id.eq(Uuid::new_v4()),
-                    aps::procedure_origin_flags::organization_namespace_id
-                        .eq(organization.namespace_id),
-                    aps::procedure_origin_flags::organization_id.eq(organization.id),
-                    aps::procedure_origin_flags::procedure_namespace_id.eq(namespace),
-                    aps::procedure_origin_flags::procedure_id.eq(run.id),
-                    aps::procedure_origin_flags::requirement_template_namespace_id.eq(namespace),
-                    aps::procedure_origin_flags::requirement_template_id.eq(run.template),
-                    aps::procedure_origin_flags::requirement_namespace_id.eq(namespace),
-                    aps::procedure_origin_flags::requirement_id.eq(requirement),
-                    aps::procedure_origin_flags::presence_id.eq("hidden"),
-                    aps::procedure_origin_flags::person_id.eq(tenant.user()),
-                    aps::procedure_origin_flags::flagged_at.eq(TimestampUTC::now()),
-                ))
-                .execute(connection)?;
-            Ok((requirement, run))
+            let run = insert_run(connection, &tenant, origin.requiring, None)?;
+            let closed = insert_run(connection, &tenant, origin.requiring, None)?;
+            for flagged in [run, closed] {
+                record_number(connection, &tenant, flagged, origin.load, 1, 20.0)?;
+                if flagged.id == closed.id {
+                    complete_run(connection, &tenant, closed)?;
+                }
+                insert_into(aps::procedure_origin_flags::table)
+                    .values((
+                        aps::procedure_origin_flags::namespace_id.eq(namespace),
+                        aps::procedure_origin_flags::id.eq(Uuid::new_v4()),
+                        aps::procedure_origin_flags::organization_namespace_id
+                            .eq(organization.namespace_id),
+                        aps::procedure_origin_flags::organization_id.eq(organization.id),
+                        aps::procedure_origin_flags::procedure_namespace_id.eq(namespace),
+                        aps::procedure_origin_flags::procedure_id.eq(flagged.id),
+                        aps::procedure_origin_flags::requirement_template_namespace_id
+                            .eq(namespace),
+                        aps::procedure_origin_flags::requirement_template_id.eq(flagged.template),
+                        aps::procedure_origin_flags::requirement_namespace_id.eq(namespace),
+                        aps::procedure_origin_flags::requirement_id.eq(requirement),
+                        aps::procedure_origin_flags::presence_id.eq("hidden"),
+                        aps::procedure_origin_flags::person_id.eq(tenant.user()),
+                        aps::procedure_origin_flags::flagged_at.eq(TimestampUTC::now()),
+                    ))
+                    .execute(connection)?;
+            }
+            Ok((requirement, run, closed))
         })
-        .expect("a run whose recorder the server names");
+        .expect("two runs whose recorder the server names");
     assert_message(
         replica
             .write(|connection| complete_run(connection, &tenant, run))
@@ -11518,9 +12105,16 @@ fn a_device_waits_for_the_reason_of_a_flagged_recorder() {
         .write(|connection| {
             let answer = (Some(tenant.user()), Some("I allocated the animals."));
             insert_origin_deviation(connection, &tenant, run, blinded, answer)?;
+            insert_origin_deviation(connection, &tenant, closed, blinded, answer)?;
             complete_run(connection, &tenant, run)
         })
-        .expect("reason of the flagged recorder");
+        .expect("reasons of the flagged recorder");
+    let statuses = aps::procedures::table
+        .filter(aps::procedures::id.eq_any([run.id, closed.id]))
+        .select(aps::procedures::status_id)
+        .load::<String>(replica.connection())
+        .expect("statuses");
+    assert_eq!(statuses, ["completed", "completed"]);
 }
 
 diesel::table! {
@@ -11742,7 +12336,7 @@ fn the_time_of_each_tube_runs_out() {
             let new = new_value(connection, &tenant, template, protocol.tubes, Reading::default())?;
             let batch = record_value(connection, &tenant, run, protocol.tubes, 1, &new)?;
             let mut tubes = Vec::new();
-            for position in 1..=5 {
+            for position in 1..=7 {
                 let name = format!("tube {position}");
                 let tube = insert_asset(connection, &tenant, model, &name)?;
                 insert_element(connection, &tenant, (run, batch), Some(tube), position)?;
@@ -11750,7 +12344,7 @@ fn the_time_of_each_tube_runs_out() {
             }
             Ok((protocol, run, batch, tubes))
         })
-        .expect("run over five tubes");
+        .expect("run over seven tubes");
     let [wash, dry, weigh, ..] = protocol.steps;
     let handle = |connection: &mut SqliteConnection, step, tube, pass, status, minutes: u64| {
         let caller = Some((run, step));
@@ -11775,17 +12369,24 @@ fn the_time_of_each_tube_runs_out() {
     };
     let left =
         |replica: &mut Replica| minutes_left(replica.connection(), (run, weigh), &tubes, now);
-    assert_eq!(left(&mut replica), [None; 5]);
+    assert_eq!(left(&mut replica), [None; 7]);
     replica
         .deliver(|connection| {
-            for (tube, minutes) in [(0, 25), (1, 55), (2, 25), (3, 25), (4, 25)] {
+            for (tube, minutes) in [25, 55, 25, 25, 25, 25, 25].into_iter().enumerate() {
                 handle(connection, wash, tube, 1, "completed", minutes)?;
             }
-            for (tube, status) in
-                [(0, "completed"), (1, "completed"), (2, "completed"), (3, "aborted")]
-            {
+            for (tube, status) in [
+                (0, "completed"),
+                (1, "completed"),
+                (2, "completed"),
+                (3, "aborted"),
+                (5, "failed"),
+            ] {
                 handle(connection, dry, tube, 1, status, 20)?;
             }
+            let sample = (tubes[6], 1, 1);
+            let skipped = Outcome::Skip(Some("The tube is dry."));
+            insert_decision(connection, &tenant, (run, dry), batch, sample, skipped, None)?;
             let sample = (tubes[2], 1, 1);
             let again = Outcome::Loop("again", None, None);
             insert_decision(connection, &tenant, (run, dry), batch, sample, again, None)?;
@@ -11795,13 +12396,27 @@ fn the_time_of_each_tube_runs_out() {
             insert_decision(connection, &tenant, (run, dry), batch, sample, lost, None)
         })
         .expect("washed and dried tubes");
-    // The third tube counts from its second pass, and an aborted drying leaves
-    // the time after the washing.
-    assert_eq!(left(&mut replica), [Some(10), Some(5), Some(28), Some(35), None]);
+    // The third tube counts from its second pass, and an aborted, failed or
+    // skipped drying leaves the time after the washing.
+    let washed = Some(35);
+    let counted = [Some(10), Some(5), Some(28), washed, None, washed, washed];
+    assert_eq!(left(&mut replica), counted);
+    let default = |replica: &mut Replica, seconds: Option<f64>| {
+        let TimedProtocol { template, dried, .. } = protocol;
+        replica
+            .deliver(|connection| {
+                set_optional_value(connection, &tenant, template, dried, true, seconds)
+            })
+            .expect("default of the time after the drying");
+    };
+    default(&mut replica, None);
+    assert_eq!(left(&mut replica), [washed, Some(5), washed, washed, None, washed, washed]);
+    default(&mut replica, Some(1800.0));
     let duration = replica
         .write(|connection| record_number(connection, &tenant, run, protocol.dried, 1, 600.0))
         .expect("a shorter time after the drying");
-    assert_eq!(left(&mut replica), [Some(-10), Some(-10), Some(8), Some(35), None]);
+    let counted = [Some(-10), Some(-10), Some(8), washed, None, washed, washed];
+    assert_eq!(left(&mut replica), counted);
 
     let called = (run, weigh);
     let kept = Outcome::Failure(false, Some(true), None);
@@ -11836,7 +12451,7 @@ fn the_time_of_each_tube_runs_out() {
             insert_decision(connection, &tenant, called, batch, sample, kept, reason)
         })
         .expect("one tube failed and one kept with a reason");
-    assert_eq!(left(&mut replica), [None, Some(-10), Some(8), Some(35), None]);
+    assert_eq!(left(&mut replica), [None, Some(-10), Some(8), washed, None, washed, washed]);
     replica
         .write(|connection| {
             let sample = Some((batch, tubes[1]));
@@ -11852,7 +12467,7 @@ fn the_time_of_each_tube_runs_out() {
             )
         })
         .expect("weighing past the limit");
-    assert_eq!(left(&mut replica), [None, None, Some(8), Some(35), None]);
+    assert_eq!(left(&mut replica), [None, None, Some(8), washed, None, washed, washed]);
 }
 
 /// Row T674.
@@ -11992,31 +12607,38 @@ fn read_masses(replica: &mut Replica, variable: Uuid) -> Vec<Option<f64>> {
 #[test]
 fn a_colleague_records_in_a_shared_run() {
     let (mut replica, owner, model) = lookup_replica();
-    let (colleague, stranger, run, [mass, tare, flask], asset, number, holder) = replica
-        .deliver(|connection| {
-            let colleague = Tenant::insert(connection);
-            let stranger = Tenant::insert(connection);
-            let template = insert_template(connection, &owner, "weigh a flask")?;
-            let mass = insert_required_number(connection, &owner, template, "mass", "output")?;
-            let tare = insert_required_number(connection, &owner, template, "tare", "output")?;
-            let flask = insert_asset_variable(connection, &owner, template, model, "flask", false)?;
-            publish_template(connection, &owner, template)?;
-            let run = insert_run(connection, &owner, template, None)?;
-            let unshared = insert_run(connection, &owner, template, None)?;
-            record_number(connection, &owner, run, mass, 1, 12.0)?;
-            record_number(connection, &owner, unshared, mass, 1, 13.0)?;
-            let asset = insert_asset(connection, &owner, model, "flask")?;
-            for shared in [template, run.id, asset] {
-                grant_reader(connection, &owner, shared, colleague.user())?;
-            }
-            let reading = Reading { float: Some(2.0), ..Reading::default() };
-            let number = new_value(connection, &owner, template, tare, reading)?;
-            let reading = Reading { model: Some(model), ..Reading::default() };
-            let mut holder = new_value(connection, &owner, template, flask, reading)?;
-            holder.asset = Some(asset);
-            Ok((colleague, stranger, run, [mass, tare, flask], asset, number, holder))
-        })
-        .expect("two weighings, one of them shared");
+    let (colleague, stranger, run, [mass, tare, flask, stand, all], asset, number, holder) =
+        replica
+            .deliver(|connection| {
+                let colleague = Tenant::insert(connection);
+                let stranger = Tenant::insert(connection);
+                let template = insert_template(connection, &owner, "weigh a flask")?;
+                let mass = insert_required_number(connection, &owner, template, "mass", "output")?;
+                let tare = insert_required_number(connection, &owner, template, "tare", "output")?;
+                let flask =
+                    insert_asset_variable(connection, &owner, template, model, "flask", false)?;
+                let stand =
+                    insert_asset_variable(connection, &owner, template, model, "stand", false)?;
+                let all =
+                    insert_asset_variable(connection, &owner, template, model, "flasks", true)?;
+                publish_template(connection, &owner, template)?;
+                let run = insert_run(connection, &owner, template, None)?;
+                let unshared = insert_run(connection, &owner, template, None)?;
+                record_number(connection, &owner, run, mass, 1, 12.0)?;
+                record_number(connection, &owner, unshared, mass, 1, 13.0)?;
+                let asset = insert_asset(connection, &owner, model, "flask")?;
+                for shared in [template, run.id, asset] {
+                    grant_reader(connection, &owner, shared, colleague.user())?;
+                }
+                let reading = Reading { float: Some(2.0), ..Reading::default() };
+                let number = new_value(connection, &owner, template, tare, reading)?;
+                let reading = Reading { model: Some(model), ..Reading::default() };
+                let mut holder = new_value(connection, &owner, template, flask, reading)?;
+                holder.asset = Some(asset);
+                let variables = [mass, tare, flask, stand, all];
+                Ok((colleague, stranger, run, variables, asset, number, holder))
+            })
+            .expect("two weighings, one of them shared");
     let recorder = |person: &Tenant| {
         Recorder {
             owner: &owner,
@@ -12067,12 +12689,43 @@ fn a_colleague_records_in_a_shared_run() {
             record_by(connection, &recorder(&colleague), run, flask, 1, &holder)
         })
     };
-    assert_message(
-        name_flask(&mut replica).expect_err("a flask the colleague only reads"),
-        REFUSED_ROW,
-    );
+    let [unnamed, batch] = replica
+        .deliver(|connection| {
+            let reading = Reading { model: Some(model), ..Reading::default() };
+            let new = new_value(connection, &owner, run.template, stand, reading)?;
+            let unnamed = record_value(connection, &owner, run, stand, 1, &new)?;
+            let new = new_value(connection, &owner, run.template, all, Reading::default())?;
+            Ok([unnamed, record_value(connection, &owner, run, all, 1, &new)?])
+        })
+        .expect("a stand known by its model and an empty batch");
+    let fill_in = |replica: &mut Replica| {
+        replica.write(|connection| name_asset(connection, &owner, run, unnamed, asset))
+    };
+    let add = |replica: &mut Replica| {
+        let minted = colleague.namespace();
+        replica.write(|connection| {
+            insert_element_in(connection, &owner, minted, (run, batch), Some(asset), 1)
+        })
+    };
+    for refused in [
+        name_flask(&mut replica).map(drop),
+        fill_in(&mut replica).map(drop),
+        add(&mut replica).map(drop),
+    ] {
+        assert_message(refused.expect_err("a flask the colleague only reads"), REFUSED_ROW);
+    }
     raise_to_writer(&mut replica, asset, colleague.user());
     name_flask(&mut replica).expect("a flask the colleague writes");
+    fill_in(&mut replica).expect("the stand named later");
+    assert_eq!(
+        values::table
+            .filter(values::id.eq(unnamed))
+            .select(values::bound_asset_id)
+            .first::<Option<Uuid>>(replica.connection())
+            .expect("stand"),
+        Some(asset)
+    );
+    add(&mut replica).expect("the flask in the batch");
 }
 
 /// Starts a run of a template of `owner` in the organization of `laboratory`.
@@ -12319,7 +12972,7 @@ fn an_inheritance_reads_the_run_it_inherits_from() {
     inherit(&mut replica).expect("the tube of a readable caller");
 }
 
-/// Rows T491 and T492.
+/// Rows T490, T491, T492 and T682.
 #[test]
 fn a_binding_reads_its_source_once() {
     let (mut replica, owner, model) = lookup_replica();
@@ -12333,6 +12986,9 @@ fn a_binding_reads_its_source_once() {
             let run = insert_run(connection, &owner, template, None)?;
             let weighed = insert_run(connection, &owner, weigh.template, None)?;
             let mass = record_number(connection, &owner, weighed, weigh.mass, 1, 20.0)?;
+            let reading = Reading { model: Some(model), ..Reading::default() };
+            let new = new_value(connection, &owner, weigh.template, weigh.tube, reading)?;
+            record_value(connection, &owner, weighed, weigh.tube, 1, &new)?;
             complete_run(connection, &owner, weighed)?;
             for shared in [template, weigh.template] {
                 grant_reader(connection, &owner, shared, colleague.user())?;
@@ -12377,6 +13033,21 @@ fn a_binding_reads_its_source_once() {
         read_frame(&mut replica, limit.0, limit.1),
         HashSet::from([(mass, Some(source.0.id))])
     );
+    let corrected = replica
+        .deliver(|connection| {
+            correct_number(connection, &owner, source.0, source.1, 2, 21.0, false)
+        })
+        .expect("correction of the weighing");
+    assert_eq!(
+        read_frame(&mut replica, limit.0, limit.1),
+        HashSet::from([(mass, Some(source.0.id)), (corrected, Some(source.0.id))])
+    );
+    let read = values::table
+        .filter(values::resource_id.eq(source.0.id))
+        .select(values::id)
+        .load::<Uuid>(replica.connection())
+        .expect("values of the weighing");
+    assert_eq!(read.into_iter().collect::<HashSet<_>>(), HashSet::from([mass, corrected]));
 }
 
 /// Rows T373 and T396.
@@ -12510,9 +13181,9 @@ fn a_writer_of_the_run_reverses_an_end() {
 fn a_reader_of_a_run_reads_its_child_runs_alone() {
     let mut batch = BatchRun::new(3);
     batch.weigh([0]);
-    let (run, weigh, tubes) = (batch.run, batch.weigh, batch.tubes.clone());
-    let founded = situations(batch.replica.connection(), (run, weigh.step), &tubes);
-    let BatchRun { replica, tenant, .. } = &mut batch;
+    let BatchRun { replica, tenant, run, batch: held_tubes, weigh, tubes, .. } = &mut batch;
+    let (run, held_tubes, weigh, tubes) = (*run, *held_tubes, *weigh, tubes.as_slice());
+    let founded = situations(replica.connection(), (run, weigh.step), tubes);
     let (reader, other) = replica
         .deliver(|connection| {
             let reader = Tenant::insert(connection);
@@ -12523,18 +13194,18 @@ fn a_reader_of_a_run_reads_its_child_runs_alone() {
             let other = insert_run(connection, tenant, run.template, None)?;
             let new = new_value(connection, tenant, run.template, all, Reading::default())?;
             let held = record_value(connection, tenant, other, all, 1, &new)?;
-            insert_element(connection, tenant, (other, held), Some(tubes[0]), 1)?;
+            insert_element(connection, tenant, (other, held), Some(tubes[1]), 1)?;
             let caller = Some((other, weigh.step));
-            let sample = Some((held, tubes[0]));
+            let sample = Some((held, tubes[1]));
             insert_run_over(connection, tenant, weigh.template, caller, sample, 1, "in_progress")?;
-            for shared in [run.id, run.template] {
+            for shared in [run.id, run.template, tubes[1]] {
                 grant_reader(connection, tenant, shared, reader.user())?;
             }
             Ok((reader, other))
         })
         .expect("a second run nobody shared");
     replica.act_as(Some(reader.user()));
-    assert_eq!(situations(replica.connection(), (run, weigh.step), &tubes), founded);
+    assert_eq!(situations(replica.connection(), (run, weigh.step), tubes), founded);
     let runs = |replica: &mut Replica| {
         aps::procedures::table
             .select((aps::procedures::id, aps::procedures::parent_procedure_id))
@@ -12557,6 +13228,37 @@ fn a_reader_of_a_run_reads_its_child_runs_alone() {
         .load::<Uuid>(replica.connection())
         .expect("frames");
     assert!(read.contains(&run.id) && !read.contains(&other.id));
+    raise_to_writer(replica, run.id, reader.user());
+    let ready = (tubes[1], 1, 1);
+    let kept = Outcome::Failure(false, Some(true), None);
+    for (person, minted) in
+        [(tenant.user(), tenant.namespace()), (reader.user(), reader.namespace())]
+    {
+        replica.act_as(Some(person));
+        let decider = Decider { tenant, minted, user: Some(person), installation: None };
+        let step = (run, weigh.step);
+        assert_message(
+            replica
+                .write(|connection| {
+                    insert_decision_by(connection, &decider, step, held_tubes, ready, kept, None)
+                })
+                .expect_err("tube kept without a reason"),
+            "Decision override requires a reason",
+        );
+    }
+    let decider = Decider {
+        tenant,
+        minted: reader.namespace(),
+        user: Some(reader.user()),
+        installation: None,
+    };
+    replica
+        .write(|connection| {
+            let skipped = Outcome::Skip(Some("The tube is empty."));
+            let step = (run, weigh.step);
+            insert_decision_by(connection, &decider, step, held_tubes, ready, skipped, None)
+        })
+        .expect("a skip that a run hidden from the writer leaves alone");
     block_user(replica, tenant, reader.user());
     assert!(runs(replica).is_empty());
 }
@@ -13013,7 +13715,7 @@ fn a_tube_is_produced_again_after_a_correction_or_an_abort() {
     assert_eq!(produced(&mut replica, attempt), [tube_c]);
 }
 
-/// Rows T164 and T165.
+/// Rows T164, T165 and T647.
 #[test]
 fn a_short_load_completes_with_a_deviation_and_a_short_plate_fails() {
     let mut batch = BatchRun::new(5);
