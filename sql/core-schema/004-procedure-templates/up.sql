@@ -1981,17 +1981,17 @@ BEGIN
     SELECT count(*), max('Step ' || step.name || ' of procedure template ' || template.name || ' iterates ' || variable.name
         || ', which an output of step ' || writer.name || ' fills, so no run of the template records it') INTO refused_count, refusal
     FROM public.procedure_template_steps step
+    JOIN public.procedure_template_variables variable ON (variable.namespace_id, variable.id) = (step.for_each_variable_namespace_id, step.for_each_variable_id)
+      AND (variable.procedure_template_namespace_id, variable.procedure_template_id) = (template_namespace_id, template_id)
+      AND (variable.organization_namespace_id, variable.organization_id) = (template_organization_namespace_id, template_organization_id)
     JOIN public.procedure_template_call_bindings binding
-      ON (binding.parent_variable_namespace_id, binding.parent_variable_id) = (step.for_each_variable_namespace_id, step.for_each_variable_id)
+      ON (binding.parent_variable_namespace_id, binding.parent_variable_id) = (variable.namespace_id, variable.id)
      AND (binding.parent_template_namespace_id, binding.parent_template_id) = (template_namespace_id, template_id)
      AND (binding.organization_namespace_id, binding.organization_id) = (template_organization_namespace_id, template_organization_id)
      AND binding.child_direction_id = 'output'
     JOIN public.procedure_template_steps writer ON (writer.namespace_id, writer.id) = (binding.step_namespace_id, binding.step_id)
       AND (writer.parent_template_namespace_id, writer.parent_template_id) = (template_namespace_id, template_id)
       AND (writer.organization_namespace_id, writer.organization_id) = (template_organization_namespace_id, template_organization_id)
-    JOIN public.procedure_template_variables variable ON (variable.namespace_id, variable.id) = (step.for_each_variable_namespace_id, step.for_each_variable_id)
-      AND (variable.procedure_template_namespace_id, variable.procedure_template_id) = (template_namespace_id, template_id)
-      AND (variable.organization_namespace_id, variable.organization_id) = (template_organization_namespace_id, template_organization_id)
     JOIN public.procedure_templates template ON (template.namespace_id, template.id) = (template_namespace_id, template_id)
       AND (template.organization_namespace_id, template.organization_id) = (template_organization_namespace_id, template_organization_id)
     WHERE (step.parent_template_namespace_id, step.parent_template_id) = (template_namespace_id, template_id)
