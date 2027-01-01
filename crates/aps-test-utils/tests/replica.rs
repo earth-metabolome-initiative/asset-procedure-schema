@@ -1686,13 +1686,17 @@ fn rules_read_names_written_before_them() {
             })
             .expect("renamed read");
     };
-    rename(&mut replica, "absent");
-    assert_message(
-        replica
-            .write(|connection| publish_template(connection, &tenant, body.parent))
-            .expect_err("undeclared name"),
-        &format!("{opening} absent, which the template does not declare"),
-    );
+    for (name, description) in
+        [("absent", "undeclared name"), ("mass", "output of the callee that no binding hands up")]
+    {
+        rename(&mut replica, name);
+        assert_message(
+            replica
+                .write(|connection| publish_template(connection, &tenant, body.parent))
+                .expect_err(description),
+            &format!("{opening} {name}, which the template does not declare"),
+        );
+    }
     rename(&mut replica, "tissue");
     replica
         .write(|connection| {
@@ -1747,21 +1751,19 @@ fn rules_read_names_written_before_them() {
             .expect_err("previous value without a default"),
         &format!("{opening} previous tissue, which no step writes"),
     );
-    replica
-        .deliver(|connection| {
-            update(value_declarations::table.find((
-                tenant.namespace(),
-                body.parent,
-                tenant.namespace(),
-                previous,
-            )))
-            .set(value_declarations::nullable.eq(true))
-            .execute(connection)
-        })
-        .expect("nullable previous tissue");
-    replica
-        .write(|connection| publish_template(connection, &tenant, body.parent))
-        .expect("rule reads written names");
+    for (nullable, default) in [(true, None), (false, Some(5.0))] {
+        replica
+            .deliver(|connection| {
+                update(procedure_templates::table.find((tenant.namespace(), body.parent)))
+                    .set(procedure_templates::state_id.eq("draft"))
+                    .execute(connection)?;
+                set_optional_value(connection, &tenant, body.parent, previous, nullable, default)
+            })
+            .expect("previous tissue of a first pass");
+        replica
+            .write(|connection| publish_template(connection, &tenant, body.parent))
+            .expect("rule reads written names");
+    }
 }
 
 /// Rows T37 and T50.
@@ -1823,7 +1825,7 @@ fn edges_follow_positions() {
 #[test]
 fn bindings_join_two_frames_of_one_kind() {
     let (mut replica, tenant, model) = lookup_replica();
-    let (body, other, other_mass, spin, length) = replica
+    let (body, other, other_mass, [spin, length, grams, second], remark) = replica
         .deliver(|connection| {
             let body = insert_body(connection, &tenant, model)?;
             let other = insert_template(connection, &tenant, "other")?;
@@ -1846,7 +1848,32 @@ fn bindings_join_two_frames_of_one_kind() {
                 "local",
                 ("length", "m", "km"),
             )?;
-            Ok((body, other, other_mass, spin, length))
+            let grams = insert_number_variable(
+                connection,
+                &tenant,
+                body.parent,
+                "grams",
+                "local",
+                ("mass", "kg", "g"),
+            )?;
+            let second = insert_number_variable(
+                connection,
+                &tenant,
+                body.parent,
+                "second tissue",
+                "local",
+                MILLIGRAMS,
+            )?;
+            let remark = insert_variable(
+                connection,
+                &tenant,
+                body.parent,
+                "remark",
+                "text",
+                ValueStorage::Text,
+            )?;
+            set_direction(connection, &tenant, body.parent, remark, "local")?;
+            Ok((body, other, other_mass, [spin, length, grams, second], remark))
         })
         .expect("protocol");
     for (child, child_variable, parent_variable, expected) in [
@@ -1869,6 +1896,7 @@ fn bindings_join_two_frames_of_one_kind() {
             "parent variable belongs to another template",
         ),
         (body.child, (body.child, body.mass), (body.parent, body.batch), "binding kinds differ"),
+        (body.child, (body.child, body.mass), (body.parent, remark), "binding kinds differ"),
         (body.child, (body.child, body.mass), (body.parent, spin), "binding units differ"),
         (body.child, (body.child, body.mass), (body.parent, length), "binding units differ"),
     ] {
@@ -1889,19 +1917,26 @@ fn bindings_join_two_frames_of_one_kind() {
             expected,
         );
     }
-    replica
-        .write(|connection| {
+    let mut bind_mass = |step: usize, variable| {
+        replica.write(|connection| {
             insert_call_binding(
                 connection,
                 &tenant,
-                body.steps[0],
+                body.steps[step],
                 body.parent,
                 body.child,
                 (body.child, body.mass),
-                (body.parent, body.tissue),
+                (body.parent, variable),
             )
         })
-        .expect("mass bound to tissue");
+    };
+    bind_mass(0, body.tissue).expect("mass bound to tissue");
+    let error = bind_mass(0, second).expect_err("output bound twice");
+    assert!(
+        matches!(error, Error::DatabaseError(DatabaseErrorKind::UniqueViolation, _)),
+        "{error}"
+    );
+    bind_mass(1, grams).expect("mass in mg bound to a variable in g");
 }
 
 /// Rows T44, T45, T47 and T63.
@@ -2058,32 +2093,41 @@ fn only_the_last_alternative_is_unguarded() {
 
 /// Row T422.
 #[test]
-fn repeated_steps_name_a_collection() {
-    let (mut replica, tenant, model) = lookup_replica();
-    let body = replica
-        .deliver(|connection| {
-            let body = insert_body(connection, &tenant, model)?;
-            update(procedure_template_steps::table.find((
-                tenant.namespace(),
-                body.parent,
-                tenant.namespace(),
-                body.steps[1],
-            )))
-            .set((
-                procedure_template_steps::for_each_variable_namespace_id.eq(None::<Uuid>),
-                procedure_template_steps::for_each_variable_id.eq(None::<Uuid>),
-                procedure_template_steps::repeated.eq(true),
-            ))
-            .execute(connection)?;
-            Ok(body)
-        })
-        .expect("repeated step without a collection");
-    assert_message(
-        replica
-            .write(|connection| publish_template(connection, &tenant, body.parent))
-            .expect_err("repeated step without a collection"),
-        "has an alternative or repeated step without a collection",
-    );
+fn repeated_steps_and_steps_with_alternatives_name_a_collection() {
+    for repeated in [true, false] {
+        let (mut replica, tenant, model) = lookup_replica();
+        let body = replica
+            .deliver(|connection| {
+                let body = insert_body(connection, &tenant, model)?;
+                if !repeated {
+                    let (callee, _) =
+                        insert_second_callee(connection, &tenant, model, "weigh again")?;
+                    insert_alternative(connection, &tenant, body.steps[1], body.parent, callee, 1)?;
+                    let rule = insert_rule(connection, &tenant, body.parent, &["iteration"])?;
+                    set_alternative_rule(connection, &tenant, body.steps[1], 0, Some(rule))?;
+                }
+                update(procedure_template_steps::table.find((
+                    tenant.namespace(),
+                    body.parent,
+                    tenant.namespace(),
+                    body.steps[1],
+                )))
+                .set((
+                    procedure_template_steps::for_each_variable_namespace_id.eq(None::<Uuid>),
+                    procedure_template_steps::for_each_variable_id.eq(None::<Uuid>),
+                    procedure_template_steps::repeated.eq(repeated),
+                ))
+                .execute(connection)?;
+                Ok(body)
+            })
+            .expect("step without a collection");
+        assert_message(
+            replica
+                .write(|connection| publish_template(connection, &tenant, body.parent))
+                .expect_err("step without a collection"),
+            "has an alternative or repeated step without a collection",
+        );
+    }
 }
 
 /// Row T423.
@@ -2280,17 +2324,34 @@ fn place_into(
 /// Row T385.
 #[test]
 fn holders_are_asset_variables_of_one_template() {
-    let (mut replica, tenant, model) = lookup_replica();
-    let template = replica
-        .deliver(|connection| {
-            let [template, samples, rotor] = insert_holders(connection, &tenant, model)?;
-            place_into(connection, &tenant, template, samples, rotor)?;
-            Ok(template)
-        })
-        .expect("own holder");
-    replica
-        .write(|connection| publish_template(connection, &tenant, template))
-        .expect("own holder");
+    for retrieved in [false, true] {
+        let (mut replica, tenant, model) = lookup_replica();
+        let template = replica
+            .deliver(|connection| {
+                let [template, samples, rotor] = insert_holders(connection, &tenant, model)?;
+                if retrieved {
+                    update(value_declarations::table.find((
+                        tenant.namespace(),
+                        template,
+                        tenant.namespace(),
+                        samples,
+                    )))
+                    .set((
+                        value_declarations::retrieved_from_declaration_namespace_id
+                            .eq(tenant.namespace()),
+                        value_declarations::retrieved_from_declaration_id.eq(rotor),
+                    ))
+                    .execute(connection)?;
+                } else {
+                    place_into(connection, &tenant, template, samples, rotor)?;
+                }
+                Ok(template)
+            })
+            .expect("own holder");
+        replica
+            .write(|connection| publish_template(connection, &tenant, template))
+            .expect("own holder");
+    }
 }
 
 /// Runs the second step of `fixture` for the samples that fail its first one.
@@ -3157,6 +3218,33 @@ fn parameter_declarations_have_no_owner_and_are_readable() {
             .expect_err("ownerless property"),
         "value_declarations_owner_presence",
     );
+    assert_message(
+        replica
+            .deliver(|connection| {
+                let template = insert_template(connection, &tenant, "ownerless")?;
+                let flag = insert_variable(
+                    connection,
+                    &tenant,
+                    template,
+                    "flag",
+                    "boolean",
+                    ValueStorage::Boolean,
+                )?;
+                update(value_declarations::table.find((
+                    tenant.namespace(),
+                    template,
+                    tenant.namespace(),
+                    flag,
+                )))
+                .set((
+                    value_declarations::organization_namespace_id.eq(None::<Uuid>),
+                    value_declarations::organization_id.eq(None::<Uuid>),
+                ))
+                .execute(connection)
+            })
+            .expect_err("ownerless variable"),
+        "value_declarations_owner_presence",
+    );
 }
 
 #[test]
@@ -3182,7 +3270,7 @@ fn deliveries_are_stored_as_sent() {
 #[test]
 fn declarations_are_deleted_through_value_declarations() {
     let (mut replica, tenant, model) = lookup_replica();
-    let (draft, draft_variable, published, published_variable, property) = replica
+    let (draft, draft_variable, published, published_variable, property, choice) = replica
         .deliver(|connection| {
             let draft = insert_template(connection, &tenant, "draft declarations")?;
             let draft_variable = insert_variable(
@@ -3207,7 +3295,9 @@ fn declarations_are_deleted_through_value_declarations() {
                 .execute(connection)?;
             let property =
                 insert_property(connection, &tenant, model, "boolean", ValueStorage::Boolean)?;
-            Ok((draft, draft_variable, published, published_variable, property))
+            let color = insert_property(connection, &tenant, model, "choice", ValueStorage::Text)?;
+            let choice = insert_choice(connection, &tenant, model, color, "red", 1, true)?;
+            Ok((draft, draft_variable, published, published_variable, property, choice))
         })
         .expect("declarations of two templates and of a model");
     let delete_declaration = |replica: &mut Replica, owner: Uuid, declaration: Uuid| {
@@ -3245,12 +3335,45 @@ fn declarations_are_deleted_through_value_declarations() {
             )))
             .execute(connection)
         }),
+        replica.write(|connection| {
+            diesel::delete(aps::declaration_choices::table.find((
+                tenant.namespace(),
+                model,
+                tenant.namespace(),
+                choice,
+            )))
+            .execute(connection)
+        }),
     ] {
         assert_message(
             refused.expect_err("a client deletes no row of a declaration's table"),
             "not authorized",
         );
     }
+    let reader = replica
+        .deliver(|connection| {
+            let reader = Tenant::insert(connection);
+            grant_reader(connection, &tenant, draft, reader.user())?;
+            grant_reader(connection, &tenant, model, reader.user())?;
+            Ok(reader)
+        })
+        .expect("reader of both owners");
+    replica.act_as(Some(reader.user()));
+    for (owner, declaration) in [(draft, draft_variable), (model, property)] {
+        assert_eq!(
+            delete_declaration(&mut replica, owner, declaration).expect("deletion by a reader"),
+            0
+        );
+        assert_eq!(
+            value_declarations::table
+                .find((tenant.namespace(), owner, tenant.namespace(), declaration))
+                .count()
+                .get_result::<i64>(replica.connection())
+                .expect("declaration the reader left"),
+            1
+        );
+    }
+    replica.act_as(Some(tenant.user()));
     delete_declaration(&mut replica, draft, draft_variable).expect("draft template");
     delete_declaration(&mut replica, model, property).expect("model");
     for (owner, declaration) in [(draft, draft_variable), (model, property)] {
@@ -3729,7 +3852,14 @@ declaration_check!(
     "number",
     Float,
     value_declarations::default_float.eq(50.0),
-    [value_declarations::default_float.eq(f64::INFINITY)],
+    [
+        value_declarations::default_float.eq(f64::INFINITY),
+        (
+            value_declarations::minimum_float.eq(f64::NEG_INFINITY),
+            value_declarations::maximum_float.eq(f64::INFINITY),
+            value_declarations::default_float.eq(f64::INFINITY)
+        )
+    ],
     "value_declarations_float_default"
 );
 declaration_check!(
@@ -3848,6 +3978,31 @@ declaration_check!(
 );
 declaration_check!(
     /// Row T28.
+    asset_requirements_are_stated,
+    "asset",
+    Asset,
+    value_declarations::requires_asset.eq(false),
+    [value_declarations::requires_asset.eq(None::<bool>)],
+    "value_declarations_role_columns"
+);
+declaration_check!(
+    /// Row T29.
+    collections_name_their_model,
+    "asset_collection",
+    AssetCollection,
+    value_declarations::maximum_count.eq(8),
+    [(
+        value_declarations::asset_model_namespace_id.eq(None::<Uuid>),
+        value_declarations::asset_model_id.eq(None::<Uuid>),
+        value_declarations::asset_model_organization_namespace_id.eq(None::<Uuid>),
+        value_declarations::asset_model_organization_id.eq(None::<Uuid>),
+        value_declarations::typing_declaration_namespace_id.eq(Uuid::new_v4()),
+        value_declarations::typing_declaration_id.eq(Uuid::new_v4())
+    )],
+    "value_declarations_model_columns"
+);
+declaration_check!(
+    /// Row T28.
     asset_requirement_is_kind_specific,
     "text",
     Text,
@@ -3874,6 +4029,33 @@ declaration_check!(
     "value_declarations_text_columns"
 );
 declaration_check!(
+    /// Row T34.
+    point_declarations_have_no_default,
+    "point",
+    Point,
+    value_declarations::default_text.eq(None::<&str>),
+    [value_declarations::default_text.eq("POINT(0 0)")],
+    "value_declarations_text_columns"
+);
+declaration_check!(
+    /// Row T34.
+    identifier_declarations_have_no_default,
+    "uuid",
+    Uuid,
+    value_declarations::default_text.eq(None::<&str>),
+    [value_declarations::default_text.eq("bc3cf2e2-768c-4af9-bf86-65f23378a212")],
+    "value_declarations_text_columns"
+);
+declaration_check!(
+    /// Row T34.
+    asset_declarations_have_no_default,
+    "asset",
+    Asset,
+    value_declarations::default_text.eq(None::<&str>),
+    [value_declarations::default_text.eq("tube 1")],
+    "value_declarations_text_columns"
+);
+declaration_check!(
     /// Row T405.
     json_declarations_have_text_limits_without_defaults,
     "json",
@@ -3896,6 +4078,15 @@ declaration_check!(
     integers_have_no_unit,
     "integer",
     Integer,
+    value_declarations::unit.eq(None::<&str>),
+    [value_declarations::unit.eq("m")],
+    "value_declarations_number_columns"
+);
+declaration_check!(
+    /// Row T409.
+    texts_have_no_unit,
+    "text",
+    Text,
     value_declarations::unit.eq(None::<&str>),
     [value_declarations::unit.eq("m")],
     "value_declarations_number_columns"
@@ -3982,6 +4173,46 @@ declaration_check!(
     ],
     "value_declarations_unit_ucum"
 );
+
+/// Row T608.
+#[test]
+fn numbers_hold_their_open_bounds() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (temperature, count) = replica
+        .deliver(|connection| {
+            let temperature =
+                insert_property(connection, &tenant, model, "number", ValueStorage::Float)?;
+            update(value_declarations::table.find((
+                tenant.namespace(),
+                model,
+                tenant.namespace(),
+                temperature,
+            )))
+            .set((
+                value_declarations::minimum_float.eq(-80.0),
+                value_declarations::maximum_float.eq(f64::INFINITY),
+            ))
+            .execute(connection)?;
+            let count =
+                insert_property(connection, &tenant, model, "integer", ValueStorage::Integer)?;
+            Ok((temperature, count))
+        })
+        .expect("a number without a maximum and an integer without bounds");
+    let mut held = |declaration| {
+        value_declarations::table
+            .find((tenant.namespace(), model, tenant.namespace(), declaration))
+            .select((
+                value_declarations::minimum_float,
+                value_declarations::maximum_float,
+                value_declarations::minimum_integer,
+                value_declarations::maximum_integer,
+            ))
+            .first::<(Option<f64>, Option<f64>, Option<i64>, Option<i64>)>(replica.connection())
+            .expect("held bounds")
+    };
+    assert_eq!(held(temperature), (Some(-80.0), Some(f64::INFINITY), None, None));
+    assert_eq!(held(count), (None, None, Some(i64::MIN), Some(i64::MAX)));
+}
 
 /// Row T607.
 #[test]
@@ -4194,6 +4425,12 @@ fn the_replica_agrees_with_the_server_on_units() {
         ("ucum_is_commensurable('mg', 'mL')", false),
         ("ucum_is_same_unit('km', '1000.m')", true),
         ("ucum_is_same_unit('mg', 'g')", false),
+        ("ucum_is_ratio_scale('mg')", true),
+        ("ucum_is_ratio_scale('Cel')", false),
+        ("ucum_coherent_unit('Cel') = 'K'", true),
+        ("ucum_coherent_unit('mL') = 'm3'", true),
+        ("ucum_convert(25, 'Cel', 'K') = 298.15", true),
+        ("ucum_convert(5, 'mg', 'kg') = 0.000005", true),
     ] {
         assert_eq!(
             diesel::select(diesel::dsl::sql::<diesel::sql_types::Bool>(expression))
@@ -4834,6 +5071,11 @@ fn origin_requirements_fit_the_variables_they_name() {
             insert_requirement(
                 connection,
                 &tenant,
+                Requirement { maximum_age: Some(60), ..animal },
+            )?;
+            insert_requirement(
+                connection,
+                &tenant,
                 Requirement { presence: "forbidden", through_sources: true, ..animal },
             )?;
             insert_requirement(
@@ -4842,7 +5084,7 @@ fn origin_requirements_fit_the_variables_they_name() {
                 Requirement { presence: "hidden", hidden: Some(origin.weight), ..animal },
             )
         })
-        .expect("a required value, a forbidden and a hidden history");
+        .expect("a required value, a required, a forbidden and a hidden history");
 }
 
 /// Rows T375 and T480.
@@ -5540,6 +5782,8 @@ enum Change {
     Output(&'static str),
     /// The second branch of step 1 writes this variable.
     SecondBranchWrites(&'static str),
+    /// No edge orders step 7 after step 6.
+    Unordered,
 }
 
 impl Change {
@@ -5588,6 +5832,14 @@ impl Change {
                     (walk.second_branch.template, walk.second_branch.mass),
                     (walk.template, variable),
                 )
+            }
+            Self::Unordered => {
+                diesel::delete(
+                    procedure_template_step_edges::table.filter(
+                        procedure_template_step_edges::predecessor_step_id.eq(walk.steps[6]),
+                    ),
+                )
+                .execute(connection)
             }
         }
     }
@@ -5647,7 +5899,7 @@ fn reads_name_what_the_template_declares() {
 /// Rows T45, T77, T78, T79, T80, T81, T88, T93, T432, T433 and T434.
 #[test]
 fn rules_read_what_every_path_writes() {
-    use Change::{Default, Nullable, Read, SecondBranchWrites};
+    use Change::{Default, Nullable, Read, SecondBranchWrites, Unordered};
     assert_walks_published(&[
         &[],
         &[Read(0, "maybe_value"), Default("maybe_value")],
@@ -5661,6 +5913,7 @@ fn rules_read_what_every_path_writes() {
         &[Read(0, "loose_value"), Nullable("loose_value")],
     ]);
     assert_walks_refused(&[
+        (&[Unordered], 7, "mass", "that reaches the rule before step step 0"),
         (&[Read(0, "branch_value")], 7, "branch_value", "that takes branch 1 of step step 1"),
         (&[Read(1, "each_value")], 8, "each_value", "where the for each of step step 2 is empty"),
         (&[Read(0, "maybe_value")], 7, "maybe_value", "that skips optional step step 3"),
@@ -5840,17 +6093,22 @@ fn a_published_definition_stays_as_published() {
 /// Row T653.
 #[test]
 fn a_run_of_one_sample_binds_one_value() {
-    for (output, refused) in [("mean", false), ("masses", true)] {
+    for (output, load, refused) in
+        [("mean", false, false), ("masses", false, true), ("masses", true, false)]
+    {
         let (mut replica, tenant, model) = lookup_replica();
         let tubes = replica
             .deliver(|connection| {
                 insert_walk_functions(connection)?;
                 let weigh = insert_weighing(connection, &tenant, model, "weigh", false)?;
                 let replicates = insert_template(connection, &tenant, "weigh replicates")?;
-                let tube =
-                    insert_asset_variable(connection, &tenant, replicates, model, "tube", false)?;
                 let pieces =
                     insert_asset_variable(connection, &tenant, replicates, model, "pieces", true)?;
+                let bound_to_batch = if load {
+                    pieces
+                } else {
+                    insert_asset_variable(connection, &tenant, replicates, model, "tube", false)?
+                };
                 let [masses, mean] = ["masses", "mean"].map(|name| {
                     insert_number_variable(
                         connection, &tenant, replicates, name, "output", MILLIGRAMS,
@@ -5888,7 +6146,7 @@ fn a_run_of_one_sample_binds_one_value() {
                     replicates,
                     0,
                     Some(batch),
-                    &[(tube, batch), (bound, tube_mass)],
+                    &[(bound_to_batch, batch), (bound, tube_mass)],
                 )?;
                 insert_failure_default(connection, &tenant, tubes)?;
                 Ok(tubes)
